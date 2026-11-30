@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-007</b></td>
 <td align="center"><b><i>Engineering assurance</i></b><br><i>Index</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-007 updated=2026-11-27 by="Ntokozo Maselala" body=9dd7b61155a4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-007 updated=2026-11-30 by="Ntokozo Maselala" body=5923fae1de0a -->
 
 # Engineering assurance
 
@@ -29,11 +29,13 @@ gap is stated rather than implied away.
 | [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) | Completed work, outstanding work, and the conditions for each next step |
 | [`PRODUCTION_READINESS_ASSESSMENT.md`](PRODUCTION_READINESS_ASSESSMENT.md) | The current release verdict, each dimension with its evidence, and what a release waits on |
 | [`REMEDIATION_PLAN.md`](REMEDIATION_PLAN.md) | The latest review's findings, the change register, and outstanding work in priority order |
+| [`READINESS_EVIDENCE_REPORT.md`](READINESS_EVIDENCE_REPORT.md) | Every release check run again on one commit, each result, and the changes it calls for |
 
 ## Start here
 
 - Deciding whether to release: `PRODUCTION_READINESS_ASSESSMENT.md`, then
-  `REMEDIATION_PLAN.md`.
+  `REMEDIATION_PLAN.md`; the latest run of each release check is
+  `READINESS_EVIDENCE_REPORT.md`.
 - New to the repository: read `BASELINE_ASSESSMENT.md`, then `TESTING_GUIDE.md`.
 - Reviewing a change: check it against `QUALITY_GATES.md`.
 - Investigating a failed gate: the "Investigating a failure" table in

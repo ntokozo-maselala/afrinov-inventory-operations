@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-013</b></td>
 <td align="center"><b><i>Remediation plan</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-11-27 by="Ntokozo Maselala" body=925385f484e9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-11-30 by="Ntokozo Maselala" body=7296c24d9e5f -->
 
 # Remediation plan
 
@@ -102,6 +102,15 @@ setting).
   remaining writes.
 - PRR-05 (`pageLimit` on movement history), PRR-06 (the remaining fixture values),
   PRR-08 (ESLint 10 when it can be had), the in-range dependency patches.
+- From the [readiness evidence report](READINESS_EVIDENCE_REPORT.md) of
+  2026-11-30, each with its evidence and when it counts as done there:
+  - RE-01 (P3): hold `pg` below 9 while Prisma runs overlapping queries on a
+    transaction's connection.
+  - RE-02 (P3): bind the browser tests' Vite server to loopback.
+  - RE-03 (P4): leave the unused `mockApi` chunk out of production builds.
+  - RE-04 (P4): have the test-database wrapper pass one command line, not an
+    argument list with `shell: true` (DEP0190 on Windows).
+  - RE-05 (P4): a local recipe for the backup drill, secret scan and CodeQL.
 
 ## Not attempted
 
