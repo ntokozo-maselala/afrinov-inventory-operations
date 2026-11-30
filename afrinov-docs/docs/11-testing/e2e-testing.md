@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-11-004</b></td>
 <td align="center"><b><i>End-to-End Testing</i></b><br><i>Testing</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-11-004 updated=2026-11-27 by="Ntokozo Maselala" body=07ae231e902b -->
+<!-- /afrinov:document-control id=AFRI-OMS-11-004 updated=2026-11-30 by="Ntokozo Maselala" body=3df4083a1d3f -->
 
 # End-to-End Testing
 
@@ -28,7 +28,9 @@ over the live stack (`error-handling.spec.ts`). The seeded admin's password
 comes from `SEED_ADMIN_PASSWORD`; the database must be a local `*_test` one.
 
 `e2e/global-setup.ts` starts the real backend on 4000 and Vite on 5173 for
-the run, and stops them after, through `e2e/servers.ts`:
+the run, both on `127.0.0.1` only (`e2e/origin.ts`), so the test backend is
+never reachable from the local network, and stops them after, through
+`e2e/servers.ts`:
 
 - It refuses to start if anything already answers on 4000 or 5173 (a dev
   server, or one left by an earlier run), since the readiness check would
