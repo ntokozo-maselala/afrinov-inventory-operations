@@ -3,10 +3,11 @@
 // from a local object URL. Frontend-only mode keeps it in the mock's memory.
 import { useEffect, useState } from 'react';
 import { FRONTEND_ONLY, getToken } from './client';
+import { loadMockReceipts } from './mockModules';
 
 async function fetchReceiptImage(slipId: string): Promise<Blob> {
   if (FRONTEND_ONLY) {
-    const { mockGetReceiptImage } = await import('../mock/mockReceipts');
+    const { mockGetReceiptImage } = await loadMockReceipts();
     return mockGetReceiptImage(slipId);
   }
   const token = getToken();
