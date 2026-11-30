@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-11-30 by="Ntokozo Maselala" body=61d651c827d3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-11-30 by="Ntokozo Maselala" body=cd511e75af0a -->
 
 # Production readiness assessment
 
@@ -47,8 +47,8 @@ runs well in production.
 
 **Re-checked 2026-11-30 at `9dfe496`:** every gate passed again, browser tests
 and the backup-and-restore drill included, and the verdict is unchanged. Results
-and five non-blocking changes (RE-01 to RE-05) are in the
-[readiness evidence report](READINESS_EVIDENCE_REPORT.md).
+and five non-blocking changes (RE-01 to RE-05, all made the same day) are in
+the [readiness evidence report](READINESS_EVIDENCE_REPORT.md).
 
 ## Dimensions
 

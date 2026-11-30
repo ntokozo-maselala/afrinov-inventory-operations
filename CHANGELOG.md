@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-010</b></td>
 <td align="center"><b><i>Changelog</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-11-27 by="Ntokozo Maselala" body=cf98d4adf80e -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-11-30 by="Ntokozo Maselala" body=118961f6ea50 -->
 
 # Changelog
 
@@ -50,6 +50,13 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   newly introduced secret (GATE-02, PRs #220 and #221). The secret scan's
   baseline still allows the one known password in history, which has to be
   rotated (SEC-07).
+- A production build no longer contains the demo's in-memory mock data: the
+  `mockApi` and `mockReceipts` chunks (about 30 kB) are left out, and only a
+  169-byte refusal stays. The demo bundle (`npm run build:frontend-only`) and a
+  dev server in any mode keep them (RE-03).
+- The browser tests start Vite on `127.0.0.1` only. With `--host` it listened on
+  every interface, and passed `/api` through to the test backend, for the length
+  of a run (RE-02).
 
 ### Documentation
 
@@ -57,8 +64,13 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   (`docs/engineering/`, `docs/audits/system/`).
 - Corrected: schema comments on how balances are written (TD-020); the
   orientation in `task_context.md` (TD-021); the registers and indexes.
+- New: the readiness evidence report (`docs/engineering/READINESS_EVIDENCE_REPORT.md`),
+  and in the testing guide, how to run every CI check locally (RE-05).
+- `AGENTS.md` holds `pg` below 9 while Prisma needs its queueing (RE-01).
 
 ### Tests
 
 - `GET /audit` now has its own tests (TD-023), and each fix above has a regression
   test that fails on the code before it.
+- `src/db/pg-hold.test.ts` fails if `pg` 9 is installed (RE-01);
+  `src/api/mockModules.test.ts` and `e2e/origin.test.ts` guard RE-03 and RE-02.

@@ -5,6 +5,7 @@
 //   browser -> Vite dev proxy -> real backend /api/v1/auth/login
 //   -> PostgreSQL (seeded admin) -> JWT stored in localStorage -> dashboard
 import { test, expect, type Locator } from '@playwright/test';
+import { FRONTEND_ORIGIN } from './origin.js';
 
 const ADMIN_EMAIL = 'admin@afrinov.local';
 
@@ -35,7 +36,7 @@ test.describe('real-backend sign-in flow', () => {
     await page.getByRole('button', { name: /sign in$/i }).click();
 
     await page.waitForURL('**/', { timeout: 30_000 });
-    await expect(page).toHaveURL('http://localhost:5173/');
+    await expect(page).toHaveURL(`${FRONTEND_ORIGIN}/`);
     expect(loginRequests).toHaveLength(1);
     expect(loginRequests[0]?.method).toBe('POST');
 

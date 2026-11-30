@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTestEnvironmentFile, requireIsolatedTestDatabaseUrl } from '../backend/scripts/test-environment.js';
+import { FRONTEND_ORIGIN } from './e2e/origin.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const frontendDir = here;
@@ -25,7 +26,7 @@ export default defineConfig({
   retries: 1,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: FRONTEND_ORIGIN,
     headless: true,
     trace: 'on-first-retry',
     actionTimeout: 15_000,

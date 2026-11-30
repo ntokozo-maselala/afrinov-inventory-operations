@@ -7,3 +7,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** True only in a production build (`vite build`, production mode); vite.config.ts defines it. Undefined under Vitest. */
+declare const __AFRINOV_PRODUCTION_BUILD__: boolean | undefined;

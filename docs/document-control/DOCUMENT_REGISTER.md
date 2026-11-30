@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-11-30 by="Ntokozo Maselala" body=3cb04bd1122e -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-11-30 by="Ntokozo Maselala" body=542185c21428 -->
 
 # Document Register
 
@@ -112,7 +112,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-11-001 | [Acceptance Testing](../../afrinov-docs/docs/11-testing/acceptance-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-002 | [API Testing](../../afrinov-docs/docs/11-testing/api-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-003 | [Contract Testing](../../afrinov-docs/docs/11-testing/contract-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-11-004 | [End-to-End Testing](../../afrinov-docs/docs/11-testing/e2e-testing.md) | Testing | 27/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-11-004 | [End-to-End Testing](../../afrinov-docs/docs/11-testing/e2e-testing.md) | Testing | 30/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-005 | [Integration Testing](../../afrinov-docs/docs/11-testing/integration-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-006 | [Performance Testing](../../afrinov-docs/docs/11-testing/performance-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-007 | [Test Pyramid](../../afrinov-docs/docs/11-testing/test-pyramid.md) | Testing | 26/11/2026 | Ntokozo Maselala |
@@ -231,7 +231,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-ENG-007 | [Engineering assurance](../engineering/README.md) | Index | 30/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-008 | [Risk register](../engineering/RISK_REGISTER.md) | Engineering Assurance | 27/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-009 | [Security controls](../engineering/SECURITY_CONTROLS.md) | Engineering Assurance | 27/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-010 | [Testing guide](../engineering/TESTING_GUIDE.md) | Engineering Assurance | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-010 | [Testing guide](../engineering/TESTING_GUIDE.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-011 | [Verification evidence](../engineering/VERIFICATION_EVIDENCE.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-012 | [Production readiness assessment](../engineering/PRODUCTION_READINESS_ASSESSMENT.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-013 | [Remediation plan](../engineering/REMEDIATION_PLAN.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
@@ -245,7 +245,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-GEN-007 | [SAP → Afrinov Mapping: What to Adopt](../../sap-lessons-for-afrinov.md) | General | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-008 | [Task Context](../../task_context.md) | General | 27/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-009 | [Afrinov Inventory Platform: Workbook Replacement Roadmap](../../workbook-replacement-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-GEN-010 | [Changelog](../../CHANGELOG.md) | General | 27/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-010 | [Changelog](../../CHANGELOG.md) | General | 30/11/2026 | Ntokozo Maselala |
 
 ## Retired IDs
 
