@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-010 updated=2026-11-30 by="Ntokozo Maselala" body=0ac59de2f913 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-010 updated=2026-11-30 by="Ntokozo Maselala" body=fb03d1bed21b -->
 
 # Testing guide
 
@@ -119,7 +119,8 @@ drill="$(mktemp -d)"; mkdir -p "$drill/disk" "$drill/secrets"
 chmod 777 "$drill/disk"
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))" > "$drill/secrets/backup_key"
 chmod 644 "$drill/secrets/backup_key"
-# PGPASSWORD: the password in DATABASE_URL, percent-decoded
+# the password in .env.test's DATABASE_URL, percent-decoded (it is the same for every database there)
+PGPASSWORD="$(node -e "const l=require('fs').readFileSync('.env.test','utf8').split(/\r?\n/).find((s)=>s.startsWith('DATABASE_URL='));console.log(decodeURIComponent(new URL(l.slice(13).replace(/^\"|\"\$/g,'')).password))")"
 backup() {
   MSYS_NO_PATHCONV=1 docker run --rm --network backend_default \
     -e PGHOST=backend-test-db-1 -e PGUSER=afrinov -e PGPASSWORD="$PGPASSWORD" \
