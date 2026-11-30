@@ -24,13 +24,14 @@ if (action === 'seed') process.env.SEED_DEMO_DATA ??= 'true';
 const args = action === 'migrate'
   ? ['prisma', 'migrate', 'deploy', '--schema', 'prisma/schema.prisma']
   : ['tsx', 'src/db/seed.ts'];
-const command = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-const result = spawnSync(command, args, {
-  cwd: backendDirectory,
-  env: process.env,
-  stdio: 'inherit',
-  shell: process.platform === 'win32',
-});
+const options = { cwd: backendDirectory, env: process.env, stdio: 'inherit' } as const;
+// On Windows npx is a .cmd file, which runs only through a shell. There it gets
+// one command line: Node 24 deprecates arguments beside `shell: true` (DEP0190),
+// as the shell would join them unescaped anyway. Every word is fixed above,
+// never outside input (RE-04). Elsewhere npx runs directly, with no shell.
+const result = process.platform === 'win32'
+  ? spawnSync(['npx.cmd', ...args].join(' '), { ...options, shell: true })
+  : spawnSync('npx', args, options);
 
 if (result.error) {
   const code = (result.error as NodeJS.ErrnoException).code ?? 'unknown';
