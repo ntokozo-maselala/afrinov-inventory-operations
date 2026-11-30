@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-014 updated=2026-11-30 by="Ntokozo Maselala" body=630b29a0e11c -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-014 updated=2026-11-30 by="Ntokozo Maselala" body=635b4f9ef40f -->
 
 # Readiness evidence report
 
@@ -125,9 +125,10 @@ The browser tests were:
 Priorities as in the [remediation plan](REMEDIATION_PLAN.md): **P3** low, **P4**
 informational. None blocks a release.
 
-**All five were made on 2026-11-30**, on the owner's approval, each checked
-against its "Done when" below. Where each change landed and its test are in the
-remediation plan's change register.
+**All five changes landed on 2026-11-30**, on the owner's approval (PR #225).
+The tests run for each are in the remediation plan's change register; they are
+what was checked, not the "Done when" column word for word. RE-01's last
+condition stays open until the next Prisma upgrade records its trace check.
 
 | ID | Finding | Priority | Evidence | Change to make | Done when |
 |---|---|---|---|---|---|

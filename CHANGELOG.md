@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-11-30 by="Ntokozo Maselala" body=32d5afa7dbbf -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-11-30 by="Ntokozo Maselala" body=118961f6ea50 -->
 
 # Changelog
 
@@ -52,8 +52,8 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   rotated (SEC-07).
 - A production build no longer contains the demo's in-memory mock data: the
   `mockApi` and `mockReceipts` chunks (about 30 kB) are left out, and only a
-  169-byte refusal stays. The demo bundle (`npm run build:frontend-only`) keeps
-  them (RE-03).
+  169-byte refusal stays. The demo bundle (`npm run build:frontend-only`) and a
+  dev server in any mode keep them (RE-03).
 - The browser tests start Vite on `127.0.0.1` only. With `--host` it listened on
   every interface, and passed `/api` through to the test backend, for the length
   of a run (RE-02).

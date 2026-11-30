@@ -108,9 +108,10 @@ update the pins.
   `pg` 8 queues them and warns ("Calling client.query() when the client is
   already executing a query"), and `pg` 9 drops that queueing. Never add an
   override that lifts `pg` to 9. On each Prisma upgrade, run
-  `NODE_OPTIONS=--trace-deprecation npm run test:integration --workspace=@afrinov/backend`
-  and check whether the warning has gone; `src/db/pg-hold.test.ts` fails if
-  `pg` 9 is installed, so that check isn't skipped (RE-01).
+  `npx cross-env NODE_OPTIONS=--trace-deprecation npm run test:integration --workspace=@afrinov/backend`
+  and check whether the warning has gone. `src/db/pg-hold.test.ts` fails if
+  `pg` 9 is installed, so `pg` 9 can't arrive unnoticed; the trace check on an
+  upgrade is still yours to run (RE-01).
 
 Re-check these with `npm outdated --workspaces --long` before assuming they are
 still blocked.

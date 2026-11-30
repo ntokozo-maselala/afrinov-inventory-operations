@@ -13,9 +13,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 const setup = readFileSync(join(here, 'global-setup.ts'), 'utf8');
 
 describe('where the browser suite listens', () => {
-  it('is a loopback address, named as an address so IPv4 and IPv6 cannot disagree', () => {
-    expect(['127.0.0.1', '::1']).toContain(FRONTEND_HOST);
-    expect(FRONTEND_ORIGIN).toBe(`http://${FRONTEND_HOST}:${FRONTEND_PORT}`);
+  it('is the IPv4 loopback address, named as an address so IPv4 and IPv6 cannot disagree', () => {
+    // IPv4 only: an IPv6 host would need brackets in the origin, and Vite's
+    // --host takes it without them.
+    expect(FRONTEND_HOST).toBe('127.0.0.1');
+    const origin = new URL(FRONTEND_ORIGIN);
+    expect(origin.hostname).toBe(FRONTEND_HOST);
+    expect(origin.port).toBe(String(FRONTEND_PORT));
+    expect(origin.origin).toBe(FRONTEND_ORIGIN);
   });
 
   it('starts Vite with that address after --host, never a bare --host', () => {

@@ -14,8 +14,15 @@ function refuseDemoFlagsInProduction(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command, mode }) => ({
   plugins: [react(), refuseDemoFlagsInProduction()],
+  // True only in a production build, exactly when refuseDemoFlagsInProduction
+  // applies: `vite build` in production mode. src/api/mockModules.ts reads it, and
+  // as a literal it lets the bundler drop the mock chunks (RE-03). A dev server,
+  // whatever its mode, and the demo build keep the mock.
+  define: {
+    __AFRINOV_PRODUCTION_BUILD__: JSON.stringify(command === 'build' && mode === 'production'),
+  },
   server: {
     port: 5173,
     proxy: {
@@ -40,4 +47,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-010 updated=2026-11-30 by="Ntokozo Maselala" body=a3522dd1c25b -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-010 updated=2026-11-30 by="Ntokozo Maselala" body=0ac59de2f913 -->
 
 # Testing guide
 
@@ -17,10 +17,10 @@ replaces the tests themselves; it explains how to use them.
 
 ## Layers
 
-| Layer | Location | Count (2026-11-30) | Proves |
+| Layer | Location | Count (2026-11-30, with the RE-01 to RE-03 tests) | Proves |
 |---|---|---|---|
 | Backend unit | `apps/backend/src/**/*.test.ts` | 94 files / 1,465 tests | Business rules, validators, services in isolation (Prisma mocked at the module boundary) |
-| Frontend unit / component | `apps/frontend/src/**/*.test.{ts,tsx}`, and the browser suite's helpers in `apps/frontend/e2e/*.test.ts` | 147 files / 1,677 tests | Component rendering, interaction, form validation, states |
+| Frontend unit / component | `apps/frontend/src/**/*.test.{ts,tsx}`, and the browser suite's helpers in `apps/frontend/e2e/*.test.ts` | 147 files / 1,678 tests | Component rendering, interaction, form validation, states |
 | Backend integration | `apps/backend/integration/*.real-http.test.ts` | 42 files / 423 tests | Real HTTP → Fastify → Prisma → PostgreSQL, including authorization and concurrency |
 | End-to-end | `apps/frontend/e2e/*.spec.ts` | 3 specs, 8 tests (sign-in, sign-out, failure handling) | The browser path through frontend + backend + database; run in CI by `frontend-ci.yml` `e2e` (system audit H5) |
 
@@ -80,9 +80,11 @@ changes a local machine needs. The
 [readiness evidence report](READINESS_EVIDENCE_REPORT.md) is a full run of them.
 
 **Use a new database for each check.** A suite run twice on one database can
-skip tests (the opening-balance import above), and evidence from a database that
-an earlier run changed is weaker. With the test container from `apps/backend`
-(`docker compose --profile test up -d test-db`, port 5433):
+skip tests (the opening-balance import, under "Conventions that matter"), and
+evidence from a database that an earlier run changed is weaker. With the test
+container on port 5433, started as `apps/backend/README.md` ("Running it
+locally") says, with `POSTGRES_TEST_PASSWORD` set in the shell to the password
+in `.env.test`'s `DATABASE_URL`:
 
 ```sh
 docker exec backend-test-db-1 psql -U afrinov -d postgres -c "CREATE DATABASE afrinov_check_test OWNER afrinov"
@@ -113,7 +115,10 @@ another POSIX shell, after the integration tests:
 ```sh
 docker build --quiet --tag afrinov-backup:local backup
 drill="$(mktemp -d)"; mkdir -p "$drill/disk" "$drill/secrets"
+# the image runs as postgres, so it must be able to write the disk and read the key, as in CI
+chmod 777 "$drill/disk"
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))" > "$drill/secrets/backup_key"
+chmod 644 "$drill/secrets/backup_key"
 # PGPASSWORD: the password in DATABASE_URL, percent-decoded
 backup() {
   MSYS_NO_PATHCONV=1 docker run --rm --network backend_default \
@@ -128,8 +133,8 @@ docker exec backend-test-db-1 psql -U afrinov -d afrinov_check_test -tAc \
   "SELECT kind || ' ' || status || ' ' || offsite FROM backup_runs ORDER BY finished_at DESC LIMIT 2"
 ```
 
-It passes when the last line reads `RESTORE_TEST OK false` then `BACKUP OK true`,
-as CI requires. `MSYS_NO_PATHCONV=1` stops Git Bash rewriting the container
+It passes when the query prints two lines, `RESTORE_TEST OK false` then
+`BACKUP OK true`, as CI requires. `MSYS_NO_PATHCONV=1` stops Git Bash rewriting the container
 paths; it does nothing elsewhere. Remove `$drill` afterwards: it holds the key.
 
 ### Secret scan (`Secret scanning`)

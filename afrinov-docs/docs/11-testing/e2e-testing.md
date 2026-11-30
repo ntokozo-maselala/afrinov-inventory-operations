@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-11-004 updated=2026-11-30 by="Ntokozo Maselala" body=3df4083a1d3f -->
+<!-- /afrinov:document-control id=AFRI-OMS-11-004 updated=2026-11-30 by="Ntokozo Maselala" body=2c43be92f65e -->
 
 # End-to-End Testing
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6a122ff, 2026-11-24; the CI job name and when it runs at `e2bdab7` (PR #221), 2026-11-27
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6a122ff, 2026-11-24; the CI job name and when it runs at `e2bdab7` (PR #221), 2026-11-27; where its servers listen at `38ce61e` (PR #225), 2026-11-30
 
 Target: automate the critical journeys from `01-product/user-journeys.md`
 (technician issues material against a project; store controller receives

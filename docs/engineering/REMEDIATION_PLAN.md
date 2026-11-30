@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-11-30 by="Ntokozo Maselala" body=c44ea3f474af -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-11-30 by="Ntokozo Maselala" body=9a162e18a968 -->
 
 # Remediation plan
 
@@ -39,7 +39,7 @@ PRR- IDs are this review's.
 | PRR-09 | `GET /` shows environment and version without sign-in | P4 | None | — | — | Informational |
 | RE-01 | `pg` 9 would drop the queueing Prisma relies on in transactions | P3 | Held below 9, and a test fails if `pg` 9 is installed | `AGENTS.md` ("Held back"); `apps/backend/src/db/pg-hold.test.ts` (new) | `pg-hold.test.ts` passes on `pg` 8.23.1 and fails with the bound lowered to 8 | **Fixed & verified** 2026-11-30 |
 | RE-02 | The browser tests' Vite listened on every interface and passed `/api` to the test backend | P3 | Vite started with `--host 127.0.0.1`; one origin for the browser, CORS and the readiness check | `apps/frontend/e2e/origin.ts` (new), `global-setup.ts`, `login.spec.ts`, `playwright.config.ts` | `e2e/origin.test.ts` (new, 3); a run prints only `Local: http://127.0.0.1:5173/`, 8 / 8 | **Fixed & verified** 2026-11-30 |
-| RE-03 | Production builds carried the unused `mockApi` and `mockReceipts` chunks | P4 | Mock modules load only through `loadMockApi` / `loadMockReceipts`, which a production build folds to a refusal | `apps/frontend/src/api/mockModules.ts` (new), `client.ts`, `receiptImage.ts`, `rfqQuoteFile.ts` | `mockModules.test.ts` (new, 2); `vite build` writes no mock chunk, the demo build still writes both | **Fixed & verified** 2026-11-30 |
+| RE-03 | Production builds carried the unused `mockApi` and `mockReceipts` chunks | P4 | Mock modules load only through `loadMockApi` / `loadMockReceipts`, gated on a constant `vite.config.ts` sets true only for a production build, which folds them to a refusal | `apps/frontend/src/api/mockModules.ts` (new), `vite.config.ts`, `src/vite-env.d.ts`, `client.ts`, `receiptImage.ts`, `rfqQuoteFile.ts` | `mockModules.test.ts` (new, 3); `vite build` writes no mock chunk, the demo build still writes both | **Fixed & verified** 2026-11-30 |
 | RE-04 | The test-database wrapper triggered DEP0190 on Windows | P4 | One command line through the shell on Windows, no shell elsewhere | `apps/backend/scripts/test-database.ts` | `db:test:migrate` and `db:test:seed` on a new database: exit 0, no DEP0190 | **Fixed & verified** 2026-11-30 |
 | RE-05 | No local recipe for the backup drill, secret scan and CodeQL | P4 | "Running the CI checks locally" added; out-of-date counts corrected | `docs/engineering/TESTING_GUIDE.md` | Each recipe is the one used for the readiness evidence report | **Fixed & verified** 2026-11-30 |
 
@@ -85,7 +85,9 @@ anywhere; that can only be known by the owner (below).
 
 Done since the review: the branch merged (PR #220), and GATE-02 / PRR-01 closed:
 `main` requires eleven checks, Backend and Frontend CI included (PR #221, then the
-setting).
+setting). RE-01 to RE-05, from the
+[readiness evidence report](READINESS_EVIDENCE_REPORT.md) of 2026-11-30, are done
+(PR #225; the change register above).
 
 ### P2 — soon after, each a decision first
 
@@ -107,8 +109,6 @@ setting).
   remaining writes.
 - PRR-05 (`pageLimit` on movement history), PRR-06 (the remaining fixture values),
   PRR-08 (ESLint 10 when it can be had), the in-range dependency patches.
-- RE-01 to RE-05, from the [readiness evidence report](READINESS_EVIDENCE_REPORT.md)
-  of 2026-11-30, are done: see the change register above.
 
 ## Not attempted
 
