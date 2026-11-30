@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-014 updated=2026-11-30 by="Ntokozo Maselala" body=7449885f9437 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-014 updated=2026-11-30 by="Ntokozo Maselala" body=cd7c79ef3cc7 -->
 
 # Readiness evidence report
 
@@ -26,7 +26,9 @@ All fourteen checks passed on `9dfe496`, the merge of PR #223. That is every
 job the eleven required checks on `main` run, plus the backup-and-restore drill
 and the document-control checks. In numbers: 3,567 tests, no failures, no
 retries; no vulnerable dependency; no new secret in 613 commits; no CodeQL
-alert; no gap between the migrations and the schema.
+alert; and an empty Prisma drift diff between the migrations and the schema.
+That diff covers only what Prisma can describe, not CHECK constraints: the
+stock floor's CHECK is checked separately (see row 9).
 
 The browser tests ran on a developer machine for the first time. The
 assessment of 2026-11-27 listed that as not attempted.
@@ -89,7 +91,7 @@ listed in [Changes to be made](#changes-to-be-made).
 | 6 | Integration tests | `Backend: integration tests (real Postgres)` | `npm run db:test:migrate`, `db:test:seed`, `test:integration` (in `apps/backend`) | 0 | 42 files, **423 / 423** on a new database (106 s) |
 | 7 | Backup and restore drill | same job, last step | `backup.sh`, then `restore.sh latest --drill`, in the image built from `apps/backend/backup` | 0 | Encrypted dump of 54 tables (263,858 bytes), copied off site. Restored into a new database that matched the backup: 407 ledger rows, 135 balances, 63 users, 76 migrations. `backup_runs` reads `RESTORE_TEST OK false`, `BACKUP OK true`, as CI requires |
 | 8 | Browser tests | `Frontend: browser tests (Playwright, real backend)` | `CI=true npx playwright test` (in `apps/frontend`) | 0 | **8 / 8** passed the first time, none retried (14.2 s). Ports 4000 and 5173 were free again afterwards |
-| 9 | Migration drift | `Backend: migration drift and database integrity` | `npx prisma migrate deploy`; `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script --exit-code` | 0 | 76 migrations applied to an empty database; `-- This is an empty migration.` |
+| 9 | Migration drift | `Backend: migration drift and database integrity` | `npx prisma migrate deploy`; `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script --exit-code` | 0 | 76 migrations applied to an empty database; `-- This is an empty migration.` Prisma's diff can't see CHECK constraints, so the stock floor (`inventory_balances_quantity_non_negative`, ADR-047) is checked by `integration/stock-floor.real-http.test.ts`, "is in place on a freshly migrated database", which passed in row 6 |
 | 10 | Dependency audit | `Dependency security audit (production)` | `npm audit --omit=dev --audit-level=high`; `npm audit` | 0 | 0 vulnerabilities, production and development |
 | 11 | Secret scan | `Secret scanning` | `gitleaks detect --source . --redact --no-banner --config .gitleaks.toml --baseline-path .gitleaks-baseline.json --exit-code 1` | 0 | 613 commits (32.5 MB), "no leaks found". Without the baseline: exactly one finding, `generic-api-key` in `defaultAdmin.ts`, commit `db1501ac0b` (SEC-07). The baseline holds back nothing else |
 | 12 | No spreadsheets | `No spreadsheets in the tree` | the job's `git ls-files \| grep -iE …` | 0 | None tracked |

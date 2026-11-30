@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-007 updated=2026-11-30 by="Ntokozo Maselala" body=18008227c50a -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-007 updated=2026-11-30 by="Ntokozo Maselala" body=5923fae1de0a -->
 
 # Engineering assurance
 
@@ -34,7 +34,7 @@ gap is stated rather than implied away.
 ## Start here
 
 - Deciding whether to release: `PRODUCTION_READINESS_ASSESSMENT.md`, then
-  `REMEDIATION_PLAN.md`; the latest run of every check is
+  `REMEDIATION_PLAN.md`; the latest run of each release check is
   `READINESS_EVIDENCE_REPORT.md`.
 - New to the repository: read `BASELINE_ASSESSMENT.md`, then `TESTING_GUIDE.md`.
 - Reviewing a change: check it against `QUALITY_GATES.md`.

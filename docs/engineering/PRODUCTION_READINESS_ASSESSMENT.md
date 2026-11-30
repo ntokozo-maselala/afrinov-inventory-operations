@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-11-30 by="Ntokozo Maselala" body=42a0de0d591e -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-11-30 by="Ntokozo Maselala" body=61d651c827d3 -->
 
 # Production readiness assessment
 
@@ -59,7 +59,7 @@ and five non-blocking changes (RE-01 to RE-05) are in the
 | Code quality | **Meets** | Lint and typecheck clean; no `@ts-ignore`, no `eslint-disable`; 6 `any` outside tests | PRR-05, PRR-06 (P3/P4) | Low | None |
 | Security | **Conditional** | 183 endpoints 401 without a token; 5 low-privilege roles × 88 writes, none succeeded; record-level checks 403; bound SQL; no XSS sink; fail-closed configuration; 0 vulnerabilities; CodeQL alerts fixed | SEC-07 (High); SEC-03 rest, SEC-05, SEC-06, TD-006, TD-014 (Medium or conditional). GATE-02 closed: eleven required checks on `main` | A reused leaked password; an API compromise holding owner rights on the database | **Blocks** until SEC-07 is done |
 | Data integrity | **Meets, with recorded debt** | 76 migrations apply cleanly; no drift; `CHECK (quantity >= 0)`; daily reconciliation; race tests pass | TD-006 immutability by convention | Direct SQL could edit history | None, if database access is limited to the operator |
-| Test maturity | **Meets** | Four layers in CI; every regression test in this review failed on the old code first; all four run on a developer machine at `9dfe496` (2026-11-30), browser tests 8 / 8 | No load test | Behaviour under many simultaneous users unmeasured | None for the one store the business has (one store controller) |
+| Test maturity | **Meets** | Four layers in CI; every regression test in this review failed on the old code first; unit, integration and browser tests re-run on a developer machine at `9dfe496` (2026-11-30), browser tests 8 / 8; the Postman collection last ran on 2026-11-27 | No load test | Behaviour under many simultaneous users unmeasured | None for the one store the business has (one store controller) |
 | Performance | **Adequate for the expected load** | p50 10 ms, p95 56 ms, p99 290 ms over 426 requests; first load 147 kB + 258 kB, heavy libraries on demand | No load test; rate limits per process | Unknown beyond a handful of users | None |
 | Reliability | **Meets in code** | Health and readiness separate; 503 for a lost database, 429 for throttling; idempotency on writes; no automatic retry of a mutation | Production behaviour unobserved | — | Shown only in production (OPS-01) |
 | Configuration | **Meets** | `.env.example` matches the 17 variables read; production refuses insecure secrets, unknown `NODE_ENV` and `CORS_ALLOW_ANY`; loopback-only ports in both Compose files | `TRUST_PROXY` must be set at deployment (SEC-05) | A forgotten deployment setting | Covered by `deployment.md` Part 3 |

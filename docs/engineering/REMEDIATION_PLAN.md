@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-11-30 by="Ntokozo Maselala" body=317a1cd4285a -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-11-30 by="Ntokozo Maselala" body=7296c24d9e5f -->
 
 # Remediation plan
 
@@ -108,7 +108,8 @@ setting).
     transaction's connection.
   - RE-02 (P3): bind the browser tests' Vite server to loopback.
   - RE-03 (P4): leave the unused `mockApi` chunk out of production builds.
-  - RE-04 (P4): one command line in the test-database wrapper (DEP0190).
+  - RE-04 (P4): have the test-database wrapper pass one command line, not an
+    argument list with `shell: true` (DEP0190 on Windows).
   - RE-05 (P4): a local recipe for the backup drill, secret scan and CodeQL.
 
 ## Not attempted

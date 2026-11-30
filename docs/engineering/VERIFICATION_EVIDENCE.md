@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-11-30 by="Ntokozo Maselala" body=091e3e12bc86 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-11-30 by="Ntokozo Maselala" body=7717c659efe5 -->
 
 # Verification evidence
 
@@ -206,7 +206,9 @@ The commands, exit statuses and results are in the
   and 3 skipped.
 - **Browser tests:** 8 / 8, the first run on a developer machine.
 - **Backup-and-restore drill:** both runs OK.
-- **Migrations:** 76 applied, no drift.
+- **Migrations:** 76 applied; Prisma's drift diff empty. The diff can't see
+  CHECK constraints, so the stock floor's is checked by
+  `integration/stock-floor.real-http.test.ts`, which passed.
 - **Security:** 0 vulnerabilities; gitleaks found no new leak in 613 commits;
   CodeQL 0 alerts.
 - **Documents:** 223 current.
