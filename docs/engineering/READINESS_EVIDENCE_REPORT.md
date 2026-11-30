@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-014 updated=2026-11-30 by="Ntokozo Maselala" body=cd7c79ef3cc7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-014 updated=2026-11-30 by="Ntokozo Maselala" body=630b29a0e11c -->
 
 # Readiness evidence report
 
@@ -123,8 +123,11 @@ The browser tests were:
 ## Changes to be made
 
 Priorities as in the [remediation plan](REMEDIATION_PLAN.md): **P3** low, **P4**
-informational. None blocks a release. Each needs an owner's approval before it is
-built, and each is listed there under "P3 / P4".
+informational. None blocks a release.
+
+**All five were made on 2026-11-30**, on the owner's approval, each checked
+against its "Done when" below. Where each change landed and its test are in the
+remediation plan's change register.
 
 | ID | Finding | Priority | Evidence | Change to make | Done when |
 |---|---|---|---|---|---|
@@ -153,9 +156,6 @@ When both are done, the assessment's verdict moves to **CONDITIONALLY READY**.
 
 ## Outstanding questions
 
-- Should RE-01 to RE-05 be scheduled, and in what order? The recommended order
-  is RE-02 first (a security change of a few lines), then RE-01 (one entry in
-  `AGENTS.md`), then the rest when their files are next touched.
 - Should a fresh `npm ci` be part of the next edition? This run trusted the
   installed packages, after checking them with `npm ls --all`.
 
