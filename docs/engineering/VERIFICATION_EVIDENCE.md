@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-011</b></td>
 <td align="center"><b><i>Verification evidence</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-11-27 by="Ntokozo Maselala" body=39eb21a0a648 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-11-30 by="Ntokozo Maselala" body=091e3e12bc86 -->
 
 # Verification evidence
 
@@ -194,3 +194,19 @@ n=40000 old 720.5ms new 0.01ms
 Doubling the length quadruples the time. `supplier-fields.test.ts` gives
 `cleanWebsite` 200,000 separators and allows 500 ms; on that curve the old regex
 would take about 18 s, so the test fails on the old code.
+
+## Readiness evidence run, 2026-11-30
+
+Every gate run again on `main` at `9dfe496`, each suite on its own new database.
+The commands, exit statuses and results are in the
+[readiness evidence report](READINESS_EVIDENCE_REPORT.md):
+
+- **Unit tests:** backend 1,464 / 1,464, frontend 1,672 / 1,672.
+- **Integration:** 423 / 423 on a new database; on a reused one, 420 passed
+  and 3 skipped.
+- **Browser tests:** 8 / 8, the first run on a developer machine.
+- **Backup-and-restore drill:** both runs OK.
+- **Migrations:** 76 applied, no drift.
+- **Security:** 0 vulnerabilities; gitleaks found no new leak in 613 commits;
+  CodeQL 0 alerts.
+- **Documents:** 223 current.

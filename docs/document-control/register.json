@@ -1241,6 +1241,11 @@
       "type": "Engineering Assurance"
     },
     {
+      "id": "AFRI-OMS-ENG-014",
+      "path": "docs/engineering/READINESS_EVIDENCE_REPORT.md",
+      "type": "Engineering Assurance"
+    },
+    {
       "id": "AFRI-OMS-GEN-001",
       "path": "README.md",
       "type": "Repository Overview"

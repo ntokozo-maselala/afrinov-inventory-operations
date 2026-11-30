@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-11-27 by="Ntokozo Maselala" body=eb7af99e8212 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-11-30 by="Ntokozo Maselala" body=3cb04bd1122e -->
 
 # Document Register
 
@@ -19,7 +19,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 > Afrinov document control allocates numbers from the company register (the scheme behind
 > numbers such as AFRI-01D-10-01-088). Changing them is one edit to `register.json`.
 
-222 documents.
+223 documents.
 
 | ID | Title | Type | Last updated | By |
 |---|---|---|---|---|
@@ -228,13 +228,14 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-ENG-004 | [Exceptions register](../engineering/EXCEPTIONS.md) | Engineering Assurance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-005 | [Implementation roadmap](../engineering/IMPLEMENTATION_ROADMAP.md) | Engineering Assurance | 27/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-006 | [Quality gates](../engineering/QUALITY_GATES.md) | Engineering Assurance | 27/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-007 | [Engineering assurance](../engineering/README.md) | Index | 27/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-007 | [Engineering assurance](../engineering/README.md) | Index | 30/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-008 | [Risk register](../engineering/RISK_REGISTER.md) | Engineering Assurance | 27/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-009 | [Security controls](../engineering/SECURITY_CONTROLS.md) | Engineering Assurance | 27/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-010 | [Testing guide](../engineering/TESTING_GUIDE.md) | Engineering Assurance | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-011 | [Verification evidence](../engineering/VERIFICATION_EVIDENCE.md) | Engineering Assurance | 27/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-012 | [Production readiness assessment](../engineering/PRODUCTION_READINESS_ASSESSMENT.md) | Engineering Assurance | 27/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-013 | [Remediation plan](../engineering/REMEDIATION_PLAN.md) | Engineering Assurance | 27/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-011 | [Verification evidence](../engineering/VERIFICATION_EVIDENCE.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-012 | [Production readiness assessment](../engineering/PRODUCTION_READINESS_ASSESSMENT.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-013 | [Remediation plan](../engineering/REMEDIATION_PLAN.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-014 | [Readiness evidence report](../engineering/READINESS_EVIDENCE_REPORT.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-001 | [Afrinov Inventory & Operations Platform](../../README.md) | Repository Overview | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-002 | [Afrinov Inventory & Operations Platform — Documentation](../../afrinov-docs/docs/README.md) | Index | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-003 | [Architecture & Product Decision Log](../../decision-log.md) | Decision Records | 26/11/2026 | Ntokozo Maselala |
