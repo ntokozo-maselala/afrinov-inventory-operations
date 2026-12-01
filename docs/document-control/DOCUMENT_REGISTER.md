@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-01 by="Ntokozo Maselala" body=81ac30a24cd6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-01 by="Ntokozo Maselala" body=9ddbd79ee0b6 -->
 
 # Document Register
 
@@ -25,7 +25,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 |---|---|---|---|---|
 | AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 01/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-01-001 | [Business Capability Map](../../afrinov-docs/docs/01-product/capability-map.md) | Product | 26/11/2026 | Ntokozo Maselala |
@@ -84,7 +84,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-06-009 | [Security Architecture (Overview)](../../afrinov-docs/docs/06-system-architecture/security-architecture.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-010 | [System Context](../../afrinov-docs/docs/06-system-architecture/system-context.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-07-001 | [Audit Model](../../afrinov-docs/docs/07-data/audit-model.md) | Data Architecture | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-07-002 | [Database Schema](../../afrinov-docs/docs/07-data/database-schema.md) | Data Architecture | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-07-002 | [Database Schema](../../afrinov-docs/docs/07-data/database-schema.md) | Data Architecture | 01/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-07-003 | [Migration Strategy](../../afrinov-docs/docs/07-data/migration-strategy.md) | Data Architecture | 01/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-001 | [API Architecture](../../afrinov-docs/docs/08-api/api-architecture.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-002 | [API Conventions](../../afrinov-docs/docs/08-api/api-conventions.md) | API Reference | 26/11/2026 | Ntokozo Maselala |

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-12-01 by="Ntokozo Maselala" body=fd4851564ae6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-12-01 by="Ntokozo Maselala" body=bb7efa82e9ae -->
 
 # Migration Strategy
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the mapping refresh and repeated rows in PR #227, 2026-12-01
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the mapping refresh and repeated rows in PR #227, 2026-12-01; packs, codes, spellings and data exceptions at migration 20260101000075, 2026-12-01
 
 Two kinds of migration exist: **schema migrations** (how the database
 structure changes) and the **workbook import** (how the stock workbook's
@@ -63,7 +63,9 @@ dataset as `07__July_2026_Report.xlsm` described in
 files go to `import-reports/` (git-ignored: they contain business data).
 
 ### Steps
-1. **Dry run** (default; never touches the database):
+1. **Dry run** (default; never writes to the database. With `DATABASE_URL`
+   set it reads two things from it: the unit list, and the spellings of
+   places the platform already knows):
    `npm run import:workbook -- --file <workbook.xlsm>`. Reads and checks
    every row and writes `workbook-dry-run-<timestamp>.md` listing what
    would be loaded and every problem, each marked BLOCKING or review.
@@ -73,7 +75,12 @@ files go to `import-reports/` (git-ignored: they contain business data).
      spelling, with its type and the room it is located in (a rack's room,
      named by the storeman; a rack left without one is listed for review).
      Rows are matched by category, old Product ID, item name and
-     location as written, not by row number.
+     location as written, not by row number. An item counted in packs but
+     kept in m, l or kg has a **Pack size** and **Pack label** (a 5 l tin: l,
+     5, tin); its counts and price are read per pack, so 1.5 tins at R92 load
+     as 7.5 l at R18.40 (ADR-048). The dry run reads the spellings the
+     platform already knows (`location_aliases`) and suggests each as its
+     place.
    - `master-data.xlsx` — projects and recipients from the workbook lists;
      suppliers are typed in by the buyer (the workbook has none).
    The storeman and buyer correct these; later dry runs read them back and
@@ -119,7 +126,17 @@ files go to `import-reports/` (git-ignored: they contain business data).
    existing ones, rooms first, each in its room by the Locations page's
    rules), items, and one RECEIPT per item and location with
    `reference_type = 'OpeningBalance'`, dated `--date`, and writes an
-   `IMPORT_OPENING_BALANCES` audit entry.
+   `IMPORT_OPENING_BALANCES` audit entry. In the same transaction it keeps
+   what it learnt (ADR-048): each item's workbook Product IDs and names
+   (`material_codes`), each spelling of a place it used (`location_aliases`;
+   it stops if a spelling already means another place), its pack, and one
+   `data_exceptions` row, OPEN, for each default of the kinds ADR-048 lists
+   (negative stock taken as 0, a price missing or chosen from two, an item in
+   "To be placed", a mapping row changed for the reviewer, and so on), linked
+   to its item or location where known. Defaults a reviewed mapping settles
+   (a new SKU for a missing or reused Product ID, repeated tool rows kept as
+   separate tools) and blank Required Stock (Stock status shows it as Not
+   set) get none.
 4. **Reconcile** (read-only):
    `npm run import:workbook -- --file <workbook> --reconcile`. Compares, per
    category, item count, units and rand value of the posted opening

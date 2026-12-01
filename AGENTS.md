@@ -203,6 +203,17 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `parseQuantity` (`src/lib/quantity.ts`, with the same `remainder` option),
   never `type="number"`, for a stock quantity. A new spelling of a unit goes in
   `UNIT_ALIASES`.
+- **A pack is a view of the unit, never a unit (ADR-048).** An item counted in
+  packs (a 5 l tin) is kept in its measured unit with `pack_size` and
+  `pack_label`; stock, issues, counts and the whole-unit rule stay in the unit,
+  and screens show the packs beside it (`src/lib/packs.ts`). A pack needs both
+  fields, a size above 0 (both also checked by the database) and a measured
+  unit (checked by `checkPack` and the import, not the database, like the
+  whole-unit rule). The import
+  multiplies workbook counts by the size and divides the price. What it keeps
+  of the workbook goes in `material_codes`, `location_aliases` and
+  `data_exceptions`; a data exception is only added, then CONFIRMED or FIXED
+  with `resolved_at`, never deleted by the app.
 - **Stock never goes below zero: lock, then read (ADR-047).** A path that moves
   stock takes `lockInventoryBalances` for every balance it touches *before*
   reading any of them, then checks, writes the ledger line and calls

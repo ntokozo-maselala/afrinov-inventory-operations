@@ -8,7 +8,7 @@ import type { MaterialCategory } from '@prisma/client';
 import { analyseWorkbook, PROBLEM_TEXT, type Analysis, type Problem, type ProblemCode } from './workbook-analysis.js';
 import type { MainRow, NumberCell, WorkbookRead } from './workbook-reader.js';
 import { applyMapping, readMappingSheets, suggestMapping, TO_BE_PLACED, type ItemMapping, type Mapping } from './mapping.js';
-import { refreshBlockedBy, refreshMapping, unitFromName } from './mapping-refresh.js';
+import { packFromName, refreshBlockedBy, refreshMapping, unitFromName } from './mapping-refresh.js';
 import { renderReport } from './workbook-report.js';
 import { kindsFrom, partUnitProblems } from './unit-check.js';
 
@@ -205,9 +205,25 @@ describe('refreshing the mapping file', () => {
     const r = refreshMapping(a, before, kindOf)!;
     expect(r.summary.unitsChanged).toBe(2);
     expect(r.mapping.items.map((m) => m.unitOfMeasure)).toEqual(['m', 'l', 'each']);
-    expect(r.mapping.items[1]!.check).toBe('Unit set to l: 1.5 is part of one each, and the name gives a size');
-    const left = partUnitProblems(applyMapping(a, r.mapping).materials, kindOf);
+    // The length is taken as metres; the tin is a pack of 5 l, so 1.5 tins are 7.5 l (ADR-048).
+    expect(r.mapping.items[0]).not.toHaveProperty('packSize');
+    expect(r.mapping.items[1]).toEqual(expect.objectContaining({
+      packSize: 5, packLabel: 'pack', check: 'Unit set to l, one pack being 5 l: 1.5 packs become 7.5 l',
+    }));
+    const applied = applyMapping(a, r.mapping);
+    expect(applied.materials.find((m) => m.name === 'Enamel paint white-5L')).toEqual(expect.objectContaining({
+      unitOfMeasure: 'l', packSize: 5, packLabel: 'pack', balances: [{ location: 'Paint shop', quantity: 7.5 }],
+    }));
+    const left = partUnitProblems(applied.materials, kindOf);
     expect(left).toEqual([expect.objectContaining({ code: 'PART_UNIT', name: 'Bolt M12' })]);
+  });
+
+  it('reads the pack and its container from the name, and finds none in a length or a plain name', () => {
+    expect(packFromName('Enamel paint white-5L', 'l')).toEqual({ size: 5, label: 'pack' });
+    expect(packFromName('Thinners 25 litre drum', 'l')).toEqual({ size: 25, label: 'drum' });
+    expect(packFromName('Cement 50kg bags', 'kg')).toEqual({ size: 50, label: 'bag' });
+    expect(packFromName('Welding flux 2,5Kg tin', 'kg')).toEqual({ size: 2.5, label: 'tin' });
+    expect(packFromName('Paint white', 'l')).toBeNull();
   });
 
   it('changes the unit on an item\'s other row with it, so the item keeps one unit', () => {

@@ -21,8 +21,8 @@ import { unitCode } from '../../shared/units.js';
 import { CATEGORY_SHEETS } from './workbook-reader.js';
 import { locationKey, PROBLEM_TEXT, type Analysis, type PlannedItem, type Problem } from './workbook-analysis.js';
 import {
-  guessLocationType, itemKey, nameKey, numberedKeys, suggestSerial, NO_LOCATION, TO_BE_PLACED,
-  type ItemMapping, type LocationMapping, type Mapping,
+  guessLocationType, itemKey, knownPlaceOf, nameKey, numberedKeys, suggestSerial, NO_LOCATION, TO_BE_PLACED,
+  type ItemMapping, type KnownPlace, type LocationMapping, type Mapping,
 } from './mapping.js';
 import type { KindOf } from './unit-check.js';
 
@@ -57,6 +57,22 @@ export function unitFromName(name: string): 'm' | 'l' | 'kg' | null {
   if (/\d\s*(?:l|lt|ltr|litres?|liters?)\b/i.test(name)) return 'l';
   if (/\d\s*kgs?\b/i.test(name)) return 'kg';
   return null;
+}
+
+/**
+ * The pack an item's name describes, for one given l or kg (ADR-048): "Enamel
+ * paint white-5L" is a pack of 5 l. The label is the container the name names
+ * (tin, drum, bag, ...) or "pack". Lengths have none: a count of metres is
+ * already in m.
+ */
+export function packFromName(name: string, unit: 'l' | 'kg'): { size: number; label: string } | null {
+  const size = unit === 'l'
+    ? /(\d+(?:[.,]\d+)?)\s*(?:l|lt|ltr|litres?|liters?)\b/i.exec(name)?.[1]
+    : /(\d+(?:[.,]\d+)?)\s*kgs?\b/i.exec(name)?.[1];
+  const n = size ? Number(size.replace(',', '.')) : NaN;
+  if (!(n > 0)) return null;
+  const container = /\b(tin|drum|bag|bucket|can|bottle|pail|tub|jar|box|sack)s?\b/i.exec(name)?.[1]?.toLowerCase();
+  return { size: n, label: container ?? 'pack' };
 }
 
 const spelling = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -104,7 +120,7 @@ export function refreshBlockedBy(analysis: Analysis, mappingProblems: readonly P
  * The mapping brought up to date with the workbook, or null when nothing needs
  * changing. `kindOf` gives a unit's kind, as the import checks it.
  */
-export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: KindOf): RefreshedMapping | null {
+export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: KindOf, known?: ReadonlyMap<string, KnownPlace>): RefreshedMapping | null {
   const summary: RefreshSummary = { carried: 0, added: 0, unitsChanged: 0, removed: 0, locationsAdded: 0 };
 
   // 1. Exact matches, as applyMapping makes them, before anything is reused. A
@@ -132,7 +148,7 @@ export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: Kin
   const nextSku = skuMaker(new Set(mapping.items.map((m) => m.sku?.toUpperCase()).filter((s): s is string => !!s)));
 
   const items: ItemMapping[] = [];
-  const unitChanges = new Map<string, { from: string; to: string }>();
+  const unitChanges = new Map<string, { from: string; to: string; pack: { size: number; label: string } | null }>();
   for (const item of analysis.items) {
     let base: ItemMapping;
     const notes: string[] = [];
@@ -168,25 +184,36 @@ export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: Kin
 
     // 3. Part of a whole unit, where the name gives the measure.
     let unit = base.unitOfMeasure;
-    if (unit && kindOf(unitCode(unit)) === 'COUNTED' && (!whole(item.quantity) || !whole(item.requiredStock))) {
+    let pack: { size: number; label: string } | null = null;
+    if (unit && kindOf(unitCode(unit)) === 'COUNTED' && !base.packSize && (!whole(item.quantity) || !whole(item.requiredStock))) {
       const suggested = unitFromName(item.name);
       if (suggested && kindOf(suggested) === 'MEASURED') {
-        const part = whole(item.quantity) ? `required stock ${show(item.requiredStock)}` : show(item.quantity);
-        notes.push(`Unit set to ${suggested}: ${part} is part of one ${unitCode(unit)}, and the name gives a size`);
-        if (base.sku) unitChanges.set(base.sku.toUpperCase(), { from: unitCode(unit), to: suggested });
+        // The figure that holds the part: the stock, or else the Required Stock.
+        const partOf = whole(item.quantity) ? item.requiredStock : item.quantity;
+        const part = whole(item.quantity) ? `required stock ${show(partOf)}` : show(partOf);
+        // A volume or weight in the name is the pack the workbook counts (a 5 l tin); a length is not.
+        pack = suggested === 'm' ? null : packFromName(item.name, suggested);
+        notes.push(pack
+          ? `Unit set to ${suggested}, one ${pack.label} being ${show(pack.size)} ${suggested}: ${part} ${pack.label}s become ${show(partOf * pack.size)} ${suggested}`
+          : `Unit set to ${suggested}: ${part} is part of one ${unitCode(unit)}, and the name gives a size`);
+        if (base.sku) unitChanges.set(base.sku.toUpperCase(), { from: unitCode(unit), to: suggested, pack });
         unit = suggested;
         summary.unitsChanged++;
       }
     }
-    items.push({ ...base, unitOfMeasure: unit, row: undefined, check: joinChecks(base.check, ...notes) });
+    items.push({
+      ...base, unitOfMeasure: unit, row: undefined, check: joinChecks(base.check, ...notes),
+      ...(pack ? { packSize: pack.size, packLabel: pack.label } : {}),
+    });
   }
   for (const m of repeated) items.push({ ...m, row: undefined });
-  // One item kept in two places has one unit: change its other rows with it.
+  // One item kept in two places has one unit and one pack: change its other rows with it.
   for (const r of items) {
     const change = r.sku ? unitChanges.get(r.sku.toUpperCase()) : undefined;
     if (change && r.unitOfMeasure && unitCode(r.unitOfMeasure) === change.from) {
       r.unitOfMeasure = change.to;
-      r.check = joinChecks(r.check, `Unit set to ${change.to} with the item's other row`);
+      if (change.pack) Object.assign(r, { packSize: change.pack.size, packLabel: change.pack.label });
+      r.check = joinChecks(r.check, `Unit set to ${change.to}${change.pack ? ` in ${change.pack.label}s of ${show(change.pack.size)}` : ''} with the item's other row`);
     }
   }
   const removedRows = mapping.items.filter((m) => !used.has(m));
@@ -196,13 +223,18 @@ export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: Kin
   const locations: LocationMapping[] = mapping.locations.map((l) => ({ ...l, row: undefined }));
   const bySpelling = new Map(locations.map((l) => [spelling(l.asWritten ?? NO_LOCATION), l]));
   for (const group of analysis.locations) {
+    // A spelling the platform already knows (location_aliases, ADR-048), anywhere in the group, means that place.
+    const knownInGroup = group.spellings.map((g) => knownPlaceOf(known, g.text)).find((k) => k);
     for (const s of group.spellings) {
       if (bySpelling.has(spelling(s.text))) continue;
-      // A mapped spelling of the same place, even when the workbook no longer uses it ("A-2" now "A2").
+      const knownPlace = knownPlaceOf(known, s.text) ?? knownInGroup;
+      // Otherwise a mapped spelling of the same place, even when the workbook no longer uses it ("A-2" now "A2").
       const sibling = locations.find((l) => l.asWritten && l.platformName && locationKey(l.asWritten) === group.key);
-      const added: LocationMapping = sibling
-        ? { asWritten: s.text, platformName: sibling.platformName, type: sibling.type, locatedIn: sibling.locatedIn, check: `New spelling of "${sibling.asWritten}": mapped the same way` }
-        : { asWritten: s.text, platformName: spelling(s.text), type: guessLocationType(s.text), locatedIn: null, check: 'New location in the workbook: check its name, type and room' };
+      const added: LocationMapping = knownPlace
+        ? { asWritten: s.text, platformName: knownPlace.platformName, type: knownPlace.type, locatedIn: knownPlace.locatedIn, check: `A spelling the platform knows: it means "${knownPlace.platformName}"` }
+        : sibling
+          ? { asWritten: s.text, platformName: sibling.platformName, type: sibling.type, locatedIn: sibling.locatedIn, check: `New spelling of "${sibling.asWritten}": mapped the same way` }
+          : { asWritten: s.text, platformName: spelling(s.text), type: guessLocationType(s.text), locatedIn: null, check: 'New location in the workbook: check its name, type and room' };
       locations.push(added);
       bySpelling.set(spelling(s.text), added);
       summary.locationsAdded++;

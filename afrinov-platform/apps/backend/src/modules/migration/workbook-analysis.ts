@@ -45,6 +45,7 @@ export type ProblemCode =
   // Whole units (see unit-check.ts; system audit H6).
   | 'PART_UNIT'
   | 'UNLISTED_UNIT'
+  | 'PACK_ON_COUNTED_UNIT'
   // Projects, recipients and suppliers (see master-data.ts).
   | 'MASTER_DATA_INVALID'
   | 'MASTER_DATA_NOT_LISTED';
@@ -70,6 +71,7 @@ export const PROBLEM_TEXT: Record<ProblemCode, { severity: 'error' | 'review'; t
   TOOL_ON_SEVERAL_ROWS: { severity: 'review', title: 'Same tool on several rows', resolution: 'Imported as separate tools, one per row (several grinders of one model, say). To make them one set, merge the rows in the workbook.' },
   TOOL_CHECKED_OUT: { severity: 'review', title: 'Tool checked out in the workbook', resolution: 'Imported as owned and in store. Record who has it once tool check-out is in the platform.' },
   PART_UNIT: { severity: 'error', title: 'Part of a unit on a counted item', resolution: 'In the mapping file, give the item a measured unit (m, kg, l) if it is measured, or correct the count in the workbook to a whole number.' },
+  PACK_ON_COUNTED_UNIT: { severity: 'error', title: 'Pack on an item counted in whole units', resolution: 'A pack is so much of m, l or kg (a 5 l tin). In the mapping file, give the item a measured unit, or clear its Pack size and Pack label.' },
   UNLISTED_UNIT: { severity: 'error', title: 'Unit not on the list', resolution: 'In the mapping file, choose a unit on the list (Settings → Inventory → Units), such as each, pair, box, m or kg.' },
   MAPPING_SHEET_MISSING: { severity: 'error', title: 'Mapping file sheet missing', resolution: 'Delete the mapping file and run the dry run again to get a fresh one.' },
   MAPPING_HEADER_MISSING: { severity: 'error', title: 'Mapping file column missing, renamed or repeated', resolution: 'Put the column header back exactly as the dry run wrote it, once (the earlier copy of the file shows it); until then the rows on that sheet can\'t be read reliably.' },
@@ -116,6 +118,8 @@ export interface PlannedItem {
   unitPrice: number | null;
   /** Product IDs of identical repeated rows counted once with this one (see DUPLICATE_ROW_MERGED). */
   mergedProductIds?: string[];
+  /** Those repeated rows, on the same sheet. */
+  mergedRows?: number[];
 }
 
 export interface CategoryTotals {
@@ -262,6 +266,7 @@ export function analyseWorkbook(read: WorkbookRead): Analysis {
       seenRow.set(key, item);
     } else if (item.category !== 'TOOLS' && figuresOf.get(item) === figuresOf.get(first)) {
       merged.add(item);
+      first.mergedRows = [...(first.mergedRows ?? []), item.row];
       if (item.oldProductId && item.oldProductId !== first.oldProductId && !first.mergedProductIds?.includes(item.oldProductId)) {
         first.mergedProductIds = [...(first.mergedProductIds ?? []), item.oldProductId];
       }

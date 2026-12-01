@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-002</b></td>
 <td align="center"><b><i>Database Schema</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-11-26 by="Ntokozo Maselala" body=db35e4a2c77c -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-01 by="Ntokozo Maselala" body=67fe79b62139 -->
 
 # Database Schema
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01
 
 PostgreSQL 16, defined in `afrinov-platform/apps/backend/prisma/schema.prisma`
 and created by the SQL migrations in `prisma/migrations/` (history in
@@ -32,7 +32,9 @@ Quantities and money are `DECIMAL(18,4)`.
 ## Master data
 | Table (model) | Key columns | Constraints and notes |
 |---|---|---|
-| `materials` (Material) | id, sku, name, description, category, unit_of_measure, required_stock (default 0), unit_cost (nullable), active, track_use (default false, ADR-026) | sku unique; indexes on category, active |
+| `materials` (Material) | id, sku, name, description, category, unit_of_measure, required_stock (default 0), unit_cost (nullable), active, track_use (default false, ADR-026), pack_size and pack_label (nullable, ADR-048) | sku unique; indexes on category, active; a pack is both or neither, its size above 0 and its label not blank (`materials_pack_size_positive`, `materials_pack_size_with_label`, `materials_pack_label_not_blank`) |
+| `material_codes` (MaterialCode) | id, material_id, code, name_as_written, source, import_id, created_at | an item's earlier codes, from the workbook (ADR-048); unique (material_id, code); index on code; FK material (cascade); code not blank |
+| `location_aliases` (LocationAlias) | id, alias, location_id, source, import_id, created_at | a spelling of a place and the location it means (ADR-048); alias unique; index on location_id; FK location (cascade); alias not blank |
 | `locations` (Location) | id, name, code, type, active, address, description, contact_person, contact_phone, contact_email, notes, created_by_id, updated_by_id | name unique; code unique; indexes on type, active |
 | `racks` (Rack) | id, code, name, description, location_id, project_number, capacity, status, notes | code unique; optional FKs to location and project; indexes on location_id, project_number, status |
 | `suppliers` (Supplier) | id, name, contact_name, contact_email, contact_phone, notes, active | case-insensitive unique name via citext index `suppliers_name_ci_key`; plain index on name |
@@ -164,6 +166,7 @@ It is a polymorphic text pair, not a foreign key.
 ## Settings and audit
 | Table (model) | Key columns | Constraints and notes |
 |---|---|---|
+| `data_exceptions` (DataException) | id, kind, status (default OPEN), material_id, location_id, sheet, row, product_id, item_name, detail, source, import_id, created_at, resolved_at, resolved_by_id, resolution_note | a default the import applied, kept until confirmed or fixed (ADR-048); status OPEN, CONFIRMED or FIXED (`data_exceptions_status_check`), with resolved_at exactly when not OPEN (`data_exceptions_resolved_when_closed`); indexes on status, material_id, import_id; FKs to material, location and resolver set null |
 | `settings` (Setting) | key (PK), value (JSON), type, category, description, is_editable, enum_options, updated_by_id | index on category |
 | `audit_log_entries` (AuditLogEntry) | id, actor_id (no FK), action, entity_type, entity_id, before, after (JSON), created_at | indexes on (entity_type, entity_id), created_at |
 
