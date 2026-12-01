@@ -17,12 +17,14 @@
 //
 // With --reconcile it compares the database with the workbook afterwards, per
 // category and per item, and writes a reconciliation report. Read-only.
-import { access, mkdir, writeFile } from 'node:fs/promises';
-import { basename, join, resolve } from 'node:path';
+import { constants } from 'node:fs';
+import { access, copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readWorkbookFile } from '../src/modules/migration/workbook-reader.js';
 import { analyseWorkbook, PROBLEM_TEXT, RESOLVED_BY_MAPPING, type Problem } from '../src/modules/migration/workbook-analysis.js';
-import { applyMapping, readMappingFile, suggestMapping, writeMappingFile, type MappedImport } from '../src/modules/migration/mapping.js';
+import { applyMapping, readMappingFile, suggestMapping, writeMappingFile, type ItemMapping, type MappedImport } from '../src/modules/migration/mapping.js';
+import { refreshBlockedBy, refreshMapping, type RefreshSummary } from '../src/modules/migration/mapping-refresh.js';
 import { applyMasterData, readMasterDataFile, suggestMasterData, writeMasterDataFile, type MasterDataPlan } from '../src/modules/migration/master-data.js';
 import { problemCounts, renderReport } from '../src/modules/migration/workbook-report.js';
 import { kindsFrom, partUnitProblems } from '../src/modules/migration/unit-check.js';
@@ -137,15 +139,34 @@ async function main() {
 
   let problems: Problem[] = analysis.problems;
   let created = false;
+  let refreshed: { backup: string; summary: RefreshSummary; removedRows: ItemMapping[] } | null = null;
   let result: MappedImport | null = null;
   if (await exists(mappingPath)) {
     console.log(`Reading mapping file ${mappingPath}…`);
     const read = await readMappingFile(mappingPath);
-    result = applyMapping(analysis, read.mapping);
-    // Whole units, as the real import checks them, every item at once (system audit H6).
     const units = await unitList();
+    const kindOf = kindsFrom(units);
+    let mapping = read.mapping;
+    // Bring the mapping up to date with the workbook (mapping-refresh.ts), unless
+    // the file itself is broken (a row it couldn't read would be lost) or the
+    // workbook is missing rows for now (a missing sheet, or a row whose name was
+    // cleared): their reviewed mapping rows would be left out as gone.
+    const blockedBy = refreshBlockedBy(analysis, read.problems, mapping);
+    const refresh = blockedBy ? null : refreshMapping(analysis, mapping, kindOf);
+    if (blockedBy) console.log(`Mapping file not brought up to date: ${blockedBy}. Fix that first.`);
+    if (refresh) {
+      const stamp = new Date().toISOString().slice(0, 23).replace(/[:T.]/g, '-');
+      const backup = join(dirname(mappingPath), `mapping-before-refresh-${stamp}.xlsx`);
+      // Never over an earlier copy.
+      await copyFile(mappingPath, backup, constants.COPYFILE_EXCL);
+      await writeMappingFile(mappingPath, refresh.mapping, analysis);
+      mapping = refresh.mapping;
+      refreshed = { backup, summary: refresh.summary, removedRows: refresh.removedRows };
+    }
+    result = applyMapping(analysis, mapping);
+    // Whole units, as the real import checks them, every item at once (system audit H6).
     console.log(units ? 'Units checked against the database\'s list.' : 'Units checked against the list at release (no database to read): a unit added since is taken as measured.');
-    const unitProblems = partUnitProblems(result.materials, kindsFrom(units));
+    const unitProblems = partUnitProblems(result.materials, kindOf);
     result = { ...result, problems: [...result.problems, ...unitProblems] };
     problems = [...analysis.problems.filter((p) => !RESOLVED_BY_MAPPING.has(p.code)), ...read.problems, ...result.problems];
   } else {
@@ -170,7 +191,7 @@ async function main() {
   const reportPath = join(outDir, `workbook-dry-run-${generatedAt.toISOString().slice(0, 19).replace(/[:T]/g, '-')}.md`);
   await writeFile(reportPath, renderReport(analysis, {
     file: basename(file), generatedAt, problems,
-    mapping: { file: basename(mappingPath), created, result },
+    mapping: { file: basename(mappingPath), created, result, ...(refreshed ? { refreshed: { backup: basename(refreshed.backup), summary: refreshed.summary, removedRows: refreshed.removedRows } } : {}) },
     masterData: { file: basename(masterPath), created: masterCreated, plan: masterPlan },
   }), 'utf8');
 
@@ -185,6 +206,11 @@ async function main() {
   }
   console.log(`Report: ${reportPath}`);
   if (created) console.log(`Mapping file created: ${mappingPath}. Review it, save it, and run this again.`);
+  if (refreshed) {
+    const s = refreshed.summary;
+    console.log(`Mapping file brought up to date with the workbook: kept under a changed Product ID or spelling ${s.carried}, new rows ${s.added}, units changed ${s.unitsChanged}, rows the workbook no longer has ${s.removed}, locations added ${s.locationsAdded}.`);
+    console.log(`The earlier file is kept as ${refreshed.backup}. Each changed row says why in its Check column.`);
+  }
   if (masterCreated) console.log(`Projects, recipients and suppliers file created: ${masterPath}. Review it, save it, and run this again.`);
   const blocking = problems.filter((p) => PROBLEM_TEXT[p.code].severity === 'error').length;
   console.log(blocking === 0
@@ -202,6 +228,7 @@ async function main() {
     return;
   }
   if (!result || !masterPlan) throw new Error('The import needs reviewed mapping and master-data files; one was only just created.');
+  if (refreshed) throw new Error('Not imported: this run brought the mapping file up to date. Look over the rows marked in its Check column, then run the import again. Nothing was written to the database.');
   if (blocking > 0) throw new Error('Not imported: fix the blocking problems first. Nothing was written to the database.');
   await apply(file, result, masterPlan, values);
 }
