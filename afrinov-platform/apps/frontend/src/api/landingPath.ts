@@ -17,7 +17,7 @@ const LANDING_PATHS: Record<string, string> = {
 };
 
 /** Roles that do more than issue at the counter, so start on the Dashboard under "by-role". */
-const OVERVIEW_ROLES = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'APPROVER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER'];
+const OVERVIEW_ROLES = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'APPROVER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'QUALITY_ENGINEER'];
 /**
  * Roles that sign project orders and nothing else, so start on the orders
  * waiting for them. The Procurement Manager and Workshop Manager sign Stores

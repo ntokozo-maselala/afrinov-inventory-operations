@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-01 by="Ntokozo Maselala" body=d5cfae883c93 -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-01 by="Ntokozo Maselala" body=e0ff98bd40be -->
 
 # Authorization
 
@@ -22,15 +22,16 @@ role's grants each time it runs.
 ## Roles as implemented
 | Role | Permissions |
 |---|---|
-| ADMIN | All 43 permission codes; signs purchase orders, and approves project issues, only by also holding the role that does (ADR-030, ADR-043) |
+| ADMIN | All 46 permission codes; signs purchase orders, and approves project issues, only by also holding the role that does (ADR-030, ADR-043) |
 | STORE_CONTROLLER | create/edit material; create/edit/delete location, manage location status; receive, issue, transfer, adjust inventory; reverse inventory transaction; manage racks, projects, recipients; order Stores stock: see, raise, edit, submit, approve (within his approval limit), cancel, close and receive orders without a project (ADR-020, ADR-021), but not project orders or RFQs; receive project orders through a receiving view with no prices, into stock held for the project (ADR-027); view goods receipts; view reports; view users (lookup); check out/in tool; change a tool loan's due date; see and close the defaults the workbook import took, on Data to check (`manage:data_exceptions`, ADR-048) |
 | PROCUREMENT | create/edit supplier; view, create, submit, cancel, close project orders (those with a project, ADR-020), whose delivery the store receives (ADR-027), and requests for quotation, recommending one supplier's quote on each for Sales to cost from (not an award); no Stores orders; receive inventory; view goods receipts; manage projects; view reports |
 | APPROVER | view project orders; view reports. Signs nothing since ADR-030 |
 | PROCUREMENT_MANAGER | sign project and Stores orders (ADR-030), and see them; view Sales RFQs and labour rates; view reports |
-| DIRECTOR | sign project orders at or above the threshold (ADR-030), and see project orders; stand in for the Workshop Manager approving project issues (`approve:project_issue`, ADR-043); view Sales RFQs and approve their price or send them back (`approve:sales_rfq`), never one they raised or submitted; view labour rates; view reports |
-| CEO | stand in on project orders (ADR-030), and see them; view Sales RFQs and labour rates; view reports |
-| WORKSHOP_MANAGER | stand in on project and Stores orders (ADR-030), and see them; approve or reject the storeman's issues of project material, possibly for less (`approve:project_issue`, ADR-043); keep the labour rates Sales prices labour at (`manage:labour_rates`); view reports |
+| DIRECTOR | sign project orders at or above the threshold (ADR-030), and see project orders; stand in for the Workshop Manager approving project issues (`approve:project_issue`, ADR-043) and approving or sending back quality plans (by role, ADR-055); view Sales RFQs and approve their price or send them back (`approve:sales_rfq`), never one they raised or submitted; view labour rates; see quality plans (`view:quality`, ADR-049); view reports |
+| CEO | stand in on project orders (ADR-030), and see them; view Sales RFQs and labour rates; see quality plans (`view:quality`); view reports |
+| WORKSHOP_MANAGER | stand in on project and Stores orders (ADR-030), and see them; approve or reject the storeman's issues of project material, possibly for less (`approve:project_issue`, ADR-043); keep the labour rates Sales prices labour at (`manage:labour_rates`); see quality plans (`view:quality`, ADR-049), draft and edit them and raise and file quality records (`contribute:quality`), and approve them or send a draft back, approving being kept to this role and the Director (ADR-055); plans are signed on paper (ADR-056); view reports |
 | SALES | view and manage Sales RFQs, whose price and margin buyers and the store can't see (`view:sales_rfq`, `manage:sales_rfq`): raise, edit, submit to the Director and cancel, choosing one supplier's quote on each of the project's sent Procurement RFQs (supplier names and quote totals only, with Procurement's recommendation; no line prices, and no Procurement RFQ to open or change) and reading the labour rates; the Procurement savings report, which needs `view:sales_rfq`; manage projects; view reports. No suppliers, purchase orders or Procurement RFQs |
+| QUALITY_ENGINEER | see every project's Quality Control Plan (`view:quality`), draft, edit, revise and discard plans (`manage:quality`), approval being the Workshop Manager's (ADR-049, ADR-055); print the plan in force for signing on paper and upload the signed copy once every step is signed, by role (ADR-056); record a concession's outcome from its signed copy (ADR-058) and answer and close technical queries; view reports |
 | TECHNICIAN | issue inventory; view reports; view users (lookup); check out/in tool |
 | VIEWER | view reports |
 

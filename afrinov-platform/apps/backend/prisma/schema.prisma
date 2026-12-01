@@ -36,6 +36,8 @@ enum RoleName {
   CEO
   WORKSHOP_MANAGER
   SALES
+  // Owns a project's Quality Control Plan, its records and its data pack (ADR-049).
+  QUALITY_ENGINEER
 }
 
 // The signatures an order can need, in the order they are signed.
@@ -65,50 +67,62 @@ model User {
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
-  roles                   UserRole[]
-  settingsUpdated         Setting[]                @relation("SettingUpdatedBy")
-  purchaseOrders          PurchaseOrder[]          @relation("PO_CreatedBy")
-  approvedPurchaseOrders  PurchaseOrder[]          @relation("PO_ApprovedBy")
-  shippedPurchaseOrders   PurchaseOrder[]          @relation("PO_ShippedBy")
-  deliveredPurchaseOrders PurchaseOrder[]          @relation("PO_DeliveredBy")
-  cancelledPurchaseOrders PurchaseOrder[]          @relation("PO_CancelledBy")
-  closedPurchaseOrders    PurchaseOrder[]          @relation("PO_ClosedBy")
-  purchaseOrderSignatures PurchaseOrderSignature[] @relation("PO_SignedBy")
-  goodsReceipts           GoodsReceipt[]           @relation("GR_ReceivedBy")
-  inventoryTransactions   InventoryTransaction[]
-  managedProjects         Project[]                @relation("ProjectManager")
-  rfqs                    Rfq[]                    @relation("RFQ_CreatedBy")
-  sentRfqs                Rfq[]                    @relation("RFQ_SentBy")
-  awardedRfqs             Rfq[]                    @relation("RFQ_AwardedBy")
-  cancelledRfqs           Rfq[]                    @relation("RFQ_CancelledBy")
-  recommendedRfqs         Rfq[]                    @relation("RFQ_RecommendedBy")
-  rfqQuoteFiles           RfqQuoteFile[]           @relation("RFQ_QuoteFileUploadedBy")
-  salesRfqs               SalesRfq[]               @relation("SalesRfq_CreatedBy")
-  submittedSalesRfqs      SalesRfq[]               @relation("SalesRfq_SubmittedBy")
-  approvedSalesRfqs       SalesRfq[]               @relation("SalesRfq_ApprovedBy")
-  returnedSalesRfqs       SalesRfq[]               @relation("SalesRfq_ReturnedBy")
-  cancelledSalesRfqs      SalesRfq[]               @relation("SalesRfq_CancelledBy")
-  idempotencyKeys         IdempotencyKey[]
-  toolLoanExtensions      ToolLoanExtension[]
-  consumableOutcomes      ConsumableOutcome[]
-  materialStatusChanges   MaterialStatusChange[]
-  requestedAdjustments    AdjustmentRequest[]      @relation("AdjustmentRequestedBy")
-  decidedAdjustments      AdjustmentRequest[]      @relation("AdjustmentDecidedBy")
-  adjustmentRequestEvents AdjustmentRequestEvent[] @relation("AdjustmentRequestEventActor")
-  requestedIssues         IssueRequest[]           @relation("IssueRequestedBy")
-  decidedIssues           IssueRequest[]           @relation("IssueDecidedBy")
-  createdProjectSchedules ProjectSchedule[]        @relation("ProjectScheduleCreatedBy")
-  assignedProjectSteps    ProjectStep[]            @relation("ProjectStepAssignee")
-  capturedReceipts        ReceiptConfirmation[]    @relation("ReceiptCapturedBy")
-  costChanges             MaterialCostChange[]
-  signIns                 SignInEvent[]
-  toolRepairsReported     ToolRepair[]             @relation("ToolRepairReportedBy")
-  toolRepairsResolved     ToolRepair[]             @relation("ToolRepairResolvedBy")
-  supplierReturns         SupplierReturn[]
+  roles                      UserRole[]
+  settingsUpdated            Setting[]                   @relation("SettingUpdatedBy")
+  purchaseOrders             PurchaseOrder[]             @relation("PO_CreatedBy")
+  approvedPurchaseOrders     PurchaseOrder[]             @relation("PO_ApprovedBy")
+  shippedPurchaseOrders      PurchaseOrder[]             @relation("PO_ShippedBy")
+  deliveredPurchaseOrders    PurchaseOrder[]             @relation("PO_DeliveredBy")
+  cancelledPurchaseOrders    PurchaseOrder[]             @relation("PO_CancelledBy")
+  closedPurchaseOrders       PurchaseOrder[]             @relation("PO_ClosedBy")
+  purchaseOrderSignatures    PurchaseOrderSignature[]    @relation("PO_SignedBy")
+  goodsReceipts              GoodsReceipt[]              @relation("GR_ReceivedBy")
+  inventoryTransactions      InventoryTransaction[]
+  managedProjects            Project[]                   @relation("ProjectManager")
+  rfqs                       Rfq[]                       @relation("RFQ_CreatedBy")
+  sentRfqs                   Rfq[]                       @relation("RFQ_SentBy")
+  awardedRfqs                Rfq[]                       @relation("RFQ_AwardedBy")
+  cancelledRfqs              Rfq[]                       @relation("RFQ_CancelledBy")
+  recommendedRfqs            Rfq[]                       @relation("RFQ_RecommendedBy")
+  rfqQuoteFiles              RfqQuoteFile[]              @relation("RFQ_QuoteFileUploadedBy")
+  salesRfqs                  SalesRfq[]                  @relation("SalesRfq_CreatedBy")
+  submittedSalesRfqs         SalesRfq[]                  @relation("SalesRfq_SubmittedBy")
+  approvedSalesRfqs          SalesRfq[]                  @relation("SalesRfq_ApprovedBy")
+  returnedSalesRfqs          SalesRfq[]                  @relation("SalesRfq_ReturnedBy")
+  cancelledSalesRfqs         SalesRfq[]                  @relation("SalesRfq_CancelledBy")
+  idempotencyKeys            IdempotencyKey[]
+  toolLoanExtensions         ToolLoanExtension[]
+  consumableOutcomes         ConsumableOutcome[]
+  materialStatusChanges      MaterialStatusChange[]
+  requestedAdjustments       AdjustmentRequest[]         @relation("AdjustmentRequestedBy")
+  decidedAdjustments         AdjustmentRequest[]         @relation("AdjustmentDecidedBy")
+  adjustmentRequestEvents    AdjustmentRequestEvent[]    @relation("AdjustmentRequestEventActor")
+  requestedIssues            IssueRequest[]              @relation("IssueRequestedBy")
+  decidedIssues              IssueRequest[]              @relation("IssueDecidedBy")
+  createdProjectSchedules    ProjectSchedule[]           @relation("ProjectScheduleCreatedBy")
+  assignedProjectSteps       ProjectStep[]               @relation("ProjectStepAssignee")
+  capturedReceipts           ReceiptConfirmation[]       @relation("ReceiptCapturedBy")
+  costChanges                MaterialCostChange[]
+  signIns                    SignInEvent[]
+  toolRepairsReported        ToolRepair[]                @relation("ToolRepairReportedBy")
+  toolRepairsResolved        ToolRepair[]                @relation("ToolRepairResolvedBy")
+  supplierReturns            SupplierReturn[]
   // The recipient this person is at the counter, when they are one (system audit F5).
-  recipient               Recipient?
-  monthCloses             MonthClose[]             @relation("MonthClosedBy")
-  resolvedDataExceptions  DataException[]          @relation("DataExceptionResolvedBy")
+  recipient                  Recipient?
+  monthCloses                MonthClose[]                @relation("MonthClosedBy")
+  createdQualityPlans        QualityPlan[]               @relation("QualityPlanCreatedBy")
+  approvedQualityPlans       QualityPlan[]               @relation("QualityPlanApprovedBy")
+  sentBackQualityPlans       QualityPlan[]               @relation("QualityPlanSentBackBy")
+  qualityPlanSignedCopies    QualityPlanSignedCopy[]
+  createdQualityRecords      QualityRecord[]             @relation("QualityRecordCreatedBy")
+  qualityRecordEvents        QualityRecordEvent[]        @relation("QualityRecordEventActor")
+  uploadedQualityFiles       QualityFile[]               @relation("QualityFileUploadedBy")
+  generatedDataPacks         DataPack[]                  @relation("DataPackGeneratedBy")
+  approvedDataPacks          DataPack[]                  @relation("DataPackApprovedBy")
+  dataPackIndexesCreated     DataPackIndex[]             @relation("DataPackIndexCreatedBy")
+  dataPackIndexesSigned      DataPackIndex[]             @relation("DataPackIndexSignedBy")
+  indexTemplateItems         DataPackIndexTemplateItem[]
+  resolvedDataExceptions     DataException[]             @relation("DataExceptionResolvedBy")
 
   @@map("users")
 }
@@ -353,6 +367,10 @@ model Project {
   salesRfqs             SalesRfq[]
   schedules             ProjectSchedule[]
   issueRequests         IssueRequest[]
+  qualityPlans          QualityPlan[]
+  qualityRecords        QualityRecord[]
+  dataPackIndexes       DataPackIndex[]
+  dataPacks             DataPack[]
 
   @@index([status])
   @@index([active])
@@ -424,6 +442,109 @@ model ProjectStep {
   @@index([scheduleId, position])
   @@index([assigneeId])
   @@map("project_steps")
+}
+
+// A project's Quality Control Plan (ADR-049): the inspection and test plan
+// printed as AFRI-02A-<job>-06-05-02. Drafted from the template, approved by
+// the Workshop Manager (or the Director standing in, ADR-055), then changed
+// only by a new revision, which supersedes
+// it when approved. One draft and one approved plan per project at most
+// (partial unique indexes in migration 77).
+enum QualityPlanStatus {
+  DRAFT
+  APPROVED
+  SUPERSEDED
+}
+
+// How a party takes part in a step, as the QCP's legend: Hold, Witness,
+// Review, Verify, Surveillance, Certificate.
+enum QualityCheck {
+  H
+  W
+  R
+  V
+  S
+  C
+}
+
+model QualityPlan {
+  id                String            @id @default(uuid())
+  projectNumber     String            @map("project_number")
+  // 0 for the first; each revision adds one.
+  revision          Int
+  status            QualityPlanStatus @default(DRAFT)
+  clientOrderNumber String?           @map("client_order_number")
+  item              String
+  // As written on the plan ("90", "1 set").
+  quantity          String?
+  drawingNumber     String?           @map("drawing_number")
+  drawingRevision   String?           @map("drawing_revision")
+  // Why this revision was made; null on revision 0.
+  revisionNote      String?           @map("revision_note")
+  createdById       String            @map("created_by_id")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+  approvedById      String?           @map("approved_by_id")
+  approvedAt        DateTime?         @map("approved_at")
+  // The latest send-back by the approver, with what to change (ADR-055).
+  sentBackNote      String?           @map("sent_back_note")
+  sentBackById      String?           @map("sent_back_by_id")
+  sentBackAt        DateTime?         @map("sent_back_at")
+
+  project    Project                @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  createdBy  User                   @relation("QualityPlanCreatedBy", fields: [createdById], references: [id])
+  approvedBy User?                  @relation("QualityPlanApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  sentBackBy User?                  @relation("QualityPlanSentBackBy", fields: [sentBackById], references: [id])
+  steps      QualityPlanStep[]
+  dataPacks  DataPack[]
+  signedCopy QualityPlanSignedCopy?
+
+  @@unique([projectNumber, revision])
+  @@index([status])
+  @@map("quality_plans")
+}
+
+// The plan signed on paper by the Workshop supervisor, the Quality Engineer and
+// the client, stamped and scanned once every step is signed (ADR-056). A table
+// of its own, so the file is never read with the plan; a wrong scan is replaced.
+model QualityPlanSignedCopy {
+  planId       String   @id @map("plan_id")
+  fileName     String   @map("file_name")
+  contentType  String   @map("content_type")
+  size         Int
+  data         Bytes
+  uploadedById String   @map("uploaded_by_id")
+  uploadedAt   DateTime @default(now()) @map("uploaded_at")
+
+  plan       QualityPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  uploadedBy User        @relation(fields: [uploadedById], references: [id])
+
+  @@map("quality_plan_signed_copies")
+}
+
+model QualityPlanStep {
+  id                   String        @id @default(uuid())
+  planId               String        @map("plan_id")
+  // 1 Document Review, 2 Material Control, 3 Workshop Fabrication on the
+  // template; the step is numbered "<stageNo>.<position>".
+  stageNo              Int           @map("stage_no")
+  stageName            String        @map("stage_name")
+  position             Int
+  description          String
+  verificationDocument String?       @map("verification_document")
+  // The record goes in the data pack.
+  dataBook             Boolean       @default(false) @map("data_book")
+  // Column A (Afrinov Workshop), B (Afrinov Quality Engineer), C (Client).
+  workshopCheck        QualityCheck? @map("workshop_check")
+  qualityCheck         QualityCheck? @map("quality_check")
+  clientCheck          QualityCheck? @map("client_check")
+  remarks              String?
+
+  plan    QualityPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  records QualityRecord[]
+
+  @@unique([planId, stageNo, position])
+  @@map("quality_plan_steps")
 }
 
 // Who stock is issued to. The workbook's "Issued To" list mixed workers with
@@ -1298,12 +1419,12 @@ model AdjustmentRequest {
   decisionNote   String?                 @map("decision_note")
   transactionId  String?                 @unique @map("transaction_id")
 
-  material    Material              @relation(fields: [materialId], references: [id])
-  location    Location              @relation(fields: [locationId], references: [id])
-  recipient   Recipient?            @relation(fields: [recipientId], references: [id])
-  requestedBy User                  @relation("AdjustmentRequestedBy", fields: [requestedById], references: [id])
-  decidedBy   User?                 @relation("AdjustmentDecidedBy", fields: [decidedById], references: [id])
-  transaction InventoryTransaction? @relation(fields: [transactionId], references: [id])
+  material    Material                 @relation(fields: [materialId], references: [id])
+  location    Location                 @relation(fields: [locationId], references: [id])
+  recipient   Recipient?               @relation(fields: [recipientId], references: [id])
+  requestedBy User                     @relation("AdjustmentRequestedBy", fields: [requestedById], references: [id])
+  decidedBy   User?                    @relation("AdjustmentDecidedBy", fields: [decidedById], references: [id])
+  transaction InventoryTransaction?    @relation(fields: [transactionId], references: [id])
   events      AdjustmentRequestEvent[]
 
   @@index([status, requestedAt])
@@ -1316,23 +1437,23 @@ model AdjustmentRequest {
 // request as it stood then, so every revision can be read back. Written only
 // through recordRequestEvent, never changed.
 model AdjustmentRequestEvent {
-  id          String                     @id @default(uuid())
-  requestId   String                     @map("request_id")
-  kind        AdjustmentRequestEventKind
-  actorId     String                     @map("actor_id")
-  at          DateTime                   @default(now())
+  id            String                     @id @default(uuid())
+  requestId     String                     @map("request_id")
+  kind          AdjustmentRequestEventKind
+  actorId       String                     @map("actor_id")
+  at            DateTime                   @default(now())
   // The approver's comment, the reason for a rejection or withdrawal, or what
   // whoever asked said on sending it again.
-  note        String?
-  quantity    Decimal                    @db.Decimal(18, 4)
-  reasonCode  AdjustmentReasonCode       @map("reason_code")
-  reasonNote  String?                    @map("reason_note")
-  recipientId String?                    @map("recipient_id")
-  value       Decimal?                   @db.Decimal(18, 2)
+  note          String?
+  quantity      Decimal                    @db.Decimal(18, 4)
+  reasonCode    AdjustmentReasonCode       @map("reason_code")
+  reasonNote    String?                    @map("reason_note")
+  recipientId   String?                    @map("recipient_id")
+  value         Decimal?                   @db.Decimal(18, 2)
   // COMPLETED: the movement it posted (ADR-045).
-  transactionId String?                  @map("transaction_id")
+  transactionId String?                    @map("transaction_id")
   // Order of writing: steps written in one transaction share a time (ADR-045).
-  seq         Int                        @default(autoincrement())
+  seq           Int                        @default(autoincrement())
 
   request AdjustmentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   actor   User              @relation("AdjustmentRequestEventActor", fields: [actorId], references: [id])
@@ -1855,4 +1976,214 @@ model MonthClosePrice {
 
   @@id([month, materialId])
   @@map("month_close_prices")
+}
+
+// A project's quality records (ADR-051): the forms Afrinov fills (NCR, concession,
+// technical query, Certificate of Conformance) and the documents filed as they
+// come (certificates, reports, photos, the client's signed copies).
+enum QualityRecordKind {
+  NCR
+  CONCESSION
+  TECHNICAL_QUERY
+  COC
+  DOCUMENT
+  // A Dimensional Inspection Report (ADR-054): the sheet prepared in the system, measured and signed on paper.
+  INSPECTION_REPORT
+}
+
+// NCR: OPEN, CORRECTED, CLOSED. Concession: PENDING, APPROVED, REJECTED.
+// Technical query: OPEN, ANSWERED, CLOSED. COC: ISSUED. Document: FILED.
+// Any of them may be WITHDRAWN, with a reason.
+enum QualityRecordStatus {
+  OPEN
+  CORRECTED
+  CLOSED
+  PENDING
+  APPROVED
+  REJECTED
+  ANSWERED
+  ISSUED
+  FILED
+  WITHDRAWN
+}
+
+// The data pack section a document goes in, as the Index lists them.
+enum QualityDocumentSection {
+  DRAWING
+  MATERIAL_CERTIFICATE
+  WELDING
+  NDE
+  INSPECTION
+  STRESS_RELIEF
+  TEST
+  CLIENT_SIGNED
+  PICTURE
+  OTHER
+}
+
+model QualityRecord {
+  id                      String                  @id @default(uuid())
+  projectNumber           String                  @map("project_number")
+  kind                    QualityRecordKind
+  // NCR-1404-001, CR-1404-001, TQ-1404-001, AFRI-COC-1404, DOC-1404-001.
+  number                  String                  @unique
+  status                  QualityRecordStatus
+  title                   String
+  // The step of the plan it belongs to, if any; moved to the same step of a revision.
+  stepId                  String?                 @map("step_id")
+  section                 QualityDocumentSection?
+  documentRevision        String?                 @map("document_revision")
+  // The data pack index item it is filed under (ADR-053), by its key; null: by its section or kind.
+  indexItemKey            String?                 @map("index_item_key")
+  // The form's fields, by kind (quality-record.service.ts).
+  fields                  Json                    @default("{}")
+  createdById             String                  @map("created_by_id")
+  createdAt               DateTime                @default(now()) @map("created_at")
+  updatedAt               DateTime                @updatedAt @map("updated_at")
+
+  project               Project              @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  step                  QualityPlanStep?     @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  createdBy             User                 @relation("QualityRecordCreatedBy", fields: [createdById], references: [id])
+  events                QualityRecordEvent[]
+  files                 QualityFile[]
+
+  @@index([projectNumber, kind])
+  @@index([stepId])
+  @@index([status])
+  @@map("quality_records")
+}
+
+// Each step of a record's life, as it stood; rows are only added.
+model QualityRecordEvent {
+  id       String   @id @default(uuid())
+  recordId String   @map("record_id")
+  action   String
+  actorId  String   @map("actor_id")
+  at       DateTime @default(now())
+  note     String?
+  data     Json?
+
+  record QualityRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  actor  User          @relation("QualityRecordEventActor", fields: [actorId], references: [id])
+
+  @@index([recordId, at])
+  @@map("quality_record_events")
+}
+
+// A file of a record: a PDF, JPEG or PNG of at most 10 MB, kept in the
+// database so every backup holds it.
+model QualityFile {
+  id           String   @id @default(uuid())
+  recordId     String   @map("record_id")
+  fileName     String   @map("file_name")
+  contentType  String   @map("content_type")
+  size         Int
+  data         Bytes
+  uploadedById String   @map("uploaded_by_id")
+  uploadedAt   DateTime @default(now()) @map("uploaded_at")
+  // The signed, stamped copy of a form printed from the system (ADR-054): a COC or a Dimensional Inspection Report.
+  signedCopy   Boolean  @default(false) @map("signed_copy")
+
+  record     QualityRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  uploadedBy User          @relation("QualityFileUploadedBy", fields: [uploadedById], references: [id])
+
+  @@index([recordId])
+  @@map("quality_files")
+}
+
+// A project's data pack (ADR-052): every version generated, as one PDF, with
+// the index it was built from and the gaps found then. The Quality Engineer
+// approves one; a later approval supersedes it.
+enum DataPackStatus {
+  DRAFT
+  APPROVED
+  SUPERSEDED
+}
+
+model DataPack {
+  id            String         @id @default(uuid())
+  projectNumber String         @map("project_number")
+  // The plan in force it was built from.
+  planId        String         @map("plan_id")
+  // The index it was built from (ADR-053).
+  indexId       String?        @map("index_id")
+  // 1 for the first; each generation adds one.
+  version       Int
+  status        DataPackStatus @default(DRAFT)
+  // The index: each section and whether it applies, in pack order.
+  sections      Json
+  // What was missing when it was generated.
+  gaps          Json           @default("[]")
+  pageCount     Int            @map("page_count")
+  size          Int
+  data          Bytes
+  generatedById String         @map("generated_by_id")
+  generatedAt   DateTime       @default(now()) @map("generated_at")
+  approvedById  String?        @map("approved_by_id")
+  approvedAt    DateTime?      @map("approved_at")
+
+  project     Project        @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  plan        QualityPlan    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  index       DataPackIndex? @relation(fields: [indexId], references: [id], onDelete: Restrict)
+  generatedBy User           @relation("DataPackGeneratedBy", fields: [generatedById], references: [id])
+  approvedBy  User?          @relation("DataPackApprovedBy", fields: [approvedById], references: [id])
+
+  @@unique([projectNumber, version])
+  @@map("data_packs")
+}
+
+// The default data pack index (ADR-053): the items each project's index starts
+// from, in order. The Quality Engineer keeps it.
+model DataPackIndexTemplateItem {
+  id             String                  @id @default(uuid())
+  position       Int                     @unique
+  name           String
+  // INDEX or QCP: always in the pack, drawn by the system. Null: an item records are filed under.
+  fixed          String?
+  // Documents of this section are filed under the item unless filed elsewhere.
+  defaultSection QualityDocumentSection? @map("default_section")
+  // So are forms of these kinds (NCR, CONCESSION, TECHNICAL_QUERY, COC).
+  defaultKinds   String[]                @default([]) @map("default_kinds")
+  updatedById    String?                 @map("updated_by_id")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+
+  updatedBy User? @relation(fields: [updatedById], references: [id])
+
+  @@map("data_pack_index_template_items")
+}
+
+enum DataPackIndexStatus {
+  DRAFT
+  SIGNED
+  SUPERSEDED
+}
+
+// A project's data pack index (ADR-053), AFRI-02A-<job>-06-05-01: its items, and
+// once printed, signed by the Workshop and Quality and stamped, the scan of
+// it, which is the index page of every pack built from it. A signed index is
+// changed only by a new revision, which supersedes it once signed.
+model DataPackIndex {
+  id                 String              @id @default(uuid())
+  projectNumber      String              @map("project_number")
+  revision           Int
+  status             DataPackIndexStatus @default(DRAFT)
+  // [{ key, name, fixed, applicable, defaultSection, defaultKinds }], in order.
+  items              Json
+  createdById        String              @map("created_by_id")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+  signedFileName     String?             @map("signed_file_name")
+  signedContentType  String?             @map("signed_content_type")
+  signedSize         Int?                @map("signed_size")
+  signedData         Bytes?              @map("signed_data")
+  signedUploadedById String?             @map("signed_uploaded_by_id")
+  signedUploadedAt   DateTime?           @map("signed_uploaded_at")
+
+  project          Project    @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  createdBy        User       @relation("DataPackIndexCreatedBy", fields: [createdById], references: [id])
+  signedUploadedBy User?      @relation("DataPackIndexSignedBy", fields: [signedUploadedById], references: [id], onDelete: Restrict)
+  packs            DataPack[]
+
+  @@unique([projectNumber, revision])
+  @@map("data_pack_indexes")
 }

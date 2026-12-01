@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-01 by="Ntokozo Maselala" body=f4700328896e -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-01 by="Ntokozo Maselala" body=5e834ef780aa -->
 
 # Architecture & Product Decision Log
 
@@ -2003,3 +2003,575 @@ or Suppliers), and closed once as CONFIRMED or FIXED with an optional note; a
 second close, even at the same moment, is refused (409) so the first answer
 stands, and each close is audited. A Dashboard card counts the open ones.
 Tests: `data-exceptions.real-http.test.ts`, `DataToCheck.test.tsx`.
+
+### ADR-049 — Quality Control: a Quality Engineer, and each project's Quality Control Plan
+**Date:** 2026-11-26 · **Status:** Accepted
+
+**Context:** Quality control runs on paper in each project's `05 - Quality`
+folder on OneDrive: a Quality Control Plan (QCP, an inspection and test plan)
+printed, signed by the workshop and Quality, stamped "QC 1" and scanned, then
+the records that prove each step (mill certificates, welder qualifications,
+inspection reports, NDE, concessions, the Certificate of Conformance), all
+printed and scanned again into the data pack the client receives. An analysis
+of the 263 Quality folders under Completed Projects on 25 Nov 2026 found three
+generations of QCP; the current one (AFRI-02A-1438-06-05-02-QCP.xlsx, used
+since about AFRI-1194) has three stages, Document Review, Material Control and
+Workshop Fabrication, with stage 3 rewritten for each item, and each step
+coded per party: A Afrinov Workshop, B Afrinov Quality Engineer, C Client;
+H Hold, W Witness, R Review, V Verify, S Surveillance, C Certificate. The
+report-number column linking a hold point to its record was filled on 20 of
+202 QCPs. The owner decided on 25 Nov 2026: QCP, hold-point sign-offs, records
+and a generated data pack in the system; a new Quality Engineer role signs
+column B and the Workshop Manager column A; the client does not log in, Quality
+uploads the copy the client signed; the current layout is the template. This
+decision covers phases 1 and 2 of the Quality Control Roadmap (the role and the
+plan); sign-offs, records and the data pack follow in their own decisions.
+
+**Decision:**
+- **A Quality Engineer role** (`QUALITY_ENGINEER`, migration 76, on its own as
+  Postgres can't use a new enum value in the transaction that adds it) holds
+  `view:quality`, `manage:quality` and `view:reports`.
+- **Who sees a plan:** `view:quality`, held by the Quality Engineer, the
+  Workshop Manager, the Director and the CEO, and a project's own manager for
+  that project. A Quality section of its own in the menu lists every project's
+  plan for those holding the permission; a project's manager opens theirs from the project.
+- **A plan is drafted from the template, in code** (`quality/qcp-template.ts`):
+  a change to it is a reviewed change, not a setting. Two departures from the
+  workbook: "WSP" reads WPS, and stage 3 gains "Data Pack" before "Release to
+  Client", as AFRI-1404's plan has it, because the data pack's approval will
+  clear that step. Its number is `AFRI-02A-<job>-06-05-02`, the folder scheme.
+- **The plan's life.** Rev 0 is drafted with `manage:quality` (the Quality
+  Engineer; Admin holds every permission), from the header of the client
+  order: item, quantity, order number, drawing and its revision. A draft's
+  header, stages and steps are edited freely; steps are numbered from their
+  order. Approving asks for the Quality Engineer's role as well, so an Admin
+  approves only by holding it (as ADR-043 for project issues), and is refused
+  while any step says nothing about how Workshop or Quality takes part. An
+  approved plan is never edited: a change is a revision, drafted as a copy
+  with a note saying why, which supersedes the one before when approved, the
+  earlier one staying in force until then. A draft can be discarded. A
+  completed or cancelled project's plan no longer changes.
+- **One draft and one approved plan per project**, held by partial unique
+  indexes (migration 77) behind the service, which takes the project's row
+  `FOR UPDATE` before any change to its plans so two people can't draft two
+  plans or approve two revisions at once. A CHECK keeps an approved or
+  superseded plan's approval time.
+- **Every change is logged** to `audit_log_entries` (entity type QualityPlan:
+  CREATE, UPDATE, APPROVE, REVISE, DISCARD). Drafting and revising take an
+  `Idempotency-Key`.
+- Migration `20260101000077_quality_plans` adds `quality_plans` and
+  `quality_plan_steps` and the role's permissions; its rollback,
+  `prisma/rollbacks/20260101000077_quality_plans.sql`, drops them and is
+  tested inside an undone transaction. The role's enum value stays, as
+  Postgres can't remove one.
+
+**Consequences:** Plans are kept in the system from now on; completed
+projects stay in OneDrive and nothing is migrated. The plan has no sign-offs
+yet: phase 3 adds them (the Workshop Manager's column A, a hold point clearing
+only when signed, the record that cleared it), so until then the signed paper
+QCP remains the record. A project with a plan still closes as before; phase 3
+stops a project closing with an open hold point.
+
+**Evidence:** `quality-plan.service.ts`, `quality.routes.ts`,
+`qcp-template.ts`, `permissions.test.ts`, `openapi.test.ts`,
+`integration/quality-plans.real-http.test.ts`, `pages/Quality.tsx`,
+`Quality.test.tsx`, `usePermissions.test.tsx`, `Sidebar.test.tsx`.
+
+### ADR-050 — Hold points: a Quality Control Plan in force is signed step by step, and a hold point stops the work after it
+**Date:** 2026-11-26 · **Status:** Superseded by ADR-056
+
+**Context:** ADR-049 put each project's Quality Control Plan in the system,
+but its sign-offs stayed on the printed QCP: each step's "operation / event
+clearance signature" per party, and the report number of the record that
+cleared it, which was filled on 20 of 202 paper QCPs. The owner decided on
+25 Nov 2026 that the Workshop Manager signs column A, the Quality Engineer
+column B, and the client does not log in: Quality records the copy the client
+signed. The Quality Control Roadmap's phase 3 makes the hold points real.
+
+**Decision:**
+- **Only the plan in force is signed.** A draft isn't approved yet; a
+  superseded revision no longer counts; a completed or cancelled project's
+  plan is closed.
+- **Who signs which column.** A by the Workshop Manager (new permission
+  `sign:quality_workshop`, and the role itself), B by the Quality Engineer,
+  and C recorded by the Quality Engineer naming who signed for the client on
+  the copy. Admin signs only by holding the column's role, as for approvals
+  (ADR-043, ADR-049).
+- **What has to be signed.** A party takes part in a step when its column has
+  a check other than S (Surveillance: spot checks, nothing to sign). A step
+  is cleared once each party taking part has signed, or when the Quality
+  Engineer marks it not applicable with a reason. W (Witness) is signed like
+  the others; a client who did not attend after notice is recorded in the
+  note. C (Certificate) is signed for now and gains its uploaded certificate
+  in phase 4.
+- **A hold point stops the work after it.** An H not yet signed is an open
+  hold point: no later step, in plan order, can be signed, rejected or
+  marked not applicable until it clears. Steps before it can still be signed.
+  The rules are pure functions (`quality-progress.ts`) read by the plan page,
+  Waiting for me, signing and closing a project alike.
+- **A rejection keeps the step open.** A party may reject its part instead of
+  signing, saying why; it signs later once put right. Phase 4 links the
+  rejection to the NCR it raises.
+- **A signature carries its report number**, the QCP's REPORT NUMBER column,
+  typed for now; phase 4 links the record itself.
+- **Withdrawing.** Whoever gave a sign-off, rejection or "not applicable" may
+  withdraw it, with a reason, only while no later step has been signed or
+  skipped. Rows are never deleted; the withdrawal is recorded on the row.
+- **Revisions keep what was signed.** Approving a revision carries the
+  standing sign-offs of the plan it supersedes to the same steps (same stage
+  and description) for each party whose check is unchanged, marked as
+  carried; a party whose check changed signs again.
+- **A project is completed only with no open hold point** on its plan in
+  force (a new closing blocker, `QUALITY`, ADR-038). A job called off may
+  still be cancelled.
+- **Waiting for me** lists, on every plan in force of an open project, the
+  steps up to its next hold point in the columns the person signs.
+- Every change holds the project's row first, as plan changes do, so two
+  signatures can't pass the order check at once. Partial unique indexes keep
+  one standing signature per column and one standing "not applicable" per
+  step; CHECKs require a reason for a rejection or "not applicable", keep
+  "not applicable" to Quality, and record a withdrawal whole. Signing and
+  marking not applicable take an `Idempotency-Key`. Each is audited
+  (entity type QualitySignOff: SIGN, REJECT, NOT_APPLICABLE, WITHDRAW).
+- Migration `20260101000078_quality_sign_offs`; its rollback,
+  `prisma/rollbacks/20260101000078_quality_sign_offs.sql`, drops the table
+  and the permission and is tested inside an undone transaction. Roll 78 back
+  before 76.
+
+**Consequences:** Hold points are signed in the system from now on; the
+printed QCP is no longer the record of who signed, once the pilot agrees. The
+client's sign-off rests on Quality's word until phase 4 stores the signed
+copy. A project with an approved plan can't be completed until its hold
+points are signed or marked not applicable.
+
+**Evidence:** `quality-progress.ts`, `quality-progress.test.ts`,
+`quality-sign-off.service.ts`, `project.service.ts` (closing blockers),
+`integration/quality-sign-offs.real-http.test.ts`, `pages/Quality.tsx`
+(`StepDialog`, `QualityWaiting`), `Quality.test.tsx`, `Sidebar.test.tsx`,
+`usePermissions.test.tsx`.
+
+### ADR-051 — Quality records: NCRs, concessions, technical queries, the Certificate of Conformance and filed documents, each linked to its step
+**Date:** 2026-11-26 · **Status:** Accepted; amended by ADR-056 and ADR-058
+
+**Context:** The evidence that each step of a Quality Control Plan was done
+lived in the project's OneDrive Quality folder as signed paper, scanned: NCRs
+(FORM-NCR-001), concession requests (FORM-AFRI-QAS-003), fabrication technical
+queries (FORM-AFRI-PRJ-009), the Certificate of Conformance, and the
+certificates, reports and photos that come from suppliers and the floor.
+ADR-050 left a sign-off with a typed report number and the client's column on
+Quality's word. The owner decided on 26 Nov 2026: a new Engineer role
+approves concessions as Engineering (T. Nkhuna signed AFRI-1404's), the
+Quality Engineer closes NCRs, and an upload is at most 10 MB.
+
+**Decision:**
+- **One table of records, by kind** (`quality_records`, migration 80): NCR,
+  CONCESSION, TECHNICAL_QUERY, COC and DOCUMENT, numbered per project and
+  kind (NCR-<job>-001, CR-, TQ-, DOC-, and AFRI-COC-<job> as printed), with
+  the paper form's fields kept as JSON and checked by kind in
+  `quality-record.service.ts`. A CHECK holds each kind to its own statuses.
+- **NCR:** raised OPEN by the Quality Engineer or the Workshop Manager (from a
+  rejected sign-off, or on its own), its corrective action recorded
+  (CORRECTED), then CLOSED by the Quality Engineer with whether the action is
+  effective and whether the originator is satisfied. Not effective sends it
+  back to OPEN. **An open NCR on a step stops that step being signed**, and
+  a project is completed only with no open NCR.
+- **Concession:** PENDING until approved for Quality (the Quality Engineer)
+  and for Engineering (the new `ENGINEER` role, migration 79, permission
+  `approve:quality_engineering`), in either order; either may reject it with
+  reasons. A CHECK keeps an approved one to both approvals. Admin approves
+  only by holding the role.
+- **Technical query:** OPEN, ANSWERED by the Engineer or the Quality Engineer,
+  CLOSED by the Quality Engineer.
+- **Certificate of Conformance:** ISSUED by the Quality Engineer against the
+  plan in force, filled from its header and the project's client, only once
+  no hold point before its step is open (or none at all without a step).
+- **Document:** FILED in its data pack section, as the Index lists them:
+  drawings, material certificates, welder qualifications and WPS/PQR, NDE,
+  visual and dimensional reports, stress relief, trial assembly and tests,
+  client signed copies, pictures, other.
+- **Files:** PDF, JPEG or PNG, recognised by their first bytes, at most 10 MB,
+  sent as `application/octet-stream` with the name in `X-File-Name`, kept in
+  `quality_files` (CHECKs on size and type) so every backup holds them.
+  Removed only by whoever added one or the Quality Engineer, while the record
+  is open or filed, and never the last file of a record clearing a sign-off.
+- **A record clears a sign-off.** A sign-off may name its record; its number
+  becomes the report number. A **C (Certificate)** check needs a document or
+  COC to sign, and the **client's column** needs the client's signed copy,
+  filed under Client signed. A record clearing a standing sign-off isn't
+  withdrawn until that sign-off is.
+- **History:** every step of a record is a row of `quality_record_events`,
+  only added, and goes to the audit log (entity type QualityRecord).
+  Raising a record takes an `Idempotency-Key`.
+- **Revisions:** approving a revision moves the records on the superseded
+  plan's steps to the same steps of the new one, as it carries sign-offs.
+- **Waiting for me** adds the records waiting for the person's decision:
+  concessions to approve, queries to answer or close, NCRs to close.
+- Migrations 79 (the role, on its own) and 80; the rollback
+  `prisma/rollbacks/20260101000080_quality_records.sql` drops the records,
+  their files and history and the link from sign-offs, tested inside an
+  undone transaction. Roll back 80, then 78, then 76.
+
+**Consequences:** The scanned paper is replaced by records in the system for
+new projects; the files are in the database, so backups grow with them
+(check backup size after the pilot's first projects, as ADR-037 expects).
+The client's column now needs the signed copy uploaded. The data pack
+(phase 5) is built from these records and their sections.
+
+**Evidence:** `quality-record.service.ts`, `quality-sign-off.service.ts`,
+`quality.routes.ts`, `project.service.ts` (closing blockers),
+`integration/quality-records.real-http.test.ts`,
+`integration/quality-sign-offs.real-http.test.ts`, `pages/QualityRecords.tsx`,
+`QualityRecords.test.tsx`, `api/qualityFile.ts`, `usePermissions.test.tsx`,
+`Sidebar.test.tsx`.
+
+### ADR-052 — The data pack: generated from the records as one PDF, versioned, and approved before Release to Client
+**Date:** 2026-11-26 · **Status:** Accepted; amended by ADR-056
+
+**Context:** The data pack is what the client receives: the cover, the index
+with each section marked applicable, the signed Quality Control Plan, and each
+section's records behind a divider page. On paper it was printed, signed,
+stamped and scanned again, as AFRI-1404's 25-page `14 - Data Pack/DATA
+PACK.pdf`. With the plan, its sign-offs and the records in the system
+(ADR-049 to ADR-051), the pack can be built from them instead. The roadmap
+asked for `pdf-lib` before this phase, to merge the uploaded PDFs; the owner
+agreed on 26 Nov 2026.
+
+**Decision:**
+- **The index** lists the sections in the paper pack's order: cover, index,
+  Quality Control Plan (always in), drawings, material certificates, welder
+  qualifications/WPS/PQR, NDE, visual and dimensional reports, stress relief,
+  trial assembly and tests, concessions/NCRs/technical queries, client signed
+  copies, Certificate of Conformance, pictures, other. A section applies when
+  the Quality Engineer ticks it; by default when it has records, then as the
+  last version chose.
+- **Gaps** are listed before generating and kept on each version: an
+  applicable section with nothing filed, a document with no file, a step
+  before "Data Pack" not cleared, a data book step with no record, an NCR
+  still open, a concession still waiting.
+- **Generating** (the Quality Engineer, from the plan in force) makes the next
+  version, a draft even with gaps, as one PDF: pdfkit draws the cover, index,
+  the plan with who signed each column, the dividers and the forms filled in
+  the system (NCR, concession, query, COC) from their fields; pdf-lib copies
+  in each document's PDFs and images as filed and numbers every page. A file
+  that can't be read is replaced by a page saying so and listed as a gap.
+  Numbered `AFRI-02A-<job>-06-05-14`, the paper pack's folder.
+- **Approving** (the Quality Engineer's role, as for the plan) takes only the
+  latest version, with no gaps, from the plan still in force, and nothing
+  changed since it was generated (a record, file, sign-off or the plan's
+  approval later than it): otherwise it is generated again. A later approval
+  supersedes it; one approved pack per project (partial unique index).
+- **The plan's last steps wait for it.** "Data Pack" is signed only once a
+  pack is approved, and "Release to Client" only with an approved pack and
+  an issued Certificate of Conformance (`refuseUntilPackReady`). The steps
+  are known by their description, as the template names them.
+- Versions are kept with their index, gaps and PDF in `data_packs` (migration
+  81). Generating takes an `Idempotency-Key`; both are audited (entity type
+  DataPack). Downloading is for anyone who sees the plan.
+- **New dependency:** `pdf-lib` 1.17.1 (MIT; no install scripts), in the
+  backend only; `npm audit` reports nothing.
+- Rollback `prisma/rollbacks/20260101000081_data_packs.sql` drops the packs
+  (records stay, so they can be generated again), tested inside an undone
+  transaction. Roll back 81, 80, 78, then 76.
+
+**Consequences:** The pack sent to the client is generated, not scanned; it
+grows with the files filed (a PDF per version in the database, so check
+backup size with the pilot). Release to Client now needs an approved pack and
+an issued COC, so a plan without a "Data Pack" step still needs a pack for
+release. A plan whose steps are renamed loses those two checks.
+
+**Evidence:** `data-pack.service.ts`, `data-pack-pdf.ts`,
+`quality-sign-off.service.ts`, `integration/data-packs.real-http.test.ts`,
+`pages/DataPack.tsx`, `DataPack.test.tsx`.
+
+### ADR-053 — The data pack index: a template, a project's index signed on paper, and a pack that holds what it lists
+**Date:** 2026-11-26 · **Status:** Accepted
+
+**Context:** ADR-052 built the data pack from a fixed list of 15 sections
+matched to record types, ticked when they had records. AFRI-1404's pack shows
+the index is not that: it is a document for the job, with items named after
+the work ("Dye Penetrant Test", "Pickle and passivate", "Final Assembly"),
+edited per job (the Word index has 11 items, the signed one 10), marked
+Applicable, signed by Afrinov Workshop (D. Mokoena) and Afrinov Quality
+(M. Khoza) on 22/09/2026 and stamped QC 1, after the QCP and before the pack,
+and the signed page is itself page 3 of the pack. The owner decided on
+26 Nov 2026: the index is printed from the system, signed and stamped on
+paper and the scan uploaded; a default template is kept by the Quality
+Engineer in the system; it is signed before the pack is approved; it lists
+items and Applicable only, as the paper form.
+
+**Decision:**
+- **A default template** (`data_pack_index_template_items`, migration 82),
+  seeded with AFRI-1404's 11 items, kept by the Quality Engineer (role
+  required, as for approvals). Each item may take a document section and
+  kinds of form by default; the Index and the QCP are fixed items, once
+  each and always applicable; a section or kind is the default of one item
+  at most, so every record has one place.
+- **A project's index** (`data_pack_indexes`), AFRI-02A-<job>-06-05-01:
+  Rev 0 drafted as a copy of the template, then edited for the job (items
+  added, renamed, reordered, applicable or not). Each item has a key that
+  stays across edits and revisions.
+- **Signed on paper.** Print renders Afrinov's index form (the project table,
+  item no, description, Applicable, and the approval block for Afrinov
+  Workshop and Afrinov Quality left to sign). Uploading the signed, stamped
+  scan (PDF, JPEG or PNG up to 10 MB) signs the index. A signed index changes
+  only by a new revision, drafted beside it, which supersedes it once its own
+  scan is uploaded; one draft and one signed index per project.
+- **Records are filed under items:** by the item chosen on the record
+  (`quality_records.index_item_key`), else by the item whose default section
+  or kind matches it. A record no applicable item takes is listed as outside
+  the pack. Filing a record under another item is allowed at any status.
+- **The pack follows the index:** the cover, the index page (the signed scan,
+  or while unsigned a drawn page saying so), the QCP, then each applicable
+  item behind a divider named as the item. Gaps now include an unsigned index
+  and an applicable item with nothing filed. A pack names the index it used
+  (`data_packs.index_id`) and is approved only when built from the signed
+  index in use. The fixed sections of ADR-052 are replaced.
+- Drafting and revising take an `Idempotency-Key`; every change is audited
+  (DataPackIndex, DataPackIndexTemplate).
+- Rollback `prisma/rollbacks/20260101000082_data_pack_index.sql`, tested
+  inside an undone transaction. Roll back 82 first: its template uses the
+  document sections of 79.
+
+**Consequences:** The index is agreed before the pack is compiled, as on
+paper, and the client receives the signed page. Projects drafted their index
+from the template as it stood; a later template change doesn't touch them.
+The printed form carries "Afrinov" as text until the backend holds the logo
+(roadmap 5b). The COC and Dimensional Inspection Report forms (5b, 5c) reuse
+the print and signed-copy pieces built here.
+
+**Evidence:** `data-pack-index.service.ts`, `data-pack-index.service.test.ts`,
+`data-pack.service.ts`, `data-pack-pdf.ts`, `quality-record.service.ts`,
+`integration/data-pack-index.real-http.test.ts`,
+`integration/data-packs.real-http.test.ts`, `pages/DataPack.tsx`,
+`pages/DataPackIndex.tsx`, `DataPack.test.tsx`, `DataPackIndex.test.tsx`,
+`QualityRecords.test.tsx`.
+
+### ADR-054 — Forms printed from the system and signed on paper: the Certificate of Conformance and the Dimensional Inspection Report
+**Date:** 2026-11-26 · **Status:** Accepted; amended by ADR-056 (a COC is issued against the approved plan, not after hold points) and ADR-059
+
+**Context:** ADR-053 printed the data pack index for signing on paper and
+took the signed scan back. Two more forms in AFRI-1404's pack are filled the
+same way: the Certificate of Conformance (AFRI-02A-0000-06-05-11-COC.docx),
+signed by Afrinov's Quality Representative and stamped, and the Dimensional
+Inspection Report (internal against the detail drawing, external against the
+GA drawing): what to measure on each part, with the measured size,
+disposition, NCR reference and signatures written in on the floor. ADR-051
+issues the COC in the system and the pack drew it, unsigned. The backend's
+PDFs carried no logo. The owner decided on 26 Nov 2026 (roadmap 5b, 5c) that
+these are record kinds in Records, not tabs of their own.
+
+**Decision:**
+- **The backend holds the logo** (`quality/afrinov-logo.ts`, the frontend's
+  `afrinov-logo.png`), drawn on the forms, the pack's cover and the index form.
+- **Print** (`GET /quality-records/:id/print`) renders a COC or an inspection
+  report on Afrinov's layout, pre-filled (`quality/forms-pdf.ts`).
+- **Signed copy** (`POST /quality-records/:id/signed-copy`, the Quality
+  Engineer or Workshop Manager): the scan, PDF, JPEG or PNG up to 10 MB, kept
+  as a record file with `quality_files.signed_copy` set. Taken on an issued
+  COC or an open report. In the pack, the latest signed copy takes the drawn
+  page's place; a COC or report without one is a gap.
+- **The COC** is still issued in the system once the hold points before it
+  are signed (ADR-051); the signed copy is its evidence for the client.
+- **A Dimensional Inspection Report** is a new kind (`INSPECTION_REPORT`,
+  migration 82), numbered AFRI-02A-<job>-06-05-07-NN, raised by the Quality
+  Engineer or Workshop Manager with its variant, drawing and description
+  (the plan's, unless others), date and parts, each with features A to Z
+  (nominal, tolerance, instrument, instrument ID). It is OPEN until the
+  Quality Engineer closes it with the disposition written on the signed
+  sheet (ACCEPTED or REJECTED; a rejection needs a note naming the NCR);
+  that needs the signed copy. It is filed under the index item taking
+  Inspection Reports, and clears a certificate step as a filed document does.
+  Measured sizes stay on paper (step 2, roadmap 5d).
+- Migration 84 adds `signed_copy`, the report's statuses to the status CHECK,
+  and `INSPECTION_REPORT` to the default index's Inspection Reports item.
+  Rollback `prisma/rollbacks/20260101000084_quality_forms.sql`, tested inside
+  an undone transaction, deletes inspection reports; the enum value of 83
+  stays (Postgres can't drop one), unused. Roll back 84 first: 84, 82, 81,
+  80, 78, 76.
+
+**Consequences:** The client's pack carries the signed and stamped COC and
+inspection sheets, as on paper, and the gaps say which are still to sign. The
+paper sheet stays the record of the measured sizes until step 2.
+
+### ADR-055 — The Workshop Manager approves a quality plan, and may send a draft back
+**Date:** 2026-11-27 · **Status:** Accepted
+
+**Context:** ADR-049 kept drafting and approving a Quality Control Plan with
+the Quality Engineer. The owner decided on 27 Nov 2026 that the Quality
+Engineer drafts and edits the plan, mainly, and the Workshop Manager may
+draft too; that the Workshop Manager approves it, with the Director standing
+in as for project issues (ADR-043); and that the Workshop Manager may send a
+draft back. A Workshop Manager may approve a draft they wrote.
+
+**Decision:**
+- **Drafting** a plan (Rev 0 from the template, editing a draft, starting a
+  revision, discarding a draft) takes `manage:quality` (the Quality
+  Engineer) or `sign:quality_workshop` (the Workshop Manager). The data pack
+  and its index stay with `manage:quality` and the Quality Engineer's role.
+- **Approving** takes the `WORKSHOP_MANAGER` or `DIRECTOR` role itself,
+  checked in `QualityPlanService.approve` (`QUALITY_APPROVER_ROLES`), so an
+  Admin approves only by holding one; the Quality Engineer no longer does.
+  Every step must still say how Workshop or Quality takes part. Who signs the
+  columns of a plan in force (ADR-050) is unchanged.
+- **Sending back** (`POST /quality-plans/:id/send-back`, the same roles)
+  needs a note on what to change. The plan stays a draft and keeps the latest
+  send-back (`quality_plans.sent_back_note`, `sent_back_by_id`,
+  `sent_back_at`, migration 85); each is audited (`SEND_BACK`). The draft
+  counts as changed once edited after it.
+- **Waiting for me** (`GET /quality-plans/waiting`) lists, for the Workshop
+  Manager and the Director, drafts ready to approve (every step says how
+  Workshop or Quality takes part) and not sent back unchanged; and for those
+  who draft, drafts someone else sent back and not changed since. The
+  Director now sees Waiting for me.
+- The data pack's plan page reads "Approved by" with the approver's name.
+- Rollback `prisma/rollbacks/20260101000085_quality_plan_send_back.sql`,
+  tested inside an undone transaction; the approver is decided in code.
+  Rollbacks run 85, 84, 82, 81, 80, 78, 76.
+
+**Consequences:** The workshop that builds to the plan agrees it before work
+starts, and changes asked of the Quality Engineer are recorded on the draft
+rather than passed on by word of mouth. Plans approved before keep their
+approver as recorded. A draft has no "submitted" step: it waits on the
+approver once every step names how Workshop or Quality takes part.
+
+### ADR-056 — A quality plan is signed on paper, and its signed copy uploaded
+**Date:** 2026-11-27 · **Status:** Accepted · Supersedes ADR-050 · Amends ADR-051, ADR-052 and ADR-054
+
+**Context:** ADR-050 had each step of a plan in force signed in the system,
+column by column, with hold points enforced and progress shown. The owner
+decided on 27 Nov 2026 that the Operation/Event Clearance Signature is given
+on paper, as it is today: once the Workshop Manager approves the plan (ADR-055)
+the Quality Engineer prints it; the Workshop supervisor signs column A, the
+Quality Engineer column B and the client column C as the work is done; the plan
+is stamped; and once every step is signed the Quality Engineer uploads the
+scan. The Workshop Manager only approves the plan. No progress figure is kept.
+
+**Decision:**
+- **No sign-offs in the system.** `quality_sign_offs` and migration 78 are
+  removed outright (nothing was released), with the routes
+  `POST /quality-plan-steps/:id/sign-offs`, `…/not-applicable`,
+  `POST /quality-sign-offs/:id/withdraw` and `GET /quality-sign-offs/waiting`,
+  `quality-progress.ts` and `QualitySignOffService`. Hold points are kept on
+  paper. A step keeps its records; on a revision's approval they still follow
+  the same step (stage and description).
+- **Print for signing** (`GET /quality-plans/:id/print`, `qcp-pdf.ts`): the
+  plan in force on Afrinov's paper layout (AFRI-02A-1404-06-05-02-QCP): the
+  header, each step's check activity in A, B and C, the clearance signatures,
+  report numbers and remarks left blank, and the Name, Signature, Date and
+  Telephone rows at the foot, the client's name filled in. A draft or a
+  superseded revision isn't printed (409).
+- **Upload signed copy** (`POST /quality-plans/:id/signed-copy`, migration 86,
+  `quality_plan_signed_copies`, one per plan, in a table of its own so the file
+  is never read with the plan): the Quality Engineer's role, the plan in force
+  of an open project, PDF, JPEG or PNG up to 10 MB typed from its first bytes.
+  A wrong scan is replaced; each upload is audited (`UPLOAD_SIGNED`).
+- **Completing a project** waits for the plan in force to be uploaded signed
+  (in place of "no open hold point"); a project may still be cancelled.
+- **The data pack**: the plan's page is the signed scan, else the plan as
+  printed for signing; "the signed plan not uploaded" is a gap, so a pack can't
+  be approved without it. The step checks of ADR-052 (a step before "Data Pack"
+  not cleared; "Data Pack" and "Release to Client" signed only once the pack is
+  approved, `refuseUntilPackReady`) go. A COC is issued against the approved
+  plan, no longer after its hold points (ADR-051).
+- **Records**: an NCR is no longer raised from a rejected sign-off
+  (`raised_from_sign_off_id` goes), an open NCR no longer stops a step being
+  signed, and a record no longer backs a sign-off.
+- **Who may do what**: `sign:quality_workshop` becomes `contribute:quality`
+  (the Workshop Manager's part: drafting plans, raising and filing records,
+  ADR-055), created in migration 76. **Approvals and sign-offs** becomes
+  **Approvals** (`/quality/waiting`): plans to approve, plans sent back, and
+  records to decide. The Quality page shows each plan in force's signed copy in
+  place of steps cleared.
+- Rollback `prisma/rollbacks/20260101000086_quality_plan_signed_copy.sql`,
+  tested inside an undone transaction. Rollbacks run 86, 85, 84, 82, 81, 80, 76.
+
+**Consequences:** The system holds the plan as agreed and as signed, and the
+records and pack around it, but no longer knows which steps are signed until
+the scan is in, nor stops work at a hold point: that stays with the paper and
+the people signing it. The pilot runs the paper the workshop already uses.
+
+### ADR-057 — The default data pack index is built in, not edited in the app
+**Date:** 2026-11-27 · **Status:** Accepted · Amends ADR-053
+
+**Context:** ADR-053 let the Quality Engineer keep the default list each
+project's data pack index starts from, on a screen of its own. The owner
+questioned the need for it on 27 Nov 2026: the list (AFRI-1404's index) will
+rarely change, and each project's own index is already edited for the job.
+
+**Decision:** The default list stays, seeded by migration 82, and every
+project's index is still drafted from it, its items still taking documents and
+forms by default. The screen for editing it goes: the Default data pack index
+button on the Quality page, its dialog, and `GET`/`PUT
+/data-pack-index-template`. No migration: the table stays, read when an
+index is drafted. A change to the standard list is made as a small code
+change with a migration; if that becomes frequent, an editor can return under
+Settings.
+
+**Consequences:** One screen and two routes fewer, and the "Takes by default"
+boxes are seen only when a project's own index is edited.
+
+### ADR-058 — A concession is signed on paper by two Quality Engineers; the Engineer role goes
+**Date:** 2026-11-30 · **Status:** Accepted · Amends ADR-051
+
+**Context:** ADR-051 approved a concession on screen, once by Quality (the
+Quality Engineer) and once by Engineering (a separate Engineer role). The
+owner decided on 30 Nov 2026 that concessions are hand-signed on
+FORM-AFRI-QAS-003, as AFRI-1404's was. The form's "Quality" and "Engineering"
+rows are two Quality Engineers (M. Khoza, T. Nkhuna): the same job, not two
+roles. Clients don't approve concessions in practice.
+
+**Decision:**
+- A concession is raised as before, with the form's Manufacturer / Supplier
+  (Afrinov (Pty) Ltd unless another) and Description (the plan's item unless
+  another) too. It prints on the QAS-003 layout (`printConcession`,
+  `forms-pdf.ts`): the record's fields filled in, the kinds of change and
+  what it affects ticked, the approvals, the requester's and a rejection's
+  reasons left to sign by hand.
+- It is one of the forms printed and signed (`SIGNED_FORMS`): the signed copy
+  is uploaded while it waits (PENDING), and once in, the fields no longer
+  change. The Quality Engineer then records the outcome signed on it:
+  APPROVE, or REJECT with the reasons written on it; both are refused until
+  the signed copy is in. In the data pack the signed copy replaces the drawn
+  page; an approved one only is in the pack, as before.
+- The on-screen two-step approval goes: `quality_approved_*` and
+  `engineering_approved_*` and their CHECK leave migration 79.
+- The **Engineer** role and `approve:quality_engineering` go: migration 79
+  is removed outright (never released), and 80 no longer adds the role.
+  Technical queries are answered and closed by the Quality Engineer. Records
+  waiting (`GET /quality-records/waiting`) are the Quality Engineer's only:
+  concessions to print, sign and decide, queries, NCRs to close.
+
+**Consequences:** The concession on file is the one signed, as the paper
+flow has it; the system knows who recorded the outcome and when, not who
+signed. A user who held the Engineer role on a test database loses it when the
+database is rebuilt.
+
+### ADR-059 — The inspection report keeps its paper rows, and a disposition per part
+**Date:** 2026-11-30 · **Status:** Accepted · Amends ADR-054
+
+**Context:** Compared with Afrinov's Word template and the signed AFRI-1404
+report, the printed Dimensional Inspection Report squeezed the Measured Size
+heading, had tight rows and no "Page 1 of 1"; the template always prints rows
+A to L for the floor to add a dimension by hand; the paper records a
+disposition under each part, the system one for the whole report; and the
+entry screen was a stack of boxes.
+
+**Decision:**
+- **Rows:** each part starts with rows A to L on the entry screen; any not
+  needed is removed, and a row may be left blank, printed empty for the floor
+  (a row's feature is no longer required; a part still needs one row).
+- **Print:** Feature narrower, Instrument Used and Measured Size wider, every
+  heading on one line; rows 24 points tall to write in; a footer rule with the
+  number on the left and "Page x of y" on the right.
+- **Entry screen:** laid out as the sheet: the title band, the header table
+  (Document No., Project No., Drawing No., Description; Revision, Date, Drawing
+  Type, Quality Engineer), each part a band with its number and name, its rows
+  under the sheet's columns.
+- **Closing:** the Quality Engineer gives each part's disposition (Accept or
+  Reject) and, for a rejected part, its NCR number (else a note saying what
+  was rejected), as written on the signed sheet; the report's disposition is
+  Rejected if any part is.
+
+**Consequences:** The sheet the floor fills in is the one they know, and
+the record says which part was rejected and under which NCR. No migration:
+the parts are JSON on the record.

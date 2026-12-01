@@ -43,7 +43,7 @@ describe('useNavGroups', () => {
 
   it('groups the menu in the order the work happens', () => {
     features.procurement = false;
-    expect(useNavGroups().map((g) => g.title)).toEqual(['Overview', 'Store', 'Reports', 'Operations', 'Sales', 'Production', 'Account']);
+    expect(useNavGroups().map((g) => g.title)).toEqual(['Overview', 'Store', 'Reports', 'Operations', 'Sales', 'Production', 'Quality', 'Account']);
   });
 
   it('puts the counter actions in Store, after Stock', () => {
@@ -123,6 +123,32 @@ describe('useNavGroups', () => {
   it('offers no Sales RFQ with procurement off', () => {
     features.procurement = false;
     expect(useLabelsIn('Sales')).toEqual(['Projects', 'Project board']);
+  });
+
+  // Quality Control Plans (ADR-049): a section of its own, after the workshop's.
+  it.each([
+    ['QUALITY_ENGINEER', ['Quality Control', 'Approvals']],
+    ['WORKSHOP_MANAGER', ['Quality Control', 'Approvals']],
+    ['ADMIN', ['Quality Control', 'Approvals']],
+    // Approves concessions and answers technical queries (ADR-051).
+    ['DIRECTOR', ['Quality Control', 'Approvals']],
+    ['CEO', ['Quality Control']],
+  ])('shows %s the Quality section after Production', (role, expected) => {
+    signedIn.roles = [role];
+    const titles = useNavGroups().map((g) => g.title);
+    expect(titles.indexOf('Quality')).toBe(titles.indexOf('Production') + 1);
+    expect(useLabelsIn('Quality')).toEqual(expected);
+  });
+
+  it.each(['SALES', 'PROCUREMENT', 'STORE_CONTROLLER', 'TECHNICIAN', 'VIEWER'])('leaves the Quality section out for %s, who may not see quality plans', (role) => {
+    signedIn.roles = [role];
+    expect(useNavGroups().map((g) => g.title)).not.toContain('Quality');
+  });
+
+  it("lights only Quality Control on a project's plan, not Projects", () => {
+    const items = useNavGroups().flatMap((g) => g.items);
+    expect(items.filter((i) => isNavItemActive(i, '/quality/AFRI-1402')).map((i) => i.label)).toEqual(['Quality Control']);
+    expect(items.filter((i) => isNavItemActive(i, '/quality/waiting')).map((i) => i.label)).toEqual(['Approvals']);
   });
 
   it('puts Projects under Sales, after Operations', () => {

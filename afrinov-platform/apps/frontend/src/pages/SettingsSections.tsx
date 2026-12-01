@@ -511,8 +511,8 @@ export function SettingsAppearance() {
 }
 
 // ── Users & permissions ───────────────────────────────────────────────
-type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES';
-const ALL_ROLES: RoleName[] = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'APPROVER', 'TECHNICIAN', 'VIEWER'];
+type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER';
+const ALL_ROLES: RoleName[] = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'APPROVER', 'TECHNICIAN', 'VIEWER'];
 const ROLE_LABEL: Record<RoleName, string> = {
   ADMIN: 'Administrator',
   STORE_CONTROLLER: 'Store controller',
@@ -525,6 +525,7 @@ const ROLE_LABEL: Record<RoleName, string> = {
   CEO: 'CEO',
   WORKSHOP_MANAGER: 'Workshop Manager',
   SALES: 'Sales',
+  QUALITY_ENGINEER: 'Quality Engineer',
 };
 
 interface AdminUser {

@@ -201,10 +201,13 @@ describe('usePermissions — the role check sheet', () => {
     PROCUREMENT_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'sales:view', 'labourRates:view'],
     // The Director approves a Sales RFQ's price.
     // The Director stands in for the Workshop Manager on project issues (ADR-043).
-    DIRECTOR: ['orders:approve', 'orders:view', 'sales:view', 'sales:approve', 'labourRates:view', 'issues:approve', 'issues:view'],
-    CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view'],
+    DIRECTOR: ['orders:approve', 'orders:view', 'sales:view', 'sales:approve', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:waiting'],
+    CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view', 'quality:view'],
     // The Workshop Manager keeps the labour rates.
-    WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view'],
+    WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:draft', 'quality:waiting'],
+    // Owns each project's Quality Control Plan (ADR-049), the records and the data pack; the plan is signed on paper (ADR-056).
+    QUALITY_ENGINEER: ['quality:view', 'quality:manage', 'quality:draft', 'quality:waiting'],
+    // Technicians have no quality permissions.
     TECHNICIAN: ['inventory:issue', 'inventory:return', 'tools:lend', 'issues:view'],
     VIEWER: [],
   };
@@ -236,6 +239,11 @@ describe('usePermissions — the role check sheet', () => {
     expect(result.current.hasPermission('inventory:adjust')).toBe(false);
     const { result: without } = renderWithUser(usePermissions, { roles: ['APPROVER'], permissions: ['view:reports'] });
     expect(without.current.hasPermission('writeoffs:approve')).toBe(false);
+  });
+
+  it('admits to the Quality pages a role the server grants view:quality', () => {
+    expect(renderWithUser(usePermissions, { roles: ['VIEWER'], permissions: ['view:quality'] }).result.current.hasPermission('quality:view')).toBe(true);
+    expect(renderWithUser(usePermissions, { roles: ['VIEWER'], permissions: [] }).result.current.hasPermission('quality:view')).toBe(false);
   });
 
   it('refuses a permission it does not know, even to a store controller', () => {
