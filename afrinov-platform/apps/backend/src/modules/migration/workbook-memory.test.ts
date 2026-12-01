@@ -7,7 +7,7 @@ import ExcelJS from 'exceljs';
 import type { MaterialCategory } from '@prisma/client';
 import { analyseWorkbook, PROBLEM_TEXT, type Analysis, type Problem } from './workbook-analysis.js';
 import type { MainRow, NumberCell, SummaryRow, WorkbookRead } from './workbook-reader.js';
-import { applyMapping, readMappingSheets, suggestMapping, writeMappingFile, type ItemMapping, type KnownPlace, type Mapping } from './mapping.js';
+import { applyMapping, isStorablePackSize, readMappingSheets, suggestMapping, writeMappingFile, type ItemMapping, type KnownPlace, type Mapping } from './mapping.js';
 import { refreshMapping } from './mapping-refresh.js';
 import { kindsFrom, partUnitProblems } from './unit-check.js';
 import { DATA_EXCEPTION_KINDS, exceptionsFrom, locationOf, materialOf } from './data-exceptions.js';
@@ -40,6 +40,22 @@ describe('packs (ADR-048)', () => {
     // The value is the workbook's: 1.5 tins at R92 is 7.5 l at R18.40.
     expect(r.materials[0]!.balances[0]!.quantity * r.materials[0]!.unitCost!).toBeCloseTo(1.5 * 92, 6);
     expect(partUnitProblems(r.materials, kindOf)).toEqual([]);
+  });
+
+  it('takes only a pack size the database keeps as it is', () => {
+    expect(isStorablePackSize(5)).toBe(true);
+    expect(isStorablePackSize(2.5)).toBe(true);
+    expect(isStorablePackSize(0.0001)).toBe(true);
+    expect(isStorablePackSize(0.00001)).toBe(false);
+    expect(isStorablePackSize(0)).toBe(false);
+    expect(isStorablePackSize(1e14)).toBe(false);
+    expect(isStorablePackSize(null)).toBe(false);
+  });
+
+  it('says what a pack makes of Required Stock when that is the figure holding the part', () => {
+    const a = analyse([main('CONSUMABLES', 3, 'P-150', 'Enamel paint white-5L', 'Paint shop', 2, 1.5)]);
+    const r = refreshMapping(a, { items: [item('P-150', 'Enamel paint white-5L', 'Paint shop', 'CON-0150', 'each')], locations: [paintShop] }, kindOf)!;
+    expect(r.mapping.items[0]!.check).toBe('Unit set to l, one pack being 5 l: required stock 1.5 packs become 7.5 l');
   });
 
   it('refuses a pack on an item counted in whole units, and an item whose rows disagree on its pack', () => {
@@ -128,6 +144,8 @@ describe('data exceptions', () => {
     expect(materialOf(negative!, materials)).toBe('CON-1');
     expect(materialOf({ kind: 'MAPPING_ROW_SUGGESTED', sheet: 'Items (mapping)', row: 3, productId: 'P-9', itemName: 'mop head', detail: '' }, materials)).toBe('CON-2');
     expect(materialOf({ kind: 'MISSING_UNIT_PRICE', sheet: 'Tools Main', row: null, productId: null, itemName: null, detail: '' }, materials)).toBeNull();
+    // A note about an SKU the mapping gave names the SKU itself.
+    expect(materialOf({ kind: 'SKU_JOINS_DIFFERENT_NAMES', sheet: null, row: null, productId: 'con-2', itemName: 'Mop', detail: '' }, materials)).toBe('CON-2');
     const rack = { kind: 'RACK_WITHOUT_ROOM' as const, sheet: 'Locations (mapping)', row: null, productId: null, itemName: 'D-1', detail: '' };
     expect(locationOf(rack, new Set(['D-1']), [])).toBe('D-1');
     expect(locationOf({ ...rack, itemName: 'd1' }, new Set(['D-1']), [{ alias: 'd1', location: 'D-1' }])).toBe('D-1');
@@ -146,6 +164,13 @@ describe('places the platform already knows', () => {
     ]);
     // Without the platform, the workbook's own spelling.
     expect(suggestMapping(a).locations.every((l) => l.platformName !== 'Main store')).toBe(true);
+  });
+
+  it('maps every new spelling of a group like the one the platform knows, whichever comes first', () => {
+    // "Stores" comes before "STORES" in the group; only "STORES" is known.
+    const a = analyse([main('CONSUMABLES', 2, 'P-1', 'Disc', 'Stores', 3), main('CONSUMABLES', 3, 'P-2', 'Brush', 'STORES', 1)]);
+    const r = refreshMapping(a, { items: [item('P-1', 'Disc', 'Stores', 'CON-1', 'each'), item('P-2', 'Brush', 'STORES', 'CON-2', 'each')], locations: [] }, kindOf, known)!;
+    expect(r.mapping.locations.map((l) => [l.asWritten, l.platformName])).toEqual([['Stores', 'Main store'], ['STORES', 'Main store']]);
   });
 
   it('maps a new spelling the platform knows when the mapping is brought up to date', () => {

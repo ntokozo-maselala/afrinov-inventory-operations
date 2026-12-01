@@ -188,11 +188,13 @@ export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: Kin
     if (unit && kindOf(unitCode(unit)) === 'COUNTED' && !base.packSize && (!whole(item.quantity) || !whole(item.requiredStock))) {
       const suggested = unitFromName(item.name);
       if (suggested && kindOf(suggested) === 'MEASURED') {
-        const part = whole(item.quantity) ? `required stock ${show(item.requiredStock)}` : show(item.quantity);
+        // The figure that holds the part: the stock, or else the Required Stock.
+        const partOf = whole(item.quantity) ? item.requiredStock : item.quantity;
+        const part = whole(item.quantity) ? `required stock ${show(partOf)}` : show(partOf);
         // A volume or weight in the name is the pack the workbook counts (a 5 l tin); a length is not.
         pack = suggested === 'm' ? null : packFromName(item.name, suggested);
         notes.push(pack
-          ? `Unit set to ${suggested}, one ${pack.label} being ${show(pack.size)} ${suggested}: ${part} ${pack.label}s become ${show(item.quantity * pack.size)} ${suggested}`
+          ? `Unit set to ${suggested}, one ${pack.label} being ${show(pack.size)} ${suggested}: ${part} ${pack.label}s become ${show(partOf * pack.size)} ${suggested}`
           : `Unit set to ${suggested}: ${part} is part of one ${unitCode(unit)}, and the name gives a size`);
         if (base.sku) unitChanges.set(base.sku.toUpperCase(), { from: unitCode(unit), to: suggested, pack });
         unit = suggested;
@@ -221,10 +223,11 @@ export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: Kin
   const locations: LocationMapping[] = mapping.locations.map((l) => ({ ...l, row: undefined }));
   const bySpelling = new Map(locations.map((l) => [spelling(l.asWritten ?? NO_LOCATION), l]));
   for (const group of analysis.locations) {
+    // A spelling the platform already knows (location_aliases, ADR-048), anywhere in the group, means that place.
+    const knownInGroup = group.spellings.map((g) => knownPlaceOf(known, g.text)).find((k) => k);
     for (const s of group.spellings) {
       if (bySpelling.has(spelling(s.text))) continue;
-      // A spelling the platform already knows (location_aliases, ADR-048) means that place.
-      const knownPlace = knownPlaceOf(known, s.text);
+      const knownPlace = knownPlaceOf(known, s.text) ?? knownInGroup;
       // Otherwise a mapped spelling of the same place, even when the workbook no longer uses it ("A-2" now "A2").
       const sibling = locations.find((l) => l.asWritten && l.platformName && locationKey(l.asWritten) === group.key);
       const added: LocationMapping = knownPlace

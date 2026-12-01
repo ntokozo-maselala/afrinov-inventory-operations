@@ -60,7 +60,8 @@ async function knownPlaces(): Promise<Map<string, KnownPlace> | undefined> {
     const { prisma } = await import('../src/shared/db.js');
     try {
       const rows = await prisma.locationAlias.findMany({ include: { location: { select: { name: true, type: true, parent: { select: { name: true } } } } } });
-      return new Map(rows.map((r) => [r.alias.replace(/s+/g, ' ').trim(), { platformName: r.location.name, type: r.location.type, locatedIn: r.location.parent?.name ?? null }]));
+      // Keyed as knownPlaceOf looks them up: the spelling with its spaces collapsed.
+      return new Map(rows.map((r) => [r.alias.replace(/\s+/g, ' ').trim(), { platformName: r.location.name, type: r.location.type, locatedIn: r.location.parent?.name ?? null }]));
     } finally { await prisma.$disconnect(); }
   } catch {
     return undefined;

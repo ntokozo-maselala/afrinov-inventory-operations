@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=2f19bd450235 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=245e1b186958 -->
 
 # Changelog
 
@@ -79,7 +79,9 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   Each item's workbook Product IDs, each spelling of a place, and every
   default the import applied (as an open data exception to confirm) are kept
   in the database; the next dry run suggests known spellings by themselves.
-  Upgrade: run the migration; it only adds columns and tables.
+  Upgrade: run the migration. It adds two nullable columns, three tables with
+  their indexes and foreign keys, and checks (a pack's size above 0 with its
+  label; a data exception's status); no existing row changes.
 - The browser tests start Vite on `127.0.0.1` only. With `--host` it listened on
   every interface, and passed `/api` through to the test backend, for the length
   of a run (RE-02).

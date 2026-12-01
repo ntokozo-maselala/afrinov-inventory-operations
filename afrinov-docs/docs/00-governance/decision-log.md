@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-01 by="Ntokozo Maselala" body=1e4226f4e2e8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-01 by="Ntokozo Maselala" body=4caa29b7d23f -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -1956,14 +1956,16 @@ itself (the mapping refresh, ADR-040's dry run); this keeps what it learnt.
   code may belong to several items, as the workbook reused them. Unique per
   item and code. Replaces the description text.
 - **`location_aliases`**: each spelling and the one location it means, unique
-  by spelling. The import writes those it used and never overwrites one that
-  already means somewhere; the dry run reads them, so a spelling the platform
-  knows is suggested as its place (and still marked in the Check column).
+  by spelling. The import writes those it used, and stops if one already
+  means another place (its stock would land where the platform says the
+  spelling isn't); the dry run reads them, so a spelling the platform knows
+  is suggested as its place (and still marked in the Check column).
 - **Packs on items** (`materials.pack_size`, `pack_label`): an item kept in a
   measured unit may say how much one pack holds and what it is called (a 5 l
   tin: l, 5, tin). The workbook's counts and prices are per pack, so the
-  import multiplies quantities and Required Stock by the size and divides the
-  price by it: 1.5 tins at R92 arrive as 7.5 l at R18.40, the same value.
+  import multiplies quantities, and Required Stock for an item kept topped
+  up (Project Material keeps none), by the size and divides the price by it:
+  1.5 tins at R92 arrive as 7.5 l at R18.40, the same value.
   Stock, issues and the whole-unit rule stay in the unit, so nothing else
   changes. A pack needs both size and label, a size above 0, and a measured
   unit (refused on "each" by the import, the API and, for size and label, the

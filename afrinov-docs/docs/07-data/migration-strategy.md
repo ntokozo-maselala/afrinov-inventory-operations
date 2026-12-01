@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-12-01 by="Ntokozo Maselala" body=d80215db696c -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-12-01 by="Ntokozo Maselala" body=bb7efa82e9ae -->
 
 # Migration Strategy
 
@@ -63,7 +63,9 @@ dataset as `07__July_2026_Report.xlsm` described in
 files go to `import-reports/` (git-ignored: they contain business data).
 
 ### Steps
-1. **Dry run** (default; never touches the database):
+1. **Dry run** (default; never writes to the database. With `DATABASE_URL`
+   set it reads two things from it: the unit list, and the spellings of
+   places the platform already knows):
    `npm run import:workbook -- --file <workbook.xlsm>`. Reads and checks
    every row and writes `workbook-dry-run-<timestamp>.md` listing what
    would be loaded and every problem, each marked BLOCKING or review.
@@ -126,12 +128,15 @@ files go to `import-reports/` (git-ignored: they contain business data).
    `reference_type = 'OpeningBalance'`, dated `--date`, and writes an
    `IMPORT_OPENING_BALANCES` audit entry. In the same transaction it keeps
    what it learnt (ADR-048): each item's workbook Product IDs and names
-   (`material_codes`), each spelling of a place it used (`location_aliases`,
-   never overwriting one that already means somewhere), its pack, and one
-   `data_exceptions` row, OPEN, for every default it applied (negative stock
-   taken as 0, a price missing or chosen from two, an item in "To be placed",
-   a mapping row changed for the reviewer, and so on), linked to its item or
-   location where known.
+   (`material_codes`), each spelling of a place it used (`location_aliases`;
+   it stops if a spelling already means another place), its pack, and one
+   `data_exceptions` row, OPEN, for each default of the kinds ADR-048 lists
+   (negative stock taken as 0, a price missing or chosen from two, an item in
+   "To be placed", a mapping row changed for the reviewer, and so on), linked
+   to its item or location where known. Defaults a reviewed mapping settles
+   (a new SKU for a missing or reused Product ID, repeated tool rows kept as
+   separate tools) and blank Required Stock (Stock status shows it as Not
+   set) get none.
 4. **Reconcile** (read-only):
    `npm run import:workbook -- --file <workbook> --reconcile`. Compares, per
    category, item count, units and rand value of the posted opening

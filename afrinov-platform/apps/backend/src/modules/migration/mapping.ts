@@ -342,6 +342,14 @@ export async function readMappingFile(path: string): Promise<{ mapping: Mapping;
 }
 
 /**
+ * A pack size the database keeps as it is (DECIMAL(18,4), ADR-048): above 0,
+ * at most 4 decimals, below 10^14. The item API holds the same bound.
+ */
+export function isStorablePackSize(n: number | null): n is number {
+  return n !== null && Number.isFinite(n) && n > 0 && n < 1e14 && Math.abs(Math.round(n * 10_000) - n * 10_000) < 1e-6;
+}
+
+/**
  * Columns a mapping file can't be read without. A renamed header would make
  * every row look blank, so it blocks rather than being read as nothing.
  */
@@ -396,8 +404,8 @@ export function readMappingSheets(wb: ExcelJS.Workbook): { mapping: Mapping; pro
       const packText = get(row, 'Pack size');
       const packSize = packText === null ? null : Number(packText.replace(',', '.'));
       const packLabel = get(row, 'Pack label');
-      if (packText !== null && !(Number.isFinite(packSize) && packSize! > 0)) {
-        problems.push({ code: 'MAPPING_ROW_INVALID', sheet: 'Items', row: r, name: itemName, detail: `Pack size "${packText}": use a number above 0, how much of the unit one pack holds` });
+      if (packText !== null && !isStorablePackSize(packSize)) {
+        problems.push({ code: 'MAPPING_ROW_INVALID', sheet: 'Items', row: r, name: itemName, detail: `Pack size "${packText}": use a number above 0 with at most 4 decimals, how much of the unit one pack holds` });
         continue;
       }
       if ((packText === null) !== (packLabel === null)) {

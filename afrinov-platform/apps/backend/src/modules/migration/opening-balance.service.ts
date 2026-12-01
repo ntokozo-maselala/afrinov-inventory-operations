@@ -199,10 +199,18 @@ export const OpeningBalanceService = {
         .map((c) => ({ materialId: id, code: c.code, nameAsWritten: c.nameAsWritten, source: WORKBOOK_SOURCE, importId })));
       if (codes.length > 0) await tx.materialCode.createMany({ data: codes, skipDuplicates: true });
 
-      // Each spelling the workbook used for a place, unless one already means somewhere: decided once.
+      // Each spelling the workbook used for a place: decided once. One that already
+      // means another place stops the import, as its stock would land where the
+      // platform says the spelling isn't.
       const aliases = (plan.aliases ?? [])
         .filter((a) => locationIds.has(a.location))
         .map((a) => ({ alias: a.alias, locationId: locationIds.get(a.location)!, source: WORKBOOK_SOURCE, importId }));
+      const known = aliases.length === 0 ? [] : await tx.locationAlias.findMany({ where: { alias: { in: aliases.map((a) => a.alias) } }, include: { location: { select: { name: true } } } });
+      const clash = known.find((k) => k.locationId !== aliases.find((a) => a.alias === k.alias)!.locationId);
+      if (clash) {
+        const meant = plan.aliases!.find((a) => a.alias === clash.alias)!.location;
+        throw Errors.conflict(`The spelling "${clash.alias}" already means ${clash.location.name} in the platform; the mapping file puts it in ${meant}. Change the mapping file to ${clash.location.name}, or correct the spelling's place first.`);
+      }
       const aliasesRecorded = aliases.length === 0 ? 0 : (await tx.locationAlias.createMany({ data: aliases, skipDuplicates: true })).count;
 
       // Every default the import applied, for someone to confirm (ADR-048).

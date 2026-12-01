@@ -98,6 +98,21 @@ describe('opening balance import against a real database', () => {
     expect(await prisma.material.findUnique({ where: { sku: `IT-OB-KIND-${run}` } })).toBeNull();
   });
 
+  it('refuses a spelling that already means another place, and writes nothing (ADR-048)', async (ctx) => {
+    if (alreadyImported) ctx.skip();
+    const spelt = `it ob clash ${run}`;
+    await prisma.locationAlias.create({ data: { alias: spelt, locationId: looseRackId, source: 'TEST' } });
+    try {
+      await expect(OpeningBalanceService.import({
+        plan: { ...plan([material(`IT-OB-CLASH-${run}`, [{ location: existingName.toUpperCase(), quantity: 1 }])]), aliases: [{ alias: spelt, location: existingName.toUpperCase() }] },
+        openingDate: new Date('2026-10-01T00:00:00Z'), actorId, sourceFile: 'test.xlsm',
+      })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining(`"${spelt}" already means ${looseRackName}`) });
+      expect(await prisma.material.findUnique({ where: { sku: `IT-OB-CLASH-${run}` } })).toBeNull();
+    } finally {
+      await prisma.locationAlias.delete({ where: { alias: spelt } });
+    }
+  });
+
   it('refuses an opening date in the future', async () => {
     await expect(OpeningBalanceService.import({
       plan: plan([material(`IT-OB-FUT-${run}`, balances())]),

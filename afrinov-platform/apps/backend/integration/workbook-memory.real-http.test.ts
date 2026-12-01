@@ -62,6 +62,34 @@ describe('the workbook\'s memory against a real database', () => {
       expect((await api('PATCH', `/materials/${paint.body.id}`, { unitOfMeasure: 'each', packSize: null, packLabel: null })).status).toBe(200);
     });
 
+    it('never lets two edits at once leave a pack on a counted unit', async () => {
+      const item = await api<{ id: string }>('POST', '/materials', { sku: `IT-PACK-RACE-${run}`, name: 'Primer 5L', category: 'CONSUMABLES', unitOfMeasure: 'l' });
+      expect(item.status).toBe(200);
+      const id = item.body.id;
+      // Hold the item's row while both edits start: each passes its own checks
+      // on the old unit, then waits for the row.
+      let started: Array<Promise<{ status: number }>> = [];
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM materials WHERE id = ${id} FOR UPDATE`;
+        started = [
+          api('PATCH', `/materials/${id}`, { unitOfMeasure: 'each' }),
+          api('PATCH', `/materials/${id}`, { packSize: 5, packLabel: 'tin' }),
+        ];
+        const deadline = Date.now() + 15_000;
+        for (;;) {
+          const [row] = await prisma.$queryRaw<Array<{ waiting: number }>>`
+            SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+          if ((row?.waiting ?? 0) >= 2) break;
+          if (Date.now() > deadline) throw new Error('the two edits never both waited for the row');
+          await new Promise((r) => setTimeout(r, 50));
+        }
+      }, { timeout: 30_000 });
+      const answers = (await Promise.all(started)).map((r) => r.status).sort();
+      expect(answers).toEqual([200, 400]);
+      const final = await prisma.material.findUniqueOrThrow({ where: { id }, include: { unit: true } });
+      expect(final.packSize === null || final.unit.kind === 'MEASURED').toBe(true);
+    });
+
     it('has the database refuse a pack of nothing, or a size without its label, whatever writes it', async () => {
       const item = await api<{ id: string }>('POST', '/materials', { sku: `IT-PACK-DB-${run}`, name: 'Oil 5L', category: 'CONSUMABLES', unitOfMeasure: 'l' });
       expect(item.status).toBe(200);

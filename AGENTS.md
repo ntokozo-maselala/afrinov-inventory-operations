@@ -207,7 +207,9 @@ Use these forms; the older spellings still work but are deprecated or removed.
   packs (a 5 l tin) is kept in its measured unit with `pack_size` and
   `pack_label`; stock, issues, counts and the whole-unit rule stay in the unit,
   and screens show the packs beside it (`src/lib/packs.ts`). A pack needs both
-  fields and a measured unit (`checkPack`, the database's checks). The import
+  fields, a size above 0 (both also checked by the database) and a measured
+  unit (checked by `checkPack` and the import, not the database, like the
+  whole-unit rule). The import
   multiplies workbook counts by the size and divides the price. What it keeps
   of the workbook goes in `material_codes`, `location_aliases` and
   `data_exceptions`; a data exception is only added, then CONFIRMED or FIXED

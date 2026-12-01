@@ -305,6 +305,13 @@ export const MaterialService = {
     const after = await prisma.$transaction(async (tx) => {
       if (newUnit?.kind === 'COUNTED') await refusePartUnits(before.id, input.name ?? before.name, newUnit.code, tx);
       const material = await tx.material.update({ where: { id: input.id }, data, include: withProject });
+      // Two edits at once (one moving the item to a counted unit, one giving it a
+      // pack) each pass the checks above. The update holds the row, so this sees
+      // the other's commit, and the pair never lands (ADR-048).
+      if (material.packSize != null) {
+        const unit = await tx.unitOfMeasure.findUniqueOrThrow({ where: { code: material.unitOfMeasure }, select: { kind: true } });
+        if (unit.kind !== 'MEASURED') throw Errors.validation(PACK_REFUSED, { field: 'packSize' });
+      }
       if (costChanges) {
         await tx.materialCostChange.create({ data: { materialId: input.id, before: before.unitCost, after: nextCost ?? null, reason: costReason, actorId } });
       }

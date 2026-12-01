@@ -61,6 +61,11 @@ export function materialOf(e: PlannedException, materials: readonly PlannedMater
     const hit = materials.find((m) => m.sources?.some((s) => s.sheet === e.sheet && s.row === e.row));
     if (hit) return hit.sku;
   }
+  // A note about an SKU the mapping gave (SKU_JOINS_DIFFERENT_NAMES) names it in productId.
+  if (e.productId) {
+    const bySku = materials.find((m) => m.sku.toUpperCase() === e.productId!.toUpperCase());
+    if (bySku) return bySku.sku;
+  }
   if (e.productId && e.itemName) {
     const key = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
     // Without codes, an item's old Product IDs under its own name (as the import records them).
