@@ -87,6 +87,7 @@ export const PERMISSION_ROLES = {
   'labourRates:manage': ['WORKSHOP_MANAGER'], // manage:labour_rates
   'labourRates:view': ['WORKSHOP_MANAGER', 'SALES', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO'], // manage:labour_rates or view:sales_rfq
   'users:manage': [], // manage:users (ADMIN only)
+  'dataChecks:manage': ['STORE_CONTROLLER'], // manage:data_exceptions (the Data to check page, ADR-048)
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Permission = keyof typeof PERMISSION_ROLES;

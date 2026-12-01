@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-08-008</b></td>
 <td align="center"><b><i>Resource Model</i></b><br><i>API Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-11-26 by="Ntokozo Maselala" body=79a3f659cdad -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-01 by="Ntokozo Maselala" body=54568ea18bfd -->
 
 # Resource Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; DataException on 2026-12-01
 
 Every route below is under `/api/v1` and requires a valid token unless
 marked *public*. "auth" means any signed-in user; otherwise the named
@@ -38,6 +38,7 @@ permission is required (see `authorization.md`).
 | InventoryTransfer (action) | inserts two linked rows | `POST /inventory-transfers` — transfer:inventory |
 | InventoryAdjustment (action) | inserts an ADJUSTMENT row | `POST /inventory-adjustments` — adjust:inventory |
 | StockCount (action) | inserts COUNT_VARIANCE adjustments | `POST /stock-counts` (location, 1–2000 lines) — adjust:inventory |
+| DataException (Data to check, ADR-048) | `data_exceptions` (added by the workbook import; status changes, rows stay) | `GET /data-exceptions` (status OPEN, CONFIRMED or FIXED; kind; limit up to 1000), `GET /data-exceptions/summary`, `PATCH /data-exceptions/:id` (status CONFIRMED or FIXED, optional note; once: a closed one is 409 INVALID_STATE) — manage:data_exceptions |
 | ToolCheckOut / ToolCheckIn (action) | `inventory_transactions` (`LOAN` with `due_on`, `LOAN_RETURN`) | `GET /tools` — signed in; `POST /tools/check-out` — checkout:tool; `POST /tools/check-in` — checkin:tool |
 | ToolLoanExtension (a due date change) | `tool_loan_extensions` (added to only) | `POST /tools/loans/:id/due-date` — extend:tool_loan; listed on each loan in `GET /tools`, among the movements in `GET /inventory-transactions` (type `DUE_DATE_CHANGE`, no quantity) and in `GET /tools/loans/:id/history` |
 | Project | `projects` | `GET /projects` (q, status, active), `GET /projects/:projectNumber` — auth; `POST`, `PATCH`, `DELETE` (archive) — manage:projects |

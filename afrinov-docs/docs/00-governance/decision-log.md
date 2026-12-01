@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-01 by="Ntokozo Maselala" body=4caa29b7d23f -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-01 by="Ntokozo Maselala" body=c635d0fe9be8 -->
 
 # Architecture & Product Decision Log
 
@@ -1988,7 +1988,13 @@ itself (the mapping refresh, ADR-040's dry run); this keeps what it learnt.
 **Consequences:** The import writes these in its one transaction, so they are
 there exactly when the stock is. A rollback script removes them and the pack
 columns without touching stock (`prisma/rollbacks/20260101000075_workbook_memory.sql`).
-The data exceptions have no screen yet: the "Data to check" page that lists
-and closes them is the next phase. Tests: `workbook-memory.test.ts`,
+The data exceptions are worked through on the **Data to check** page
+(Operations), for whoever holds `manage:data_exceptions` (the store controller
+and Admin): grouped by kind with the dry run's advice, each linked to the
+screen that puts it right (Count stock, the item, Locations, Tools, Projects or
+Recipients), and closed once as CONFIRMED or FIXED with an optional note; a
+second close is refused (409) so the first answer stands, and each close is
+audited. A Dashboard card counts the open ones. Tests: `workbook-memory.test.ts`,
 `mapping-refresh.test.ts`, `packs.test.ts`, `MaterialForm.test.tsx`,
-`opening-balances.real-http.test.ts`, `workbook-memory.real-http.test.ts`.
+`opening-balances.real-http.test.ts`, `workbook-memory.real-http.test.ts`,
+`data-exceptions.real-http.test.ts`, `DataToCheck.test.tsx`.

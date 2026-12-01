@@ -361,6 +361,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     const { healthRoutes } = await import('./modules/health/health.routes.js');
     const { backupRoutes } = await import('./modules/backups/backup.routes.js');
     const { stockReconciliationRoutes } = await import('./modules/inventory/stock-reconciliation.routes.js');
+    const { dataExceptionRoutes } = await import('./modules/data-exceptions/data-exception.routes.js');
 
     await authRoutes(instance);
     await userRoutes(instance);
@@ -382,6 +383,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     await settingsRoutes(instance);
     await backupRoutes(instance);
     await stockReconciliationRoutes(instance);
+    await dataExceptionRoutes(instance);
     await auditRoutes(instance);
     await healthRoutes(instance);
   }, { prefix: '/api/v1' });

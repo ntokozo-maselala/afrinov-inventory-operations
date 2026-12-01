@@ -213,7 +213,9 @@ Use these forms; the older spellings still work but are deprecated or removed.
   multiplies workbook counts by the size and divides the price. What it keeps
   of the workbook goes in `material_codes`, `location_aliases` and
   `data_exceptions`; a data exception is only added, then CONFIRMED or FIXED
-  with `resolved_at`, never deleted by the app.
+  with `resolved_at`, never deleted by the app: only through
+  `PATCH /data-exceptions/:id` (`DataExceptionService.resolve`), once, for
+  whoever holds `manage:data_exceptions`; the Data to check page lists them.
 - **Stock never goes below zero: lock, then read (ADR-047).** A path that moves
   stock takes `lockInventoryBalances` for every balance it touches *before*
   reading any of them, then checks, writes the ledger line and calls
