@@ -1,4 +1,4 @@
-// A project's data pack (ADR-051) and its index (ADR-052). The index says what
+// A project's data pack (ADR-052) and its index (ADR-053). The index says what
 // the pack holds: drafted from the default, edited for the job, printed,
 // signed by the Workshop and Quality and stamped, and the scan uploaded, which
 // signs it. The pack follows the index in use; the Quality Engineer generates

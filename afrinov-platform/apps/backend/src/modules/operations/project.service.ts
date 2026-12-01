@@ -93,9 +93,9 @@ async function closingBlockers(projectNumber: string, to: 'COMPLETED' | 'CANCELL
   // ADR-043: approving one would issue to a project that takes no more.
   if (issues > 0) blockers.push({ kind: 'APPROVAL', text: `${issues} issue${issues === 1 ? '' : 's'} of its material waiting for the Workshop Manager: approve, reject or cancel ${issues === 1 ? 'it' : 'them'}` });
   if (schedules > 0) blockers.push({ kind: 'SCHEDULE', text: `${schedules} open schedule${schedules === 1 ? '' : 's'}: finish or cancel ${schedules === 1 ? 'it' : 'them'}` });
-  // ADR-055: a plan still a draft, or one in force whose signed copy isn't filed, means the job isn't shown finished. A job called off stops, so it may still be cancelled.
+  // ADR-056: a plan still a draft, or one in force whose signed copy isn't filed, means the job isn't shown finished. A job called off stops, so it may still be cancelled.
   if (qualityPlan) blockers.push({ kind: 'QUALITY', text: qualityPlan });
-  // ADR-050: a non-conformance still open isn't put right yet.
+  // ADR-051: a non-conformance still open isn't put right yet.
   if (ncrs > 0) blockers.push({ kind: 'QUALITY', text: `${ncrs} NCR${ncrs === 1 ? '' : 's'} still open: close ${ncrs === 1 ? 'it' : 'them'}` });
   return blockers;
 }

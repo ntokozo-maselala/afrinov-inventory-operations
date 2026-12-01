@@ -1,4 +1,4 @@
-// ADR-050: a project's quality records. NCRs, concessions, technical queries,
+// ADR-051: a project's quality records. NCRs, concessions, technical queries,
 // the Certificate of Conformance and filed documents, each with its form, its
 // files and what each role may do with it next.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -80,7 +80,7 @@ beforeEach(() => {
 });
 
 describe('who may do what with a record', () => {
-  it('records a concession\'s outcome only from its signed copy, by the Quality Engineer, and a COC is the Quality Engineer\'s (ADR-057)', () => {
+  it('records a concession\'s outcome only from its signed copy, by the Quality Engineer, and a COC is the Quality Engineer\'s (ADR-058)', () => {
     const r = record() as never;
     const signed = record({ files: [{ id: 'f-9', fileName: 'CR signed.pdf', contentType: 'application/pdf', size: 9, uploadedAt: '2026-09-29T10:00:00.000Z', signedCopy: true, uploadedBy: { id: 'u-qe', name: 'Q. Engineer' } }] }) as never;
     expect(recordActions(r, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ print: true, uploadSigned: true, approve: false, reject: false });
@@ -92,7 +92,7 @@ describe('who may do what with a record', () => {
     expect(kindsRaisedBy({ roles: ['DIRECTOR'] })).toEqual([]);
   });
 
-  it('prints the forms signed on paper, and closes an inspection report only once its signed copy is in (ADR-053)', () => {
+  it('prints the forms signed on paper, and closes an inspection report only once its signed copy is in (ADR-054)', () => {
     const report = record({ kind: 'INSPECTION_REPORT', status: 'OPEN', fields: {} }) as never;
     const signed = record({ kind: 'INSPECTION_REPORT', status: 'OPEN', fields: {}, files: [{ id: 'f-9', signedCopy: true }] }) as never;
     expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).toContain('INSPECTION_REPORT');
@@ -140,7 +140,7 @@ describe("A project's records", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Kind/), { target: { value: 'INSPECTION_REPORT' } });
     expect(within(dialog).queryByLabelText(/^Files/)).not.toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText(/^Drawing Type/), { target: { value: 'EXTERNAL' } });
-    // Laid out as the sheet, each part starting with rows A to L (ADR-058).
+    // Laid out as the sheet, each part starting with rows A to L (ADR-059).
     expect(within(dialog).getByText('EXTERNAL | GA DRAWING REFERENCE')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Part 1 feature L')).toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Part 1 feature M')).not.toBeInTheDocument();
@@ -170,7 +170,7 @@ describe("A project's records", () => {
     mockPost.mockResolvedValue({ id: 'r-3', number: 'NCR-1404-002', kind: 'NCR' });
     renderRoutes('/quality/AFRI-1404/records/new?kind=NCR&step=s-3');
     const form = await screen.findByRole('form', { name: 'New record' });
-    // Plans are signed on paper (ADR-055): nothing is fixed by a rejection.
+    // Plans are signed on paper (ADR-056): nothing is fixed by a rejection.
     expect(within(form).getByLabelText(/^Kind/)).not.toBeDisabled();
     expect(within(form).getByLabelText(/QCP step it concerns/)).toHaveValue('s-3');
     fireEvent.change(within(form).getByLabelText(/Description of the non-conformity/), { target: { value: 'Weld undercut on the flange' } });
@@ -259,7 +259,7 @@ describe("A project's records", () => {
 });
 
 describe('A record', () => {
-  it('prints a concession to sign on paper, and offers no outcome until its signed copy is in (ADR-057)', async () => {
+  it('prints a concession to sign on paper, and offers no outcome until its signed copy is in (ADR-058)', async () => {
     renderDialog();
     const dialog = await screen.findByRole('dialog', { name: /CR-1404-001/ });
     expect(within(dialog).getByText('Hole distance from top changed from 8 mm to 7 mm')).toBeInTheDocument();
@@ -332,7 +332,7 @@ describe('A record', () => {
     await waitFor(() => expect(mockPatch).toHaveBeenCalledWith('/quality-records/r-1/index-item', { indexItemKey: 'k-p' }));
   });
 
-  it('prints an inspection report, takes its signed copy, and closes it with a disposition for each part (ADR-058)', async () => {
+  it('prints an inspection report, takes its signed copy, and closes it with a disposition for each part (ADR-059)', async () => {
     current = record({ kind: 'INSPECTION_REPORT', number: 'AFRI-02A-1404-06-05-07-01', status: 'OPEN', title: 'External dimensional inspection',
       fields: { variant: 'EXTERNAL', drawingNumber: 'AFRI-05CB-032-D002', parts: [
         { partNo: 'AFRI-05CB-032-1C-000', name: 'Secondary Manifold', features: [{}, {}] }, { partNo: 'AFRI-05CB-032-1C-001', name: 'Nozzle', features: [{}] },

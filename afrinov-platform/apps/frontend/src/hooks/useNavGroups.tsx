@@ -106,12 +106,12 @@ export function useNavGroups(): NavGroup[] {
       placeholder: true,
     },
     {
-      // Quality control of the workshop's work (ADR-048). Shown to Quality, the
+      // Quality control of the workshop's work (ADR-049). Shown to Quality, the
       // workshop and management; a project's own manager opens its plan from the project.
       title: 'Quality',
       items: [
         { to: '/quality', label: 'Quality Control', icon: <Icon.Check />, permissions: ['quality:view'], excludes: ['/quality/waiting'] },
-        // Steps waiting on the signed-in person: the Workshop Manager's column A, the Quality Engineer's B and C (ADR-049).
+        // Steps waiting on the signed-in person: the Workshop Manager's column A, the Quality Engineer's B and C (ADR-050).
         { to: '/quality/waiting', label: 'Approvals', icon: <Icon.Warning />, permissions: ['quality:waiting'] },
       ],
     },

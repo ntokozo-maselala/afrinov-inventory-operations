@@ -1,7 +1,7 @@
-// ADR-048: each project's Quality Control Plan. The Quality Engineer drafts
+// ADR-049: each project's Quality Control Plan. The Quality Engineer drafts
 // it from the template, edits stage 3 and revises it; the Workshop Manager
-// approves it (ADR-054); the plan in force is printed, signed on paper and its
-// scan uploaded (ADR-055); the workshop, management and the project's manager
+// approves it (ADR-055); the plan in force is printed, signed on paper and its
+// scan uploaded (ADR-056); the workshop, management and the project's manager
 // read it.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
@@ -74,7 +74,7 @@ beforeEach(() => {
 });
 
 describe('who may see and approve a plan', () => {
-  it('lets view:quality and the project’s own manager see it, and the Workshop Manager or the Director approve (ADR-054)', () => {
+  it('lets view:quality and the project’s own manager see it, and the Workshop Manager or the Director approve (ADR-055)', () => {
     expect(canSeeQualityPlan({ id: 'u-x', roles: ['STORE_CONTROLLER'] }, 'u-pm', false)).toBe(false);
     expect(canSeeQualityPlan({ id: 'u-pm', roles: ['VIEWER'] }, 'u-pm', false)).toBe(true);
     expect(canSeeQualityPlan({ id: 'u-wm', roles: ['WORKSHOP_MANAGER'] }, null, true)).toBe(true);
@@ -114,7 +114,7 @@ describe('Quality page', () => {
     }, { idempotencyKey: expect.any(String) }));
   });
 
-  it('shows for each plan in force whether its signed copy is in (ADR-055)', async () => {
+  it('shows for each plan in force whether its signed copy is in (ADR-056)', async () => {
     const row = (id: string, signedCopy: unknown) => ({ id, number: 'AFRI-02A-1404-06-05-02', projectNumber: id === 'a' ? 'AFRI-1404' : 'AFRI-1402', projectName: null, projectStatus: 'ACTIVE', client: null, revision: 0, status: 'APPROVED', item: `Item ${id}`, steps: 3, approvedBy: null, approvedAt: '2026-11-26T08:00:00.000Z', updatedAt: '2026-11-26T08:00:00.000Z', signedCopy });
     mockGet.mockImplementation(async () => [row('a', null), row('b', { uploadedAt: '2026-11-27T08:00:00.000Z', uploadedBy: { id: 'u-qe', name: 'M. Khoza' } })]);
     render(<MemoryRouter><ToastProvider><QualityPlans /></ToastProvider></MemoryRouter>);
@@ -265,7 +265,7 @@ describe("A project's quality plan", () => {
   });
 });
 
-// ADR-055: the plan in force is printed, signed on paper and its scan uploaded by the Quality Engineer.
+// ADR-056: the plan in force is printed, signed on paper and its scan uploaded by the Quality Engineer.
 describe('The plan in force, signed on paper', () => {
   const approved = (extra: Record<string, unknown> = {}) => plan({
     status: 'APPROVED', approvedAt: '2026-11-26T09:00:00.000Z', approvedBy: { id: 'u-wm', name: 'D. Mokoena' }, signedCopy: null, ...extra,
@@ -312,7 +312,7 @@ describe('The plan in force, signed on paper', () => {
   });
 });
 
-describe('Plans on Approvals (ADR-054)', () => {
+describe('Plans on Approvals (ADR-055)', () => {
   const waiting = (waitingFor: 'APPROVAL' | 'CHANGES') => ({
     id: 'qp-0', projectNumber: 'AFRI-1404', projectName: 'Hot air manifold', client: 'Northam Platinum', number: 'AFRI-02A-1404-06-05-02', revision: 0,
     item: 'Hot Air Distribution Outlet Manifold', waitingFor, createdBy: { id: 'u-qe', name: 'M. Khoza' }, updatedAt: '2026-11-27T08:00:00.000Z',

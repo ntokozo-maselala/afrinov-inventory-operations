@@ -52,13 +52,13 @@ describe('RolePermissions', () => {
     expect(holders(PermissionCode.ViewPurchaseOrder)).toEqual(['ADMIN', 'APPROVER', 'CEO', 'DIRECTOR', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'WORKSHOP_MANAGER']);
   });
 
-  it('leaves Quality Control Plans to the Quality Engineer, seen by the workshop and management (ADR-048)', () => {
+  it('leaves Quality Control Plans to the Quality Engineer, seen by the workshop and management (ADR-049)', () => {
     const holders = (code: string) => Object.entries(RolePermissions).filter(([, p]) => (p as string[]).includes(code)).map(([role]) => role).sort();
     expect(holders(PermissionCode.ManageQuality)).toEqual(['ADMIN', 'QUALITY_ENGINEER']);
     expect(holders(PermissionCode.ViewQuality)).toEqual(['ADMIN', 'CEO', 'DIRECTOR', 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER']);
-    // Column A of the plan in force (ADR-049).
+    // Column A of the plan in force (ADR-050).
     expect(holders(PermissionCode.ContributeQuality)).toEqual(['ADMIN', 'WORKSHOP_MANAGER']);
-    // Engineering's part of concessions and technical queries (ADR-050).
+    // Engineering's part of concessions and technical queries (ADR-051).
   });
 
   it('only references known permission codes', () => {

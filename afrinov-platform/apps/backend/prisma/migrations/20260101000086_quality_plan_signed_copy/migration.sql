@@ -1,4 +1,4 @@
--- ADR-055: a Quality Control Plan is signed on paper, not in the system. Once
+-- ADR-056: a Quality Control Plan is signed on paper, not in the system. Once
 -- every step is signed by the Workshop supervisor (A), the Quality Engineer (B)
 -- and the client (C), and the plan stamped, the Quality Engineer uploads the
 -- scan. One copy per plan, in a table of its own so a plan's file is never read

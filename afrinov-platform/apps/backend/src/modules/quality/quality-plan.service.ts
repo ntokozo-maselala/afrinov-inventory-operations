@@ -1,9 +1,9 @@
-// A project's Quality Control Plan (ADR-048, Quality Control Roadmap phase 2).
+// A project's Quality Control Plan (ADR-049, Quality Control Roadmap phase 2).
 //
 // The Quality Engineer drafts a plan from the template (qcp-template.ts),
 // fills in the header from the client order and rewrites stage 3 for the item;
 // the Workshop Manager may draft too, and approves it or sends it back
-// (ADR-054). An approved plan is never edited: a change is a new revision,
+// (ADR-055). An approved plan is never edited: a change is a new revision,
 // drafted beside it with a note saying why, which supersedes it when approved.
 // A draft can be discarded. Every step of a plan's life goes to the audit log
 // (entity type QualityPlan).
@@ -11,14 +11,14 @@
 // The plan in force is printed and signed on paper, step by step, by the
 // Workshop supervisor (A), the Quality Engineer (B) and the client (C), then
 // stamped; once every step is signed the Quality Engineer uploads the scan
-// (ADR-055). The system keeps no record of which steps are signed.
+// (ADR-056). The system keeps no record of which steps are signed.
 //
 // Approving asks for the role itself, so Admin approves only by holding it (as
 // with project issues, ADR-043).
 //
 // Every change to a project's plans holds the project's row first, so two
 // people can't draft two plans, or approve two revisions, at once; the partial
-// unique indexes of migration 76 stand behind that.
+// unique indexes of migration 77 stand behind that.
 import { Prisma, QualityPlanStatus, type QualityCheck } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
@@ -28,9 +28,9 @@ import { pairSteps, stepNumber } from './quality-steps.js';
 import { QUALITY_FILE_LIMIT, QualityRecordService, sniffType } from './quality-record.service.js';
 import { printQcp } from './qcp-pdf.js';
 
-/** Who approves a plan, or sends a draft back (ADR-054): the Workshop Manager, or the Director standing in. */
+/** Who approves a plan, or sends a draft back (ADR-055): the Workshop Manager, or the Director standing in. */
 export const QUALITY_APPROVER_ROLES = ['WORKSHOP_MANAGER', 'DIRECTOR'] as const;
-/** Who drafts and edits a plan: mainly the Quality Engineer, and the Workshop Manager too (ADR-054). */
+/** Who drafts and edits a plan: mainly the Quality Engineer, and the Workshop Manager too (ADR-055). */
 export const QUALITY_DRAFTER_ROLES = ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'] as const;
 const holdsAny = (roles: string[], wanted: readonly string[]) => wanted.some((r) => roles.includes(r));
 /** Every step says how Workshop or Quality takes part: a draft the approver can approve. */
@@ -122,12 +122,12 @@ function shape(p: PlanWithDetail) {
     updatedAt: p.updatedAt.toISOString(),
     approvedBy: p.approvedBy,
     approvedAt: p.approvedAt?.toISOString() ?? null,
-    // The latest send-back of a draft, and whether the draft has changed since (ADR-054).
+    // The latest send-back of a draft, and whether the draft has changed since (ADR-055).
     sentBack: p.status === QualityPlanStatus.DRAFT && p.sentBackAt
       ? { note: p.sentBackNote ?? '', by: p.sentBackBy, at: p.sentBackAt.toISOString(), changedSince: p.updatedAt > p.sentBackAt }
       : null,
     stages,
-    // The plan signed on paper and stamped, once uploaded (ADR-055).
+    // The plan signed on paper and stamped, once uploaded (ADR-056).
     signedCopy: signedCopyView(p.signedCopy),
   };
 }
@@ -143,7 +143,7 @@ function stepView(s: PlanWithDetail['steps'][number]) {
     qualityCheck: s.qualityCheck,
     clientCheck: s.clientCheck,
     remarks: s.remarks,
-    // Records on the step (ADR-050).
+    // Records on the step (ADR-051).
     records: s.records,
   };
 }
@@ -272,7 +272,7 @@ export const QualityPlanService = {
       status: p.status,
       item: p.item,
       steps: p._count.steps,
-      // When the plan signed on paper was uploaded, and by whom (ADR-055).
+      // When the plan signed on paper was uploaded, and by whom (ADR-056).
       signedCopy: p.signedCopy ? { uploadedAt: p.signedCopy.uploadedAt.toISOString(), uploadedBy: p.signedCopy.uploadedBy } : null,
       approvedBy: p.approvedBy,
       approvedAt: p.approvedAt?.toISOString() ?? null,
@@ -402,7 +402,7 @@ export const QualityPlanService = {
 
   /**
    * Approves a draft: the Workshop Manager, or the Director standing in, even
-   * a draft they wrote (ADR-054). A revision supersedes the plan approved
+   * a draft they wrote (ADR-055). A revision supersedes the plan approved
    * before it. Every step must say how Workshop or Quality takes part.
    * @throws {ApiError} FORBIDDEN without the role; INVALID_STATE unless a draft.
    */
@@ -431,7 +431,7 @@ export const QualityPlanService = {
         where: { id },
         data: { status: QualityPlanStatus.APPROVED, approvedById: actorId, approvedAt: new Date() },
       });
-      // The records on the revision before follow their steps to this one (ADR-050): the same stage and description.
+      // The records on the revision before follow their steps to this one (ADR-051): the same stage and description.
       if (before) {
         const ordered = [...plan.steps].sort((a, b) => a.stageNo - b.stageNo || a.position - b.position);
         await QualityRecordService.moveToRevision(pairSteps(before.steps, ordered), tx);
@@ -522,7 +522,7 @@ export const QualityPlanService = {
   },
 
   /**
-   * Drafts waiting on this person (ADR-054): for the Workshop Manager and the
+   * Drafts waiting on this person (ADR-055): for the Workshop Manager and the
    * Director, drafts ready to approve (every step says how Workshop or Quality
    * takes part) and not sent back unchanged; for those who draft, drafts sent
    * back by someone else and not changed since.
@@ -557,7 +557,7 @@ export const QualityPlanService = {
   },
 
   /**
-   * The plan on Afrinov's paper form, to be signed step by step (ADR-055). Only the plan in force is printed: a
+   * The plan on Afrinov's paper form, to be signed step by step (ADR-056). Only the plan in force is printed: a
    * draft isn't agreed yet, and a superseded revision isn't worked to.
    * @throws {ApiError} NOT_FOUND; INVALID_STATE unless approved.
    */
@@ -579,7 +579,7 @@ export const QualityPlanService = {
 
   /**
    * Files the plan in force as signed on paper by the workshop, Quality and the client and stamped, once every step
-   * is signed (ADR-055): the Quality Engineer's, PDF, JPEG or PNG up to 10 MB, typed from its first bytes. A
+   * is signed (ADR-056): the Quality Engineer's, PDF, JPEG or PNG up to 10 MB, typed from its first bytes. A
    * wrong scan is replaced; each upload is audited.
    * @throws {ApiError} FORBIDDEN unless the Quality Engineer; VALIDATION_ERROR for the file; INVALID_STATE unless the plan in force of an open project.
    */
@@ -623,7 +623,7 @@ export const QualityPlanService = {
 
   /**
    * What stops the project being completed on its quality plan, or null: a plan still a draft (approve or discard
-   * it), or the plan in force not uploaded signed (ADR-055). A project with no plan at all isn't held up.
+   * it), or the plan in force not uploaded signed (ADR-056). A project with no plan at all isn't held up.
    */
   async completionBlocker(projectNumber: string, db: Prisma.TransactionClient): Promise<string | null> {
     const plans = await db.qualityPlan.findMany({ where: { projectNumber, status: { in: [QualityPlanStatus.APPROVED, QualityPlanStatus.DRAFT] } }, select: { revision: true, status: true, signedCopy: { select: { planId: true } } } });

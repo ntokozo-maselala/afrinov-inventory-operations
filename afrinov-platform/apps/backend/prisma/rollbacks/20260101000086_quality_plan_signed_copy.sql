@@ -1,4 +1,4 @@
--- Rollback of 20260101000085_quality_plan_signed_copy (ADR-055).
+-- Rollback of 20260101000086_quality_plan_signed_copy (ADR-056).
 --
 -- Drops the signed copies of Quality Control Plans. No stock data is touched.
 -- Needed only when rolling the application back to a version before them; the
@@ -7,13 +7,13 @@
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
 --
---   npx prisma db execute --file prisma/rollbacks/20260101000085_quality_plan_signed_copy.sql
+--   npx prisma db execute --file prisma/rollbacks/20260101000086_quality_plan_signed_copy.sql
 --
--- Roll back 86 first, then this: 86, 85, 84, 83, 81, 80, 79, 76. Prisma still lists the
+-- Roll back 87 first, then this: 87, 86, 85, 84, 82, 81, 80, 76. Prisma still lists the
 -- migration as applied afterwards, so put it back with its own script before
 -- running a version that has it:
 --
---   npx prisma db execute --file prisma/migrations/20260101000085_quality_plan_signed_copy/migration.sql
+--   npx prisma db execute --file prisma/migrations/20260101000086_quality_plan_signed_copy/migration.sql
 --
 -- Safe to run twice. integration/quality-plans.real-http.test.ts runs it
 -- inside a transaction it then undoes.

@@ -1,4 +1,4 @@
--- The data pack index (ADR-052): a default template, each project's index and its
+-- The data pack index (ADR-053): a default template, each project's index and its
 -- signed copy, the index item a record is filed under, and the index a pack used.
 
 -- CreateEnum

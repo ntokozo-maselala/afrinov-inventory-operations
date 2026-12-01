@@ -1,19 +1,19 @@
--- Rollback of 20260101000086_quality_integrity (review of PR #226).
+-- Rollback of 20260101000087_quality_integrity (review of PR #226).
 --
 -- Drops the triggers that keep a record's step and a pack's plan and index on
 -- their own project, and puts back the plan approval and signed index checks
--- of migrations 76 and 81, with their foreign keys setting the approver or
--- uploader to NULL again. No data changes. Roll this back first, before 85,
--- 84, 83, 81, 80, 79 and 76.
+-- of migrations 77 and 82, with their foreign keys setting the approver or
+-- uploader to NULL again. No data changes. Roll this back first, before 86,
+-- 85, 84, 82, 81, 80 and 76.
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
 --
---   npx prisma db execute --file prisma/rollbacks/20260101000086_quality_integrity.sql
+--   npx prisma db execute --file prisma/rollbacks/20260101000087_quality_integrity.sql
 --
 -- Prisma still lists the migration as applied afterwards, so put it back with
 -- its own script before running a version that has it:
 --
---   npx prisma db execute --file prisma/migrations/20260101000086_quality_integrity/migration.sql
+--   npx prisma db execute --file prisma/migrations/20260101000087_quality_integrity/migration.sql
 --
 -- Safe to run twice. integration/quality-records.real-http.test.ts runs it
 -- inside a transaction it then undoes.

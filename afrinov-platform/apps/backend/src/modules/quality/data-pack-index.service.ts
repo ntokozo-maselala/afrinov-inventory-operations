@@ -1,7 +1,7 @@
-// The data pack index (ADR-052): what a project's data pack will hold, agreed
+// The data pack index (ADR-053): what a project's data pack will hold, agreed
 // on paper before the pack is compiled, as AFRI-1404's was.
 //
-// A default list of items is built in (migration 81, AFRI-1404's index); it
+// A default list of items is built in (migration 82, AFRI-1404's index); it
 // isn't edited in the app. Each project's index starts as a copy of it (Rev 0, a draft) and is edited for the job: items
 // added, renamed, reordered, marked applicable or not. It is printed on
 // Afrinov's form, signed by the Workshop and Quality and stamped, and the scan
@@ -99,7 +99,7 @@ export function itemOf(items: IndexItem[], r: { kind: string; section: string | 
   }
   if (r.kind === 'DOCUMENT') return items.find((i) => !i.fixed && i.defaultSection === r.section) ?? null;
   const byKind = items.find((i) => !i.fixed && i.defaultKinds.includes(r.kind));
-  // An inspection report goes with the visual and dimensional reports on an index made before it was a kind (ADR-053).
+  // An inspection report goes with the visual and dimensional reports on an index made before it was a kind (ADR-054).
   if (!byKind && r.kind === 'INSPECTION_REPORT') return items.find((i) => !i.fixed && i.defaultSection === 'INSPECTION') ?? null;
   return byKind ?? null;
 }

@@ -1,4 +1,4 @@
-// A project's quality records (ADR-050): their shapes as the API returns them,
+// A project's quality records (ADR-051): their shapes as the API returns them,
 // their words, and who may do what with them, as the server decides it.
 
 export type RecordKind = 'NCR' | 'CONCESSION' | 'TECHNICAL_QUERY' | 'COC' | 'DOCUMENT' | 'INSPECTION_REPORT';
@@ -14,7 +14,7 @@ export interface RecordRow {
   title: string;
   section: DocumentSection | null;
   documentRevision: string | null;
-  /** The data pack index item it is filed under (ADR-052); null: by its section or kind. */
+  /** The data pack index item it is filed under (ADR-053); null: by its section or kind. */
   indexItemKey?: string | null;
   step: { number: string; description: string } | null;
   stepId: string | null;
@@ -61,9 +61,9 @@ export const KIND_LABEL: Record<RecordKind, string> = {
   INSPECTION_REPORT: 'Dimensional inspection report',
 };
 export const KIND_SHORT: Record<RecordKind, string> = { NCR: 'NCR', CONCESSION: 'Concession', TECHNICAL_QUERY: 'TQ', COC: 'COC', DOCUMENT: 'Document', INSPECTION_REPORT: 'Inspection' };
-/** Printed from the system, signed and stamped on paper, the signed copy uploaded (ADR-053; the concession ADR-057). */
+/** Printed from the system, signed and stamped on paper, the signed copy uploaded (ADR-054; the concession ADR-058). */
 export const SIGNED_FORMS: RecordKind[] = ['COC', 'INSPECTION_REPORT', 'CONCESSION'];
-/** The rows an inspection report's part starts with, as the paper's A to L: any not needed are removed (ADR-058). */
+/** The rows an inspection report's part starts with, as the paper's A to L: any not needed are removed (ADR-059). */
 export const STARTING_ROWS = 12;
 /** The instruments the floor measures with, offered on an inspection report; any other is typed in. */
 export const INSPECTION_INSTRUMENTS = ['Vernier Caliper', 'Measuring Tape', 'Micrometer', 'Steel Ruler', 'Height Gauge', 'Thread Gauge Plug'] as const;
@@ -128,7 +128,7 @@ export function recordActions(record: QualityRecord, user: User) {
   return {
     correct: record.kind === 'NCR' && record.status === 'OPEN' && (qe || wm),
     closeNcr: record.kind === 'NCR' && record.status === 'CORRECTED' && qe,
-    // ADR-057: a concession's outcome is the one signed on the form, recorded from its signed copy by the Quality Engineer.
+    // ADR-058: a concession's outcome is the one signed on the form, recorded from its signed copy by the Quality Engineer.
     approve: record.kind === 'CONCESSION' && record.status === 'PENDING' && qe && signed,
     reject: record.kind === 'CONCESSION' && record.status === 'PENDING' && qe && signed,
     answer: record.kind === 'TECHNICAL_QUERY' && record.status === 'OPEN' && qe,

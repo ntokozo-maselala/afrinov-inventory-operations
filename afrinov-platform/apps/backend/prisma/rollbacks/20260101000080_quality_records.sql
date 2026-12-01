@@ -1,4 +1,4 @@
--- Rollback of 20260101000079_quality_records (ADR-050).
+-- Rollback of 20260101000080_quality_records (ADR-051).
 --
 -- Drops the quality records, their history and their files. Plans stay. No
 -- stock data is touched.
@@ -8,19 +8,19 @@
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
 --
---   npx prisma db execute --file prisma/rollbacks/20260101000079_quality_records.sql
+--   npx prisma db execute --file prisma/rollbacks/20260101000080_quality_records.sql
 --
--- Roll back 86, 85, 84, 83, 81 and 80 first (81's default index uses the
+-- Roll back 87, 86, 85, 84, 82 and 81 first (82's default index uses the
 -- document sections, and packs list records), and this before 76. Migration
--- 82 has no rollback of its own: it only adds INSPECTION_REPORT to
--- "QualityRecordKind", which this script drops with the type. When putting 79
--- back, run 82's script straight after it, as Prisma still lists 82 applied:
+-- 83 has no rollback of its own: it only adds INSPECTION_REPORT to
+-- "QualityRecordKind", which this script drops with the type. When putting 80
+-- back, run 83's script straight after it, as Prisma still lists 83 applied:
 --
---   npx prisma db execute --file prisma/migrations/20260101000082_inspection_report_kind/migration.sql Prisma still lists the migration as
+--   npx prisma db execute --file prisma/migrations/20260101000083_inspection_report_kind/migration.sql Prisma still lists the migration as
 -- applied afterwards, so put it back with its own script before running a
 -- version that has it:
 --
---   npx prisma db execute --file prisma/migrations/20260101000079_quality_records/migration.sql
+--   npx prisma db execute --file prisma/migrations/20260101000080_quality_records/migration.sql
 --
 -- Safe to run twice. integration/quality-records.real-http.test.ts runs it
 -- inside a transaction it then undoes.

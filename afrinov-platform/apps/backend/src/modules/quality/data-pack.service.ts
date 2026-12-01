@@ -1,8 +1,8 @@
-// A project's data pack (ADR-051, its index ADR-052).
+// A project's data pack (ADR-052, its index ADR-053).
 //
 // The pack holds what its index says: the cover, the index page (the signed
 // scan once uploaded), the Quality Control Plan (its signed scan once uploaded,
-// ADR-055, else the plan as printed for signing), then each applicable item of
+// ADR-056, else the plan as printed for signing), then each applicable item of
 // the index behind its divider, with the records filed under it
 // (data-pack-index.service.ts decides which item a record goes under).
 // Before generating, the gaps are listed: an unsigned index, the plan's signed
@@ -93,14 +93,14 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
   if (!g.plan) return ['There is no approved quality plan.'];
   if (!g.index) return ['There is no data pack index yet: draft it from the template.'];
   if (g.index.status !== 'SIGNED') gaps.push(`Index Rev ${g.index.revision} is not signed yet: print it, have it signed by the Workshop and Quality, and upload the signed copy.`);
-  // ADR-055: the plan is signed on paper; the pack holds the signed, stamped copy.
+  // ADR-056: the plan is signed on paper; the pack holds the signed, stamped copy.
   if (!g.plan.signedCopy) gaps.push(`Quality plan Rev ${g.plan.revision} is not uploaded signed yet: once every step is signed and the plan stamped, upload the signed copy.`);
   for (const i of items) {
     if (i.fixed || !i.applicable) continue;
     if (i.records.length === 0) gaps.push(`${i.name}: nothing filed`);
     for (const r of i.records) {
       if (r.kind === 'DOCUMENT' && r.files.length === 0) gaps.push(`${r.number} ${r.title}: no file`);
-      // ADR-053: a form printed from the system goes in the pack as signed and stamped.
+      // ADR-054: a form printed from the system goes in the pack as signed and stamped.
       if (SIGNED_FORMS.includes(r.kind) && !r.files.some((f) => f.signedCopy)) gaps.push(`${r.number}: signed copy not uploaded`);
       if (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN') gaps.push(`${r.number}: not closed with its disposition`);
     }

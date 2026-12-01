@@ -13,8 +13,8 @@
 --
 -- Each function is written on one line, so a semicolon ends a line only where a
 -- statement ends and the rollback tests can split this script into statements.
--- The triggers name no columns, so no later rollback that drops a column (81
--- drops data_packs.index_id) is held up by them; still, roll 86 back first.
+-- The triggers name no columns, so no later rollback that drops a column (82
+-- drops data_packs.index_id) is held up by them; still, roll 87 back first.
 
 -- AlterTable
 ALTER TABLE "quality_plans" DROP CONSTRAINT "quality_plans_approval_check";

@@ -1,10 +1,10 @@
-// Real-HTTP + real-database tests for a project's quality records (ADR-050,
+// Real-HTTP + real-database tests for a project's quality records (ADR-051,
 // Quality Control Roadmap phase 4): documents and their files, NCRs from
 // raising to closing (and stopping a project being completed while open),
-// concessions signed on paper and decided from the signed copy (ADR-057),
+// concessions signed on paper and decided from the signed copy (ADR-058),
 // technical queries answered by the Quality Engineer, the
 // Certificate of Conformance, records waiting on their deciders, and the
-// rollback of migration 79. Steps are signed on paper (ADR-055).
+// rollback of migration 79. Steps are signed on paper (ADR-056).
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -12,13 +12,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
-const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000079_quality_records.sql');
-const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000079_quality_records/migration.sql');
-// Rollbacks run newest first: the index (81) uses the document sections of 79.
-const ROLLBACK_81 = resolve(process.cwd(), 'prisma/rollbacks/20260101000081_data_pack_index.sql');
-const MIGRATION_81 = resolve(process.cwd(), 'prisma/migrations/20260101000081_data_pack_index/migration.sql');
-const ROLLBACK_86 = resolve(process.cwd(), 'prisma/rollbacks/20260101000086_quality_integrity.sql');
-const MIGRATION_86 = resolve(process.cwd(), 'prisma/migrations/20260101000086_quality_integrity/migration.sql');
+const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000080_quality_records.sql');
+const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000080_quality_records/migration.sql');
+// Rollbacks run newest first: the index (82) uses the document sections of 79.
+const ROLLBACK_82 = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
+const MIGRATION_82 = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
+const ROLLBACK_87 = resolve(process.cwd(), 'prisma/rollbacks/20260101000087_quality_integrity.sql');
+const MIGRATION_87 = resolve(process.cwd(), 'prisma/migrations/20260101000087_quality_integrity/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -153,7 +153,7 @@ describe('Quality records over real HTTP', () => {
     expect(closed.body.events.map((e) => e.action)).toEqual(['RAISE', 'CORRECT', 'NOT_EFFECTIVE', 'CORRECT', 'NOT_SATISFIED', 'CORRECT', 'CLOSE']);
   });
 
-  it('prints a concession on QAS-003, takes its signed copy, then records the outcome signed on it (ADR-057)', async () => {
+  it('prints a concession on QAS-003, takes its signed copy, then records the outcome signed on it (ADR-058)', async () => {
     const res = await record(workshop, { kind: 'CONCESSION', fields: { changes: ['DESIGN', 'MANUFACTURING_PROCESS'], deviation: 'Hole distance from top changed from 8 mm to 7 mm', reason: 'To align the manifold and nozzles' } });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ number: `CR-${job}-001`, status: 'PENDING' });
@@ -218,7 +218,7 @@ describe('Quality records over real HTTP', () => {
     expect((await storeman('GET', `/projects/${projectNumber}/quality-records`)).status).toBe(403);
   });
 
-  it("keeps a record on its own project's plan in the database itself (migration 86)", async () => {
+  it("keeps a record on its own project's plan in the database itself (migration 87)", async () => {
     // Another project's plan, made and thrown away inside a transaction; the check is forced at once rather than at commit.
     const mine = await prisma.qualityRecord.findFirstOrThrow({ where: { projectNumber }, select: { id: true, createdById: true } });
     const attempt = prisma.$transaction(async (tx) => {
@@ -230,14 +230,14 @@ describe('Quality records over real HTTP', () => {
     await expect(attempt).rejects.toThrow(/another project/);
   });
 
-  it('rolls migration 86 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 87 back and forward again, inside a transaction it then undoes', async () => {
     const triggers = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_trigger WHERE tgname IN ('quality_records_step_project', 'data_packs_project')`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
-      for (const s of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_87)) await tx.$executeRawUnsafe(s);
       expect(await triggers(tx)).toBe(0);
-      for (const s of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(s);
-      for (const s of statements(MIGRATION_86)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_87)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(MIGRATION_87)) await tx.$executeRawUnsafe(s);
       expect(await triggers(tx)).toBe(2);
       throw new LookedOnly();
     }, { timeout: 30_000 });
@@ -245,17 +245,17 @@ describe('Quality records over real HTTP', () => {
     expect(await triggers(prisma)).toBe(2);
   });
 
-  it('rolls migration 79 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 80 back and forward again, inside a transaction it then undoes', async () => {
     const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('quality_records', 'quality_record_events', 'quality_files')`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
-      for (const s of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(s);
-      for (const s of statements(ROLLBACK_81)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_87)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_82)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       expect(await tables(tx)).toBe(0);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       for (const s of statements(MIGRATION)) await tx.$executeRawUnsafe(s);
-      for (const s of statements(MIGRATION_81)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(MIGRATION_82)) await tx.$executeRawUnsafe(s);
       expect(await tables(tx)).toBe(3);
       throw new LookedOnly();
     }, { timeout: 30_000 });

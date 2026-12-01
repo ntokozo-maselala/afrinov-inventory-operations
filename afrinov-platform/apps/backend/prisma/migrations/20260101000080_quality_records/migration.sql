@@ -1,4 +1,4 @@
--- A project's quality records, their history and their files (ADR-050).
+-- A project's quality records, their history and their files (ADR-051).
 
 -- CreateEnum
 CREATE TYPE "QualityRecordKind" AS ENUM ('NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'DOCUMENT');

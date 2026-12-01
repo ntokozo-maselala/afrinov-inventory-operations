@@ -120,12 +120,12 @@ describe('useNavGroups', () => {
     expect(useLabelsIn('Sales')).toEqual(['Projects', 'Project board']);
   });
 
-  // Quality Control Plans (ADR-048): a section of its own, after the workshop's.
+  // Quality Control Plans (ADR-049): a section of its own, after the workshop's.
   it.each([
     ['QUALITY_ENGINEER', ['Quality Control', 'Approvals']],
     ['WORKSHOP_MANAGER', ['Quality Control', 'Approvals']],
     ['ADMIN', ['Quality Control', 'Approvals']],
-    // Approves concessions and answers technical queries (ADR-050).
+    // Approves concessions and answers technical queries (ADR-051).
     ['DIRECTOR', ['Quality Control', 'Approvals']],
     ['CEO', ['Quality Control']],
   ])('shows %s the Quality section after Production', (role, expected) => {

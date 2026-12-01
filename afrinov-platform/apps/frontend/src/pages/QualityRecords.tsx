@@ -1,4 +1,4 @@
-// A project's quality records (ADR-050, Quality Control Roadmap phase 4): the
+// A project's quality records (ADR-051, Quality Control Roadmap phase 4): the
 // NCRs, concessions, technical queries and Certificates of Conformance Afrinov
 // fills, with the fields of its paper forms, and the documents filed as they
 // come, each with its files. Shown on the project's quality plan page; a new
@@ -132,7 +132,7 @@ function InstrumentPicker({ label, value, onChange, className }: { label: string
   );
 }
 
-/** A part as the paper starts it: rows A to L, blank (ADR-058). */
+/** A part as the paper starts it: rows A to L, blank (ADR-059). */
 const blankPart = (): PartRow => ({ partNo: '', name: '', features: Array.from({ length: STARTING_ROWS }, blankFeature) });
 
 /**
@@ -565,7 +565,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
   const [form, setForm] = useState<Record<string, string>>({});
   const [effective, setEffective] = useState<'' | 'yes' | 'no'>('');
   const [satisfied, setSatisfied] = useState<'' | 'yes' | 'no'>('');
-  // A disposition and NCR reference per part, as written on the signed sheet (ADR-058).
+  // A disposition and NCR reference per part, as written on the signed sheet (ADR-059).
   const [dispositions, setDispositions] = useState<Array<{ disposition: string; ncrRef: string }>>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

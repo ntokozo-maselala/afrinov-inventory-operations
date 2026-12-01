@@ -1,4 +1,4 @@
-// A project's quality records (ADR-050, Quality Control Roadmap phase 4).
+// A project's quality records (ADR-051, Quality Control Roadmap phase 4).
 //
 // The forms Afrinov fills, with the fields of its paper forms:
 // - NCR (FORM-NCR-001): registered OPEN by Quality or the workshop, its
@@ -6,14 +6,14 @@
 //   once the action is effective, with the originator's satisfaction; an
 //   action found not effective sends it back to OPEN. A project is completed
 //   only with no NCR open.
-// - Concession (FORM-AFRI-QAS-003, ADR-057): PENDING; printed, signed on paper
+// - Concession (FORM-AFRI-QAS-003, ADR-058): PENDING; printed, signed on paper
 //   by two Quality Engineers (the form's Quality and Engineering rows), the
 //   signed copy uploaded, then the Quality Engineer records it APPROVED or
 //   REJECTED (with the reasons written on it) from that copy.
 // - Technical query (FORM-AFRI-PRJ-009): OPEN, ANSWERED and CLOSED by the
 //   Quality Engineer.
 // - Certificate of Conformance: ISSUED by the Quality Engineer against the
-//   approved plan. Hold points are kept on the paper plan (ADR-055).
+//   approved plan. Hold points are kept on the paper plan (ADR-056).
 // And the documents filed as they come (DOCUMENT, FILED): certificates,
 // procedures, reports, photos and the client's signed copies, each in its data
 // pack section. Any record may be WITHDRAWN with a reason: by whoever raised
@@ -44,7 +44,7 @@ export const QUALITY_FILE_LIMIT = 10 * 1024 * 1024;
 
 const PREFIX: Record<QualityRecordKind, string> = { NCR: 'NCR', CONCESSION: 'CR', TECHNICAL_QUERY: 'TQ', COC: 'AFRI-COC', DOCUMENT: 'DOC', INSPECTION_REPORT: 'DIR' };
 const FIRST_STATUS: Record<QualityRecordKind, QualityRecordStatus> = { NCR: 'OPEN', CONCESSION: 'PENDING', TECHNICAL_QUERY: 'OPEN', COC: 'ISSUED', DOCUMENT: 'FILED', INSPECTION_REPORT: 'OPEN' };
-/** Forms printed from the system and signed on paper, whose signed copy is uploaded (ADR-053). */
+/** Forms printed from the system and signed on paper, whose signed copy is uploaded (ADR-054). */
 export const SIGNED_FORMS: QualityRecordKind[] = ['COC', 'INSPECTION_REPORT', 'CONCESSION'];
 /** Still waiting on someone: an open NCR or query, a pending concession. */
 export const OPEN_RECORD_STATUSES: QualityRecordStatus[] = ['OPEN', 'CORRECTED', 'PENDING', 'ANSWERED'];
@@ -58,7 +58,7 @@ export interface CreateRecordInput {
   section?: QualityDocumentSection | null;
   documentRevision?: string | null;
   fields?: Record<string, unknown>;
-  /** The data pack index item it is filed under (ADR-052); null: by its section or kind. */
+  /** The data pack index item it is filed under (ADR-053); null: by its section or kind. */
   indexItemKey?: string | null;
 }
 
@@ -468,7 +468,7 @@ export const QualityRecordService = {
           data = { status: 'ANSWERED', fields: { ...fields, response } as Prisma.InputJsonValue };
           break;
         }
-        // ADR-057: the outcome is the one signed on the form, recorded from its signed copy by the Quality Engineer.
+        // ADR-058: the outcome is the one signed on the form, recorded from its signed copy by the Quality Engineer.
         case 'APPROVE':
         case 'REJECT': {
           if (r.kind !== 'CONCESSION') throw Errors.validation('Only a concession is approved or rejected');
@@ -490,8 +490,8 @@ export const QualityRecordService = {
   },
 
   /**
-   * Adds a file to a record: PDF, JPEG or PNG, at most 10 MB. A signed copy (ADR-053) is the signed, stamped copy of a
-   * COC, an open inspection report or a concession waiting for its outcome (ADR-057), printed from the system, and
+   * Adds a file to a record: PDF, JPEG or PNG, at most 10 MB. A signed copy (ADR-054) is the signed, stamped copy of a
+   * COC, an open inspection report or a concession waiting for its outcome (ADR-058), printed from the system, and
    * takes the printed page's place in the data pack.
    */
   async addFile(id: string, file: { fileName: string; data: Buffer }, actorId: string, options: { signedCopy?: boolean } = {}) {
@@ -579,7 +579,7 @@ export const QualityRecordService = {
     });
   },
 
-  /** NCRs still open on a project (a project is completed only with none, ADR-050). */
+  /** NCRs still open on a project (a project is completed only with none, ADR-051). */
   async openNcrs(projectNumber: string, db: Prisma.TransactionClient): Promise<number> {
     return db.qualityRecord.count({ where: { projectNumber, kind: 'NCR', status: { in: ['OPEN', 'CORRECTED'] } } });
   },

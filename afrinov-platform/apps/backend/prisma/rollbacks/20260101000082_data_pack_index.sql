@@ -1,4 +1,4 @@
--- Rollback of 20260101000081_data_pack_index (ADR-052).
+-- Rollback of 20260101000082_data_pack_index (ADR-053).
 --
 -- Drops the default index, every project's index and its signed copy, the
 -- index item a record is filed under and the index a pack was built from.
@@ -8,13 +8,13 @@
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
 --
---   npx prisma db execute --file prisma/rollbacks/20260101000081_data_pack_index.sql
+--   npx prisma db execute --file prisma/rollbacks/20260101000082_data_pack_index.sql
 --
--- Roll back 86, 85, 84 and 83 first, and this before 80, 79 and 76. Prisma still lists the migration
+-- Roll back 87, 86, 85 and 84 first, and this before 81, 80 and 76. Prisma still lists the migration
 -- as applied afterwards, so put it back with its own script before running a
 -- version that has it:
 --
---   npx prisma db execute --file prisma/migrations/20260101000081_data_pack_index/migration.sql
+--   npx prisma db execute --file prisma/migrations/20260101000082_data_pack_index/migration.sql
 --
 -- Safe to run twice. integration/data-pack-index.real-http.test.ts runs it
 -- inside a transaction it then undoes.

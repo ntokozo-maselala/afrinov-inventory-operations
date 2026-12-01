@@ -1,4 +1,4 @@
-// ADR-051 and ADR-052: a project's data pack follows its index. The index is
+// ADR-052 and ADR-053: a project's data pack follows its index. The index is
 // drafted from the default, edited, printed, signed by uploading the stamped
 // scan and revised; versions are generated, the latest approved, any downloaded.
 import { describe, it, expect, vi, beforeEach } from 'vitest';

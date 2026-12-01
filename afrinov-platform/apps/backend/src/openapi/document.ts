@@ -804,7 +804,7 @@ export const OPERATIONS: Operation[] = [
     permissions: [P.EditMaterial], body: moveLeftoversSchema, errors: [404, 409],
   },
 
-  // Quality Control (ADR-048)
+  // Quality Control (ADR-049)
   {
     method: 'get', path: '/quality-plans', tag: 'Quality', summary: "Each project's current Quality Control Plan",
     description: 'A project with a draft revision shows the draft. Superseded revisions only with ?status=SUPERSEDED.',
@@ -812,7 +812,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/quality-plans/waiting', tag: 'Quality', summary: 'Drafts waiting on me',
-    description: 'For the Workshop Manager and the Director, drafts ready to approve (every step says how Workshop or Quality takes part) and not sent back unchanged; for the Quality Engineer and the Workshop Manager, drafts someone else sent back and not changed since (ADR-054). Empty for anyone else.',
+    description: 'For the Workshop Manager and the Director, drafts ready to approve (every step says how Workshop or Quality takes part) and not sent back unchanged; for the Quality Engineer and the Workshop Manager, drafts someone else sent back and not changed since (ADR-055). Empty for anyone else.',
   },
   {
     method: 'get', path: '/quality-plans/template', tag: 'Quality', summary: 'The stages and steps a new plan starts from',
@@ -841,12 +841,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/quality-plans/:id/approve', tag: 'Quality', summary: 'Approve a draft; a revision supersedes the plan before it',
-    description: "The Workshop Manager's or the Director's role is required, so an Admin approves only by holding one (ADR-054); a draft they wrote may be approved. Every step must say how Workshop or Quality takes part.",
+    description: "The Workshop Manager's or the Director's role is required, so an Admin approves only by holding one (ADR-055); a draft they wrote may be approved. Every step must say how Workshop or Quality takes part.",
     errors: [403, 404, 409],
   },
   {
     method: 'post', path: '/quality-plans/:id/send-back', tag: 'Quality', summary: 'Send a draft back, saying what to change',
-    description: "The Workshop Manager's or the Director's role is required (ADR-054). It stays a draft; the note is shown on it, and the draft waits on those who draft until it is changed.",
+    description: "The Workshop Manager's or the Director's role is required (ADR-055). It stays a draft; the note is shown on it, and the draft waits on those who draft until it is changed.",
     body: reviseQualityPlanSchema, errors: [400, 403, 404, 409],
   },
   {
@@ -861,12 +861,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/quality-plans/:id/print', tag: 'Quality', summary: "The plan in force on Afrinov's paper form, to sign step by step",
-    description: "The check activity of each step in columns A, B and C; the clearance signatures, report numbers and the names at the foot are left to fill in by hand (ADR-055). A draft or superseded plan is refused (409). With view:quality, or for the project's own manager.",
+    description: "The check activity of each step in columns A, B and C; the clearance signatures, report numbers and the names at the foot are left to fill in by hand (ADR-056). A draft or superseded plan is refused (409). With view:quality, or for the project's own manager.",
     produces: ['application/pdf'], errors: [403, 404, 409],
   },
   {
     method: 'post', path: '/quality-plans/:id/signed-copy', tag: 'Quality', summary: 'Upload the plan signed on paper and stamped',
-    description: "Once every step is signed by the Workshop supervisor, the Quality Engineer and the client (ADR-055). The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required; only the plan in force of an open project. A second upload replaces the first; each is audited.",
+    description: "Once every step is signed by the Workshop supervisor, the Quality Engineer and the client (ADR-056). The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required; only the plan in force of an open project. A second upload replaces the first; each is audited.",
     permissions: [P.ManageQuality], consumes: 'application/octet-stream', errors: [404, 409, 413, 415],
   },
   {
@@ -894,12 +894,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'patch', path: '/quality-records/:id', tag: 'Quality', summary: "Change an open record's title and fields",
-    description: "By whoever raised it or the Quality Engineer, while it is open (a concession until its signed copy is uploaded, ADR-057). Needs manage:quality or contribute:quality.",
+    description: "By whoever raised it or the Quality Engineer, while it is open (a concession until its signed copy is uploaded, ADR-058). Needs manage:quality or contribute:quality.",
     body: updateQualityRecordSchema, errors: [403, 404, 409],
   },
   {
     method: 'post', path: '/quality-records/:id/actions', tag: 'Quality', summary: 'Move a record on: correct, close, approve, reject, answer or withdraw',
-    description: "NCR: CORRECT (Quality or the workshop), CLOSE (the Quality Engineer; not effective sends it back). Inspection report: CLOSE with data.parts, a disposition (and NCR reference) for each part (the Quality Engineer, once its signed copy is in, ADR-058). Concession: APPROVE or REJECT with reasons, as signed on the form, by the Quality Engineer once its signed copy is uploaded (ADR-057). Query: ANSWER and CLOSE (the Quality Engineer). Any: WITHDRAW with a reason.",
+    description: "NCR: CORRECT (Quality or the workshop), CLOSE (the Quality Engineer; not effective sends it back). Inspection report: CLOSE with data.parts, a disposition (and NCR reference) for each part (the Quality Engineer, once its signed copy is in, ADR-059). Concession: APPROVE or REJECT with reasons, as signed on the form, by the Quality Engineer once its signed copy is uploaded (ADR-058). Query: ANSWER and CLOSE (the Quality Engineer). Any: WITHDRAW with a reason.",
     body: qualityRecordActionSchema, errors: [403, 404, 409],
   },
   {
@@ -951,7 +951,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/quality-records/:id/print', tag: 'Quality', summary: 'A Certificate of Conformance, inspection report sheet or concession request to print, sign and stamp',
-    description: "Afrinov's own layout, pre-filled; the measured sizes, disposition and signatures are left to fill in. A concession prints on FORM-AFRI-QAS-003, its approvals left to sign (ADR-057). With view:quality, or for the project's own manager.",
+    description: "Afrinov's own layout, pre-filled; the measured sizes, disposition and signatures are left to fill in. A concession prints on FORM-AFRI-QAS-003, its approvals left to sign (ADR-058). With view:quality, or for the project's own manager.",
     produces: ['application/pdf'], errors: [400, 403, 404],
   },
   {

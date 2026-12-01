@@ -23,7 +23,7 @@ file-based exchanges exist:
   inventory report also as `.pdf`, built on the server with `exceljs` and
   `pdfkit` (see `08-api/resource-model.md`). A project's data pack is one
   PDF too, drawn with `pdfkit` and merged with its filed PDFs and images by
-  `pdf-lib` (ADR-051).
+  `pdf-lib` (ADR-052).
 - **Workbook import (one-off).** The command-line tool
   `npm run import:workbook` reads the stock workbook (`.xlsm`), checks it
   against reviewed mapping files and, with `--apply`, loads items,

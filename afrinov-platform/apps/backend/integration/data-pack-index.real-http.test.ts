@@ -1,4 +1,4 @@
-// Real-HTTP + real-database tests for the data pack index (ADR-052): the
+// Real-HTTP + real-database tests for the data pack index (ADR-053): the
 // built-in default (AFRI-1404's index, not edited in the app), a project's
 // index drafted from it and edited for the job, printed, signed by uploading the stamped scan,
 // revised; records filed under its items; and the rollback of migration 81.
@@ -9,8 +9,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
-const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000081_data_pack_index.sql');
-const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000081_data_pack_index/migration.sql');
+const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
+const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -167,7 +167,7 @@ describe('Data pack index over real HTTP', () => {
     expect((await printOf(index.id)).status).toBe(409);
   });
 
-  it('rolls migration 81 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 82 back and forward again, inside a transaction it then undoes', async () => {
     const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('data_pack_indexes', 'data_pack_index_template_items')`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {

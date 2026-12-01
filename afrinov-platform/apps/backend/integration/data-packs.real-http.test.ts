@@ -1,7 +1,7 @@
-// Real-HTTP + real-database tests for a project's data pack (ADR-051, built
-// from its index, ADR-052): the items and their gaps, generating versions as
+// Real-HTTP + real-database tests for a project's data pack (ADR-052, built
+// from its index, ADR-053): the items and their gaps, generating versions as
 // one PDF with the signed index, the plan (as printed for signing until its
-// signed copy is uploaded, ADR-055) and the filed documents in it, approving
+// signed copy is uploaded, ADR-056) and the filed documents in it, approving
 // only from a signed index and plan with no gaps and nothing changed since, and
 // the rollback of migration 80.
 //
@@ -12,11 +12,11 @@ import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
-const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000080_data_packs.sql');
-const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000080_data_packs/migration.sql');
-// Rollbacks run newest first: the index (81) is named by packs.
-const ROLLBACK_81 = resolve(process.cwd(), 'prisma/rollbacks/20260101000081_data_pack_index.sql');
-const MIGRATION_81 = resolve(process.cwd(), 'prisma/migrations/20260101000081_data_pack_index/migration.sql');
+const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000081_data_packs.sql');
+const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000081_data_packs/migration.sql');
+// Rollbacks run newest first: the index (82) is named by packs.
+const ROLLBACK_82 = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
+const MIGRATION_82 = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -156,7 +156,7 @@ describe('Data packs over real HTTP', () => {
     const draft = (await quality<{ draft: Index }>('GET', `/projects/${projectNumber}/data-pack-index`)).body.draft!;
     await saveAndSign(draft, withApplicable(draft.items, { 'Dye Penetrant Test': false }));
     expect(index).toMatchObject({ revision: 1, status: 'SIGNED' });
-    // Every step signed on paper and the plan stamped: the scan in (ADR-055).
+    // Every step signed on paper and the plan stamped: the scan in (ADR-056).
     expect((await post(qualityToken, `/quality-plans/${plan.id}/signed-copy`, await onePagePdf(), 'QCP signed.pdf')).status).toBe(200);
     const v2 = (await generate()).body;
     expect(v2).toMatchObject({ version: 2, gaps: [], index: { revision: 1, signed: true } });
@@ -181,7 +181,7 @@ describe('Data packs over real HTTP', () => {
   it('issues the Certificate of Conformance, filed signed', async () => {
     const coc = await quality<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'COC', stepId: step('2.2').id });
     expect(coc.status).toBe(201);
-    // Signed and stamped on paper, the scan back in (ADR-053): the pack holds it in place of the printed page.
+    // Signed and stamped on paper, the scan back in (ADR-054): the pack holds it in place of the printed page.
     expect((await post(qualityToken, `/quality-records/${coc.body.id}/signed-copy`, await onePagePdf(), 'COC signed.pdf')).status).toBe(201);
   });
 
@@ -195,16 +195,16 @@ describe('Data packs over real HTTP', () => {
     expect(all.map((p) => [p.version, p.status])).toEqual([[4, 'APPROVED'], [3, 'SUPERSEDED'], [2, 'DRAFT'], [1, 'DRAFT']]);
   });
 
-  it('rolls migration 80 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 81 back and forward again, inside a transaction it then undoes', async () => {
     const table = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename = 'data_packs'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
-      for (const s of statements(ROLLBACK_81)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_82)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       expect(await table(tx)).toBe(0);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       for (const s of statements(MIGRATION)) await tx.$executeRawUnsafe(s);
-      for (const s of statements(MIGRATION_81)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(MIGRATION_82)) await tx.$executeRawUnsafe(s);
       expect(await table(tx)).toBe(1);
       throw new LookedOnly();
     }, { timeout: 30_000 });

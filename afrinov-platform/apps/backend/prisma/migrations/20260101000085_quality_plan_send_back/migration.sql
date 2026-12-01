@@ -1,4 +1,4 @@
--- ADR-054: a quality plan is approved by the Workshop Manager (or the Director
+-- ADR-055: a quality plan is approved by the Workshop Manager (or the Director
 -- standing in), who may also send a draft back with a note on what to change.
 -- The latest send-back is kept on the plan; every one is in the audit log.
 

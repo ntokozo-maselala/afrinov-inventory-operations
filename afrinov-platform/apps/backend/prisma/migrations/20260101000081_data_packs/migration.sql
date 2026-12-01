@@ -1,4 +1,4 @@
--- A project's data pack: each version generated, with its index, gaps and PDF (ADR-051).
+-- A project's data pack: each version generated, with its index, gaps and PDF (ADR-052).
 
 -- CreateEnum
 CREATE TYPE "DataPackStatus" AS ENUM ('DRAFT', 'APPROVED', 'SUPERSEDED');

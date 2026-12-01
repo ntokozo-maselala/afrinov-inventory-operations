@@ -1,4 +1,4 @@
--- A project's Quality Control Plan (ADR-048): drafted from the template,
+-- A project's Quality Control Plan (ADR-049): drafted from the template,
 -- approved by the Quality Engineer, changed only by a new revision.
 
 -- CreateEnum
@@ -83,7 +83,7 @@ ALTER TABLE "quality_plan_steps" ADD CONSTRAINT "quality_plan_steps_plan_id_fkey
 -- Engineer, the Workshop Manager, the Director and the CEO (a project's own
 -- manager sees its plan without it); drafting: the Quality Engineer
 -- (manage:quality) and the Workshop Manager (contribute:quality, which also
--- raises records, ADR-054, ADR-055). Admin holds every permission.
+-- raises records, ADR-055, ADR-056). Admin holds every permission.
 INSERT INTO "roles" ("id", "name", "description")
 SELECT gen_random_uuid()::text, 'QUALITY_ENGINEER'::"RoleName", 'QUALITY_ENGINEER role'
 WHERE NOT EXISTS (SELECT 1 FROM "roles" r WHERE r."name"::text = 'QUALITY_ENGINEER');

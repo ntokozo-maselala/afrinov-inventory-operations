@@ -1,4 +1,4 @@
-// Forms printed from the system to be signed and stamped on paper (ADR-053),
+// Forms printed from the system to be signed and stamped on paper (ADR-054),
 // laid out as Afrinov's own: the Certificate of Conformance
 // (AFRI-02A-0000-06-05-11-COC.docx) and the Dimensional Inspection Report
 // (internal: detail drawing; external: GA drawing), pre-filled with what the
@@ -96,7 +96,7 @@ export function printCoc(c: CocForm): Promise<Buffer> {
 }
 
 export interface InspectionFeature { feature: string; nominal: string; tolerance: string; instrument: string; instrumentId: string }
-/** A part, and once the report is closed its disposition as written on the signed sheet (ADR-058). */
+/** A part, and once the report is closed its disposition as written on the signed sheet (ADR-059). */
 export interface InspectionPart { partNo: string; name: string; features: InspectionFeature[]; disposition?: 'ACCEPTED' | 'REJECTED'; ncrRef?: string | null }
 export interface InspectionForm {
   documentNumber: string; revision: string; projectNumber: string; date: string; variant: 'INTERNAL' | 'EXTERNAL';
@@ -109,7 +109,7 @@ const paperDate = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 
 
 /**
  * The Dimensional Inspection Report sheet: what to measure on each part, the measured size, disposition and signatures
- * left to fill in. Rows left blank in the system print blank, for the floor to add a dimension by hand (ADR-058); the
+ * left to fill in. Rows left blank in the system print blank, for the floor to add a dimension by hand (ADR-059); the
  * rows are as tall as the paper's, to write in, and the footer carries the number and "Page 1 of 1".
  */
 export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
@@ -218,7 +218,7 @@ export interface ConcessionForm {
 }
 
 /**
- * The Concession Request, FORM-AFRI-QAS-003 Rev 0 (ADR-057), filled in from the record: the kinds of change and what it
+ * The Concession Request, FORM-AFRI-QAS-003 Rev 0 (ADR-058), filled in from the record: the kinds of change and what it
  * affects ticked, the deviation and its reason written in; the approvals by Afrinov (Quality) and (Engineering), two
  * Quality Engineers, the requester's if any, and a rejection's reasons, left to sign by hand.
  */

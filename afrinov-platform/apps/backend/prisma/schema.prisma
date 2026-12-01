@@ -36,7 +36,7 @@ enum RoleName {
   CEO
   WORKSHOP_MANAGER
   SALES
-  // Owns a project's Quality Control Plan, its records and its data pack (ADR-048).
+  // Owns a project's Quality Control Plan, its records and its data pack (ADR-049).
   QUALITY_ENGINEER
 }
 
@@ -433,12 +433,12 @@ model ProjectStep {
   @@map("project_steps")
 }
 
-// A project's Quality Control Plan (ADR-048): the inspection and test plan
+// A project's Quality Control Plan (ADR-049): the inspection and test plan
 // printed as AFRI-02A-<job>-06-05-02. Drafted from the template, approved by
-// the Workshop Manager (or the Director standing in, ADR-054), then changed
+// the Workshop Manager (or the Director standing in, ADR-055), then changed
 // only by a new revision, which supersedes
 // it when approved. One draft and one approved plan per project at most
-// (partial unique indexes in migration 76).
+// (partial unique indexes in migration 77).
 enum QualityPlanStatus {
   DRAFT
   APPROVED
@@ -475,7 +475,7 @@ model QualityPlan {
   updatedAt         DateTime          @updatedAt @map("updated_at")
   approvedById      String?           @map("approved_by_id")
   approvedAt        DateTime?         @map("approved_at")
-  // The latest send-back by the approver, with what to change (ADR-054).
+  // The latest send-back by the approver, with what to change (ADR-055).
   sentBackNote      String?           @map("sent_back_note")
   sentBackById      String?           @map("sent_back_by_id")
   sentBackAt        DateTime?         @map("sent_back_at")
@@ -494,7 +494,7 @@ model QualityPlan {
 }
 
 // The plan signed on paper by the Workshop supervisor, the Quality Engineer and
-// the client, stamped and scanned once every step is signed (ADR-055). A table
+// the client, stamped and scanned once every step is signed (ADR-056). A table
 // of its own, so the file is never read with the plan; a wrong scan is replaced.
 model QualityPlanSignedCopy {
   planId       String   @id @map("plan_id")
@@ -1887,7 +1887,7 @@ model MonthClosePrice {
   @@map("month_close_prices")
 }
 
-// A project's quality records (ADR-050): the forms Afrinov fills (NCR, concession,
+// A project's quality records (ADR-051): the forms Afrinov fills (NCR, concession,
 // technical query, Certificate of Conformance) and the documents filed as they
 // come (certificates, reports, photos, the client's signed copies).
 enum QualityRecordKind {
@@ -1896,7 +1896,7 @@ enum QualityRecordKind {
   TECHNICAL_QUERY
   COC
   DOCUMENT
-  // A Dimensional Inspection Report (ADR-053): the sheet prepared in the system, measured and signed on paper.
+  // A Dimensional Inspection Report (ADR-054): the sheet prepared in the system, measured and signed on paper.
   INSPECTION_REPORT
 }
 
@@ -1942,7 +1942,7 @@ model QualityRecord {
   stepId                  String?                 @map("step_id")
   section                 QualityDocumentSection?
   documentRevision        String?                 @map("document_revision")
-  // The data pack index item it is filed under (ADR-052), by its key; null: by its section or kind.
+  // The data pack index item it is filed under (ADR-053), by its key; null: by its section or kind.
   indexItemKey            String?                 @map("index_item_key")
   // The form's fields, by kind (quality-record.service.ts).
   fields                  Json                    @default("{}")
@@ -1990,7 +1990,7 @@ model QualityFile {
   data         Bytes
   uploadedById String   @map("uploaded_by_id")
   uploadedAt   DateTime @default(now()) @map("uploaded_at")
-  // The signed, stamped copy of a form printed from the system (ADR-053): a COC or a Dimensional Inspection Report.
+  // The signed, stamped copy of a form printed from the system (ADR-054): a COC or a Dimensional Inspection Report.
   signedCopy   Boolean  @default(false) @map("signed_copy")
 
   record     QualityRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
@@ -2000,7 +2000,7 @@ model QualityFile {
   @@map("quality_files")
 }
 
-// A project's data pack (ADR-051): every version generated, as one PDF, with
+// A project's data pack (ADR-052): every version generated, as one PDF, with
 // the index it was built from and the gaps found then. The Quality Engineer
 // approves one; a later approval supersedes it.
 enum DataPackStatus {
@@ -2014,7 +2014,7 @@ model DataPack {
   projectNumber String         @map("project_number")
   // The plan in force it was built from.
   planId        String         @map("plan_id")
-  // The index it was built from (ADR-052).
+  // The index it was built from (ADR-053).
   indexId       String?        @map("index_id")
   // 1 for the first; each generation adds one.
   version       Int
@@ -2041,7 +2041,7 @@ model DataPack {
   @@map("data_packs")
 }
 
-// The default data pack index (ADR-052): the items each project's index starts
+// The default data pack index (ADR-053): the items each project's index starts
 // from, in order. The Quality Engineer keeps it.
 model DataPackIndexTemplateItem {
   id             String                  @id @default(uuid())
@@ -2067,7 +2067,7 @@ enum DataPackIndexStatus {
   SUPERSEDED
 }
 
-// A project's data pack index (ADR-052), AFRI-02A-<job>-06-05-01: its items, and
+// A project's data pack index (ADR-053), AFRI-02A-<job>-06-05-01: its items, and
 // once printed, signed by the Workshop and Quality and stamped, the scan of
 // it, which is the index page of every pack built from it. A signed index is
 // changed only by a new revision, which supersedes it once signed.

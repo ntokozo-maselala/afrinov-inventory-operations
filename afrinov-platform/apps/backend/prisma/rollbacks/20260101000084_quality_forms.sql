@@ -1,22 +1,22 @@
--- Rollback of 20260101000083_quality_forms (ADR-053).
+-- Rollback of 20260101000084_quality_forms (ADR-054).
 --
 -- Deletes the Dimensional Inspection Reports prepared in the system (with their
 -- files and history) and the signed-copy mark on files: a signed copy stays a
 -- file of its record. Puts back the record status check and the default
 -- index as before. No stock data is touched. Download the reports first.
 --
--- The INSPECTION_REPORT value of "QualityRecordKind" (migration 82) stays, as
+-- The INSPECTION_REPORT value of "QualityRecordKind" (migration 83) stays, as
 -- Postgres can't remove an enum value.
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
 --
---   npx prisma db execute --file prisma/rollbacks/20260101000083_quality_forms.sql
+--   npx prisma db execute --file prisma/rollbacks/20260101000084_quality_forms.sql
 --
--- Roll back 86, 85 and 84 first, and this before 81, 80, 79 and 76. Prisma still lists the
+-- Roll back 87, 86 and 85 first, and this before 82, 81, 80 and 76. Prisma still lists the
 -- migration as applied afterwards, so put it back with its own script before
 -- running a version that has it:
 --
---   npx prisma db execute --file prisma/migrations/20260101000083_quality_forms/migration.sql
+--   npx prisma db execute --file prisma/migrations/20260101000084_quality_forms/migration.sql
 --
 -- Safe to run twice. integration/quality-forms.real-http.test.ts runs it
 -- inside a transaction it then undoes.

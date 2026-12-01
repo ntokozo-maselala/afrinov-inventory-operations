@@ -1,4 +1,4 @@
-// The Quality Control Plan printed for signing (ADR-055), laid out as Afrinov's
+// The Quality Control Plan printed for signing (ADR-056), laid out as Afrinov's
 // paper plan (AFRI-02A-1404-06-05-02-QCP): the header with the logo, the job,
 // the item and the code key; each step with its check activity in columns A, B
 // and C; the Operation/Event Clearance Signature columns, the report number and
