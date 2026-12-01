@@ -84,6 +84,43 @@ describe('data to check over real HTTP', () => {
     expect(audit).toMatchObject({ action: 'UPDATE', before: { status: 'OPEN' }, after: { status: 'FIXED', resolutionNote: 'Counted again: 4 on the rack' } });
   });
 
+  it('lets one of two closes at the same moment through, and refuses the other', async () => {
+    const { id } = await prisma.dataException.create({ data: { kind: 'MISSING_UNIT_PRICE', sheet: 'Consumables Main', row: 40, detail: `No Unit Price ${run}`, source } });
+    // Hold the row so both requests queue behind it, then let them go together.
+    let started: Array<Promise<{ status: number; body: unknown }>> = [];
+    await prisma.$transaction(async (tx) => {
+      const [{ pid } = { pid: 0 }] = await tx.$queryRaw<Array<{ pid: number }>>`SELECT pg_backend_pid() AS pid`;
+      await tx.$queryRaw`SELECT id FROM data_exceptions WHERE id = ${id} FOR UPDATE`;
+      started = [api('PATCH', `/data-exceptions/${id}`, { status: 'FIXED' }), api('PATCH', `/data-exceptions/${id}`, { status: 'CONFIRMED' })];
+      const deadline = Date.now() + 15_000;
+      for (;;) {
+        const [row] = await prisma.$queryRaw<Array<{ waiting: number }>>`
+          WITH RECURSIVE behind(pid) AS (
+            SELECT a.pid FROM pg_stat_activity a WHERE ${pid}::int = ANY(pg_blocking_pids(a.pid))
+            UNION
+            SELECT a.pid FROM pg_stat_activity a JOIN behind b ON b.pid = ANY(pg_blocking_pids(a.pid))
+          )
+          SELECT count(*)::int AS waiting FROM behind`;
+        if ((row?.waiting ?? 0) >= 2) break;
+        if (Date.now() > deadline) throw new Error('Both closes did not reach the row lock');
+        await new Promise((r) => setTimeout(r, 20));
+      }
+    }, { timeout: 20_000 });
+    const answers = await Promise.all(started);
+    expect(answers.map((a) => a.status).sort()).toEqual([200, 409]);
+    expect((answers.find((a) => a.status === 409)!.body as { error: { code: string } }).error.code).toBe('INVALID_STATE');
+    const kept = await prisma.dataException.findUniqueOrThrow({ where: { id } });
+    expect((answers.find((a) => a.status === 200)!.body as Row).status).toBe(kept.status);
+    expect(await prisma.auditLogEntry.count({ where: { entityType: 'DataException', entityId: id } })).toBe(1);
+  });
+
+  it('names the query parameter that failed', async () => {
+    const twice = await api<{ error: { message: string } }>('GET', '/data-exceptions?kind=NEGATIVE_STOCK&kind=PRICE_CONFLICT');
+    expect(twice.status).toBe(400);
+    expect(twice.body.error.message).toMatch(/^kind /);
+    expect((await api<{ error: { message: string } }>('GET', '/data-exceptions?status=IGNORED')).body.error.message).toMatch(/^status must be one of/);
+  });
+
   it('confirms a default with no note, and refuses a closing it does not know or one that is not there', async () => {
     const confirmed = await api<Row>('PATCH', `/data-exceptions/${ids.price}`, { status: 'CONFIRMED' });
     expect(confirmed.status).toBe(200);

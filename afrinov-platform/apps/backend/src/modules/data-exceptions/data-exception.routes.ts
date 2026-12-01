@@ -26,7 +26,14 @@ export async function dataExceptionRoutes(app: FastifyInstance): Promise<void> {
   app.get('/data-exceptions', { preHandler: [app.authenticate] }, async (req) => {
     await requirePermission(req, PermissionCode.ManageDataExceptions);
     const parsed = listDataExceptionsQuerySchema.safeParse(req.query);
-    if (!parsed.success) throw Errors.validation(`status must be one of ${DATA_EXCEPTION_STATUSES.join(', ')}`, { fieldErrors: parsed.error.flatten().fieldErrors });
+    if (!parsed.success) {
+      // Names the parameter that failed: a repeated ?kind or ?limit is not a status problem.
+      const fieldErrors = parsed.error.flatten().fieldErrors;
+      const message = fieldErrors.status
+        ? `status must be one of ${DATA_EXCEPTION_STATUSES.join(', ')}`
+        : `${Object.keys(fieldErrors).join(', ') || 'The query'} must be given once, as text`;
+      throw Errors.validation(message, { fieldErrors });
+    }
     const { status, kind, limit } = parsed.data;
     // Checked against the list, so an unknown kind is a 400, not an empty page that looks like nothing to do.
     if (kind && !DATA_EXCEPTION_KINDS.has(kind as never)) throw Errors.validation(`kind must be one of ${[...DATA_EXCEPTION_KINDS].join(', ')}`, { kind });

@@ -5,6 +5,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
+import { saDayOf } from '../../shared/dates.js';
 import { PROBLEM_TEXT, type ProblemCode } from '../migration/workbook-analysis.js';
 
 export const DATA_EXCEPTION_STATUSES = ['OPEN', 'CONFIRMED', 'FIXED'] as const;
@@ -90,7 +91,8 @@ export const DataExceptionService = {
       if (closed.count === 0) {
         const current = await tx.dataException.findUniqueOrThrow({ where: { id }, include });
         const who = current.resolvedBy?.name ?? 'someone';
-        const when = current.resolvedAt?.toISOString().slice(0, 10) ?? '';
+        // The day as the store reads it (ADR-041), not the UTC one.
+        const when = current.resolvedAt ? saDayOf(current.resolvedAt) : '';
         throw Errors.invalidState(`Already ${current.status === 'FIXED' ? 'marked fixed' : 'confirmed'} by ${who}${when ? ` on ${when}` : ''}.`, { status: current.status });
       }
       const after = await tx.dataException.findUniqueOrThrow({ where: { id }, include });

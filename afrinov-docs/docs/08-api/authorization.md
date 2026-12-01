@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-01 by="Ntokozo Maselala" body=c6618cbc338b -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-01 by="Ntokozo Maselala" body=d5cfae883c93 -->
 
 # Authorization
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; `manage:data_exceptions` on 2026-12-01
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; `manage:data_exceptions` against PR #230, 2026-12-01
 
 Role-based, checked server-side. Each mutating route (and some sensitive
 reads) calls `requirePermission(req, <code>)`; the user's permissions are

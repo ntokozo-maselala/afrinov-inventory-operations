@@ -28,7 +28,10 @@ const row = (id: string, kind: string, title: string, extra: Record<string, unkn
 let lists: Record<string, unknown[]>;
 const summary = () => ({
   open: lists.OPEN!.length, confirmed: (lists.CONFIRMED ?? []).length, fixed: (lists.FIXED ?? []).length,
-  openByKind: [{ kind: 'NEGATIVE_STOCK', title: 'Negative stock', open: 1 }, { kind: 'RACK_WITHOUT_ROOM', title: 'Rack with no room', open: 1 }],
+  openByKind: [...new Set(lists.OPEN!.map((r) => (r as { kind: string }).kind))].map((kind) => ({
+    kind, title: (lists.OPEN!.find((r) => (r as { kind: string }).kind === kind) as { title: string }).title,
+    open: lists.OPEN!.filter((r) => (r as { kind: string }).kind === kind).length,
+  })),
 });
 
 function renderPage(at = '/data-to-check') {
@@ -86,8 +89,21 @@ describe('Data to check', () => {
     const rack = await screen.findByRole('region', { name: 'Rack with no room' });
     fireEvent.click(within(rack).getByRole('button', { name: 'Confirm' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Confirm' }).at(-1)!);
+    const listsBefore = mockGet.mock.calls.filter(([url]) => String(url).startsWith('/data-exceptions?')).length;
     await waitFor(() => expect(mockPatch).toHaveBeenCalledWith('/data-exceptions/x-2', { status: 'CONFIRMED' }));
     expect(await screen.findByText(/Already confirmed by Sipho Dlamini/)).toBeInTheDocument();
+    // The dialog closes, so the closed one can't be sent again, and the list is asked for again.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(mockGet.mock.calls.filter(([url]) => String(url).startsWith('/data-exceptions?')).length).toBeGreaterThan(listsBefore));
+  });
+
+  it('keeps the chosen kind on the list once none of it is open, with a way back to all kinds', async () => {
+    lists.OPEN = lists.OPEN!.filter((r) => (r as { kind: string }).kind !== 'NEGATIVE_STOCK');
+    renderPage('/data-to-check?kind=NEGATIVE_STOCK');
+    expect(await screen.findByText('Nothing of this kind to check')).toBeInTheDocument();
+    expect(screen.getByLabelText('Kind')).toHaveValue('NEGATIVE_STOCK');
+    fireEvent.click(screen.getByRole('button', { name: 'Show all kinds' }));
+    expect(await screen.findByRole('region', { name: 'Rack with no room' })).toBeInTheDocument();
   });
 
   it('shows who closed the fixed ones, when and why', async () => {
@@ -112,6 +128,8 @@ describe('where each kind is fixed, and the Dashboard card', () => {
     expect(fixLink({ kind: 'MASTER_DATA_NOT_LISTED', sheet: 'Project No.', material: null })?.to).toBe('/projects');
     expect(fixLink({ kind: 'MASTER_DATA_NOT_LISTED', sheet: 'Employees', material: null })?.to).toBe('/recipients');
     expect(fixLink({ kind: 'PRICE_CONFLICT', sheet: 'S', material: { id: 'm-9', sku: 'X', name: 'X' } })).toEqual({ to: '/materials/m-9', label: 'Open the item' });
+    expect(fixLink({ kind: 'MASTER_DATA_NOT_LISTED', sheet: 'Suppliers', material: null })).toEqual({ to: '/suppliers', label: 'Open Suppliers' });
+    expect(fixLink({ kind: 'MAPPING_ROW_SUGGESTED', sheet: 'Locations (mapping)', material: null })).toEqual({ to: '/locations', label: 'Open Locations' });
     expect(fixLink({ kind: 'MISSING_UNIT_PRICE', sheet: 'Tools Main', material: null })).toBeNull();
     expect(whereInWorkbook({ sheet: 'Locations (mapping)', row: null, productId: null })).toBe('Locations (mapping)');
   });

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-01 by="Ntokozo Maselala" body=54568ea18bfd -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-01 by="Ntokozo Maselala" body=adafd12794c1 -->
 
 # Resource Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; DataException on 2026-12-01
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; DataException against PR #230, 2026-12-01
 
 Every route below is under `/api/v1` and requires a valid token unless
 marked *public*. "auth" means any signed-in user; otherwise the named

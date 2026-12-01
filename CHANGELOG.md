@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=3cd201f70d06 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=2bafe6e925b9 -->
 
 # Changelog
 
@@ -84,7 +84,8 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   label; a data exception's status); no existing row changes.
 - **Data to check** (Operations, for the store controller and Admin): the
   defaults the workbook import took, grouped by kind with what to do about each,
-  where each was in the workbook, and a link to the screen that puts it right.
+  where each was in the workbook, and, where there is one, a link to the screen
+  that puts it right.
   Each is confirmed (the default was right) or marked fixed, once, with an
   optional note; who and when are kept, and a Dashboard card counts the open
   ones. New permission `manage:data_exceptions`, given to the store controller

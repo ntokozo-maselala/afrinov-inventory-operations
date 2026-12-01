@@ -13,15 +13,18 @@ import { Button } from '../components/Button';
 import { Field, Select, Textarea } from '../components/Field';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorState } from '../components/EmptyState';
+import { StaleDataNotice } from '../components/StaleDataNotice';
 import { Badge } from '../components/Badge';
 import { useToast } from '../components/Toast';
-import { api } from '../api/client';
+import { api, isApiError } from '../api/client';
 import { errorToast } from '../lib/errorPresentation';
 import { formatDateTime, formatNumber } from '../lib/format';
 
 type Status = 'OPEN' | 'CONFIRMED' | 'FIXED';
 const STATUSES: Status[] = ['OPEN', 'CONFIRMED', 'FIXED'];
 const STATUS_LABELS: Record<Status, string> = { OPEN: 'To check', CONFIRMED: 'Confirmed', FIXED: 'Fixed' };
+/** The most the API sends at once; more than this, and the page says so. */
+export const LIST_LIMIT = 1000;
 
 export interface DataException {
   id: string;
@@ -51,7 +54,7 @@ export interface DataExceptionSummary {
 }
 
 /** The screen that puts a kind right, beyond the item itself. */
-export function fixLink(e: Pick<DataException, 'kind' | 'sheet' | 'material'>): { to: string; label: string } | null {
+export function fixLink(e: Pick<DataException, 'kind' | 'sheet' | 'material'> & { location?: DataException['location'] }): { to: string; label: string } | null {
   switch (e.kind) {
     case 'NEGATIVE_STOCK':
     case 'STOCK_MISMATCH':
@@ -62,9 +65,14 @@ export function fixLink(e: Pick<DataException, 'kind' | 'sheet' | 'material'>): 
     case 'RACK_WITHOUT_ROOM':
       return { to: '/locations', label: 'Open Locations' };
     case 'MASTER_DATA_NOT_LISTED':
-      return /project/i.test(e.sheet ?? '') ? { to: '/projects', label: 'Open Projects' } : { to: '/recipients', label: 'Open Recipients' };
+      if (/project/i.test(e.sheet ?? '')) return { to: '/projects', label: 'Open Projects' };
+      if (/supplier/i.test(e.sheet ?? '')) return { to: '/suppliers', label: 'Open Suppliers' };
+      return { to: '/recipients', label: 'Open Recipients' };
     default:
-      return e.material ? { to: `/materials/${e.material.id}`, label: 'Open the item' } : null;
+      if (e.material) return { to: `/materials/${e.material.id}`, label: 'Open the item' };
+      // A note on the Locations sheet of the mapping file is about a place.
+      if (e.location || /location/i.test(e.sheet ?? '')) return { to: '/locations', label: 'Open Locations' };
+      return null;
   }
 }
 
@@ -86,7 +94,7 @@ export function DataToCheck() {
   };
 
   const summary = useApi<DataExceptionSummary>('/data-exceptions/summary');
-  const list = useApi<DataException[]>(`/data-exceptions?status=${status}${kind ? `&kind=${encodeURIComponent(kind)}` : ''}`);
+  const list = useApi<DataException[]>(`/data-exceptions?status=${status}${kind ? `&kind=${encodeURIComponent(kind)}` : ''}&limit=${LIST_LIMIT}`);
   const toast = useToast();
   const [closing, setClosing] = useState<{ row: DataException; as: 'CONFIRMED' | 'FIXED' } | null>(null);
   const [note, setNote] = useState('');
@@ -112,7 +120,9 @@ export function DataToCheck() {
     } catch (err) {
       const { title, description } = errorToast(err);
       toast.error(title, description);
-      // Someone else may have closed it: show the list as it is now.
+      // Closed by someone else, or gone: nothing left to close here.
+      if (isApiError(err) && (err.code === 'INVALID_STATE' || err.code === 'NOT_FOUND')) { setClosing(null); setNote(''); }
+      // Show the list as it is now.
       list.reload();
       summary.reload();
     } finally {
@@ -159,6 +169,16 @@ export function DataToCheck() {
   ];
 
   const counts = summary.data;
+  // How many there are of what is shown, to say when the list stops short of them.
+  const total = counts
+    ? status === 'OPEN'
+      ? kind ? (counts.openByKind.find((k) => k.kind === kind)?.open ?? 0) : counts.open
+      : status === 'CONFIRMED' ? counts.confirmed : counts.fixed
+    : null;
+  const shown = list.data?.length ?? 0;
+  // The chosen kind stays on the list even once none of it is open, so it can be cleared.
+  const kinds = counts?.openByKind ?? [];
+  const kindOptions = kind && !kinds.some((k) => k.kind === kind) ? [...kinds, { kind, title: list.data?.[0]?.title ?? kind, open: 0 }] : kinds;
   return (
     <div>
       <PageHeader
@@ -176,23 +196,31 @@ export function DataToCheck() {
                 ))}
               </Select>
             </Field>
-            {status === 'OPEN' && (counts?.openByKind.length ?? 0) > 1 && (
+            {status === 'OPEN' && (kinds.length > 1 || !!kind) && (
               <Field label="Kind" htmlFor="dx-kind" className="min-w-56">
                 <Select id="dx-kind" value={kind} onChange={(e) => choose({ kind: e.target.value })}>
                   <option value="">All kinds</option>
-                  {counts!.openByKind.map((k) => <option key={k.kind} value={k.kind}>{k.title} ({formatNumber(k.open)})</option>)}
+                  {kindOptions.map((k) => <option key={k.kind} value={k.kind}>{k.title} ({formatNumber(k.open)})</option>)}
                 </Select>
               </Field>
             )}
           </div>
         )}
       />
-      {list.error
+      {list.stale && <StaleDataNotice error={list.error} onRetry={list.reload} />}
+      {total !== null && shown >= LIST_LIMIT && total > shown && (
+        <p role="status" className="text-sm text-surface-600 mb-4">
+          Showing the first {formatNumber(shown)} of {formatNumber(total)}. {status === 'OPEN' && !kind ? 'Choose a kind to see the rest, or close some first.' : 'Close some to see the rest.'}
+        </p>
+      )}
+      {list.error && !list.stale
         ? <ErrorState error={list.error} onRetry={list.reload} />
         : list.loading && !list.data
           ? <DataTable ariaLabel="Data to check" columns={columns} rows={[]} rowKey={(r) => r.id} isLoading />
           : groups.length === 0
-            ? <EmptyState title={status === 'OPEN' ? 'Nothing to check' : `Nothing ${STATUS_LABELS[status].toLowerCase()} yet`} description={status === 'OPEN' ? 'Every default the import applied has been confirmed or fixed.' : undefined} />
+            ? kind
+              ? <EmptyState title="Nothing of this kind to check" description="Every one of this kind has been confirmed or fixed." action={<Button variant="secondary" onClick={() => choose({ kind: '' })}>Show all kinds</Button>} />
+              : <EmptyState title={status === 'OPEN' ? 'Nothing to check' : `Nothing ${STATUS_LABELS[status].toLowerCase()} yet`} description={status === 'OPEN' ? 'Every default the import applied has been confirmed or fixed.' : undefined} />
             : groups.map((rows) => (
               <section key={rows[0]!.kind} className="mb-8" aria-label={rows[0]!.title}>
                 <h2 className="text-h2 text-surface-900">{rows[0]!.title} <span className="text-surface-500 font-normal">({formatNumber(rows.length)})</span></h2>
