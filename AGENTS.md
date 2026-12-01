@@ -303,7 +303,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
   triggers (migration 86). Rollbacks run newest first: 86, 85, 84, 83, 81,
-  80, 79, 76.
+  80, 79, 76; 82 has none (79's drops its enum value), so it is run again
+  straight after 79 is put back.
 - **The data pack is generated, never uploaded (ADR-051).** `DataPackService`
   builds each version from the plan in force and the records (`data-pack-pdf.ts`:
   pdfkit for the pages the system draws, `pdf-lib` to merge filed PDFs and

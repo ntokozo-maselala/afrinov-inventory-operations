@@ -11,7 +11,12 @@
 --   npx prisma db execute --file prisma/rollbacks/20260101000079_quality_records.sql
 --
 -- Roll back 86, 85, 84, 83, 81 and 80 first (81's default index uses the
--- document sections, and packs list records), and this before 76. Prisma still lists the migration as
+-- document sections, and packs list records), and this before 76. Migration
+-- 82 has no rollback of its own: it only adds INSPECTION_REPORT to
+-- "QualityRecordKind", which this script drops with the type. When putting 79
+-- back, run 82's script straight after it, as Prisma still lists 82 applied:
+--
+--   npx prisma db execute --file prisma/migrations/20260101000082_inspection_report_kind/migration.sql Prisma still lists the migration as
 -- applied afterwards, so put it back with its own script before running a
 -- version that has it:
 --

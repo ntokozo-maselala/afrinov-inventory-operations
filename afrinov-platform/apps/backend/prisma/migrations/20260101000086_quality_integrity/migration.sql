@@ -2,8 +2,8 @@
 -- to, held by the database too.
 --
 -- An approved or superseded plan names who approved it as well as when. A
--- signed or superseded data pack index has every piece of its signed copy; a
--- draft has none. A quality record's step is on its own project's plan, and a
+-- signed or superseded data pack index has every piece of its signed copy, and
+-- who uploaded it; a draft has none. A quality record's step is on its own project's plan, and a
 -- data pack's plan and index are its own project's: checked by constraint
 -- triggers at commit, so a project number changed by ON UPDATE CASCADE is seen
 -- once every table has it. Prisma doesn't model CHECK constraints or triggers,
@@ -26,7 +26,7 @@ ALTER TABLE "data_pack_indexes" ADD CONSTRAINT "data_pack_indexes_signed_check" 
   ("status" = 'DRAFT' AND "signed_data" IS NULL AND "signed_uploaded_at" IS NULL AND "signed_file_name" IS NULL
    AND "signed_content_type" IS NULL AND "signed_size" IS NULL AND "signed_uploaded_by_id" IS NULL)
   OR ("status" <> 'DRAFT' AND "signed_data" IS NOT NULL AND "signed_uploaded_at" IS NOT NULL AND "signed_file_name" IS NOT NULL
-      AND "signed_size" IS NOT NULL AND "signed_size" > 0 AND "signed_size" <= 10485760
+      AND "signed_uploaded_by_id" IS NOT NULL AND "signed_size" IS NOT NULL AND "signed_size" > 0 AND "signed_size" <= 10485760
       AND "signed_content_type" IS NOT NULL AND "signed_content_type" IN ('application/pdf', 'image/jpeg', 'image/png')));
 
 -- A record's step is on a plan of the record's project (read again at commit: the row as it stands then).

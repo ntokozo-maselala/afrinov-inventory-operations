@@ -16,6 +16,8 @@ import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startS
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000076_quality_plans.sql');
 // Rollbacks run newest first: signed copies (85), records (79) and packs (80, 81) hang on the plans.
 const ROLLBACK_86 = resolve(process.cwd(), 'prisma/rollbacks/20260101000086_quality_integrity.sql');
+const MIGRATION_86 = resolve(process.cwd(), 'prisma/migrations/20260101000086_quality_integrity/migration.sql');
+const MIGRATION_82 = resolve(process.cwd(), 'prisma/migrations/20260101000082_inspection_report_kind/migration.sql');
 const ROLLBACK_85 = resolve(process.cwd(), 'prisma/rollbacks/20260101000085_quality_plan_signed_copy.sql');
 const MIGRATION_85 = resolve(process.cwd(), 'prisma/migrations/20260101000085_quality_plan_signed_copy/migration.sql');
 const ROLLBACK_79 = resolve(process.cwd(), 'prisma/rollbacks/20260101000079_quality_records.sql');
@@ -439,9 +441,11 @@ describe('Quality Control Plans over real HTTP', () => {
       for (const statement of statements(ROLLBACK)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_79)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_82)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_80)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_81)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_85)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_86)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(2);
       expect(await grants(tx)).toBeGreaterThanOrEqual(6);
       throw new LookedOnly();

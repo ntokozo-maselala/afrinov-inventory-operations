@@ -154,13 +154,20 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
       const heading = `${part.partNo}  |  ${part.name}`;
       doc.font('Helvetica-Bold').fontSize(11);
       const headH = Math.max(22, doc.heightOfString(heading, { width: FULL - 12 }) + 10);
-      const needed = headH + 20 + ROW * part.features.length + 56;
-      if (y + needed > H - M - 20) { footer(); doc.addPage(); y = M; }
+      // The part starts on a fresh page if it doesn't fit; one longer than a page starts where there's room for its first rows.
+      const needed = Math.min(headH + 20 + ROW * part.features.length + 56, headH + 20 + ROW * 3);
+      const whole = headH + 20 + ROW * part.features.length + 56;
+      if (y + (whole <= H - 2 * M - 20 ? whole : needed) > H - M - 20) { footer(); doc.addPage(); y = M; }
       doc.lineWidth(1).rect(M, y, FULL, headH).stroke(INK);
       doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(`${part.partNo}`, M + 6, y + 6, { width: FULL - 12, continued: true }).font('Helvetica').text(`  |  ${part.name}`);
       y += headH;
       row(heads, true, 20);
-      part.features.forEach((f, n) => row([letter(n), f.feature, f.nominal, f.tolerance, f.instrument, f.instrumentId, ''], false));
+      // A part longer than a page runs on to the next, with the column headings again.
+      part.features.forEach((f, n) => {
+        if (y + ROW > H - M - 20) { footer(); doc.addPage(); y = M; row(heads, true, 20); }
+        row([letter(n), f.feature, f.nominal, f.tolerance, f.instrument, f.instrumentId, ''], false);
+      });
+      if (y + 56 > H - M - 20) { footer(); doc.addPage(); y = M; }
       y += 6;
       const dcols = [130, 90, 110, 110, FULL - 440];
       const drow = (cells: string[], bold: boolean) => {
@@ -225,13 +232,13 @@ export function printConcession(c: ConcessionForm): Promise<Buffer> {
     /** What didn't fit its box: written in full on a continuation page. */
     const over: Array<[string, string]> = [];
     /** A value in its box: smaller type until it fits (down to 7 pt); else the start of it, and the whole on the next page. */
-    const value = (t: string, x: number, y: number, w: number, h: number, what = '') => {
+    const value = (t: string, x: number, y: number, w: number, h: number, what: string) => {
       doc.font('Helvetica').fillColor('#1d4ed8');
       for (let size = 9.5; size >= 7; size -= 0.5) {
         if (doc.fontSize(size).heightOfString(t || ' ', { width: w }) <= h) { doc.text(t, x, y, { width: w, height: h }); return; }
       }
       over.push([what, t]);
-      const note = '(continued on page 2)';
+      const note = '(continued on the following pages)';
       doc.font('Helvetica-Bold').fontSize(7);
       const noteW = doc.widthOfString(note);
       if (h < 20) {
@@ -259,13 +266,13 @@ export function printConcession(c: ConcessionForm): Promise<Buffer> {
       doc.lineWidth(1.6).moveTo(cx - size / 2, cy).lineTo(cx - size / 6, cy + size / 2.5).lineTo(cx + size / 2, cy - size / 2.5).stroke('#1d4ed8');
     const line = (h: number, draw: (yy: number) => void) => { box(X, y, W, h); draw(y); y += h; };
     const half = W * 0.6;
-    line(18, (yy) => { label('Customer:', X + 4, yy + 5, 70); value(c.customer, X + 74, yy + 4, W - 80, 12); });
-    line(18, (yy) => { label('Manufacturer / Supplier:', X + 4, yy + 5, 120); value(c.supplier, X + 124, yy + 4, W - 130, 12); });
-    line(18, (yy) => { label('Concession no:', X + 4, yy + 5, 90, true); value(c.number, X + 94, yy + 4, W - 100, 12); });
+    line(18, (yy) => { label('Customer:', X + 4, yy + 5, 70); value(c.customer, X + 74, yy + 4, W - 80, 12, 'Customer'); });
+    line(18, (yy) => { label('Manufacturer / Supplier:', X + 4, yy + 5, 120); value(c.supplier, X + 124, yy + 4, W - 130, 12, 'Manufacturer / Supplier'); });
+    line(18, (yy) => { label('Concession no:', X + 4, yy + 5, 90, true); value(c.number, X + 94, yy + 4, W - 100, 12, 'Concession no'); });
     line(18, (yy) => {
-      label('Order No.', X + 4, yy + 5, 60); value(c.orderNumber ?? '', X + 64, yy + 4, half - 70, 12);
+      label('Order No.', X + 4, yy + 5, 60); value(c.orderNumber ?? '', X + 64, yy + 4, half - 70, 12, 'Order No.');
       doc.lineWidth(0.6).moveTo(X + half, yy).lineTo(X + half, yy + 18).stroke(INK);
-      label('Drawing No:', X + half + 4, yy + 5, 60); value(c.drawingNumber ?? '', X + half + 64, yy + 4, W - half - 70, 12);
+      label('Drawing No:', X + half + 4, yy + 5, 60); value(c.drawingNumber ?? '', X + half + 64, yy + 4, W - half - 70, 12, 'Drawing No');
     });
     line(30, (yy) => { label('Description:', X + 4, yy + 5, 70); value(c.description, X + 74, yy + 4, W - 80, 24, 'Description'); });
 
@@ -311,7 +318,7 @@ export function printConcession(c: ConcessionForm): Promise<Buffer> {
       line(30, (yy) => {
         label(title, X + 4, yy + 4, c1 - 8);
         for (let i = 0; i < 3; i++) doc.lineWidth(0.6).moveTo(X + c1 + i * cw, yy).lineTo(X + c1 + i * cw, yy + 30).stroke(INK);
-        if (name) value(name, X + c1 + 6, yy + 10, cw - 12, 14);
+        if (name) value(name, X + c1 + 6, yy + 10, cw - 12, 14, title.replace(/\s+/g, ' '));
       });
       line(16, (yy) => {
         for (let i = 0; i < 3; i++) doc.lineWidth(0.6).moveTo(X + c1 + i * cw, yy).lineTo(X + c1 + i * cw, yy + 16).stroke(INK);

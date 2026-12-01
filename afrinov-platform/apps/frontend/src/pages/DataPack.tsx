@@ -75,7 +75,9 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
   const indexKey = useIdempotencyKey('data-pack-index-create');
   const reviseKey = useIdempotencyKey('data-pack-index-revise');
   const o = overview.data;
-  const idx = indexes.data;
+  // A hard failure of the index's request (a permission lost, say) shows its error only, never the copy kept from before.
+  const indexFailed = !!indexes.error && !indexes.stale;
+  const idx = indexFailed ? null : indexes.data;
   const current = idx?.draft ?? idx?.signed ?? null;
   const reload = () => { overview.reload(); indexes.reload(); };
 

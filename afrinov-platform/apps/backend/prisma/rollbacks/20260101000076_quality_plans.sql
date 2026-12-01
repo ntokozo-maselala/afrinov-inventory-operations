@@ -11,7 +11,8 @@
 -- users holding it keep signing in.
 --
 -- Roll back every later quality migration first, newest first: 86, 85, 84,
--- 83, 81, 80, 79. Signed copies, packs (data_packs.plan_id) and records hang on
+-- 83, 81, 80, 79 (82 only adds an enum value, which 79's rollback drops with
+-- its type: see there). Signed copies, packs (data_packs.plan_id) and records hang on
 -- these plans and steps, so this script stops on them otherwise.
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):

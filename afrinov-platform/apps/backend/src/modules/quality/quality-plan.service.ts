@@ -379,9 +379,12 @@ export const QualityPlanService = {
         if (linked.length > 0) {
           const fresh = await tx.qualityPlanStep.findMany({ where: { planId: id }, select: { id: true, stageName: true, description: true }, orderBy: [{ stageNo: 'asc' }, { position: 'asc' }] });
           const ordered = [...plan.steps].sort((a, b) => a.stageNo - b.stageNo || a.position - b.position);
+          // The records by the step they were on, so each step that had records takes one update.
+          const byStep = new Map<string, string[]>();
+          for (const r of linked) if (r.stepId) byStep.set(r.stepId, [...(byStep.get(r.stepId) ?? []), r.id]);
           for (const p of pairSteps(ordered, fresh)) {
-            const ids = linked.filter((r) => r.stepId === p.from).map((r) => r.id);
-            if (ids.length > 0) await tx.qualityRecord.updateMany({ where: { id: { in: ids } }, data: { stepId: p.to } });
+            const ids = byStep.get(p.from);
+            if (ids) await tx.qualityRecord.updateMany({ where: { id: { in: ids } }, data: { stepId: p.to } });
           }
         }
       }
