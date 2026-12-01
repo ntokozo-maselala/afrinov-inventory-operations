@@ -3,11 +3,13 @@
 // no location. Made-up rows only: the real workbook holds business data and
 // never enters the repo.
 import { describe, it, expect } from 'vitest';
+import ExcelJS from 'exceljs';
 import type { MaterialCategory } from '@prisma/client';
 import { analyseWorkbook, PROBLEM_TEXT, type Analysis, type Problem, type ProblemCode } from './workbook-analysis.js';
 import type { MainRow, NumberCell, WorkbookRead } from './workbook-reader.js';
-import { applyMapping, suggestMapping, TO_BE_PLACED, type ItemMapping, type Mapping } from './mapping.js';
+import { applyMapping, readMappingSheets, suggestMapping, TO_BE_PLACED, type ItemMapping, type Mapping } from './mapping.js';
 import { refreshBlockedBy, refreshMapping, unitFromName } from './mapping-refresh.js';
+import { renderReport } from './workbook-report.js';
 import { kindsFrom, partUnitProblems } from './unit-check.js';
 
 const n = (value: number | null): NumberCell => ({ value });
@@ -57,6 +59,41 @@ describe('when the mapping must not be refreshed', () => {
     expect(refreshBlockedBy({ ...fine, problems: [{ code: 'MISSING_NAME', detail: 'Current Stock 3' }] }, [])).toMatch(/item name/);
     // Problems that leave every row in place don't stop it.
     expect(refreshBlockedBy(fine, [{ code: 'MAPPING_COLUMN_MISSING', detail: 'old file' }])).toBeNull();
+  });
+
+  it('waits when a column header was renamed, rather than replace every reviewed row', async () => {
+    const a = analyse([main('CONSUMABLES', 2, 'P-001', 'Grinding disc', 'Stores', 1)]);
+    const wb = new ExcelJS.Workbook();
+    const items = wb.addWorksheet('Items');
+    items.addRow(['Category', 'Old Product ID', 'Item description', 'Location as written', 'New SKU', 'Unit of measure']);
+    items.addRow(['Consumables', 'P-001', 'Grinding disc', 'Stores', 'DISC-1', 'box']);
+    const locations = wb.addWorksheet('Locations');
+    locations.addRow(['Location as written', 'Rows', 'Platform location', 'Type', 'Located in']);
+    locations.addRow(['Stores', 1, 'Stores', 'STOREROOM', null]);
+    const read = readMappingSheets(wb);
+    expect(read.problems).toContainEqual(expect.objectContaining({ code: 'MAPPING_HEADER_MISSING', sheet: 'Items', detail: 'No "Item name" column' }));
+    expect(PROBLEM_TEXT.MAPPING_HEADER_MISSING.severity).toBe('error');
+    expect(read.mapping.items).toEqual([]);
+    expect(refreshBlockedBy(a, read.problems, read.mapping)).toMatch(/column/);
+  });
+
+  it('waits when the mapping has no item rows at all', () => {
+    const a = analyse([main('CONSUMABLES', 2, 'P-001', 'Grinding disc', 'Stores', 1)]);
+    expect(refreshBlockedBy(a, [], { items: [], locations: [stores] })).toMatch(/no item rows/);
+  });
+});
+
+describe('the dry-run report after a refresh', () => {
+  it('lists each row left out, with its SKU, not only how many', () => {
+    const before: Mapping = { items: [item('P-020', 'Welding rods 3.2mm', 'A-2', 'CON-0010', 'pack'), item('P-021', 'Welding torch 4m', 'Stores', 'CON-0011')], locations: [stores, a2] };
+    const a = analyse([main('CONSUMABLES', 30, 'P-021', 'Welding torch 4m', 'Stores', 2)]);
+    const r = refreshMapping(a, before, kindOf)!;
+    const report = renderReport(a, {
+      file: 'workbook.xlsm', generatedAt: new Date('2026-12-01T08:00:00Z'),
+      mapping: { file: 'mapping.xlsx', created: false, result: applyMapping(a, r.mapping), refreshed: { backup: 'mapping-before-refresh.xlsx', summary: r.summary, removedRows: r.removedRows } },
+    });
+    expect(report).toContain('- Left out, as the workbook no longer has them: 1');
+    expect(report).toContain('| Consumables | P-020 | Welding rods 3.2mm | A-2 | CON-0010 | pack |');
   });
 });
 

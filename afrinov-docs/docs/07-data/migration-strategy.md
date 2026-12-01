@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-12-01 by="Ntokozo Maselala" body=277d85ee69ea -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-12-01 by="Ntokozo Maselala" body=36ffb6cc731b -->
 
 # Migration Strategy
 
@@ -90,14 +90,18 @@ files go to `import-reports/` (git-ignored: they contain business data).
    row gets the next SKU; a place spelt like a mapped one apart from case,
    spaces and punctuation ("A-2", "a2") is suggested the same way, and any
    other new place is suggested as a new location to check; items with no
-   location go to "To be placed". Each row it adds or changes says why in a
-   **Check** column and is listed for review until a person clears the cell.
-   A row repeated in the mapping itself is kept, and still blocks. The run
-   that refreshes never imports; the next one may.
+   location go to "To be placed", unless the mapping already says where they
+   go (that decision stands). Each row it adds or changes says why in a
+   **Check** column and is listed for review until a person clears the cell;
+   each row it leaves out, as the workbook no longer has it, is listed in the
+   dry-run report. A row repeated in the mapping itself is kept, and still
+   blocks, as does a renamed or missing column header. The run that refreshes
+   never imports; the next one may.
    **Identical repeated rows** of materials (same item, place, stock figures
    and Required Stock) are counted once, keeping both Product IDs, and listed
-   for review; when their prices differ, the first row's is used and the note
-   names both, for the buyer, as wherever else two prices meet. Repeated
+   for review; when their prices differ, the first row's is used (or the
+   repeat's, when the first has none) and the note names both, for the buyer,
+   as wherever else two prices meet. Repeated
    material rows whose stock or Required Stock differ still block, as nothing
    can tell which is right. The Tools register lists each tool of one
    model on its own row, so repeated tool rows stay separate tools (review),

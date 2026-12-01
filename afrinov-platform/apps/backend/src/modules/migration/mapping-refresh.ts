@@ -91,9 +91,12 @@ function skuMaker(taken: Set<string>) {
  * row that couldn't be read would be lost, and while the workbook is missing a
  * sheet or an item name, the reviewed rows for them would be left out as gone.
  */
-export function refreshBlockedBy(analysis: Analysis, mappingProblems: readonly Problem[]): string | null {
-  if (mappingProblems.some((p) => PROBLEM_TEXT[p.code].severity === 'error')) return 'the mapping file has a row or sheet it can\'t read';
+export function refreshBlockedBy(analysis: Analysis, mappingProblems: readonly Problem[], mapping?: Mapping): string | null {
+  if (mappingProblems.some((p) => PROBLEM_TEXT[p.code].severity === 'error')) return 'the mapping file has a row, column or sheet it can\'t read';
   if (analysis.problems.some((p) => p.code === 'MISSING_SHEET' || p.code === 'MISSING_NAME')) return 'the workbook is missing a sheet or an item name';
+  // Every reviewed row would be replaced by a suggestion. A fresh mapping is had
+  // on purpose, by moving the file aside.
+  if (mapping && mapping.items.length === 0 && analysis.items.length > 0) return 'the mapping file has no item rows (move it aside to get a fresh one)';
   return null;
 }
 

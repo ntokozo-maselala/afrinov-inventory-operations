@@ -23,7 +23,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readWorkbookFile } from '../src/modules/migration/workbook-reader.js';
 import { analyseWorkbook, PROBLEM_TEXT, RESOLVED_BY_MAPPING, type Problem } from '../src/modules/migration/workbook-analysis.js';
-import { applyMapping, readMappingFile, suggestMapping, writeMappingFile, type MappedImport } from '../src/modules/migration/mapping.js';
+import { applyMapping, readMappingFile, suggestMapping, writeMappingFile, type ItemMapping, type MappedImport } from '../src/modules/migration/mapping.js';
 import { refreshBlockedBy, refreshMapping, type RefreshSummary } from '../src/modules/migration/mapping-refresh.js';
 import { applyMasterData, readMasterDataFile, suggestMasterData, writeMasterDataFile, type MasterDataPlan } from '../src/modules/migration/master-data.js';
 import { problemCounts, renderReport } from '../src/modules/migration/workbook-report.js';
@@ -139,7 +139,7 @@ async function main() {
 
   let problems: Problem[] = analysis.problems;
   let created = false;
-  let refreshed: { backup: string; summary: RefreshSummary } | null = null;
+  let refreshed: { backup: string; summary: RefreshSummary; removedRows: ItemMapping[] } | null = null;
   let result: MappedImport | null = null;
   if (await exists(mappingPath)) {
     console.log(`Reading mapping file ${mappingPath}…`);
@@ -151,7 +151,7 @@ async function main() {
     // the file itself is broken (a row it couldn't read would be lost) or the
     // workbook is missing rows for now (a missing sheet, or a row whose name was
     // cleared): their reviewed mapping rows would be left out as gone.
-    const blockedBy = refreshBlockedBy(analysis, read.problems);
+    const blockedBy = refreshBlockedBy(analysis, read.problems, mapping);
     const refresh = blockedBy ? null : refreshMapping(analysis, mapping, kindOf);
     if (blockedBy) console.log(`Mapping file not brought up to date: ${blockedBy}. Fix that first.`);
     if (refresh) {
@@ -161,7 +161,7 @@ async function main() {
       await copyFile(mappingPath, backup, constants.COPYFILE_EXCL);
       await writeMappingFile(mappingPath, refresh.mapping, analysis);
       mapping = refresh.mapping;
-      refreshed = { backup, summary: refresh.summary };
+      refreshed = { backup, summary: refresh.summary, removedRows: refresh.removedRows };
     }
     result = applyMapping(analysis, mapping);
     // Whole units, as the real import checks them, every item at once (system audit H6).
@@ -191,7 +191,7 @@ async function main() {
   const reportPath = join(outDir, `workbook-dry-run-${generatedAt.toISOString().slice(0, 19).replace(/[:T]/g, '-')}.md`);
   await writeFile(reportPath, renderReport(analysis, {
     file: basename(file), generatedAt, problems,
-    mapping: { file: basename(mappingPath), created, result, ...(refreshed ? { refreshed: { backup: basename(refreshed.backup), summary: refreshed.summary } } : {}) },
+    mapping: { file: basename(mappingPath), created, result, ...(refreshed ? { refreshed: { backup: basename(refreshed.backup), summary: refreshed.summary, removedRows: refreshed.removedRows } } : {}) },
     masterData: { file: basename(masterPath), created: masterCreated, plan: masterPlan },
   }), 'utf8');
 

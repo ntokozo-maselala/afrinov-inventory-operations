@@ -1,7 +1,7 @@
 // The dry-run report: what the import would load, and every problem found,
 // grouped so the storeman and buyer can work through them. Markdown, so it
 // reads in any editor and on GitHub-style viewers.
-import { unitHint, type MappedImport } from './mapping.js';
+import { unitHint, NO_LOCATION, type ItemMapping, type MappedImport } from './mapping.js';
 import type { RefreshSummary } from './mapping-refresh.js';
 import type { MasterDataPlan } from './master-data.js';
 import { CATEGORY_LABEL, PROBLEM_TEXT, type Analysis, type Problem, type ProblemCode } from './workbook-analysis.js';
@@ -24,7 +24,7 @@ export interface ReportMapping {
   created: boolean;
   result: MappedImport | null;
   /** When this run brought the mapping file up to date with the workbook (mapping-refresh.ts). */
-  refreshed?: { backup: string; summary: RefreshSummary };
+  refreshed?: { backup: string; summary: RefreshSummary; removedRows?: ItemMapping[] };
 }
 
 /**
@@ -86,6 +86,16 @@ export function renderReport(
         out.push(`- Left out, as the workbook no longer has them: ${s.removed}`);
         out.push(`- Locations added (new spellings, and "To be placed" for items with none): ${s.locationsAdded}`);
         out.push('', 'Each changed row says why in the Check column, and is listed under "Mapping row added or changed for you" below. The import waits for one more run, so the changes are looked at first.', '');
+        const removed = m.refreshed.removedRows ?? [];
+        if (removed.length > 0) {
+          out.push(`Left out of the new file (the earlier file still has them). If one is still in the store, check the workbook row:`, '');
+          out.push('| Category | Old Product ID | Item | Location as written | SKU | Unit |');
+          out.push('| --- | --- | --- | --- | --- | --- |');
+          for (const x of removed) {
+            out.push(`| ${CATEGORY_LABEL[x.category]} | ${cell(x.oldProductId ?? '')} | ${cell(x.itemName)} | ${cell(x.locationAsWritten ?? NO_LOCATION)} | ${cell(x.sku ?? '')} | ${cell(x.unitOfMeasure ?? '')} |`);
+          }
+          out.push('');
+        }
       }
       out.push(`Read \`${m.file}\`. With it, the import would create:`, '');
       out.push(`- **${r.materials.length} items**, with ${r.materials.reduce((a, x) => a + x.balances.length, 0)} opening balances`);

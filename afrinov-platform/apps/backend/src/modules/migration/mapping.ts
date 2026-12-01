@@ -303,6 +303,15 @@ export async function readMappingFile(path: string): Promise<{ mapping: Mapping;
   return readMappingSheets(wb);
 }
 
+/**
+ * Columns a mapping file can't be read without. A renamed header would make
+ * every row look blank, so it blocks rather than being read as nothing.
+ */
+const REQUIRED_HEADERS = {
+  Items: ['Category', 'Old Product ID', 'Item name', 'Location as written', 'New SKU', 'Unit of measure'],
+  Locations: ['Location as written', 'Platform location', 'Type'],
+} as const;
+
 export function readMappingSheets(wb: ExcelJS.Workbook): { mapping: Mapping; problems: Problem[] } {
   const problems: Problem[] = [];
   const mapping: Mapping = { items: [], locations: [] };
@@ -311,7 +320,16 @@ export function readMappingSheets(wb: ExcelJS.Workbook): { mapping: Mapping; pro
   const items = wb.getWorksheet(sheetNames.items);
   const locations = wb.getWorksheet(sheetNames.locations);
   for (const [ws, name] of [[items, sheetNames.items], [locations, sheetNames.locations]] as const) {
-    if (!ws) problems.push({ code: 'MAPPING_SHEET_MISSING', sheet: name, detail: `The mapping file has no "${name}" sheet` });
+    if (!ws) {
+      problems.push({ code: 'MAPPING_SHEET_MISSING', sheet: name, detail: `The mapping file has no "${name}" sheet` });
+      continue;
+    }
+    const headers = columnsByHeader(ws);
+    const required: readonly string[] = REQUIRED_HEADERS[name as keyof typeof REQUIRED_HEADERS];
+    const missing = required.filter((h) => !headers.has(h.toLowerCase()));
+    if (missing.length > 0) {
+      problems.push({ code: 'MAPPING_HEADER_MISSING', sheet: name, detail: `No ${missing.map((h) => `"${h}"`).join(', ')} column` });
+    }
   }
 
   if (items) {

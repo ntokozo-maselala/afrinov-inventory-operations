@@ -30,6 +30,7 @@ export type ProblemCode =
   | 'TOOL_ON_SEVERAL_ROWS'
   // Mapping file checks (see mapping.ts).
   | 'MAPPING_SHEET_MISSING'
+  | 'MAPPING_HEADER_MISSING'
   | 'MAPPING_ROW_INVALID'
   | 'UNMAPPED_ITEM'
   | 'UNMAPPED_LOCATION'
@@ -71,6 +72,7 @@ export const PROBLEM_TEXT: Record<ProblemCode, { severity: 'error' | 'review'; t
   PART_UNIT: { severity: 'error', title: 'Part of a unit on a counted item', resolution: 'In the mapping file, give the item a measured unit (m, kg, l) if it is measured, or correct the count in the workbook to a whole number.' },
   UNLISTED_UNIT: { severity: 'error', title: 'Unit not on the list', resolution: 'In the mapping file, choose a unit on the list (Settings → Inventory → Units), such as each, pair, box, m or kg.' },
   MAPPING_SHEET_MISSING: { severity: 'error', title: 'Mapping file sheet missing', resolution: 'Delete the mapping file and run the dry run again to get a fresh one.' },
+  MAPPING_HEADER_MISSING: { severity: 'error', title: 'Mapping file column missing or renamed', resolution: 'Put the column header back exactly as the dry run wrote it (the earlier copy of the file shows it); until then no row on that sheet can be read.' },
   MAPPING_ROW_INVALID: { severity: 'error', title: 'Mapping row incomplete or wrong', resolution: 'Correct the row in the mapping file.' },
   UNMAPPED_ITEM: { severity: 'error', title: 'Workbook row not in the mapping file', resolution: 'Add a row for it on the Items sheet, copying the grey columns exactly.' },
   UNMAPPED_LOCATION: { severity: 'error', title: 'Location with no platform location', resolution: 'On the Locations sheet, fill in its platform location and type (add the row if it is missing).' },
