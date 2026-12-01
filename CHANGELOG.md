@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=17158965486c -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=2f19bd450235 -->
 
 # Changelog
 
@@ -70,6 +70,16 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   for the buyer); repeated material rows whose stock or Required Stock differs
   still block. Repeated tool
   rows stay separate tools, as before.
+- The platform keeps what the import learns from the workbook (ADR-048, one
+  migration, `20260101000075_workbook_memory`). An item can be kept in l or kg
+  but counted in packs: a pack size and name on the item (a tin of 5 l), set
+  in the item form and shown beside its stock ("7.5 l, 1.5 tins"). The import
+  turns a workbook count of packs into the unit and its price per pack into a
+  price per unit, so half a tin is no longer refused or read as half a litre.
+  Each item's workbook Product IDs, each spelling of a place, and every
+  default the import applied (as an open data exception to confirm) are kept
+  in the database; the next dry run suggests known spellings by themselves.
+  Upgrade: run the migration; it only adds columns and tables.
 - The browser tests start Vite on `127.0.0.1` only. With `--host` it listened on
   every interface, and passed `/api` through to the test backend, for the length
   of a run (RE-02).

@@ -1,6 +1,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { StockStatusBadge } from '../components/StockStatusBadge';
 import { useState } from 'react';
+import { describePack, inPacks } from '../lib/packs';
 import { useApi } from '../hooks/useApi';
 import { PageHeader, SectionHeader } from '../components/PageHeader';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
@@ -150,6 +151,7 @@ export function MaterialDetail() {
                   <dt className="text-surface-500">Category</dt><dd className="col-span-2">{categoryLabel(material.data.category)}</dd></>
                 )}
                 <dt className="text-surface-500">Unit</dt><dd className="col-span-2">{material.data.unitOfMeasure}</dd>
+                {describePack(material.data.unitOfMeasure, material.data.packSize, material.data.packLabel) && (<><dt className="text-surface-500">Pack</dt><dd className="col-span-2">{describePack(material.data.unitOfMeasure, material.data.packSize, material.data.packLabel)}</dd></>)}
                 {material.data.serialNumber && (<><dt className="text-surface-500">Serial number</dt><dd className="col-span-2 text-mono">{material.data.serialNumber}</dd></>)}
                 {material.data.trackUse && (<><dt className="text-surface-500">After issue</dt><dd className="col-span-2">Each issue is marked used up or broken</dd></>)}
                 {sectionOf(material.data.category) === 'STORES' && (<><dt className="text-surface-500">Required stock</dt><dd className="col-span-2 text-num">{formatNumber(Number(material.data.requiredStock))}</dd></>)}
@@ -185,6 +187,7 @@ export function MaterialDetail() {
                 <div>
                   <div className="text-eyebrow">Total on hand</div>
                   <div className="text-h2 text-num font-semibold">{formatNumber(total)}</div>
+                  {inPacks(total, material.data?.packSize, material.data?.packLabel) && <div className="text-meta">{inPacks(total, material.data?.packSize, material.data?.packLabel)}</div>}
                 </div>
                 <div>
                   <div className="text-eyebrow">Status</div>
@@ -216,7 +219,7 @@ export function MaterialDetail() {
                     columns={[
                       { key: 'loc', header: 'Location', render: (r) => r.locationName },
                       { key: 'project', header: 'Held for', render: (r) => r.heldForProject },
-                      { key: 'qty', header: 'On hand', align: 'right', className: 'text-num', render: (r) => <span className="font-mono font-medium">{formatNumber(Number(r.quantity))}</span> },
+                      { key: 'qty', header: 'On hand', align: 'right', className: 'text-num', render: (r) => <OnHand quantity={r.quantity} packSize={material.data?.packSize} packLabel={material.data?.packLabel} /> },
                     ]}
                   />
                 </section>
@@ -244,7 +247,7 @@ export function MaterialDetail() {
                     rows={leftoverRows}
                     columns={[
                       { key: 'loc', header: 'Location', render: (r) => r.locationName },
-                      { key: 'qty', header: 'On hand', align: 'right', className: 'text-num', render: (r) => <span className="font-mono font-medium">{formatNumber(Number(r.quantity))}</span> },
+                      { key: 'qty', header: 'On hand', align: 'right', className: 'text-num', render: (r) => <OnHand quantity={r.quantity} packSize={material.data?.packSize} packLabel={material.data?.packLabel} /> },
                     ]}
                   />
                 </section>
@@ -262,7 +265,7 @@ export function MaterialDetail() {
                   // A location can hold Stores stock and stock held for a project: each its own line.
                   { key: 'loc', header: 'Location', render: locationWithHolder },
                   { key: 'type', header: 'Type', render: (r) => <span className="text-meta">{r.locationType}</span> },
-                  { key: 'qty', header: 'On hand', align: 'right', className: 'text-num', render: (r) => <span className="font-mono font-medium">{formatNumber(Number(r.quantity))}</span> },
+                  { key: 'qty', header: 'On hand', align: 'right', className: 'text-num', render: (r) => <OnHand quantity={r.quantity} packSize={material.data?.packSize} packLabel={material.data?.packLabel} /> },
                   { key: 'required', header: 'Required', align: 'right', className: 'text-num', render: (r) => <span className="font-mono text-surface-500">{formatNumber(Number(r.requiredStock))}</span> },
                   { key: 'status', header: 'Item status', render: (r) => <StockStatusBadge status={r.stockStatus} percent={r.percentOfRequired} /> },
                 ]}
@@ -372,4 +375,15 @@ function movementColumns({ onSelect }: { onSelect: (m: MovementRow) => void }): 
     { key: 'proj', header: 'Project', render: (m) => m.projectNumber ? <span className="text-mono text-xs">{m.projectNumber}</span> : <span className="text-surface-300">—</span> },
     { key: 'actor', header: 'By', render: (m) => <span className="text-meta">{m.actorName}</span> },
   ];
+}
+
+/** A quantity on hand, with what it makes in packs for an item counted in them (ADR-048). */
+function OnHand({ quantity, packSize, packLabel }: { quantity: string; packSize?: string | null; packLabel?: string | null }) {
+  const packs = inPacks(Number(quantity), packSize, packLabel);
+  return (
+    <span className="font-mono font-medium">
+      {formatNumber(Number(quantity))}
+      {packs && <span className="block text-meta font-sans font-normal">{packs}</span>}
+    </span>
+  );
 }

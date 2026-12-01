@@ -125,12 +125,29 @@ describe('opening balance import against a real database', () => {
   it('creates the items and locations and posts one dated receipt per item and location', async (ctx) => {
     if (alreadyImported) ctx.skip();
     const result = await OpeningBalanceService.import({
-      plan: plan([
-        material(`IT-OB-1-${run}`, balances()),
-        material(`IT-OB-2-${run}`, [{ location: rackName, quantity: 0 }], { unitCost: null, oldProductIds: [] }),
-        // The workbook's project sheet: lands with no project and no Required Stock.
-        material(`IT-OB-PRJ-${run}`, [{ location: rackName, quantity: 0 }], { category: 'PROJECT_MATERIAL', requiredStock: 7, oldProductIds: [] }),
-      ]),
+      plan: {
+        ...plan([
+          material(`IT-OB-1-${run}`, balances()),
+          material(`IT-OB-2-${run}`, [{ location: rackName, quantity: 0 }], { unitCost: null, oldProductIds: [] }),
+          // The workbook's project sheet: lands with no project and no Required Stock.
+          material(`IT-OB-PRJ-${run}`, [{ location: rackName, quantity: 0 }], { category: 'PROJECT_MATERIAL', requiredStock: 7, oldProductIds: [] }),
+          // Counted in 5 l tins, kept in l (ADR-048): 1.5 tins arrive as 7.5 l, priced per l.
+          material(`IT-OB-PACK-${run}`, [{ location: rackName, quantity: 7.5 }], {
+            unitOfMeasure: 'l', unitCost: 18.4, packSize: 5, packLabel: 'tin', oldProductIds: ['P-150', 'P-151'],
+            codes: [{ code: 'P-150', nameAsWritten: 'Enamel paint 5L' }, { code: 'P-151', nameAsWritten: 'Enamel paint 5L' }],
+            sources: [{ sheet: 'Consumables Main', row: 30 }, { sheet: 'Consumables Main', row: 31 }],
+          }),
+        ]),
+        // How the workbook spelt the room, kept so the next import knows it.
+        aliases: [{ alias: `it ob store ${run}`, location: existingName.toUpperCase() }],
+      },
+      // Defaults the dry run applied, kept to confirm (ADR-048): on a row, on a mapping row, on a place.
+      exceptions: [
+        { kind: 'DUPLICATE_ROW_MERGED', sheet: 'Consumables Main', row: 31, productId: 'P-151', itemName: 'Enamel paint 5L', detail: 'Same figures as row 30: counted once' },
+        { kind: 'MAPPING_ROW_SUGGESTED', sheet: 'Items (mapping)', row: 4, productId: 'P-001', itemName: `Opening item IT-OB-1-${run}`, detail: 'New row in the workbook: check the SKU and unit' },
+        { kind: 'RACK_WITHOUT_ROOM', sheet: 'Locations (mapping)', row: null, productId: null, itemName: rackName, detail: `"${rackName}" has no Located in` },
+        { kind: 'MISSING_UNIT_PRICE', sheet: 'Tools Main', row: null, productId: null, itemName: null, detail: 'The Tools sheet has no prices' },
+      ],
       masterData: {
         projects: [{ projectNumber: `IT-OBP-NEW-${run}`, name: 'Pump overhaul' }, { projectNumber: `IT-OBP-OLD-${run}`, name: null }],
         recipients: [{ name: `IT OB Forklift ${run}`, type: 'MACHINE' }, { name: `it ob fitter ${run}`, type: 'WORKER' }],
@@ -142,7 +159,8 @@ describe('opening balance import against a real database', () => {
       openingDate: new Date('2026-10-01T00:00:00Z'), actorId, sourceFile: 'workbook.xlsm',
     });
     expect(result).toMatchObject({
-      materialsCreated: 3, locationsCreated: 1, locationsReused: 2, locationsMoved: 1, balancesPosted: 2, zeroBalances: 2,
+      materialsCreated: 4, locationsCreated: 1, locationsReused: 2, locationsMoved: 1, balancesPosted: 3, zeroBalances: 2,
+      codesRecorded: 3, aliasesRecorded: 1, exceptionsRecorded: 4,
       projects: { created: 1, existing: 1 }, recipients: { created: 1, existing: 1 }, suppliers: { created: 1, existing: 1 },
     });
     expect(await prisma.project.findUnique({ where: { projectNumber: `IT-OBP-NEW-${run}` } })).toMatchObject({ name: 'Pump overhaul', status: 'ACTIVE', active: true });
@@ -153,7 +171,10 @@ describe('opening balance import against a real database', () => {
     expect(await prisma.supplier.count({ where: { name: { equals: `IT OB Supplier ${run}`, mode: 'insensitive' } } })).toBe(1);
 
     const first = await prisma.material.findUniqueOrThrow({ where: { sku: `IT-OB-1-${run}` } });
-    expect(first).toMatchObject({ category: 'CONSUMABLES', unitOfMeasure: 'kg', description: 'Workbook Product ID: P-001' });
+    // Its workbook code is a row of its own now, not text in the description (ADR-048).
+    expect(first).toMatchObject({ category: 'CONSUMABLES', unitOfMeasure: 'kg', description: null, packSize: null, packLabel: null });
+    expect(await prisma.materialCode.findMany({ where: { materialId: first.id }, select: { code: true, nameAsWritten: true, source: true, importId: true } }))
+      .toEqual([{ code: 'P-001', nameAsWritten: `Opening item IT-OB-1-${run}`, source: 'WORKBOOK', importId: result.importId }]);
     expect(first.unitCost?.toString()).toBe('42.05');
     expect(first.requiredStock.toString()).toBe('10');
     expect((await prisma.material.findUniqueOrThrow({ where: { sku: `IT-OB-2-${run}` } })).unitCost).toBeNull();
@@ -184,7 +205,26 @@ describe('opening balance import against a real database', () => {
       expect(r.postedAt.toISOString()).toBe('2026-10-01T00:00:00.000Z');
     }
     const audit = await prisma.auditLogEntry.findFirstOrThrow({ where: { entityType: 'WorkbookImport', entityId: result.importId } });
-    expect(audit).toMatchObject({ action: 'IMPORT_OPENING_BALANCES', actorId });
+    expect(audit).toMatchObject({ action: 'IMPORT_OPENING_BALANCES', actorId, after: expect.objectContaining({ codesRecorded: 3, aliasesRecorded: 1, exceptionsRecorded: 4 }) });
+
+    // The tin item: kept in l with its pack, both codes, 7.5 l on the rack (ADR-048).
+    const tin = await prisma.material.findUniqueOrThrow({ where: { sku: `IT-OB-PACK-${run}` }, include: { codes: { orderBy: { code: 'asc' } } } });
+    expect(tin).toMatchObject({ unitOfMeasure: 'l', packLabel: 'tin' });
+    expect(tin.packSize?.toString()).toBe('5');
+    expect(tin.unitCost?.toString()).toBe('18.4');
+    expect(tin.codes.map((c) => [c.code, c.nameAsWritten])).toEqual([['P-150', 'Enamel paint 5L'], ['P-151', 'Enamel paint 5L']]);
+    expect((await ledgerAndBalance(tin.id, rack.id)).balance).toBe('7.5');
+    // The spelling means the room that was there already.
+    expect(await prisma.locationAlias.findUniqueOrThrow({ where: { alias: `it ob store ${run}` } })).toMatchObject({ locationId: existingLocationId, source: 'WORKBOOK', importId: result.importId });
+    // Each exception names what it is about, and waits for someone.
+    const exceptions = await prisma.dataException.findMany({ where: { importId: result.importId }, orderBy: { kind: 'asc' } });
+    expect(exceptions.map((e) => [e.kind, e.materialId, e.locationId, e.status, e.resolvedAt])).toEqual([
+      ['DUPLICATE_ROW_MERGED', tin.id, null, 'OPEN', null],
+      ['MAPPING_ROW_SUGGESTED', first.id, null, 'OPEN', null],
+      ['MISSING_UNIT_PRICE', null, null, 'OPEN', null],
+      ['RACK_WITHOUT_ROOM', null, rack.id, 'OPEN', null],
+    ]);
+    expect(exceptions[0]).toMatchObject({ sheet: 'Consumables Main', row: 31, productId: 'P-151', source: 'WORKBOOK_IMPORT' });
 
     // The stock shows through the API like any other receipt.
     const stock = await api<Array<{ locationId: string; quantity: string }>>('GET', `/reports/current-stock?materialId=${first.id}`);

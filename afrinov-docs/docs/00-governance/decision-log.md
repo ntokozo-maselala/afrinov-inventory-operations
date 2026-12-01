@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-11-26 by="Ntokozo Maselala" body=f719c5a67084 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-01 by="Ntokozo Maselala" body=1e4226f4e2e8 -->
 
 # Architecture & Product Decision Log
 
@@ -1933,3 +1933,60 @@ behave as before. Tests: `errors.test.ts`, `server.database-refusals.test.ts`,
 `stock-reconciliation.job.test.ts`, `stockReconciliation.test.ts`,
 `SettingsStockCheck.test.tsx`, `stock-floor.real-http.test.ts`,
 `stock-floor-races.real-http.test.ts`, `stock-reconciliation.real-http.test.ts`.
+
+### ADR-048 — What the platform keeps of the stock workbook: item codes, spellings of places, packs and data exceptions
+**Date:** 2026-12-01 · **Status:** Accepted
+
+**Context:** The stock workbook the platform replaces keeps knowledge the
+import used and then threw away. An item's workbook Product IDs went into
+free text in `description`, so nobody could find an item by the code they
+knew, and the IDs move when rows are inserted. Each spelling of a place
+("STORES", "Store room") was mapped in a file and forgotten, so every import
+asked again. Paint and flux are bought and counted in tins and bags, but the
+platform keeps them in l or kg: 1.5 tins on a counted unit was refused, and on
+l it would have been 1.5 l, a fifth of the truth. And every default the import
+applied (negative stock taken as 0, the first of two prices, an item with no
+place) lived only in a dry-run report. The import already settles these cases
+itself (the mapping refresh, ADR-040's dry run); this keeps what it learnt.
+
+**Decision:**
+- **`material_codes`**: each item's earlier codes (a workbook Product ID and
+  the name its row had), one row each, written by the import. One item may
+  have several (repeated rows counted once, rows joined under one SKU); one
+  code may belong to several items, as the workbook reused them. Unique per
+  item and code. Replaces the description text.
+- **`location_aliases`**: each spelling and the one location it means, unique
+  by spelling. The import writes those it used and never overwrites one that
+  already means somewhere; the dry run reads them, so a spelling the platform
+  knows is suggested as its place (and still marked in the Check column).
+- **Packs on items** (`materials.pack_size`, `pack_label`): an item kept in a
+  measured unit may say how much one pack holds and what it is called (a 5 l
+  tin: l, 5, tin). The workbook's counts and prices are per pack, so the
+  import multiplies quantities and Required Stock by the size and divides the
+  price by it: 1.5 tins at R92 arrive as 7.5 l at R18.40, the same value.
+  Stock, issues and the whole-unit rule stay in the unit, so nothing else
+  changes. A pack needs both size and label, a size above 0, and a measured
+  unit (refused on "each" by the import, the API and, for size and label, the
+  database). Screens show the packs beside the quantity ("7.5 l, 1.5 tins").
+  The mapping refresh suggests one for an item on "each" holding part of a
+  unit whose name gives a volume or weight (5L, 25kg); a length is taken as
+  metres, with no pack.
+- **`data_exceptions`**: one row per default the import applied, with its
+  kind (the dry run's problem code), where it was in the workbook, the item
+  or location it is about where that is known, and a status: OPEN, CONFIRMED
+  (the default was right) or FIXED, with who, when and a note once it is
+  closed. Rows are added; their status changes; none is deleted by the app.
+  Kept: negative stock, stock that doesn't add up, missing and conflicting
+  prices, a name in two categories, a tool uncounted or checked out, a merged
+  repeat, "To be placed", a mapping row changed for the reviewer, an SKU
+  joining different names, a rack with no room, a name not on the lists. Not
+  kept: Required Stock blank (Stock status already shows Not set) and notes
+  that change nothing.
+
+**Consequences:** The import writes these in its one transaction, so they are
+there exactly when the stock is. A rollback script removes them and the pack
+columns without touching stock (`prisma/rollbacks/20260101000075_workbook_memory.sql`).
+The data exceptions have no screen yet: the "Data to check" page that lists
+and closes them is the next phase. Tests: `workbook-memory.test.ts`,
+`mapping-refresh.test.ts`, `packs.test.ts`, `MaterialForm.test.tsx`,
+`opening-balances.real-http.test.ts`, `workbook-memory.real-http.test.ts`.

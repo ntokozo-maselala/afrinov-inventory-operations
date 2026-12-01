@@ -89,6 +89,28 @@ describe('MaterialForm', () => {
       expect(mockPost.mock.calls[0]![1]).toMatchObject({ unitOfMeasure: 'm' });
     });
 
+    // ADR-048: an item counted in packs but kept in a measured unit.
+    it('offers a pack only on a measured unit, and sends its size and name together', async () => {
+      serve('kg');
+      mockPost.mockReset().mockResolvedValue({ id: 'm-10', sku: 'FLX-1', name: 'Flux' });
+      render(<MaterialForm onCancel={vi.fn()} onSaved={vi.fn()} onError={vi.fn()} />);
+      await waitFor(() => expect(uom().value).toBe('kg'));
+      fill('SKU / item code', 'FLX-1');
+      fill('Item name', 'Welding flux 25kg');
+      fill('Pack size', '25');
+      fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+      // A size without its name is refused before anything is sent.
+      expect(await screen.findByText(/both its size and what it is called/)).toBeInTheDocument();
+      expect(mockPost).not.toHaveBeenCalled();
+      fill('Pack name', 'bag');
+      fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+      await waitFor(() => expect(mockPost).toHaveBeenCalled());
+      expect(mockPost.mock.calls[0]![1]).toMatchObject({ unitOfMeasure: 'kg', packSize: 25, packLabel: 'bag' });
+
+      fireEvent.change(uom(), { target: { value: 'each' } });
+      await waitFor(() => expect(screen.queryByLabelText('Pack size', { exact: false })).not.toBeInTheDocument());
+    });
+
     it('keeps the unit the person picks', async () => {
       serve('m');
       render(<MaterialForm onCancel={vi.fn()} onSaved={vi.fn()} onError={vi.fn()} />);

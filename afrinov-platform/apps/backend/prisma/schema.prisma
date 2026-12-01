@@ -108,6 +108,7 @@ model User {
   // The recipient this person is at the counter, when they are one (system audit F5).
   recipient               Recipient?
   monthCloses             MonthClose[]             @relation("MonthClosedBy")
+  resolvedDataExceptions  DataException[]          @relation("DataExceptionResolvedBy")
 
   @@map("users")
 }
@@ -208,10 +209,18 @@ model Material {
   // each issue of it is later closed off as used up or broken, and whatever is
   // neither returned nor closed off is still out with the person. Never a tool.
   trackUse      Boolean          @default(false) @map("track_use")
+  // An item kept in a measured unit but bought and counted in packs (ADR-048):
+  // a 5 l tin of paint is kept in l with pack size 5 and label "tin", so half a
+  // tin is 2.5 l, never a part of a counted unit. Both or neither; the size is
+  // above zero (checked in the migration). Stock and issues stay in the unit.
+  packSize      Decimal?         @map("pack_size") @db.Decimal(18, 4)
+  packLabel     String?          @map("pack_label")
   active        Boolean          @default(true)
   createdAt     DateTime         @default(now()) @map("created_at")
   updatedAt     DateTime         @updatedAt @map("updated_at")
 
+  codes                 MaterialCode[]
+  dataExceptions        DataException[]
   poLines               PurchaseOrderLine[]
   goodsReceiptLines     GoodsReceiptLine[]
   inventoryTransactions InventoryTransaction[]
@@ -272,6 +281,8 @@ model Location {
   toolRepairs           ToolRepair[]
   adjustmentRequests    AdjustmentRequest[]
   issueRequestLines     IssueRequestLine[]
+  aliases               LocationAlias[]
+  dataExceptions        DataException[]
   parent                Location?              @relation("LocationParent", fields: [parentId], references: [id], onDelete: Restrict)
   children              Location[]             @relation("LocationParent")
 
@@ -1643,6 +1654,86 @@ model StockReconciliationRun {
 
   @@index([finishedAt])
   @@map("stock_reconciliation_runs")
+}
+
+// What the platform keeps of the stock workbook it replaced (ADR-048), so a
+// person can find an item by the code they knew, the next import recognises a
+// place however it was spelt, and every default the import applied is listed
+// for someone to confirm.
+
+// An item's earlier code: a workbook Product ID and the name it had there. One
+// item may have several (repeated rows counted once, rows joined under one
+// SKU); one code may belong to several items, as the workbook reused them.
+model MaterialCode {
+  id            String   @id @default(uuid())
+  materialId    String   @map("material_id")
+  code          String
+  // The item's name on the row that carried the code.
+  nameAsWritten String?  @map("name_as_written")
+  // Where it came from: WORKBOOK (the opening import).
+  source        String
+  // The import that recorded it (the opening-balance import id), when one did.
+  importId      String?  @map("import_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  material Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([materialId, code])
+  @@index([code])
+  @@map("material_codes")
+}
+
+// A spelling of a place, as the workbook wrote it ("STORES", "Store room"),
+// and the one location it means. The import reads them before suggesting a
+// place for a spelling, so each is decided once.
+model LocationAlias {
+  id         String   @id @default(uuid())
+  alias      String   @unique
+  locationId String   @map("location_id")
+  source     String
+  importId   String?  @map("import_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@index([locationId])
+  @@map("location_aliases")
+}
+
+// A default the platform applied when it could not know better (the import
+// took negative stock as 0, used the first of two prices, put an item in "To
+// be placed"), kept until someone confirms it or fixes it. Rows are added by
+// the import; their status changes, the row stays.
+model DataException {
+  id             String    @id @default(uuid())
+  // The problem it came from (a workbook-analysis ProblemCode: NEGATIVE_STOCK, PRICE_CONFLICT, ...).
+  kind           String
+  // OPEN, CONFIRMED (the default was right) or FIXED (put right); checked in the migration.
+  status         String    @default("OPEN")
+  materialId     String?   @map("material_id")
+  locationId     String?   @map("location_id")
+  // Where in the workbook, as the dry-run report names it.
+  sheet          String?
+  row            Int?
+  productId      String?   @map("product_id")
+  itemName       String?   @map("item_name")
+  // What was found and what was done about it, in the report's words.
+  detail         String
+  source         String
+  importId       String?   @map("import_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  resolvedAt     DateTime? @map("resolved_at")
+  resolvedById   String?   @map("resolved_by_id")
+  resolutionNote String?   @map("resolution_note")
+
+  material   Material? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  location   Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  resolvedBy User?     @relation("DataExceptionResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([materialId])
+  @@index([importId])
+  @@map("data_exceptions")
 }
 
 // A change of an item's unit cost, with why (system audit C3, ADR-039). Unit

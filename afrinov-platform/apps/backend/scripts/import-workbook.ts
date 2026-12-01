@@ -23,8 +23,9 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readWorkbookFile } from '../src/modules/migration/workbook-reader.js';
 import { analyseWorkbook, PROBLEM_TEXT, RESOLVED_BY_MAPPING, type Problem } from '../src/modules/migration/workbook-analysis.js';
-import { applyMapping, readMappingFile, suggestMapping, writeMappingFile, type ItemMapping, type MappedImport } from '../src/modules/migration/mapping.js';
+import { applyMapping, readMappingFile, suggestMapping, writeMappingFile, type ItemMapping, type KnownPlace, type MappedImport } from '../src/modules/migration/mapping.js';
 import { refreshBlockedBy, refreshMapping, type RefreshSummary } from '../src/modules/migration/mapping-refresh.js';
+import { exceptionsFrom } from '../src/modules/migration/data-exceptions.js';
 import { applyMasterData, readMasterDataFile, suggestMasterData, writeMasterDataFile, type MasterDataPlan } from '../src/modules/migration/master-data.js';
 import { problemCounts, renderReport } from '../src/modules/migration/workbook-report.js';
 import { kindsFrom, partUnitProblems } from '../src/modules/migration/unit-check.js';
@@ -52,7 +53,21 @@ async function unitList(): Promise<Array<{ code: string; kind: 'COUNTED' | 'MEAS
   }
 }
 
-async function apply(file: string, result: MappedImport, masterData: MasterDataPlan, values: { database?: string; date?: string; actor?: string }) {
+/** The spellings of places the platform already knows (location_aliases, ADR-048), or none without a database. */
+async function knownPlaces(): Promise<Map<string, KnownPlace> | undefined> {
+  if (!process.env.DATABASE_URL) return undefined;
+  try {
+    const { prisma } = await import('../src/shared/db.js');
+    try {
+      const rows = await prisma.locationAlias.findMany({ include: { location: { select: { name: true, type: true, parent: { select: { name: true } } } } } });
+      return new Map(rows.map((r) => [r.alias.replace(/s+/g, ' ').trim(), { platformName: r.location.name, type: r.location.type, locatedIn: r.location.parent?.name ?? null }]));
+    } finally { await prisma.$disconnect(); }
+  } catch {
+    return undefined;
+  }
+}
+
+async function apply(file: string, result: MappedImport, masterData: MasterDataPlan, values: { database?: string; date?: string; actor?: string }, problems: Problem[]) {
   const dbName = databaseName(process.env.DATABASE_URL);
   if (!dbName) throw new Error('DATABASE_URL is not set (put it in apps/backend/.env).');
   if (values.database !== dbName) {
@@ -70,6 +85,8 @@ async function apply(file: string, result: MappedImport, masterData: MasterDataP
     console.log(`Importing into "${dbName}", dated ${values.date}, as ${actor.email}…`);
     const done = await OpeningBalanceService.import({
       plan: result, masterData, openingDate: new Date(`${values.date}T00:00:00Z`), actorId: actor.id, sourceFile: basename(file),
+      // The defaults the dry run applied, kept for someone to confirm (ADR-048).
+      exceptions: exceptionsFrom(problems),
     });
     console.log(`Done. Import ${done.importId}:`);
     console.log(`  ${done.materialsCreated} items created`);
@@ -78,6 +95,7 @@ async function apply(file: string, result: MappedImport, masterData: MasterDataP
     for (const [label, c] of [['projects', done.projects], ['recipients', done.recipients], ['suppliers', done.suppliers]] as const) {
       console.log(`  ${c.created} ${label} created, ${c.existing} already there`);
     }
+    console.log(`  Kept of the workbook: ${done.codesRecorded} item codes, ${done.aliasesRecorded} spellings of places, ${done.exceptionsRecorded} data exceptions to check`);
   } finally {
     await prisma.$disconnect();
   }
@@ -152,7 +170,7 @@ async function main() {
     // workbook is missing rows for now (a missing sheet, or a row whose name was
     // cleared): their reviewed mapping rows would be left out as gone.
     const blockedBy = refreshBlockedBy(analysis, read.problems, mapping);
-    const refresh = blockedBy ? null : refreshMapping(analysis, mapping, kindOf);
+    const refresh = blockedBy ? null : refreshMapping(analysis, mapping, kindOf, await knownPlaces());
     if (blockedBy) console.log(`Mapping file not brought up to date: ${blockedBy}. Fix that first.`);
     if (refresh) {
       const stamp = new Date().toISOString().slice(0, 23).replace(/[:T.]/g, '-');
@@ -170,7 +188,7 @@ async function main() {
     result = { ...result, problems: [...result.problems, ...unitProblems] };
     problems = [...analysis.problems.filter((p) => !RESOLVED_BY_MAPPING.has(p.code)), ...read.problems, ...result.problems];
   } else {
-    await writeMappingFile(mappingPath, suggestMapping(analysis), analysis);
+    await writeMappingFile(mappingPath, suggestMapping(analysis, await knownPlaces()), analysis);
     created = true;
   }
 
@@ -230,7 +248,7 @@ async function main() {
   if (!result || !masterPlan) throw new Error('The import needs reviewed mapping and master-data files; one was only just created.');
   if (refreshed) throw new Error('Not imported: this run brought the mapping file up to date. Look over the rows marked in its Check column, then run the import again. Nothing was written to the database.');
   if (blocking > 0) throw new Error('Not imported: fix the blocking problems first. Nothing was written to the database.');
-  await apply(file, result, masterPlan, values);
+  await apply(file, result, masterPlan, values, problems);
 }
 
 main().catch((e) => {

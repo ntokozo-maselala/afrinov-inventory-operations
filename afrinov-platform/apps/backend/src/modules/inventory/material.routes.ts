@@ -28,6 +28,9 @@ export const createMaterialSchema = z.object({
   projectNumber: z.string().trim().min(1).max(64).optional(),
   /** Mark each issue used up or broken later (discs, blades, bits). Never on a tool. */
   trackUse: z.boolean().optional(),
+  /** Counted in packs, kept in a measured unit (ADR-048): how much one pack holds, and what it is called. Both or neither. */
+  packSize: z.number().positive().multipleOf(0.0001).optional(),
+  packLabel: z.string().trim().min(1).max(32).optional(),
 });
 
 export const updateMaterialSchema = z.object({
@@ -45,6 +48,9 @@ export const updateMaterialSchema = z.object({
   projectNumber: z.string().trim().min(1).max(64).optional(),
   /** Never on a tool. Switching it off keeps the outcomes already recorded. */
   trackUse: z.boolean().optional(),
+  /** Both or neither; null clears both (ADR-048). */
+  packSize: z.number().positive().multipleOf(0.0001).nullable().optional(),
+  packLabel: z.string().trim().min(1).max(32).nullable().optional(),
 });
 
 export const materialStatusSchema = z.object({
