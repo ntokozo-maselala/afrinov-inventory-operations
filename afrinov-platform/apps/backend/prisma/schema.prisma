@@ -474,7 +474,7 @@ model QualityPlan {
 
   project    Project                @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
   createdBy  User                   @relation("QualityPlanCreatedBy", fields: [createdById], references: [id])
-  approvedBy User?                  @relation("QualityPlanApprovedBy", fields: [approvedById], references: [id])
+  approvedBy User?                  @relation("QualityPlanApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
   sentBackBy User?                  @relation("QualityPlanSentBackBy", fields: [sentBackById], references: [id])
   steps      QualityPlanStep[]
   dataPacks  DataPack[]
@@ -2080,7 +2080,7 @@ model DataPackIndex {
 
   project          Project    @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
   createdBy        User       @relation("DataPackIndexCreatedBy", fields: [createdById], references: [id])
-  signedUploadedBy User?      @relation("DataPackIndexSignedBy", fields: [signedUploadedById], references: [id])
+  signedUploadedBy User?      @relation("DataPackIndexSignedBy", fields: [signedUploadedById], references: [id], onDelete: Restrict)
   packs            DataPack[]
 
   @@unique([projectNumber, revision])
