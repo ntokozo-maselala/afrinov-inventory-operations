@@ -120,7 +120,10 @@ export function QualityPlans() {
 function NewPlanDialog({ projectNumber: fixedProject, onClose, onCreated }: { projectNumber?: string; onClose: () => void; onCreated: (plan: QualityPlan) => void }) {
   const toast = useToast();
   const projects = useApi<ProjectOpt[]>(fixedProject ? null : '/projects?active=true');
+  // Opened from a project's page: that project, read for its client.
+  const fixed = useApi<ProjectOpt>(fixedProject ? `/projects/${encodeURIComponent(fixedProject)}` : null);
   const [projectNumber, setProjectNumber] = useState(fixedProject ?? '');
+  const chosen = fixedProject ? fixed.data : (projects.data ?? []).find((p) => p.projectNumber === projectNumber);
   const [item, setItem] = useState('');
   const [quantity, setQuantity] = useState('');
   const [clientOrderNumber, setClientOrderNumber] = useState('');
@@ -167,6 +170,14 @@ function NewPlanDialog({ projectNumber: fixedProject, onClose, onCreated }: { pr
           <Field label="Project" htmlFor="qcp-project" required>
             <SearchSelect id="qcp-project" value={projectNumber} onChange={setProjectNumber} options={options} placeholder={projects.loading ? 'Loading projects…' : 'Type a project number or name…'} />
           </Field>
+        )}
+        {/* The paper header's job, supplier and client, from the project chosen: shown to check, not typed. */}
+        {chosen && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Field label="Job number" htmlFor="qcp-job"><Input id="qcp-job" value={chosen.projectNumber} readOnly disabled /></Field>
+            <Field label="Supplier" htmlFor="qcp-supplier" help="Afrinov makes the item"><Input id="qcp-supplier" value="Afrinov (Pty) Ltd" readOnly disabled /></Field>
+            <Field label="Client" htmlFor="qcp-client" help={chosen.client ? 'From the project' : 'Not set on the project'}><Input id="qcp-client" value={chosen.client ?? ''} readOnly disabled /></Field>
+          </div>
         )}
         <Field label="Item, equipment or service" htmlFor="qcp-item" required>
           <Input id="qcp-item" maxLength={300} value={item} onChange={(e) => setItem(e.target.value)} placeholder="e.g. Hot Air Distribution Outlet Manifold" />
@@ -461,6 +472,11 @@ function PlanView({ plan }: { plan: QualityPlan }) {
     <>
       <section className="surface-card p-4 mb-4">
         <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-sm">
+          {/* As the paper header: the job and plan numbers, the supplier (Afrinov, which makes the item), and the client. */}
+          <div><dt className="text-surface-500">Job number</dt><dd className="font-medium">{plan.projectNumber}</dd></div>
+          <div><dt className="text-surface-500">QCP No</dt><dd className="font-medium">{plan.qcpNo}</dd></div>
+          <div className="col-span-2"><dt className="text-surface-500">Supplier</dt><dd>Afrinov (Pty) Ltd</dd></div>
+          <div className="col-span-2"><dt className="text-surface-500">Client</dt><dd>{plan.client ?? '—'}</dd></div>
           <div className="col-span-2"><dt className="text-surface-500">Item / equipment / service</dt><dd className="font-medium">{plan.item}</dd></div>
           <div><dt className="text-surface-500">Quantity</dt><dd>{plan.quantity ?? '—'}</dd></div>
           <div><dt className="text-surface-500">Client order</dt><dd>{plan.clientOrderNumber ?? '—'}</dd></div>
@@ -616,6 +632,11 @@ function PlanEditor({ plan, onCancel, onSaved }: { plan: QualityPlan; onCancel: 
     <div className="space-y-4">
       <section className="surface-card p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          {/* The paper header's job, plan number, supplier and client: from the project and the system, not edited here. */}
+          <Field label="Job number" htmlFor="ed-job"><Input id="ed-job" value={plan.projectNumber} readOnly disabled /></Field>
+          <Field label="QCP No" htmlFor="ed-qcp-no"><Input id="ed-qcp-no" value={plan.qcpNo} readOnly disabled /></Field>
+          <Field label="Supplier" htmlFor="ed-supplier" className="lg:col-span-2"><Input id="ed-supplier" value="Afrinov (Pty) Ltd" readOnly disabled /></Field>
+          <Field label="Client" htmlFor="ed-client" className="lg:col-span-2"><Input id="ed-client" value={plan.client ?? ''} readOnly disabled /></Field>
           <Field label="Item, equipment or service" htmlFor="ed-item" required className="sm:col-span-2 lg:col-span-3"><Input id="ed-item" maxLength={300} value={item} onChange={(e) => setItem(e.target.value)} /></Field>
           <Field label="Quantity" htmlFor="ed-qty"><Input id="ed-qty" maxLength={50} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
           <Field label="Client order number" htmlFor="ed-order" className="lg:col-span-2"><Input id="ed-order" maxLength={100} value={clientOrderNumber} onChange={(e) => setClientOrderNumber(e.target.value)} /></Field>

@@ -7,6 +7,7 @@
 // stands in the data pack until the signed copy is uploaded.
 import PDFDocument from 'pdfkit';
 import { logo } from './forms-pdf.js';
+import { qcpNo } from './qcp-template.js';
 
 const W = 841.89;
 const H = 595.28;
@@ -77,11 +78,11 @@ export function printQcp(p: QcpPrint): Promise<Buffer> {
         cell(mx + mw / 2, y + ROW * 6, mw / 2, ROW, 'C – Client', { bold: true });
         const rx = mx + mw;
         const half = rw / 2;
-        cell(rx, y, half, ROW, `${p.number}-QCP`, { bold: true });
+        cell(rx, y, half, ROW, `${p.number}-QCP Rev ${p.revision}`, { bold: true });
         cell(rx + half, y, half, ROW, `JOB NUMBER - ${p.projectNumber}`, { bold: true });
         cell(rx, y + ROW, half, ROW, 'QCP No:', { bold: true });
-        cell(rx + half, y + ROW, half, ROW, `Rev ${p.revision}`);
-        cell(rx, y + ROW * 2, rw, ROW, `Client Order no.: ${p.clientOrderNumber ?? ''}`, { bold: true });
+        cell(rx + half, y + ROW, half, ROW, qcpNo(p.projectNumber), { align: 'center' });
+        cell(rx, y + ROW * 2, rw, ROW, `Client Order no. PR no: ${p.clientOrderNumber ?? ''}`, { bold: true });
         cell(rx, y + ROW * 3, rw, ROW, '');
         pageCells.push({ page: doc.bufferedPageRange().start + doc.bufferedPageRange().count - 1, x: rx, y: y + ROW * 3, w: rw });
         const key: Array<[string, string]> = [['C = Certificate', 'R = Review'], ['H = Hold', 'V = Verify'], ['W = Witness', 'S = Surveillance']];

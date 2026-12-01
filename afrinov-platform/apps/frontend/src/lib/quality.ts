@@ -30,6 +30,8 @@ export interface QualityStage {
 export interface QualityPlan {
   id: string;
   number: string;
+  /** The paper header's "QCP No", worked out by the system (AFRI-001). */
+  qcpNo: string;
   projectNumber: string;
   projectName: string | null;
   client: string | null;

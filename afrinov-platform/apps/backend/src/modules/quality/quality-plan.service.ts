@@ -23,7 +23,7 @@ import { Prisma, QualityPlanStatus, type QualityCheck } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
-import { QCP_TEMPLATE, qcpNumber, type TemplateStage } from './qcp-template.js';
+import { QCP_TEMPLATE, qcpNo, qcpNumber, type TemplateStage } from './qcp-template.js';
 import { pairSteps, stepNumber } from './quality-steps.js';
 import { QUALITY_FILE_LIMIT, QualityRecordService, sniffType } from './quality-record.service.js';
 import { printQcp } from './qcp-pdf.js';
@@ -106,6 +106,7 @@ function shape(p: PlanWithDetail) {
   return {
     id: p.id,
     number: qcpNumber(p.projectNumber),
+    qcpNo: qcpNo(p.projectNumber),
     projectNumber: p.projectNumber,
     projectName: p.project.name,
     client: p.project.client,

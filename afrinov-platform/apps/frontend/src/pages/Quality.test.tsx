@@ -26,7 +26,7 @@ const step = (id: string, number: string, description: string, a: string | null,
   id, number, description, verificationDocument: null, dataBook: false, workshopCheck: a, qualityCheck: b, clientCheck: null, remarks: null, ...extra,
 });
 const plan = (extra: Record<string, unknown> = {}) => ({
-  id: 'qp-0', number: 'AFRI-02A-1404-06-05-02', projectNumber: 'AFRI-1404', projectName: 'Hot air manifold', client: 'Northam Platinum',
+  id: 'qp-0', number: 'AFRI-02A-1404-06-05-02', qcpNo: 'AFRI-001', projectNumber: 'AFRI-1404', projectName: 'Hot air manifold', client: 'Northam Platinum',
   revision: 0, status: 'DRAFT', clientOrderNumber: '4500606170', item: 'Hot Air Distribution Outlet Manifold', quantity: '90',
   drawingNumber: 'AFRI-05CB-032-D002', drawingRevision: '0', revisionNote: null,
   createdBy: { id: 'u-qe', name: 'M. Khoza' }, createdAt: '2026-11-26T08:00:00.000Z', updatedAt: '2026-11-26T08:00:00.000Z',
@@ -107,6 +107,11 @@ describe('Quality page', () => {
     expect(mockPost).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('combobox'));
     fireEvent.mouseDown(await within(dialog).findByRole('option', { name: /AFRI-1404/ }));
+    // The job, supplier and client come from the project, to check rather than type.
+    expect(within(dialog).getByLabelText('Job number')).toHaveValue('AFRI-1404');
+    expect(within(dialog).getByLabelText('Supplier')).toHaveValue('Afrinov (Pty) Ltd');
+    expect(within(dialog).getByLabelText('Client')).toHaveValue('Northam Platinum');
+    for (const label of ['Job number', 'Supplier', 'Client']) expect(within(dialog).getByLabelText(label)).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText(/Item, equipment or service/), { target: { value: 'Hot Air Distribution Outlet Manifold' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Draft plan' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/projects/AFRI-1404/quality-plans', {
@@ -136,6 +141,12 @@ describe("A project's quality plan", () => {
   it('shows the plan as the QCP prints it, with who takes part in each step', async () => {
     renderProject();
     const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+    // The paper header: job and QCP numbers, Afrinov as the supplier, and the client.
+    const header = (term: string) => screen.getByText(term, { selector: 'dt' }).nextElementSibling;
+    expect(header('Job number')).toHaveTextContent('AFRI-1404');
+    expect(header('QCP No')).toHaveTextContent('AFRI-001');
+    expect(header('Supplier')).toHaveTextContent('Afrinov (Pty) Ltd');
+    expect(header('Client')).toHaveTextContent('Northam Platinum');
     const row = within(table).getByText('Dye Pen Test').closest('tr')!;
     expect(within(row).getAllByText('H')).toHaveLength(2);
     expect(within(row).getByText('W')).toHaveAttribute('title', 'Client: Witness');
@@ -249,6 +260,11 @@ describe("A project's quality plan", () => {
   it('opens a plan just drafted straight in Edit, but never an approved one', async () => {
     renderProject('/quality/AFRI-1404?edit=1');
     expect(await screen.findByRole('button', { name: 'Save plan' })).toBeInTheDocument();
+    // The paper header's job, plan number, supplier and client show in Edit too, not to be changed there.
+    for (const [label, value] of [['Job number', 'AFRI-1404'], ['QCP No', 'AFRI-001'], ['Supplier', 'Afrinov (Pty) Ltd'], ['Client', 'Northam Platinum']] as const) {
+      expect(screen.getByLabelText(label)).toHaveValue(value);
+      expect(screen.getByLabelText(label)).toBeDisabled();
+    }
     cleanup();
     plans = { approved: plan({ status: 'APPROVED', approvedAt: '2026-11-26T09:00:00.000Z' }), draft: null, revisions: [] };
     renderProject('/quality/AFRI-1404?edit=1');
