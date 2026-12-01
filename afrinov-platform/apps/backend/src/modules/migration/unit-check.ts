@@ -40,6 +40,11 @@ export function partUnitProblems(materials: readonly PlannedMaterial[], kindOf: 
       problems.push({ code: 'UNLISTED_UNIT', ...at, detail: `${m.sku}: "${m.unitOfMeasure}" is not a unit on the list` });
       continue;
     }
+    // A pack is so much of a measured unit (5 l a tin); on "each" it means nothing (ADR-048).
+    if (m.packSize && kind === 'COUNTED') {
+      problems.push({ code: 'PACK_ON_COUNTED_UNIT', ...at, detail: `${m.sku} has a pack of ${show(m.packSize)} but is counted in ${code}` });
+      continue;
+    }
     if (kind !== 'COUNTED') continue;
     const parts = [
       ...(fitsUnitKind(kind, new Prisma.Decimal(m.requiredStock)) ? [] : [`required stock ${show(m.requiredStock)}`]),

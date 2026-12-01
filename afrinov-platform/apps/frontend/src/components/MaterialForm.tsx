@@ -87,6 +87,9 @@ export function MaterialForm({ initial, section: startSection = 'STORES', catego
   const [costReason, setCostReason] = useState('');
   const [serialNumber, setSerialNumber] = useState(initial?.serialNumber ?? '');
   const [trackUse, setTrackUse] = useState(initial?.trackUse ?? false);
+  // Counted in packs, kept in a measured unit (ADR-048): a 5 l tin is a pack of 5 l.
+  const [packSize, setPackSize] = useState(asInput(initial?.packSize));
+  const [packLabel, setPackLabel] = useState(initial?.packLabel ?? '');
   const [busy, setBusy] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
   const bands = useStatusBands();
@@ -98,6 +101,8 @@ export function MaterialForm({ initial, section: startSection = 'STORES', catego
   const unitOfMeasure = chosenUnit ?? defaultUnit;
   const legacyUnit = unitOfMeasure && units && !listed.some((u) => u.code === unitOfMeasure) ? unitOfMeasure : null;
   const projects = section === 'PROJECTS';
+  // A pack only once the unit list says the unit is measured, never on a guess while it loads (ADR-048).
+  const packOffered = !!units && kindOf(unitOfMeasure) === 'MEASURED';
   const sectionFixed = editing || !!fixedBy;
   // The project a Projects item is for (ADR-046): chosen here, or the order's or RFQ's.
   const [projectNumber, setProjectNumber] = useState(initial?.projectNumber ?? '');
@@ -125,6 +130,17 @@ export function MaterialForm({ initial, section: startSection = 'STORES', catego
     const costChanged = canSetCost && !!initial && (initial.unitCost == null || initial.unitCost === '' ? cost !== undefined : cost === undefined || Number(initial.unitCost) !== cost);
     if (costChanged && !costReason.trim()) { setValidation('Say why the unit cost changed.'); return; }
     if (asksProject && !editing && !projectNumber) { setValidation('Choose the project the item is for.'); return; }
+    // A pack only on a measured unit, as its size and its name together; moving to a counted unit clears it.
+    const measured = packOffered;
+    const parsedPack = measured && packSize.trim() !== '' ? parseQuantity(packSize, 'MEASURED', unitOfMeasure) : null;
+    if (parsedPack && !parsedPack.ok) { setValidation(`Pack size: ${parsedPack.error}`); return; }
+    const size = parsedPack && parsedPack.ok ? parsedPack.value : null;
+    const label = measured ? packLabel.trim() || null : null;
+    // What the server keeps (DECIMAL(18,4)): above 0 and below 10^14.
+    if (size !== null && !(size > 0 && size < 1e14)) { setValidation('Pack size must be more than 0: how much of the unit one pack holds.'); return; }
+    if ((size === null) !== (label === null)) { setValidation('Give the pack both its size and what it is called (5 and tin), or leave both blank.'); return; }
+    // Left as it is until the unit list is known: a save while it loads never clears a pack.
+    const packChanged = !!initial && !!units && (size !== (initial.packSize == null ? null : Number(initial.packSize)) || label !== (initial.packLabel ?? null));
     const itemCategory = projects ? PROJECTS_CATEGORY : category;
     // Sent only when it is set or changes: an older item keeps no project until one is chosen.
     const projectChanged = !!initial && projects && !!projectNumber && projectNumber !== (initial.projectNumber ?? '');
@@ -141,6 +157,7 @@ export function MaterialForm({ initial, section: startSection = 'STORES', catego
           ...(projects ? {} : { requiredStock: required }),
           ...(projectChanged ? { projectNumber } : {}),
           ...(initial.category === 'TOOLS' ? { serialNumber: serialNumber.trim() || null } : { trackUse }),
+          ...(packChanged ? { packSize: size, packLabel: label } : {}),
         })
         : await api.post<CreatedMaterial>('/materials', {
           sku: sku.trim(), name: name.trim(), category: itemCategory, unitOfMeasure: unitOfMeasure.trim(),
@@ -148,6 +165,7 @@ export function MaterialForm({ initial, section: startSection = 'STORES', catego
           ...(projects ? { projectNumber: newProject } : { requiredStock: required }),
           serialNumber: itemCategory === 'TOOLS' ? serialNumber.trim() || undefined : undefined,
           trackUse: itemCategory === 'TOOLS' ? undefined : trackUse,
+          ...(size !== null ? { packSize: size, packLabel: label } : {}),
         });
       onSaved(saved);
     } catch (err) { onError(err as ApiError); }
@@ -241,6 +259,16 @@ export function MaterialForm({ initial, section: startSection = 'STORES', catego
           <Input id="m-cost" type="number" min="0" step="0.01" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} placeholder="0.00" disabled={!canSetCost} />
         </Field>
       </div>
+      {packOffered && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Pack size" htmlFor="m-pack-size" help={`Optional. For an item bought and counted in packs: how many ${unitOfMeasure} one pack holds (5 for a 5 l tin).`}>
+            <Input id="m-pack-size" inputMode="decimal" value={packSize} onChange={(e) => setPackSize(e.target.value)} placeholder="e.g. 5" />
+          </Field>
+          <Field label="Pack name" htmlFor="m-pack-label" help="What one pack is called, such as tin, drum or bag. Stock stays in the unit; the pack is shown beside it.">
+            <Input id="m-pack-label" value={packLabel} onChange={(e) => setPackLabel(e.target.value)} maxLength={32} placeholder="e.g. tin" autoComplete="off" />
+          </Field>
+        </div>
+      )}
       {editing && canSetCost && unitCost.trim() !== asInput(initial?.unitCost) && (
         <Field label="Why the unit cost changed" htmlFor="m-cost-reason" required help="Kept with the change in the item's cost history.">
           <Input id="m-cost-reason" value={costReason} onChange={(e) => setCostReason(e.target.value)} maxLength={500} placeholder="e.g. New price from the supplier's quote" invalid={!!validation && !costReason.trim()} />

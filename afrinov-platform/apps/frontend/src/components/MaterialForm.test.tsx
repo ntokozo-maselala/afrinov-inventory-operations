@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
-const { mockPost, mockGet } = vi.hoisted(() => ({ mockPost: vi.fn(), mockGet: vi.fn() }));
+const { mockPost, mockGet, mockPatch } = vi.hoisted(() => ({ mockPost: vi.fn(), mockGet: vi.fn(), mockPatch: vi.fn() }));
 // Signed in as an Admin, who sets unit costs too (system audit C1).
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: 'u-1', roles: ['ADMIN'] } }) }));
 
 vi.mock('../api/client', () => ({
-  api: { post: mockPost, get: mockGet },
+  api: { post: mockPost, get: mockGet, patch: mockPatch },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
 
@@ -87,6 +87,48 @@ describe('MaterialForm', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
       await waitFor(() => expect(mockPost).toHaveBeenCalled());
       expect(mockPost.mock.calls[0]![1]).toMatchObject({ unitOfMeasure: 'm' });
+    });
+
+    // ADR-048: an item counted in packs but kept in a measured unit.
+    it('offers a pack only on a measured unit, and sends its size and name together', async () => {
+      serve('kg');
+      mockPost.mockReset().mockResolvedValue({ id: 'm-10', sku: 'FLX-1', name: 'Flux' });
+      render(<MaterialForm onCancel={vi.fn()} onSaved={vi.fn()} onError={vi.fn()} />);
+      await waitFor(() => expect(uom().value).toBe('kg'));
+      fill('SKU / item code', 'FLX-1');
+      fill('Item name', 'Welding flux 25kg');
+      // A name without its size, and a size without its name, are refused before anything is sent.
+      fill('Pack name', 'bag');
+      fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+      expect(await screen.findByText(/both its size and what it is called/)).toBeInTheDocument();
+      fill('Pack name', '');
+      fill('Pack size', '25');
+      fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+      expect(await screen.findByText(/both its size and what it is called/)).toBeInTheDocument();
+      // More decimals than the server keeps.
+      fill('Pack size', '0.00001');
+      fill('Pack name', 'bag');
+      fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+      expect(await screen.findByText(/Pack size: At most 4 decimal places/)).toBeInTheDocument();
+      expect(mockPost).not.toHaveBeenCalled();
+      fill('Pack size', '25');
+      fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+      await waitFor(() => expect(mockPost).toHaveBeenCalled());
+      expect(mockPost.mock.calls[0]![1]).toMatchObject({ unitOfMeasure: 'kg', packSize: 25, packLabel: 'bag' });
+
+      fireEvent.change(uom(), { target: { value: 'each' } });
+      await waitFor(() => expect(screen.queryByLabelText('Pack size', { exact: false })).not.toBeInTheDocument());
+    });
+
+    it('offers no pack while the unit list is still unknown, and then never clears one on save', async () => {
+      mockGet.mockReset().mockImplementation(async () => new Promise(() => {}));
+      mockPatch.mockReset().mockResolvedValue({ id: 'm-11' });
+      render(<MaterialForm initial={{ id: 'm-11', sku: 'FLX-1', name: 'Welding flux', category: 'CONSUMABLES', unitOfMeasure: 'kg', requiredStock: '0', active: true, packSize: '25', packLabel: 'bag' }} onCancel={vi.fn()} onSaved={vi.fn()} onError={vi.fn()} />);
+      expect(screen.queryByLabelText('Pack size', { exact: false })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /save/i }));
+      await waitFor(() => expect(mockPatch).toHaveBeenCalled());
+      expect(mockPatch.mock.calls[0]![1]).not.toHaveProperty('packSize');
+      expect(mockPatch.mock.calls[0]![1]).not.toHaveProperty('packLabel');
     });
 
     it('keeps the unit the person picks', async () => {

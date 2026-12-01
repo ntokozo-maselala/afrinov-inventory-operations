@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-010</b></td>
 <td align="center"><b><i>Changelog</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-11-30 by="Ntokozo Maselala" body=118961f6ea50 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=245e1b186958 -->
 
 # Changelog
 
@@ -24,6 +24,10 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Fixed
 
+- `cross-spawn` is 7.1.2, past the critical advisory GHSA-ghv9-86vm-4v8m
+  (CVE-2026-137199: command injection on Windows when spawning batch files,
+  fixed in 7.1.0). An in-range update of a dependency of Prisma, ESLint and
+  `cross-env`; no application source files changed.
 - A list or report asked for with a `?category=` or `?type=` value it doesn't know
   now answers **400** ("category must be one of …", "type must be one of …")
   instead of **500**. One exception, as before: a Movements report
@@ -54,6 +58,30 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   `mockApi` and `mockReceipts` chunks (about 30 kB) are left out, and only a
   169-byte refusal stays. The demo bundle (`npm run build:frontend-only`) and a
   dev server in any mode keep them (RE-03).
+- The stock workbook import settles the workbook's usual edge cases itself instead
+  of blocking on them. When the workbook has changed since the mapping file was
+  made, the dry run brings the mapping up to date (a row whose Product ID or
+  location spelling changed keeps its SKU, new rows get the next SKU, a length
+  or tin held in part gets m, l or kg from a size in its name, items with no
+  location go to "To be placed" unless the mapping already says where), keeps
+  the earlier file, marks every added or changed row for review and lists the
+  rows it left out. A material row repeated with the same stock and Required
+  Stock is counted once with both Product IDs kept (a different price is named
+  for the buyer); repeated material rows whose stock or Required Stock differs
+  still block. Repeated tool
+  rows stay separate tools, as before.
+- The platform keeps what the import learns from the workbook (ADR-048, one
+  migration, `20260101000075_workbook_memory`). An item can be kept in l or kg
+  but counted in packs: a pack size and name on the item (a tin of 5 l), set
+  in the item form and shown beside its stock ("7.5 l, 1.5 tins"). The import
+  turns a workbook count of packs into the unit and its price per pack into a
+  price per unit, so half a tin is no longer refused or read as half a litre.
+  Each item's workbook Product IDs, each spelling of a place, and every
+  default the import applied (as an open data exception to confirm) are kept
+  in the database; the next dry run suggests known spellings by themselves.
+  Upgrade: run the migration. It adds two nullable columns, three tables with
+  their indexes and foreign keys, and checks (a pack's size above 0 with its
+  label; a data exception's status); no existing row changes.
 - The browser tests start Vite on `127.0.0.1` only. With `--host` it listened on
   every interface, and passed `/api` through to the test backend, for the length
   of a run (RE-02).

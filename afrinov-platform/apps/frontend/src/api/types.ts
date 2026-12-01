@@ -16,6 +16,9 @@ export interface Material {
   project?: { projectNumber: string; name: string | null; status?: string | null; active?: boolean } | null;
   /** Each issue is later marked used up or broken (discs, blades, bits). Never on a tool. */
   trackUse?: boolean;
+  /** Counted in packs, kept in a measured unit (ADR-048): how much one pack holds, and what it is called. */
+  packSize?: string | null;
+  packLabel?: string | null;
 }
 
 /** A supplier (GET /suppliers). The vendor fields follow the AFRI-0000_x purchase order template. */
