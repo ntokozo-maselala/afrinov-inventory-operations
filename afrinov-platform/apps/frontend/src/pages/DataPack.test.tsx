@@ -83,10 +83,18 @@ describe('Data pack index', () => {
     expect(screen.getByText('Pickle and passivate: nothing filed')).toBeInTheDocument();
   });
 
-  it('prints the index for signing, and starts a revision of a signed one', async () => {
+  it('prints only a draft for signing, and starts a revision of a signed one', async () => {
+    indexes = { ...indexes, draft: indexRev('DRAFT') };
     renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: 'Print for signing' }));
-    expect(mockDownloadFrom).toHaveBeenCalledWith('/data-pack-indexes/ix-SIGNED/print', 'AFRI-02A-1404-06-05-01 Index Rev 0.pdf');
+    expect(mockDownloadFrom).toHaveBeenCalledWith('/data-pack-indexes/ix-DRAFT/print', 'AFRI-02A-1404-06-05-01 Index Rev 1.pdf');
+    cleanup();
+    indexes = { ...indexes, draft: null };
+    renderPanel();
+    // A signed index is downloaded as signed, never printed again as if new.
+    fireEvent.click(await screen.findByRole('button', { name: 'Signed copy' }));
+    expect(mockDownloadFrom).toHaveBeenCalledWith('/data-pack-indexes/ix-SIGNED/signed-copy', 'Index signed.pdf');
+    expect(screen.queryByRole('button', { name: 'Print for signing' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'New revision' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/data-pack-indexes/ix-SIGNED/revisions', {}, { idempotencyKey: expect.any(String) }));
@@ -154,9 +162,30 @@ describe('Data pack index', () => {
     indexes = { number: 'AFRI-02A-1404-06-05-01', signed: null, draft: null, revisions: [] };
     overview = { ...overview, index: null, items: [], outside: [], packs: [], gaps: ['There is no data pack index yet: draft it from the template.'] };
     renderPanel();
+    expect(await screen.findByRole('button', { name: 'Generate the data pack' })).toBeDisabled();
+    // Once drafted, the page reloads and shows the draft.
+    mockPost.mockImplementation(async () => {
+      indexes = { ...indexes, draft: indexRev('DRAFT', { revision: 0 }) };
+      return indexes.draft;
+    });
     fireEvent.click(await screen.findByRole('button', { name: 'Draft from the default' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/projects/AFRI-1404/data-pack-index', {}, { idempotencyKey: expect.any(String) }));
-    expect(screen.getByRole('button', { name: 'Generate the data pack' })).toBeDisabled();
+    const index = await screen.findByRole('region', { name: 'Index' });
+    expect(await within(index).findByText('Not signed')).toBeInTheDocument();
+    expect(within(index).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.queryByText('No index yet')).not.toBeInTheDocument();
+  });
+
+  it("shows the index request's own failure, not an offer to draft another", async () => {
+    mockGet.mockImplementation(async (path: string) => {
+      if (path.endsWith('/data-pack-index')) throw { code: 'INTERNAL_ERROR', message: 'Something failed.' };
+      return { ...overview, index: null };
+    });
+    renderPanel();
+    expect(await screen.findByRole('region', { name: 'Index' })).toBeInTheDocument();
+    expect(await within(screen.getByRole('region', { name: 'Index' })).findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('No index yet')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Draft from the default' })).not.toBeInTheDocument();
   });
 });
 
@@ -176,10 +205,10 @@ describe('Data pack versions', () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/data-packs/p-2/approve', {}));
   });
 
-  it('lets others read, print and download, but not change the index or the pack', async () => {
+  it('lets others read and download, but not change the index or the pack', async () => {
     auth.roles = ['WORKSHOP_MANAGER'];
     renderPanel();
-    expect(await screen.findByRole('button', { name: 'Print for signing' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Signed copy' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New revision' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();

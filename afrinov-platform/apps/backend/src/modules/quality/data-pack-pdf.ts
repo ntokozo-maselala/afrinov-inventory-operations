@@ -125,10 +125,12 @@ function index(doc: PDFKit.PDFDocument, p: PackInput) {
   y += 16;
   doc.moveTo(M, y - 4).lineTo(A4.w - M, y - 4).strokeColor(RULE).stroke();
   p.sections.forEach((s, i) => {
-    if (y + 16 > A4.h - M) { doc.addPage(); y = M; }
+    // A long item name wraps: the row is as tall as it needs.
     doc.font('Helvetica').fontSize(10).fillColor(INK);
+    const rowHeight = Math.max(18, doc.heightOfString(s.label, { width: 330 }) + 4);
+    if (y + rowHeight > A4.h - M) { doc.addPage(); y = M; }
     doc.text(`${i + 1}.`, x[0]!, y).text(s.label, x[1]!, y, { width: 330 }).text(s.applicable ? 'Applicable' : 'Not applicable', x[2]!, y);
-    y += 18;
+    y += rowHeight;
   });
 }
 

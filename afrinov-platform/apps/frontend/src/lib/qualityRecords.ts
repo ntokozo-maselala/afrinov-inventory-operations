@@ -105,7 +105,7 @@ export const CONCESSION_AFFECTS = ['SAFETY', 'INTERCHANGEABILITY', 'STRENGTH', '
 export const word = (v: string) => (v.charAt(0) + v.slice(1).toLowerCase()).replace(/_/g, ' ');
 
 const EVENT_LABEL: Record<string, string> = {
-  RAISE: 'Raised', ISSUE: 'Issued', FILE: 'Filed', PREPARE: 'Prepared', ADD_SIGNED_COPY: 'Signed copy uploaded', EDIT: 'Changed', CORRECT: 'Corrective action recorded', NOT_EFFECTIVE: 'Action not effective, reopened',
+  RAISE: 'Raised', ISSUE: 'Issued', FILE: 'Filed', PREPARE: 'Prepared', ADD_SIGNED_COPY: 'Signed copy uploaded', EDIT: 'Changed', CORRECT: 'Corrective action recorded', NOT_EFFECTIVE: 'Action not effective, reopened', NOT_SATISFIED: 'Originator not satisfied, reopened',
   CLOSE: 'Closed', FILE_UNDER: 'Filed under another index item', APPROVE: 'Recorded as approved', REJECT: 'Recorded as rejected', ANSWER: 'Answered', WITHDRAW: 'Withdrawn', ADD_FILE: 'File added', REMOVE_FILE: 'File removed',
 };
 export const eventLabel = (action: string, data: unknown) => {

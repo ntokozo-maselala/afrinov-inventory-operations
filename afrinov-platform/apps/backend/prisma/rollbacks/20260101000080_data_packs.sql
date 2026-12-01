@@ -1,6 +1,6 @@
 -- Rollback of 20260101000080_data_packs (ADR-051).
 --
--- Drops the data packs generated so far. Plans, sign-offs, records and their
+-- Drops the data packs generated so far. Plans, records and their
 -- files stay, so a pack can be generated again. No stock data is touched.
 -- Needed only when rolling the application back to a version before data
 -- packs; the older version never reads them, so leaving them is also safe.
@@ -10,7 +10,8 @@
 --
 --   npx prisma db execute --file prisma/rollbacks/20260101000080_data_packs.sql
 --
--- Roll this back before 79 and 76. Prisma still lists the migration as
+-- Roll back 86, 85, 84, 83 and 81 first (81 adds data_packs.index_id), and
+-- this before 79 and 76. Prisma still lists the migration as
 -- applied afterwards, so put it back with its own script before running a
 -- version that has it:
 --

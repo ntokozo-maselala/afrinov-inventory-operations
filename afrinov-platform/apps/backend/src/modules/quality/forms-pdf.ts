@@ -57,6 +57,10 @@ export interface CocForm {
 /** The Certificate of Conformance, to be signed by Afrinov's Quality Representative and stamped. */
 export function printCoc(c: CocForm): Promise<Buffer> {
   return draw((doc) => {
+    // Text that runs on keeps clear of the footer, on this page and any after it.
+    const clearFooter = () => { doc.page.margins.bottom = M + 36; };
+    clearFooter();
+    doc.on('pageAdded', clearFooter);
     logo(doc, M, M, 70);
     doc.fillColor(INK).font('Helvetica-Bold').fontSize(20).text('CERTIFICATE OF CONFORMANCE', M, 170, { width: FULL, align: 'center' });
     let y = pairs(doc, M, 220, [190, FULL - 190], [
@@ -71,10 +75,23 @@ export function printCoc(c: CocForm): Promise<Buffer> {
     y += 36;
     doc.font('Helvetica').fontSize(11).fillColor(INK).text(c.statement, M, y, { width: FULL });
     y = doc.y + 90;
+    // Long fields push the signature down: it goes over to a page of its own rather than off the foot of this one.
+    if (y + 40 > H - M - 30) {
+      doc.addPage();
+      doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(`${c.certificateNumber} Certificate of Conformance (continued)`, M, M, { width: FULL });
+      y = M + 110;
+    }
     doc.lineWidth(0.6).moveTo(M, y).lineTo(M + 260, y).stroke(INK).moveTo(M + 330, y).lineTo(M + FULL, y).stroke(INK);
     doc.fontSize(10).text('Afrinov (Pty) Ltd Quality Representative', M, y + 6, { width: 260 }).text('Date', M + 330, y + 6, { width: FULL - 330 });
-    doc.font('Helvetica-Bold').fontSize(9).text('Afrinov (Pty) Ltd', M, H - M - 24, { lineBreak: false });
-    doc.font('Helvetica').text('Certificate of Conformance', M, H - M - 12, { lineBreak: false });
+    doc.off('pageAdded', clearFooter);
+    const pages = doc.bufferedPageRange();
+    for (let i = 0; i < pages.count; i++) {
+      doc.switchToPage(pages.start + i);
+      doc.page.margins.bottom = 0;
+      doc.font('Helvetica-Bold').fontSize(9).fillColor(INK).text('Afrinov (Pty) Ltd', M, H - M - 24, { lineBreak: false });
+      doc.font('Helvetica').text('Certificate of Conformance', M, H - M - 12, { lineBreak: false });
+      if (pages.count > 1) { const p = `Page ${i + 1} of ${pages.count}`; doc.text(p, M + FULL - doc.widthOfString(p), H - M - 12, { lineBreak: false }); }
+    }
   }, `${c.certificateNumber} Certificate of Conformance`);
 }
 
@@ -133,11 +150,15 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
       y += h;
     };
     for (const part of r.parts) {
-      const needed = 22 + 20 + ROW * part.features.length + 44;
+      // The heading is as tall as the part's number and name need; the tail is the disposition rows and the space after.
+      const heading = `${part.partNo}  |  ${part.name}`;
+      doc.font('Helvetica-Bold').fontSize(11);
+      const headH = Math.max(22, doc.heightOfString(heading, { width: FULL - 12 }) + 10);
+      const needed = headH + 20 + ROW * part.features.length + 56;
       if (y + needed > H - M - 20) { footer(); doc.addPage(); y = M; }
-      doc.lineWidth(1).rect(M, y, FULL, 22).stroke(INK);
-      doc.font('Helvetica-Bold').fontSize(11).text(`${part.partNo}`, M + 6, y + 6, { continued: true }).font('Helvetica').text(`  |  ${part.name}`);
-      y += 22;
+      doc.lineWidth(1).rect(M, y, FULL, headH).stroke(INK);
+      doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(`${part.partNo}`, M + 6, y + 6, { width: FULL - 12, continued: true }).font('Helvetica').text(`  |  ${part.name}`);
+      y += headH;
       row(heads, true, 20);
       part.features.forEach((f, n) => row([letter(n), f.feature, f.nominal, f.tolerance, f.instrument, f.instrumentId, ''], false));
       y += 6;
@@ -201,8 +222,27 @@ export function printConcession(c: ConcessionForm): Promise<Buffer> {
     const box = (x: number, y: number, w: number, h: number, weight = 0.6) => doc.lineWidth(weight).rect(x, y, w, h).stroke(INK);
     const label = (t: string, x: number, y: number, w: number, bold = false, size = 9) =>
       doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size).fillColor(INK).text(t, x, y, { width: w, lineBreak: true });
-    const value = (t: string, x: number, y: number, w: number, h: number) =>
-      doc.font('Helvetica').fontSize(9.5).fillColor('#1d4ed8').text(t, x, y, { width: w, height: h, ellipsis: true });
+    /** What didn't fit its box: written in full on a continuation page. */
+    const over: Array<[string, string]> = [];
+    /** A value in its box: smaller type until it fits (down to 7 pt); else the start of it, and the whole on the next page. */
+    const value = (t: string, x: number, y: number, w: number, h: number, what = '') => {
+      doc.font('Helvetica').fillColor('#1d4ed8');
+      for (let size = 9.5; size >= 7; size -= 0.5) {
+        if (doc.fontSize(size).heightOfString(t || ' ', { width: w }) <= h) { doc.text(t, x, y, { width: w, height: h }); return; }
+      }
+      over.push([what, t]);
+      const note = '(continued on page 2)';
+      doc.font('Helvetica-Bold').fontSize(7);
+      const noteW = doc.widthOfString(note);
+      if (h < 20) {
+        // A one-line box: the start of the text, then the note at the end of the line.
+        doc.font('Helvetica').text(t, x, y, { width: w - noteW - 6, height: h, ellipsis: true, lineBreak: false });
+        doc.font('Helvetica-Bold').text(note, x + w - noteW, y, { lineBreak: false });
+      } else {
+        doc.font('Helvetica').text(t, x, y, { width: w, height: h - 9, ellipsis: true });
+        doc.font('Helvetica-Bold').text(note, x, y + h - 8, { width: w, lineBreak: false });
+      }
+    };
 
     // The heading block: logo, title, form number and revision.
     const top = M - 10;
@@ -227,7 +267,7 @@ export function printConcession(c: ConcessionForm): Promise<Buffer> {
       doc.lineWidth(0.6).moveTo(X + half, yy).lineTo(X + half, yy + 18).stroke(INK);
       label('Drawing No:', X + half + 4, yy + 5, 60); value(c.drawingNumber ?? '', X + half + 64, yy + 4, W - half - 70, 12);
     });
-    line(30, (yy) => { label('Description:', X + 4, yy + 5, 70); value(c.description, X + 74, yy + 4, W - 80, 24); });
+    line(30, (yy) => { label('Description:', X + 4, yy + 5, 70); value(c.description, X + 74, yy + 4, W - 80, 24, 'Description'); });
 
     // The four kinds of change, each with its box ticked or not.
     const changes: Array<[string, string]> = [['MATERIAL', 'Material\nChange'], ['DESIGN', 'Design\nChange'], ['SPECIFICATION', 'Specification\nChange'], ['MANUFACTURING_PROCESS', 'Change in\nManufacturing\nProcess']];
@@ -242,10 +282,13 @@ export function printConcession(c: ConcessionForm): Promise<Buffer> {
       });
     });
     line(16, (yy) => label('The following deviation is submitted for approval:', X + 4, yy + 4, W - 8));
-    line(70, (yy) => value(c.deviation, X + 6, yy + 5, W - 12, 60));
+    line(70, (yy) => value(c.deviation, X + 6, yy + 5, W - 12, 60, 'The following deviation is submitted for approval'));
     line(16, (yy) => label('Reason for Deviation:', X + 4, yy + 4, W - 8));
-    line(40, (yy) => value(c.reason, X + 6, yy + 5, W - 12, 30));
-    line(16, (yy) => label(`Effect on delivery/completion/cost : ${c.effect || 'None'}`, X + 4, yy + 4, W - 8));
+    line(40, (yy) => value(c.reason, X + 6, yy + 5, W - 12, 30, 'Reason for Deviation'));
+    line(16, (yy) => {
+      label('Effect on delivery/completion/cost :', X + 4, yy + 4, 175);
+      value(c.effect || 'None', X + 182, yy + 3, W - 188, 11, 'Effect on delivery/completion/cost');
+    });
     line(16, (yy) => label('Will this deviation affect', X + 4, yy + 4, W - 8));
     // What it affects, two rows of three, each with its box ticked or not.
     const affects: Array<[string, string]> = [['SAFETY', 'Safety'], ['INTERCHANGEABILITY', 'Inter-changeability'], ['STRENGTH', 'Strength'], ['LIFE', 'Life of item'], ['MAINTENANCE', 'Maintenance'], ['FUNCTION', 'Function']];
@@ -289,6 +332,26 @@ export function printConcession(c: ConcessionForm): Promise<Buffer> {
     const lines = (texts: string[], x: number) => texts.forEach((t, i) => doc.font('Helvetica-Bold').fontSize(6.5).fillColor(INK).text(t, x, fy + i * 7.5, { lineBreak: false }));
     lines(['Afrinov (Pty) Ltd', 'Unit 9 & 11,', '546 Constantia Office Park,', '16th Road, Randjespark,', 'Midrand 1685, South Africa', 'T +27 11 077 8670'], X);
     lines(['Postal address:', 'Unit 9 & 11,', '546 Constantia Office Park,', '16th Road, Randjespark,', 'Midrand, 1685, South Africa', 'Registration no: 2017/009478/07', 'VAT Registration No: 4010288142'], X + 200);
-    doc.text('Page 1', X + W - doc.widthOfString('Page 1'), fy + 22, { lineBreak: false });
+
+    if (over.length) {
+      doc.addPage();
+      doc.font('Helvetica-Bold').fontSize(12).fillColor(INK).text(`Concession Request ${c.number} (continued)`, M, M, { width: FULL });
+      doc.moveDown();
+      for (const [what, t] of over) {
+        doc.font('Helvetica-Bold').fontSize(9).fillColor(INK).text(what, { width: FULL });
+        doc.font('Helvetica').fontSize(9.5).fillColor('#1d4ed8').text(t, { width: FULL });
+        doc.moveDown();
+      }
+    }
+    // Page numbers once the pages are known: the continuation may run to more than one.
+    const pages = doc.bufferedPageRange();
+    for (let i = 0; i < pages.count; i++) {
+      doc.switchToPage(pages.start + i);
+      const label = pages.count > 1 ? `Page ${i + 1} of ${pages.count}` : 'Page 1';
+      doc.font('Helvetica-Bold').fontSize(6.5).fillColor(INK);
+      // Below the continuation's text, in the bottom margin, without starting a page.
+      doc.page.margins.bottom = 0;
+      doc.text(label, X + W - doc.widthOfString(label), i === 0 ? fy + 22 : H - M + 16, { lineBreak: false });
+    }
   }, `${c.number} Concession Request`);
 }

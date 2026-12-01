@@ -41,7 +41,7 @@ None of these are built.
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/reporting/reporting.routes.ts:66-198` — export endpoints
-- `afrinov-platform/apps/backend/package.json:32,34` — `exceljs`, `pdfkit`, `pdf-lib`
+- `afrinov-platform/apps/backend/package.json:48,50-51` — `exceljs`, `pdf-lib`, `pdfkit`
 - `afrinov-platform/apps/backend/scripts/import-workbook.ts:1-18`
 - `afrinov-platform/apps/backend/src/modules/inventory/inventory.service.ts:542-624` — goods receipt posting updates the PO in the same transaction
 - `afrinov-platform/apps/backend/src/shared/events.ts:20-38` — dispatcher; no `registerDomainEventHandler` call exists elsewhere in `src/`

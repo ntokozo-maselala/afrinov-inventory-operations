@@ -427,7 +427,8 @@ model ProjectStep {
 
 // A project's Quality Control Plan (ADR-048): the inspection and test plan
 // printed as AFRI-02A-<job>-06-05-02. Drafted from the template, approved by
-// the Quality Engineer, then changed only by a new revision, which supersedes
+// the Workshop Manager (or the Director standing in, ADR-054), then changed
+// only by a new revision, which supersedes
 // it when approved. One draft and one approved plan per project at most
 // (partial unique indexes in migration 76).
 enum QualityPlanStatus {

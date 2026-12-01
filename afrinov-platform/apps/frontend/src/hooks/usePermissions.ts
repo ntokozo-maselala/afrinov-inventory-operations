@@ -108,6 +108,8 @@ const SERVER_GRANTS: Partial<Record<Permission, readonly string[]>> = {
   'issues:view': ['approve:project_issue', 'issue:inventory'],
   'materials:cost': ['edit:unit_cost'],
   'projects:close': ['close:project'],
+  // A role given view:quality in the database sees the Quality Control pages the server lets it read.
+  'quality:view': ['view:quality'],
 };
 
 export function usePermissions(): { hasPermission: (permission: Permission | string) => boolean } {

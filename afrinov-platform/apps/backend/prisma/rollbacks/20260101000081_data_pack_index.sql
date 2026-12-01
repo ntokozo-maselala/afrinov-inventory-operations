@@ -10,7 +10,7 @@
 --
 --   npx prisma db execute --file prisma/rollbacks/20260101000081_data_pack_index.sql
 --
--- Roll this back before 80, 79 and 76. Prisma still lists the migration
+-- Roll back 86, 85, 84 and 83 first, and this before 80, 79 and 76. Prisma still lists the migration
 -- as applied afterwards, so put it back with its own script before running a
 -- version that has it:
 --

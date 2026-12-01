@@ -738,6 +738,8 @@ export function QualityWaiting() {
   const toApprove = (plansWaiting.data ?? []).filter((p) => p.waitingFor === 'APPROVAL');
   const sentBack = (plansWaiting.data ?? []).filter((p) => p.waitingFor === 'CHANGES');
   const [openRecord, setOpenRecord] = useState<string | null>(null);
+  // Bumped when a record is decided, so the list of records waiting is read again and the decided one leaves it.
+  const [decided, setDecided] = useState(0);
   const navigate = useNavigate();
   if (!canWait) return <NoAccess title="Approvals" action="approve quality plans or decide quality records" section={{ label: 'Quality Control', to: '/quality' }} />;
   const nothing = !plansWaiting.loading && !plansWaiting.error && !approves && !seesRecords && sentBack.length === 0;
@@ -781,11 +783,11 @@ export function QualityWaiting() {
       {seesRecords && (
         <section>
           <h2 className="text-h3 text-surface-900 mb-2">Records to decide</h2>
-          <RecordsWaiting onOpen={(r) => setOpenRecord(r.id)} />
+          <RecordsWaiting key={decided} onOpen={(r) => setOpenRecord(r.id)} />
         </section>
       )}
       {nothing && <EmptyState title="Nothing waiting for you" description="Plans sent back to you for changes appear here." />}
-      {openRecord && <RecordDialog recordId={openRecord} onClose={() => setOpenRecord(null)} onChanged={() => undefined} />}
+      {openRecord && <RecordDialog recordId={openRecord} onClose={() => setOpenRecord(null)} onChanged={() => setDecided((n) => n + 1)} />}
     </div>
   );
 }

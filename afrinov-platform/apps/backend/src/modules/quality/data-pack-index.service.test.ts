@@ -15,6 +15,7 @@ describe('checkedItems', () => {
   it('keeps the Index and QCP items applicable, and gives each item a key', () => {
     const items = checkedItems([{ ...base[0]!, applicable: false }, ...base.slice(1)]);
     expect(items[0]).toMatchObject({ fixed: 'INDEX', applicable: true });
+    expect(checkedItems([base[0]!, { ...base[1]!, applicable: false }, ...base.slice(2)])[1]).toMatchObject({ fixed: 'QCP', applicable: true });
     expect(items.every((i) => i.key.length > 0)).toBe(true);
     expect(new Set(items.map((i) => i.key)).size).toBe(items.length);
   });

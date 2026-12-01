@@ -12,7 +12,7 @@ Seven phases that bring each project's quality file into the platform, from the 
 |---|---|---|---|
 | 0 | Agree the design: open questions, template checked against live projects | 30 Nov – 11 Dec 2026 | Open questions with the business |
 | 1 | Quality Engineer role, `view:quality` and `manage:quality`, Quality section in the menu | 7 – 15 Dec 2026 | Built |
-| 2 | The QCP: template, editor, approval and revisions | 11 – 29 Jan 2027 | Built (printed QCP to follow) |
+| 2 | The QCP: template, editor, approval and revisions | 11 – 29 Jan 2027 | Built; printed for signing on paper (ADR-055) |
 | 3 | Hold points and sign-offs: rules, rejection, progress, Approvals and sign-offs | 1 – 19 Feb 2027 | Replaced by ADR-055: printed for signing on paper, the signed copy uploaded |
 | 4 | Records: NCR, concession, TQ and COC forms; uploads linked to steps | 22 Feb – 19 Mar 2027 | Built |
 | 5 | Data pack: index, gap list, generated PDF, approval and release | 22 Mar – 9 Apr 2027 | Built |
@@ -42,12 +42,12 @@ Before and after 5b and 5c:
 
 ### Before release, on every database
 
-1. Apply migrations 75 to 85 (`npx prisma migrate deploy`; there is no 77 or 78). They add a role, nine tables, columns on records, packs and plans, and four permissions; nothing existing changes. Migration 81 seeds the default data pack index with AFRI-1404's items; it isn't edited in the app (ADR-056).
+1. Apply migrations 75 to 86 (`npx prisma migrate deploy`; there is no 77 or 78). They add a role, nine tables, columns on records, packs and plans, three permissions (and give the Quality Engineer the existing `view:reports`), and checks that keep a record's step and a pack's plan and index on their own project (86); nothing existing changes. Migration 81 seeds the default data pack index with AFRI-1404's items; it isn't edited in the app (ADR-056).
 2. Under **Settings → Users**, give the Quality Engineers (today M. Khoza and T. Nkhuna) the **Quality Engineer** role, and the Workshop Manager the **Workshop Manager** role.
 
 ### Rolling back
 
-Newest first: `prisma/rollbacks/20260101000085_quality_plan_signed_copy.sql` drops the plans' signed copies, `prisma/rollbacks/20260101000084_quality_plan_send_back.sql` the send-back note, `prisma/rollbacks/20260101000083_quality_forms.sql` the inspection reports, `prisma/rollbacks/20260101000081_data_pack_index.sql` the index and its template, `prisma/rollbacks/20260101000080_data_packs.sql` the data packs, `prisma/rollbacks/20260101000079_quality_records.sql` the records and their files, then `prisma/rollbacks/20260101000076_quality_plans.sql` the plans and the permissions (each with `npx prisma db execute --file …`; what was drafted or signed since is lost). The role's enum value stays.
+Newest first: `prisma/rollbacks/20260101000086_quality_integrity.sql` drops those checks, `prisma/rollbacks/20260101000085_quality_plan_signed_copy.sql` the plans' signed copies, `prisma/rollbacks/20260101000084_quality_plan_send_back.sql` the send-back note, `prisma/rollbacks/20260101000083_quality_forms.sql` the inspection reports, `prisma/rollbacks/20260101000081_data_pack_index.sql` the index and its template, `prisma/rollbacks/20260101000080_data_packs.sql` the data packs, `prisma/rollbacks/20260101000079_quality_records.sql` the records and their files, then `prisma/rollbacks/20260101000076_quality_plans.sql` the plans and the permissions (each with `npx prisma db execute --file …`; what was drafted or signed since is lost). The role's enum value stays.
 
 ## Open questions (phase 0)
 

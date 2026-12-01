@@ -38,8 +38,8 @@ export const FRONTEND_ONLY: boolean = import.meta.env.VITE_FRONTEND_ONLY === 'tr
 // server's timeout is what fires first and returns a real answer: aborting a
 // mutation while the server may still commit it would invent an ambiguous
 // outcome the client cannot reconcile.
-const REQUEST_TIMEOUT_MS = 20_000;
-const MUTATION_TIMEOUT_MS = 35_000;
+export const REQUEST_TIMEOUT_MS = 20_000;
+export const MUTATION_TIMEOUT_MS = 35_000;
 
 const TOKEN_KEY = 'afrinov.token';
 
@@ -88,7 +88,7 @@ export interface RequestOptions {
  * gets OUTCOME_UNKNOWN, whose copy tells the user to check before repeating
  * rather than inviting a duplicate stock movement.
  */
-function networkError(err: unknown, method: string): ApiError {
+export function networkError(err: unknown, method: string): ApiError {
   const e = err as { name?: string; message?: string } | null;
   const timedOut = e?.name === 'AbortError' || e?.name === 'TimeoutError';
   const isMutation = method !== 'GET' && method !== 'HEAD';
@@ -213,7 +213,7 @@ function fallbackErrorForStatus(status: number): ApiError {
  * misconfigured server cannot inject a stack trace, a path or a driver string
  * into a screen that renders `err.message` directly.
  */
-function parseErrorBody(data: unknown, status: number, headerRequestId?: string | null): ApiError {
+export function parseErrorBody(data: unknown, status: number, headerRequestId?: string | null): ApiError {
   const envelope = (data as { error?: unknown } | null)?.error;
   if (
     typeof envelope === 'object' &&

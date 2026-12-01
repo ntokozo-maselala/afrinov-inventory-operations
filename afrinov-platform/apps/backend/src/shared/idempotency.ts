@@ -71,9 +71,6 @@ export type IdempotencyEndpoint =
   // A project's quality plan and its revisions (ADR-048).
   | 'POST /projects/:projectNumber/quality-plans'
   | 'POST /quality-plans/:id/revisions'
-  // Signing a hold point (ADR-049).
-  | 'POST /quality-plan-steps/:id/sign-offs'
-  | 'POST /quality-plan-steps/:id/not-applicable'
   // Raising a quality record (ADR-050).
   | 'POST /projects/:projectNumber/quality-records'
   // Generating a data pack (ADR-051).

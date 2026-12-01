@@ -12,7 +12,7 @@
 --
 --   npx prisma db execute --file prisma/rollbacks/20260101000083_quality_forms.sql
 --
--- Roll this back before 81, 80, 79 and 76. Prisma still lists the
+-- Roll back 86, 85 and 84 first, and this before 81, 80, 79 and 76. Prisma still lists the
 -- migration as applied afterwards, so put it back with its own script before
 -- running a version that has it:
 --

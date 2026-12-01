@@ -4,9 +4,10 @@
 // come, each with its files. Shown on the project's quality plan page; a new
 // record is raised on a page of its own (/quality/:projectNumber/records/new).
 // The server decides every rule; this page offers only what it would allow.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
+import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { useAuth } from '../auth';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
@@ -308,17 +309,14 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
   const cocBlocked = kind === 'COC' && !planInForce;
   const [saved, setSaved] = useState(false);
   const [discarding, setDiscarding] = useState(false);
-  // Anything typed, chosen or attached: leaving would lose it.
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  const navigate = useNavigate();
+  // Anything typed, chosen or attached, the kind, step and section among them: leaving would lose it.
   const dirty = !saved && (!!title.trim() || !!revision.trim() || !!indexItemKey || files.length > 0
+    || kind !== (initial?.kind ?? kinds[0] ?? 'NCR') || stepId !== (initial?.stepId ?? '') || section !== (initial?.section ?? '')
     || Object.entries(f).some(([k, v]) => v.trim() && v !== (prefilled[k] ?? '')) || Object.values(lists).some((v) => v.length > 0)
-    || (!initial?.section && !!section)
     || parts.some((p) => p.partNo || p.name || p.features.some((x) => Object.values(x).some(Boolean))));
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useLeaveGuard(dirty, setLeavingTo);
   const cancel = () => (dirty ? setDiscarding(true) : onCancel());
 
   async function save() {
@@ -497,7 +495,8 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
         <Button type="button" variant="primary" loading={busy} disabled={cocBlocked} onClick={() => void save()}>{kind === 'COC' ? 'Issue certificate' : kind === 'DOCUMENT' ? 'File document' : kind === 'INSPECTION_REPORT' ? 'Prepare report' : 'Raise'}</Button>
       </div>
       <ConfirmDialog
-        open={discarding} onClose={() => setDiscarding(false)} onConfirm={() => { setDiscarding(false); onCancel(); }}
+        open={discarding || leavingTo !== null} onClose={() => { setDiscarding(false); setLeavingTo(null); }}
+        onConfirm={() => { const to = leavingTo; setDiscarding(false); setLeavingTo(null); if (to) navigate(to); else onCancel(); }}
         title="Discard this record?" description="What you have entered is not saved." confirmLabel="Discard" cancelLabel="Keep editing" destructive
       />
     </div>
@@ -616,7 +615,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
       void send({ action: 'CORRECT', data: { action: form.action.trim(), byWho: form.byWho || null, byWhen: form.byWhen || null, completedOn: form.completedOn || null } }, `${r.number}: corrective action recorded`);
     } else if (acting === 'closeNcr') {
       if (!effective || !satisfied) { setError('Say whether the action is effective and whether the originator is satisfied.'); return; }
-      void send({ action: 'CLOSE', note, data: { effective: effective === 'yes', satisfied: satisfied === 'yes' } }, effective === 'yes' ? `${r.number} closed` : `${r.number} reopened: the action was not effective`);
+      void send({ action: 'CLOSE', note, data: { effective: effective === 'yes', satisfied: satisfied === 'yes' } }, effective === 'yes' && satisfied === 'yes' ? `${r.number} closed` : `${r.number} reopened: ${effective === 'yes' ? 'the originator is not satisfied' : 'the action was not effective'}`);
     } else if (acting === 'closeReport') {
       const parts = (r.fields.parts as Array<{ partNo: string }> | undefined) ?? [];
       const missing = parts.find((_, i) => !['ACCEPTED', 'REJECTED'].includes(dispositions[i]?.disposition ?? ''));

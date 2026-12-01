@@ -271,32 +271,39 @@ Use these forms; the older spellings still work but are deprecated or removed.
   with `issueToProject` and `workshopManager` (`integration/helpers.ts`).
 - **A quality plan changes only as a draft (ADR-048).** A project's Quality
   Control Plan is drafted from `quality/qcp-template.ts`, edited while a
-  draft by the Quality Engineer or the Workshop Manager, and approved, or sent
+  draft by the Quality Engineer or the Workshop Manager (or anyone holding
+  `manage:quality` or `contribute:quality`, Admin among them), and approved, or sent
   back with a note, only by someone holding the `WORKSHOP_MANAGER` or
   `DIRECTOR` role (`QUALITY_APPROVER_ROLES`, ADR-054; Admin approves only by
   holding one). An approved plan is never edited: change it with a revision
   (`QualityPlanService.revise`), which supersedes it when approved. Every
   change takes the project's row `FOR UPDATE` first; one DRAFT and one
-  APPROVED plan per project are held by partial unique indexes. A project's
-  own manager sees its plan without `view:quality`.
+  APPROVED plan per project are held by partial unique indexes. Saving a
+  draft's steps keeps the records raised against them on the same steps. A
+  project's own manager sees its plan without `view:quality`.
 - **A plan is signed on paper; its scan comes back (ADR-055).** The system
   keeps no sign-offs and no hold points: the plan in force prints from
   `quality/qcp-pdf.ts` (`GET /quality-plans/:id/print`), is signed by the
   Workshop supervisor (A), the Quality Engineer (B) and the client (C), and
   once every step is signed the `QUALITY_ENGINEER` role uploads the scan to
   `quality_plan_signed_copies` (its own table, so a plan never loads its file).
-  A project with an approved plan is completed only once it is uploaded. On a
-  revision's approval the step's records follow it (`sameStepKey`). There is
+  A project is completed only with no plan still a draft and, once one is
+  approved, its scan uploaded. On a revision's approval the step's records
+  follow it (`pairSteps`: same stage and description, in order). There is
   no migration 77; the workshop's permission is `contribute:quality`.
 - **Quality records go through `QualityRecordService` (ADR-050).** Each kind
-  (NCR, concession, technical query, COC, document) has its own statuses,
+  (NCR, concession, technical query, COC, document, inspection report) has its own statuses,
   held by a CHECK; its form's fields are JSON checked by kind in the service.
   A concession is signed on paper by two Quality Engineers and its outcome
   recorded from the signed copy (ADR-057); there is no Engineer role (no
-  migration 78). A project is completed only with no NCR open. Files are PDF, JPEG or PNG up to
+  migration 78). An NCR closes only when the action is effective and the
+  originator satisfied; a concession or inspection report isn't edited once
+  its signed copy is in. A project is completed only with no NCR open. Files are PDF, JPEG or PNG up to
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
-  (the RFQ module owns the `application/pdf` parser). Rollbacks run newest
-  first: 85, 84, 83, 81, 80, 79, 76.
+  (the RFQ module owns the `application/pdf` parser). A record's step, and a
+  pack's plan and index, belong to its own project, held by constraint
+  triggers (migration 86). Rollbacks run newest first: 86, 85, 84, 83, 81,
+  80, 79, 76.
 - **The data pack is generated, never uploaded (ADR-051).** `DataPackService`
   builds each version from the plan in force and the records (`data-pack-pdf.ts`:
   pdfkit for the pages the system draws, `pdf-lib` to merge filed PDFs and

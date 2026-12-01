@@ -67,7 +67,7 @@ beforeEach(() => {
     if (path.startsWith('/quality-records/')) return current;
     if (path === '/projects/AFRI-1404/quality-plans') return plansNow;
     if (path === '/projects/AFRI-1404/quality-records?kind=COC') return [];
-    if (path === '/projects/AFRI-1404/data-pack-index') return { signed: { items: [{ key: 'k-i', name: 'Index', fixed: 'INDEX' }, { key: 'k-p', name: 'Pickle and passivate', fixed: null }] }, draft: null };
+    if (path === '/projects/AFRI-1404/data-pack-index') return { signed: { items: [{ key: 'k-i', name: 'Index', fixed: 'INDEX' }, { key: 'k-q', name: 'QCP – Quality Control Plan', fixed: 'QCP' }, { key: 'k-p', name: 'Pickle and passivate', fixed: null }] }, draft: null };
     if (path.startsWith('/projects/AFRI-1404/quality-records')) return [{ id: 'r-1', kind: 'NCR', number: 'NCR-1404-001', status: 'OPEN', title: 'Hole distance', section: null, documentRevision: null, step: { number: '3.1', description: 'Release to Client' }, stepId: 's-3', files: 2, createdAt: '', updatedAt: '' }];
     return [];
   });
@@ -109,6 +109,7 @@ describe("A project's records", () => {
     render(<MemoryRouter><ToastProvider><RecordsPanel projectNumber="AFRI-1404" closed={false} /></ToastProvider></MemoryRouter>);
     const row = (await screen.findByText('NCR-1404-001')).closest('tr')!;
     expect(within(row).getByText('3.1')).toBeInTheDocument();
+    expect(within(row).getByText('2')).toBeInTheDocument();
     expect(within(row).getByText('Open')).toBeInTheDocument();
   });
 
@@ -326,6 +327,7 @@ describe('A record', () => {
     const dialog = await screen.findByRole('dialog', { name: /CR-1404-001/ });
     const select = await within(dialog).findByLabelText('Data pack index item');
     expect(within(select).queryByText('Index')).not.toBeInTheDocument();
+    expect(within(select).queryByText('QCP – Quality Control Plan')).not.toBeInTheDocument();
     fireEvent.change(select, { target: { value: 'k-p' } });
     await waitFor(() => expect(mockPatch).toHaveBeenCalledWith('/quality-records/r-1/index-item', { indexItemKey: 'k-p' }));
   });

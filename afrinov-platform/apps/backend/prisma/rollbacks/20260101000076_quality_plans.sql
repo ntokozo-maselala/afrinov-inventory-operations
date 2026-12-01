@@ -10,8 +10,9 @@
 -- can't remove an enum value; the role row stays too, with no permissions, so
 -- users holding it keep signing in.
 --
--- Roll back 85 and 79 first: signed copies and records hang on these plans
--- and steps, so this script stops on them otherwise.
+-- Roll back every later quality migration first, newest first: 86, 85, 84,
+-- 83, 81, 80, 79. Signed copies, packs (data_packs.plan_id) and records hang on
+-- these plans and steps, so this script stops on them otherwise.
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
 --
@@ -26,6 +27,10 @@
 -- inside a transaction it then undoes.
 DELETE FROM "role_permissions"
 WHERE "permission_id" IN (SELECT "id" FROM "permissions" WHERE "code" IN ('view:quality', 'manage:quality', 'contribute:quality'));
+-- The Quality Engineer's view of reports was granted here too; the permission itself is older and stays.
+DELETE FROM "role_permissions"
+WHERE "role_id" IN (SELECT "id" FROM "roles" WHERE "name"::text = 'QUALITY_ENGINEER')
+  AND "permission_id" IN (SELECT "id" FROM "permissions" WHERE "code" = 'view:reports');
 DELETE FROM "permissions" WHERE "code" IN ('view:quality', 'manage:quality', 'contribute:quality');
 DROP TABLE IF EXISTS "quality_plan_steps";
 DROP TABLE IF EXISTS "quality_plans";

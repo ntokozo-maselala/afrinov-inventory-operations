@@ -203,9 +203,9 @@ describe('usePermissions — the role check sheet', () => {
     CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view', 'quality:view'],
     // The Workshop Manager keeps the labour rates.
     WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:draft', 'quality:waiting'],
-    // Owns each project's Quality Control Plan (ADR-048) and signs columns B and C (ADR-049).
+    // Owns each project's Quality Control Plan (ADR-048), the records and the data pack; the plan is signed on paper (ADR-055).
     QUALITY_ENGINEER: ['quality:view', 'quality:manage', 'quality:draft', 'quality:waiting'],
-    // Approves concessions as Engineering and answers technical queries (ADR-050).
+    // Technicians have no quality permissions.
     TECHNICIAN: ['inventory:issue', 'inventory:return', 'tools:lend', 'issues:view'],
     VIEWER: [],
   };
@@ -237,6 +237,11 @@ describe('usePermissions — the role check sheet', () => {
     expect(result.current.hasPermission('inventory:adjust')).toBe(false);
     const { result: without } = renderWithUser(usePermissions, { roles: ['APPROVER'], permissions: ['view:reports'] });
     expect(without.current.hasPermission('writeoffs:approve')).toBe(false);
+  });
+
+  it('admits to the Quality pages a role the server grants view:quality', () => {
+    expect(renderWithUser(usePermissions, { roles: ['VIEWER'], permissions: ['view:quality'] }).result.current.hasPermission('quality:view')).toBe(true);
+    expect(renderWithUser(usePermissions, { roles: ['VIEWER'], permissions: [] }).result.current.hasPermission('quality:view')).toBe(false);
   });
 
   it('refuses a permission it does not know, even to a store controller', () => {

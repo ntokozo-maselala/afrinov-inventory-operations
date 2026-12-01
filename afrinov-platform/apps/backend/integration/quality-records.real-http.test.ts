@@ -17,6 +17,8 @@ const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000079_quali
 // Rollbacks run newest first: the index (81) uses the document sections of 79.
 const ROLLBACK_81 = resolve(process.cwd(), 'prisma/rollbacks/20260101000081_data_pack_index.sql');
 const MIGRATION_81 = resolve(process.cwd(), 'prisma/migrations/20260101000081_data_pack_index/migration.sql');
+const ROLLBACK_86 = resolve(process.cwd(), 'prisma/rollbacks/20260101000086_quality_integrity.sql');
+const MIGRATION_86 = resolve(process.cwd(), 'prisma/migrations/20260101000086_quality_integrity/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -134,7 +136,7 @@ describe('Quality records over real HTTP', () => {
     expect(done.body.error.message).toContain('1 NCR still open');
   });
 
-  it('corrects an NCR, sends it back when the action is not effective, and lets only the Quality Engineer close it', async () => {
+  it('corrects an NCR, sends it back unless the action is effective and the originator satisfied, and lets only the Quality Engineer close it', async () => {
     expect((await act(workshop, ncr.id, { action: 'CLOSE', data: { effective: true, satisfied: true } })).status).toBe(409);
     expect((await act(workshop, ncr.id, { action: 'CORRECT', data: {} })).status).toBe(400);
     expect((await act(workshop, ncr.id, { action: 'CORRECT', data: { action: 'Holes re-drilled at 8 mm', byWho: 'D. Mokoena', completedOn: '2026-09-24' } })).body.status).toBe('CORRECTED');
@@ -143,9 +145,12 @@ describe('Quality records over real HTTP', () => {
     const again = await act(quality, ncr.id, { action: 'CLOSE', note: 'Two holes still at 7 mm', data: { effective: false, satisfied: false } });
     expect(again.body.status).toBe('OPEN');
     expect((await act(workshop, ncr.id, { action: 'CORRECT', data: { action: 'All holes re-drilled and checked' } })).body.status).toBe('CORRECTED');
+    // Effective, but the originator isn't satisfied: still open.
+    expect((await act(quality, ncr.id, { action: 'CLOSE', note: 'Client wants them reamed', data: { effective: true, satisfied: false } })).body.status).toBe('OPEN');
+    expect((await act(workshop, ncr.id, { action: 'CORRECT', data: { action: 'Holes reamed to 8 mm H7' } })).body.status).toBe('CORRECTED');
     const closed = await act(quality, ncr.id, { action: 'CLOSE', note: 'Checked on the floor', data: { effective: true, satisfied: true } });
     expect(closed.body.status).toBe('CLOSED');
-    expect(closed.body.events.map((e) => e.action)).toEqual(['RAISE', 'CORRECT', 'NOT_EFFECTIVE', 'CORRECT', 'CLOSE']);
+    expect(closed.body.events.map((e) => e.action)).toEqual(['RAISE', 'CORRECT', 'NOT_EFFECTIVE', 'CORRECT', 'NOT_SATISFIED', 'CORRECT', 'CLOSE']);
   });
 
   it('prints a concession on QAS-003, takes its signed copy, then records the outcome signed on it (ADR-057)', async () => {
@@ -213,10 +218,38 @@ describe('Quality records over real HTTP', () => {
     expect((await storeman('GET', `/projects/${projectNumber}/quality-records`)).status).toBe(403);
   });
 
+  it("keeps a record on its own project's plan in the database itself (migration 86)", async () => {
+    // Another project's plan, made and thrown away inside a transaction; the check is forced at once rather than at commit.
+    const mine = await prisma.qualityRecord.findFirstOrThrow({ where: { projectNumber }, select: { id: true, createdById: true } });
+    const attempt = prisma.$transaction(async (tx) => {
+      const elsewhere = await tx.project.create({ data: { projectNumber: `IT-QX-${run}`, name: 'Another job' } });
+      const plan = await tx.qualityPlan.create({ data: { projectNumber: elsewhere.projectNumber, revision: 0, item: 'x', createdById: mine.createdById, steps: { create: [{ stageNo: 1, stageName: 'S', position: 1, description: 'D' }] } }, include: { steps: true } });
+      await tx.qualityRecord.update({ where: { id: mine.id }, data: { stepId: plan.steps[0]!.id } });
+      await tx.$executeRawUnsafe('SET CONSTRAINTS "quality_records_step_project" IMMEDIATE');
+    });
+    await expect(attempt).rejects.toThrow(/another project/);
+  });
+
+  it('rolls migration 86 back and forward again, inside a transaction it then undoes', async () => {
+    const triggers = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_trigger WHERE tgname IN ('quality_records_step_project', 'data_packs_project')`)[0]!.n;
+    const attempt = prisma.$transaction(async (tx) => {
+      for (const s of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(s);
+      expect(await triggers(tx)).toBe(0);
+      for (const s of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(MIGRATION_86)) await tx.$executeRawUnsafe(s);
+      expect(await triggers(tx)).toBe(2);
+      throw new LookedOnly();
+    }, { timeout: 30_000 });
+    await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+    expect(await triggers(prisma)).toBe(2);
+  });
+
   it('rolls migration 79 back and forward again, inside a transaction it then undoes', async () => {
     const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('quality_records', 'quality_record_events', 'quality_files')`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
+      for (const s of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_81)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       expect(await tables(tx)).toBe(0);

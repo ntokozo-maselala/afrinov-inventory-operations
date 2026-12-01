@@ -122,10 +122,13 @@ const select = {
 
 export type DataPackIndexView = ReturnType<typeof view>;
 
+/** Holds the project's row, then reads the index; a completed or cancelled project's index no longer changes. */
 async function lockIndex(id: string, tx: Prisma.TransactionClient) {
   const found = await tx.dataPackIndex.findUnique({ where: { id }, select: { projectNumber: true } });
   if (!found) throw Errors.notFound('Data pack index');
   await tx.$executeRaw`SELECT project_number FROM projects WHERE project_number = ${found.projectNumber} FOR UPDATE`;
+  const project = await tx.project.findUniqueOrThrow({ where: { projectNumber: found.projectNumber }, select: { active: true, status: true } });
+  if (!project.active) throw Errors.invalidState(`Project ${found.projectNumber} is ${project.status.toLowerCase()}: its data pack index no longer changes.`);
   return tx.dataPackIndex.findUniqueOrThrow({ where: { id } });
 }
 
@@ -170,14 +173,30 @@ export const DataPackIndexService = {
     });
   },
 
-  /** Changes a draft's items, in order. Keys of items kept stay, so records filed under them stay. */
+  /**
+   * Changes a draft's items, in order. Keys of items kept stay, so records filed under them stay; the Index and QCP
+   * items stay what they are, a new item is never fixed, and an item with records filed under it isn't taken out.
+   */
   async update(id: string, items: ItemInput[], actorId: string) {
     return prisma.$transaction(async (tx) => {
       await requireQualityEngineer(actorId, tx, 'The data pack index is changed');
       const idx = await lockIndex(id, tx);
       if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is ${idx.status.toLowerCase()}: start a new revision to change it.`);
-      const known = new Set((idx.items as unknown as IndexItem[]).map((i) => i.key));
-      const checked = checkedItems(items, (i) => (i.key && known.has(i.key) ? i.key : randomUUID()));
+      const before = new Map((idx.items as unknown as IndexItem[]).map((i) => [i.key, i]));
+      const given = items.map((i) => {
+        const was = i.key ? before.get(i.key) : undefined;
+        if (!was && i.fixed) throw Errors.validation(`${i.name?.trim() || 'A new item'} can't be added as the Index or the QCP: they are on the index already`);
+        return { ...i, fixed: was ? was.fixed : null };
+      });
+      const checked = checkedItems(given, (i) => (i.key && before.has(i.key) ? i.key : randomUUID()));
+      const removed = [...before.values()].filter((b) => !checked.some((c) => c.key === b.key));
+      if (removed.length > 0) {
+        const filed = await tx.qualityRecord.findMany({ where: { projectNumber: idx.projectNumber, indexItemKey: { in: removed.map((r) => r.key) } }, select: { number: true, indexItemKey: true } });
+        if (filed.length > 0) {
+          const item = removed.find((r) => r.key === filed[0]!.indexItemKey)!;
+          throw Errors.invalidState(`${item.name} has ${filed.map((f) => f.number).slice(0, 3).join(', ')}${filed.length > 3 ? ` and ${filed.length - 3} more` : ''} filed under it: file ${filed.length === 1 ? 'it' : 'them'} under another item before taking it out, or mark it not applicable.`);
+        }
+      }
       const updated = await tx.dataPackIndex.update({ where: { id }, data: { items: checked as unknown as Prisma.InputJsonValue }, select });
       await audit(tx, actorId, 'UPDATE', id, { items: checked.map((i) => `${i.name}${i.applicable ? '' : ' (not applicable)'}`) });
       return view(updated);
@@ -234,6 +253,8 @@ export const DataPackIndexService = {
   async print(id: string) {
     const x = await prisma.dataPackIndex.findUnique({ where: { id }, select: { projectNumber: true, revision: true, status: true, items: true, project: { select: { name: true } } } });
     if (!x) throw Errors.notFound('Data pack index');
+    // Only a draft is printed for signing, so no signed or superseded index goes round again as if new.
+    if (x.status !== 'DRAFT') throw Errors.invalidState(x.status === 'SIGNED' ? `Rev ${x.revision} is already signed: download its signed copy.` : `Rev ${x.revision} has been superseded.`);
     const plan = await prisma.qualityPlan.findFirst({ where: { projectNumber: x.projectNumber, status: { in: ['APPROVED', 'DRAFT'] } }, orderBy: { revision: 'desc' }, select: { item: true, clientOrderNumber: true } });
     const pdf = await printIndex({
       number: indexNumber(x.projectNumber), revision: x.revision, projectNumber: x.projectNumber,

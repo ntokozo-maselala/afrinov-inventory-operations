@@ -140,7 +140,7 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={current.status === 'SIGNED' ? 'success' : 'warning'} dot>{current.status === 'SIGNED' ? 'Signed' : 'Not signed'}</Badge>
               {canManage && current.status === 'DRAFT' && <Button size="sm" variant="secondary" onClick={() => navigate(`/quality/${enc}/data-pack/index/edit`)}>Edit</Button>}
-              <Button size="sm" variant="secondary" onClick={() => void downloadFrom(`/data-pack-indexes/${current.id}/print`, `${current.number} Index Rev ${current.revision}.pdf`).catch((e: Error) => toast.error('Print failed', e.message))}>Print for signing</Button>
+              {current.status === 'DRAFT' && <Button size="sm" variant="secondary" onClick={() => void downloadFrom(`/data-pack-indexes/${current.id}/print`, `${current.number} Index Rev ${current.revision}.pdf`).catch((e: Error) => toast.error('Print failed', e.message))}>Print for signing</Button>}
               {canManage && current.status === 'DRAFT' && (
                 <label className="inline-flex items-center">
                   <span className="btn-primary btn-sm cursor-pointer">Upload signed copy</span>
@@ -155,7 +155,10 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
           )}
         </div>
 
-        {!current && (
+        {/* The index's own request decides what shows: its error, a stale copy's notice, or "no index" only once it has answered. */}
+        {indexes.error && !indexes.stale && <ErrorState error={indexes.error} onRetry={indexes.reload} />}
+        {indexes.stale && <StaleDataNotice error={indexes.error} onRetry={indexes.reload} />}
+        {!current && idx && !indexes.error && (
           <EmptyState
             title="No index yet"
             description={canManage ? 'Draft it from the default index, then edit it for the job.' : 'The Quality Engineer drafts the index.'}

@@ -24,7 +24,7 @@ import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
 import { QCP_TEMPLATE, qcpNumber, type TemplateStage } from './qcp-template.js';
-import { sameStepKey, stepNumber } from './quality-steps.js';
+import { pairSteps, stepNumber } from './quality-steps.js';
 import { QUALITY_FILE_LIMIT, QualityRecordService, sniffType } from './quality-record.service.js';
 import { printQcp } from './qcp-pdf.js';
 
@@ -258,7 +258,10 @@ export const QualityPlanService = {
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       take: 500,
     });
-    return plans.map((p) => ({
+    // One row a project: its draft when it has one, else the plan in force (a status asked for lists every plan of it).
+    const draftOf = new Set(plans.filter((p) => p.status === QualityPlanStatus.DRAFT).map((p) => p.projectNumber));
+    const current = filter.status ? plans : plans.filter((p) => p.status === QualityPlanStatus.DRAFT || !draftOf.has(p.projectNumber));
+    return current.map((p) => ({
       id: p.id,
       number: qcpNumber(p.projectNumber),
       projectNumber: p.projectNumber,
@@ -368,8 +371,19 @@ export const QualityPlanService = {
       if (input.drawingNumber !== undefined) data.drawingNumber = text(input.drawingNumber, 100, 'The drawing number');
       if (input.drawingRevision !== undefined) data.drawingRevision = text(input.drawingRevision, 20, 'The drawing revision');
       if (rows) {
+        // Records raised against the draft keep their step: noted before the steps are replaced (deleting them
+        // clears the records' step), and put back on the same step of the new rows. A step taken out leaves none.
+        const linked = await tx.qualityRecord.findMany({ where: { stepId: { in: plan.steps.map((s) => s.id) } }, select: { id: true, stepId: true } });
         await tx.qualityPlanStep.deleteMany({ where: { planId: id } });
         await tx.qualityPlanStep.createMany({ data: rows.map((r) => ({ ...r, planId: id })) });
+        if (linked.length > 0) {
+          const fresh = await tx.qualityPlanStep.findMany({ where: { planId: id }, select: { id: true, stageName: true, description: true }, orderBy: [{ stageNo: 'asc' }, { position: 'asc' }] });
+          const ordered = [...plan.steps].sort((a, b) => a.stageNo - b.stageNo || a.position - b.position);
+          for (const p of pairSteps(ordered, fresh)) {
+            const ids = linked.filter((r) => r.stepId === p.from).map((r) => r.id);
+            if (ids.length > 0) await tx.qualityRecord.updateMany({ where: { id: { in: ids } }, data: { stepId: p.to } });
+          }
+        }
       }
       // Touches updatedAt even when only the steps changed.
       const updated = await tx.qualityPlan.update({ where: { id }, data: { ...data, updatedAt: new Date() } });
@@ -404,7 +418,7 @@ export const QualityPlanService = {
       }
       const before = await tx.qualityPlan.findFirst({
         where: { projectNumber: plan.projectNumber, status: QualityPlanStatus.APPROVED },
-        select: { id: true, steps: { select: { id: true, stageName: true, description: true } } },
+        select: { id: true, steps: { select: { id: true, stageName: true, description: true }, orderBy: [{ stageNo: 'asc' }, { position: 'asc' }] } },
       });
       const superseded = await tx.qualityPlan.updateMany({
         where: { projectNumber: plan.projectNumber, status: QualityPlanStatus.APPROVED },
@@ -416,9 +430,8 @@ export const QualityPlanService = {
       });
       // The records on the revision before follow their steps to this one (ADR-050): the same stage and description.
       if (before) {
-        const byKey = new Map(before.steps.map((s) => [sameStepKey(s), s.id]));
-        const pairs = plan.steps.flatMap((s) => { const from = byKey.get(sameStepKey(s)); return from ? [{ from, to: s.id }] : []; });
-        await QualityRecordService.moveToRevision(pairs, tx);
+        const ordered = [...plan.steps].sort((a, b) => a.stageNo - b.stageNo || a.position - b.position);
+        await QualityRecordService.moveToRevision(pairSteps(before.steps, ordered), tx);
       }
       await tx.auditLogEntry.create({
         data: {
@@ -605,10 +618,17 @@ export const QualityPlanService = {
     return c;
   },
 
-  /** Whether the project's plan in force is still to be uploaded signed: a project is completed only once it is (ADR-055). */
-  async signedCopyMissing(projectNumber: string, db: Prisma.TransactionClient): Promise<{ revision: number } | null> {
-    const plan = await db.qualityPlan.findFirst({ where: { projectNumber, status: QualityPlanStatus.APPROVED }, select: { revision: true, signedCopy: { select: { planId: true } } } });
-    return plan && !plan.signedCopy ? { revision: plan.revision } : null;
+  /**
+   * What stops the project being completed on its quality plan, or null: a plan still a draft (approve or discard
+   * it), or the plan in force not uploaded signed (ADR-055). A project with no plan at all isn't held up.
+   */
+  async completionBlocker(projectNumber: string, db: Prisma.TransactionClient): Promise<string | null> {
+    const plans = await db.qualityPlan.findMany({ where: { projectNumber, status: { in: [QualityPlanStatus.APPROVED, QualityPlanStatus.DRAFT] } }, select: { revision: true, status: true, signedCopy: { select: { planId: true } } } });
+    const draft = plans.find((p) => p.status === QualityPlanStatus.DRAFT);
+    if (draft) return `Its quality plan Rev ${draft.revision} is still a draft: approve it or discard it`;
+    const inForce = plans.find((p) => p.status === QualityPlanStatus.APPROVED);
+    if (inForce && !inForce.signedCopy) return `Its quality plan (Rev ${inForce.revision}) isn't uploaded signed yet: upload the signed copy once every step is signed`;
+    return null;
   },
 
   /** Throws a draft away: a revision not wanted, or a first plan started by mistake. */

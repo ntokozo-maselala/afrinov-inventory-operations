@@ -105,6 +105,13 @@ describe('Quality page', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Draft plan' }));
     expect(await within(dialog).findByText('Choose the project.')).toBeInTheDocument();
     expect(mockPost).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('combobox'));
+    fireEvent.mouseDown(await within(dialog).findByRole('option', { name: /AFRI-1404/ }));
+    fireEvent.change(within(dialog).getByLabelText(/Item, equipment or service/), { target: { value: 'Hot Air Distribution Outlet Manifold' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Draft plan' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/projects/AFRI-1404/quality-plans', {
+      item: 'Hot Air Distribution Outlet Manifold', quantity: null, clientOrderNumber: null, drawingNumber: null, drawingRevision: null,
+    }, { idempotencyKey: expect.any(String) }));
   });
 
   it('shows for each plan in force whether its signed copy is in (ADR-055)', async () => {

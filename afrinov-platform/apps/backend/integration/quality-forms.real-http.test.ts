@@ -85,6 +85,9 @@ describe('Quality forms over real HTTP', () => {
   it('prepares a Dimensional Inspection Report from the plan, numbered as the paper one', async () => {
     expect((await record(workshop, { kind: 'INSPECTION_REPORT', fields: { variant: 'EXTERNAL' } })).body.error.message).toContain('at least one part');
     expect((await record(workshop, { kind: 'INSPECTION_REPORT', fields: { parts: [{ partNo: 'X', features: [] }] } })).body.error.message).toContain('at least one row');
+    // Malformed parts or rows are refused as such, not a server error.
+    expect((await record(workshop, { kind: 'INSPECTION_REPORT', fields: { parts: [null] } })).status).toBe(400);
+    expect((await record(workshop, { kind: 'INSPECTION_REPORT', fields: { parts: [{ partNo: 'X', features: ['A'] }] } })).status).toBe(400);
     // Blank rows are kept, printed empty for the floor to fill in (ADR-058).
     const res = await record(workshop, { kind: 'INSPECTION_REPORT', stepId: step('1.1').id, fields: { variant: 'EXTERNAL', inspectionDate: '2026-09-29', parts: [...parts, { partNo: 'AFRI-05CB-032-1C-001', name: 'Nozzle', features: [{ feature: '' }, { feature: '' }] }] } });
     expect(res.status).toBe(201);
@@ -107,6 +110,10 @@ describe('Quality forms over real HTTP', () => {
     const up = await signedCopy(workshopToken, report.id, await onePagePdf());
     expect(up.status).toBe(201);
     expect(await up.json()).toMatchObject({ signedCopy: true });
+    // What was signed stands: the report is closed from the sheet, no longer edited.
+    const edited = await quality<ApiErrorBody>('PATCH', `/quality-records/${report.id}`, { fields: { description: 'Changed after signing' } });
+    expect(edited.status).toBe(409);
+    expect(edited.body.error.message).toContain('has its signed copy');
     expect((await workshop('POST', `/quality-records/${report.id}/actions`, { action: 'CLOSE', data: both('ACCEPTED', 'ACCEPTED') })).status).toBe(403);
     // Every part, and a rejected one with what was rejected or its NCR.
     expect((await quality('POST', `/quality-records/${report.id}/actions`, { action: 'CLOSE', data: { parts: [{ disposition: 'ACCEPTED' }] } })).status).toBe(400);
@@ -136,8 +143,8 @@ describe('Quality forms over real HTTP', () => {
     expect(over.body.items.find((i) => i.name === 'Inspection Reports')?.records.map((r) => r.number)).toEqual([report.number]);
     expect(over.body.gaps).toContain(`${coc.number}: signed copy not uploaded`);
     const draft = await quality<{ pageCount: number }>('POST', `/projects/${projectNumber}/data-packs`, {});
-    // Cover, the unsigned index page, the plan's divider and page, then each item's divider and its form: the signed report, the printed COC.
-    expect(draft.body.pageCount).toBe(8);
+    // Cover, the index's divider and its unsigned page, the plan's divider and page, then each item's divider and its form: the signed report, the printed COC.
+    expect(draft.body.pageCount).toBe(9);
     expect((await signedCopy(qualityToken, coc.id, await onePagePdf())).status).toBe(201);
     const after = await quality<{ gaps: string[] }>('GET', `/projects/${projectNumber}/data-pack`);
     expect(after.body.gaps.filter((g) => g.includes(coc.number))).toEqual([]);

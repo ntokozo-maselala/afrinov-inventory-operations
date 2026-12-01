@@ -15,6 +15,7 @@ import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startS
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000076_quality_plans.sql');
 // Rollbacks run newest first: signed copies (85), records (79) and packs (80, 81) hang on the plans.
+const ROLLBACK_86 = resolve(process.cwd(), 'prisma/rollbacks/20260101000086_quality_integrity.sql');
 const ROLLBACK_85 = resolve(process.cwd(), 'prisma/rollbacks/20260101000085_quality_plan_signed_copy.sql');
 const MIGRATION_85 = resolve(process.cwd(), 'prisma/migrations/20260101000085_quality_plan_signed_copy/migration.sql');
 const ROLLBACK_79 = resolve(process.cwd(), 'prisma/rollbacks/20260101000079_quality_records.sql');
@@ -28,7 +29,7 @@ const ROLLBACK_84 = resolve(process.cwd(), 'prisma/rollbacks/20260101000084_qual
 const MIGRATION_84 = resolve(process.cwd(), 'prisma/migrations/20260101000084_quality_plan_send_back/migration.sql');
 class LookedOnly extends Error {}
 /** A script's statements, one by one: Postgres runs one per prepared statement. */
-const statements = (file: string) => readFileSync(file, 'utf8').split(/;s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
+const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
 type Check = 'H' | 'W' | 'R' | 'V' | 'S' | 'C' | null;
 interface Step {
@@ -146,7 +147,7 @@ describe('Quality Control Plans over real HTTP', () => {
     expect((await quality('POST', '/projects/AFRI-NOPE-1/quality-plans', { item: 'x' })).status).toBe(404);
   });
 
-  it('lets the Quality Engineer and the Workshop Manager (and Admin) draft; management and the project manager see it', async () => {
+  it('lets the Workshop Manager draft as the Quality Engineer did, not the Director; management and the project manager see it', async () => {
     // Past the permission check: the project has its plan already (ADR-054).
     expect((await workshop('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(409);
     expect((await director('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(403);
@@ -179,6 +180,20 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(res.body.stages[2]!.steps.map((s) => s.number)).toEqual(['3.1', '3.2', '3.3', '3.4', '3.5']);
     expect(res.body.stages[2]!.steps[2]).toMatchObject({ description: 'Dye Pen Test', clientCheck: 'W', dataBook: true });
     rev0 = res.body;
+
+    // A record raised against the draft keeps its step when the stages are saved again, the steps reordered.
+    const dye = rev0.stages[2]!.steps[2]!;
+    const filed = await quality<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', section: 'NDE', title: 'DPT report', stepId: dye.id });
+    expect(filed.status).toBe(201);
+    const reordered = asInput(rev0.stages);
+    reordered[2]!.steps = [reordered[2]!.steps[2]!, ...reordered[2]!.steps.filter((_, i) => i !== 2)];
+    const saved = await quality<Plan>('PATCH', `/quality-plans/${rev0.id}`, { stages: reordered });
+    expect(saved.status).toBe(200);
+    const moved = saved.body.stages[2]!.steps[0]!;
+    expect(moved).toMatchObject({ number: '3.1', description: 'Dye Pen Test' });
+    expect((await prisma.qualityRecord.findUniqueOrThrow({ where: { id: filed.body.id } })).stepId).toBe(moved.id);
+    rev0 = (await quality<Plan>('PATCH', `/quality-plans/${rev0.id}`, { stages })).body;
+    expect((await prisma.qualityRecord.findUniqueOrThrow({ where: { id: filed.body.id } })).stepId).toBe(rev0.stages[2]!.steps[2]!.id);
 
     const emptyStage = await quality<ApiErrorBody>('PATCH', `/quality-plans/${rev0.id}`, { stages: [{ name: 'Document Review', steps: [] }] });
     expect(emptyStage.status).toBe(400);
@@ -272,10 +287,12 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(plans.body.revisions.map((r) => [r.revision, r.status])).toEqual([[1, 'DRAFT'], [0, 'APPROVED']]);
   });
 
-  it('lists the draft for the project on the Quality page, and superseded plans only on request', async () => {
-    const list = await workshop<Array<{ id: string; projectNumber: string; revision: number; status: string; steps: number }>>('GET', `/quality-plans?projectNumber=${projectNumber}`);
+  it('lists one plan a project on the Quality page, its draft while there is one, and others only on request', async () => {
+    type Row = { id: string; projectNumber: string; revision: number; status: string; steps: number };
+    const list = await workshop<Row[]>('GET', `/quality-plans?projectNumber=${projectNumber}`);
     expect(list.status).toBe(200);
-    expect(list.body.map((p) => [p.revision, p.status])).toEqual([[1, 'DRAFT'], [0, 'APPROVED']]);
+    expect(list.body.map((p) => [p.revision, p.status])).toEqual([[1, 'DRAFT']]);
+    expect((await workshop<Row[]>('GET', `/quality-plans?projectNumber=${projectNumber}&status=APPROVED`)).body.map((p) => p.revision)).toEqual([0]);
     expect((await workshop('GET', '/quality-plans?status=NOPE')).status).toBe(400);
   });
 
@@ -340,6 +357,10 @@ describe('Quality Control Plans over real HTTP', () => {
     const draft = await quality<Plan>('POST', `/quality-plans/${rev1.id}/revisions`, { note: 'Started by mistake' });
     expect(draft.status).toBe(201);
     expect(draft.body.revision).toBe(2);
+    // A draft is approved or thrown away before the project is completed.
+    const held = await admin<ApiErrorBody>('PATCH', `/projects/${projectNumber}`, { status: 'COMPLETED' });
+    expect(held.status).toBe(409);
+    expect(held.body.error.message).toContain('Rev 2 is still a draft');
     const gone = await quality<{ discarded: boolean }>('DELETE', `/quality-plans/${draft.body.id}`);
     expect(gone.status).toBe(200);
     expect((await quality('GET', `/quality-plans/${draft.body.id}`)).status).toBe(404);
@@ -357,6 +378,10 @@ describe('Quality Control Plans over real HTTP', () => {
     await expect(prisma.qualityPlan.create({
       data: { projectNumber, revision: 9, status: 'DRAFT', approvedAt: new Date(), item: plan.item, createdById: plan.createdById },
     })).rejects.toThrow();
+    // An approved or superseded plan names who approved it (migration 86).
+    await expect(prisma.qualityPlan.create({
+      data: { projectNumber, revision: 9, status: 'SUPERSEDED', approvedAt: new Date(), item: plan.item, createdById: plan.createdById },
+    })).rejects.toThrow(/quality_plans_approval_check/);
   });
 
   it('completes the project once its plan in force is uploaded signed', async () => {
@@ -402,6 +427,7 @@ describe('Quality Control Plans over real HTTP', () => {
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE p.code IN ('view:quality', 'manage:quality')`)[0]!.n;
     const before = await grants(prisma);
     const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_85)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_81)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_80)) await tx.$executeRawUnsafe(statement);

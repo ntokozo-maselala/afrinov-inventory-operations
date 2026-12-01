@@ -2266,7 +2266,7 @@ the print and signed-copy pieces built here.
 `QualityRecords.test.tsx`.
 
 ### ADR-053 — Forms printed from the system and signed on paper: the Certificate of Conformance and the Dimensional Inspection Report
-**Date:** 2026-11-26 · **Status:** Accepted
+**Date:** 2026-11-26 · **Status:** Accepted; amended by ADR-055 (a COC is issued against the approved plan, not after hold points) and ADR-058
 
 **Context:** ADR-052 printed the data pack index for signing on paper and
 took the signed scan back. Two more forms in AFRI-1404's pack are filled the
@@ -2354,7 +2354,7 @@ approver as recorded. A draft has no "submitted" step: it waits on the
 approver once every step names how Workshop or Quality takes part.
 
 ### ADR-055 — A quality plan is signed on paper, and its signed copy uploaded
-**Date:** 2026-11-27 · **Status:** Accepted · Supersedes ADR-049
+**Date:** 2026-11-27 · **Status:** Accepted · Supersedes ADR-049 · Amends ADR-050, ADR-051 and ADR-053
 
 **Context:** ADR-049 had each step of a plan in force signed in the system,
 column by column, with hold points enforced and progress shown. The owner

@@ -8,9 +8,10 @@
 // Before generating, the gaps are listed: an unsigned index, the plan's signed
 // copy not uploaded, an applicable item with nothing filed, a document with no
 // file, a data book step with no record, an NCR still open, a concession still
-// waiting. A pack can be generated with gaps, as a draft to check; each
+// waiting, a record filed under an item the index no longer has as applicable. A pack can be generated with gaps, as a draft to check; each
 // generation is a new version, kept with the index it used. The Quality
-// Engineer approves the latest version only with no gaps, built from the
+// Engineer approves the latest version only with no gaps (then or now, and no
+// file that could not be read), built from the
 // signed index and the plan still in force, and nothing changed since; a
 // later approval supersedes it.
 import { Prisma, QualityPlanStatus } from '@prisma/client';
@@ -29,7 +30,8 @@ import { printCoc, printConcession, printInspectionReport, type InspectionPart }
 export const packNumber = (projectNumber: string) => qcpNumber(projectNumber).replace(/-02$/, '-14');
 
 const recordInclude = {
-  files: { select: { id: true, fileName: true, contentType: true, size: true, signedCopy: true } },
+  // In the order uploaded, so the last signed copy is the latest.
+  files: { select: { id: true, fileName: true, contentType: true, size: true, signedCopy: true }, orderBy: [{ uploadedAt: 'asc' as const }, { id: 'asc' as const }] },
   createdBy: { select: { name: true } },
   events: { where: { action: 'CLOSE' }, include: { actor: { select: { name: true } } }, orderBy: { at: 'desc' as const }, take: 1 },
 } satisfies Prisma.QualityRecordInclude;
@@ -86,7 +88,7 @@ function itemsOf(g: Gathered) {
 }
 
 /** What is missing before the pack can be approved. */
-function gapsOf(g: Gathered, items: ReturnType<typeof itemsOf>['items']): string[] {
+function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): string[] {
   const gaps: string[] = [];
   if (!g.plan) return ['There is no approved quality plan.'];
   if (!g.index) return ['There is no data pack index yet: draft it from the template.'];
@@ -103,6 +105,8 @@ function gapsOf(g: Gathered, items: ReturnType<typeof itemsOf>['items']): string
       if (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN') gaps.push(`${r.number}: not closed with its disposition`);
     }
   }
+  // Filed under an item this index doesn't have, or marks not applicable (a revision took it out): it would be left out.
+  for (const r of outside) if (r.indexItemKey) gaps.push(`${r.number}: filed under an item that isn't applicable on Index Rev ${g.index.revision}: file it under another item`);
   for (const s of g.plan.steps) {
     if (s.dataBook && s.records.length === 0) gaps.push(`${stepNumber(s)} ${s.description}: no record for the data book`);
   }
@@ -152,7 +156,7 @@ export const DataPackService = {
         records: i.records.map((r) => ({ id: r.id, number: r.number, title: r.title, kind: r.kind, files: r.files.length })),
       })),
       outside: outside.map((r) => ({ id: r.id, number: r.number, title: r.title, kind: r.kind })),
-      gaps: gapsOf(g, items),
+      gaps: gapsOf(g, itemsOf(g)),
       packs: packs.map(packView),
     };
   },
@@ -169,8 +173,9 @@ export const DataPackService = {
       if (!g.project.active) throw Errors.invalidState(`Project ${projectNumber} is ${g.project.status.toLowerCase()}.`);
       if (!g.plan) throw Errors.invalidState('A data pack is generated from an approved quality plan.');
       if (!g.index) throw Errors.invalidState('Draft the data pack index first: the pack holds what it lists.');
-      const { items } = itemsOf(g);
-      const gaps = gapsOf(g, items);
+      const placed = itemsOf(g);
+      const { items } = placed;
+      const gaps = gapsOf(g, placed);
       const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
       const last = await tx.dataPack.aggregate({ where: { projectNumber }, _max: { version: true } });
       const version = (last._max.version ?? 0) + 1;
@@ -269,14 +274,17 @@ export const DataPackService = {
       const found = await tx.dataPack.findUnique({ where: { id }, select: { projectNumber: true } });
       if (!found) throw Errors.notFound('Data pack');
       await tx.$executeRaw`SELECT project_number FROM projects WHERE project_number = ${found.projectNumber} FOR UPDATE`;
-      const pack = await tx.dataPack.findUniqueOrThrow({ where: { id }, select: { id: true, version: true, status: true, planId: true, indexId: true, projectNumber: true, generatedAt: true } });
+      const pack = await tx.dataPack.findUniqueOrThrow({ where: { id }, select: { id: true, version: true, status: true, planId: true, indexId: true, projectNumber: true, generatedAt: true, gaps: true } });
       if (pack.status !== 'DRAFT') throw Errors.invalidState(`Version ${pack.version} is already ${pack.status.toLowerCase()}.`);
       const latest = await tx.dataPack.aggregate({ where: { projectNumber: pack.projectNumber }, _max: { version: true } });
       if (latest._max.version !== pack.version) throw Errors.invalidState(`Version ${latest._max.version} is newer: approve that one.`);
       const g = await gather(pack.projectNumber, tx);
       if (!g.plan || g.plan.id !== pack.planId) throw Errors.invalidState('The quality plan has been revised since this version was generated: generate it again.');
       if (!g.index || g.index.id !== pack.indexId) throw Errors.invalidState('The index has changed since this version was generated: generate it again.');
-      const gaps = gapsOf(g, itemsOf(g).items);
+      // What the PDF was built with: a gap then, or a file that couldn't be read and stands as a page saying so.
+      const builtWith = Array.isArray(pack.gaps) ? pack.gaps : [];
+      if (builtWith.length > 0) throw Errors.invalidState(`Version ${pack.version} was generated with gaps or a file that couldn't be read (${builtWith.slice(0, 3).join('; ')}${builtWith.length > 3 ? ` and ${builtWith.length - 3} more` : ''}): put them right and generate it again.`, { gaps: builtWith });
+      const gaps = gapsOf(g, itemsOf(g));
       if (gaps.length > 0) throw Errors.invalidState(`The pack still has gaps: ${gaps.slice(0, 3).join('; ')}${gaps.length > 3 ? ` and ${gaps.length - 3} more` : ''}.`, { gaps });
       const changed = await lastChange(pack.projectNumber, pack.planId, tx);
       if (changed && changed > pack.generatedAt) throw Errors.invalidState('Records, the signed plan or the index have changed since this version was generated: generate it again.');
@@ -285,6 +293,13 @@ export const DataPackService = {
       await tx.auditLogEntry.create({ data: { actorId, action: 'APPROVE', entityType: 'DataPack', entityId: id, after: { version: pack.version } } });
       return packView(approved);
     });
+  },
+
+  /** The pack's project, read without its PDF. */
+  async projectOf(id: string) {
+    const pack = await prisma.dataPack.findUnique({ where: { id }, select: { projectNumber: true } });
+    if (!pack) throw Errors.notFound('Data pack');
+    return pack.projectNumber;
   },
 
   async getPdf(id: string) {

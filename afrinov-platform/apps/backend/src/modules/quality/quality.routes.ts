@@ -281,8 +281,9 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/quality-plans/:id/signed-copy', { preHandler: [app.authenticate] }, async (req, reply) => {
+    // Whether they may see the project is decided before the file is read.
+    await requireSeesProject(req, await QualityPlanService.projectOf(idOf(req)));
     const c = await QualityPlanService.getSignedCopy(idOf(req));
-    await requireSeesProject(req, c.plan.projectNumber);
     return reply.type(c.contentType).header('x-content-type-options', 'nosniff')
       .header('content-disposition', `attachment; filename="${c.fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(c.fileName)}`)
       .send(Buffer.from(c.data));
@@ -368,8 +369,8 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/data-pack-indexes/:id/signed-copy', { preHandler: [app.authenticate] }, async (req, reply) => {
+    await requireSeesProject(req, await DataPackIndexService.projectOf(idOf(req)));
     const x = await DataPackIndexService.getSigned(idOf(req));
-    await requireSeesProject(req, x.projectNumber);
     const name = x.signedFileName ?? `Index Rev ${x.revision}`;
     return reply.type(x.signedContentType ?? 'application/pdf').header('x-content-type-options', 'nosniff')
       .header('content-disposition', `attachment; filename="${name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`)
@@ -396,8 +397,8 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/data-packs/:id/pdf', { preHandler: [app.authenticate] }, async (req, reply) => {
+    await requireSeesProject(req, await DataPackService.projectOf(idOf(req)));
     const pack = await DataPackService.getPdf(idOf(req));
-    await requireSeesProject(req, pack.projectNumber);
     const name = `${pack.projectNumber} Data Pack v${pack.version}.pdf`;
     return reply
       .type('application/pdf')
@@ -407,8 +408,8 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/quality-files/:id', { preHandler: [app.authenticate] }, async (req, reply) => {
+    await requireSeesProject(req, await QualityRecordService.fileProjectOf(idOf(req)));
     const file = await QualityRecordService.getFile(idOf(req));
-    await requireSeesProject(req, file.record.projectNumber);
     const ascii = file.fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
     return reply
       .type(file.contentType)

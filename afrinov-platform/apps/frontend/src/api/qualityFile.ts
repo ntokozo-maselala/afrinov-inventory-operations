@@ -1,7 +1,13 @@
-// A quality record's files (ADR-050): sent to the server as the file itself,
+// Quality files (ADR-050 to ADR-055): sent to the server as the file itself,
 // not as JSON, with its name in the X-File-Name header, and downloaded back as
-// it was filed. The server reads the type from the file's first bytes.
-import { getToken, type ApiError } from './client';
+// they were filed. The server reads the type from the file's first bytes.
+//
+// They go through the client's own rules: an upload waits as long as any
+// other change and, if it times out or the connection drops, is
+// OUTCOME_UNKNOWN (the server may have kept it: check before sending it
+// again); a download is abandoned as a read is. Error messages pass the
+// client's check, so no raw server text reaches the screen.
+import { MUTATION_TIMEOUT_MS, REQUEST_TIMEOUT_MS, getToken, networkError, parseErrorBody, type ApiError } from './client';
 import { errorMessage, triggerDownload } from './exportReport';
 
 /** As the server takes it; the rest of the API takes 1 MB. */
@@ -9,41 +15,49 @@ export const QUALITY_FILE_LIMIT = 10 * 1024 * 1024;
 
 export interface QualityFileInfo { id: string; fileName: string; contentType: string; size: number; uploadedAt: string }
 
-/** Adds the file to the record. Over 10 MB, or not a PDF, JPEG or PNG by its name or type, is refused here, before it is sent. */
-export async function uploadQualityFile(recordId: string, file: File): Promise<QualityFileInfo> {
-  if (file.size > QUALITY_FILE_LIMIT) throw apiError('VALIDATION_ERROR', `${file.name} is larger than 10 MB. Attach a smaller copy.`);
+const auth = (): Record<string, string> => {
+  const token = getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
+/** Over 10 MB, or not a PDF, JPEG or PNG by its name or type, is refused here, before it is sent. */
+function checkFile(file: File, tooBig: string) {
+  if (file.size > QUALITY_FILE_LIMIT) throw apiError('VALIDATION_ERROR', `${file.name} ${tooBig}`);
   if (!/\.(pdf|jpe?g|png)$/i.test(file.name) && !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) {
     throw apiError('VALIDATION_ERROR', `${file.name} is not a PDF, JPEG or PNG.`);
   }
-  const data = new Uint8Array(await file.arrayBuffer());
-  const token = getToken();
-  let res: Response;
-  try {
-    res = await fetch(`/api/v1/quality-records/${encodeURIComponent(recordId)}/files`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/octet-stream',
-        'X-File-Name': encodeURIComponent(file.name),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: data,
-    });
-  } catch {
-    throw apiError('NETWORK_ERROR', 'Unable to reach the server. Check your connection and try again.');
-  }
-  const body = (await res.json().catch(() => null)) as (QualityFileInfo & { error?: ApiError }) | null;
-  if (!res.ok) throw body?.error ?? apiError('INTERNAL_ERROR', res.status === 413 ? 'The file is larger than 10 MB.' : `Upload failed (${res.status})`);
-  return body as QualityFileInfo;
 }
 
-/** Downloads the file as it was filed, under its own name. */
-export async function downloadQualityFile(fileId: string, fileName: string): Promise<void> {
-  const token = getToken();
+/** Posts the file to the path and answers with what the server returns. */
+async function sendFile<T>(path: string, file: File, tooBig: string): Promise<T> {
+  checkFile(file, tooBig);
+  const body = new Uint8Array(await file.arrayBuffer());
   let res: Response;
   try {
-    res = await fetch(`/api/v1/quality-files/${encodeURIComponent(fileId)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  } catch {
-    throw new Error('Unable to reach the server. Check your connection and try again.');
+    res = await fetch(`/api/v1${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name), ...auth() },
+      body,
+      signal: AbortSignal.timeout(MUTATION_TIMEOUT_MS),
+    });
+  } catch (err) {
+    throw networkError(err, 'POST');
+  }
+  const data = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok) {
+    if (res.status === 413) throw apiError('VALIDATION_ERROR', `${file.name} is larger than 10 MB.`);
+    throw parseErrorBody(data, res.status, res.headers.get('x-request-id'));
+  }
+  return data as T;
+}
+
+/** Downloads a file the API serves (a printed form, a signed copy, a pack), under the name given. */
+export async function downloadFrom(path: string, fileName: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, { headers: auth(), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  } catch (err) {
+    throw new Error(networkError(err, 'GET').message);
   }
   if (!res.ok) throw new Error(await errorMessage(res));
   triggerDownload(await res.blob(), fileName);
@@ -53,94 +67,32 @@ function apiError(code: string, message: string): ApiError {
   return { code, message };
 }
 
-/** Downloads a version of a project's data pack (ADR-051). */
-export async function downloadDataPack(packId: string, fileName: string): Promise<void> {
-  const token = getToken();
-  let res: Response;
-  try {
-    res = await fetch(`/api/v1/data-packs/${encodeURIComponent(packId)}/pdf`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  } catch {
-    throw new Error('Unable to reach the server. Check your connection and try again.');
-  }
-  if (!res.ok) throw new Error(await errorMessage(res));
-  triggerDownload(await res.blob(), fileName);
+/** Adds the file to the record. */
+export function uploadQualityFile(recordId: string, file: File): Promise<QualityFileInfo> {
+  return sendFile(`/quality-records/${encodeURIComponent(recordId)}/files`, file, 'is larger than 10 MB. Attach a smaller copy.');
 }
 
-/** Downloads a file the API serves (a printed index, a signed copy), under the name given. */
-export async function downloadFrom(path: string, fileName: string): Promise<void> {
-  const token = getToken();
-  let res: Response;
-  try {
-    res = await fetch(`/api/v1${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  } catch {
-    throw new Error('Unable to reach the server. Check your connection and try again.');
-  }
-  if (!res.ok) throw new Error(await errorMessage(res));
-  triggerDownload(await res.blob(), fileName);
+/** Downloads the file as it was filed, under its own name. */
+export function downloadQualityFile(fileId: string, fileName: string): Promise<void> {
+  return downloadFrom(`/quality-files/${encodeURIComponent(fileId)}`, fileName);
+}
+
+/** Downloads a version of a project's data pack (ADR-051). */
+export function downloadDataPack(packId: string, fileName: string): Promise<void> {
+  return downloadFrom(`/data-packs/${encodeURIComponent(packId)}/pdf`, fileName);
 }
 
 /** Uploads the signed, stamped scan of a printed data pack index, which signs it (ADR-052). */
-export async function uploadSignedIndex<T>(indexId: string, file: File): Promise<T> {
-  if (file.size > QUALITY_FILE_LIMIT) throw apiError('VALIDATION_ERROR', `${file.name} is larger than 10 MB. Scan it at a lower resolution.`);
-  if (!/\.(pdf|jpe?g|png)$/i.test(file.name) && !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) {
-    throw apiError('VALIDATION_ERROR', `${file.name} is not a PDF, JPEG or PNG.`);
-  }
-  const token = getToken();
-  let res: Response;
-  try {
-    res = await fetch(`/api/v1/data-pack-indexes/${encodeURIComponent(indexId)}/signed-copy`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: new Uint8Array(await file.arrayBuffer()),
-    });
-  } catch {
-    throw apiError('NETWORK_ERROR', 'Unable to reach the server. Check your connection and try again.');
-  }
-  const body = (await res.json().catch(() => null)) as (T & { error?: ApiError }) | null;
-  if (!res.ok) throw body?.error ?? apiError('INTERNAL_ERROR', res.status === 413 ? 'The file is larger than 10 MB.' : `Upload failed (${res.status})`);
-  return body as T;
+export function uploadSignedIndex<T>(indexId: string, file: File): Promise<T> {
+  return sendFile(`/data-pack-indexes/${encodeURIComponent(indexId)}/signed-copy`, file, 'is larger than 10 MB. Scan it at a lower resolution.');
 }
 
-/** Uploads the signed, stamped copy of a COC or inspection report printed from the system (ADR-053). */
-export async function uploadRecordSignedCopy(recordId: string, file: File): Promise<QualityFileInfo> {
-  if (file.size > QUALITY_FILE_LIMIT) throw apiError('VALIDATION_ERROR', `${file.name} is larger than 10 MB. Scan it at a lower resolution.`);
-  if (!/\.(pdf|jpe?g|png)$/i.test(file.name) && !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) {
-    throw apiError('VALIDATION_ERROR', `${file.name} is not a PDF, JPEG or PNG.`);
-  }
-  const token = getToken();
-  let res: Response;
-  try {
-    res = await fetch(`/api/v1/quality-records/${encodeURIComponent(recordId)}/signed-copy`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: new Uint8Array(await file.arrayBuffer()),
-    });
-  } catch {
-    throw apiError('NETWORK_ERROR', 'Unable to reach the server. Check your connection and try again.');
-  }
-  const body = (await res.json().catch(() => null)) as (QualityFileInfo & { error?: ApiError }) | null;
-  if (!res.ok) throw body?.error ?? apiError('INTERNAL_ERROR', res.status === 413 ? 'The file is larger than 10 MB.' : `Upload failed (${res.status})`);
-  return body as QualityFileInfo;
+/** Uploads the signed, stamped copy of a form printed from the system: a COC, inspection report or concession (ADR-053). */
+export function uploadRecordSignedCopy(recordId: string, file: File): Promise<QualityFileInfo> {
+  return sendFile(`/quality-records/${encodeURIComponent(recordId)}/signed-copy`, file, 'is larger than 10 MB. Scan it at a lower resolution.');
 }
 
 /** Uploads the plan in force signed on paper and stamped, once every step is signed (ADR-055); a second upload replaces the first. */
-export async function uploadPlanSignedCopy<T>(planId: string, file: File): Promise<T> {
-  if (file.size > QUALITY_FILE_LIMIT) throw apiError('VALIDATION_ERROR', `${file.name} is larger than 10 MB. Scan it at a lower resolution.`);
-  if (!/\.(pdf|jpe?g|png)$/i.test(file.name) && !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) {
-    throw apiError('VALIDATION_ERROR', `${file.name} is not a PDF, JPEG or PNG.`);
-  }
-  const token = getToken();
-  let res: Response;
-  try {
-    res = await fetch(`/api/v1/quality-plans/${encodeURIComponent(planId)}/signed-copy`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: new Uint8Array(await file.arrayBuffer()),
-    });
-  } catch {
-    throw apiError('NETWORK_ERROR', 'Unable to reach the server. Check your connection and try again.');
-  }
-  const body = (await res.json().catch(() => null)) as (T & { error?: ApiError }) | null;
-  if (!res.ok) throw body?.error ?? apiError('INTERNAL_ERROR', res.status === 413 ? 'The file is larger than 10 MB.' : `Upload failed (${res.status})`);
-  return body as T;
+export function uploadPlanSignedCopy<T>(planId: string, file: File): Promise<T> {
+  return sendFile(`/quality-plans/${encodeURIComponent(planId)}/signed-copy`, file, 'is larger than 10 MB. Scan it at a lower resolution.');
 }

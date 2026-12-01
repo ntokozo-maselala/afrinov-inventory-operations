@@ -29,11 +29,15 @@ import { Errors } from '../../shared/errors.js';
 import { stepNumber } from './quality-steps.js';
 import { printCoc, printConcession, printInspectionReport, type InspectionPart } from './forms-pdf.js';
 
-/** An index item key of the project's index in use (draft or signed), not one of its fixed items. */
+/**
+ * An applicable item of the index the pack is built from (its draft while one is being made, else the signed one),
+ * not one of its fixed items: a record filed anywhere else would be left out of the pack.
+ */
 async function checkIndexItem(projectNumber: string, key: string, tx: Prisma.TransactionClient) {
-  const indexes = await tx.dataPackIndex.findMany({ where: { projectNumber, status: { in: ['DRAFT', 'SIGNED'] } }, select: { items: true } });
-  const items = indexes.flatMap((i) => i.items as Array<{ key: string; fixed: string | null }>);
-  if (!items.some((i) => i.key === key && !i.fixed)) throw Errors.validation("That item is not on this project's data pack index");
+  const index = await tx.dataPackIndex.findFirst({ where: { projectNumber, status: { in: ['DRAFT', 'SIGNED'] } }, orderBy: [{ status: 'asc' }, { revision: 'desc' }], select: { items: true } });
+  const item = ((index?.items ?? []) as Array<{ key: string; fixed?: string | null; applicable?: boolean }>).find((i) => i.key === key);
+  if (!item || item.fixed) throw Errors.validation("That item is not on this project's data pack index");
+  if (item.applicable === false) throw Errors.validation('That item of the index is marked not applicable: nothing is filed under it');
 }
 
 export const QUALITY_FILE_LIMIT = 10 * 1024 * 1024;
@@ -86,8 +90,10 @@ export const CONCESSION_AFFECTS = ['SAFETY', 'INTERCHANGEABILITY', 'STRENGTH', '
 function checkedParts(value: unknown): InspectionPart[] {
   if (!Array.isArray(value) || value.length === 0) throw Errors.validation('Add at least one part to inspect');
   if (value.length > 20) throw Errors.validation('A report has at most 20 parts');
+  const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
   return value.map((p, i) => {
-    const part = p as Record<string, unknown>;
+    if (!isObject(p)) throw Errors.validation(`Part ${i + 1} is not a part: give its number, name and rows`);
+    const part = p;
     const partNo = text(part.partNo, 100, `Part ${i + 1}'s number`);
     if (!partNo) throw Errors.validation(`Give part ${i + 1} its part number`);
     const features = Array.isArray(part.features) ? part.features : [];
@@ -96,7 +102,8 @@ function checkedParts(value: unknown): InspectionPart[] {
     return {
       partNo, name: text(part.name, 200, `Part ${partNo}'s name`) ?? '',
       features: features.map((x, n) => {
-        const f = x as Record<string, unknown>;
+        if (!isObject(x)) throw Errors.validation(`Row ${String.fromCharCode(65 + n)} of ${partNo} is not a row of the report`);
+        const f = x;
         // A row may be left blank: printed empty for the floor to fill in, as the paper's rows A to L.
         return {
           feature: text(f.feature, 200, `Feature ${String.fromCharCode(65 + n)} of ${partNo}`) ?? '', nominal: text(f.nominal, 50, 'The nominal') ?? '', tolerance: text(f.tolerance, 50, 'The tolerance') ?? '',
@@ -336,7 +343,7 @@ export const QualityRecordService = {
     });
   },
 
-  /** Changes a record's title and fields while it is still open (not for an issued COC or a filed document). */
+  /** Changes a record's title and fields while it is still open, or a filed document's title and revision; never an issued COC, or a form once its signed copy is in. */
   async update(id: string, input: { title?: string | null; fields?: Record<string, unknown>; documentRevision?: string | null }, actorId: string) {
     return prisma.$transaction(async (tx) => {
       const r = await tx.qualityRecord.findUnique({ where: { id } });
@@ -346,9 +353,11 @@ export const QualityRecordService = {
       if (!has(roles, 'QUALITY_ENGINEER') && r.createdById !== actorId) throw Errors.forbidden('Only whoever raised it, or the Quality Engineer, changes it.');
       const editable = r.kind === 'DOCUMENT' ? r.status === 'FILED' : (r.status === 'OPEN' || r.status === 'PENDING');
       if (!editable || r.kind === 'COC') throw Errors.invalidState(`${r.number} is ${r.status.toLowerCase()} and can no longer be changed.`);
-      // What was signed is what stands: once its signed copy is in, a concession is no longer changed.
-      if (r.kind === 'CONCESSION' && (await tx.qualityFile.count({ where: { recordId: id, signedCopy: true } })) > 0) {
-        throw Errors.invalidState(`${r.number} has its signed copy: record the outcome from it, or withdraw it and raise another.`);
+      // What was signed is what stands: once its signed copy is in, a concession or inspection report is no longer changed.
+      if ((r.kind === 'CONCESSION' || r.kind === 'INSPECTION_REPORT') && (await tx.qualityFile.count({ where: { recordId: id, signedCopy: true } })) > 0) {
+        throw Errors.invalidState(r.kind === 'CONCESSION'
+          ? `${r.number} has its signed copy: record the outcome from it, or withdraw it and raise another.`
+          : `${r.number} has its signed copy: close it with the dispositions written on it, or withdraw it and prepare another.`);
       }
       const merged = { ...(r.fields as Record<string, unknown>), ...(input.fields ?? {}) };
       const plan = await tx.qualityPlan.findFirst({ where: { projectNumber: r.projectNumber, status: { not: 'SUPERSEDED' } } });
@@ -420,8 +429,8 @@ export const QualityRecordService = {
             if (!qe) throw Errors.forbidden('An NCR is closed by the Quality Engineer.');
             if (typeof d.effective !== 'boolean' || typeof d.satisfied !== 'boolean') throw Errors.validation('Say whether the action is effective and whether the originator is satisfied');
             const closing = { effective: d.effective, satisfied: d.satisfied, comments: note };
-            // An action that didn't work sends it back to be corrected again.
-            data = { status: d.effective ? 'CLOSED' : 'OPEN', fields: { ...fields, closing } as Prisma.InputJsonValue };
+            // Closed only when the action worked and the originator is satisfied; otherwise it goes back to be corrected again.
+            data = { status: d.effective && d.satisfied ? 'CLOSED' : 'OPEN', fields: { ...fields, closing } as Prisma.InputJsonValue };
           } else if (r.kind === 'INSPECTION_REPORT') {
             if (r.status !== 'OPEN') refuse('closed');
             if (!qe) throw Errors.forbidden('An inspection report is closed by the Quality Engineer.');
@@ -473,7 +482,8 @@ export const QualityRecordService = {
         }
       }
       await tx.qualityRecord.update({ where: { id }, data });
-      await event(tx, id, actorId, input.action === 'CLOSE' && r.kind === 'NCR' && d.effective === false ? 'NOT_EFFECTIVE' : input.action, note,
+      const reopened = input.action === 'CLOSE' && r.kind === 'NCR' ? (d.effective === false ? 'NOT_EFFECTIVE' : d.satisfied === false ? 'NOT_SATISFIED' : null) : null;
+      await event(tx, id, actorId, reopened ?? input.action, note,
         input.action === 'CLOSE' && r.kind === 'NCR' ? { effective: d.effective, satisfied: d.satisfied } : undefined);
       return shape(await load(id, tx));
     });
@@ -540,6 +550,13 @@ export const QualityRecordService = {
       return { pdf, fileName: `${r.number} Concession Request.pdf`, projectNumber: r.projectNumber };
     }
     throw Errors.validation('Only a Certificate of Conformance, an inspection report or a concession is printed to sign');
+  },
+
+  /** The project a file's record belongs to, read without the file. */
+  async fileProjectOf(fileId: string) {
+    const f = await prisma.qualityFile.findUnique({ where: { id: fileId }, select: { record: { select: { projectNumber: true } } } });
+    if (!f) throw Errors.notFound('File');
+    return f.record.projectNumber;
   },
 
   async getFile(fileId: string) {

@@ -104,10 +104,17 @@ describe('Data pack index over real HTTP', () => {
     expect(test.status).toBe(201);
     expect(test.body.indexItemKey).toBe(hydro.key);
     expect((await quality('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', section: 'TEST', title: 'x', indexItemKey: 'nope' })).status).toBe(400);
+    // Nothing is filed under an item marked not applicable: it would be left out of the pack.
+    const welders = index.items.find((i) => i.name === 'Welder Qualifications')!;
+    const notApplicable = await quality<ApiErrorBody>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', section: 'WELDING', title: 'x', indexItemKey: welders.key });
+    expect(notApplicable.status).toBe(400);
+    expect(notApplicable.body.error.message).toContain('not applicable');
+    // By its section: a test document goes under Final Assembly, whose default section it is.
+    const assembly = (await quality<{ id: string; number: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', section: 'TEST', title: 'Final assembly photographs' })).body;
     const photo = (await quality<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', section: 'PICTURE', title: 'Final product photo' })).body;
     const overview = await quality<{ items: Array<{ name: string; records: Array<{ number: string }> }>; outside: Array<{ title: string }> }>('GET', `/projects/${projectNumber}/data-pack`);
     expect(overview.body.items.find((i) => i.name === 'Hydrostatic test')?.records).toHaveLength(1);
-    expect(overview.body.items.find((i) => i.name === 'Final Assembly')?.records).toHaveLength(0);
+    expect(overview.body.items.find((i) => i.name === 'Final Assembly')?.records.map((r) => r.number)).toEqual([assembly.number]);
     // No item takes pictures on this index: the photo is outside the pack until filed under one.
     expect(overview.body.outside.map((r) => r.title)).toEqual(['Final product photo']);
     const finalAssembly = index.items.find((i) => i.name === 'Final Assembly')!;
@@ -115,6 +122,16 @@ describe('Data pack index over real HTTP', () => {
     expect(moved.status).toBe(200);
     expect(moved.body.indexItemKey).toBe(finalAssembly.key);
     expect((await storeman('PATCH', `/quality-records/${photo.id}/index-item`, { indexItemKey: null })).status).toBe(403);
+
+    // An item with records filed under it stays on the index, and the Index and QCP items stay what they are.
+    const withoutHydro = index.items.filter((i) => i.key !== hydro.key);
+    const removing = await quality<ApiErrorBody>('PATCH', `/data-pack-indexes/${index.id}`, { items: withoutHydro });
+    expect(removing.status).toBe(409);
+    expect(removing.body.error.message).toContain('filed under it');
+    const reclassed = index.items.map((i) => (i.fixed === 'QCP' ? { ...i, fixed: null } : i));
+    expect((await quality('PATCH', `/data-pack-indexes/${index.id}`, { items: reclassed })).body).toMatchObject({ items: expect.arrayContaining([expect.objectContaining({ fixed: 'QCP' })]) });
+    const newFixed = [...index.items, { key: null, name: 'Another plan', fixed: 'QCP', applicable: true, defaultSection: null, defaultKinds: [] }];
+    expect((await quality('PATCH', `/data-pack-indexes/${index.id}`, { items: newFixed })).status).toBe(400);
   });
 
   it("prints on Afrinov's form, and is signed by uploading the stamped scan", async () => {
@@ -144,6 +161,10 @@ describe('Data pack index over real HTTP', () => {
     expect(all.body.signed.revision).toBe(1);
     expect(all.body.draft).toBeNull();
     expect(all.body.revisions.map((r) => [r.revision, r.status])).toEqual([[1, 'SIGNED'], [0, 'SUPERSEDED']]);
+    // Only a draft is printed for signing.
+    const printOf = (id: string) => fetch(`http://127.0.0.1:${server.port}/api/v1/data-pack-indexes/${id}/print`, { headers: { authorization: `Bearer ${qualityToken}` } });
+    expect((await printOf(rev.body.id)).status).toBe(409);
+    expect((await printOf(index.id)).status).toBe(409);
   });
 
   it('rolls migration 81 back and forward again, inside a transaction it then undoes', async () => {

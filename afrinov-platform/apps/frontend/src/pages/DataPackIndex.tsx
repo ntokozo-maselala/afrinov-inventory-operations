@@ -2,9 +2,10 @@
 // its draft is edited on. Each index starts from a built-in default list, not
 // edited in the app. A project's index is shown and signed on the Data pack tab
 // (DataPack.tsx).
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
+import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { useAuth } from '../auth';
 import { usePermissions } from '../hooks/usePermissions';
 import { Button } from '../components/Button';
@@ -70,15 +71,13 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
   const [rows, setRows] = useState<Row[]>(() => toRows(initial));
   const [start] = useState(() => JSON.stringify(initial));
   const [discarding, setDiscarding] = useState(false);
+  // Where a link clicked with changes unsaved was going: followed once the person discards them.
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  const navigate = useNavigate();
   const set = (i: number, change: Partial<IndexItem>) => setRows((all) => all.map((r, j) => (j === i ? { ...r, ...change } : r)));
   const items = (): IndexItem[] => rows.map(({ rowKey: _rowKey, ...item }) => item);
   const dirty = asPage && JSON.stringify(items()) !== start;
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useLeaveGuard(dirty, setLeavingTo);
   const cancel = () => (dirty ? setDiscarding(true) : onCancel());
   return (
     <div className={asPage ? 'surface-card' : undefined}>
@@ -129,7 +128,8 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
       </div>
       {asPage && (
         <ConfirmDialog
-          open={discarding} onClose={() => setDiscarding(false)} onConfirm={() => { setDiscarding(false); onCancel(); }}
+          open={discarding || leavingTo !== null} onClose={() => { setDiscarding(false); setLeavingTo(null); }}
+          onConfirm={() => { const to = leavingTo; setDiscarding(false); setLeavingTo(null); if (to) navigate(to); else onCancel(); }}
           title="Discard changes to the index?" description="What you have changed is not saved." confirmLabel="Discard" cancelLabel="Keep editing" destructive
         />
       )}
