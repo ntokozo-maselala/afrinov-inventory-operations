@@ -77,6 +77,19 @@ describe('when the mapping must not be refreshed', () => {
     expect(refreshBlockedBy(a, read.problems, read.mapping)).toMatch(/column/);
   });
 
+  it('waits when a required column appears twice, as a blank copy would pass for the reviewed one', () => {
+    const wb = new ExcelJS.Workbook();
+    const items = wb.addWorksheet('Items');
+    items.addRow(['Category', 'Old Product ID', 'Item name', 'Location as written', 'New SKU', 'Unit of measure', 'New SKU']);
+    items.addRow(['Consumables', 'P-001', 'Grinding disc', 'Stores', 'DISC-1', 'box', null]);
+    const locations = wb.addWorksheet('Locations');
+    locations.addRow(['Location as written', 'Rows', 'Platform location', 'Type', 'Located in']);
+    const read = readMappingSheets(wb);
+    expect(read.problems).toContainEqual(expect.objectContaining({ code: 'MAPPING_HEADER_MISSING', sheet: 'Items', detail: 'Two or more "New SKU" columns' }));
+    const a = analyse([main('CONSUMABLES', 2, 'P-001', 'Grinding disc', 'Stores', 1)]);
+    expect(refreshBlockedBy(a, read.problems, read.mapping)).toMatch(/column/);
+  });
+
   it('waits when the mapping has no item rows at all', () => {
     const a = analyse([main('CONSUMABLES', 2, 'P-001', 'Grinding disc', 'Stores', 1)]);
     expect(refreshBlockedBy(a, [], { items: [], locations: [stores] })).toMatch(/no item rows/);

@@ -330,6 +330,14 @@ export function readMappingSheets(wb: ExcelJS.Workbook): { mapping: Mapping; pro
     if (missing.length > 0) {
       problems.push({ code: 'MAPPING_HEADER_MISSING', sheet: name, detail: `No ${missing.map((h) => `"${h}"`).join(', ')} column` });
     }
+    // Two columns with one header: only the last is read, and a blank copy
+    // would pass for the reviewed one.
+    const seen = new Map<string, number>();
+    ws.getRow(1).eachCell((cell) => { const t = textOf(cell.value)?.toLowerCase(); if (t) seen.set(t, (seen.get(t) ?? 0) + 1); });
+    const repeated = required.filter((h) => (seen.get(h.toLowerCase()) ?? 0) > 1);
+    if (repeated.length > 0) {
+      problems.push({ code: 'MAPPING_HEADER_MISSING', sheet: name, detail: `Two or more ${repeated.map((h) => `"${h}"`).join(', ')} columns` });
+    }
   }
 
   if (items) {

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-12-01 by="Ntokozo Maselala" body=36ffb6cc731b -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-12-01 by="Ntokozo Maselala" body=fd4851564ae6 -->
 
 # Migration Strategy
 
@@ -95,8 +95,11 @@ files go to `import-reports/` (git-ignored: they contain business data).
    **Check** column and is listed for review until a person clears the cell;
    each row it leaves out, as the workbook no longer has it, is listed in the
    dry-run report. A row repeated in the mapping itself is kept, and still
-   blocks, as does a renamed or missing column header. The run that refreshes
-   never imports; the next one may.
+   blocks, as does a required column header (Category, Old Product ID, Item
+   name, Location as written, New SKU, Unit of measure; on Locations,
+   Location as written, Platform location, Type) that is missing, renamed or
+   repeated; an optional one, such as Located in, is only listed for review.
+   The run that refreshes never imports; the next one may.
    **Identical repeated rows** of materials (same item, place, stock figures
    and Required Stock) are counted once, keeping both Product IDs, and listed
    for review; when their prices differ, the first row's is used (or the
