@@ -1,3 +1,14 @@
+<!-- afrinov:document-control: written by `npm run docs:stamp` from docs/document-control/register.json. Do not edit by hand. -->
+<table>
+<tr>
+<td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
+<td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-002</b></td>
+<td align="center"><b><i>Database Schema</i></b><br><i>Data Architecture</i></td>
+<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+</tr>
+</table>
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-01 by="Sbonakaliso Ngcobo" body=dee43e31737f -->
+
 # Database Schema
 
 **Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
@@ -32,8 +43,9 @@ Enums: `MaterialCategory` FASTENERS_SLUGS_INSULATION, TOOLING_PPE_ELECTRICAL,
 PROJECT_MATERIAL, CONSUMABLES, TOOLS · `LocationType` RACK, STOREROOM,
 SHOP_FLOOR_AREA, CONTAINER, OFF_SITE · `RackStatus` ACTIVE, INACTIVE, FULL ·
 `RecipientType` WORKER, MACHINE, SITE, CONTRACTOR. Project status values
-(PLANNING, ACTIVE, ON_HOLD, COMPLETED, CANCELLED) are checked in application
-code only; the column is free text (TD-024).
+(PLANNING, ACTIVE, ON_HOLD, COMPLETED, CANCELLED) are checked by the database
+(`projects_status_check`, migration `20260101000057_project_status_decides`;
+TD-024 resolved; checked against the code at `f659e5d`, 2026-11-26).
 
 ## Procurement
 | Table (model) | Key columns | Constraints and notes |

@@ -4,6 +4,7 @@
 // mode keeps it in the mock's memory.
 import { FRONTEND_ONLY, getToken, type ApiError } from './client';
 import { errorMessage, triggerDownload } from './exportReport';
+import { loadMockApi } from './mockModules';
 
 /** As the server takes it; the rest of the API takes 1 MB. */
 export const QUOTE_FILE_LIMIT = 10 * 1024 * 1024;
@@ -19,7 +20,7 @@ export async function uploadQuoteFile<T>(rfqId: string, supplierId: string, file
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') throw apiError('VALIDATION_ERROR', `${file.name} is not a PDF. The RFQ asks for quotations back as PDF.`);
   const data = new Uint8Array(await file.arrayBuffer());
   if (FRONTEND_ONLY) {
-    const { mockPutQuoteFile } = await import('../mock/mockApi');
+    const { mockPutQuoteFile } = await loadMockApi();
     return mockPutQuoteFile(rfqId, supplierId, file.name, data) as Promise<T>;
   }
   const token = getToken();
@@ -45,7 +46,7 @@ export async function uploadQuoteFile<T>(rfqId: string, supplierId: string, file
 /** Downloads the quotation as it was attached, under its own name. */
 export async function downloadQuoteFile(rfqId: string, supplierId: string, fileName: string, api = '/rfqs'): Promise<void> {
   if (FRONTEND_ONLY) {
-    const { mockGetQuoteFile } = await import('../mock/mockApi');
+    const { mockGetQuoteFile } = await loadMockApi();
     const file = mockGetQuoteFile(rfqId, supplierId);
     triggerDownload(new Blob([file.data as BlobPart], { type: 'application/pdf' }), file.fileName);
     return;

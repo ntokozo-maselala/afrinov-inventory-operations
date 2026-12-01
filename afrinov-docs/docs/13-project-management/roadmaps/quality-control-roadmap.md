@@ -1,3 +1,14 @@
+<!-- afrinov:document-control: written by `npm run docs:stamp` from docs/document-control/register.json. Do not edit by hand. -->
+<table>
+<tr>
+<td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
+<td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-019</b></td>
+<td align="center"><b><i>Afrinov OMS: Quality Control Roadmap</i></b><br><i>Roadmap</i></td>
+<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+</tr>
+</table>
+<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-01 by="Sbonakaliso Ngcobo" body=5e17c71e3a79 -->
+
 # Afrinov OMS: Quality Control Roadmap
 
 Nov 26, 2026 · Sbonakaliso Ngcobo

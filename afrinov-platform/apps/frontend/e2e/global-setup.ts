@@ -1,5 +1,6 @@
 // Playwright global setup: boots the REAL backend (current source) on port 4000
 // and the REAL frontend Vite dev server on port 5173 (proxied to the backend),
+// both on 127.0.0.1 only, never the local network (e2e/origin.ts),
 // so E2E tests exercise the full browser -> frontend -> HTTP -> backend -> DB
 // stack. Both are stopped with everything they started: at teardown, by an
 // exit hook if the run ends before it (an error), and by the terminal's
@@ -12,6 +13,7 @@ import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { loadTestEnvironmentFile, requireIsolatedTestDatabaseUrl } from '../../backend/scripts/test-environment.js';
 import { frontendDir, backendDir } from '../playwright.config.js';
+import { FRONTEND_HOST, FRONTEND_ORIGIN, FRONTEND_PORT } from './origin.js';
 import { assertPortFree, assertRunning, startServer, stopServer, stopServersOnExit, waitUntilReady } from './servers.js';
 
 /** One readiness check: the URL answers 2xx within two seconds. */
@@ -30,7 +32,7 @@ export default async function globalSetup(_config: FullConfig): Promise<() => Pr
     throw new Error('SEED_ADMIN_PASSWORD is required for the seeded test admin in the Playwright suite.');
   }
   await assertPortFree(4000, 'the backend');
-  await assertPortFree(5173, 'the frontend');
+  await assertPortFree(FRONTEND_PORT, 'the frontend');
   // If the runner exits before teardown (an error, a process.exit), the
   // servers would outlive it: this stops them as it exits.
   stopServersOnExit(() => [frontend, backend]);
@@ -60,7 +62,7 @@ async function startBoth(databaseUrl: string): Promise<void> {
       NODE_ENV: 'test',
       PORT: '4000',
       HOST: '127.0.0.1',
-      CORS_ORIGIN: 'http://localhost:5173',
+      CORS_ORIGIN: FRONTEND_ORIGIN,
     },
   );
   backend.stdout.on('data', (d) => process.stdout.write(`[backend] ${d}`));
@@ -70,7 +72,7 @@ async function startBoth(databaseUrl: string): Promise<void> {
 
   frontend = startServer(
     'npx',
-    ['vite', '--port', '5173', '--host', '--strictPort'],
+    ['vite', '--port', String(FRONTEND_PORT), '--host', FRONTEND_HOST, '--strictPort'],
     frontendDir,
     {
       VITE_FRONTEND_ONLY: 'false',
@@ -80,7 +82,7 @@ async function startBoth(databaseUrl: string): Promise<void> {
   frontend.stdout.on('data', (d) => process.stdout.write(`[frontend] ${d}`));
   frontend.stderr.on('data', (d) => process.stderr.write(`[frontend] ${d}`));
 
-  await waitUntilReady(frontend, 'the frontend', answersOk('http://127.0.0.1:5173/'), 90_000);
+  await waitUntilReady(frontend, 'the frontend', answersOk(`${FRONTEND_ORIGIN}/`), 90_000);
   // A server that lost its port to another process exits soon after it
   // tries to listen, but the other process may have answered the readiness
   // check first. Give both a moment, then make sure they are still ours.

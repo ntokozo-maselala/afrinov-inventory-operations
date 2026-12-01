@@ -1,3 +1,14 @@
+<!-- afrinov:document-control: written by `npm run docs:stamp` from docs/document-control/register.json. Do not edit by hand. -->
+<table>
+<tr>
+<td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
+<td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-005</b></td>
+<td align="center"><b><i>Implementation roadmap</i></b><br><i>Engineering Assurance</i></td>
+<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+</tr>
+</table>
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-005 updated=2026-11-27 by="Ntokozo Maselala" body=a709a55644aa -->
+
 # Implementation roadmap
 
 What was completed in this workstream, what remains, and the conditions under
@@ -33,6 +44,10 @@ integration tests and PR CI all worked. Added the missing automated gates:
 - **DATA-03 fixed:** the missing `inventory_balances` foreign keys are added by a
   forward migration that refuses to run on orphan rows. Refusal, recovery and
   enforcement all verified on real PostgreSQL.
+- **ARCH-01 fixed (2026-11-11, ADR-036):** no change may leave no active Admin,
+  and once two exist two are kept, under the `afrinov:admins` lock; nobody
+  deactivates themselves or removes their own Admin role
+  (`identity.service.test.ts`).
 
 ### Phase 4 — Supply chain
 
@@ -51,7 +66,7 @@ CI/CD, risk register, exceptions, roadmap, and this file's siblings.
 | Item | Why | Acceptance criteria |
 |---|---|---|
 | **SEC-07** rotate the committed admin password | The value is in public history | Account rotated or deleted; no reuse; outcome recorded in `EXCEPTIONS.md` |
-| **Branch protection** on `main` | The gates exist but are not enforcing until required | The checks listed in `CI_CD_ARCHITECTURE.md` are required; one approving review; stale approvals dismissed |
+| **An approving review** on `main` | Branch protection is in force (GATE-02, done 2026-11-27: eleven required checks, `CI_CD_ARCHITECTURE.md`), but with one maintainer no review can be required: an author can't approve their own pull request | Require one approving review once there is a second maintainer |
 | **CODEOWNERS** | Route auth/authz/migration/ledger paths to the right reviewers | File added once owning teams are named; those paths require an owner review |
 
 ### Priority 2 — Before any production release (OPS-01)
@@ -76,7 +91,6 @@ this repository alone:
 | Canary / feature-flag rollout | There is a deployment platform that supports it and the risk profile justifies it |
 | Mutation testing | The suite is stable in CI and critical-rule coverage needs strengthening; start with `authorization.ts` and the inventory service |
 | Coverage of critical paths as a gate | A meaningful, stable coverage baseline exists; gate only on critical modules, not a global percentage |
-| Last-admin guard (ARCH-01) | The business policy and recovery route are agreed |
 | Idempotency contract (ARCH-02) | The product decides at-most-once semantics per operation |
 | `trustProxy` / shared rate-limit store (SEC-05) | The real proxy/replica topology is known |
 | Host CSP (SEC-06) | The static-host owner is identified |

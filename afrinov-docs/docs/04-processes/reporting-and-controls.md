@@ -1,3 +1,14 @@
+<!-- afrinov:document-control: written by `npm run docs:stamp` from docs/document-control/register.json. Do not edit by hand. -->
+<table>
+<tr>
+<td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
+<td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-004</b></td>
+<td align="center"><b><i>Process: Reporting &amp; Controls</i></b><br><i>Business Process</i></td>
+<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+</tr>
+</table>
+<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-11-26 by="Ntokozo Maselala" body=2d0c56a91066 -->
+
 # Process: Reporting & Controls
 
 **Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
@@ -78,8 +89,8 @@ daylight saving): a movement at 00:30 on the 1st belongs to the new month.
   it — no parallel summary numbers are stored.
 - Known inconsistency: the inventory report's currency comes from the
   `REPORT_CURRENCY` environment variable, the other reports' from the
-  `general.defaultCurrency` setting (TD-012). The dashboard's tile notes
-  say "below 20%/40% of required" even if the bands are changed (TD-025).
+  `general.defaultCurrency` setting (TD-012). (The dashboard's tile notes
+  now show the stock status bands as set; TD-025 is resolved, checked against the code at `f659e5d`, 2026-11-26.)
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/reporting/reporting.routes.ts:26-198`
@@ -87,5 +98,5 @@ daylight saving): a movement at 00:30 on the 1st belongs to the new month.
 - `afrinov-platform/apps/backend/src/shared/inventory/stock-status.ts:1-54`
 - `afrinov-platform/apps/backend/src/modules/reporting/consumption.service.ts:1-9`
 - `afrinov-platform/apps/backend/src/modules/reporting/month-end.service.ts:1-84`
-- `afrinov-platform/apps/backend/src/modules/reporting/report.service.ts:138`
-- `afrinov-platform/apps/frontend/src/pages/Dashboard.tsx:61-62`
+- `afrinov-platform/apps/backend/src/modules/reporting/report.service.ts:168` (checked against the code at `f659e5d`, 2026-11-26)
+- `afrinov-platform/apps/frontend/src/pages/Dashboard.tsx:295-296` (checked against the code at `f659e5d`, 2026-11-26)

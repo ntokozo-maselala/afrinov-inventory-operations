@@ -1,3 +1,14 @@
+<!-- afrinov:document-control: written by `npm run docs:stamp` from docs/document-control/register.json. Do not edit by hand. -->
+<table>
+<tr>
+<td width="104" align="center"><img src="document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
+<td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-004</b></td>
+<td align="center"><b><i>Documentation index</i></b><br><i>Index</i></td>
+<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+</tr>
+</table>
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-004 updated=2026-11-27 by="Ntokozo Maselala" body=89db0d85b19a -->
+
 # Documentation index
 
 This is the repository-wide starting point for Afrinov documentation. The
@@ -47,7 +58,12 @@ audits, project entry points, and code-adjacent guides.
   [documentation inventory](audits/documentation-inventory.md) records each
   original document's disposition; the
   [reorganization report](audits/documentation-reorganization-report.md)
-  records changes and validation.
+  records changes and validation. The
+  [current defects report](audits/current-defects-report.md) lists every defect
+  the registers record as open, with each entry that names code checked against it.
+  The [production readiness audit](audits/system/production-readiness-audit.md)
+  (2026-11-27) tested the running API as well as the code; its verdict is the
+  [production readiness assessment](engineering/PRODUCTION_READINESS_ASSESSMENT.md).
 - Earlier reports retained for historical context are in
   [`docs/archive/`](archive/README.md). Archived reports describe their
   original point in time and are not current technical references.
@@ -62,3 +78,12 @@ historical reports to `docs/archive/` only when their historical value is
 clear. Update this index and relevant local indexes when paths change. Use
 relative Markdown links and verify them after moving a document. Do not add
 secrets, generated build output, or dependency documentation to this tree.
+
+Every controlled document carries the Afrinov header: logo, document ID, title,
+and the date of its last change and who made it. Start a new document from
+[`document-control/templates/`](document-control/templates/), and after adding,
+changing, moving or removing any document run `npm run docs:stamp` from
+`afrinov-platform/` and commit what it writes; CI checks it. The standard is the
+[Style Guide](document-control/STYLE_GUIDE.md), the list of documents the
+[Document Register](document-control/DOCUMENT_REGISTER.md), and the procedure
+[Document Control](document-control/README.md).

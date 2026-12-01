@@ -7,6 +7,8 @@
 //
 // The mode is decided once at module load. The real API path is never
 // executed when mock mode is active.
+import { loadMockApi } from './mockModules';
+
 export interface ApiError {
   code: string;
   message: string;
@@ -302,7 +304,7 @@ let mockApi: ApiShape | null = null;
 
 async function getMockApi(): Promise<ApiShape> {
   if (mockApi) return mockApi;
-  const mod = await import('../mock/mockApi.js');
+  const mod = await loadMockApi();
   mockApi = mod.createMockApi();
   return mockApi;
 }

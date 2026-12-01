@@ -11,7 +11,14 @@ file.
   `workspaces` but does not exist yet.
   - `apps/backend/` — Fastify 5 REST API, Prisma 7, PostgreSQL 16, Zod, Vitest.
   - `apps/frontend/` — React SPA (Vite, Tailwind CSS 4), Vitest and Playwright.
-- `.github/workflows/` — CI: `backend-ci.yml`, `frontend-ci.yml`, `codeql.yml`.
+- `.github/workflows/` — CI: `backend-ci.yml`, `frontend-ci.yml`,
+  `security-ci.yml`, `codeql.yml`, `docs-ci.yml`. Backend and Frontend CI run
+  on every pull request so their checks can be required on `main` (GATE-02):
+  never put a `paths:` filter on their `pull_request` trigger. A new job there
+  `needs: changes` with the same `if:` as its neighbours, and a name no other
+  job in any workflow has (`Backend: …`, `Frontend: …`), since required checks
+  match by name; then add it to the required checks
+  (`docs/engineering/CI_CD_ARCHITECTURE.md`, "Branch protection").
 - `afrinov-docs/docs/` — the specification set.
 - `docs/README.md` — documentation index. `task_context.md` — orientation.
 
@@ -30,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1366, frontend 1615)
+npm test               # both workspaces (backend 1464, frontend 1672)
 npm run build          # both workspaces
 ```
 
@@ -96,6 +103,15 @@ update the pins.
 - **Prisma 8** — only `8.0.0-rc.*` prereleases exist; stay on 7.x.
 - **`@types/node`** — track the Node major (currently `^24`), not npm `latest`
   (`26.x`), so types match the runtime.
+- **`pg` 9** — `pg` comes only through `@prisma/adapter-pg`. Prisma runs parts
+  of one query side by side on an interactive transaction's single connection;
+  `pg` 8 queues them and warns ("Calling client.query() when the client is
+  already executing a query"), and `pg` 9 drops that queueing. Never add an
+  override that lifts `pg` to 9. On each Prisma upgrade, run
+  `npx cross-env NODE_OPTIONS=--trace-deprecation npm run test:integration --workspace=@afrinov/backend`
+  and check whether the warning has gone. `src/db/pg-hold.test.ts` fails if
+  `pg` 9 is installed, so `pg` 9 can't arrive unnoticed; the trace check on an
+  upgrade is still yours to run (RE-01).
 
 Re-check these with `npm outdated --workspaces --long` before assuming they are
 still blocked.
@@ -143,7 +159,15 @@ Use these forms; the older spellings still work but are deprecated or removed.
   route that reads `?limit` by hand uses `pageLimit(raw, max)`
   (`src/shared/paging.ts`), never `Number(q['limit'])`: `abc` became `take: NaN`
   (a 500) and `-1` the oldest rows. An enum filter is checked against its list
-  first (as `GET /settings?category` is against `SETTING_SECTIONS`).
+  first (as `GET /settings?category` is against `SETTING_SECTIONS`): a raw query
+  string passed straight to a Prisma enum goes through `enumFilter(raw, Enum,
+  name)` (`src/shared/query-filters.ts`), never `as Prisma.…WhereInput['type']`;
+  a route that parses its query with a Zod schema uses `z.enum` there instead
+  (as `/reports/inventory` does).
+  Prisma's refusal of an unknown enum value has no error code, so it was a 500
+  logged as a defect (TD-029); `integration/query-filters.real-http.test.ts`
+  lists the routes. A test fixture uses real enum values: the in-memory fakes
+  accept any string, PostgreSQL does not.
 - **A failed refresh keeps data only for availability failures.** `useApi`
   marks `stale` for `SERVICE_UNAVAILABLE`/`NETWORK_ERROR`/`TIMEOUT`; `FORBIDDEN`
   and `UNAUTHENTICATED` clear it, so a permission loss is never shown as "here
@@ -342,8 +366,13 @@ Use these forms; the older spellings still work but are deprecated or removed.
   A sign-in that began before `users.password_changed_at` is refused, and while
   `must_change_password` is set (an Admin's temporary password) only
   `/auth/me`, `/auth/refresh`, `/auth/password` and `/auth/logout` answer. Any path that sets a
-  password sets `passwordChangedAt` too. `UserService.update` refuses a change
-  that leaves no active Admin, or that brings two or more down to one
+  password sets `passwordChangedAt` too. No answer carries a raw user row, so
+  `passwordHash` never leaves the server (AUD-006, TD-028): the user-management
+  answers (`/users`) select `USER_FIELDS`, sign-in, renewal and password change
+  return `toSessionUser` (built field by field from `SESSION_USER_INCLUDE`), and
+  `/auth/me` answers from the token's claims (all in `src/modules/identity/`).
+  `UserService.update` refuses a change that leaves no active Admin, or that
+  brings two or more down to one
   (`MIN_ADMINS`, kept in step with `src/lib/admins.ts`), under the
   `afrinov:admins` lock (ADR-036).
 - **Controls (ADR-039).** Only `edit:unit_cost` (Admin, Procurement) sets an
@@ -379,6 +408,15 @@ Use these forms; the older spellings still work but are deprecated or removed.
   unit cost then, and the month's report and stock used in it read those.
   Reopening needs a reason. A new report that values a past period at unit
   cost reads `MonthCloseService.pricesFor` for closed months.
+- **Every document carries the Afrinov header; the tool writes it.** Logo,
+  document ID, title over type, last updated and by whom, between
+  `afrinov:document-control` comments at the top of each controlled Markdown
+  file. After adding, changing, moving or removing a document, run
+  `npm run docs:stamp` (from `afrinov-platform/`) and commit what it writes;
+  `docs-ci.yml` fails otherwise. Never edit the header by hand, and never
+  reuse an ID. Scope, IDs (interim `AFRI-OMS-…`) and people are in
+  `docs/document-control/register.json`; the standard is
+  `docs/document-control/STYLE_GUIDE.md`. This file is outside the scope.
 - **The seed loads demo data only with `SEED_DEMO_DATA=true`, never in
   production** (`src/db/seed-plan.ts`). Reference data (permissions, roles,
   settings, the admin) goes before the `if (!plan.demo)` return in
