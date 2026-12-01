@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=583068e768c2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=1e5f09f550e6 -->
 
 # Changelog
 
@@ -27,7 +27,7 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 - `cross-spawn` is 7.1.2, past the critical advisory GHSA-ghv9-86vm-4v8m
   (CVE-2026-137199: command injection on Windows when spawning batch files,
   fixed in 7.1.0). An in-range update of a dependency of Prisma, ESLint and
-  `cross-env`; no code changed.
+  `cross-env`; no application source files changed.
 - A list or report asked for with a `?category=` or `?type=` value it doesn't know
   now answers **400** ("category must be one of …", "type must be one of …")
   instead of **500**. One exception, as before: a Movements report
