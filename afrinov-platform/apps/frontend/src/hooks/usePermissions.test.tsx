@@ -199,10 +199,13 @@ describe('usePermissions — the role check sheet', () => {
     PROCUREMENT_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'sales:view', 'labourRates:view'],
     // The Director approves a Sales RFQ's price.
     // The Director stands in for the Workshop Manager on project issues (ADR-043).
-    DIRECTOR: ['orders:approve', 'orders:view', 'sales:view', 'sales:approve', 'labourRates:view', 'issues:approve', 'issues:view'],
-    CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view'],
+    DIRECTOR: ['orders:approve', 'orders:view', 'sales:view', 'sales:approve', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:waiting'],
+    CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view', 'quality:view'],
     // The Workshop Manager keeps the labour rates.
-    WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view'],
+    WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:draft', 'quality:waiting'],
+    // Owns each project's Quality Control Plan (ADR-048) and signs columns B and C (ADR-049).
+    QUALITY_ENGINEER: ['quality:view', 'quality:manage', 'quality:draft', 'quality:waiting'],
+    // Approves concessions as Engineering and answers technical queries (ADR-050).
     TECHNICIAN: ['inventory:issue', 'inventory:return', 'tools:lend', 'issues:view'],
     VIEWER: [],
   };

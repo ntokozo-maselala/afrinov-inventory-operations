@@ -68,6 +68,19 @@ export type IdempotencyEndpoint =
   | 'POST /projects/:projectNumber/schedules'
   | 'POST /project-schedules/:id/next-month'
   | 'POST /project-schedules/:id/steps'
+  // A project's quality plan and its revisions (ADR-048).
+  | 'POST /projects/:projectNumber/quality-plans'
+  | 'POST /quality-plans/:id/revisions'
+  // Signing a hold point (ADR-049).
+  | 'POST /quality-plan-steps/:id/sign-offs'
+  | 'POST /quality-plan-steps/:id/not-applicable'
+  // Raising a quality record (ADR-050).
+  | 'POST /projects/:projectNumber/quality-records'
+  // Generating a data pack (ADR-051).
+  | 'POST /projects/:projectNumber/data-packs'
+  // The data pack index and its revisions (ADR-052).
+  | 'POST /projects/:projectNumber/data-pack-index'
+  | 'POST /data-pack-indexes/:id/revisions'
   // Not a POST, but moving the later steps adds days: a replay must not move them twice.
   | 'PATCH /project-steps/:id';
 

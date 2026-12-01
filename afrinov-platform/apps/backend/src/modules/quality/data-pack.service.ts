@@ -1,0 +1,295 @@
+// A project's data pack (ADR-051, its index ADR-052).
+//
+// The pack holds what its index says: the cover, the index page (the signed
+// scan once uploaded), the Quality Control Plan (its signed scan once uploaded,
+// ADR-055, else the plan as printed for signing), then each applicable item of
+// the index behind its divider, with the records filed under it
+// (data-pack-index.service.ts decides which item a record goes under).
+// Before generating, the gaps are listed: an unsigned index, the plan's signed
+// copy not uploaded, an applicable item with nothing filed, a document with no
+// file, a data book step with no record, an NCR still open, a concession still
+// waiting. A pack can be generated with gaps, as a draft to check; each
+// generation is a new version, kept with the index it used. The Quality
+// Engineer approves the latest version only with no gaps, built from the
+// signed index and the plan still in force, and nothing changed since; a
+// later approval supersedes it.
+import { Prisma, QualityPlanStatus } from '@prisma/client';
+import { prisma } from '../../shared/db.js';
+import { inTx } from '../../shared/tx.js';
+import { Errors } from '../../shared/errors.js';
+import { qcpNumber } from './qcp-template.js';
+import { stepNumber } from './quality-steps.js';
+import { printQcp } from './qcp-pdf.js';
+import { buildDataPackPdf, type PackFile, type PackRecord } from './data-pack-pdf.js';
+import { indexNumber, itemOf, type IndexItem } from './data-pack-index.service.js';
+import { SIGNED_FORMS } from './quality-record.service.js';
+import { printCoc, printConcession, printInspectionReport, type InspectionPart } from './forms-pdf.js';
+
+/** The pack's number: AFRI-02A-<job>-06-05-14, the folder of the paper pack. */
+export const packNumber = (projectNumber: string) => qcpNumber(projectNumber).replace(/-02$/, '-14');
+
+const recordInclude = {
+  files: { select: { id: true, fileName: true, contentType: true, size: true, signedCopy: true } },
+  createdBy: { select: { name: true } },
+  events: { where: { action: 'CLOSE' }, include: { actor: { select: { name: true } } }, orderBy: { at: 'desc' as const }, take: 1 },
+} satisfies Prisma.QualityRecordInclude;
+
+type RecordRow = Prisma.QualityRecordGetPayload<{ include: typeof recordInclude }>;
+
+/** A record is in the pack unless withdrawn, rejected, or a concession still waiting. */
+const inPack = (r: RecordRow) => r.status !== 'WITHDRAWN' && r.status !== 'REJECTED' && !(r.kind === 'CONCESSION' && r.status !== 'APPROVED');
+
+async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
+  const user = await db.user.findUnique({ where: { id: actorId }, select: { roles: { select: { role: { select: { name: true } } } } } });
+  return (user?.roles ?? []).map((r) => r.role.name);
+}
+
+/** The plan in force, the index in use (its draft when one is being made, else the signed one), and the records. */
+async function gather(projectNumber: string, db: Prisma.TransactionClient | typeof prisma) {
+  const project = await db.project.findUnique({ where: { projectNumber }, select: { projectNumber: true, name: true, client: true, active: true, status: true } });
+  if (!project) throw Errors.notFound('Project');
+  const plan = await db.qualityPlan.findFirst({
+    where: { projectNumber, status: QualityPlanStatus.APPROVED },
+    include: {
+      signedCopy: { select: { uploadedAt: true } },
+      steps: {
+        orderBy: [{ stageNo: 'asc' }, { position: 'asc' }],
+        include: {
+          records: { where: { status: { notIn: ['WITHDRAWN', 'REJECTED'] } }, select: { id: true } },
+        },
+      },
+    },
+  });
+  const indexes = await db.dataPackIndex.findMany({
+    where: { projectNumber, status: { in: ['DRAFT', 'SIGNED'] } },
+    select: { id: true, revision: true, status: true, items: true },
+    orderBy: { revision: 'desc' },
+  });
+  const index = indexes.find((i) => i.status === 'DRAFT') ?? indexes.find((i) => i.status === 'SIGNED') ?? null;
+  const records = await db.qualityRecord.findMany({ where: { projectNumber }, include: recordInclude, orderBy: [{ createdAt: 'asc' }, { number: 'asc' }] });
+  return { project, plan, index, records };
+}
+
+type Gathered = Awaited<ReturnType<typeof gather>>;
+
+/** Each item of the index with the records it holds, and the records no applicable item holds. */
+function itemsOf(g: Gathered) {
+  const items = (g.index?.items ?? []) as unknown as IndexItem[];
+  const placed = new Map<string, RecordRow[]>();
+  const outside: RecordRow[] = [];
+  for (const r of g.records.filter(inPack)) {
+    const item = itemOf(items, r);
+    if (item && item.applicable) placed.set(item.key, [...(placed.get(item.key) ?? []), r]);
+    else outside.push(r);
+  }
+  return { items: items.map((i) => ({ ...i, records: placed.get(i.key) ?? [] })), outside };
+}
+
+/** What is missing before the pack can be approved. */
+function gapsOf(g: Gathered, items: ReturnType<typeof itemsOf>['items']): string[] {
+  const gaps: string[] = [];
+  if (!g.plan) return ['There is no approved quality plan.'];
+  if (!g.index) return ['There is no data pack index yet: draft it from the template.'];
+  if (g.index.status !== 'SIGNED') gaps.push(`Index Rev ${g.index.revision} is not signed yet: print it, have it signed by the Workshop and Quality, and upload the signed copy.`);
+  // ADR-055: the plan is signed on paper; the pack holds the signed, stamped copy.
+  if (!g.plan.signedCopy) gaps.push(`Quality plan Rev ${g.plan.revision} is not uploaded signed yet: once every step is signed and the plan stamped, upload the signed copy.`);
+  for (const i of items) {
+    if (i.fixed || !i.applicable) continue;
+    if (i.records.length === 0) gaps.push(`${i.name}: nothing filed`);
+    for (const r of i.records) {
+      if (r.kind === 'DOCUMENT' && r.files.length === 0) gaps.push(`${r.number} ${r.title}: no file`);
+      // ADR-053: a form printed from the system goes in the pack as signed and stamped.
+      if (SIGNED_FORMS.includes(r.kind) && !r.files.some((f) => f.signedCopy)) gaps.push(`${r.number}: signed copy not uploaded`);
+      if (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN') gaps.push(`${r.number}: not closed with its disposition`);
+    }
+  }
+  for (const s of g.plan.steps) {
+    if (s.dataBook && s.records.length === 0) gaps.push(`${stepNumber(s)} ${s.description}: no record for the data book`);
+  }
+  for (const r of g.records) {
+    if (r.kind === 'NCR' && (r.status === 'OPEN' || r.status === 'CORRECTED')) gaps.push(`${r.number}: still open`);
+    if (r.kind === 'CONCESSION' && r.status === 'PENDING') gaps.push(`${r.number}: waiting for approval`);
+  }
+  return gaps;
+}
+
+/** The last time anything the pack is made of changed: a record, a file, the plan's approval or signed copy, the index. */
+async function lastChange(projectNumber: string, planId: string, db: Prisma.TransactionClient | typeof prisma): Promise<Date | null> {
+  const [rec, ev, plan, idx] = await Promise.all([
+    db.qualityRecord.aggregate({ where: { projectNumber }, _max: { updatedAt: true } }),
+    db.qualityRecordEvent.aggregate({ where: { record: { projectNumber } }, _max: { at: true } }),
+    db.qualityPlan.findUnique({ where: { id: planId }, select: { approvedAt: true, signedCopy: { select: { uploadedAt: true } } } }),
+    db.dataPackIndex.aggregate({ where: { projectNumber }, _max: { updatedAt: true } }),
+  ]);
+  const dates = [rec._max.updatedAt, ev._max.at, plan?.approvedAt, plan?.signedCopy?.uploadedAt, idx._max.updatedAt].filter((d): d is Date => !!d);
+  return dates.length ? new Date(Math.max(...dates.map((d) => d.getTime()))) : null;
+}
+
+const packSelect = {
+  id: true, version: true, status: true, sections: true, gaps: true, pageCount: true, size: true, generatedAt: true, approvedAt: true, indexId: true,
+  generatedBy: { select: { id: true, name: true } }, approvedBy: { select: { id: true, name: true } }, index: { select: { revision: true, status: true } },
+} satisfies Prisma.DataPackSelect;
+
+const packView = (p: Prisma.DataPackGetPayload<{ select: typeof packSelect }>) => ({
+  id: p.id, version: p.version, status: p.status, sections: p.sections, gaps: p.gaps, pageCount: p.pageCount, size: p.size,
+  index: p.index ? { revision: p.index.revision, signed: p.index.status !== 'DRAFT' } : null,
+  generatedBy: p.generatedBy, generatedAt: p.generatedAt.toISOString(), approvedBy: p.approvedBy, approvedAt: p.approvedAt?.toISOString() ?? null,
+});
+
+export const DataPackService = {
+  /** The index in use and the records under each item, what is missing, records outside the pack, and every version so far. */
+  async overview(projectNumber: string) {
+    const g = await gather(projectNumber, prisma);
+    const packs = await prisma.dataPack.findMany({ where: { projectNumber }, orderBy: { version: 'desc' }, select: packSelect });
+    const { items, outside } = itemsOf(g);
+    return {
+      projectNumber,
+      number: packNumber(projectNumber),
+      hasPlan: !!g.plan,
+      index: g.index ? { id: g.index.id, number: indexNumber(projectNumber), revision: g.index.revision, status: g.index.status } : null,
+      items: items.map((i) => ({
+        key: i.key, name: i.name, fixed: i.fixed, applicable: i.applicable,
+        records: i.records.map((r) => ({ id: r.id, number: r.number, title: r.title, kind: r.kind, files: r.files.length })),
+      })),
+      outside: outside.map((r) => ({ id: r.id, number: r.number, title: r.title, kind: r.kind })),
+      gaps: gapsOf(g, items),
+      packs: packs.map(packView),
+    };
+  },
+
+  /**
+   * Generates the next version from the plan in force and the index in use. Gaps don't stop a draft.
+   * @throws {ApiError} FORBIDDEN unless the Quality Engineer; INVALID_STATE without an approved plan or an index, or for a closed project.
+   */
+  async generate(projectNumber: string, actorId: string, within?: Prisma.TransactionClient) {
+    return inTx(within, async (tx) => {
+      if (!(await rolesOf(actorId, tx)).includes('QUALITY_ENGINEER')) throw Errors.forbidden('The data pack is generated by the Quality Engineer.');
+      await tx.$executeRaw`SELECT project_number FROM projects WHERE project_number = ${projectNumber} FOR UPDATE`;
+      const g = await gather(projectNumber, tx);
+      if (!g.project.active) throw Errors.invalidState(`Project ${projectNumber} is ${g.project.status.toLowerCase()}.`);
+      if (!g.plan) throw Errors.invalidState('A data pack is generated from an approved quality plan.');
+      if (!g.index) throw Errors.invalidState('Draft the data pack index first: the pack holds what it lists.');
+      const { items } = itemsOf(g);
+      const gaps = gapsOf(g, items);
+      const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
+      const last = await tx.dataPack.aggregate({ where: { projectNumber }, _max: { version: true } });
+      const version = (last._max.version ?? 0) + 1;
+      const fileIds = items.filter((i) => i.applicable).flatMap((i) => i.records.flatMap((r) => r.files.map((f) => f.id)));
+      const fileData = new Map((await tx.qualityFile.findMany({ where: { id: { in: fileIds } }, select: { id: true, data: true } })).map((f) => [f.id, Buffer.from(f.data)]));
+      const signedIndex = g.index.status === 'SIGNED'
+        ? await tx.dataPackIndex.findUniqueOrThrow({ where: { id: g.index.id }, select: { signedFileName: true, signedContentType: true, signedData: true } })
+        : null;
+      /** A COC, inspection report or concession not signed yet goes in as printed, so the pack shows what is to be signed. */
+      const printed = async (r: RecordRow): Promise<PackFile> => {
+        const f = r.fields as Record<string, unknown>;
+        const s = (v: unknown) => (typeof v === 'string' ? v : null);
+        const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+        const data = r.kind === 'CONCESSION'
+          ? await printConcession({ number: r.number, customer: g.project.client ?? '', supplier: s(f.supplier) ?? 'Afrinov (Pty) Ltd', orderNumber: s(f.orderNumber), drawingNumber: s(f.drawingNumber), description: s(f.description) ?? '', changes: list(f.changes), deviation: s(f.deviation) ?? '', reason: s(f.reason) ?? '', effect: s(f.effect) ?? 'None', affects: list(f.affects), requester: s(f.requester) })
+          : r.kind === 'COC'
+          ? await printCoc({ certificateNumber: r.number, orderNumber: s(f.orderNumber), itemDescription: s(f.itemDescription), deliveryAddress: s(f.deliveryAddress), drawingNumber: s(f.drawingNumber), quantity: s(f.quantity), qualityRepresentative: r.createdBy.name, statement: s(f.statement) ?? '' })
+          : await printInspectionReport({ documentNumber: r.number, revision: r.documentRevision ?? '0', projectNumber, date: s(f.inspectionDate) ?? '', variant: f.variant === 'EXTERNAL' ? 'EXTERNAL' : 'INTERNAL', drawingNumber: s(f.drawingNumber) ?? '', description: s(f.description) ?? '', qualityEngineer: s(f.qualityEngineer) ?? '', parts: (f.parts as InspectionPart[] | undefined) ?? [] });
+        return { fileName: `${r.number}.pdf`, contentType: 'application/pdf', data };
+      };
+      const packFiles = async (r: RecordRow): Promise<PackFile[]> => {
+        const all = r.files.map((f) => ({ fileName: f.fileName, contentType: f.contentType, data: fileData.get(f.id) ?? Buffer.alloc(0), signedCopy: f.signedCopy }));
+        if (!SIGNED_FORMS.includes(r.kind)) return all;
+        const signed = all.filter((f) => f.signedCopy);
+        // The latest signed copy in place of the printed form, then the other files.
+        return [...(signed.length ? [signed.at(-1)!] : [await printed(r)]), ...all.filter((f) => !f.signedCopy)];
+      };
+      const filesOf = new Map<string, PackFile[]>();
+      for (const i of items) if (i.applicable) for (const r of i.records) filesOf.set(r.id, await packFiles(r));
+      const toPack = (r: RecordRow): PackRecord => ({
+        number: r.number, kind: r.kind, title: r.title, status: r.status, section: r.section, documentRevision: r.documentRevision,
+        fields: r.fields as Record<string, unknown>, raisedBy: r.createdBy.name, raisedAt: r.createdAt.toISOString(),
+        approvals: [
+          ...r.events.map((e) => ({ label: 'Closed by', name: e.actor.name, at: e.at.toISOString() })),
+        ],
+        files: filesOf.get(r.id) ?? [],
+        // The COC, inspection report and concession are their own pages, printed or signed, not a list of fields.
+        replaceForm: SIGNED_FORMS.includes(r.kind),
+      });
+      const plan = g.plan;
+      // The plan's page: the signed, stamped scan once uploaded, else the plan as printed for signing.
+      const signedPlan = plan.signedCopy
+        ? await tx.qualityPlanSignedCopy.findUniqueOrThrow({ where: { planId: plan.id }, select: { fileName: true, contentType: true, data: true } })
+        : null;
+      const planPage: PackFile = signedPlan
+        ? { fileName: signedPlan.fileName, contentType: signedPlan.contentType, data: Buffer.from(signedPlan.data) }
+        : {
+          fileName: `${qcpNumber(projectNumber)}.pdf`, contentType: 'application/pdf',
+          data: await printQcp({
+            number: qcpNumber(projectNumber), revision: plan.revision, projectNumber, client: g.project.client, clientOrderNumber: plan.clientOrderNumber,
+            item: plan.item, quantity: plan.quantity, drawingNumber: plan.drawingNumber, drawingRevision: plan.drawingRevision,
+            stages: [...new Set(plan.steps.map((s) => s.stageNo))].map((n) => ({
+              stageNo: n, name: plan.steps.find((s) => s.stageNo === n)!.stageName,
+              steps: plan.steps.filter((s) => s.stageNo === n).map((s) => ({
+                number: stepNumber(s), description: s.description, verificationDocument: s.verificationDocument, dataBook: s.dataBook,
+                workshopCheck: s.workshopCheck, qualityCheck: s.qualityCheck, clientCheck: s.clientCheck, remarks: s.remarks,
+              })),
+            })),
+          }),
+        };
+      const generatedAt = new Date();
+      const built = await buildDataPackPdf({
+        packNumber: packNumber(projectNumber), version, generatedAt, generatedBy: actor.name,
+        project: { number: projectNumber, name: g.project.name, client: g.project.client },
+        index: {
+          number: indexNumber(projectNumber), revision: g.index.revision,
+          signedCopy: signedIndex?.signedData ? { fileName: signedIndex.signedFileName ?? 'signed index', contentType: signedIndex.signedContentType ?? 'application/pdf', data: Buffer.from(signedIndex.signedData) } satisfies PackFile : null,
+        },
+        plan: {
+          number: qcpNumber(projectNumber), revision: plan.revision, item: plan.item, quantity: plan.quantity, clientOrderNumber: plan.clientOrderNumber,
+          drawingNumber: plan.drawingNumber, drawingRevision: plan.drawingRevision, page: planPage, signed: !!signedPlan,
+        },
+        sections: items.map((i) => ({ key: i.key, label: i.name, fixed: i.fixed, applicable: i.applicable, records: i.records.map(toPack) })),
+      });
+      const created = await tx.dataPack.create({
+        data: {
+          projectNumber, planId: plan.id, indexId: g.index.id, version, generatedById: actorId, generatedAt,
+          sections: items.map((i) => ({ key: i.key, label: i.name, applicable: i.applicable, records: i.records.map((r) => r.number) })) as Prisma.InputJsonValue,
+          gaps: [...gaps, ...built.problems] as Prisma.InputJsonValue,
+          pageCount: built.pageCount, size: built.pdf.length, data: new Uint8Array(built.pdf),
+        },
+        select: packSelect,
+      });
+      await tx.auditLogEntry.create({ data: { actorId, action: 'GENERATE', entityType: 'DataPack', entityId: created.id, after: { version, index: g.index.revision, pageCount: built.pageCount, gaps: gaps.length + built.problems.length } } });
+      return packView(created);
+    });
+  },
+
+  /**
+   * Approves the latest version: the Quality Engineer, with no gaps, built from the signed index and the plan still in
+   * force, and nothing changed since it was generated. A pack approved before is superseded.
+   */
+  async approve(id: string, actorId: string) {
+    return prisma.$transaction(async (tx) => {
+      if (!(await rolesOf(actorId, tx)).includes('QUALITY_ENGINEER')) throw Errors.forbidden('The data pack is approved by the Quality Engineer.');
+      const found = await tx.dataPack.findUnique({ where: { id }, select: { projectNumber: true } });
+      if (!found) throw Errors.notFound('Data pack');
+      await tx.$executeRaw`SELECT project_number FROM projects WHERE project_number = ${found.projectNumber} FOR UPDATE`;
+      const pack = await tx.dataPack.findUniqueOrThrow({ where: { id }, select: { id: true, version: true, status: true, planId: true, indexId: true, projectNumber: true, generatedAt: true } });
+      if (pack.status !== 'DRAFT') throw Errors.invalidState(`Version ${pack.version} is already ${pack.status.toLowerCase()}.`);
+      const latest = await tx.dataPack.aggregate({ where: { projectNumber: pack.projectNumber }, _max: { version: true } });
+      if (latest._max.version !== pack.version) throw Errors.invalidState(`Version ${latest._max.version} is newer: approve that one.`);
+      const g = await gather(pack.projectNumber, tx);
+      if (!g.plan || g.plan.id !== pack.planId) throw Errors.invalidState('The quality plan has been revised since this version was generated: generate it again.');
+      if (!g.index || g.index.id !== pack.indexId) throw Errors.invalidState('The index has changed since this version was generated: generate it again.');
+      const gaps = gapsOf(g, itemsOf(g).items);
+      if (gaps.length > 0) throw Errors.invalidState(`The pack still has gaps: ${gaps.slice(0, 3).join('; ')}${gaps.length > 3 ? ` and ${gaps.length - 3} more` : ''}.`, { gaps });
+      const changed = await lastChange(pack.projectNumber, pack.planId, tx);
+      if (changed && changed > pack.generatedAt) throw Errors.invalidState('Records, the signed plan or the index have changed since this version was generated: generate it again.');
+      await tx.dataPack.updateMany({ where: { projectNumber: pack.projectNumber, status: 'APPROVED' }, data: { status: 'SUPERSEDED' } });
+      const approved = await tx.dataPack.update({ where: { id }, data: { status: 'APPROVED', approvedById: actorId, approvedAt: new Date() }, select: packSelect });
+      await tx.auditLogEntry.create({ data: { actorId, action: 'APPROVE', entityType: 'DataPack', entityId: id, after: { version: pack.version } } });
+      return packView(approved);
+    });
+  },
+
+  async getPdf(id: string) {
+    const pack = await prisma.dataPack.findUnique({ where: { id }, select: { projectNumber: true, version: true, data: true } });
+    if (!pack) throw Errors.notFound('Data pack');
+    return pack;
+  },
+};

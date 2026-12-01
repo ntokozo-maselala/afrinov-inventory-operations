@@ -9,6 +9,8 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
 import { ProjectScheduleService } from './project-schedule.service.js';
+import { QualityPlanService } from '../quality/quality-plan.service.js';
+import { QualityRecordService } from '../quality/quality-record.service.js';
 import { toolsOutOn } from '../../shared/inventory/tool-loans.js';
 
 export type ProjectStatus = 'PLANNING' | 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'CANCELLED';
@@ -52,7 +54,7 @@ export const isClosedStatus = (status: string): boolean => status === 'COMPLETED
 
 /** What has to be dealt with before a project can be completed or cancelled (system audit E1). */
 export interface ClosingBlocker {
-  kind: 'ORDER' | 'RFQ' | 'LOAN' | 'APPROVAL' | 'SCHEDULE';
+  kind: 'ORDER' | 'RFQ' | 'LOAN' | 'APPROVAL' | 'SCHEDULE' | 'QUALITY';
   text: string;
   /** ORDER and RFQ: which one, to link to it. */
   id?: string;
@@ -71,13 +73,15 @@ const OPEN_ORDER_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'PARTIALLY
  * don't count.
  */
 async function closingBlockers(projectNumber: string, to: 'COMPLETED' | 'CANCELLED', db: Prisma.TransactionClient): Promise<ClosingBlocker[]> {
-  const [orders, rfqs, tools, waiting, issues, schedules] = await Promise.all([
+  const [orders, rfqs, tools, waiting, issues, schedules, unsignedPlan, ncrs] = await Promise.all([
     db.purchaseOrder.findMany({ where: { projectNumber, status: { in: [...OPEN_ORDER_STATUSES] } }, select: { id: true, number: true, status: true }, orderBy: { number: 'asc' } }),
     db.rfq.findMany({ where: { projectNumber, status: { in: ['DRAFT', 'SENT'] } }, select: { id: true, number: true, status: true }, orderBy: { number: 'asc' } }),
     toolsOutOn(db, { projectNumber }),
     db.adjustmentRequest.count({ where: { status: { in: ['PENDING', 'CHANGES_REQUESTED'] }, OR: [{ projectNumber }, { heldForProject: projectNumber }] } }),
     db.issueRequest.count({ where: { status: 'PENDING', projectNumber } }),
     to === 'COMPLETED' ? ProjectScheduleService.openCount(projectNumber, db) : Promise.resolve(0),
+    to === 'COMPLETED' ? QualityPlanService.signedCopyMissing(projectNumber, db) : Promise.resolve(null),
+    to === 'COMPLETED' ? QualityRecordService.openNcrs(projectNumber, db) : Promise.resolve(0),
   ]);
   const word = (s: string) => s.toLowerCase().replace('_', ' ');
   const blockers: ClosingBlocker[] = [
@@ -89,6 +93,10 @@ async function closingBlockers(projectNumber: string, to: 'COMPLETED' | 'CANCELL
   // ADR-043: approving one would issue to a project that takes no more.
   if (issues > 0) blockers.push({ kind: 'APPROVAL', text: `${issues} issue${issues === 1 ? '' : 's'} of its material waiting for the Workshop Manager: approve, reject or cancel ${issues === 1 ? 'it' : 'them'}` });
   if (schedules > 0) blockers.push({ kind: 'SCHEDULE', text: `${schedules} open schedule${schedules === 1 ? '' : 's'}: finish or cancel ${schedules === 1 ? 'it' : 'them'}` });
+  // ADR-055: the plan is signed on paper as the work is done; until the signed copy is filed the job isn't shown finished. A job called off stops, so it may still be cancelled.
+  if (unsignedPlan) blockers.push({ kind: 'QUALITY', text: `Its quality plan (Rev ${unsignedPlan.revision}) isn't uploaded signed yet: upload the signed copy once every step is signed` });
+  // ADR-050: a non-conformance still open isn't put right yet.
+  if (ncrs > 0) blockers.push({ kind: 'QUALITY', text: `${ncrs} NCR${ncrs === 1 ? '' : 's'} still open: close ${ncrs === 1 ? 'it' : 'them'}` });
   return blockers;
 }
 

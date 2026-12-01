@@ -269,6 +269,53 @@ Use these forms; the older spellings still work but are deprecated or removed.
   stock is a leftover, moved to Stores before it is issued
   (`refuseProjectsItemFromStores`). In integration tests issue to a project
   with `issueToProject` and `workshopManager` (`integration/helpers.ts`).
+- **A quality plan changes only as a draft (ADR-048).** A project's Quality
+  Control Plan is drafted from `quality/qcp-template.ts`, edited while a
+  draft by the Quality Engineer or the Workshop Manager, and approved, or sent
+  back with a note, only by someone holding the `WORKSHOP_MANAGER` or
+  `DIRECTOR` role (`QUALITY_APPROVER_ROLES`, ADR-054; Admin approves only by
+  holding one). An approved plan is never edited: change it with a revision
+  (`QualityPlanService.revise`), which supersedes it when approved. Every
+  change takes the project's row `FOR UPDATE` first; one DRAFT and one
+  APPROVED plan per project are held by partial unique indexes. A project's
+  own manager sees its plan without `view:quality`.
+- **A plan is signed on paper; its scan comes back (ADR-055).** The system
+  keeps no sign-offs and no hold points: the plan in force prints from
+  `quality/qcp-pdf.ts` (`GET /quality-plans/:id/print`), is signed by the
+  Workshop supervisor (A), the Quality Engineer (B) and the client (C), and
+  once every step is signed the `QUALITY_ENGINEER` role uploads the scan to
+  `quality_plan_signed_copies` (its own table, so a plan never loads its file).
+  A project with an approved plan is completed only once it is uploaded. On a
+  revision's approval the step's records follow it (`sameStepKey`). There is
+  no migration 77; the workshop's permission is `contribute:quality`.
+- **Quality records go through `QualityRecordService` (ADR-050).** Each kind
+  (NCR, concession, technical query, COC, document) has its own statuses,
+  held by a CHECK; its form's fields are JSON checked by kind in the service.
+  A concession is signed on paper by two Quality Engineers and its outcome
+  recorded from the signed copy (ADR-057); there is no Engineer role (no
+  migration 78). A project is completed only with no NCR open. Files are PDF, JPEG or PNG up to
+  10 MB, typed from their first bytes, uploaded as `application/octet-stream`
+  (the RFQ module owns the `application/pdf` parser). Rollbacks run newest
+  first: 85, 84, 83, 81, 80, 79, 76.
+- **The data pack is generated, never uploaded (ADR-051).** `DataPackService`
+  builds each version from the plan in force and the records (`data-pack-pdf.ts`:
+  pdfkit for the pages the system draws, `pdf-lib` to merge filed PDFs and
+  images). Its gaps and approval rules live in `data-pack.service.ts`; the
+  plan's page is its signed scan, else the plan as printed, and an unsigned
+  plan is a gap (ADR-055).
+- **The data pack holds what its index lists (ADR-052).** A project's index is
+  copied from the built-in default (migration 81, not edited in the app,
+  ADR-056), edited, printed and signed by uploading
+  the stamped scan; a change after signing is a revision. Records go under an
+  item by `index_item_key`, else by the item whose default section or kind
+  matches (`itemOf` in `data-pack-index.service.ts`); a pack is approved only
+  from the signed index.
+- **A form printed for signing comes back as its signed copy (ADR-053).** A
+  COC, Dimensional Inspection Report or concession (QAS-003) prints from `quality/forms-pdf.ts`
+  (the logo is `afrinov-logo.ts`); the scan is a record file with
+  `signed_copy`, and in the pack the latest one replaces the drawn page, else
+  it is a gap (`SIGNED_FORMS`). A report closes only with its signed copy and
+  a disposition per part; a row may be blank, printed for the floor (ADR-058).
 - **A setting on the page has an effect.** Add a key to `SETTING_CATALOG` only
   with the code that reads it; one nothing reads is retired with a migration
   that deletes its row (ADR-035). A changed description needs a migration too:

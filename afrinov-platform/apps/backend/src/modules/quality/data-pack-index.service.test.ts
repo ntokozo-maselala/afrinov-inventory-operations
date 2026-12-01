@@ -1,0 +1,60 @@
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('../../shared/db.js', () => ({ prisma: {} }));
+const { checkedItems, itemOf, indexNumber, printIndex } = await import('./data-pack-index.service.js');
+
+const base = [
+  { name: 'Index', fixed: 'INDEX' as const },
+  { name: 'QCP – Quality Control Plan', fixed: 'QCP' as const },
+  { name: 'Drawings', defaultSection: 'DRAWING' as const },
+  { name: 'Pickle and passivate' },
+  { name: 'Concession Report', defaultKinds: ['CONCESSION', 'NCR'] },
+];
+
+describe('checkedItems', () => {
+  it('keeps the Index and QCP items applicable, and gives each item a key', () => {
+    const items = checkedItems([{ ...base[0]!, applicable: false }, ...base.slice(1)]);
+    expect(items[0]).toMatchObject({ fixed: 'INDEX', applicable: true });
+    expect(items.every((i) => i.key.length > 0)).toBe(true);
+    expect(new Set(items.map((i) => i.key)).size).toBe(items.length);
+  });
+
+  it('refuses an index without its Index or QCP item, or with either twice', () => {
+    expect(() => checkedItems(base.slice(1))).toThrow(/the Index as an item once/);
+    expect(() => checkedItems([...base, { name: 'QCP again', fixed: 'QCP' }])).toThrow(/Quality Control Plan as an item once/);
+  });
+
+  it('refuses a blank item and a section or form defaulting to two items', () => {
+    expect(() => checkedItems([...base, { name: '  ' }])).toThrow(/needs a description/);
+    expect(() => checkedItems([...base, { name: 'GA drawings', defaultSection: 'DRAWING' }])).toThrow(/section is the default of one item/);
+    expect(() => checkedItems([...base, { name: 'NCRs', defaultKinds: ['NCR'] }])).toThrow(/kind of form is the default of one item/);
+  });
+});
+
+describe('itemOf', () => {
+  const items = checkedItems(base);
+  const pickle = items.find((i) => i.name === 'Pickle and passivate')!;
+
+  it('puts a record under the item it was filed under, else the one its section or kind defaults to', () => {
+    expect(itemOf(items, { kind: 'DOCUMENT', section: 'DRAWING', indexItemKey: null })?.name).toBe('Drawings');
+    expect(itemOf(items, { kind: 'DOCUMENT', section: 'OTHER', indexItemKey: pickle.key })?.name).toBe('Pickle and passivate');
+    expect(itemOf(items, { kind: 'NCR', section: null, indexItemKey: null })?.name).toBe('Concession Report');
+  });
+
+  it('leaves out a record no item takes, and never files one under the Index or QCP', () => {
+    expect(itemOf(items, { kind: 'DOCUMENT', section: 'PICTURE', indexItemKey: null })).toBeNull();
+    expect(itemOf(items, { kind: 'COC', section: null, indexItemKey: null })).toBeNull();
+    expect(itemOf(items, { kind: 'DOCUMENT', section: 'DRAWING', indexItemKey: items[0]!.key })?.name).toBe('Drawings');
+  });
+});
+
+describe('the printed index', () => {
+  it('is numbered for the job and prints as a PDF', async () => {
+    expect(indexNumber('AFRI-1404')).toBe('AFRI-02A-1404-06-05-01');
+    const pdf = await printIndex({ number: 'AFRI-02A-1404-06-05-01', revision: 0, projectNumber: 'AFRI-1404', description: 'Hot Air Distribution Outlet Manifold', orderNumber: '4500606170', items: checkedItems(base) });
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    // One page, as the paper index: the footer at the foot of the page starts no second one.
+    const { PDFDocument } = await import('pdf-lib');
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+  });
+});

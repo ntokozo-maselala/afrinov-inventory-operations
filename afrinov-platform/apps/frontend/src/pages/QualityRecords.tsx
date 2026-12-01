@@ -1,0 +1,855 @@
+// A project's quality records (ADR-050, Quality Control Roadmap phase 4): the
+// NCRs, concessions, technical queries and Certificates of Conformance Afrinov
+// fills, with the fields of its paper forms, and the documents filed as they
+// come, each with its files. Shown on the project's quality plan page; a new
+// record is raised on a page of its own (/quality/:projectNumber/records/new).
+// The server decides every rule; this page offers only what it would allow.
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useApi } from '../hooks/useApi';
+import { useAuth } from '../auth';
+import { Button } from '../components/Button';
+import { Badge } from '../components/Badge';
+import { Field, Input, Select, Textarea } from '../components/Field';
+import { DataTable, type DataTableColumn } from '../components/DataTable';
+import { EmptyState, ErrorState } from '../components/EmptyState';
+import { Modal } from '../components/Modal';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { NoAccess } from '../components/NoAccess';
+import { PageHeader } from '../components/PageHeader';
+import { Skeleton } from '../components/Skeleton';
+import { Icon } from '../components/Icon';
+import { StaleDataNotice } from '../components/StaleDataNotice';
+import { useToast } from '../components/Toast';
+import { api } from '../api/client';
+import { downloadFrom, downloadQualityFile, uploadQualityFile, uploadRecordSignedCopy } from '../api/qualityFile';
+import { presentError } from '../lib/errorPresentation';
+import { useIdempotencyKey } from '../lib/idempotency';
+import { formatDateTime } from '../lib/format';
+import { formatSize } from '../lib/backups';
+import {
+  CONCESSION_AFFECTS, CONCESSION_CHANGES, INSPECTION_INSTRUMENTS, KIND_FORM, KIND_LABEL, KIND_SHORT, NCR_SOURCES, SECTIONS, SECTION_LABEL, STARTING_ROWS, STATUS_LABEL, STATUS_TONE,
+  eventLabel, kindsRaisedBy, recordActions, word,
+  type DocumentSection, type QualityRecord, type RecordKind, type RecordRow, type WaitingRecord,
+} from '../lib/qualityRecords';
+
+export interface StepOption { id: string; number: string; description: string }
+
+interface IndexItemOption { key: string; name: string; fixed: string | null }
+/** The items records can be filed under: the project's index in use (its draft, else the signed one), without the Index and QCP. */
+function useIndexItems(projectNumber: string): IndexItemOption[] {
+  // Not asked for until the project is known: a record's dialog learns it only once the record has loaded.
+  const idx = useApi<{ draft: { items: IndexItemOption[] } | null; signed: { items: IndexItemOption[] } | null }>(projectNumber ? `/projects/${encodeURIComponent(projectNumber)}/data-pack-index` : null);
+  return (idx.data?.draft ?? idx.data?.signed)?.items.filter((i) => !i.fixed) ?? [];
+}
+
+/** The project's records, newest change last, with the means to raise one. */
+export function RecordsPanel({ projectNumber, closed, onChanged, initialOpen }: {
+  projectNumber: string; closed: boolean; onChanged?: () => void; initialOpen?: string;
+}) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const enc = encodeURIComponent(projectNumber);
+  const [kind, setKind] = useState<'' | RecordKind>('');
+  const records = useApi<RecordRow[]>(`/projects/${enc}/quality-records${kind ? `?kind=${kind}` : ''}`);
+  const [open, setOpen] = useState<string | null>(initialOpen ?? null);
+  const raises = kindsRaisedBy(user).length > 0 && !closed;
+  const columns: DataTableColumn<RecordRow>[] = [
+    { key: 'number', header: 'Number', width: '11rem', render: (r) => <span className="font-mono text-xs">{r.number}</span> },
+    { key: 'kind', header: 'Kind', width: '8rem', render: (r) => KIND_SHORT[r.kind] },
+    { key: 'title', header: 'Title', render: (r) => <span>{r.title}{r.section && <span className="block text-xs text-surface-500">{SECTION_LABEL[r.section]}{r.documentRevision ? ` · Rev ${r.documentRevision}` : ''}</span>}</span> },
+    { key: 'step', header: 'Step', width: '6rem', render: (r) => (r.step ? <span title={r.step.description}>{r.step.number}</span> : '—') },
+    { key: 'files', header: 'Files', align: 'right', width: '4rem', className: 'text-num', render: (r) => r.files },
+    { key: 'status', header: 'Status', width: '10rem', render: (r) => <Badge tone={STATUS_TONE[r.status]} dot>{STATUS_LABEL[r.status]}</Badge> },
+  ];
+  return (
+    <section aria-label="Records">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <Select aria-label="Kind of record" value={kind} onChange={(e) => setKind(e.target.value as '' | RecordKind)} className="w-full sm:w-56">
+          <option value="">All records</option>
+          {(Object.keys(KIND_LABEL) as RecordKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}s</option>)}
+        </Select>
+        {raises && <Button variant="primary" size="sm" leadingIcon={<Icon.Plus size={12} />} onClick={() => navigate(newRecordPath(projectNumber))}>New record</Button>}
+      </div>
+      {records.error && !records.stale && <ErrorState error={records.error} onRetry={records.reload} />}
+      {records.stale && <StaleDataNotice error={records.error} onRetry={records.reload} />}
+      {(!records.error || records.stale) && (
+        <DataTable
+          ariaLabel="Quality records" isLoading={records.loading} rowKey={(r) => r.id} rows={records.data ?? []} columns={columns}
+          onRowClick={(r) => setOpen(r.id)}
+          emptyState={<EmptyState title="No records yet" description="NCRs, concessions, technical queries, certificates and the documents filed for this project appear here." />}
+        />
+      )}
+      {open && <RecordDialog recordId={open} onClose={() => setOpen(null)} onChanged={() => { records.reload(); onChanged?.(); }} />}
+    </section>
+  );
+}
+
+function Checks({ legend, options, value, onChange }: { legend: string; options: ReadonlyArray<{ value: string; label: string }>; value: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-medium text-surface-700 mb-1">{legend}</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {options.map((o) => (
+          <label key={o.value} className="flex items-center gap-1 text-sm">
+            <input type="checkbox" className="h-4 w-4" checked={value.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...value, o.value] : value.filter((v) => v !== o.value))} />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+interface FeatureRow { feature: string; nominal: string; tolerance: string; instrument: string; instrumentId: string }
+interface PartRow { partNo: string; name: string; features: FeatureRow[] }
+const blankFeature = (): FeatureRow => ({ feature: '', nominal: '', tolerance: '', instrument: '', instrumentId: '' });
+
+/** The instrument a feature is measured with: one of the floor's, or another typed in. */
+function InstrumentPicker({ label, value, onChange, className }: { label: string; value: string; onChange: (v: string) => void; className?: string }) {
+  const listed = (INSPECTION_INSTRUMENTS as readonly string[]).includes(value);
+  // Typed when the value is one not listed; the flag only holds the empty box just after Other… is chosen.
+  const [other, setOther] = useState(false);
+  if ((value !== '' && !listed) || (other && value === '')) {
+    return (
+      <Input
+        className={className} aria-label={label} placeholder="Type the instrument" maxLength={100} value={value} autoFocus
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => { if (!value.trim()) { setOther(false); onChange(''); } }}
+      />
+    );
+  }
+  return (
+    <Select
+      className={className} aria-label={label} value={listed ? value : ''}
+      onChange={(e) => { if (e.target.value === '__other') { setOther(true); onChange(''); } else onChange(e.target.value); }}
+    >
+      <option value="">Instrument</option>
+      {INSPECTION_INSTRUMENTS.map((x) => <option key={x} value={x}>{x}</option>)}
+      <option value="__other">Other…</option>
+    </Select>
+  );
+}
+
+/** A part as the paper starts it: rows A to L, blank (ADR-058). */
+const blankPart = (): PartRow => ({ partNo: '', name: '', features: Array.from({ length: STARTING_ROWS }, blankFeature) });
+
+/**
+ * The parts of an inspection report and what to measure on each, laid out as the paper sheet: a band with the part
+ * number and name, then the rows A, B, C… with the sheet's columns. Each part starts with rows A to L; a row not needed
+ * is removed, and one left blank prints empty for the floor to fill in.
+ */
+function PartsEditor({ parts, onChange }: { parts: PartRow[]; onChange: (p: PartRow[]) => void }) {
+  const setPart = (i: number, change: Partial<PartRow>) => onChange(parts.map((p, j) => (j === i ? { ...p, ...change } : p)));
+  const setFeature = (i: number, n: number, change: Partial<FeatureRow>) => setPart(i, { features: parts[i]!.features.map((f, m) => (m === n ? { ...f, ...change } : f)) });
+  const cell = 'border border-surface-200 p-1';
+  return (
+    <div className="space-y-4">
+      {parts.map((p, i) => (
+        <fieldset key={i} className="border border-surface-300 rounded" aria-label={`Part ${i + 1}`}>
+          <div className="flex flex-wrap items-center gap-2 border-b border-surface-300 bg-surface-50 p-2">
+            <Input className="w-full sm:w-72 font-semibold" aria-label={`Part ${i + 1} number`} placeholder="Part no., e.g. AFRI-05CB-032-1C-000" maxLength={100} value={p.partNo} onChange={(e) => setPart(i, { partNo: e.target.value })} />
+            <span className="hidden sm:inline text-surface-400" aria-hidden="true">|</span>
+            <Input className="w-full sm:w-64" aria-label={`Part ${i + 1} name`} placeholder="Name, e.g. Secondary Manifold" maxLength={200} value={p.name} onChange={(e) => setPart(i, { name: e.target.value })} />
+            <Button size="sm" variant="ghost" className="sm:ml-auto" onClick={() => onChange(parts.filter((_, j) => j !== i))} disabled={parts.length === 1}>Remove part</Button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse min-w-[44rem]">
+              <thead className="bg-surface-50 text-surface-600">
+                <tr>
+                  <th className={`${cell} w-10`}>Item</th>
+                  <th className={cell}>Feature / Description</th>
+                  <th className={`${cell} w-24`}>Nominal</th>
+                  <th className={`${cell} w-24`}>Tolerance</th>
+                  <th className={`${cell} w-44`}>Instrument Used</th>
+                  <th className={`${cell} w-28`}>Instrument ID</th>
+                  <th className={`${cell} w-10`}><span className="sr-only">Remove</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.features.map((f, n) => {
+                  const L = String.fromCharCode(65 + n);
+                  return (
+                    <tr key={n}>
+                      <td className={`${cell} text-center text-surface-600`}>{L}</td>
+                      <td className={cell}><Input aria-label={`Part ${i + 1} feature ${L}`} placeholder="Blank: written in on the floor" maxLength={200} value={f.feature} onChange={(e) => setFeature(i, n, { feature: e.target.value })} /></td>
+                      <td className={cell}><Input aria-label={`Part ${i + 1} feature ${L} nominal`} maxLength={50} value={f.nominal} onChange={(e) => setFeature(i, n, { nominal: e.target.value })} /></td>
+                      <td className={cell}><Input aria-label={`Part ${i + 1} feature ${L} tolerance`} placeholder="±" maxLength={50} value={f.tolerance} onChange={(e) => setFeature(i, n, { tolerance: e.target.value })} /></td>
+                      <td className={cell}><InstrumentPicker label={`Part ${i + 1} feature ${L} instrument`} value={f.instrument} onChange={(v) => setFeature(i, n, { instrument: v })} /></td>
+                      <td className={cell}><Input aria-label={`Part ${i + 1} feature ${L} instrument ID`} maxLength={50} value={f.instrumentId} onChange={(e) => setFeature(i, n, { instrumentId: e.target.value })} /></td>
+                      <td className={`${cell} text-center`}>
+                        <Button size="sm" variant="ghost" aria-label={`Remove row ${L} of part ${i + 1}`} disabled={p.features.length === 1} onClick={() => setPart(i, { features: p.features.filter((_, m) => m !== n) })}><Icon.X size={12} /></Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="p-2">
+            <Button size="sm" variant="ghost" leadingIcon={<Icon.Plus size={12} />} disabled={p.features.length >= 26} onClick={() => setPart(i, { features: [...p.features, blankFeature()] })}>Add row</Button>
+          </div>
+        </fieldset>
+      ))}
+      <Button size="sm" variant="secondary" leadingIcon={<Icon.Plus size={12} />} disabled={parts.length >= 20} onClick={() => onChange([...parts, blankPart()])}>Add part</Button>
+    </div>
+  );
+}
+
+type NewRecordInitial = { kind?: RecordKind; stepId?: string; section?: DocumentSection };
+
+/** Where a new record is raised: the kind and step it starts from, if any. */
+export function newRecordPath(projectNumber: string, initial: NewRecordInitial = {}): string {
+  const q = new URLSearchParams();
+  if (initial.kind) q.set('kind', initial.kind);
+  if (initial.stepId) q.set('step', initial.stepId);
+  if (initial.section) q.set('section', initial.section);
+  const qs = q.toString();
+  return `/quality/${encodeURIComponent(projectNumber)}/records/new${qs ? `?${qs}` : ''}`;
+}
+
+const KIND_DESCRIPTION = (kind: RecordKind): string => (kind === 'CONCESSION'
+  ? 'As FORM-AFRI-QAS-003. Print it for two Quality Engineers to sign (Quality and Engineering), upload the signed copy, then record the outcome signed on it.'
+  : KIND_FORM[kind]
+  ? `As ${KIND_FORM[kind]}.`
+  : kind === 'COC' ? 'Filled from the plan in force: order, item, drawing and quantity. Print it, have it signed and stamped, and upload the signed copy.'
+    : kind === 'INSPECTION_REPORT' ? 'What to measure on each part. Print the sheet for the floor to fill in the measured sizes and sign, then upload the signed copy.'
+      : 'A certificate, procedure, report, photo or the client\'s signed copy, with its files.');
+
+/** /quality/:projectNumber/records/new: a record raised on a page of its own, with room for the longer forms. */
+export function NewQualityRecord() {
+  const { projectNumber = '' } = useParams<{ projectNumber: string }>();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const enc = encodeURIComponent(projectNumber);
+  const plans = useApi<{ approved: PlanFigures | null; draft: PlanFigures | null }>(`/projects/${enc}/quality-plans`);
+  const kindParam = params.get('kind') as RecordKind | null;
+  const initial: NewRecordInitial = {
+    ...(kindParam && kindParam in KIND_LABEL ? { kind: kindParam } : {}),
+    ...(params.get('step') ? { stepId: params.get('step')! } : {}),
+    ...(params.get('section') ? { section: params.get('section') as DocumentSection } : {}),
+  };
+  const back = `/quality/${enc}?tab=records`;
+
+  if (kindsRaisedBy(user).length === 0) {
+    return <NoAccess title="New quality record" action="raise quality records" section={{ label: projectNumber, to: `/quality/${enc}` }} />;
+  }
+  const plan = plans.data ? plans.data.approved ?? plans.data.draft : null;
+  const allSteps = plan ? plan.stages.flatMap((st) => st.steps.map((x): StepOption => ({ id: x.id, number: x.number, description: x.description }))) : [];
+  const steps = allSteps;
+
+  return (
+    <div>
+      <PageHeader
+        title="New record"
+        description={`${projectNumber} · NCRs, concessions, technical queries, inspection reports, certificates and documents for the data pack.`}
+        breadcrumb={[{ label: 'Quality Control', to: '/quality' }, { label: projectNumber, to: back }, { label: 'New record' }]}
+      />
+      {plans.error && <ErrorState error={plans.error} onRetry={plans.reload} />}
+      {plans.loading && !plans.data && <Skeleton h={300} />}
+      {plans.data && (
+        <NewRecordForm
+          projectNumber={projectNumber} steps={steps} initial={initial} planInForce={plans.data.approved}
+          onCancel={() => navigate(back)}
+          onCreated={(r) => navigate(`/quality/${enc}?tab=records&record=${encodeURIComponent(r.id)}`)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** What the new record page reads of a plan: its steps, and the figures a certificate is filled from. */
+interface PlanFigures {
+  stages: Array<{ steps: StepOption[] }>;
+  client?: string | null; clientOrderNumber?: string | null; item?: string; quantity?: string | null; drawingNumber?: string | null;
+}
+
+/** The wording the server puts on a certificate unless another is given. */
+export const COC_STATEMENT = 'This document certifies that the item(s) submitted and mentioned above were manufactured according to the approved drawing.';
+
+/** Raises a record: its kind's form, the step it belongs to, and for a document its section and files. */
+export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCancel, onCreated }: {
+  projectNumber: string; steps: StepOption[]; initial?: NewRecordInitial; planInForce?: PlanFigures | null;
+  onCancel: () => void; onCreated: (r: QualityRecord) => void;
+}) {
+  const { user } = useAuth();
+  const toast = useToast();
+  // A certificate is issued against the approved plan: not offered before it, unless asked for by the address.
+  const issuesCoc = kindsRaisedBy(user).includes('COC');
+  const cocWaits = issuesCoc && !planInForce;
+  const kinds = kindsRaisedBy(user).filter((k) => k !== 'COC' || !cocWaits || initial?.kind === 'COC');
+  const [kind, setKind] = useState<RecordKind>(initial?.kind ?? kinds[0] ?? 'NCR');
+  const [stepId, setStepId] = useState(initial?.stepId ?? '');
+  const [title, setTitle] = useState('');
+  const [section, setSection] = useState<DocumentSection | ''>(initial?.section ?? '');
+  const [revision, setRevision] = useState('');
+  const [f, setF] = useState<Record<string, string>>({});
+  const [lists, setLists] = useState<Record<string, string[]>>({});
+  const [files, setFiles] = useState<File[]>([]);
+  const [indexItemKey, setIndexItemKey] = useState('');
+  const [parts, setParts] = useState<PartRow[]>(() => [blankPart()]);
+  const indexItems = useIndexItems(projectNumber);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const idem = useIdempotencyKey('quality-record-create');
+  const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  // A certificate is filled from the plan in force, shown so it can be checked and changed before it is issued.
+  const cocDefaults: Record<string, string> = {
+    orderNumber: planInForce?.clientOrderNumber ?? '', itemDescription: planInForce?.item ?? '', deliveryAddress: planInForce?.client ?? '',
+    drawingNumber: planInForce?.drawingNumber ?? '', quantity: planInForce?.quantity ?? '', statement: COC_STATEMENT,
+  };
+  const prefilled: Record<string, string> = kind === 'COC' ? cocDefaults : {};
+  /** A certificate field as shown: what was typed, else the plan's figure. */
+  const cv = (k: string) => f[k] ?? cocDefaults[k] ?? '';
+  const cocs = useApi<RecordRow[]>(kind === 'COC' ? `/projects/${encodeURIComponent(projectNumber)}/quality-records?kind=COC` : null);
+  const job = projectNumber.replace(/^AFRI-/i, '');
+  const cocNumber = cocs.data ? (cocs.data.length === 0 ? `AFRI-COC-${job}` : `AFRI-COC-${job}-${cocs.data.length + 1}`) : '';
+  const cocBlocked = kind === 'COC' && !planInForce;
+  const [saved, setSaved] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  // Anything typed, chosen or attached: leaving would lose it.
+  const dirty = !saved && (!!title.trim() || !!revision.trim() || !!indexItemKey || files.length > 0
+    || Object.entries(f).some(([k, v]) => v.trim() && v !== (prefilled[k] ?? '')) || Object.values(lists).some((v) => v.length > 0)
+    || (!initial?.section && !!section)
+    || parts.some((p) => p.partNo || p.name || p.features.some((x) => Object.values(x).some(Boolean))));
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  const cancel = () => (dirty ? setDiscarding(true) : onCancel());
+
+  async function save() {
+    setError(null);
+    if (kind === 'DOCUMENT' && !section) { setError('Choose the data pack section the document goes in.'); return; }
+    const fields: Record<string, unknown> = { ...prefilled, ...f, ...lists, ...(kind === 'INSPECTION_REPORT' ? { parts } : {}) };
+    const body = {
+      kind, stepId: stepId || null, title: title.trim() || null, fields,
+      ...(kind === 'DOCUMENT' ? { section: section || null, documentRevision: revision.trim() || null } : {}),
+      ...(indexItemKey ? { indexItemKey } : {}),
+    };
+    setBusy(true);
+    try {
+      const made = await api.post<QualityRecord>(`/projects/${encodeURIComponent(projectNumber)}/quality-records`, body, { idempotencyKey: idem.keyFor(body) });
+      idem.confirm();
+      for (const file of files) {
+        try { await uploadQualityFile(made.id, file); } catch (err) { toast.error(`${file.name} not added`, presentError(err).message); }
+      }
+      toast.success(`${made.number} ${made.kind === 'COC' ? 'issued' : made.kind === 'DOCUMENT' ? 'filed' : made.kind === 'INSPECTION_REPORT' ? 'prepared' : 'raised'}`);
+      setSaved(true);
+      onCreated(made);
+    } catch (err) {
+      idem.resolve(err);
+      setError(presentError(err).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    // Not a <form>: Enter in a field, or a button without a type, must not raise a half-filled record.
+    <div role="form" aria-label="New record" className="bg-white border border-surface-200 rounded-lg shadow-sm">
+      <div className="space-y-4 p-4 sm:p-6">
+        <p className="text-sm text-surface-600">{KIND_DESCRIPTION(kind)}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Kind" htmlFor="rec-kind" required help={cocWaits && kind !== 'COC' ? 'Certificate of Conformance: available once the plan is approved.' : undefined}>
+            <Select id="rec-kind" value={kind} onChange={(e) => setKind(e.target.value as RecordKind)}>
+              {kinds.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+            </Select>
+          </Field>
+          <Field label="QCP step it concerns" htmlFor="rec-step" help={kind === 'COC' ? 'Usually Release to Client.' : undefined}>
+            <Select id="rec-step" value={stepId} onChange={(e) => setStepId(e.target.value)}>
+              <option value="">Not one step</option>
+              {steps.map((s) => <option key={s.id} value={s.id}>{s.number} {s.description}</option>)}
+            </Select>
+          </Field>
+        </div>
+
+        {kind === 'DOCUMENT' && (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Field label="Data pack section" htmlFor="rec-section" required className="sm:col-span-2">
+                <Select id="rec-section" value={section} onChange={(e) => setSection(e.target.value as DocumentSection)}>
+                  <option value="">Choose…</option>
+                  {SECTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </Select>
+              </Field>
+              <Field label="Revision" htmlFor="rec-rev"><Input id="rec-rev" maxLength={20} value={revision} onChange={(e) => setRevision(e.target.value)} /></Field>
+            </div>
+            <Field label="What it is" htmlFor="rec-title" required><Input id="rec-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Mill certificate, 65NB pipe, heat SY220506AS12" /></Field>
+            <Field label="Description" htmlFor="rec-desc"><Textarea id="rec-desc" rows={2} maxLength={2000} value={f.description ?? ''} onChange={set('description')} /></Field>
+          </>
+        )}
+
+        {kind === 'NCR' && (
+          <>
+            <Field label="Type of report" htmlFor="rec-type">
+              <Select id="rec-type" value={f.reportType ?? 'NON_CONFORMANCE'} onChange={set('reportType')}>
+                <option value="NON_CONFORMANCE">Non-conformance</option>
+                <option value="CUSTOMER_COMPLAINT">Customer complaint</option>
+              </Select>
+            </Field>
+            <Checks legend="Source of the non-conformity" options={NCR_SOURCES.map((s) => ({ value: s, label: word(s) }))} value={lists.sources ?? []} onChange={(v) => setLists((x) => ({ ...x, sources: v }))} />
+            <Field label="Description of the non-conformity" htmlFor="rec-ncr" required><Textarea id="rec-ncr" rows={3} maxLength={4000} value={f.description ?? ''} onChange={set('description')} /></Field>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Field label="Responsible person" htmlFor="rec-resp"><Input id="rec-resp" maxLength={200} value={f.responsiblePerson ?? ''} onChange={set('responsiblePerson')} /></Field>
+              <Field label="Estimated cost" htmlFor="rec-cost"><Input id="rec-cost" maxLength={50} value={f.estimatedCost ?? ''} onChange={set('estimatedCost')} /></Field>
+              <Field label="Document reference" htmlFor="rec-ref"><Input id="rec-ref" maxLength={200} value={f.documentReference ?? ''} onChange={set('documentReference')} /></Field>
+            </div>
+          </>
+        )}
+
+        {kind === 'CONCESSION' && (
+          <>
+            <Checks legend="Kind of change" options={CONCESSION_CHANGES} value={lists.changes ?? []} onChange={(v) => setLists((x) => ({ ...x, changes: v }))} />
+            <Field label="The deviation submitted for approval" htmlFor="rec-dev" required><Textarea id="rec-dev" rows={3} maxLength={4000} value={f.deviation ?? ''} onChange={set('deviation')} /></Field>
+            <Field label="Reason for the deviation" htmlFor="rec-reason" required><Textarea id="rec-reason" rows={2} maxLength={2000} value={f.reason ?? ''} onChange={set('reason')} /></Field>
+            <Field label="Effect on delivery, completion and cost" htmlFor="rec-effect" help="None, unless it has one."><Input id="rec-effect" maxLength={1000} value={f.effect ?? ''} onChange={set('effect')} placeholder="None" /></Field>
+            <Checks legend="Will the deviation affect" options={CONCESSION_AFFECTS.map((a) => ({ value: a, label: a === 'LIFE' ? 'Life of item' : word(a) }))} value={lists.affects ?? []} onChange={(v) => setLists((x) => ({ ...x, affects: v }))} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Manufacturer / Supplier" htmlFor="rec-sup" help="Afrinov (Pty) Ltd, unless a supplier's."><Input id="rec-sup" maxLength={200} value={f.supplier ?? ''} onChange={set('supplier')} placeholder="Afrinov (Pty) Ltd" /></Field>
+              <Field label="Description" htmlFor="rec-cr-desc" help="The plan's item, unless another."><Input id="rec-cr-desc" maxLength={300} value={f.description ?? ''} onChange={set('description')} /></Field>
+              <Field label="Drawing number" htmlFor="rec-drw" help="The plan's drawing, unless another."><Input id="rec-drw" maxLength={100} value={f.drawingNumber ?? ''} onChange={set('drawingNumber')} /></Field>
+              <Field label="Requester (if applicable)" htmlFor="rec-req"><Input id="rec-req" maxLength={200} value={f.requester ?? ''} onChange={set('requester')} /></Field>
+            </div>
+          </>
+        )}
+
+        {kind === 'TECHNICAL_QUERY' && (
+          <>
+            <Field label="Title of the query" htmlFor="rec-tq-title" required><Input id="rec-tq-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+            <Field label="Query from the fabricator" htmlFor="rec-query" required><Textarea id="rec-query" rows={3} maxLength={4000} value={f.query ?? ''} onChange={set('query')} /></Field>
+            <Field label="Proposed solution" htmlFor="rec-sol"><Textarea id="rec-sol" rows={2} maxLength={4000} value={f.proposedSolution ?? ''} onChange={set('proposedSolution')} /></Field>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Addressed to" htmlFor="rec-to"><Input id="rec-to" maxLength={200} value={f.addressedTo ?? ''} onChange={set('addressedTo')} /></Field>
+              <Field label="Response needed by" htmlFor="rec-by"><Input id="rec-by" type="date" value={f.responseRequestedBy ?? ''} onChange={set('responseRequestedBy')} /></Field>
+              <Field label="Area affected" htmlFor="rec-area"><Input id="rec-area" maxLength={500} value={f.areaAffected ?? ''} onChange={set('areaAffected')} /></Field>
+              <Field label="Documents and drawings affected" htmlFor="rec-docs"><Input id="rec-docs" maxLength={1000} value={f.documentsAffected ?? ''} onChange={set('documentsAffected')} /></Field>
+            </div>
+            <Field label="Action required (manpower, material, time, cost)" htmlFor="rec-act"><Textarea id="rec-act" rows={2} maxLength={1000} value={f.actionRequired ?? ''} onChange={set('actionRequired')} /></Field>
+          </>
+        )}
+
+        {kind === 'INSPECTION_REPORT' && (
+          <fieldset className="space-y-4" aria-label="Dimensional inspection report">
+            <div className="border border-surface-300 rounded text-center py-2">
+              <p className="font-semibold tracking-wide">DIMENSIONAL INSPECTION REPORT</p>
+              <p className="text-xs text-surface-600">{f.variant === 'EXTERNAL' ? 'EXTERNAL | GA DRAWING REFERENCE' : 'INTERNAL USE ONLY | DETAILED DRAWING REFERENCE'}</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 border border-surface-200 rounded divide-y sm:divide-y-0 divide-surface-200 text-sm">
+              <div className="divide-y divide-surface-200 sm:border-r border-surface-200">
+                <div className="grid grid-cols-3 items-center"><span className="px-2 font-medium">Document No.</span><span className="col-span-2 px-2 py-2 text-surface-500">Given when it is prepared</span></div>
+                <div className="grid grid-cols-3 items-center"><span className="px-2 font-medium">Project No.</span><span className="col-span-2 px-2 py-2">{projectNumber}</span></div>
+                <div className="grid grid-cols-3 items-center"><label htmlFor="rec-ir-drw" className="px-2 font-medium">Drawing No.</label><div className="col-span-2 p-1"><Input id="rec-ir-drw" maxLength={100} value={f.drawingNumber ?? ''} onChange={set('drawingNumber')} placeholder="The plan's drawing" /></div></div>
+                <div className="grid grid-cols-3 items-center"><label htmlFor="rec-ir-desc" className="px-2 font-medium">Description</label><div className="col-span-2 p-1"><Input id="rec-ir-desc" maxLength={300} value={f.description ?? ''} onChange={set('description')} placeholder="The plan's item" /></div></div>
+              </div>
+              <div className="divide-y divide-surface-200">
+                <div className="grid grid-cols-3 items-center"><span className="px-2 font-medium">Revision</span><span className="col-span-2 px-2 py-2">0</span></div>
+                <div className="grid grid-cols-3 items-center"><label htmlFor="rec-ir-date" className="px-2 font-medium">Date</label><div className="col-span-2 p-1"><Input id="rec-ir-date" type="date" value={f.inspectionDate ?? ''} onChange={set('inspectionDate')} /></div></div>
+                <div className="grid grid-cols-3 items-center"><label htmlFor="rec-variant" className="px-2 font-medium">Drawing Type</label><div className="col-span-2 p-1">
+                  <Select id="rec-variant" value={f.variant ?? 'INTERNAL'} onChange={set('variant')}>
+                    <option value="INTERNAL">Detailed drawing (internal)</option>
+                    <option value="EXTERNAL">General Arrangement (external)</option>
+                  </Select>
+                </div></div>
+                <div className="grid grid-cols-3 items-center"><span className="px-2 font-medium">Quality Engineer</span><span className="col-span-2 px-2 py-2">{user?.name ?? ''}</span></div>
+              </div>
+            </div>
+            <PartsEditor parts={parts} onChange={setParts} />
+          </fieldset>
+        )}
+
+        {kind === 'COC' && !cocBlocked && (
+          <fieldset className="space-y-3" aria-label="Certificate of Conformance">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Order number" htmlFor="rec-coc-order" help="The plan's client order, unless another."><Input id="rec-coc-order" maxLength={100} value={cv('orderNumber')} onChange={set('orderNumber')} /></Field>
+              <Field label="Certificate number" htmlFor="rec-coc-number" help="Given when it is issued."><Input id="rec-coc-number" value={cocNumber} readOnly disabled /></Field>
+              <Field label="Item description" htmlFor="rec-coc-item" className="sm:col-span-2"><Input id="rec-coc-item" maxLength={300} value={cv('itemDescription')} onChange={set('itemDescription')} /></Field>
+              <Field label="Delivery address" htmlFor="rec-addr" help="The project's client, unless another." className="sm:col-span-2"><Input id="rec-addr" maxLength={500} value={cv('deliveryAddress')} onChange={set('deliveryAddress')} /></Field>
+              <Field label="Drawing number" htmlFor="rec-coc-drw" help="The plan's drawing, or e.g. As Per Sample."><Input id="rec-coc-drw" maxLength={100} value={cv('drawingNumber')} onChange={set('drawingNumber')} /></Field>
+              <Field label="Quantity" htmlFor="rec-coc-qty" help="The plan's quantity, unless a part delivery."><Input id="rec-coc-qty" maxLength={50} value={cv('quantity')} onChange={set('quantity')} /></Field>
+              <Field label="Afrinov Quality Representative" htmlFor="rec-coc-rep" help="Whoever issues it." className="sm:col-span-2"><Input id="rec-coc-rep" value={user?.name ?? ''} readOnly disabled /></Field>
+            </div>
+            <Field label="Statement" htmlFor="rec-coc-statement"><Textarea id="rec-coc-statement" rows={2} maxLength={1000} value={cv('statement')} onChange={set('statement')} /></Field>
+          </fieldset>
+        )}
+
+        {indexItems.length > 0 && (
+          <Field label="Data pack index item" htmlFor="rec-index" help="Where it goes in the data pack. Left as is, the item that takes this kind of record.">
+            <Select id="rec-index" value={indexItemKey} onChange={(e) => setIndexItemKey(e.target.value)}>
+              <option value="">By its section or kind</option>
+              {indexItems.map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}
+            </Select>
+          </Field>
+        )}
+
+        {kind !== 'COC' && kind !== 'INSPECTION_REPORT' && (
+          <Field label="Files" htmlFor="rec-files" help="PDF, JPEG or PNG, up to 10 MB each. More can be added later.">
+            <input id="rec-files" type="file" multiple accept="application/pdf,image/jpeg,image/png" className="text-sm" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
+          </Field>
+        )}
+        {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-200 bg-surface-50 px-4 sm:px-6 py-3 rounded-b-lg sticky bottom-0">
+        {cocBlocked && <p className="text-sm text-warning-700 sm:mr-auto" role="status">Approve the plan first: a certificate is issued against the approved plan.</p>}
+        <Button type="button" variant="ghost" onClick={cancel} disabled={busy}>Cancel</Button>
+        <Button type="button" variant="primary" loading={busy} disabled={cocBlocked} onClick={() => void save()}>{kind === 'COC' ? 'Issue certificate' : kind === 'DOCUMENT' ? 'File document' : kind === 'INSPECTION_REPORT' ? 'Prepare report' : 'Raise'}</Button>
+      </div>
+      <ConfirmDialog
+        open={discarding} onClose={() => setDiscarding(false)} onConfirm={() => { setDiscarding(false); onCancel(); }}
+        title="Discard this record?" description="What you have entered is not saved." confirmLabel="Discard" cancelLabel="Keep editing" destructive
+      />
+    </div>
+  );
+}
+
+/** The fields of a record, as its form prints them. */
+function FieldList({ record }: { record: QualityRecord }) {
+  const f = record.fields as Record<string, unknown>;
+  const rows: Array<[string, unknown]> = (() => {
+    const list = (v: unknown) => (Array.isArray(v) && v.length ? (v as string[]).map(word).join(', ') : null);
+    switch (record.kind) {
+      case 'NCR': {
+        const c = f.correction as Record<string, string | null> | undefined;
+        const cl = f.closing as { effective: boolean; satisfied: boolean; comments: string | null } | undefined;
+        return [
+          ['Type', f.reportType === 'CUSTOMER_COMPLAINT' ? 'Customer complaint' : 'Non-conformance'], ['Source', list(f.sources)], ['Description', f.description],
+          ['Order', f.orderNumber], ['Responsible person', f.responsiblePerson], ['Estimated cost', f.estimatedCost], ['Document reference', f.documentReference],
+          ['Corrective action', c?.action], ['By who', c?.byWho], ['By when', c?.byWhen], ['Completed', c?.completedOn],
+          ['Action effective', cl ? (cl.effective ? 'Yes' : 'No') : null], ['Originator satisfied', cl ? (cl.satisfied ? 'Yes' : 'No') : null], ['Closing comments', cl?.comments],
+        ];
+      }
+      case 'CONCESSION':
+        return [
+          ['Change', list(f.changes)], ['Deviation', f.deviation], ['Reason', f.reason], ['Effect on delivery, completion, cost', f.effect], ['Affects', list(f.affects)],
+          ['Manufacturer / Supplier', f.supplier], ['Description', f.description], ['Drawing', f.drawingNumber], ['Order', f.orderNumber], ['Requester', f.requester],
+        ];
+      case 'TECHNICAL_QUERY':
+        return [
+          ['Query', f.query], ['Proposed solution', f.proposedSolution], ['Addressed to', f.addressedTo], ['Area affected', f.areaAffected],
+          ['Documents affected', f.documentsAffected], ['Action required', f.actionRequired], ['Response needed by', f.responseRequestedBy], ['Response', f.response], ['Closed', f.closedOn],
+        ];
+      case 'COC':
+        return [['Order', f.orderNumber], ['Item', f.itemDescription], ['Delivery address', f.deliveryAddress], ['Drawing', f.drawingNumber], ['Quantity', f.quantity], ['Statement', f.statement]];
+      case 'DOCUMENT':
+        return [['Section', record.section ? SECTION_LABEL[record.section] : null], ['Revision', record.documentRevision], ['Description', f.description]];
+      case 'INSPECTION_REPORT':
+        return [
+          ['Report', f.variant === 'EXTERNAL' ? 'External: GA drawing' : 'Internal: detailed drawing'], ['Drawing', f.drawingNumber], ['Description', f.description],
+          ['Quality Engineer', f.qualityEngineer], ['Date', f.inspectionDate],
+          ['Disposition', f.disposition === 'ACCEPTED' ? 'Accepted' : f.disposition === 'REJECTED' ? 'Rejected' : null],
+          ['Parts', Array.isArray(f.parts) ? (f.parts as Array<{ partNo: string; name: string; features: unknown[]; disposition?: string; ncrRef?: string | null }>).map((p) => `${p.partNo}${p.name ? ` ${p.name}` : ''} (${p.features.length} row${p.features.length === 1 ? '' : 's'})${p.disposition ? `: ${p.disposition === 'ACCEPTED' ? 'accepted' : 'rejected'}${p.ncrRef ? `, ${p.ncrRef}` : ''}` : ''}`).join('\n') : null],
+        ];
+    }
+  })();
+  return (
+    <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 text-sm">
+      {rows.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => (
+        <div key={k} className={String(v).length > 60 ? 'sm:col-span-3' : ''}>
+          <dt className="text-surface-500">{k}</dt>
+          <dd className="whitespace-pre-line">{String(v)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+type Acting = null | 'correct' | 'closeNcr' | 'closeReport' | 'reject' | 'answer' | 'withdraw';
+
+/** One record: its fields, files, its history, and what this person may do with it now. */
+export function RecordDialog({ recordId, onClose, onChanged }: { recordId: string; onClose: () => void; onChanged: () => void }) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const rec = useApi<QualityRecord>(`/quality-records/${encodeURIComponent(recordId)}`);
+  const [acting, setActing] = useState<Acting>(null);
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [effective, setEffective] = useState<'' | 'yes' | 'no'>('');
+  const [satisfied, setSatisfied] = useState<'' | 'yes' | 'no'>('');
+  // A disposition and NCR reference per part, as written on the signed sheet (ADR-058).
+  const [dispositions, setDispositions] = useState<Array<{ disposition: string; ncrRef: string }>>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const r = rec.data;
+  const can = r ? recordActions(r, user) : null;
+  const indexItems = useIndexItems(r?.projectNumber ?? '');
+  const files = (user?.roles ?? []).some((x) => ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'].includes(x.toUpperCase()));
+
+  async function fileUnder(key: string) {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.patch(`/quality-records/${recordId}/index-item`, { indexItemKey: key || null });
+      toast.success(key ? 'Filed under the item chosen' : 'Filed by its section or kind');
+      rec.reload();
+      onChanged();
+    } catch (err) {
+      setError(presentError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const set = (k: string) => (e: { target: { value: string } }) => setForm((x) => ({ ...x, [k]: e.target.value }));
+
+  async function send(body: Record<string, unknown>, message: string) {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.post(`/quality-records/${recordId}/actions`, body);
+      toast.success(message);
+      setActing(null);
+      setForm({});
+      rec.reload();
+      onChanged();
+    } catch (err) {
+      setError(presentError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit() {
+    if (!r) return;
+    const note = form.note?.trim() || null;
+    if (acting === 'correct') {
+      if (!form.action?.trim()) { setError('Describe the corrective or preventive action taken.'); return; }
+      void send({ action: 'CORRECT', data: { action: form.action.trim(), byWho: form.byWho || null, byWhen: form.byWhen || null, completedOn: form.completedOn || null } }, `${r.number}: corrective action recorded`);
+    } else if (acting === 'closeNcr') {
+      if (!effective || !satisfied) { setError('Say whether the action is effective and whether the originator is satisfied.'); return; }
+      void send({ action: 'CLOSE', note, data: { effective: effective === 'yes', satisfied: satisfied === 'yes' } }, effective === 'yes' ? `${r.number} closed` : `${r.number} reopened: the action was not effective`);
+    } else if (acting === 'closeReport') {
+      const parts = (r.fields.parts as Array<{ partNo: string }> | undefined) ?? [];
+      const missing = parts.find((_, i) => !['ACCEPTED', 'REJECTED'].includes(dispositions[i]?.disposition ?? ''));
+      if (missing) { setError(`Say whether ${missing.partNo} is accepted or rejected.`); return; }
+      if (!note && parts.some((_, i) => dispositions[i]!.disposition === 'REJECTED' && !dispositions[i]!.ncrRef.trim())) { setError('Give the NCR raised for each rejected part, or say what was rejected.'); return; }
+      void send({ action: 'CLOSE', note, data: { parts: parts.map((_, i) => ({ disposition: dispositions[i]!.disposition, ncrRef: dispositions[i]!.ncrRef.trim() || null })) } }, `${r.number} closed`);
+    } else if (acting === 'reject') {
+      if (!note) { setError('Give the reasons for rejecting it, as written on the form.'); return; }
+      void send({ action: 'REJECT', note }, `${r.number} recorded as rejected`);
+    } else if (acting === 'answer') {
+      if (!form.response?.trim()) { setError('Give the response.'); return; }
+      void send({ action: 'ANSWER', data: { response: form.response.trim() } }, `${r.number} answered`);
+    } else if (acting === 'withdraw') {
+      if (!note) { setError('Say why it is withdrawn.'); return; }
+      void send({ action: 'WITHDRAW', note }, `${r.number} withdrawn`);
+    }
+  }
+
+  async function addFiles(list: FileList | null) {
+    if (!list || !r) return;
+    setError(null);
+    setBusy(true);
+    for (const file of Array.from(list)) {
+      try { await uploadQualityFile(r.id, file); } catch (err) { setError(`${file.name}: ${presentError(err).message}`); }
+    }
+    setBusy(false);
+    rec.reload();
+    onChanged();
+  }
+
+  async function uploadSigned(file: File | undefined) {
+    if (!file || !r) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await uploadRecordSignedCopy(r.id, file);
+      toast.success('Signed copy uploaded', r.kind === 'CONCESSION' ? 'Record the outcome signed on it.' : 'It takes the printed page\'s place in the data pack.');
+      rec.reload();
+      onChanged();
+    } catch (err) {
+      setError(presentError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeFile(fileId: string, name: string) {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.del(`/quality-files/${fileId}`);
+      toast.success(`${name} removed`);
+      rec.reload();
+      onChanged();
+    } catch (err) {
+      setError(presentError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open onClose={onClose} size="lg" title={r ? `${r.number} · ${r.title}` : 'Record'}
+      description={r ? `${KIND_LABEL[r.kind]}${r.step ? ` on step ${r.step.number} ${r.step.description}` : ''} · raised by ${r.createdBy.name}, ${formatDateTime(r.createdAt)}` : undefined}
+      footer={<Button variant="ghost" onClick={onClose} disabled={busy}>Close</Button>}
+    >
+      {rec.error && <ErrorState error={rec.error} onRetry={rec.reload} />}
+      {r && can && (
+        <div className="space-y-4">
+          <Badge tone={STATUS_TONE[r.status]} dot>{STATUS_LABEL[r.status]}</Badge>
+          <FieldList record={r} />
+          {indexItems.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <label htmlFor="rec-dialog-index" className="text-surface-500">Data pack index item</label>
+              <Select id="rec-dialog-index" className="w-64" value={r.indexItemKey ?? ''} disabled={!files || busy} onChange={(e) => void fileUnder(e.target.value)}>
+                <option value="">By its section or kind</option>
+                {indexItems.map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}
+              </Select>
+            </div>
+          )}
+
+          <section aria-label="Files">
+            <h3 className="text-sm font-semibold mb-1">Files</h3>
+            {r.files.length === 0 && <p className="text-sm text-surface-500">No files yet.</p>}
+            <ul className="divide-y divide-surface-100 text-sm">
+              {r.files.map((file) => (
+                <li key={file.id} className="py-1 flex flex-wrap items-center gap-2">
+                  <button type="button" className="underline text-left" onClick={() => void downloadQualityFile(file.id, file.fileName).catch((e: Error) => setError(e.message))}>{file.fileName}</button>
+                  {file.signedCopy && <Badge tone="success">Signed copy</Badge>}
+                  <span className="text-xs text-surface-500">{formatSize(file.size)} · {file.uploadedBy.name}, {formatDateTime(file.uploadedAt)}</span>
+                  {can.removeFile(file.uploadedBy.id) && <Button size="sm" variant="ghost" aria-label={`Remove ${file.fileName}`} onClick={() => void removeFile(file.id, file.fileName)}>Remove</Button>}
+                </li>
+              ))}
+            </ul>
+            {can.addFiles && (
+              <label className="mt-2 inline-flex items-center gap-2 text-sm">
+                <span className="btn-secondary btn-sm">Add files</span>
+                <input type="file" multiple accept="application/pdf,image/jpeg,image/png" className="sr-only" aria-label="Add files" onChange={(e) => void addFiles(e.target.files)} />
+              </label>
+            )}
+          </section>
+
+
+          {(can.print || can.uploadSigned) && (
+            <div className="flex flex-wrap items-center gap-2" aria-label="Printed form">
+              {can.print && <Button size="sm" variant="secondary" onClick={() => void downloadFrom(`/quality-records/${r.id}/print`, `${r.number}.pdf`).catch((e: Error) => setError(e.message))}>Print to sign</Button>}
+              {can.uploadSigned && (
+                <label className="inline-flex items-center">
+                  <span className="btn-secondary btn-sm cursor-pointer">Upload signed copy</span>
+                  <input type="file" accept="application/pdf,image/jpeg,image/png" className="sr-only" aria-label="Upload signed copy" disabled={busy} onChange={(e) => void uploadSigned(e.target.files?.[0])} />
+                </label>
+              )}
+              {!r.files.some((x) => x.signedCopy) && <span className="text-xs text-surface-500">Not signed yet: the data pack shows the printed form until the signed copy is uploaded.</span>}
+            </div>
+          )}
+
+          {!acting && (
+            <div className="flex flex-wrap gap-2 border-t border-surface-100 pt-3">
+              {can.closeReport && <Button size="sm" variant="primary" onClick={() => { setDispositions(((r.fields.parts as unknown[] | undefined) ?? []).map(() => ({ disposition: '', ncrRef: '' }))); setActing('closeReport'); }}>Close with disposition</Button>}
+              {can.correct && <Button size="sm" variant="primary" onClick={() => setActing('correct')}>Record corrective action</Button>}
+              {can.closeNcr && <Button size="sm" variant="primary" onClick={() => setActing('closeNcr')}>Close NCR</Button>}
+              {can.approve && <Button size="sm" variant="primary" loading={busy} onClick={() => void send({ action: 'APPROVE' }, `${r.number} recorded as approved`)}>Record as approved</Button>}
+              {can.reject && <Button size="sm" variant="danger" onClick={() => setActing('reject')}>Record as rejected</Button>}
+              {can.answer && <Button size="sm" variant="primary" onClick={() => setActing('answer')}>Answer</Button>}
+              {can.closeQuery && <Button size="sm" variant="primary" loading={busy} onClick={() => void send({ action: 'CLOSE' }, `${r.number} closed`)}>Close query</Button>}
+              {can.withdraw && <Button size="sm" variant="ghost" onClick={() => setActing('withdraw')}>Withdraw</Button>}
+            </div>
+          )}
+
+          {acting && (
+            <section className="space-y-3 border-t border-surface-100 pt-3" aria-label="Action">
+              {acting === 'correct' && (
+                <>
+                  <Field label="Preventive or corrective action" htmlFor="act-action" required><Textarea id="act-action" rows={3} maxLength={4000} value={form.action ?? ''} onChange={set('action')} /></Field>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Field label="By who" htmlFor="act-who"><Input id="act-who" maxLength={200} value={form.byWho ?? ''} onChange={set('byWho')} /></Field>
+                    <Field label="By when" htmlFor="act-when"><Input id="act-when" type="date" value={form.byWhen ?? ''} onChange={set('byWhen')} /></Field>
+                    <Field label="Date completed" htmlFor="act-done"><Input id="act-done" type="date" value={form.completedOn ?? ''} onChange={set('completedOn')} /></Field>
+                  </div>
+                </>
+              )}
+              {acting === 'closeNcr' && (
+                <>
+                  <Field label="Is the corrective or preventive action effective?" htmlFor="act-eff" required>
+                    <Select id="act-eff" value={effective} onChange={(e) => setEffective(e.target.value as '' | 'yes' | 'no')}>
+                      <option value="">Choose…</option><option value="yes">Yes</option><option value="no">No: send it back to be corrected</option>
+                    </Select>
+                  </Field>
+                  <Field label="Is the originator satisfied with the action?" htmlFor="act-sat" required>
+                    <Select id="act-sat" value={satisfied} onChange={(e) => setSatisfied(e.target.value as '' | 'yes' | 'no')}>
+                      <option value="">Choose…</option><option value="yes">Yes</option><option value="no">No</option>
+                    </Select>
+                  </Field>
+                  <Field label="Comments" htmlFor="act-note"><Textarea id="act-note" rows={2} maxLength={2000} value={form.note ?? ''} onChange={set('note')} /></Field>
+                </>
+              )}
+              {acting === 'closeReport' && (
+                <>
+                  <p className="text-sm text-surface-600">Each part&apos;s disposition, as written on the signed sheet.</p>
+                  <table className="w-full text-sm" aria-label="Disposition of each part">
+                    <thead className="text-left text-surface-600"><tr><th className="py-1">Part No.</th><th className="py-1">Disposition</th><th className="py-1">If rejected: NCR No.</th></tr></thead>
+                    <tbody>
+                      {((r.fields.parts as Array<{ partNo: string; name: string }> | undefined) ?? []).map((p, i) => (
+                        <tr key={i} className="align-top">
+                          <td className="py-1 pr-2">{p.partNo}{p.name && <span className="block text-xs text-surface-500">{p.name}</span>}</td>
+                          <td className="py-1 pr-2">
+                            <Select aria-label={`Disposition of ${p.partNo}`} value={dispositions[i]?.disposition ?? ''} onChange={(e) => setDispositions((all) => all.map((d, j) => (j === i ? { ...d, disposition: e.target.value } : d)))}>
+                              <option value="">Choose…</option><option value="ACCEPTED">Accept</option><option value="REJECTED">Reject</option>
+                            </Select>
+                          </td>
+                          <td className="py-1">
+                            <Input aria-label={`NCR No. for ${p.partNo}`} maxLength={100} disabled={dispositions[i]?.disposition !== 'REJECTED'} value={dispositions[i]?.ncrRef ?? ''} onChange={(e) => setDispositions((all) => all.map((d, j) => (j === i ? { ...d, ncrRef: e.target.value } : d)))} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <Field label="Note" htmlFor="act-note" help="What was rejected, if no NCR is given.">
+                    <Textarea id="act-note" rows={2} maxLength={2000} value={form.note ?? ''} onChange={set('note')} />
+                  </Field>
+                </>
+              )}
+              {acting === 'answer' && (
+                <Field label="Response" htmlFor="act-resp" required><Textarea id="act-resp" rows={3} maxLength={4000} value={form.response ?? ''} onChange={set('response')} /></Field>
+              )}
+              {(acting === 'reject' || acting === 'withdraw') && (
+                <Field label={acting === 'reject' ? 'Reasons for rejecting it, as written on the form' : 'Why it is withdrawn'} htmlFor="act-reason" required>
+                  <Textarea id="act-reason" rows={2} maxLength={2000} value={form.note ?? ''} onChange={set('note')} />
+                </Field>
+              )}
+              <div className="flex gap-2">
+                <Button size="sm" variant="ghost" onClick={() => { setActing(null); setError(null); }} disabled={busy}>Cancel</Button>
+                <Button size="sm" variant={acting === 'reject' || acting === 'withdraw' ? 'danger' : 'primary'} loading={busy} onClick={submit}>
+                  {{ correct: 'Save action', closeNcr: 'Close NCR', closeReport: 'Close report', reject: 'Record as rejected', answer: 'Send answer', withdraw: 'Withdraw' }[acting]}
+                </Button>
+              </div>
+            </section>
+          )}
+
+          <section aria-label="History">
+            <h3 className="text-sm font-semibold mb-1">History</h3>
+            <ul className="text-sm space-y-1">
+              {r.events.map((e) => (
+                <li key={e.id}><span className="font-medium">{eventLabel(e.action, e.data)}</span> by {e.actor.name}, {formatDateTime(e.at)}{e.note && <span className="block text-surface-600">{e.note}</span>}</li>
+              ))}
+            </ul>
+          </section>
+          {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** Records waiting on the Quality Engineer: concessions to sign and decide, queries to answer or close, NCRs to close. */
+export function RecordsWaiting({ onOpen }: { onOpen: (r: WaitingRecord) => void }) {
+  const waiting = useApi<WaitingRecord[]>('/quality-records/waiting');
+  const columns: DataTableColumn<WaitingRecord>[] = [
+    { key: 'project', header: 'Project', render: (w) => <span><span className="font-medium">{w.projectNumber}</span>{w.projectName && <span className="text-surface-500"> · {w.projectName}</span>}</span> },
+    { key: 'record', header: 'Record', render: (w) => <span><span className="font-mono text-xs mr-2">{w.number}</span>{w.title}</span> },
+    { key: 'kind', header: 'Kind', width: '8rem', render: (w) => KIND_SHORT[w.kind] },
+    { key: 'for', header: 'Waiting for', width: '12rem', render: (w) => w.waitingFor },
+  ];
+  return (
+    <>
+      {waiting.error && !waiting.stale && <ErrorState error={waiting.error} onRetry={waiting.reload} />}
+      {(!waiting.error || waiting.stale) && (
+        <DataTable
+          ariaLabel="Records to decide" isLoading={waiting.loading} rowKey={(w) => w.id} rows={waiting.data ?? []} columns={columns} onRowClick={onOpen}
+          emptyState={<EmptyState title="No records waiting for you" />}
+        />
+      )}
+    </>
+  );
+}

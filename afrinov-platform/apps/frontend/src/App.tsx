@@ -39,6 +39,11 @@ const SalesRfqDetail = importPage(() => import('./pages/SalesRfqs').then(m => ({
 const NewSalesRfq = importPage(() => import('./pages/SalesRfqForm').then(m => ({ default: m.NewSalesRfq })));
 const EditSalesRfq = importPage(() => import('./pages/SalesRfqForm').then(m => ({ default: m.EditSalesRfq })));
 const LabourRates = importPage(() => import('./pages/LabourRates').then(m => ({ default: m.LabourRates })));
+const QualityPlans = importPage(() => import('./pages/Quality').then(m => ({ default: m.QualityPlans })));
+const ProjectQuality = importPage(() => import('./pages/Quality').then(m => ({ default: m.ProjectQuality })));
+const QualityWaiting = importPage(() => import('./pages/Quality').then(m => ({ default: m.QualityWaiting })));
+const NewQualityRecord = importPage(() => import('./pages/QualityRecords').then(m => ({ default: m.NewQualityRecord })));
+const EditDataPackIndex = importPage(() => import('./pages/DataPackIndex').then(m => ({ default: m.EditDataPackIndex })));
 const StockStatus = importPage(() => import('./pages/StockStatus').then(m => ({ default: m.StockStatus })));
 const Consumption = importPage(() => import('./pages/Consumption').then(m => ({ default: m.Consumption })));
 const MonthEnd = importPage(() => import('./pages/MonthEnd').then(m => ({ default: m.MonthEnd })));
@@ -203,6 +208,12 @@ export function App() {
         <Route path="/projects" element={<RouteBoundary name="Projects"><Projects /></RouteBoundary>} />
         <Route path="/projects/board" element={<RouteBoundary name="Project board"><ProjectBoard /></RouteBoundary>} />
         <Route path="/projects/:projectNumber" element={<RouteBoundary name="Project"><ProjectDetail /></RouteBoundary>} />
+        {/* Before /quality/:projectNumber, which would read "waiting" as a project. */}
+        <Route path="/quality/waiting" element={<RouteBoundary name="Approvals"><QualityWaiting /></RouteBoundary>} />
+        <Route path="/quality/:projectNumber/records/new" element={<RouteBoundary name="New quality record"><NewQualityRecord /></RouteBoundary>} />
+        <Route path="/quality/:projectNumber/data-pack/index/edit" element={<RouteBoundary name="Edit data pack index"><EditDataPackIndex /></RouteBoundary>} />
+        <Route path="/quality/:projectNumber" element={<RouteBoundary name="Quality plan"><ProjectQuality /></RouteBoundary>} />
+        <Route path="/quality" element={<RouteBoundary name="Quality"><QualityPlans /></RouteBoundary>} />
         <Route path="/projects/:projectNumber/leftovers" element={<RouteBoundary name="Project leftovers"><ProjectLeftovers /></RouteBoundary>} />
         <Route path="/materials/no-project/leftovers" element={<RouteBoundary name="Project leftovers"><ProjectLeftovers /></RouteBoundary>} />
         <Route path="/recipients" element={<RouteBoundary name="Recipients"><Recipients /></RouteBoundary>} />

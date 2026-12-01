@@ -63,6 +63,17 @@ export const PermissionCode = {
   // The hourly selling rates Sales prices labour at; the Workshop Manager keeps them.
   ManageLabourRates: 'manage:labour_rates',
   ReverseInventoryTransaction: 'reverse:inventory_transaction',
+  // A project's Quality Control Plan (ADR-048). Seeing them: the Quality
+  // Engineer, the Workshop Manager, the Director and the CEO; a project's own
+  // manager sees that project's without it.
+  ViewQuality: 'view:quality',
+  // The Quality Engineer's work: drafting, editing and revising a plan, the
+  // data pack and its index, the plan's signed copy. Approving a plan is the
+  // Workshop Manager's, by role (ADR-054).
+  ManageQuality: 'manage:quality',
+  // The workshop's part (ADR-054, ADR-055): drafting and editing a plan, and
+  // raising and filing quality records. Plans are signed on paper.
+  ContributeQuality: 'contribute:quality',
 } as const;
 
 export type PermissionCodeValue = (typeof PermissionCode)[keyof typeof PermissionCode];
@@ -128,9 +139,11 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
   APPROVER: [PermissionCode.ViewPurchaseOrder, PermissionCode.ViewReports],
   // These open the orders they sign. Who signs which order is decided in po-approval.ts.
   PROCUREMENT_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewReports],
-  DIRECTOR: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ApproveSalesRfq, PermissionCode.ViewReports],
-  CEO: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewReports],
-  WORKSHOP_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ManageLabourRates, PermissionCode.ViewReports],
+  DIRECTOR: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ApproveSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports],
+  CEO: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports],
+  WORKSHOP_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ManageLabourRates, PermissionCode.ViewQuality, PermissionCode.ContributeQuality, PermissionCode.ViewReports],
+  // Owns each project's Quality Control Plan (ADR-048): drafts it, and uploads it signed on paper (ADR-055).
+  QUALITY_ENGINEER: [PermissionCode.ViewQuality, PermissionCode.ManageQuality, PermissionCode.ViewReports],
   // Sales prices jobs for clients, so the project has to exist first. No
   // suppliers, purchase orders or Procurement RFQs.
   SALES: [

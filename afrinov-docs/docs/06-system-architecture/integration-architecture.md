@@ -10,7 +10,9 @@ file-based exchanges exist:
 - **Excel and PDF downloads.** Reports can be downloaded as `.xlsx`
   (inventory report, re-order list, stock used, month-end report) and the
   inventory report also as `.pdf`, built on the server with `exceljs` and
-  `pdfkit` (see `08-api/resource-model.md`).
+  `pdfkit` (see `08-api/resource-model.md`). A project's data pack is one
+  PDF too, drawn with `pdfkit` and merged with its filed PDFs and images by
+  `pdf-lib` (ADR-051).
 - **Workbook import (one-off).** The command-line tool
   `npm run import:workbook` reads the stock workbook (`.xlsm`), checks it
   against reviewed mapping files and, with `--apply`, loads items,
@@ -39,7 +41,7 @@ None of these are built.
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/reporting/reporting.routes.ts:66-198` — export endpoints
-- `afrinov-platform/apps/backend/package.json:32,34` — `exceljs`, `pdfkit`
+- `afrinov-platform/apps/backend/package.json:32,34` — `exceljs`, `pdfkit`, `pdf-lib`
 - `afrinov-platform/apps/backend/scripts/import-workbook.ts:1-18`
 - `afrinov-platform/apps/backend/src/modules/inventory/inventory.service.ts:542-624` — goods receipt posting updates the PO in the same transaction
 - `afrinov-platform/apps/backend/src/shared/events.ts:20-38` — dispatcher; no `registerDomainEventHandler` call exists elsewhere in `src/`
