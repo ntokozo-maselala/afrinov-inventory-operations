@@ -210,7 +210,7 @@ export function DataToCheck() {
       {list.stale && <StaleDataNotice error={list.error} onRetry={list.reload} />}
       {total !== null && shown >= LIST_LIMIT && total > shown && (
         <p role="status" className="text-sm text-surface-600 mb-4">
-          Showing the first {formatNumber(shown)} of {formatNumber(total)}. {status === 'OPEN' && !kind ? 'Choose a kind to see the rest, or close some first.' : 'Close some to see the rest.'}
+          Showing the first {formatNumber(shown)} of {formatNumber(total)}. {status !== 'OPEN' ? 'Closed ones are listed by kind and workbook row; the rest stay recorded but are not shown here.' : kind ? 'Close some to see the rest.' : 'Choose a kind to see the rest, or close some first.'}
         </p>
       )}
       {list.error && !list.stale
