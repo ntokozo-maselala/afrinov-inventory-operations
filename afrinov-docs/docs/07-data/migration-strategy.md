@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-12-01 by="Ntokozo Maselala" body=c4ec2fc7c51e -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-12-01 by="Ntokozo Maselala" body=277d85ee69ea -->
 
 # Migration Strategy
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the mapping refresh and repeated rows in PR #227, 2026-12-01
 
 Two kinds of migration exist: **schema migrations** (how the database
 structure changes) and the **workbook import** (how the stock workbook's
@@ -81,17 +81,27 @@ files go to `import-reports/` (git-ignored: they contain business data).
    **When the workbook changes** after the mapping was made (rows inserted,
    so Product IDs move to other items), a dry run brings `mapping.xlsx` up to
    date itself (`mapping-refresh.ts`), keeping the earlier file beside it as
-   `mapping-before-refresh-<timestamp>.xlsx`: a row that still matches keeps
-   every choice; a row whose Product ID moved keeps its SKU and unit; a new row
-   gets the next SKU; an item counted in "each" that holds part of one gets m,
-   l or kg when its name gives a size (6000MM, 5L); a new spelling of a place
-   is suggested like the spelling it matches; items with no location go to
-   "To be placed". Each row it adds or changes says why in a **Check** column
-   and is listed for review until a person clears the cell. The run that
-   refreshes never imports; the next one may.
-   **Identical repeated rows** (same item, place and figures) are counted once,
-   keeping both Product IDs, and listed for review; repeated rows whose
-   figures differ still block, as nothing can tell which is right.
+   `mapping-before-refresh-<timestamp>.xlsx`. It doesn't while the workbook is
+   missing a sheet or an item name, or the mapping has a row it can't read, as
+   those rows would look gone. A row that still matches keeps every choice,
+   with one exception: an item counted in "each" that holds part of one gets
+   m, l or kg when its name gives a size with a number (6000MM, 5L, 300 LNG).
+   A row whose Product ID or location spelling changed keeps its SKU; a new
+   row gets the next SKU; a place spelt like a mapped one apart from case,
+   spaces and punctuation ("A-2", "a2") is suggested the same way, and any
+   other new place is suggested as a new location to check; items with no
+   location go to "To be placed". Each row it adds or changes says why in a
+   **Check** column and is listed for review until a person clears the cell.
+   A row repeated in the mapping itself is kept, and still blocks. The run
+   that refreshes never imports; the next one may.
+   **Identical repeated rows** of materials (same item, place, stock figures
+   and Required Stock) are counted once, keeping both Product IDs, and listed
+   for review; when their prices differ, the first row's is used and the note
+   names both, for the buyer, as wherever else two prices meet. Repeated
+   material rows whose stock or Required Stock differ still block, as nothing
+   can tell which is right. The Tools register lists each tool of one
+   model on its own row, so repeated tool rows stay separate tools (review),
+   whatever their figures.
 3. **Apply** (once per database):
    `npm run import:workbook -- --file <workbook> --apply --database <name> --date <YYYY-MM-DD> --actor <email>`.
    Refuses unless: there are no blocking problems; `--database` matches the

@@ -17,13 +17,14 @@
 //
 // With --reconcile it compares the database with the workbook afterwards, per
 // category and per item, and writes a reconciliation report. Read-only.
+import { constants } from 'node:fs';
 import { access, copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readWorkbookFile } from '../src/modules/migration/workbook-reader.js';
 import { analyseWorkbook, PROBLEM_TEXT, RESOLVED_BY_MAPPING, type Problem } from '../src/modules/migration/workbook-analysis.js';
 import { applyMapping, readMappingFile, suggestMapping, writeMappingFile, type MappedImport } from '../src/modules/migration/mapping.js';
-import { refreshMapping, type RefreshSummary } from '../src/modules/migration/mapping-refresh.js';
+import { refreshBlockedBy, refreshMapping, type RefreshSummary } from '../src/modules/migration/mapping-refresh.js';
 import { applyMasterData, readMasterDataFile, suggestMasterData, writeMasterDataFile, type MasterDataPlan } from '../src/modules/migration/master-data.js';
 import { problemCounts, renderReport } from '../src/modules/migration/workbook-report.js';
 import { kindsFrom, partUnitProblems } from '../src/modules/migration/unit-check.js';
@@ -147,13 +148,17 @@ async function main() {
     const kindOf = kindsFrom(units);
     let mapping = read.mapping;
     // Bring the mapping up to date with the workbook (mapping-refresh.ts), unless
-    // the file itself is broken: a row it couldn't read would be lost.
-    const unreadable = read.problems.some((p) => PROBLEM_TEXT[p.code].severity === 'error');
-    const refresh = unreadable ? null : refreshMapping(analysis, mapping, kindOf);
+    // the file itself is broken (a row it couldn't read would be lost) or the
+    // workbook is missing rows for now (a missing sheet, or a row whose name was
+    // cleared): their reviewed mapping rows would be left out as gone.
+    const blockedBy = refreshBlockedBy(analysis, read.problems);
+    const refresh = blockedBy ? null : refreshMapping(analysis, mapping, kindOf);
+    if (blockedBy) console.log(`Mapping file not brought up to date: ${blockedBy}. Fix that first.`);
     if (refresh) {
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      const stamp = new Date().toISOString().slice(0, 23).replace(/[:T.]/g, '-');
       const backup = join(dirname(mappingPath), `mapping-before-refresh-${stamp}.xlsx`);
-      await copyFile(mappingPath, backup);
+      // Never over an earlier copy.
+      await copyFile(mappingPath, backup, constants.COPYFILE_EXCL);
       await writeMappingFile(mappingPath, refresh.mapping, analysis);
       mapping = refresh.mapping;
       refreshed = { backup, summary: refresh.summary };
@@ -203,7 +208,7 @@ async function main() {
   if (created) console.log(`Mapping file created: ${mappingPath}. Review it, save it, and run this again.`);
   if (refreshed) {
     const s = refreshed.summary;
-    console.log(`Mapping file brought up to date with the workbook: kept under a moved Product ID ${s.carried}, new rows ${s.added}, units changed ${s.unitsChanged}, rows the workbook no longer has ${s.removed}, locations added ${s.locationsAdded}.`);
+    console.log(`Mapping file brought up to date with the workbook: kept under a changed Product ID or spelling ${s.carried}, new rows ${s.added}, units changed ${s.unitsChanged}, rows the workbook no longer has ${s.removed}, locations added ${s.locationsAdded}.`);
     console.log(`The earlier file is kept as ${refreshed.backup}. Each changed row says why in its Check column.`);
   }
   if (masterCreated) console.log(`Projects, recipients and suppliers file created: ${masterPath}. Review it, save it, and run this again.`);

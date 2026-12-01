@@ -4,10 +4,10 @@
 // never enters the repo.
 import { describe, it, expect } from 'vitest';
 import type { MaterialCategory } from '@prisma/client';
-import { analyseWorkbook, type Analysis, type Problem, type ProblemCode } from './workbook-analysis.js';
+import { analyseWorkbook, PROBLEM_TEXT, type Analysis, type Problem, type ProblemCode } from './workbook-analysis.js';
 import type { MainRow, NumberCell, WorkbookRead } from './workbook-reader.js';
 import { applyMapping, suggestMapping, TO_BE_PLACED, type ItemMapping, type Mapping } from './mapping.js';
-import { refreshMapping, unitFromName } from './mapping-refresh.js';
+import { refreshBlockedBy, refreshMapping, unitFromName } from './mapping-refresh.js';
 import { kindsFrom, partUnitProblems } from './unit-check.js';
 
 const n = (value: number | null): NumberCell => ({ value });
@@ -39,6 +39,61 @@ describe('the unit an item\'s name points to', () => {
     expect(unitFromName('Bolt M12')).toBeNull();
     expect(unitFromName('Dustpan set')).toBeNull();
   });
+
+  it('needs a number with the measure: a word alone stays with a person', () => {
+    expect(unitFromName('Cable length')).toBeNull();
+    expect(unitFromName('Extension lead LNG')).toBeNull();
+    expect(unitFromName('Tape measure metres')).toBeNull();
+    expect(unitFromName('Tape 30 metres')).toBe('m');
+  });
+});
+
+describe('when the mapping must not be refreshed', () => {
+  it('waits while the mapping can\'t be read, or the workbook is missing a sheet or an item name', () => {
+    const fine = analyse([main('CONSUMABLES', 2, 'P-001', 'Grinding disc', 'Stores', 1)]);
+    expect(refreshBlockedBy(fine, [])).toBeNull();
+    expect(refreshBlockedBy(fine, [{ code: 'MAPPING_ROW_INVALID', detail: 'Unknown category' }])).toMatch(/can't read/);
+    expect(refreshBlockedBy({ ...fine, problems: [{ code: 'MISSING_SHEET', detail: 'gone' }] }, [])).toMatch(/missing a sheet/);
+    expect(refreshBlockedBy({ ...fine, problems: [{ code: 'MISSING_NAME', detail: 'Current Stock 3' }] }, [])).toMatch(/item name/);
+    // Problems that leave every row in place don't stop it.
+    expect(refreshBlockedBy(fine, [{ code: 'MAPPING_COLUMN_MISSING', detail: 'old file' }])).toBeNull();
+  });
+});
+
+describe('a place spelt another way', () => {
+  it('keeps the SKU of a row whose place is now spelt differently, and maps the new spelling like the old', () => {
+    // "A-2" became "A2" on every row: the rack and its room are kept.
+    const before: Mapping = { items: [item('P-010', 'Grinding disc', 'A-2', 'DISC-1', 'box')], locations: [stores, a2] };
+    const a = analyse([main('CONSUMABLES', 2, 'P-010', 'Grinding disc', 'A2', 4)]);
+    const r = refreshMapping(a, before, kindOf)!;
+    expect(r.summary).toEqual({ carried: 1, added: 0, unitsChanged: 0, removed: 0, locationsAdded: 1 });
+    expect(r.mapping.items).toEqual([expect.objectContaining({ sku: 'DISC-1', unitOfMeasure: 'box', locationAsWritten: 'A2', check: 'Location now written "A2" (was "A-2"): SKU kept' })]);
+    expect(r.mapping.locations).toContainEqual(expect.objectContaining({ asWritten: 'A2', platformName: 'A-2', type: 'RACK', locatedIn: 'Stores' }));
+    const applied = applyMapping(a, r.mapping);
+    expect(applied.problems.filter((p) => PROBLEM_TEXT[p.code].severity === 'error')).toEqual([]);
+    expect(applied.locations).toContainEqual({ name: 'A-2', type: 'RACK', parent: 'Stores' });
+  });
+});
+
+describe('what the refresh never drops or leaves half done', () => {
+  it('keeps a row repeated in the mapping itself, so the dry run still blocks on it', () => {
+    const a = analyse([main('CONSUMABLES', 2, 'P-001', 'Grinding disc', 'Stores', 1), main('CONSUMABLES', 3, 'P-002', 'New flap disc', 'Stores', 1)]);
+    const twice = item('P-001', 'Grinding disc', 'Stores', 'CON-0001');
+    const r = refreshMapping(a, { items: [twice, { ...twice, sku: 'CON-0009' }], locations: [stores] }, kindOf)!;
+    expect(r.summary.removed).toBe(0);
+    expect(r.mapping.items.filter((m) => m.itemName === 'Grinding disc')).toHaveLength(2);
+    expect(codes(applyMapping(a, r.mapping).problems, 'MAPPING_ROW_INVALID')).toEqual([expect.objectContaining({ detail: expect.stringMatching(/^Same row as mapping row/) })]);
+  });
+
+  it('gives "To be placed" its type when the row names it but has none', () => {
+    const a = analyse([main('CONSUMABLES', 5, 'P-040', 'Cable ties 100mm', null, 0)]);
+    const r = refreshMapping(a, {
+      items: [item('P-040', 'Cable ties 100mm', null, 'CON-0001')],
+      locations: [{ asWritten: null, platformName: TO_BE_PLACED, type: null, locatedIn: null }],
+    }, kindOf)!;
+    expect(r.mapping.locations).toEqual([expect.objectContaining({ asWritten: null, platformName: TO_BE_PLACED, type: 'STOREROOM' })]);
+    expect(codes(applyMapping(a, r.mapping).problems, 'MAPPING_LOCATION_INVALID')).toEqual([]);
+  });
 });
 
 describe('refreshing the mapping file', () => {
@@ -64,7 +119,7 @@ describe('refreshing the mapping file', () => {
     const r = refreshMapping(a, before, kindOf)!;
     expect(r.summary).toEqual({ carried: 1, added: 1, unitsChanged: 0, removed: 1, locationsAdded: 0 });
     expect(r.mapping.items).toEqual([
-      expect.objectContaining({ oldProductId: 'P-020', itemName: 'Welding torch 4m', sku: 'CON-0011', unitOfMeasure: 'each', check: 'Product ID changed from P-021 to P-020: SKU and unit kept' }),
+      expect.objectContaining({ oldProductId: 'P-020', itemName: 'Welding torch 4m', sku: 'CON-0011', unitOfMeasure: 'each', check: 'Product ID changed from P-021 to P-020: SKU kept' }),
       expect.objectContaining({ oldProductId: 'P-021', itemName: 'Solder wire 1mm', sku: 'CON-0012', unitOfMeasure: 'each', check: 'New row in the workbook: check the SKU and unit' }),
     ]);
     expect(r.removedRows.map((m) => m.itemName)).toEqual(['Welding rods 3.2mm']);

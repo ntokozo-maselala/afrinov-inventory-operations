@@ -235,7 +235,10 @@ export function analyseWorkbook(read: WorkbookRead): Analysis {
       unitPrice,
     };
     items.push(item);
-    figuresOf.set(item, [row.broughtForward, row.currentStock, row.in, row.out].map((c) => c.value ?? c.raw ?? '').join('|'));
+    // The row's stock and Required Stock. A price is not compared: two prices for
+    // one item are a review everywhere else in the import (the first is used and
+    // both are named), so they are here too, in the merge's own note.
+    figuresOf.set(item, [row.broughtForward, row.currentStock, row.in, row.out, row.requiredStock].map((c) => c.value ?? c.raw ?? '').join('|'));
   }
 
   if (unpricedTools > 0) {
@@ -260,10 +263,19 @@ export function analyseWorkbook(read: WorkbookRead): Analysis {
       if (item.oldProductId && item.oldProductId !== first.oldProductId && !first.mergedProductIds?.includes(item.oldProductId)) {
         first.mergedProductIds = [...(first.mergedProductIds ?? []), item.oldProductId];
       }
-      const ids = [first.oldProductId, item.oldProductId].filter((x): x is string => !!x);
+      const ids = [...new Set([first.oldProductId, item.oldProductId].filter((x): x is string => !!x))];
+      let prices = '';
+      if (item.unitPrice !== null && item.unitPrice !== first.unitPrice) {
+        if (first.unitPrice === null) {
+          first.unitPrice = item.unitPrice;
+          prices = `; row ${first.row} has no price, so this row's R${item.unitPrice} is used`;
+        } else {
+          prices = `; its price R${item.unitPrice} differs from R${first.unitPrice} on row ${first.row}, which is used: the buyer confirms`;
+        }
+      }
       problems.push({
         code: 'DUPLICATE_ROW_MERGED', category: item.category, sheet: item.sheet, row: item.row, productId: item.oldProductId, name: item.name,
-        detail: `Same figures as row ${first.row}: counted once${ids.length > 1 ? `, Product IDs ${ids.join(' and ')} kept` : ''}`,
+        detail: `Same figures as row ${first.row}: counted once${ids.length > 1 ? `, Product IDs ${ids.join(' and ')} kept` : ''}${prices}`,
       });
     } else {
       problems.push({ code: item.category === 'TOOLS' ? 'TOOL_ON_SEVERAL_ROWS' : 'DUPLICATE_ROW', category: item.category, sheet: item.sheet, row: item.row, productId: item.oldProductId, name: item.name, detail: `Also on row ${first.row}` });
@@ -277,8 +289,13 @@ export function analyseWorkbook(read: WorkbookRead): Analysis {
   }
 
   // One Product ID used for different items in a category, or across categories.
+  // A merged repeat's ID still counts, so a conflict it carries isn't hidden.
   const byId = new Map<string, PlannedItem[]>();
-  for (const item of items) if (item.oldProductId) byId.set(item.oldProductId, [...(byId.get(item.oldProductId) ?? []), item]);
+  for (const item of items) {
+    for (const id of new Set([item.oldProductId, ...(item.mergedProductIds ?? [])])) {
+      if (id) byId.set(id, [...(byId.get(id) ?? []), item]);
+    }
+  }
   for (const [id, group] of byId) {
     const categories = new Set(group.map((i) => i.category));
     for (const category of categories) {

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=cb2aea4273fb -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=065a05dfe3ee -->
 
 # Changelog
 
@@ -56,12 +56,14 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   dev server in any mode keep them (RE-03).
 - The stock workbook import settles the workbook's usual edge cases itself instead
   of blocking on them. When the workbook has changed since the mapping file was
-  made, the dry run brings the mapping up to date (moved Product IDs keep their
-  SKU and unit, new rows get the next SKU, a length or tin held in part gets m,
-  l or kg from its name, items with no location go to "To be placed"), keeps the
-  earlier file and marks every change for review. A row repeated with the same
-  figures is counted once with both Product IDs kept. Repeated rows whose
-  figures differ still block.
+  made, the dry run brings the mapping up to date (a row whose Product ID or
+  location spelling changed keeps its SKU, new rows get the next SKU, a length
+  or tin held in part gets m, l or kg from a size in its name, items with no
+  location go to "To be placed"), keeps the earlier file and marks every change
+  for review. A material row repeated with the same stock and Required Stock is
+  counted once with both Product IDs kept (a different price is named for the
+  buyer); repeated material rows whose stock differs still block. Repeated tool
+  rows stay separate tools, as before.
 - The browser tests start Vite on `127.0.0.1` only. With `--host` it listened on
   every interface, and passed `/api` through to the test backend, for the length
   of a run (RE-02).

@@ -202,7 +202,7 @@ const README = [
   'Then save this file and run the dry run again. It reads this file and reports anything still missing.',
   '',
   'When the stock workbook changes',
-  '- The dry run brings this file up to date itself, keeping a copy of the earlier one beside it. A row whose Product ID moved keeps its SKU and unit; a new row gets the next SKU; an item counted in "each" that holds part of one gets m, l or kg when its name gives a size; items with no location go to "To be placed".',
+  '- The dry run brings this file up to date itself, keeping a copy of the earlier one beside it. A row whose Product ID or location spelling changed keeps its SKU; a new row gets the next SKU; an item counted in "each" that holds part of one gets m, l or kg when its name gives a size with a number (6000MM, 5L); items with no location go to "To be placed".',
   '- Every row it added or changed says why in the Check column. When the row is right, clear its Check cell; until then the dry run lists it for review (it does not stop the import).',
 ];
 

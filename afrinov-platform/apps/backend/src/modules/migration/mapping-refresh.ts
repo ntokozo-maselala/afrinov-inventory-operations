@@ -19,7 +19,7 @@
 import type { MaterialCategory } from '@prisma/client';
 import { unitCode } from '../../shared/units.js';
 import { CATEGORY_SHEETS } from './workbook-reader.js';
-import type { Analysis, PlannedItem } from './workbook-analysis.js';
+import { locationKey, PROBLEM_TEXT, type Analysis, type PlannedItem, type Problem } from './workbook-analysis.js';
 import {
   guessLocationType, itemKey, nameKey, numberedKeys, suggestSerial, NO_LOCATION, TO_BE_PLACED,
   type ItemMapping, type LocationMapping, type Mapping,
@@ -27,7 +27,7 @@ import {
 import type { KindOf } from './unit-check.js';
 
 export interface RefreshSummary {
-  /** Rows kept under a Product ID that moved. */
+  /** Rows kept under a Product ID or location spelling that changed. */
   carried: number;
   /** Workbook rows the mapping didn't have, given a new SKU. */
   added: number;
@@ -48,18 +48,21 @@ export interface RefreshedMapping {
 /**
  * The measured unit an item's name points to, for an item that holds part of a
  * whole one: a length (6000MM, 6m, "300 LNG") is in m, a volume (5L, 20 litre)
- * in l, a weight (17.1Kg) in kg. Null when the name gives no size.
+ * in l, a weight (17.1Kg) in kg. Null when the name gives no size: a word alone
+ * ("Cable length") says nothing about how the item is counted, so it stays with
+ * a person.
  */
 export function unitFromName(name: string): 'm' | 'l' | 'kg' | null {
-  if (/\d\s*mm\b|\blng\b|\blength\b|\d\s*m\b|\bmetres?\b|\bmeters?\b/i.test(name)) return 'm';
+  if (/\d\s*(?:mm|m|metres?|meters?|lng)\b/i.test(name)) return 'm';
   if (/\d\s*(?:l|lt|ltr|litres?|liters?)\b/i.test(name)) return 'l';
   if (/\d\s*kgs?\b/i.test(name)) return 'kg';
   return null;
 }
 
 const spelling = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+/** Category, name and place, ignoring the Product ID and how the place is spelt ("A-2", "a2"). */
 const contentKey = (r: { category: MaterialCategory; itemName?: string; name?: string; locationAsWritten?: string | null; location?: string | null }) =>
-  [r.category, nameKey(r.itemName ?? r.name ?? ''), spelling(r.locationAsWritten !== undefined ? r.locationAsWritten : r.location)].join('|');
+  [r.category, nameKey(r.itemName ?? r.name ?? ''), locationKey((r.locationAsWritten !== undefined ? r.locationAsWritten : r.location) ?? '')].join('|');
 const whole = (n: number) => Math.abs(n - Math.round(n)) < 1e-9;
 const show = (n: number) => String(Number(n.toFixed(4)));
 const joinChecks = (...notes: Array<string | null | undefined>) => notes.filter((x): x is string => !!x).join('; ') || null;
@@ -84,17 +87,35 @@ function skuMaker(taken: Set<string>) {
 }
 
 /**
+ * Why the mapping must not be refreshed now, or null when it may be: a mapping
+ * row that couldn't be read would be lost, and while the workbook is missing a
+ * sheet or an item name, the reviewed rows for them would be left out as gone.
+ */
+export function refreshBlockedBy(analysis: Analysis, mappingProblems: readonly Problem[]): string | null {
+  if (mappingProblems.some((p) => PROBLEM_TEXT[p.code].severity === 'error')) return 'the mapping file has a row or sheet it can\'t read';
+  if (analysis.problems.some((p) => p.code === 'MISSING_SHEET' || p.code === 'MISSING_NAME')) return 'the workbook is missing a sheet or an item name';
+  return null;
+}
+
+/**
  * The mapping brought up to date with the workbook, or null when nothing needs
  * changing. `kindOf` gives a unit's kind, as the import checks it.
  */
 export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: KindOf): RefreshedMapping | null {
   const summary: RefreshSummary = { carried: 0, added: 0, unitsChanged: 0, removed: 0, locationsAdded: 0 };
 
-  // 1. Exact matches, as applyMapping makes them, before anything is reused.
+  // 1. Exact matches, as applyMapping makes them, before anything is reused. A
+  // row repeated in the mapping itself is kept as it is, so the dry run still
+  // reports it ("Same row as mapping row N") rather than the refresh dropping it.
   const exact = new Map<string, ItemMapping>();
+  const repeated: ItemMapping[] = [];
   const mappingKey = numberedKeys<ItemMapping>(itemKey);
-  for (const m of mapping.items) { const k = mappingKey(m); if (!exact.has(k)) exact.set(k, m); }
-  const used = new Set<ItemMapping>();
+  for (const m of mapping.items) {
+    const k = mappingKey(m);
+    if (exact.has(k)) repeated.push(m);
+    else exact.set(k, m);
+  }
+  const used = new Set<ItemMapping>(repeated);
   const matched = new Map<PlannedItem, ItemMapping>();
   const workbookKey = numberedKeys<PlannedItem>(itemKey);
   for (const item of analysis.items) {
@@ -118,8 +139,14 @@ export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: Kin
       base = exactRow;
     } else if (carried) {
       used.add(carried);
-      base = { ...carried, oldProductId: item.oldProductId };
-      notes.push(`Product ID changed from ${carried.oldProductId ?? 'none'} to ${item.oldProductId ?? 'none'}: SKU and unit kept`);
+      // Written as the workbook has it now, so the next run matches it exactly.
+      base = { ...carried, oldProductId: item.oldProductId, itemName: item.name, locationAsWritten: item.location };
+      if ((carried.oldProductId ?? '') !== (item.oldProductId ?? '')) {
+        notes.push(`Product ID changed from ${carried.oldProductId ?? 'none'} to ${item.oldProductId ?? 'none'}: SKU kept`);
+      }
+      if (spelling(carried.locationAsWritten) !== spelling(item.location)) {
+        notes.push(`Location now written "${item.location ?? NO_LOCATION}" (was "${carried.locationAsWritten ?? NO_LOCATION}"): SKU kept`);
+      }
       summary.carried++;
     } else {
       base = {
@@ -150,6 +177,7 @@ export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: Kin
     }
     items.push({ ...base, unitOfMeasure: unit, row: undefined, check: joinChecks(base.check, ...notes) });
   }
+  for (const m of repeated) items.push({ ...m, row: undefined });
   // One item kept in two places has one unit: change its other rows with it.
   for (const r of items) {
     const change = r.sku ? unitChanges.get(r.sku.toUpperCase()) : undefined;
@@ -167,7 +195,8 @@ export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: Kin
   for (const group of analysis.locations) {
     for (const s of group.spellings) {
       if (bySpelling.has(spelling(s.text))) continue;
-      const sibling = locations.find((l) => l.asWritten && l.platformName && group.spellings.some((g) => spelling(g.text) === spelling(l.asWritten)));
+      // A mapped spelling of the same place, even when the workbook no longer uses it ("A-2" now "A2").
+      const sibling = locations.find((l) => l.asWritten && l.platformName && locationKey(l.asWritten) === group.key);
       const added: LocationMapping = sibling
         ? { asWritten: s.text, platformName: sibling.platformName, type: sibling.type, locatedIn: sibling.locatedIn, check: `New spelling of "${sibling.asWritten}": mapped the same way` }
         : { asWritten: s.text, platformName: spelling(s.text), type: guessLocationType(s.text), locatedIn: null, check: 'New location in the workbook: check its name, type and room' };
@@ -182,8 +211,8 @@ export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: Kin
     if (!blank) {
       locations.push({ asWritten: null, platformName: TO_BE_PLACED, type: 'STOREROOM', locatedIn: null, check: note });
       summary.locationsAdded++;
-    } else if (!blank.platformName) {
-      blank.platformName = TO_BE_PLACED;
+    } else if (!blank.platformName || (locationKey(blank.platformName) === locationKey(TO_BE_PLACED) && !blank.type)) {
+      blank.platformName = blank.platformName || TO_BE_PLACED;
       blank.type = blank.type || 'STOREROOM';
       blank.check = joinChecks(blank.check, note);
       summary.locationsAdded++;

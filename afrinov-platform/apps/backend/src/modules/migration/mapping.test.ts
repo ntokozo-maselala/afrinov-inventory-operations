@@ -402,6 +402,43 @@ describe('repeated rows', () => {
     expect(PROBLEM_TEXT.DUPLICATE_ROW.severity).toBe('error');
   });
 
+  it('still blocks a repeat whose stock matches but whose Required Stock differs', () => {
+    const second = { ...main('CONSUMABLES', 3, 'P-002', 'Bucket', 'A-1', 3), requiredStock: n(9) };
+    const a = analyseWorkbook(read([main('CONSUMABLES', 2, 'P-001', 'Bucket', 'A-1', 3), second]));
+    expect(a.items).toHaveLength(2);
+    expect(codes(a.problems, 'DUPLICATE_ROW')).toHaveLength(1);
+  });
+
+  it('counts a repeat with a different price once, naming both prices and the one used', () => {
+    const priced = analyseWorkbook({
+      ...read([main('CONSUMABLES', 2, 'P-001', 'Bucket', 'A-1', 3), main('CONSUMABLES', 3, 'P-002', 'Bucket', 'A-1', 3)]),
+      summaryRows: [
+        { category: 'CONSUMABLES', sheet: 'Stock Summary', row: 5, productId: 'P-001', name: 'Bucket', location: 'A-1', unitPrice: n(10), stockValue: n(30) },
+        { category: 'CONSUMABLES', sheet: 'Stock Summary', row: 6, productId: 'P-002', name: 'Bucket', location: 'A-1', unitPrice: n(12), stockValue: n(36) },
+      ],
+    });
+    expect(codes(priced.problems, 'DUPLICATE_ROW')).toEqual([]);
+    expect(priced.items).toEqual([expect.objectContaining({ row: 2, unitPrice: 10 })]);
+    expect(codes(priced.problems, 'DUPLICATE_ROW_MERGED')).toEqual([expect.objectContaining({
+      row: 3, detail: 'Same figures as row 2: counted once, Product IDs P-001 and P-002 kept; its price R12 differs from R10 on row 2, which is used: the buyer confirms',
+    })]);
+  });
+
+  it('names a Product ID once when both repeated rows carry it', () => {
+    const a = analyseWorkbook(read([main('CONSUMABLES', 2, 'P-001', 'Bucket', 'A-1', 3), main('CONSUMABLES', 3, 'P-001', 'Bucket', 'A-1', 3)]));
+    expect(codes(a.problems, 'DUPLICATE_ROW_MERGED')).toEqual([expect.objectContaining({ detail: 'Same figures as row 2: counted once' })]);
+  });
+
+  it('still reports a Product ID conflict that a merged repeat carries', () => {
+    const a = analyseWorkbook(read([
+      main('CONSUMABLES', 2, 'P-001', 'Bucket', 'A-1', 3),
+      main('CONSUMABLES', 3, 'P-002', 'Bucket', 'A-1', 3),
+      main('CONSUMABLES', 4, 'P-002', 'Mop', 'A-1', 1),
+    ]));
+    expect(codes(a.problems, 'DUPLICATE_ROW_MERGED')).toHaveLength(1);
+    expect(codes(a.problems, 'DUPLICATE_PRODUCT_ID').map((p) => p.productId)).toEqual(['P-002', 'P-002']);
+  });
+
   it('keeps repeated tool rows as separate tools, even with the same figures', () => {
     const a = analyseWorkbook(read([main('TOOLS', 2, null, 'Angle grinder', 'Cage', 1), main('TOOLS', 3, null, 'Angle grinder', 'Cage', 1)]));
     expect(a.items).toHaveLength(2);
@@ -413,6 +450,9 @@ describe('the Check column and "To be placed"', () => {
   it('offers only units that are on the unit list', () => {
     const listed = new Set(Object.values(UNIT_ALIASES));
     expect(COMMON_UNITS.filter((u) => !listed.has(u))).toEqual([]);
+    // Offered before, though no unit list had them: choosing either failed the dry run.
+    expect(COMMON_UNITS).not.toContain('tube');
+    expect(COMMON_UNITS).not.toContain('can');
   });
 
   it('lists a row someone has not checked yet, without blocking, and keeps the note through Excel', async () => {

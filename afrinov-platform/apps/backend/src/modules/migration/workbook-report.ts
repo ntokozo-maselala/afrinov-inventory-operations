@@ -80,7 +80,7 @@ export function renderReport(
       if (m.refreshed) {
         const s = m.refreshed.summary;
         out.push(`Brought \`${m.file}\` up to date with the workbook; the earlier file is kept as \`${m.refreshed.backup}\`:`, '');
-        out.push(`- Kept their SKU and unit under a Product ID that moved: ${s.carried}`);
+        out.push(`- Kept their SKU under a Product ID or location spelling that changed: ${s.carried}`);
         out.push(`- New workbook rows, given the next SKU: ${s.added}`);
         out.push(`- Given m, l or kg (part of a whole unit, and the name gives a size): ${s.unitsChanged}`);
         out.push(`- Left out, as the workbook no longer has them: ${s.removed}`);
