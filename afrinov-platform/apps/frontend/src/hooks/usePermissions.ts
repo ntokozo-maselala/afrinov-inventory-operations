@@ -1,6 +1,6 @@
 import { useAuth } from '../auth';
 
-export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES';
+export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER';
 
 export function useHasRole(requiredRoles: RoleName | RoleName[]): boolean {
   const { user } = useAuth();
@@ -86,6 +86,12 @@ export const PERMISSION_ROLES = {
   'sales:approve': ['DIRECTOR'], // approve:sales_rfq (never one they raised or submitted)
   'labourRates:manage': ['WORKSHOP_MANAGER'], // manage:labour_rates
   'labourRates:view': ['WORKSHOP_MANAGER', 'SALES', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO'], // manage:labour_rates or view:sales_rfq
+  // ADR-049: a project's Quality Control Plan. A project's own manager sees its plan too (canSeeQualityPlan).
+  'quality:view': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO'], // view:quality
+  'quality:manage': ['QUALITY_ENGINEER'], // manage:quality (the data pack and its index; a plan is drafted with quality:draft and approved by role: canApproveQualityPlan)
+  // ADR-055: the Quality Engineer drafts a plan, and the Workshop Manager may too.
+  'quality:draft': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'], // manage:quality or contribute:quality
+  'quality:waiting': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR'], // the Approvals page: plans to approve (the Director standing in, ADR-055), plans sent back, and records; plans are signed on paper (ADR-056)
   'users:manage': [], // manage:users (ADMIN only)
 } as const satisfies Record<string, readonly RoleName[]>;
 
@@ -102,6 +108,8 @@ const SERVER_GRANTS: Partial<Record<Permission, readonly string[]>> = {
   'issues:view': ['approve:project_issue', 'issue:inventory'],
   'materials:cost': ['edit:unit_cost'],
   'projects:close': ['close:project'],
+  // A role given view:quality in the database sees the Quality Control pages the server lets it read.
+  'quality:view': ['view:quality'],
 };
 
 export function usePermissions(): { hasPermission: (permission: Permission | string) => boolean } {

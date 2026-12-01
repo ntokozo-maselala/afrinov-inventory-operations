@@ -304,6 +304,61 @@ Use these forms; the older spellings still work but are deprecated or removed.
   stock is a leftover, moved to Stores before it is issued
   (`refuseProjectsItemFromStores`). In integration tests issue to a project
   with `issueToProject` and `workshopManager` (`integration/helpers.ts`).
+- **A quality plan changes only as a draft (ADR-049).** A project's Quality
+  Control Plan is drafted from `quality/qcp-template.ts`, edited while a
+  draft by the Quality Engineer or the Workshop Manager (or anyone holding
+  `manage:quality` or `contribute:quality`, Admin among them), and approved, or sent
+  back with a note, only by someone holding the `WORKSHOP_MANAGER` or
+  `DIRECTOR` role (`QUALITY_APPROVER_ROLES`, ADR-055; Admin approves only by
+  holding one). An approved plan is never edited: change it with a revision
+  (`QualityPlanService.revise`), which supersedes it when approved. Every
+  change takes the project's row `FOR UPDATE` first; one DRAFT and one
+  APPROVED plan per project are held by partial unique indexes. Saving a
+  draft's steps keeps the records raised against them on the same steps. A
+  project's own manager sees its plan without `view:quality`.
+- **A plan is signed on paper; its scan comes back (ADR-056).** The system
+  keeps no sign-offs and no hold points: the plan in force prints from
+  `quality/qcp-pdf.ts` (`GET /quality-plans/:id/print`), is signed by the
+  Workshop supervisor (A), the Quality Engineer (B) and the client (C), and
+  once every step is signed the `QUALITY_ENGINEER` role uploads the scan to
+  `quality_plan_signed_copies` (its own table, so a plan never loads its file).
+  A project is completed only with no plan still a draft and, once one is
+  approved, its scan uploaded. On a revision's approval the step's records
+  follow it (`pairSteps`: same stage and description, in order). There is
+  no migration 78; the workshop's permission is `contribute:quality`.
+- **Quality records go through `QualityRecordService` (ADR-051).** Each kind
+  (NCR, concession, technical query, COC, document, inspection report) has its own statuses,
+  held by a CHECK; its form's fields are JSON checked by kind in the service.
+  A concession is signed on paper by two Quality Engineers and its outcome
+  recorded from the signed copy (ADR-058); there is no Engineer role (no
+  migration 79). An NCR closes only when the action is effective and the
+  originator satisfied; a concession or inspection report isn't edited once
+  its signed copy is in. A project is completed only with no NCR open. Files are PDF, JPEG or PNG up to
+  10 MB, typed from their first bytes, uploaded as `application/octet-stream`
+  (the RFQ module owns the `application/pdf` parser). A record's step, and a
+  pack's plan and index, belong to its own project, held by constraint
+  triggers (migration 87). Rollbacks run newest first: 87, 86, 85, 84, 82,
+  81, 80, 77; 83 has none (80's drops its enum value), so it is run again
+  straight after 80 is put back.
+- **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
+  builds each version from the plan in force and the records (`data-pack-pdf.ts`:
+  pdfkit for the pages the system draws, `pdf-lib` to merge filed PDFs and
+  images). Its gaps and approval rules live in `data-pack.service.ts`; the
+  plan's page is its signed scan, else the plan as printed, and an unsigned
+  plan is a gap (ADR-056).
+- **The data pack holds what its index lists (ADR-053).** A project's index is
+  copied from the built-in default (migration 82, not edited in the app,
+  ADR-057), edited, printed and signed by uploading
+  the stamped scan; a change after signing is a revision. Records go under an
+  item by `index_item_key`, else by the item whose default section or kind
+  matches (`itemOf` in `data-pack-index.service.ts`); a pack is approved only
+  from the signed index.
+- **A form printed for signing comes back as its signed copy (ADR-054).** A
+  COC, Dimensional Inspection Report or concession (QAS-003) prints from `quality/forms-pdf.ts`
+  (the logo is `afrinov-logo.ts`); the scan is a record file with
+  `signed_copy`, and in the pack the latest one replaces the drawn page, else
+  it is a gap (`SIGNED_FORMS`). A report closes only with its signed copy and
+  a disposition per part; a row may be blank, printed for the floor (ADR-059).
 - **A setting on the page has an effect.** Add a key to `SETTING_CATALOG` only
   with the code that reads it; one nothing reads is retired with a migration
   that deletes its row (ADR-035). A changed description needs a migration too:

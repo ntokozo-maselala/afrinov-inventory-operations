@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-006</b></td>
 <td align="center"><b><i>Integration Architecture</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-006 updated=2026-11-26 by="Ntokozo Maselala" body=73ab163983ca -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-006 updated=2026-12-01 by="Ntokozo Maselala" body=9d3bb3d88cc5 -->
 
 # Integration Architecture
 
@@ -21,7 +21,9 @@ file-based exchanges exist:
 - **Excel and PDF downloads.** Reports can be downloaded as `.xlsx`
   (inventory report, re-order list, stock used, month-end report) and the
   inventory report also as `.pdf`, built on the server with `exceljs` and
-  `pdfkit` (see `08-api/resource-model.md`).
+  `pdfkit` (see `08-api/resource-model.md`). A project's data pack is one
+  PDF too, drawn with `pdfkit` and merged with its filed PDFs and images by
+  `pdf-lib` (ADR-052).
 - **Workbook import (one-off).** The command-line tool
   `npm run import:workbook` reads the stock workbook (`.xlsm`), checks it
   against reviewed mapping files and, with `--apply`, loads items,
@@ -50,7 +52,7 @@ None of these are built.
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/reporting/reporting.routes.ts:66-198` — export endpoints
-- `afrinov-platform/apps/backend/package.json:32,34` — `exceljs`, `pdfkit`
+- `afrinov-platform/apps/backend/package.json:48,50-51` — `exceljs`, `pdf-lib`, `pdfkit`
 - `afrinov-platform/apps/backend/scripts/import-workbook.ts:1-18`
 - `afrinov-platform/apps/backend/src/modules/inventory/inventory.service.ts:542-624` — goods receipt posting updates the PO in the same transaction
 - `afrinov-platform/apps/backend/src/shared/events.ts:20-38` — dispatcher; no `registerDomainEventHandler` call exists elsewhere in `src/`

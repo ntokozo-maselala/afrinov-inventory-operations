@@ -36,6 +36,10 @@ import {
   createProjectSchema, updateProjectSchema,
   createScheduleSchema, updateScheduleSchema, nextMonthSchema, boardQuerySchema, procurementQuerySchema, replanSchema, addStepSchema, updateStepSchema,
 } from '../modules/operations/project.routes.js';
+import {
+  createQualityPlanSchema, createQualityRecordSchema, listQualityPlansQuerySchema, listQualityRecordsQuerySchema, qualityRecordActionSchema,
+  reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema,
+} from '../modules/quality/quality.routes.js';
 import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema } from '../modules/operations/recipient.routes.js';
 import { confirmationSchema } from '../modules/inventory/receipt.routes.js';
 import {
@@ -798,6 +802,185 @@ export const OPERATIONS: Operation[] = [
     method: 'post', path: '/materials/no-project/leftovers/move', tag: 'Projects', summary: 'Move Projects items with no project to Stores',
     description: 'All or none, as for a closed project\'s leftovers: each item becomes a Stores item in its chosen category, keeping its SKU, stock and history, with no Required Stock. Refused (400) for an item still on an open project order or request for quotation: it stays project material until that is finished. Retry-safe with an Idempotency-Key header (system audit B3).',
     permissions: [P.EditMaterial], body: moveLeftoversSchema, errors: [404, 409],
+  },
+
+  // Quality Control (ADR-049)
+  {
+    method: 'get', path: '/quality-plans', tag: 'Quality', summary: "Each project's current Quality Control Plan",
+    description: 'A project with a draft revision shows the draft. Superseded revisions only with ?status=SUPERSEDED.',
+    permissions: [P.ViewQuality], query: listQualityPlansQuerySchema, errors: [400],
+  },
+  {
+    method: 'get', path: '/quality-plans/waiting', tag: 'Quality', summary: 'Drafts waiting on me',
+    description: 'For the Workshop Manager and the Director, drafts ready to approve (every step says how Workshop or Quality takes part) and not sent back unchanged; for the Quality Engineer and the Workshop Manager, drafts someone else sent back and not changed since (ADR-055). Empty for anyone else.',
+  },
+  {
+    method: 'get', path: '/quality-plans/template', tag: 'Quality', summary: 'The stages and steps a new plan starts from',
+    description: 'Needs manage:quality or contribute:quality.',
+    errors: [403],
+  },
+  {
+    method: 'get', path: '/quality-plans/:id', tag: 'Quality', summary: 'A plan with its stages and steps',
+    description: "With view:quality, or for the project's own manager.",
+    errors: [403, 404],
+  },
+  {
+    method: 'get', path: '/projects/:projectNumber/quality-plans', tag: 'Quality', summary: "A project's approved plan, its draft and every revision",
+    description: "With view:quality, or for the project's own manager.",
+    errors: [403, 404],
+  },
+  {
+    method: 'post', path: '/projects/:projectNumber/quality-plans', tag: 'Quality', summary: "Draft a project's first plan (Rev 0) from the template",
+    description: 'Takes an Idempotency-Key. A project that has a plan starts a new revision instead (409); a completed or cancelled one is refused (409). Needs manage:quality or contribute:quality.',
+    body: createQualityPlanSchema, success: 201, errors: [403, 404, 409],
+  },
+  {
+    method: 'patch', path: '/quality-plans/:id', tag: 'Quality', summary: "Change a draft's header, stages and steps",
+    description: 'Stages, when given, replace every stage and step in order; steps are numbered from it. An approved plan is refused (409). Needs manage:quality or contribute:quality.',
+    body: updateQualityPlanSchema, errors: [403, 404, 409],
+  },
+  {
+    method: 'post', path: '/quality-plans/:id/approve', tag: 'Quality', summary: 'Approve a draft; a revision supersedes the plan before it',
+    description: "The Workshop Manager's or the Director's role is required, so an Admin approves only by holding one (ADR-055); a draft they wrote may be approved. Every step must say how Workshop or Quality takes part.",
+    errors: [403, 404, 409],
+  },
+  {
+    method: 'post', path: '/quality-plans/:id/send-back', tag: 'Quality', summary: 'Send a draft back, saying what to change',
+    description: "The Workshop Manager's or the Director's role is required (ADR-055). It stays a draft; the note is shown on it, and the draft waits on those who draft until it is changed.",
+    body: reviseQualityPlanSchema, errors: [400, 403, 404, 409],
+  },
+  {
+    method: 'post', path: '/quality-plans/:id/revisions', tag: 'Quality', summary: 'Start a new revision of the approved plan, saying why',
+    description: 'Takes an Idempotency-Key. The approved plan stays in force until the revision is approved; one revision is drafted at a time. Needs manage:quality or contribute:quality.',
+    body: reviseQualityPlanSchema, success: 201, errors: [403, 404, 409],
+  },
+  {
+    method: 'delete', path: '/quality-plans/:id', tag: 'Quality', summary: 'Discard a draft',
+    description: 'Needs manage:quality or contribute:quality.',
+    errors: [403, 404, 409],
+  },
+  {
+    method: 'get', path: '/quality-plans/:id/print', tag: 'Quality', summary: "The plan in force on Afrinov's paper form, to sign step by step",
+    description: "The check activity of each step in columns A, B and C; the clearance signatures, report numbers and the names at the foot are left to fill in by hand (ADR-056). A draft or superseded plan is refused (409). With view:quality, or for the project's own manager.",
+    produces: ['application/pdf'], errors: [403, 404, 409],
+  },
+  {
+    method: 'post', path: '/quality-plans/:id/signed-copy', tag: 'Quality', summary: 'Upload the plan signed on paper and stamped',
+    description: "Once every step is signed by the Workshop supervisor, the Quality Engineer and the client (ADR-056). The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required; only the plan in force of an open project. A second upload replaces the first; each is audited.",
+    permissions: [P.ManageQuality], consumes: 'application/octet-stream', errors: [404, 409, 413, 415],
+  },
+  {
+    method: 'get', path: '/quality-plans/:id/signed-copy', tag: 'Quality', summary: 'Download the signed plan',
+    produces: ['application/pdf', 'image/jpeg', 'image/png'], errors: [403, 404],
+  },
+  {
+    method: 'get', path: '/projects/:projectNumber/quality-records', tag: 'Quality', summary: "A project's quality records",
+    description: "NCRs, concessions, technical queries, Certificates of Conformance and filed documents, oldest first; ?kind= for one kind. With view:quality, or for the project's own manager.",
+    query: listQualityRecordsQuerySchema, errors: [403, 404],
+  },
+  {
+    method: 'post', path: '/projects/:projectNumber/quality-records', tag: 'Quality', summary: 'Raise a quality record',
+    description: "Takes an Idempotency-Key. NCRs, concessions, queries and documents by the Quality Engineer or the Workshop Manager; a COC by the Quality Engineer, only against the approved plan. Numbered NCR-<job>-001, CR-, TQ-, DOC-, and AFRI-COC-<job>. Needs manage:quality or contribute:quality.",
+    body: createQualityRecordSchema, success: 201, errors: [403, 404, 409],
+  },
+  {
+    method: 'get', path: '/quality-records/waiting', tag: 'Quality', summary: 'Records waiting on me',
+    description: 'For the Quality Engineer: concessions to print, sign and decide, technical queries to answer or close, NCRs to close. Empty for anyone else. Needs manage:quality or contribute:quality.',
+    errors: [403],
+  },
+  {
+    method: 'get', path: '/quality-records/:id', tag: 'Quality', summary: 'A record with its files and history',
+    errors: [403, 404],
+  },
+  {
+    method: 'patch', path: '/quality-records/:id', tag: 'Quality', summary: "Change an open record's title and fields",
+    description: "By whoever raised it or the Quality Engineer, while it is open (a concession until its signed copy is uploaded, ADR-058). Needs manage:quality or contribute:quality.",
+    body: updateQualityRecordSchema, errors: [403, 404, 409],
+  },
+  {
+    method: 'post', path: '/quality-records/:id/actions', tag: 'Quality', summary: 'Move a record on: correct, close, approve, reject, answer or withdraw',
+    description: "NCR: CORRECT (Quality or the workshop), CLOSE (the Quality Engineer; not effective sends it back). Inspection report: CLOSE with data.parts, a disposition (and NCR reference) for each part (the Quality Engineer, once its signed copy is in, ADR-059). Concession: APPROVE or REJECT with reasons, as signed on the form, by the Quality Engineer once its signed copy is uploaded (ADR-058). Query: ANSWER and CLOSE (the Quality Engineer). Any: WITHDRAW with a reason.",
+    body: qualityRecordActionSchema, errors: [403, 404, 409],
+  },
+  {
+    method: 'post', path: '/quality-records/:id/files', tag: 'Quality', summary: 'Add a file to a record',
+    description: 'The file as application/octet-stream, its name URL-encoded in X-File-Name. PDF, JPEG or PNG, read from its first bytes, at most 10 MB. Needs manage:quality or contribute:quality.',
+    consumes: 'application/octet-stream', success: 201, errors: [403, 404, 409, 413, 415],
+  },
+  {
+    method: 'get', path: '/projects/:projectNumber/data-pack', tag: 'Quality', summary: "A project's data pack: its index items and their records, gaps and versions",
+    description: "The index in use (its draft, else the signed one), the records under each item, records outside the pack, what is missing, and every version generated. With view:quality, or for the project's own manager.",
+    errors: [403, 404],
+  },
+  {
+    method: 'post', path: '/projects/:projectNumber/data-packs', tag: 'Quality', summary: 'Generate the next version of the data pack',
+    description: 'Takes an Idempotency-Key. The Quality Engineer only, from the plan in force and the index in use; gaps (an unsigned index or plan among them) are listed on it but do not stop a draft. The plan\'s page is its signed copy once uploaded, else the plan as printed for signing.',
+    permissions: [P.ManageQuality], success: 201, errors: [404, 409],
+  },
+  {
+    method: 'get', path: '/projects/:projectNumber/data-pack-index', tag: 'Quality', summary: "A project's data pack index: the signed one, its draft and every revision",
+    errors: [403, 404],
+  },
+  {
+    method: 'post', path: '/projects/:projectNumber/data-pack-index', tag: 'Quality', summary: "Draft a project's index (Rev 0) from the built-in default",
+    description: "Takes an Idempotency-Key. The Quality Engineer's role is also required. A project with an index starts a new revision instead (409).",
+    permissions: [P.ManageQuality], success: 201, errors: [404, 409],
+  },
+  {
+    method: 'patch', path: '/data-pack-indexes/:id', tag: 'Quality', summary: "Change a draft index's items",
+    description: "Items replace the draft's, in order; an item keeping its key keeps the records filed under it. A signed index is refused (409).",
+    permissions: [P.ManageQuality], body: indexItemsSchema, errors: [404, 409],
+  },
+  {
+    method: 'post', path: '/data-pack-indexes/:id/revisions', tag: 'Quality', summary: 'Start a new revision of the signed index',
+    description: 'Takes an Idempotency-Key. The signed index stays in force until the revision is signed.',
+    permissions: [P.ManageQuality], success: 201, errors: [404, 409],
+  },
+  {
+    method: 'get', path: '/data-pack-indexes/:id/print', tag: 'Quality', summary: 'The index on Afrinov\'s form, to print, sign and stamp',
+    produces: ['application/pdf'], errors: [403, 404],
+  },
+  {
+    method: 'post', path: '/data-pack-indexes/:id/signed-copy', tag: 'Quality', summary: 'Upload the signed, stamped index, which signs it',
+    description: "The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required. Supersedes the index signed before.",
+    permissions: [P.ManageQuality], consumes: 'application/octet-stream', errors: [404, 409, 413, 415],
+  },
+  {
+    method: 'get', path: '/data-pack-indexes/:id/signed-copy', tag: 'Quality', summary: 'Download the signed index',
+    produces: ['application/pdf', 'image/jpeg', 'image/png'], errors: [403, 404],
+  },
+  {
+    method: 'get', path: '/quality-records/:id/print', tag: 'Quality', summary: 'A Certificate of Conformance, inspection report sheet or concession request to print, sign and stamp',
+    description: "Afrinov's own layout, pre-filled; the measured sizes, disposition and signatures are left to fill in. A concession prints on FORM-AFRI-QAS-003, its approvals left to sign (ADR-058). With view:quality, or for the project's own manager.",
+    produces: ['application/pdf'], errors: [400, 403, 404],
+  },
+  {
+    method: 'post', path: '/quality-records/:id/signed-copy', tag: 'Quality', summary: 'Upload the signed, stamped copy of a COC, inspection report or concession',
+    description: 'As application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. Takes the printed page\'s place in the data pack; an inspection report\'s only while it is open, a concession\'s only while it waits for its outcome. Needs manage:quality or contribute:quality.',
+    consumes: 'application/octet-stream', success: 201, errors: [403, 404, 409, 413, 415],
+  },
+  {
+    method: 'patch', path: '/quality-records/:id/index-item', tag: 'Quality', summary: 'File a record under another index item',
+    description: 'Null files it back under the item its section or kind defaults to. Needs manage:quality or contribute:quality.',
+    body: recordIndexItemSchema, errors: [403, 404],
+  },
+  {
+    method: 'post', path: '/data-packs/:id/approve', tag: 'Quality', summary: 'Approve the latest version of the data pack',
+    description: "The Quality Engineer's role is also required. Refused while it has gaps or anything changed since it was generated; a pack approved before is superseded.",
+    permissions: [P.ManageQuality], errors: [404, 409],
+  },
+  {
+    method: 'get', path: '/data-packs/:id/pdf', tag: 'Quality', summary: 'Download a version of the data pack',
+    produces: ['application/pdf'], errors: [403, 404],
+  },
+  {
+    method: 'get', path: '/quality-files/:id', tag: 'Quality', summary: "Download a record's file",
+    produces: ['application/pdf', 'image/jpeg', 'image/png'], errors: [403, 404],
+  },
+  {
+    method: 'delete', path: '/quality-files/:id', tag: 'Quality', summary: 'Remove a file added by mistake',
+    description: 'By whoever added it or the Quality Engineer, while the record is open or filed. Needs manage:quality or contribute:quality.',
+    errors: [403, 404, 409],
   },
 
   // Recipients ("Issued To")

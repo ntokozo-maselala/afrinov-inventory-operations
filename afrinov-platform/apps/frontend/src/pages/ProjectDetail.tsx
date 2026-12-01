@@ -30,6 +30,7 @@ import {
 } from '../lib/projectSchedule';
 import { parseClosedDays } from '../lib/workingDays';
 import { today } from '../lib/dates';
+import { canSeeQualityPlan } from '../lib/quality';
 import { PROCUREMENT_ENABLED } from '../config/features';
 import type { ProjectSchedule, ProjectSchedules, ScheduleStatus, ScheduleStep, StepProcurement, StepTemplate } from '../api/types';
 
@@ -83,6 +84,8 @@ export function ProjectDetail() {
   const canSeeOrders = PROCUREMENT_ENABLED && hasPermission('orders:view');
   // The Procurement step's orders (Phase 4): for the project's manager and Admin, and those who see or receive project orders.
   const canSeeProcurement = PROCUREMENT_ENABLED && (canChange || hasPermission('orders:view') || hasPermission('orders:receive'));
+  // Quality, the workshop, management and the project's own manager (ADR-049).
+  const canSeeQuality = canSeeQualityPlan(user, project.data?.managerId, hasPermission('quality:view'));
 
   function saved(_schedule: ProjectSchedule, message: string) {
     setDialog(null);
@@ -132,6 +135,7 @@ export function ProjectDetail() {
             <Badge tone={PROJECT_STATUS_TONE[p.status] ?? 'neutral'} dot>{projectStatusLabel(p.status)}</Badge>
             <Link to={`/reports/consumption?projectNumber=${enc}`} className="btn-secondary btn-sm">Stock used</Link>
             {canSeeOrders && <Link to={`/purchase-orders?project=${enc}`} className="btn-secondary btn-sm">Orders</Link>}
+            {canSeeQuality && <Link to={`/quality/${enc}`} className="btn-secondary btn-sm">Quality plan</Link>}
             {canChange && !closed && (
               <Button variant="primary" size="sm" leadingIcon={<Icon.Plus size={14} />} onClick={() => setDialog({ kind: 'add-schedule' })}>Add schedule</Button>
             )}

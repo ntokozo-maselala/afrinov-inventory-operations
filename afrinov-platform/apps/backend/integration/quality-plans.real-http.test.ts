@@ -1,0 +1,457 @@
+// Real-HTTP + real-database tests for a project's Quality Control Plan
+// (ADR-049, Quality Control Roadmap phases 1 and 2): the Quality Engineer
+// drafts it from the template and edits stage 3 for the item; the Workshop
+// Manager, or the Director standing in, approves it or sends it back (ADR-055);
+// a change is a revision that supersedes it; the plan in force printed for
+// signing on paper and its signed copy uploaded (ADR-056), which a project's
+// completion waits for; who may see and change plans; and the rollbacks of
+// migrations 77, 85 and 85.
+//
+// Run with: npm run test:integration
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
+
+const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000077_quality_plans.sql');
+// Rollbacks run newest first: signed copies (86), records (80) and packs (81, 82) hang on the plans.
+const ROLLBACK_87 = resolve(process.cwd(), 'prisma/rollbacks/20260101000087_quality_integrity.sql');
+const MIGRATION_87 = resolve(process.cwd(), 'prisma/migrations/20260101000087_quality_integrity/migration.sql');
+const MIGRATION_83 = resolve(process.cwd(), 'prisma/migrations/20260101000083_inspection_report_kind/migration.sql');
+const ROLLBACK_86 = resolve(process.cwd(), 'prisma/rollbacks/20260101000086_quality_plan_signed_copy.sql');
+const MIGRATION_86 = resolve(process.cwd(), 'prisma/migrations/20260101000086_quality_plan_signed_copy/migration.sql');
+const ROLLBACK_80 = resolve(process.cwd(), 'prisma/rollbacks/20260101000080_quality_records.sql');
+const ROLLBACK_81 = resolve(process.cwd(), 'prisma/rollbacks/20260101000081_data_packs.sql');
+const ROLLBACK_82 = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
+const MIGRATION_82 = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
+const MIGRATION_81 = resolve(process.cwd(), 'prisma/migrations/20260101000081_data_packs/migration.sql');
+const MIGRATION_80 = resolve(process.cwd(), 'prisma/migrations/20260101000080_quality_records/migration.sql');
+const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000077_quality_plans/migration.sql');
+const ROLLBACK_85 = resolve(process.cwd(), 'prisma/rollbacks/20260101000085_quality_plan_send_back.sql');
+const MIGRATION_85 = resolve(process.cwd(), 'prisma/migrations/20260101000085_quality_plan_send_back/migration.sql');
+class LookedOnly extends Error {}
+/** A script's statements, one by one: Postgres runs one per prepared statement. */
+const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
+
+type Check = 'H' | 'W' | 'R' | 'V' | 'S' | 'C' | null;
+interface Step {
+  id: string; number: string; description: string; verificationDocument: string | null; dataBook: boolean;
+  workshopCheck: Check; qualityCheck: Check; clientCheck: Check; remarks: string | null;
+}
+interface Stage { stageNo: number; name: string; steps: Step[] }
+interface Plan {
+  id: string; number: string; projectNumber: string; revision: number; status: string;
+  clientOrderNumber: string | null; item: string; quantity: string | null; drawingNumber: string | null; drawingRevision: string | null;
+  revisionNote: string | null; approvedBy: { id: string; name: string } | null; approvedAt: string | null;
+  sentBack: { note: string; by: { id: string; name: string } | null; at: string; changedSince: boolean } | null;
+  signedCopy: { fileName: string; contentType: string; size: number; uploadedBy: { id: string } | null; uploadedAt: string } | null;
+  stages: Stage[];
+}
+interface ProjectPlans {
+  number: string; approved: Plan | null; draft: Plan | null;
+  revisions: Array<{ id: string; revision: number; status: string; revisionNote: string | null }>;
+}
+interface ApiErrorBody { error: { code: string; message: string } }
+
+/** A plan's stages as the PATCH body takes them. */
+const asInput = (stages: Stage[]) => stages.map((s) => ({
+  name: s.name,
+  steps: s.steps.map(({ description, verificationDocument, dataBook, workshopCheck, qualityCheck, clientCheck, remarks }) =>
+    ({ description, verificationDocument, dataBook, workshopCheck, qualityCheck, clientCheck, remarks })),
+}));
+
+describe('Quality Control Plans over real HTTP', () => {
+  const run = runId();
+  const projectNumber = `AFRI-${parseInt(run, 16)}`;
+  const closedProject = `AFRI-${parseInt(run, 16) + 1}`;
+  let server: TestServer;
+  let admin: ReturnType<typeof client>;
+  let adminToken: string;
+  let quality: ReturnType<typeof client>;
+  let qualityId: string;
+  let qualityToken: string;
+  let workshopToken: string;
+  let managerToken: string;
+  let workshop: ReturnType<typeof client>;
+  let workshopId: string;
+  let director: ReturnType<typeof client>;
+  let directorId: string;
+  let manager: ReturnType<typeof client>;
+  let storeman: ReturnType<typeof client>;
+
+  async function user(label: string, roles: string[]): Promise<{ api: ReturnType<typeof client>; id: string; token: string }> {
+    const email = `it-qcp-${label}-${run}@example.test`;
+    const password = `It-${run}-qcp`;
+    const made = await admin<{ id: string }>('POST', '/users', { email, name: `${label} ${run}`, password, roleNames: roles, mustChangePassword: false });
+    expect(made.status).toBe(201);
+    const token = await login(server.port, email, password);
+    return { api: client(server.port, token), id: made.body.id, token };
+  }
+  const get = (token: string, path: string) => fetch(`http://127.0.0.1:${server.port}/api/v1${path}`, { headers: { authorization: `Bearer ${token}` } });
+  const upload = (token: string, id: string, data: Buffer, name = 'QCP signed.pdf') => fetch(`http://127.0.0.1:${server.port}/api/v1/quality-plans/${id}/signed-copy`, {
+    method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) }, body: new Uint8Array(data),
+  });
+
+  beforeAll(async () => {
+    server = await startServer();
+    adminToken = await login(server.port, ADMIN_EMAIL, requireAdminPassword());
+    admin = client(server.port, adminToken);
+    ({ api: quality, id: qualityId, token: qualityToken } = await user('quality', ['QUALITY_ENGINEER']));
+    ({ api: workshop, id: workshopId, token: workshopToken } = await user('workshop', ['WORKSHOP_MANAGER']));
+    ({ api: director, id: directorId } = await user('director', ['DIRECTOR']));
+    const pm = await user('manager', ['VIEWER']);
+    manager = pm.api;
+    managerToken = pm.token;
+    ({ api: storeman } = await user('storeman', ['STORE_CONTROLLER']));
+    expect((await admin('POST', '/projects', { projectNumber, name: `Hot air manifold ${run}`, client: 'Northam Platinum', status: 'ACTIVE', managerId: pm.id })).status).toBe(201);
+    expect((await admin('POST', '/projects', { projectNumber: closedProject, name: `Closed job ${run}`, status: 'ACTIVE' })).status).toBe(201);
+    expect((await admin('PATCH', `/projects/${closedProject}`, { status: 'CANCELLED' })).status).toBe(200);
+  });
+
+  afterAll(async () => {
+    await prisma.qualityPlanSignedCopy.deleteMany({ where: { plan: { projectNumber: { in: [projectNumber, closedProject] } } } });
+    await prisma.qualityPlan.deleteMany({ where: { projectNumber: { in: [projectNumber, closedProject] } } });
+    await server?.close();
+  });
+
+  let rev0: Plan;
+
+  it('drafts Rev 0 from the template, numbered for the job, and replays a retry', async () => {
+    const key = `qcp-${run}`;
+    const body = { item: 'Hot Air Distribution Outlet Manifold', quantity: '90', clientOrderNumber: '4500606170', drawingNumber: 'AFRI-05CB-032-D002', drawingRevision: '0' };
+    const res = await quality<Plan>('POST', `/projects/${projectNumber}/quality-plans`, body, { 'Idempotency-Key': key });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      number: `AFRI-02A-${projectNumber.slice(5)}-06-05-02`, revision: 0, status: 'DRAFT', item: body.item, quantity: '90', approvedAt: null,
+    });
+    expect(res.body.stages.map((s) => s.name)).toEqual(['Document Review', 'Material Control', 'Workshop Fabrication']);
+    expect(res.body.stages.map((s) => s.steps.length)).toEqual([5, 4, 19]);
+    expect(res.body.stages[1]!.steps[2]).toMatchObject({
+      number: '2.3', description: 'Traceability', verificationDocument: 'Material Certificates', dataBook: true, workshopCheck: 'S', qualityCheck: 'H',
+    });
+    expect(res.body.stages[2]!.steps.map((s) => s.description).slice(-2)).toEqual(['Data Pack', 'Release to Client']);
+    rev0 = res.body;
+
+    const again = await quality<Plan>('POST', `/projects/${projectNumber}/quality-plans`, body, { 'Idempotency-Key': key });
+    expect(again.status).toBe(201);
+    expect(again.headers.get('idempotency-replayed')).toBe('true');
+    expect(again.body.id).toBe(rev0.id);
+  });
+
+  it('refuses a second plan for the project, a closed project and a plan with no item', async () => {
+    const twice = await quality<ApiErrorBody>('POST', `/projects/${projectNumber}/quality-plans`, { item: 'Another' });
+    expect(twice.status).toBe(409);
+    expect(twice.body.error.message).toContain('already has a quality plan');
+    const closed = await quality<ApiErrorBody>('POST', `/projects/${closedProject}/quality-plans`, { item: 'Spares' });
+    expect(closed.status).toBe(409);
+    expect(closed.body.error.code).toBe('INVALID_STATE');
+    expect((await quality('POST', `/projects/${closedProject}/quality-plans`, { item: '   ' })).status).toBe(400);
+    expect((await quality('POST', '/projects/AFRI-NOPE-1/quality-plans', { item: 'x' })).status).toBe(404);
+  });
+
+  it('lets the Workshop Manager draft as the Quality Engineer did, not the Director; management and the project manager see it', async () => {
+    // Past the permission check: the project has its plan already (ADR-055).
+    expect((await workshop('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(409);
+    expect((await director('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(403);
+    expect((await workshop('GET', `/projects/${projectNumber}/quality-plans`)).status).toBe(200);
+    expect((await manager<ProjectPlans>('GET', `/projects/${projectNumber}/quality-plans`)).body.draft?.id).toBe(rev0.id);
+    expect((await manager('GET', `/quality-plans/${rev0.id}`)).status).toBe(200);
+    // The manager sees their own project's plan, not the list of every project's.
+    expect((await manager('GET', '/quality-plans')).status).toBe(403);
+    expect((await storeman('GET', `/projects/${projectNumber}/quality-plans`)).status).toBe(403);
+    expect((await storeman('GET', `/quality-plans/${rev0.id}`)).status).toBe(403);
+    expect((await storeman('PATCH', `/quality-plans/${rev0.id}`, { quantity: '1' })).status).toBe(403);
+  });
+
+  it("edits the draft's header and rewrites stage 3 for the item, numbering steps from their order", async () => {
+    const stages = asInput(rev0.stages);
+    stages[2] = {
+      name: 'Workshop Fabrication',
+      steps: [
+        { description: 'Mark & Cut 65NB and 20NB Pipes', verificationDocument: null, dataBook: false, workshopCheck: 'H', qualityCheck: 'H', clientCheck: null, remarks: null },
+        { description: 'Tack and Weld 20NB to 65NB Pipes', verificationDocument: null, dataBook: false, workshopCheck: 'V', qualityCheck: 'H', clientCheck: null, remarks: null },
+        { description: 'Dye Pen Test', verificationDocument: 'NDE report', dataBook: true, workshopCheck: 'H', qualityCheck: 'H', clientCheck: 'W', remarks: null },
+        { description: 'Pickle and Passivate', verificationDocument: null, dataBook: false, workshopCheck: 'H', qualityCheck: 'H', clientCheck: null, remarks: null },
+        { description: 'Release to Client', verificationDocument: null, dataBook: false, workshopCheck: 'S', qualityCheck: 'V', clientCheck: null, remarks: null },
+      ],
+    };
+    const res = await quality<Plan>('PATCH', `/quality-plans/${rev0.id}`, { drawingRevision: '1', stages });
+    expect(res.status).toBe(200);
+    expect(res.body.drawingRevision).toBe('1');
+    expect(res.body.item).toBe(rev0.item);
+    expect(res.body.stages[2]!.steps.map((s) => s.number)).toEqual(['3.1', '3.2', '3.3', '3.4', '3.5']);
+    expect(res.body.stages[2]!.steps[2]).toMatchObject({ description: 'Dye Pen Test', clientCheck: 'W', dataBook: true });
+    rev0 = res.body;
+
+    // A record raised against the draft keeps its step when the stages are saved again, the steps reordered.
+    const dye = rev0.stages[2]!.steps[2]!;
+    const filed = await quality<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', section: 'NDE', title: 'DPT report', stepId: dye.id });
+    expect(filed.status).toBe(201);
+    const reordered = asInput(rev0.stages);
+    reordered[2]!.steps = [reordered[2]!.steps[2]!, ...reordered[2]!.steps.filter((_, i) => i !== 2)];
+    const saved = await quality<Plan>('PATCH', `/quality-plans/${rev0.id}`, { stages: reordered });
+    expect(saved.status).toBe(200);
+    const moved = saved.body.stages[2]!.steps[0]!;
+    expect(moved).toMatchObject({ number: '3.1', description: 'Dye Pen Test' });
+    expect((await prisma.qualityRecord.findUniqueOrThrow({ where: { id: filed.body.id } })).stepId).toBe(moved.id);
+    rev0 = (await quality<Plan>('PATCH', `/quality-plans/${rev0.id}`, { stages })).body;
+    expect((await prisma.qualityRecord.findUniqueOrThrow({ where: { id: filed.body.id } })).stepId).toBe(rev0.stages[2]!.steps[2]!.id);
+
+    const emptyStage = await quality<ApiErrorBody>('PATCH', `/quality-plans/${rev0.id}`, { stages: [{ name: 'Document Review', steps: [] }] });
+    expect(emptyStage.status).toBe(400);
+    expect(emptyStage.body.error.message).toContain('has no steps');
+    expect((await quality('PATCH', `/quality-plans/${rev0.id}`, { stages: [{ name: 'X', steps: [{ description: 'Y', workshopCheck: 'Q' }] }] })).status).toBe(400);
+  });
+
+  it('refuses approval of a step nobody takes part in, and approval by anyone but the Workshop Manager or the Director', async () => {
+    const stages = asInput(rev0.stages);
+    stages[0]!.steps[0] = { ...stages[0]!.steps[0]!, workshopCheck: null, qualityCheck: null };
+    expect((await quality('PATCH', `/quality-plans/${rev0.id}`, { stages })).status).toBe(200);
+    // Not ready: the approver isn't asked yet.
+    expect((await workshop<Array<{ id: string }>>('GET', '/quality-plans/waiting')).body.map((p) => p.id)).not.toContain(rev0.id);
+    const silent = await workshop<ApiErrorBody>('POST', `/quality-plans/${rev0.id}/approve`);
+    expect(silent.status).toBe(400);
+    expect(silent.body.error.message).toContain('1.1 Acknowledgement of Order');
+    stages[0]!.steps[0] = { ...stages[0]!.steps[0]!, workshopCheck: 'S', qualityCheck: 'R' };
+    expect((await quality('PATCH', `/quality-plans/${rev0.id}`, { stages })).status).toBe(200);
+
+    const byAdmin = await admin<ApiErrorBody>('POST', `/quality-plans/${rev0.id}/approve`);
+    expect(byAdmin.status).toBe(403);
+    expect(byAdmin.body.error.message).toContain('Workshop Manager');
+    expect((await quality('POST', `/quality-plans/${rev0.id}/approve`)).status).toBe(403);
+    expect((await storeman('POST', `/quality-plans/${rev0.id}/approve`)).status).toBe(403);
+  });
+
+  it('lets the Workshop Manager draft too: the template and the draft open to them, not to others', async () => {
+    expect((await workshop('GET', '/quality-plans/template')).status).toBe(200);
+    expect((await storeman('GET', '/quality-plans/template')).status).toBe(403);
+    expect((await director('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' })).status).toBe(403);
+    const edited = await workshop<Plan>('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' });
+    expect(edited.status).toBe(200);
+    rev0 = edited.body;
+  });
+
+  it('sends a draft back with what to change, which waits on those who draft until it is changed', async () => {
+    expect((await workshop<Array<{ id: string; waitingFor: string }>>('GET', '/quality-plans/waiting')).body.find((p) => p.id === rev0.id)?.waitingFor).toBe('APPROVAL');
+    expect((await quality('POST', `/quality-plans/${rev0.id}/send-back`, { note: 'Add the hydro test' })).status).toBe(403);
+    expect((await workshop('POST', `/quality-plans/${rev0.id}/send-back`, { note: ' ' })).status).toBe(400);
+    const back = await workshop<Plan>('POST', `/quality-plans/${rev0.id}/send-back`, { note: 'Add the hydro test after welding' });
+    expect(back.status).toBe(200);
+    expect(back.body).toMatchObject({ status: 'DRAFT', sentBack: { note: 'Add the hydro test after welding', by: { id: workshopId }, changedSince: false } });
+    // Waiting on the Quality Engineer, not on the Workshop Manager who sent it back.
+    const forQuality = await quality<Array<{ id: string; waitingFor: string; sentBack: { note: string } | null }>>('GET', '/quality-plans/waiting');
+    expect(forQuality.body.find((p) => p.id === rev0.id)).toMatchObject({ waitingFor: 'CHANGES', sentBack: { note: 'Add the hydro test after welding' } });
+    expect((await workshop<Array<{ id: string }>>('GET', '/quality-plans/waiting')).body.map((p) => p.id)).not.toContain(rev0.id);
+    expect((await storeman<unknown[]>('GET', '/quality-plans/waiting')).body).toEqual([]);
+
+    const changed = await quality<Plan>('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' });
+    expect(changed.body.sentBack).toMatchObject({ changedSince: true });
+    expect((await quality<Array<{ id: string }>>('GET', '/quality-plans/waiting')).body.map((p) => p.id)).not.toContain(rev0.id);
+    expect((await director<Array<{ id: string; waitingFor: string }>>('GET', '/quality-plans/waiting')).body.find((p) => p.id === rev0.id)?.waitingFor).toBe('APPROVAL');
+    const audit = await prisma.auditLogEntry.findMany({ where: { entityType: 'QualityPlan', entityId: rev0.id, action: 'SEND_BACK' } });
+    expect(audit).toHaveLength(1);
+  });
+
+  it('approves Rev 0 by the Workshop Manager, after which it is never edited', async () => {
+    const res = await workshop<Plan>('POST', `/quality-plans/${rev0.id}/approve`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'APPROVED', approvedBy: { id: workshopId }, sentBack: null });
+    expect(res.body.approvedBy?.id).not.toBe(qualityId);
+    expect(res.body.approvedAt).not.toBeNull();
+    const edit = await quality<ApiErrorBody>('PATCH', `/quality-plans/${rev0.id}`, { quantity: '91' });
+    expect(edit.status).toBe(409);
+    expect(edit.body.error.message).toContain('start a new revision');
+    expect((await workshop('POST', `/quality-plans/${rev0.id}/approve`)).status).toBe(409);
+    expect((await workshop('POST', `/quality-plans/${rev0.id}/send-back`, { note: 'x' })).status).toBe(409);
+    expect((await quality('DELETE', `/quality-plans/${rev0.id}`)).status).toBe(409);
+  });
+
+  let rev1: Plan;
+
+  it('starts Rev 1 with a reason, keeping Rev 0 in force until it is approved', async () => {
+    expect((await quality('POST', `/quality-plans/${rev0.id}/revisions`, { note: ' ' })).status).toBe(400);
+    const key = `qcp-rev-${run}`;
+    const res = await quality<Plan>('POST', `/quality-plans/${rev0.id}/revisions`, { note: 'Hole distance changed by concession' }, { 'Idempotency-Key': key });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ revision: 1, status: 'DRAFT', revisionNote: 'Hole distance changed by concession', drawingRevision: '1' });
+    expect(res.body.stages[2]!.steps.map((s) => s.description)).toEqual(rev0.stages[2]!.steps.map((s) => s.description));
+    rev1 = res.body;
+    expect((await quality<Plan>('POST', `/quality-plans/${rev0.id}/revisions`, { note: 'Hole distance changed by concession' }, { 'Idempotency-Key': key })).body.id).toBe(rev1.id);
+
+    const second = await quality<ApiErrorBody>('POST', `/quality-plans/${rev0.id}/revisions`, { note: 'Another' });
+    expect(second.status).toBe(409);
+    expect(second.body.error.message).toContain('already being drafted');
+    expect((await quality('POST', `/quality-plans/${rev1.id}/revisions`, { note: 'x' })).status).toBe(409);
+
+    const plans = await workshop<ProjectPlans>('GET', `/projects/${projectNumber}/quality-plans`);
+    expect(plans.body.approved?.id).toBe(rev0.id);
+    expect(plans.body.draft?.id).toBe(rev1.id);
+    expect(plans.body.revisions.map((r) => [r.revision, r.status])).toEqual([[1, 'DRAFT'], [0, 'APPROVED']]);
+  });
+
+  it('lists one plan a project on the Quality page, its draft while there is one, and others only on request', async () => {
+    type Row = { id: string; projectNumber: string; revision: number; status: string; steps: number };
+    const list = await workshop<Row[]>('GET', `/quality-plans?projectNumber=${projectNumber}`);
+    expect(list.status).toBe(200);
+    expect(list.body.map((p) => [p.revision, p.status])).toEqual([[1, 'DRAFT']]);
+    expect((await workshop<Row[]>('GET', `/quality-plans?projectNumber=${projectNumber}&status=APPROVED`)).body.map((p) => p.revision)).toEqual([0]);
+    expect((await workshop('GET', '/quality-plans?status=NOPE')).status).toBe(400);
+  });
+
+  it('approving Rev 1, by the Director standing in, supersedes Rev 0', async () => {
+    const res = await director<Plan>('POST', `/quality-plans/${rev1.id}/approve`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'APPROVED', approvedBy: { id: directorId } });
+    const plans = await quality<ProjectPlans>('GET', `/projects/${projectNumber}/quality-plans`);
+    expect(plans.body.approved?.id).toBe(rev1.id);
+    expect(plans.body.draft).toBeNull();
+    expect(plans.body.revisions.map((r) => [r.revision, r.status])).toEqual([[1, 'APPROVED'], [0, 'SUPERSEDED']]);
+    const old = await quality<ApiErrorBody>('POST', `/quality-plans/${rev0.id}/revisions`, { note: 'x' });
+    expect(old.status).toBe(409);
+    expect(old.body.error.message).toContain('superseded');
+    const superseded = await quality<Array<{ id: string }>>('GET', `/quality-plans?projectNumber=${projectNumber}&status=SUPERSEDED`);
+    expect(superseded.body.map((p) => p.id)).toEqual([rev0.id]);
+  });
+
+  it('prints the plan in force for signing on paper, and no draft or superseded revision', async () => {
+    const sheet = await get(qualityToken, `/quality-plans/${rev1.id}/print`);
+    expect(sheet.status).toBe(200);
+    expect(sheet.headers.get('content-type')).toBe('application/pdf');
+    expect(sheet.headers.get('content-disposition')).toContain(`AFRI-02A-${projectNumber.slice(5)}-06-05-02 QCP Rev 1.pdf`);
+    expect(Buffer.from(await sheet.arrayBuffer()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    // The project's own manager prints it too; a store controller doesn't see it.
+    expect((await get(managerToken, `/quality-plans/${rev1.id}/print`)).status).toBe(200);
+    expect((await storeman('GET', `/quality-plans/${rev1.id}/print`)).status).toBe(403);
+    const old = await get(qualityToken, `/quality-plans/${rev0.id}/print`);
+    expect(old.status).toBe(409);
+    expect((await old.json()).error.message).toContain('superseded');
+  });
+
+  it('keeps a project open until the plan signed on paper is uploaded, by the Quality Engineer only', async () => {
+    const open = await admin<ApiErrorBody>('PATCH', `/projects/${projectNumber}`, { status: 'COMPLETED' });
+    expect(open.status).toBe(409);
+    expect(open.body.error.message).toContain("isn't uploaded signed yet");
+
+    const scan = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+    expect((await upload(workshopToken, rev1.id, scan)).status).toBe(403);
+    // Admin holds manage:quality but not the Quality Engineer's role.
+    expect((await upload(adminToken, rev1.id, scan)).status).toBe(403);
+    expect((await upload(qualityToken, rev1.id, Buffer.from('not a scan'))).status).toBe(400);
+    expect((await upload(qualityToken, rev0.id, scan)).status).toBe(409);
+    const first = await upload(qualityToken, rev1.id, scan, 'QCP first.pdf');
+    expect(first.status).toBe(200);
+    expect(((await first.json()) as Plan).signedCopy).toMatchObject({ fileName: 'QCP first.pdf', contentType: 'application/pdf', size: scan.length, uploadedBy: { id: qualityId } });
+    // A wrong scan is replaced; both uploads are in the audit log.
+    const second = await upload(qualityToken, rev1.id, scan, 'QCP signed.pdf');
+    expect(((await second.json()) as Plan).signedCopy?.fileName).toBe('QCP signed.pdf');
+    expect(await prisma.auditLogEntry.count({ where: { entityType: 'QualityPlan', entityId: rev1.id, action: 'UPLOAD_SIGNED' } })).toBe(2);
+
+    const down = await get(managerToken, `/quality-plans/${rev1.id}/signed-copy`);
+    expect(down.status).toBe(200);
+    expect(down.headers.get('content-type')).toBe('application/pdf');
+    expect(Buffer.from(await down.arrayBuffer()).equals(scan)).toBe(true);
+    expect((await get(qualityToken, `/quality-plans/${rev0.id}/signed-copy`)).status).toBe(404);
+    const listed = await quality<Array<{ id: string; signedCopy: { uploadedAt: string } | null }>>('GET', `/quality-plans?projectNumber=${projectNumber}`);
+    expect(listed.body.find((p) => p.id === rev1.id)?.signedCopy).not.toBeNull();
+  });
+
+  it('discards an unwanted draft revision, and logs each step of a plan', async () => {
+    const draft = await quality<Plan>('POST', `/quality-plans/${rev1.id}/revisions`, { note: 'Started by mistake' });
+    expect(draft.status).toBe(201);
+    expect(draft.body.revision).toBe(2);
+    // A draft is approved or thrown away before the project is completed.
+    const held = await admin<ApiErrorBody>('PATCH', `/projects/${projectNumber}`, { status: 'COMPLETED' });
+    expect(held.status).toBe(409);
+    expect(held.body.error.message).toContain('Rev 2 is still a draft');
+    const gone = await quality<{ discarded: boolean }>('DELETE', `/quality-plans/${draft.body.id}`);
+    expect(gone.status).toBe(200);
+    expect((await quality('GET', `/quality-plans/${draft.body.id}`)).status).toBe(404);
+    const actions = await prisma.auditLogEntry.findMany({
+      where: { entityType: 'QualityPlan', entityId: { in: [rev0.id, rev1.id, draft.body.id] } }, orderBy: { createdAt: 'asc' }, select: { action: true },
+    });
+    expect(new Set(actions.map((a) => a.action))).toEqual(new Set(['CREATE', 'UPDATE', 'SEND_BACK', 'APPROVE', 'REVISE', 'DISCARD', 'UPLOAD_SIGNED']));
+  });
+
+  it('keeps one draft and one approved plan per project in the database itself', async () => {
+    const plan = await prisma.qualityPlan.findUniqueOrThrow({ where: { id: rev1.id } });
+    await expect(prisma.qualityPlan.create({
+      data: { projectNumber, revision: 9, status: 'APPROVED', approvedAt: new Date(), item: plan.item, createdById: plan.createdById },
+    })).rejects.toThrow();
+    await expect(prisma.qualityPlan.create({
+      data: { projectNumber, revision: 9, status: 'DRAFT', approvedAt: new Date(), item: plan.item, createdById: plan.createdById },
+    })).rejects.toThrow();
+    // An approved or superseded plan names who approved it (migration 87).
+    await expect(prisma.qualityPlan.create({
+      data: { projectNumber, revision: 9, status: 'SUPERSEDED', approvedAt: new Date(), item: plan.item, createdById: plan.createdById },
+    })).rejects.toThrow(/quality_plans_approval_check/);
+  });
+
+  it('completes the project once its plan in force is uploaded signed', async () => {
+    expect((await admin('PATCH', `/projects/${projectNumber}`, { status: 'COMPLETED' })).status).toBe(200);
+    // A plan of a closed project takes no more uploads.
+    expect((await upload(qualityToken, rev1.id, Buffer.from('%PDF-1.4\n%%EOF\n'))).status).toBe(409);
+  });
+
+  it('rolls migration 86 back and forward again, inside a transaction it then undoes', async () => {
+    const table = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename = 'quality_plan_signed_copies'`)[0]!.n;
+    const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(statement);
+      expect(await table(tx)).toBe(0);
+      for (const statement of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_86)) await tx.$executeRawUnsafe(statement);
+      expect(await table(tx)).toBe(1);
+      throw new LookedOnly();
+    }, { timeout: 30_000 });
+    await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+    expect(await table(prisma)).toBe(1);
+  });
+
+  it('rolls migration 85 back and forward again, inside a transaction it then undoes', async () => {
+    const columns = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'quality_plans' AND column_name LIKE 'sent_back_%'`)[0]!.n;
+    const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_85)) await tx.$executeRawUnsafe(statement);
+      expect(await columns(tx)).toBe(0);
+      for (const statement of statements(ROLLBACK_85)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_85)) await tx.$executeRawUnsafe(statement);
+      expect(await columns(tx)).toBe(3);
+      throw new LookedOnly();
+    }, { timeout: 30_000 });
+    await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+    expect(await columns(prisma)).toBe(3);
+  });
+
+  it('rolls migration 77 back and forward again, inside a transaction it then undoes', async () => {
+    const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('quality_plans', 'quality_plan_steps')`)[0]!.n;
+    const grants = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE p.code IN ('view:quality', 'manage:quality')`)[0]!.n;
+    const before = await grants(prisma);
+    const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_87)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_82)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_81)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_80)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK)) await tx.$executeRawUnsafe(statement);
+      expect(await tables(tx)).toBe(0);
+      expect(await grants(tx)).toBe(0);
+      // Safe to run twice.
+      for (const statement of statements(ROLLBACK)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_80)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_83)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_81)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_82)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_86)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_87)) await tx.$executeRawUnsafe(statement);
+      expect(await tables(tx)).toBe(2);
+      expect(await grants(tx)).toBeGreaterThanOrEqual(6);
+      throw new LookedOnly();
+    }, { timeout: 30_000 });
+    await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+    expect(await tables(prisma)).toBe(2);
+    expect(await grants(prisma)).toBe(before);
+  });
+});

@@ -801,6 +801,11 @@
       "type": "Project Management"
     },
     {
+      "id": "AFRI-OMS-13-019",
+      "path": "afrinov-docs/docs/13-project-management/roadmaps/quality-control-roadmap.md",
+      "type": "Roadmap"
+    },
+    {
       "id": "AFRI-OMS-14-001",
       "path": "afrinov-docs/docs/14-validation/acceptance-criteria.md",
       "type": "Validation"
