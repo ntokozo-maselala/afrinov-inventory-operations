@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-003</b></td>
 <td align="center"><b><i>Migration Strategy</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-11-26 by="Ntokozo Maselala" body=e21cc01e15a7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-003 updated=2026-12-01 by="Ntokozo Maselala" body=c4ec2fc7c51e -->
 
 # Migration Strategy
 
@@ -73,11 +73,25 @@ files go to `import-reports/` (git-ignored: they contain business data).
      spelling, with its type and the room it is located in (a rack's room,
      named by the storeman; a rack left without one is listed for review).
      Rows are matched by category, old Product ID, item name and
-     location as written, not by row number. It is never overwritten.
+     location as written, not by row number.
    - `master-data.xlsx` — projects and recipients from the workbook lists;
      suppliers are typed in by the buyer (the workbook has none).
    The storeman and buyer correct these; later dry runs read them back and
    re-check.
+   **When the workbook changes** after the mapping was made (rows inserted,
+   so Product IDs move to other items), a dry run brings `mapping.xlsx` up to
+   date itself (`mapping-refresh.ts`), keeping the earlier file beside it as
+   `mapping-before-refresh-<timestamp>.xlsx`: a row that still matches keeps
+   every choice; a row whose Product ID moved keeps its SKU and unit; a new row
+   gets the next SKU; an item counted in "each" that holds part of one gets m,
+   l or kg when its name gives a size (6000MM, 5L); a new spelling of a place
+   is suggested like the spelling it matches; items with no location go to
+   "To be placed". Each row it adds or changes says why in a **Check** column
+   and is listed for review until a person clears the cell. The run that
+   refreshes never imports; the next one may.
+   **Identical repeated rows** (same item, place and figures) are counted once,
+   keeping both Product IDs, and listed for review; repeated rows whose
+   figures differ still block, as nothing can tell which is right.
 3. **Apply** (once per database):
    `npm run import:workbook -- --file <workbook> --apply --database <name> --date <YYYY-MM-DD> --actor <email>`.
    Refuses unless: there are no blocking problems; `--database` matches the
@@ -96,7 +110,10 @@ files go to `import-reports/` (git-ignored: they contain business data).
    differs, and writes `reconciliation-<timestamp>.md`.
 
 Location cleansing follows ADR-003: each spelling is mapped to one platform
-location in `mapping.xlsx` by a person; nothing is merged automatically.
+location in `mapping.xlsx` by a person; nothing is merged automatically. The
+dry run only suggests a mapping (the first run for every spelling, a refresh
+for a new one), and a refreshed suggestion stays marked for review until a
+person clears its Check cell.
 
 ### Not yet decided (Unverified)
 Cut-over date, who signs off the reconciliation, whether the workbook is
@@ -111,6 +128,8 @@ imported. See `workbook-replacement-roadmap.md` at the repository root and
 - `afrinov-platform/apps/backend/scripts/import-workbook.ts:1-18,95-189`
 - `afrinov-platform/apps/backend/src/modules/migration/workbook-reader.ts:1-7,21-26`
 - `afrinov-platform/apps/backend/src/modules/migration/mapping.ts:1-8`
+- `afrinov-platform/apps/backend/src/modules/migration/mapping-refresh.ts:1-17`
+- `afrinov-platform/apps/backend/src/modules/migration/workbook-analysis.ts` (repeated rows: `DUPLICATE_ROW_MERGED`)
 - `afrinov-platform/apps/backend/src/modules/migration/master-data.ts:1-7`
 - `afrinov-platform/apps/backend/src/modules/migration/opening-balance.service.ts:1-9,55-80`
 - `afrinov-platform/apps/backend/src/modules/migration/reconciliation.ts:1-8`

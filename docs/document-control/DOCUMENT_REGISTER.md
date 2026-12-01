@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-11-30 by="Ntokozo Maselala" body=542185c21428 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-01 by="Ntokozo Maselala" body=81ac30a24cd6 -->
 
 # Document Register
 
@@ -85,7 +85,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-06-010 | [System Context](../../afrinov-docs/docs/06-system-architecture/system-context.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-07-001 | [Audit Model](../../afrinov-docs/docs/07-data/audit-model.md) | Data Architecture | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-07-002 | [Database Schema](../../afrinov-docs/docs/07-data/database-schema.md) | Data Architecture | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-07-003 | [Migration Strategy](../../afrinov-docs/docs/07-data/migration-strategy.md) | Data Architecture | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-07-003 | [Migration Strategy](../../afrinov-docs/docs/07-data/migration-strategy.md) | Data Architecture | 01/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-001 | [API Architecture](../../afrinov-docs/docs/08-api/api-architecture.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-002 | [API Conventions](../../afrinov-docs/docs/08-api/api-conventions.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-003 | [API Principles](../../afrinov-docs/docs/08-api/api-principles.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
@@ -217,7 +217,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-BE-014 | [Authentication incident investigation](../backend/security/authentication-incident-report.md) | Backend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-BE-015 | [Verification and test strategy](../backend/testing/verification-and-test-strategy.md) | Backend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-DEV-001 | [Afrinov Platform — Implementation](../../afrinov-platform/README.md) | Developer Guide | 27/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-DEV-002 | [@afrinov/backend](../../afrinov-platform/apps/backend/README.md) | Developer Guide | 27/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-DEV-002 | [@afrinov/backend](../../afrinov-platform/apps/backend/README.md) | Developer Guide | 01/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-DEV-003 | [Frontend-only development mode](../../afrinov-platform/apps/frontend/FRONTEND_ONLY.md) | Developer Guide | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-DOC-002 | [Document Control](README.md) | Index | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-DOC-003 | [Afrinov Documentation Style Guide](STYLE_GUIDE.md) | Style Guide | 26/11/2026 | Ntokozo Maselala |
@@ -245,7 +245,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-GEN-007 | [SAP → Afrinov Mapping: What to Adopt](../../sap-lessons-for-afrinov.md) | General | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-008 | [Task Context](../../task_context.md) | General | 27/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-009 | [Afrinov Inventory Platform: Workbook Replacement Roadmap](../../workbook-replacement-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-GEN-010 | [Changelog](../../CHANGELOG.md) | General | 30/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-010 | [Changelog](../../CHANGELOG.md) | General | 01/12/2026 | Ntokozo Maselala |
 
 ## Retired IDs
 

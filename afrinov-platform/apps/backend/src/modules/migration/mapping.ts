@@ -25,6 +25,8 @@ export interface ItemMapping {
   unitOfMeasure: string | null;
   /** Tools kept as one unit: the serial number. */
   serialNumber: string | null;
+  /** Why the row was added or changed for the reviewer, until they clear it (mapping-refresh.ts). */
+  check?: string | null;
   /** Row in the mapping file, for messages. */
   row?: number;
 }
@@ -35,6 +37,8 @@ export interface LocationMapping {
   type: string | null;
   /** The room or area the location stands in (a rack's room), by its platform name. */
   locatedIn: string | null;
+  /** As on ItemMapping. */
+  check?: string | null;
   row?: number;
 }
 
@@ -57,12 +61,15 @@ export interface PlannedMaterial {
 export interface PlannedLocation { name: string; type: LocationType; parent?: string }
 
 export const LOCATION_TYPES: LocationType[] = ['RACK', 'STOREROOM', 'SHOP_FLOOR_AREA', 'CONTAINER', 'OFF_SITE'];
-export const COMMON_UNITS = ['each', 'm', 'kg', 'l', 'box', 'pack', 'pair', 'roll', 'set', 'sheet', 'tube', 'can'];
+/** The mapping file's unit dropdown: every one is on the unit list (mapping.test.ts checks). */
+export const COMMON_UNITS = ['each', 'm', 'kg', 'l', 'box', 'pack', 'pair', 'roll', 'set', 'sheet', 'bag', 'length'];
 /** How a blank location is shown in the mapping file. */
 export const NO_LOCATION = '(no location)';
+/** Where items with no location in the workbook go, until someone puts them on a shelf. */
+export const TO_BE_PLACED = 'To be placed';
 
 const SKU_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/;
-const nameKey = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+export const nameKey = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 const locationKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const categoryByLabel = new Map(Object.entries(CATEGORY_LABEL).map(([k, v]) => [v.toLowerCase(), k as MaterialCategory]));
 
@@ -70,6 +77,22 @@ export function itemKey(r: { category: MaterialCategory; oldProductId: string | 
   const name = r.itemName ?? r.name ?? '';
   const loc = r.locationAsWritten !== undefined ? r.locationAsWritten : r.location;
   return [r.category, (r.oldProductId ?? '').trim(), nameKey(name), (loc ?? '').replace(/\s+/g, ' ').trim()].join('|');
+}
+
+/**
+ * A key function that numbers repeats of a tool row: the second identical tool
+ * row is `key#2`, matched with the second identical mapping row. Other rows keep
+ * the plain key. Make one counter per list being keyed.
+ */
+export function numberedKeys<T extends { category: MaterialCategory }>(keyOf: (r: T) => string): (r: T) => string {
+  const seen = new Map<string, number>();
+  return (r) => {
+    const key = keyOf(r);
+    if (r.category !== 'TOOLS') return key;
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    return n === 1 ? key : `${key}#${n}`;
+  };
 }
 
 /** Words in an item name that suggest it is not counted in units ("each"). */
@@ -147,6 +170,7 @@ const ITEM_COLUMNS = [
   { header: 'Unit of measure', key: 'unit', width: 14, fromWorkbook: false },
   { header: 'Serial number (tools)', key: 'serial', width: 18, fromWorkbook: false },
   { header: 'Check the unit? (word found in the name)', key: 'hint', width: 22, fromWorkbook: true },
+  { header: 'Check', key: 'check', width: 48, fromWorkbook: false },
 ] as const;
 
 const LOCATION_COLUMNS = [
@@ -155,6 +179,7 @@ const LOCATION_COLUMNS = [
   { header: 'Platform location', key: 'platformName', width: 24, fromWorkbook: false },
   { header: 'Type', key: 'type', width: 18, fromWorkbook: false },
   { header: 'Located in', key: 'locatedIn', width: 24, fromWorkbook: false },
+  { header: 'Check', key: 'check', width: 48, fromWorkbook: false },
 ] as const;
 
 const README = [
@@ -175,6 +200,10 @@ const README = [
   '- Located in: for a rack, the room it stands in (for D-1, say, Main Storeroom). Use the platform location name of a room or area; one that is not on this sheet is created as a STOREROOM. One level only: a room cannot itself be located in another, and nothing is located in a rack. Fill it in on one spelling of the place, or the same on each.',
   '',
   'Then save this file and run the dry run again. It reads this file and reports anything still missing.',
+  '',
+  'When the stock workbook changes',
+  '- The dry run brings this file up to date itself, keeping a copy of the earlier one beside it. A row whose Product ID moved keeps its SKU and unit; a new row gets the next SKU; an item counted in "each" that holds part of one gets m, l or kg when its name gives a size; items with no location go to "To be placed".',
+  '- Every row it added or changed says why in the Check column. When the row is right, clear its Check cell; until then the dry run lists it for review (it does not stop the import).',
 ];
 
 function styleHeader(ws: ExcelJS.Worksheet, columns: ReadonlyArray<{ fromWorkbook: boolean }>) {
@@ -221,6 +250,7 @@ export async function writeMappingFile(path: string, mapping: Mapping, analysis:
       unit: m.unitOfMeasure,
       serial: m.serialNumber,
       hint: unitHint(m.itemName),
+      check: m.check ?? null,
     });
     row.getCell(8).dataValidation = {
       type: 'list', allowBlank: false, formulae: [`"${COMMON_UNITS.join(',')}"`],
@@ -242,6 +272,7 @@ export async function writeMappingFile(path: string, mapping: Mapping, analysis:
       platformName: l.platformName,
       type: l.type,
       locatedIn: l.locatedIn,
+      check: l.check ?? null,
     });
     row.getCell(4).dataValidation = {
       type: 'list', allowBlank: false, formulae: [`"${LOCATION_TYPES.join(',')}"`],
@@ -306,6 +337,8 @@ export function readMappingSheets(wb: ExcelJS.Workbook): { mapping: Mapping; pro
         unitOfMeasure: get(row, 'Unit of measure'),
         // Absent from mapping files written before tools were imported.
         serialNumber: get(row, 'Serial number (tools)'),
+        // Absent from mapping files written before the dry run kept them up to date.
+        ...(get(row, 'Check') ? { check: get(row, 'Check') } : {}),
         row: r,
       });
     }
@@ -327,6 +360,7 @@ export function readMappingSheets(wb: ExcelJS.Workbook): { mapping: Mapping; pro
         type: get(row, 'Type')?.toUpperCase().replace(/[\s-]+/g, '_') ?? null,
         // Absent from mapping files written before rooms were asked for.
         locatedIn: get(row, 'Located in'),
+        ...(get(row, 'Check') ? { check: get(row, 'Check') } : {}),
         row: r,
       });
     }
@@ -411,16 +445,7 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
   const reportedSpellings = new Set<string>();
 
   // Items. A repeat of a tool row is the next tool of that model, so it is numbered.
-  const numbered = () => {
-    const seen = new Map<string, number>();
-    return (r: Parameters<typeof itemKey>[0]) => {
-      const key = itemKey(r);
-      if (r.category !== 'TOOLS') return key;
-      const n = (seen.get(key) ?? 0) + 1;
-      seen.set(key, n);
-      return n === 1 ? key : `${key}#${n}`;
-    };
-  };
+  const numbered = () => numberedKeys<Parameters<typeof itemKey>[0]>(itemKey);
   const mappingKey = numbered();
   const keyOf = new Map<ItemMapping, string>(mapping.items.map((m) => [m, mappingKey(m)]));
   const byKey = new Map<string, ItemMapping>();
@@ -431,9 +456,11 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
   }
 
   const used = new Set<string>();
+  const usedSpellings = new Set<string>();
   const groups = new Map<string, Array<{ item: PlannedItem; map: ItemMapping; location: string }>>();
   const workbookKey = numbered();
   for (const item of analysis.items) {
+    usedSpellings.add((item.location ?? NO_LOCATION).replace(/\s+/g, ' ').trim());
     const key = workbookKey(item);
     const map = byKey.get(key);
     if (!map) {
@@ -441,6 +468,7 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
       continue;
     }
     used.add(key);
+    if (map.check) problems.push({ code: 'MAPPING_ROW_SUGGESTED', ...at(map), detail: map.check });
     let ok = true;
     if (!map.sku) { problems.push({ code: 'MAPPING_ROW_INVALID', ...at(map), detail: 'No New SKU' }); ok = false; }
     else if (!SKU_PATTERN.test(map.sku)) { problems.push({ code: 'MAPPING_ROW_INVALID', ...at(map), detail: `SKU "${map.sku}": use letters, digits and - . / _ only, at most 64` }); ok = false; }
@@ -464,12 +492,20 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
       ok = false;
     }
     if (!ok) continue;
+    if (locationKey(location!) === locationKey(TO_BE_PLACED)) {
+      problems.push({ code: 'ITEM_TO_BE_PLACED', category: item.category, sheet: item.sheet, row: item.row, productId: item.oldProductId, name: item.name, detail: `No location on the row ("${item.location ?? NO_LOCATION}")` });
+    }
     const sku = map.sku!.toUpperCase();
     groups.set(sku, [...(groups.get(sku) ?? []), { item, map, location: location! }]);
   }
   for (const m of mapping.items) {
     if (!used.has(keyOf.get(m)!) && !problems.some((p) => p.code === 'MAPPING_ROW_INVALID' && p.row === m.row)) {
       problems.push({ code: 'UNUSED_MAPPING_ROW', ...at(m), detail: 'Not in the stock workbook any more; delete the row or check the workbook' });
+    }
+  }
+  for (const l of mapping.locations) {
+    if (l.check && usedSpellings.has((l.asWritten ?? NO_LOCATION).replace(/\s+/g, ' ').trim())) {
+      problems.push({ code: 'MAPPING_ROW_SUGGESTED', sheet: loc, row: l.row, name: l.asWritten ?? NO_LOCATION, detail: l.check });
     }
   }
 
@@ -514,7 +550,7 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
       requiredStock: rows.reduce((a, r) => a + r.item.requiredStock, 0),
       unitCost: prices[0] ?? null,
       serialNumber: serials[0] ?? null,
-      oldProductIds: [...new Set(rows.map((r) => r.item.oldProductId).filter((x): x is string => !!x))],
+      oldProductIds: [...new Set(rows.flatMap((r) => [r.item.oldProductId, ...(r.item.mergedProductIds ?? [])]).filter((x): x is string => !!x))],
       balances: rows.map((r) => ({ location: r.location, quantity: r.item.quantity })),
     });
   }

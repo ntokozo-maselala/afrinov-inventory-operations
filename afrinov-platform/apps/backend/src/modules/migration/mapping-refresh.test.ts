@@ -1,0 +1,155 @@
+// Keeping the mapping file in step with a workbook that keeps changing: rows
+// inserted so Product IDs move, lengths and tins counted in "each", a row with
+// no location. Made-up rows only: the real workbook holds business data and
+// never enters the repo.
+import { describe, it, expect } from 'vitest';
+import type { MaterialCategory } from '@prisma/client';
+import { analyseWorkbook, type Analysis, type Problem, type ProblemCode } from './workbook-analysis.js';
+import type { MainRow, NumberCell, WorkbookRead } from './workbook-reader.js';
+import { applyMapping, suggestMapping, TO_BE_PLACED, type ItemMapping, type Mapping } from './mapping.js';
+import { refreshMapping, unitFromName } from './mapping-refresh.js';
+import { kindsFrom, partUnitProblems } from './unit-check.js';
+
+const n = (value: number | null): NumberCell => ({ value });
+const kindOf = kindsFrom(null);
+const codes = (problems: Problem[], code: ProblemCode) => problems.filter((p) => p.code === code);
+
+function main(category: MaterialCategory, row: number, productId: string | null, name: string, location: string | null, qty: number): MainRow {
+  return { category, sheet: `${category} Main`, row, productId, name, location, broughtForward: n(qty), currentStock: n(qty), in: n(0), out: n(0), requiredStock: n(5) };
+}
+
+function analyse(rows: MainRow[]): Analysis {
+  const read: WorkbookRead = { mainRows: rows, summaryRows: [], summaryTotals: {}, summaryRowTotals: {}, missingSheets: [] };
+  return analyseWorkbook(read);
+}
+
+const item = (oldProductId: string | null, itemName: string, locationAsWritten: string | null, sku: string, unitOfMeasure = 'each', extra: Partial<ItemMapping> = {}): ItemMapping =>
+  ({ category: 'CONSUMABLES', oldProductId, itemName, locationAsWritten, sku, unitOfMeasure, serialNumber: null, ...extra });
+
+const stores = { asWritten: 'Stores', platformName: 'Stores', type: 'STOREROOM', locatedIn: null };
+const a2 = { asWritten: 'A-2', platformName: 'A-2', type: 'RACK', locatedIn: 'Stores' };
+
+describe('the unit an item\'s name points to', () => {
+  it('reads lengths, volumes and weights, and nothing from a plain name', () => {
+    expect(unitFromName('Flat bar 50 X 6 6000MM')).toBe('m');
+    expect(unitFromName('Pipe 50NB 2 X 300 LNG')).toBe('m');
+    expect(unitFromName('Enamel paint white-5L')).toBe('l');
+    expect(unitFromName('Cutting fluid 20 litre')).toBe('l');
+    expect(unitFromName('Welding flux 25Kg')).toBe('kg');
+    expect(unitFromName('Bolt M12')).toBeNull();
+    expect(unitFromName('Dustpan set')).toBeNull();
+  });
+});
+
+describe('refreshing the mapping file', () => {
+  it('changes nothing when the mapping still matches the workbook', () => {
+    const a = analyse([main('CONSUMABLES', 2, 'P-001', 'Grinding disc', 'Stores', 10)]);
+    expect(refreshMapping(a, { items: [item('P-001', 'Grinding disc', 'Stores', 'CON-0001')], locations: [stores] }, kindOf)).toBeNull();
+  });
+
+  it('keeps an item\'s SKU and unit when rows were inserted and its Product ID moved', () => {
+    // At first P-020 was welding rods and P-021 a torch; then a row went in
+    // above, so the torch is P-020 and new solder wire took P-021.
+    const before: Mapping = {
+      items: [item('P-020', 'Welding rods 3.2mm', 'A-2', 'CON-0010', 'pack'), item('P-021', 'Welding torch 4m', 'Stores', 'CON-0011')],
+      locations: [stores, a2],
+    };
+    const a = analyse([
+      main('CONSUMABLES', 30, 'P-020', 'Welding torch 4m', 'Stores', 2),
+      main('CONSUMABLES', 31, 'P-021', 'Solder wire 1mm', 'Stores', 4),
+    ]);
+    // Today this blocks, row by row.
+    expect(codes(applyMapping(a, before).problems, 'UNMAPPED_ITEM')).toHaveLength(2);
+
+    const r = refreshMapping(a, before, kindOf)!;
+    expect(r.summary).toEqual({ carried: 1, added: 1, unitsChanged: 0, removed: 1, locationsAdded: 0 });
+    expect(r.mapping.items).toEqual([
+      expect.objectContaining({ oldProductId: 'P-020', itemName: 'Welding torch 4m', sku: 'CON-0011', unitOfMeasure: 'each', check: 'Product ID changed from P-021 to P-020: SKU and unit kept' }),
+      expect.objectContaining({ oldProductId: 'P-021', itemName: 'Solder wire 1mm', sku: 'CON-0012', unitOfMeasure: 'each', check: 'New row in the workbook: check the SKU and unit' }),
+    ]);
+    expect(r.removedRows.map((m) => m.itemName)).toEqual(['Welding rods 3.2mm']);
+
+    const applied = applyMapping(a, r.mapping);
+    expect(applied.problems.filter((p) => p.code === 'UNMAPPED_ITEM' || p.code === 'UNUSED_MAPPING_ROW')).toEqual([]);
+    expect(codes(applied.problems, 'MAPPING_ROW_SUGGESTED')).toHaveLength(2);
+    expect(applied.materials.map((m) => m.sku)).toEqual(['CON-0011', 'CON-0012']);
+  });
+
+  it('keeps every choice made on a row that still matches, including its note until it is cleared', () => {
+    const a = analyse([main('CONSUMABLES', 2, 'P-001', 'Grinding disc', 'Stores', 10), main('CONSUMABLES', 3, 'P-002', 'New flap disc', 'Stores', 1)]);
+    const r = refreshMapping(a, { items: [item('P-001', 'Grinding disc', 'Stores', 'DISC-115', 'box', { check: 'Asked the buyer' })], locations: [stores] }, kindOf)!;
+    expect(r.mapping.items[0]).toEqual(expect.objectContaining({ sku: 'DISC-115', unitOfMeasure: 'box', check: 'Asked the buyer' }));
+    expect(r.mapping.items[1]!.sku).toBe('CON-0001');
+  });
+
+  it('gives a length or a tin held in part a measured unit, but leaves a plain name to a person', () => {
+    const a = analyse([
+      main('PROJECT_MATERIAL', 2, 'P-300', 'Flat bar 50 X 6 6000MM', 'Machine shop', 2.5),
+      main('CONSUMABLES', 3, 'P-150', 'Enamel paint white-5L', 'Paint shop', 1.5),
+      main('CONSUMABLES', 4, 'P-900', 'Bolt M12', 'Stores', 2.5),
+    ]);
+    const shops = [
+      { asWritten: 'Machine shop', platformName: 'Machine shop', type: 'SHOP_FLOOR_AREA', locatedIn: null },
+      { asWritten: 'Paint shop', platformName: 'Paint shop', type: 'SHOP_FLOOR_AREA', locatedIn: null },
+      stores,
+    ];
+    const before = { ...suggestMapping(a), locations: shops };
+    // Today: three part units on counted items, all blocking.
+    expect(codes(partUnitProblems(applyMapping(a, before).materials, kindOf), 'PART_UNIT')).toHaveLength(3);
+
+    const r = refreshMapping(a, before, kindOf)!;
+    expect(r.summary.unitsChanged).toBe(2);
+    expect(r.mapping.items.map((m) => m.unitOfMeasure)).toEqual(['m', 'l', 'each']);
+    expect(r.mapping.items[1]!.check).toBe('Unit set to l: 1.5 is part of one each, and the name gives a size');
+    const left = partUnitProblems(applyMapping(a, r.mapping).materials, kindOf);
+    expect(left).toEqual([expect.objectContaining({ code: 'PART_UNIT', name: 'Bolt M12' })]);
+  });
+
+  it('changes the unit on an item\'s other row with it, so the item keeps one unit', () => {
+    const a = analyse([
+      main('PROJECT_MATERIAL', 2, 'P-300', 'Flat bar 6000MM', 'Machine shop', 2.5),
+      main('PROJECT_MATERIAL', 3, 'P-300', 'Flat bar 6000MM', 'Stores', 2),
+    ]);
+    const before: Mapping = {
+      items: [
+        item('P-300', 'Flat bar 6000MM', 'Machine shop', 'PRJ-0003', 'each', { category: 'PROJECT_MATERIAL' }),
+        item('P-300', 'Flat bar 6000MM', 'Stores', 'PRJ-0003', 'each', { category: 'PROJECT_MATERIAL' }),
+      ],
+      locations: [{ asWritten: 'Machine shop', platformName: 'Machine shop', type: 'SHOP_FLOOR_AREA', locatedIn: null }, stores],
+    };
+    const r = refreshMapping(a, before, kindOf)!;
+    expect(r.mapping.items.map((m) => m.unitOfMeasure)).toEqual(['m', 'm']);
+    expect(codes(applyMapping(a, r.mapping).problems, 'SKU_CONFLICT')).toEqual([]);
+  });
+
+  it('sends items with no location to "To be placed", unless the mapping already says where', () => {
+    const a = analyse([main('CONSUMABLES', 5, 'P-040', 'Cable ties 100mm', null, 0), main('CONSUMABLES', 6, 'P-041', 'Grinding disc', 'Stores', 1)]);
+    const items = [item('P-040', 'Cable ties 100mm', null, 'CON-0001'), item('P-041', 'Grinding disc', 'Stores', 'CON-0002')];
+
+    const fresh = refreshMapping(a, { items, locations: [stores] }, kindOf)!;
+    expect(fresh.mapping.locations).toContainEqual(expect.objectContaining({ asWritten: null, platformName: TO_BE_PLACED, type: 'STOREROOM' }));
+    const applied = applyMapping(a, fresh.mapping);
+    expect(codes(applied.problems, 'UNMAPPED_LOCATION')).toEqual([]);
+    expect(codes(applied.problems, 'ITEM_TO_BE_PLACED')).toEqual([expect.objectContaining({ productId: 'P-040' })]);
+
+    // Decided earlier: with no location means Stores. That stands.
+    const decided = { items, locations: [stores, { asWritten: null, platformName: 'Stores', type: 'STOREROOM', locatedIn: null }] };
+    expect(refreshMapping(a, decided, kindOf)).toBeNull();
+  });
+
+  it('maps a new spelling of a known place the same way, and asks about a place never seen', () => {
+    const a = analyse([
+      main('CONSUMABLES', 2, 'P-001', 'Grinding disc', 'Stores', 1),
+      main('CONSUMABLES', 3, 'P-002', 'Cutting disc', 'STORES', 1),
+      main('CONSUMABLES', 4, 'P-003', 'Paint brush', 'Back shelf', 1),
+    ]);
+    const items = [item('P-001', 'Grinding disc', 'Stores', 'CON-0001'), item('P-002', 'Cutting disc', 'STORES', 'CON-0002'), item('P-003', 'Paint brush', 'Back shelf', 'CON-0003')];
+    const r = refreshMapping(a, { items, locations: [stores] }, kindOf)!;
+    expect(r.summary.locationsAdded).toBe(2);
+    expect(r.mapping.locations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ asWritten: 'STORES', platformName: 'Stores', type: 'STOREROOM', check: 'New spelling of "Stores": mapped the same way' }),
+      expect.objectContaining({ asWritten: 'Back shelf', platformName: 'Back shelf', type: 'STOREROOM', check: 'New location in the workbook: check its name, type and room' }),
+    ]));
+    expect(codes(applyMapping(a, r.mapping).problems, 'UNMAPPED_LOCATION')).toEqual([]);
+  });
+});

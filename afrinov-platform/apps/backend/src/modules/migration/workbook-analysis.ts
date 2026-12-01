@@ -13,6 +13,7 @@ export type ProblemCode =
   | 'MISSING_NAME'
   | 'NOT_A_NUMBER'
   | 'DUPLICATE_ROW'
+  | 'DUPLICATE_ROW_MERGED'
   | 'MISSING_PRODUCT_ID'
   | 'DUPLICATE_PRODUCT_ID'
   | 'PRODUCT_ID_IN_SEVERAL_CATEGORIES'
@@ -38,6 +39,8 @@ export type ProblemCode =
   | 'SKU_JOINS_DIFFERENT_NAMES'
   | 'RACK_WITHOUT_ROOM'
   | 'MAPPING_COLUMN_MISSING'
+  | 'MAPPING_ROW_SUGGESTED'
+  | 'ITEM_TO_BE_PLACED'
   // Whole units (see unit-check.ts; system audit H6).
   | 'PART_UNIT'
   | 'UNLISTED_UNIT'
@@ -49,7 +52,8 @@ export const PROBLEM_TEXT: Record<ProblemCode, { severity: 'error' | 'review'; t
   MISSING_SHEET: { severity: 'error', title: 'Sheet not found', resolution: 'Use the right workbook, or check the sheet was not renamed.' },
   MISSING_NAME: { severity: 'error', title: 'Row has stock but no item name', resolution: 'Name the item or clear the row in the workbook.' },
   NOT_A_NUMBER: { severity: 'error', title: 'Text where a number should be', resolution: 'Correct the cell in the workbook.' },
-  DUPLICATE_ROW: { severity: 'error', title: 'Same item and location on two rows', resolution: 'Merge the rows; otherwise the stock would be counted twice.' },
+  DUPLICATE_ROW: { severity: 'error', title: 'Same item and location on two rows', resolution: 'The rows hold different figures, so the import can\'t tell which is right: merge them in the workbook; otherwise the stock would be counted twice.' },
+  DUPLICATE_ROW_MERGED: { severity: 'review', title: 'Repeated row counted once', resolution: 'Same item, place and figures on two rows: imported once, with both Product IDs kept. Delete the repeat in the workbook when convenient.' },
   MISSING_PRODUCT_ID: { severity: 'review', title: 'No Product ID', resolution: 'A new SKU is assigned; nothing to do unless the ID is known.' },
   DUPLICATE_PRODUCT_ID: { severity: 'review', title: 'Product ID used for different items', resolution: 'Each item gets its own new SKU; the old ID is kept for reference only.' },
   PRODUCT_ID_IN_SEVERAL_CATEGORIES: { severity: 'review', title: 'Product ID used in more than one category', resolution: 'Each item gets its own new SKU; the old ID is kept for reference only.' },
@@ -76,6 +80,8 @@ export const PROBLEM_TEXT: Record<ProblemCode, { severity: 'error' | 'review'; t
   SKU_JOINS_DIFFERENT_NAMES: { severity: 'review', title: 'One SKU joins different names or prices', resolution: 'Check these really are the same item.' },
   MAPPING_COLUMN_MISSING: { severity: 'review', title: 'Mapping file from an earlier version', resolution: 'Add the column named in the detail to that sheet, after the last column, with that exact header; or move mapping.xlsx aside, run the dry run for a fresh one and copy your changes across.' },
   RACK_WITHOUT_ROOM: { severity: 'review', title: 'Rack with no room', resolution: 'On the Locations sheet, fill in Located in with the room the rack stands in, or set it later on the Locations page.' },
+  MAPPING_ROW_SUGGESTED: { severity: 'review', title: 'Mapping row added or changed for you', resolution: 'The Check column of the mapping file says why. If it is right, clear the Check cell; if not, correct the row.' },
+  ITEM_TO_BE_PLACED: { severity: 'review', title: 'Item with no location', resolution: 'Imported to "To be placed". Move it to its shelf once it is found (a transfer on the Stock page).' },
   MASTER_DATA_INVALID: { severity: 'error', title: 'Project, recipient or supplier row incomplete or wrong', resolution: 'Correct the row in master-data.xlsx, or set Import to No.' },
   MASTER_DATA_NOT_LISTED: { severity: 'review', title: 'Project or name not in master-data.xlsx', resolution: 'Add a row for it if it should be imported.' },
 };
@@ -106,6 +112,8 @@ export interface PlannedItem {
   quantity: number;
   requiredStock: number;
   unitPrice: number | null;
+  /** Product IDs of identical repeated rows counted once with this one (see DUPLICATE_ROW_MERGED). */
+  mergedProductIds?: string[];
 }
 
 export interface CategoryTotals {
@@ -169,6 +177,9 @@ function matchPrice(row: MainRow, summaries: SummaryRow[], problems: Problem[]):
 export function analyseWorkbook(read: WorkbookRead): Analysis {
   const problems: Problem[] = [];
   const items: PlannedItem[] = [];
+  // Each item's stock figures as the workbook holds them, to tell an identical
+  // repeated row (counted once) from two rows that disagree (blocking).
+  const figuresOf = new Map<PlannedItem, string>();
   let unusedRows = 0;
 
   for (const sheet of read.missingSheets) problems.push({ code: 'MISSING_SHEET', sheet, detail: `"${sheet}" is not in the workbook` });
@@ -212,7 +223,7 @@ export function analyseWorkbook(read: WorkbookRead): Analysis {
     if (tool) unpricedTools++;
     else if (unitPrice === null) problems.push({ code: 'MISSING_UNIT_PRICE', ...where(row), detail: 'No price on the Summary sheet for this item' });
 
-    items.push({
+    const item: PlannedItem = {
       category: row.category,
       sheet: row.sheet,
       row: row.row,
@@ -222,7 +233,9 @@ export function analyseWorkbook(read: WorkbookRead): Analysis {
       quantity: Math.max(0, current),
       requiredStock: row.requiredStock.value ?? 0,
       unitPrice,
-    });
+    };
+    items.push(item);
+    figuresOf.set(item, [row.broughtForward, row.currentStock, row.in, row.out].map((c) => c.value ?? c.raw ?? '').join('|'));
   }
 
   if (unpricedTools > 0) {
@@ -231,15 +244,36 @@ export function analyseWorkbook(read: WorkbookRead): Analysis {
 
   // Same item and location twice in a category. Stock would be counted twice;
   // the Tools register, though, often lists each tool of one model on its own row.
+  // A repeat with exactly the same figures is the same stock entered twice (the
+  // workbook's IN and OUT add up issues by item name, so both rows show the same
+  // movements): it is counted once, keeping its Product ID. Rows that disagree
+  // still block, as nothing here can tell which one is right.
   const seenRow = new Map<string, PlannedItem>();
+  const merged = new Set<PlannedItem>();
   for (const item of items) {
     const key = `${item.category}|${nameKey(item.name)}|${locationKey(item.location ?? '')}`;
     const first = seenRow.get(key);
-    if (first) {
-      problems.push({ code: item.category === 'TOOLS' ? 'TOOL_ON_SEVERAL_ROWS' : 'DUPLICATE_ROW', category: item.category, sheet: item.sheet, row: item.row, productId: item.oldProductId, name: item.name, detail: `Also on row ${first.row}` });
-    } else {
+    if (!first) {
       seenRow.set(key, item);
+    } else if (item.category !== 'TOOLS' && figuresOf.get(item) === figuresOf.get(first)) {
+      merged.add(item);
+      if (item.oldProductId && item.oldProductId !== first.oldProductId && !first.mergedProductIds?.includes(item.oldProductId)) {
+        first.mergedProductIds = [...(first.mergedProductIds ?? []), item.oldProductId];
+      }
+      const ids = [first.oldProductId, item.oldProductId].filter((x): x is string => !!x);
+      problems.push({
+        code: 'DUPLICATE_ROW_MERGED', category: item.category, sheet: item.sheet, row: item.row, productId: item.oldProductId, name: item.name,
+        detail: `Same figures as row ${first.row}: counted once${ids.length > 1 ? `, Product IDs ${ids.join(' and ')} kept` : ''}`,
+      });
+    } else {
+      problems.push({ code: item.category === 'TOOLS' ? 'TOOL_ON_SEVERAL_ROWS' : 'DUPLICATE_ROW', category: item.category, sheet: item.sheet, row: item.row, productId: item.oldProductId, name: item.name, detail: `Also on row ${first.row}` });
     }
+  }
+  if (merged.size > 0) {
+    items.splice(0, items.length, ...items.filter((i) => !merged.has(i)));
+    // The repeat's own notes (no price, Required Stock blank) are the first row's again.
+    const mergedRows = new Set([...merged].map((i) => `${i.sheet}|${i.row}`));
+    problems.splice(0, problems.length, ...problems.filter((p) => p.code === 'DUPLICATE_ROW_MERGED' || !mergedRows.has(`${p.sheet}|${p.row}`)));
   }
 
   // One Product ID used for different items in a category, or across categories.

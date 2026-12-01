@@ -2,6 +2,7 @@
 // grouped so the storeman and buyer can work through them. Markdown, so it
 // reads in any editor and on GitHub-style viewers.
 import { unitHint, type MappedImport } from './mapping.js';
+import type { RefreshSummary } from './mapping-refresh.js';
 import type { MasterDataPlan } from './master-data.js';
 import { CATEGORY_LABEL, PROBLEM_TEXT, type Analysis, type Problem, type ProblemCode } from './workbook-analysis.js';
 import { mdCell as cell } from './markdown.js';
@@ -22,6 +23,8 @@ export interface ReportMapping {
   /** True when this run wrote the mapping file with suggestions. */
   created: boolean;
   result: MappedImport | null;
+  /** When this run brought the mapping file up to date with the workbook (mapping-refresh.ts). */
+  refreshed?: { backup: string; summary: RefreshSummary };
 }
 
 /**
@@ -74,6 +77,16 @@ export function renderReport(
       out.push(`Created \`${m.file}\` with suggested SKUs, units and locations. The storeman and buyer review it (see its "Read me" sheet), then run the dry run again.`, '');
     } else if (m.result) {
       const r = m.result;
+      if (m.refreshed) {
+        const s = m.refreshed.summary;
+        out.push(`Brought \`${m.file}\` up to date with the workbook; the earlier file is kept as \`${m.refreshed.backup}\`:`, '');
+        out.push(`- Kept their SKU and unit under a Product ID that moved: ${s.carried}`);
+        out.push(`- New workbook rows, given the next SKU: ${s.added}`);
+        out.push(`- Given m, l or kg (part of a whole unit, and the name gives a size): ${s.unitsChanged}`);
+        out.push(`- Left out, as the workbook no longer has them: ${s.removed}`);
+        out.push(`- Locations added (new spellings, and "To be placed" for items with none): ${s.locationsAdded}`);
+        out.push('', 'Each changed row says why in the Check column, and is listed under "Mapping row added or changed for you" below. The import waits for one more run, so the changes are looked at first.', '');
+      }
       out.push(`Read \`${m.file}\`. With it, the import would create:`, '');
       out.push(`- **${r.materials.length} items**, with ${r.materials.reduce((a, x) => a + x.balances.length, 0)} opening balances`);
       out.push(`- **${r.locations.length} locations**: ${r.locations.map((l) => `${cell(l.name)} (${l.type.toLowerCase().replace(/_/g, ' ')}${l.parent ? `, in ${cell(l.parent)}` : ''})`).join(', ')}`);

@@ -1,0 +1,195 @@
+// Keeps the mapping file in step with the stock workbook. The workbook keeps
+// changing while the mapping is reviewed: rows are inserted, Product IDs move to
+// other items with them, new spellings of a place appear. Matching by Product ID
+// then unhooks rows that were already decided. Rather than block on each one,
+// the dry run refreshes the mapping:
+//
+//  - a row that still matches exactly keeps everything;
+//  - a row whose Product ID moved (same category, name and place) keeps its SKU,
+//    unit and serial number under the new ID;
+//  - a row the mapping never saw gets the next free SKU in its category;
+//  - an item counted in a whole unit that holds part of one gets m, l or kg when
+//    its name gives a size (a 6000MM bar, a 5L tin), instead of blocking;
+//  - a new spelling of a place is mapped like the spelling it matches, and items
+//    with no location go to "To be placed".
+//
+// Every row it adds or changes says why in the Check column, so a person
+// confirms it; nothing decided earlier is overwritten. Rows the workbook no
+// longer has are left out of the new file (the earlier file is kept beside it).
+import type { MaterialCategory } from '@prisma/client';
+import { unitCode } from '../../shared/units.js';
+import { CATEGORY_SHEETS } from './workbook-reader.js';
+import type { Analysis, PlannedItem } from './workbook-analysis.js';
+import {
+  guessLocationType, itemKey, nameKey, numberedKeys, suggestSerial, NO_LOCATION, TO_BE_PLACED,
+  type ItemMapping, type LocationMapping, type Mapping,
+} from './mapping.js';
+import type { KindOf } from './unit-check.js';
+
+export interface RefreshSummary {
+  /** Rows kept under a Product ID that moved. */
+  carried: number;
+  /** Workbook rows the mapping didn't have, given a new SKU. */
+  added: number;
+  /** Items given a measured unit because they hold part of a whole one. */
+  unitsChanged: number;
+  /** Mapping rows the workbook no longer has. */
+  removed: number;
+  /** Location spellings added, and the default for items with no location. */
+  locationsAdded: number;
+}
+
+export interface RefreshedMapping {
+  mapping: Mapping;
+  summary: RefreshSummary;
+  removedRows: ItemMapping[];
+}
+
+/**
+ * The measured unit an item's name points to, for an item that holds part of a
+ * whole one: a length (6000MM, 6m, "300 LNG") is in m, a volume (5L, 20 litre)
+ * in l, a weight (17.1Kg) in kg. Null when the name gives no size.
+ */
+export function unitFromName(name: string): 'm' | 'l' | 'kg' | null {
+  if (/\d\s*mm\b|\blng\b|\blength\b|\d\s*m\b|\bmetres?\b|\bmeters?\b/i.test(name)) return 'm';
+  if (/\d\s*(?:l|lt|ltr|litres?|liters?)\b/i.test(name)) return 'l';
+  if (/\d\s*kgs?\b/i.test(name)) return 'kg';
+  return null;
+}
+
+const spelling = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+const contentKey = (r: { category: MaterialCategory; itemName?: string; name?: string; locationAsWritten?: string | null; location?: string | null }) =>
+  [r.category, nameKey(r.itemName ?? r.name ?? ''), spelling(r.locationAsWritten !== undefined ? r.locationAsWritten : r.location)].join('|');
+const whole = (n: number) => Math.abs(n - Math.round(n)) < 1e-9;
+const show = (n: number) => String(Number(n.toFixed(4)));
+const joinChecks = (...notes: Array<string | null | undefined>) => notes.filter((x): x is string => !!x).join('; ') || null;
+
+/** The SKUs to give new rows: after the highest number in use for each category's prefix. */
+function skuMaker(taken: Set<string>) {
+  const prefixOf = new Map(CATEGORY_SHEETS.map((c) => [c.category, c.skuPrefix]));
+  const last = new Map<MaterialCategory, number>();
+  const highest = (prefix: string) => {
+    const pattern = new RegExp(`^${prefix}-(\\d+)$`);
+    return Math.max(0, ...[...taken].map((s) => Number(pattern.exec(s)?.[1] ?? 0)));
+  };
+  return (category: MaterialCategory): string => {
+    const prefix = prefixOf.get(category)!;
+    let n = last.get(category) ?? highest(prefix);
+    let sku: string;
+    do { n += 1; sku = `${prefix}-${String(n).padStart(4, '0')}`; } while (taken.has(sku));
+    last.set(category, n);
+    taken.add(sku);
+    return sku;
+  };
+}
+
+/**
+ * The mapping brought up to date with the workbook, or null when nothing needs
+ * changing. `kindOf` gives a unit's kind, as the import checks it.
+ */
+export function refreshMapping(analysis: Analysis, mapping: Mapping, kindOf: KindOf): RefreshedMapping | null {
+  const summary: RefreshSummary = { carried: 0, added: 0, unitsChanged: 0, removed: 0, locationsAdded: 0 };
+
+  // 1. Exact matches, as applyMapping makes them, before anything is reused.
+  const exact = new Map<string, ItemMapping>();
+  const mappingKey = numberedKeys<ItemMapping>(itemKey);
+  for (const m of mapping.items) { const k = mappingKey(m); if (!exact.has(k)) exact.set(k, m); }
+  const used = new Set<ItemMapping>();
+  const matched = new Map<PlannedItem, ItemMapping>();
+  const workbookKey = numberedKeys<PlannedItem>(itemKey);
+  for (const item of analysis.items) {
+    const m = exact.get(workbookKey(item));
+    if (m && !used.has(m)) { matched.set(item, m); used.add(m); }
+  }
+
+  // 2. What's left, by category, name and place without the Product ID: the rows whose ID moved.
+  const byContent = new Map<string, ItemMapping[]>();
+  for (const m of mapping.items) if (!used.has(m)) byContent.set(contentKey(m), [...(byContent.get(contentKey(m)) ?? []), m]);
+  const nextSku = skuMaker(new Set(mapping.items.map((m) => m.sku?.toUpperCase()).filter((s): s is string => !!s)));
+
+  const items: ItemMapping[] = [];
+  const unitChanges = new Map<string, { from: string; to: string }>();
+  for (const item of analysis.items) {
+    let base: ItemMapping;
+    const notes: string[] = [];
+    const exactRow = matched.get(item);
+    const carried = exactRow ? undefined : byContent.get(contentKey(item))?.shift();
+    if (exactRow) {
+      base = exactRow;
+    } else if (carried) {
+      used.add(carried);
+      base = { ...carried, oldProductId: item.oldProductId };
+      notes.push(`Product ID changed from ${carried.oldProductId ?? 'none'} to ${item.oldProductId ?? 'none'}: SKU and unit kept`);
+      summary.carried++;
+    } else {
+      base = {
+        category: item.category,
+        oldProductId: item.oldProductId,
+        itemName: item.name,
+        locationAsWritten: item.location,
+        sku: nextSku(item.category),
+        unitOfMeasure: 'each',
+        serialNumber: item.category === 'TOOLS' ? suggestSerial(item.name, item.quantity) : null,
+        check: null,
+      };
+      notes.push('New row in the workbook: check the SKU and unit');
+      summary.added++;
+    }
+
+    // 3. Part of a whole unit, where the name gives the measure.
+    let unit = base.unitOfMeasure;
+    if (unit && kindOf(unitCode(unit)) === 'COUNTED' && (!whole(item.quantity) || !whole(item.requiredStock))) {
+      const suggested = unitFromName(item.name);
+      if (suggested && kindOf(suggested) === 'MEASURED') {
+        const part = whole(item.quantity) ? `required stock ${show(item.requiredStock)}` : show(item.quantity);
+        notes.push(`Unit set to ${suggested}: ${part} is part of one ${unitCode(unit)}, and the name gives a size`);
+        if (base.sku) unitChanges.set(base.sku.toUpperCase(), { from: unitCode(unit), to: suggested });
+        unit = suggested;
+        summary.unitsChanged++;
+      }
+    }
+    items.push({ ...base, unitOfMeasure: unit, row: undefined, check: joinChecks(base.check, ...notes) });
+  }
+  // One item kept in two places has one unit: change its other rows with it.
+  for (const r of items) {
+    const change = r.sku ? unitChanges.get(r.sku.toUpperCase()) : undefined;
+    if (change && r.unitOfMeasure && unitCode(r.unitOfMeasure) === change.from) {
+      r.unitOfMeasure = change.to;
+      r.check = joinChecks(r.check, `Unit set to ${change.to} with the item's other row`);
+    }
+  }
+  const removedRows = mapping.items.filter((m) => !used.has(m));
+  summary.removed = removedRows.length;
+
+  // 4. Locations: new spellings, and a place for items with none.
+  const locations: LocationMapping[] = mapping.locations.map((l) => ({ ...l, row: undefined }));
+  const bySpelling = new Map(locations.map((l) => [spelling(l.asWritten ?? NO_LOCATION), l]));
+  for (const group of analysis.locations) {
+    for (const s of group.spellings) {
+      if (bySpelling.has(spelling(s.text))) continue;
+      const sibling = locations.find((l) => l.asWritten && l.platformName && group.spellings.some((g) => spelling(g.text) === spelling(l.asWritten)));
+      const added: LocationMapping = sibling
+        ? { asWritten: s.text, platformName: sibling.platformName, type: sibling.type, locatedIn: sibling.locatedIn, check: `New spelling of "${sibling.asWritten}": mapped the same way` }
+        : { asWritten: s.text, platformName: spelling(s.text), type: guessLocationType(s.text), locatedIn: null, check: 'New location in the workbook: check its name, type and room' };
+      locations.push(added);
+      bySpelling.set(spelling(s.text), added);
+      summary.locationsAdded++;
+    }
+  }
+  if (analysis.items.some((i) => !i.location)) {
+    const blank = bySpelling.get(NO_LOCATION);
+    const note = `Items with no location go to "${TO_BE_PLACED}" until they are put on a shelf`;
+    if (!blank) {
+      locations.push({ asWritten: null, platformName: TO_BE_PLACED, type: 'STOREROOM', locatedIn: null, check: note });
+      summary.locationsAdded++;
+    } else if (!blank.platformName) {
+      blank.platformName = TO_BE_PLACED;
+      blank.type = blank.type || 'STOREROOM';
+      blank.check = joinChecks(blank.check, note);
+      summary.locationsAdded++;
+    }
+  }
+
+  const changed = summary.carried + summary.added + summary.unitsChanged + summary.removed + summary.locationsAdded;
+  return changed === 0 ? null : { mapping: { items, locations }, summary, removedRows };
+}
