@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-BE-005 updated=2026-12-02 by="Ntokozo Maselala" body=eb61a6f30752 -->
+<!-- /afrinov:document-control id=AFRI-OMS-BE-005 updated=2026-12-02 by="Ntokozo Maselala" body=1bbeb4285c79 -->
 
 # Backend system inventory
 
@@ -70,7 +70,7 @@ The module folders organize a **modular monolith**, not separately deployable
 services. There is no queue, job scheduler library, remote service client,
 blob store, external authentication provider, or metrics/tracing client in
 this backend's runtime dependency graph. Two in-process timers started from
-`server.ts` stand in for a scheduler: an hourly `setInterval` that prunes
+`server.ts` stand in for a scheduler: a prune sweep, run at start-up and then hourly (`setInterval`), that removes
 expired idempotency keys, removes slip signatures and photos past
 `inventory.receiptImageKeepMonths` (the confirmation stays), and removes
 sign-in log rows older than 12 months; and the stock reconciliation job,
