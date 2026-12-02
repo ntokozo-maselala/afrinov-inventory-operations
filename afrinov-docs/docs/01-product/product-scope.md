@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-02 by="Ntokozo Maselala" body=412c96d7a568 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-02 by="Ntokozo Maselala" body=3a81a0226cc8 -->
 
 # Product Scope
 
@@ -75,9 +75,11 @@
 - **Manufacturing execution / production scheduling** — machine loading,
   work orders and shop-floor sequencing. Job tracking (above) records a job's
   steps and dates; it does not schedule the workshop.
-- **Full project management** — budgets, step dependencies and resource
-  levelling stay out; job tracking (ADR-032) covers a job's steps and dates
-  only.
+- **Full project management** — step dependencies, milestones and resource
+  levelling stay out. Project Control (ADR-060, below the in-scope list in
+  `04-processes/project-control.md`) adds budgets, crews, timesheets,
+  overtime and capacity to job tracking; it is not payroll and records no
+  supplier invoices.
 - **Office/fixed-asset register** (`Office Device List`) — different lifecycle
   (insurance, employee assignment, depreciation) from consumable stock;
   candidate for a later Asset Management module, not v1.

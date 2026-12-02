@@ -386,6 +386,11 @@
       "type": "Business Process"
     },
     {
+      "id": "AFRI-OMS-04-011",
+      "path": "afrinov-docs/docs/04-processes/project-control.md",
+      "type": "Business Process"
+    },
+    {
       "id": "AFRI-OMS-05-001",
       "path": "afrinov-docs/docs/05-sap-study/sap-business-processes.md",
       "type": "SAP Study"
@@ -808,6 +813,11 @@
     {
       "id": "AFRI-OMS-13-019",
       "path": "afrinov-docs/docs/13-project-management/roadmaps/quality-control-roadmap.md",
+      "type": "Roadmap"
+    },
+    {
+      "id": "AFRI-OMS-13-020",
+      "path": "afrinov-docs/docs/13-project-management/roadmaps/project-control-roadmap.md",
       "type": "Roadmap"
     },
     {

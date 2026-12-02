@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-02 by="Ntokozo Maselala" body=fbb45cb30d5a -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-02 by="Ntokozo Maselala" body=23b31bcff096 -->
 
 # Deployment
 
@@ -321,7 +321,7 @@ sign-in of the account ends.
 | General | Company name; where people start |
 | Purchase orders | Afrinov's VAT number, delivery address and contact, invoice and RFQ email addresses, the order small print; **first order number** set past the last number used in the workbook; who signs from what amount; exchange rates for USD, EUR and GBP |
 | Inventory | Write-off approval limit; tool loan periods; receipt confirmation on **Ask** for now; how long slip photos are kept |
-| Projects | Days the business is closed |
+| Projects | Days the business is closed; the public holidays (in Closed days and in Public holidays); the working day and overtime rules, whose defaults are the owner's of 2 Dec 2026 (ADR-060) |
 | Security | Minutes without activity before sign-out (60 unless the business says otherwise) |
 
 **7.3 Accounts** (Settings → Users): one per person, with their real email and

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-001 updated=2026-12-02 by="Ntokozo Maselala" body=069e36f3abd3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-001 updated=2026-12-02 by="Ntokozo Maselala" body=6764387f1fe0 -->
 
 # Business Capability Map
 
@@ -60,7 +60,8 @@
 | Scrap sales tracking | Strategic (adjacent) | Future | Not built |
 | Finance/GL integration | Strategic | Future | Not built |
 | Job tracking (schedules, steps, chart, board of open jobs) | Supporting | Yes | Implemented, phases 0 to 4 (ADR-032, `13-project-management/roadmaps/project-tracking-roadmap.md`); moving off ClickUp not started |
-| Full project management (budgets, step dependencies, resource levelling) | External / not this system | Future or never | Not built |
+| Project Control (budgets, crews, timesheets and overtime, capacity, project report) | Supporting | Yes | Implemented (ADR-060, `13-project-management/roadmaps/project-control-roadmap.md`); the ClickUp import waits for a token or export |
+| Step dependencies, milestones, resource levelling | External / not this system | Future or never | Not built (ADR-060) |
 | Payroll/HR | External | Never (this system) | Not built |
 
 Status per `03-domain/business-transactions.md` and

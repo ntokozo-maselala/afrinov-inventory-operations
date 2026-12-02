@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-01 by="Ntokozo Maselala" body=5e834ef780aa -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-02 by="Ntokozo Maselala" body=4ab32c180888 -->
 
 # Architecture & Product Decision Log
 
@@ -2575,3 +2575,79 @@ entry screen was a stack of boxes.
 **Consequences:** The sheet the floor fills in is the one they know, and
 the record says which part was rejected and under which NCR. No migration:
 the parts are JSON on the record.
+
+### ADR-060 — Project Control: budgets, crews, timesheets with overtime, capacity and the project report
+**Date:** 2026-12-02 · **Status:** Accepted · **Amends:** ADR-032 (budgets, hours and workshop scheduling were out of scope)
+
+**Context:** The projects meeting of 25 November 2026 asked for the planned
+and actual hours of each job, budgets from what Sales sold, a monthly view of
+whether the workshop can take another job, and one project report; the
+requirements pack AFR-PM-REQ-001 v1.0 wrote it up. The Project Control page
+(checked against the code at a778414 and 65875bf) found half of it built
+(schedules, baseline and variance, the board, the Procurement step, the Sales
+RFQ) and proposed decisions D1 to D12. On 2 December 2026 the owner ordered it
+built and answered the open questions: a timekeeper records each worker's day
+and the Workshop Manager approves it; weekday time before 07:00 or from 17:00
+is overtime at 1.5×, Saturday 1.5×, Sunday and public holidays 2×; D1 to D12
+as recommended, except the ClickUp import (D7), deferred; step dependencies
+and milestones stay out.
+
+**Decision:**
+- **Budget (D1, D2, D11):** Sales or the Director accepts an approved Sales
+  RFQ as its project's budget once the client orders (`accept:project_budget`).
+  Its figures freeze: labour, material, other costs and delivery at cost
+  (excl. VAT and markup), the hours each trade is allowed (Σ hours × equipment
+  line quantity) and the quotation total as revenue. One budget is current per
+  project (a partial unique index); a revised quotation supersedes it with a
+  reason. The client's order number is typed once, on the budget; a new
+  quality plan draft takes it. A current budget's quotation can't be cancelled.
+- **Crews:** a schedule step has a crew of workers and contractors (store
+  recipients) with a trade, each with planned hours. A person's trade is a role
+  on the Labour rates list, set on Recipients by the store or the Workshop
+  Manager. Only the project's manager and Admin change a crew.
+- **Timesheets (replaces D4):** one per person per day: clock-in, clock-out
+  (may run past midnight, under 24 hours) and stretches of time on schedule
+  steps of started schedules, or on workshop activities. Draft, submitted,
+  approved or sent back with a reason; an approved day is reopened only with a
+  reason. Recorded by the new `TIMEKEEPER` role or the Workshop Manager
+  (`record:time`); approved by the Workshop Manager or the Director standing in
+  (`approve:time` and the role), never by anyone who recorded, changed or
+  submitted the day, nor by the person whose day it is. Every step is a row of
+  `timesheet_events`, only added. Only approved time counts as booked.
+- **Overtime (replaces D6):** each minute is judged by the South African day
+  and time it falls in; times are kept to the minute. The rules and multipliers
+  are settings (`projects.ordinaryDayStart`, `overtimeFrom`, `overtimeUntil`,
+  the four rates, `publicHolidays`, the daily and weekly limits). A day past
+  midnight or past the overtime window needs a note; one over 3 hours of
+  overtime in a day or 10 in a week (the Basic Conditions of Employment Act) is
+  flagged, not refused. Approving a day fixes its split, the trade's rate and
+  the rules. Overtime prices time against the project at the quoted rate (D5);
+  payroll stays outside the platform.
+- **Figures:** hours allowed, planned, booked, pending and forecast; labour,
+  material (received, and still owed on placed orders) and other costs (at
+  budget, not tracked: D8) against the budget; margin at quoted rates;
+  material quantities received, issued, returned and held, from the ledger,
+  never added to cost (ADR-043); signals; capacity per person and trade per
+  month (working days × `projects.hoursPerDay`), with a quotation not yet won
+  spread over proposed dates; an overtime report. One definition each, in
+  `control.service.ts`. Rand figures go only to `view:project_budget` (the
+  Director, CEO, Admin) and the project's own manager; margin also needs
+  `view:sales_rfq` (D3).
+- **At risk and closing:** the project manager flags a schedule at risk with a
+  reason. A project isn't completed or cancelled while a day with time on it
+  isn't approved, and a step with time on it isn't removed.
+- **Out:** the ClickUp import (D7), until a token or export is provided; step
+  dependencies, milestones and resource levelling; supplier invoices; payroll.
+
+**Consequences:** Migrations 88 (the `TIMEKEEPER` role value) and 89 (seven
+tables, two columns, five permissions, eleven settings, five activities; a
+tested rollback). New pages: Project control, a project's report, Timesheets
+and Capacity; the project page gains crews, the at-risk flag and its figures;
+Sales RFQs gain Accept as budget; Recipients gain the trade. The figures
+depend on the business keeping them up: a budget exists only once Sales
+accepts a quotation, hours only once a day is approved, and public holidays
+must be listed in Settings.
+
+**Evidence:** `afrinov-docs/docs/04-processes/project-control.md`,
+`13-project-management/roadmaps/project-control-roadmap.md`,
+`integration/project-control.real-http.test.ts`, `time-rules.test.ts`.

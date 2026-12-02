@@ -1,0 +1,147 @@
+<!-- afrinov:document-control: written by `npm run docs:stamp` from docs/document-control/register.json. Do not edit by hand. -->
+<table>
+<tr>
+<td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
+<td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-011</b></td>
+<td align="center"><b><i>Process: Project Control</i></b><br><i>Business Process</i></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+</tr>
+</table>
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-02 by="Ntokozo Maselala" body=773bc31839f3 -->
+
+# Process: Project Control
+
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02
+
+How a job is measured against what Sales sold it for: the quotation the client
+ordered becomes the project's budget, the project manager plans a crew with
+hours on each schedule step, a timekeeper records each person's working day
+and the Workshop Manager approves it, and the platform works out hours, spend,
+overtime, capacity and the project report from those records. Decision:
+ADR-060 (amends ADR-032). The plan, the requirements and their status: the
+[Project Control Roadmap](../13-project-management/roadmaps/project-control-roadmap.md).
+Schedules, baselines and the board are described in the
+[Project Tracking Roadmap](../13-project-management/roadmaps/project-tracking-roadmap.md).
+
+## Who takes part
+
+| Role | What they do |
+|---|---|
+| Sales (`accept:project_budget`) | Accepts the approved quotation the client ordered as the project's budget, with the client's order number; asks Capacity whether a quotation fits |
+| Director (`view:project_budget`, `accept:project_budget`, `approve:time`) | Sees budget, spend and margin; may accept a budget; approves a day the Workshop Manager recorded, or stands in for them |
+| CEO (`view:project_budget`, `view:time`) | Sees budget, spend and margin, timesheets and overtime |
+| Project manager (the project's `managerId`) | Plans each step's crew and hours, marks a job at risk; sees that project's budget and spend |
+| Workshop Manager (`record:time`, `approve:time`, `view:time`) | Records days, approves days a timekeeper recorded, keeps the workshop activities; sets a worker's trade |
+| Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`) | Records each person's day and submits it |
+| Store controller (`manage:recipients`) | Keeps the recipients list, a worker's trade among it |
+| Quality Engineer | Sees the plan, crew and hours like everyone; no rand; records no time (D12) |
+| Everyone signed in | Sees schedules, crews, hours and material quantities of any project |
+
+Admin holds every permission, but approves a day only by holding the Workshop
+Manager's or the Director's role, as for project issues (ADR-043).
+
+## How it goes
+
+```
+Sales RFQ approved ──▶ client orders ──▶ Accept as budget (frozen)
+                                              │
+Project manager: schedule ──▶ steps ──▶ crew with planned hours ──▶ start
+                                              │
+Each day: timekeeper records ──▶ submits ──▶ Workshop Manager approves
+                     ▲                         │ (or sends back with a reason)
+                     └──── corrects ◀──────────┘
+                                              │
+Figures: hours by trade and step, spend against budget, material, signals,
+capacity by month, overtime by person and project, the project report
+```
+
+1. **The quotation becomes the budget.** On an approved Sales RFQ, *Client
+   ordered: accept as budget* asks for the client's order number. The cost
+   (labour, material, other costs and delivery, excl. VAT and markup) and the
+   hours each trade is allowed are frozen; the quotation total is the
+   revenue. A revised quotation, accepted, replaces it with a reason, and the
+   old one stays in the history.
+2. **The plan gets a crew.** On the project page, *Crew* on a step lists the
+   workers and contractors who will do it, each with planned hours. Planned
+   hours are effort: a one-day step can hold two hours, a crew of four on one
+   day thirty-two.
+3. **Each day is recorded.** On Timesheets, the day sheet lists everyone with
+   a trade. *Record* opens the person's day with the plan's suggestion laid
+   out from the ordinary start; the timekeeper types the clock-in and
+   clock-out and what each stretch of time went on (a schedule step or a
+   workshop activity), then submits it.
+4. **The Workshop Manager approves it.** *Waiting for approval* lists the
+   days submitted. The Workshop Manager approves a day, or sends it back
+   saying what to put right. A day the Workshop Manager recorded is approved
+   by the Director. An approved day found wrong is reopened with a reason,
+   corrected and approved again; its history keeps every version.
+5. **The figures follow.** The project page's *Hours, spend and material*,
+   the *Report*, *Project control* (every open job) and *Capacity* read what
+   was recorded.
+
+## Business rules
+
+| ID | Rule | Where it is enforced |
+|---|---|---|
+| PC-R01 | Only an approved Sales RFQ becomes a budget, on an open project, once | `ProjectBudgetService.accept` |
+| PC-R02 | One budget is current per project; a replacement needs a reason | Partial unique index `project_budgets_one_current_key`; CHECK `project_budgets_superseded_check` |
+| PC-R03 | A current budget's quotation can't be cancelled | `SalesRfqService.cancel` |
+| PC-R04 | Hours allowed per trade = Σ hours × equipment line quantity | `labourByRole` |
+| PC-R05 | A crew member is an active worker or contractor with a trade; planned hours > 0, to 2 places | `ProjectScheduleService.setCrew`; CHECK `project_step_crew_hours_check` |
+| PC-R06 | Only the project's manager or Admin changes a crew or the at-risk flag | `lockSchedule` / `projectFor` |
+| PC-R07 | One day per person and date; clock-in on that date; a shift lasts at most 24 hours | Unique `timesheets_recipient_id_work_date_key`; CHECK `timesheets_clock_check`; `checkDay` |
+| PC-R08 | Stretches lie inside the clock times, never overlap, and are on a step or an activity, not both | `checkDay`; CHECK `time_entries_target_check` |
+| PC-R09 | Time is booked only to steps of started schedules (or done since) of open projects | `checkDay`, project row held `FOR SHARE` |
+| PC-R10 | A person's days never overlap each other (a night shift into the next day) | `checkDay` |
+| PC-R11 | A day is submitted only with its clock-out and at least one stretch, and a note when it runs past midnight or the overtime window | `TimesheetService.submit`; CHECK `timesheets_submitted_check` |
+| PC-R12 | A day is decided only by the Workshop Manager or the Director, never by anyone who recorded, changed or submitted it, nor the person whose day it is | `checkDecider` |
+| PC-R13 | Only approved time counts as booked; sent-back time counts nowhere | `control.service.ts` |
+| PC-R14 | Overtime: weekday before the ordinary start or from the overtime start, all Saturday, Sunday and public holiday time; each at its multiplier | `time-rules.ts` `splitTime`, `splitCost` |
+| PC-R15 | A minute is judged by the South African day and time it falls in; a shift is split at midnight | `localParts` (UTC+2, ADR-041) |
+| PC-R16 | Times are to the minute and never rounded; money is rounded half up to cents once per stretch | `splitCost`; CHECK `time_entries_times_check` |
+| PC-R17 | More than the daily or weekly overtime limit is flagged, not refused | `dayFlags` |
+| PC-R18 | Approval fixes the split, the trade's rate and the rules used | `TimesheetService.approve` (`rules` on the day) |
+| PC-R19 | A project isn't completed or cancelled while a day with time on it isn't approved | `closingBlockers` |
+| PC-R20 | A step with time on it isn't removed | `ProjectScheduleService.removeStep`; FK `time_entries_step_id_fkey` RESTRICT |
+| PC-R21 | Material cost is the project's order lines: received, and still owed on placed orders; drafts are listed, not counted | `materialOf` |
+| PC-R22 | Material issued and returned are quantities only, never added to cost | `materialsAccountability` (ADR-043) |
+| PC-R23 | Other costs and delivery are shown at budget and marked not tracked | `ControlService.project` (D8) |
+| PC-R24 | Rand figures only for `view:project_budget` or the project's own manager; margin also needs `view:sales_rfq` | `controlViewer`, server-side |
+| PC-R25 | Capacity per person per month = working days × `projects.hoursPerDay`; load = recorded + what is left of each plan spread over the step's remaining working days | `CapacityService.month` |
+| PC-R26 | Every step of a day is kept, only added | `timesheet_events` |
+
+## Settings (Settings → Projects)
+
+| Setting | Default | Effect |
+|---|---|---|
+| Hours in a working day | 8 | Capacity per person per working day |
+| Ordinary time starts (weekdays) | 07:00 | Weekday time before it is overtime |
+| Weekday overtime starts | 17:00 | Weekday time from it is overtime |
+| Weekday overtime runs to | 24:00 | Time after it needs a note |
+| Weekday overtime, Saturday, Sunday, Public holiday (× rate) | 1.5, 1.5, 2, 2 | Multipliers of the trade's hourly rate |
+| Public holidays | none | Days whose time is at the public holiday rate. List them in Closed days too |
+| Overtime flagged above (hours a day / a week) | 3 / 10 | Flags for the approver |
+
+The defaults are the owner's answer of 2 December 2026. A change applies to
+days saved or approved after it; an approved day keeps the rules it was
+approved under.
+
+## Before the first day is recorded
+
+1. Give each worker and contractor their trade on Recipients (the store or the
+   Workshop Manager).
+2. Give the timekeeper an account with the Timekeeper role (Settings → Users).
+3. List the year's public holidays in Settings → Projects, in Public holidays
+   and in Closed days.
+4. Check the workshop activities on Timesheets → Workshop activities.
+5. Accept each running job's quotation as its budget, and plan the crews.
+
+## What the figures can't show
+
+- Supplier invoices aren't recorded, so other costs (crane hire,
+  accommodation, travel) are at budget, and material "spent" is what was
+  received at the order's price.
+- Labour is priced at the quotation's rates and the overtime multipliers, not
+  at wages: Project Control is not payroll.
+- Workshop consumables from Stores are overhead, not project spend (D9).
+- Leave isn't recorded, so *Not recorded* is a prompt, not a rule.
