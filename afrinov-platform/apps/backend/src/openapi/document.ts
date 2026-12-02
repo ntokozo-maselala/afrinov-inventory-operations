@@ -69,6 +69,7 @@ import {
   stockStatusSchema,
 } from '../modules/reporting/report-query.schema.js';
 import { monthCloseSchema, monthReopenSchema } from '../modules/reporting/reporting.routes.js';
+import { listDataExceptionsQuerySchema, resolveDataExceptionSchema } from '../modules/data-exceptions/data-exception.routes.js';
 
 extendZodWithOpenApi(z);
 
@@ -1481,6 +1482,25 @@ export const OPERATIONS: Operation[] = [
       + 'and the stock floor constraint is in place. State NONE (never run), OK, DRIFT (something does not add up; the run lists up to 50 problems '
       + 'and the true count), FAILED (the check could not run) or LATE (the newest run is a clean one that finished more than 26 hours ago: the job may have stopped; DRIFT and FAILED keep their state however old). A FAILED check is tried again at the next hourly tick. Returns the newest run.',
     permissions: [P.ManageSettings],
+  },
+
+  // Data to check (ADR-048)
+  {
+    method: 'get', path: '/data-exceptions', tag: 'Data to check', summary: 'Defaults the workbook import applied, to confirm or put right',
+    description: 'One status (OPEN unless asked: OPEN, CONFIRMED or FIXED) and optionally one kind (a dry-run problem code such as NEGATIVE_STOCK), '
+      + 'grouped by kind in workbook order, at most limit (default 500, up to 1000). Each has the dry run\x27s title and advice for its kind, where it was in the workbook, '
+      + 'and the item or location it is about where known. An unknown status or kind is a 400.',
+    permissions: [P.ManageDataExceptions], query: listDataExceptionsQuerySchema,
+  },
+  {
+    method: 'get', path: '/data-exceptions/summary', tag: 'Data to check', summary: 'How many there are in each status, and the open ones by kind',
+    permissions: [P.ManageDataExceptions],
+  },
+  {
+    method: 'patch', path: '/data-exceptions/:id', tag: 'Data to check', summary: 'Confirm a default, or mark it put right',
+    description: 'Closes an OPEN one, once: CONFIRMED (the default was right) or FIXED (it has been put right), with an optional note; who and when are kept. '
+      + 'One already closed is refused (409 INVALID_STATE, naming who closed it), so a second click or a race leaves the first answer standing. Audited.',
+    permissions: [P.ManageDataExceptions], body: resolveDataExceptionSchema, errors: [404, 409],
   },
 
   // Audit

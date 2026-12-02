@@ -13,6 +13,13 @@ describe('RolePermissions', () => {
     expect(ALL_PERMISSION_CODES).not.toContain('update:inventory_transaction');
   });
 
+  it('leaves the Data to check list to admins and store controllers (ADR-048)', () => {
+    const authorized = Object.entries(RolePermissions)
+      .filter(([, permissions]) => permissions.includes(PermissionCode.ManageDataExceptions))
+      .map(([role]) => role).sort();
+    expect(authorized).toEqual(['ADMIN', 'STORE_CONTROLLER']);
+  });
+
   it('lets store controllers add and edit suppliers, as well as procurement (ADR-018), but not Sales, who never asks them', () => {
     for (const code of [PermissionCode.CreateSupplier, PermissionCode.EditSupplier]) {
       const roles = Object.entries(RolePermissions).filter(([, p]) => p.includes(code)).map(([role]) => role).sort();

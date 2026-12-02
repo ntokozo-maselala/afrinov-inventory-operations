@@ -93,6 +93,7 @@ export const PERMISSION_ROLES = {
   'quality:draft': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'], // manage:quality or contribute:quality
   'quality:waiting': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR'], // the Approvals page: plans to approve (the Director standing in, ADR-055), plans sent back, and records; plans are signed on paper (ADR-056)
   'users:manage': [], // manage:users (ADMIN only)
+  'dataChecks:manage': ['STORE_CONTROLLER'], // manage:data_exceptions (the Data to check page, ADR-048)
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Permission = keyof typeof PERMISSION_ROLES;

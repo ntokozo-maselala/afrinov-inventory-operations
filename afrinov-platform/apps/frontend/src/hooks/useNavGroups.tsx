@@ -83,6 +83,8 @@ export function useNavGroups(): NavGroup[] {
         { to: '/locations', label: 'Locations', icon: <Icon.Map /> },
         { to: '/recipients', label: 'Recipients', icon: <Icon.Users /> },
         { to: '/suppliers', label: 'Suppliers', icon: <Icon.Truck /> },
+        // What the workbook import took a default for (ADR-048).
+        { to: '/data-to-check', label: 'Data to check', icon: <Icon.Check />, permissions: ['dataChecks:manage'] },
       ],
     },
     {

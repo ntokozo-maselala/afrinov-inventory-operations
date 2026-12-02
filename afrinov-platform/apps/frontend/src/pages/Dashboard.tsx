@@ -169,6 +169,12 @@ export function checksOffCard(values: Record<string, unknown> | null | undefined
   };
 }
 
+/** Defaults the workbook import applied, still to confirm or put right (ADR-048). */
+export function dataChecksCard(s: { open: number } | null | undefined) {
+  if (!s || !(s.open > 0)) return null;
+  return { label: 'Data to check', value: formatNumber(s.open), tone: 'warning' as const, note: 'defaults the workbook import took', to: '/data-to-check' };
+}
+
 /** Write-offs waiting for approval, and how long the oldest has (system audit C8). */
 export function writeOffsWaitingCard(s: { waiting: number; oldestDays: number | null } | null | undefined) {
   if (!s || !(s.waiting > 0)) return null;
@@ -271,6 +277,9 @@ export function Dashboard() {
   const { data: writeOffSummary } = useApi<{ waiting: number; oldestDays: number | null; sentBackToMe?: number }>(hasPermission('writeoffs:view') ? '/adjustment-requests/summary' : null);
   const writeOffsWaiting = writeOffsWaitingCard(writeOffSummary);
   const writeOffsSentBack = writeOffsSentBackCard(writeOffSummary);
+  // What the workbook import could not know, for whoever checks it (ADR-048).
+  const { data: dataChecks } = useApi<{ open: number }>(hasPermission('dataChecks:manage') ? '/data-exceptions/summary' : null);
+  const dataChecksWarning = dataChecksCard(dataChecks);
   // Project issues waiting, for the Workshop Manager and the storeman who asked (ADR-043).
   const { data: issueSummary } = useApi<{ waiting: number; oldestDays: number | null }>(hasPermission('issues:view') ? '/issue-requests/summary' : null);
   const issuesWaiting = issuesWaitingCard(issueSummary);
@@ -306,6 +315,7 @@ export function Dashboard() {
       ...(writeOffsSentBack ? [writeOffsSentBack] : []),
       ...(writeOffsWaiting ? [writeOffsWaiting] : []),
       ...(issuesWaiting ? [issuesWaiting] : []),
+      ...(dataChecksWarning ? [dataChecksWarning] : []),
       ...(!canApprove ? [] : mineError
         ? [{ label: 'Pending Approvals', value: 'Unavailable', tone: 'neutral' as const, note: 'Orders could not be loaded', to: undefined }]
         : mine
@@ -313,7 +323,7 @@ export function Dashboard() {
           ? [approvalCard(Array.isArray(mine) ? mine : [], Array.isArray(pending) ? pending : null, { projects: approvesProjects, stores: approvesStores })]
           : [{ label: 'Pending Approvals', value: mineLoading ? '—' : 'Unavailable', tone: 'neutral' as const, note: mineLoading ? 'Loading orders' : 'Orders unavailable', to: undefined }]),
     ];
-  }, [value, urgentBelowPercent, warningBelowPercent, tools, toolsError, toolsLoading, canApprove, mine, mineError, mineLoading, pending, approvesProjects, approvesStores, unconfirmed, receiptRequired, correctsSlips, admins, backupWarning, reconciliationWarning, checksOff, selfIssuedWarning, writeOffsWaiting, writeOffsSentBack, issuesWaiting]);
+  }, [value, urgentBelowPercent, warningBelowPercent, tools, toolsError, toolsLoading, canApprove, mine, mineError, mineLoading, pending, approvesProjects, approvesStores, unconfirmed, receiptRequired, correctsSlips, admins, backupWarning, reconciliationWarning, checksOff, selfIssuedWarning, writeOffsWaiting, writeOffsSentBack, issuesWaiting, dataChecksWarning]);
 
   const attentionItems = useMemo(() => lowStock?.slice(0, 5) ?? [], [lowStock]);
   const columns = useMemo<DataTableColumn<ReportInventoryLine>[]>(() => [
