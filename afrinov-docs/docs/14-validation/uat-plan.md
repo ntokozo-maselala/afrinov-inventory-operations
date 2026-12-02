@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-14-006 updated=2026-12-02 by="Ntokozo Maselala" body=36762e5dffe5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-14-006 updated=2026-12-02 by="Ntokozo Maselala" body=26d1115f935a -->
 
 # UAT Plan
 
@@ -25,7 +25,8 @@ repository; the tool check-out journey can now be run on the Tools page.
 Two journeys need their own set-up. Data to check (journey 6) is run by the
 store controller straight after the rehearsal import, on the defaults that
 import took. The quality file (journey 7) needs people beyond the store: a
-Quality Engineer, the Workshop Manager (or the Director) to approve the plan,
+Quality Engineer, who drafts the plan and signs column B, the Workshop
+Manager (or the Director) to approve it,
 a Workshop supervisor to sign column A, and a client representative, or a
 plan already signed by the client, so that signing on paper and uploading
 the signed copy are exercised end to end. Quality's own

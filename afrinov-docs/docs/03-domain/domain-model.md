@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-02 by="Ntokozo Maselala" body=3e42f6e63acf -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-02 by="Ntokozo Maselala" body=0c51266dff75 -->
 
 # Domain Model
 
@@ -60,7 +60,7 @@ Project 1----* DataPackIndex; Project 1----* DataPack *----1 QualityPlan, *----0
 - **Recipient**: id, name (unique ignoring case and surrounding spaces),
   type (worker / machine / site / contractor), notes, active flag.
 - **PurchaseOrder**: id, number `AFRI-NNNN` for new orders (the template's
-  numbering, from `purchaseOrders.firstNumber`; orders raised before the
+  numbering: one past the highest `AFRI-NNNN` issued, or `purchaseOrders.firstNumber` if that is higher; orders raised before the
   switch keep their `PO-YYYY-NNNN` numbers), supplier, status, project (none for a
   Stores order), lines (material, ordered and received quantity, unit price
   and discount), VAT, notes, expected delivery date, created-by, signatures

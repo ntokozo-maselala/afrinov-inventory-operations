@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-02 by="Ntokozo Maselala" body=639c313241a0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-02 by="Ntokozo Maselala" body=6e9e7b0dde2b -->
 
 # Business Transaction Catalogue
 
@@ -22,7 +22,7 @@ registered unless `PROCUREMENT_ENABLED=false`.
 |---|---|
 | Create supplier | `POST /suppliers` |
 | Update supplier | `PATCH /suppliers/:id` |
-| Deactivate supplier (no new orders or quotes; orders already placed carry on, ADR-038) | `PATCH /suppliers/:id` (`active: false`) |
+| Deactivate supplier (no new orders, and not asked on a new RFQ; orders already placed carry on, and a quote on an RFQ already sent can still be recorded, ADR-038) | `PATCH /suppliers/:id` (`active: false`) |
 | Raise, send, record quotes for and award a request for quotation | `POST /rfqs`, `POST /rfqs/:id/send`, `PUT /rfqs/:id/suppliers/:supplierId/quote`, `PUT /rfqs/:id/recommended-quote`, `POST /rfqs/:id/award` |
 | Create purchase order | `POST /purchase-orders` |
 | Edit purchase order (prices, VAT, details, notes, dates) | `PATCH /purchase-orders/:id` |

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-02 by="Ntokozo Maselala" body=05950b372019 -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-02 by="Ntokozo Maselala" body=b0715cb5c88f -->
 
 # Resource Model
 
@@ -21,7 +21,7 @@ permission is required (see `authorization.md`).
 |---|---|---|
 | Auth | `users`, `sign_in_events` | `POST /auth/login` — *public*; `GET /auth/me`, `POST /auth/refresh`, `POST /auth/password`, `POST /auth/logout` — auth (ADR-035, ADR-036, ADR-042) |
 | User | `users`, `user_roles` | `GET /users`, `GET /users/:id`, `POST /users`, `PATCH /users/:id` (name, active, roles) — manage:users; `GET /users/lookup` — view:users |
-| Material | `materials` | `GET /materials` (category, active, q), `GET /materials/:id` — auth; `POST /materials` — create:material; `PATCH /materials/:id` (incl. active) — edit:material. An item kept in a measured unit may carry `packSize` and `packLabel` (both or neither, size above 0; ADR-048). `unitCost` needs edit:unit_cost, on create and on change; changing it on `PATCH` also needs a `unitCostReason`, kept in `material_cost_changes` (ADR-039) |
+| Material | `materials` | `GET /materials` (category, active, q), `GET /materials/:id` — auth; `POST /materials` — create:material; `PATCH /materials/:id` (incl. active) — edit:material, except a change of only `unitCost` (and its reason), which edit:unit_cost alone allows (Procurement). An item kept in a measured unit may carry `packSize` and `packLabel` (both or neither, size above 0; ADR-048). `unitCost` needs edit:unit_cost, on create and on change; changing it on `PATCH` also needs a `unitCostReason`, kept in `material_cost_changes` (ADR-039) |
 | UnitOfMeasure | `units_of_measure` | `GET /units-of-measure` — auth. COUNTED units take whole numbers, MEASURED ones up to 4 decimals |
 | MaterialCode, LocationAlias | `material_codes`, `location_aliases` | No endpoint: written by the workbook import, read by its dry run (ADR-048) |
 | StockItem (action) | `materials` + `inventory_transactions` | `POST /stock-items` — retired (ADR-039): add the item, then receive it |

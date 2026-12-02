@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-02 by="Ntokozo Maselala" body=46cc77c143fc -->
+<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-02 by="Ntokozo Maselala" body=ac9e5e446fb8 -->
 
 # Backend architecture
 
@@ -107,7 +107,7 @@ RFQ, purchase-order, goods-receipt and Sales endpoints are omitted when
 | `inventory` | Materials, locations, stock movement ledger, counts, tools | Shared balances/status helpers; references users, recipients, projects, suppliers and receipts |
 | `procurement` | Suppliers, RFQs, POs, approvals, goods receipts, returns to suppliers | Creates inventory movements when receipt is posted; shared inventory logic and settings |
 | `sales` | Sales RFQs, their quotation PDF, labour rates | Reads the project's Procurement RFQ quotes and the labour rates; writes nothing in procurement |
-| `operations` | Projects, their schedules of steps, recipients and PINs | Inventory movement validation and reporting references; a project's close reads open orders, RFQs, loans, write-offs, issue requests, schedules and the quality file |
+| `operations` | Projects, their schedules of steps, recipients and PINs | Inventory movement validation and reporting references; a project's close reads open orders, RFQs, loans, write-offs and issue requests, and, to complete it (not to cancel it), its schedules and quality file |
 | `quality` | Quality plans, records and files, data pack index and data pack, their PDFs | Reads projects and users' roles; moves no stock; files kept in PostgreSQL |
 | `reporting` | Current stock, movement, value, consumption, month-end, exports; month close | Queries across inventory, project, procurement, settings and identity tables; month close writes its own records |
 | `settings` | Typed settings, defaults, cache | Used by inventory, procurement and reports |

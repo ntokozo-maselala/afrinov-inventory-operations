@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-02 by="Ntokozo Maselala" body=948a71c42677 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-02 by="Ntokozo Maselala" body=6719ad3e71c9 -->
 
 # Key User Journeys
 
@@ -79,8 +79,8 @@ month; the Stock used page filters by date range, project and recipient.
    how many defaults the import took.
 2. Nomvula opens Data to check (Operations), grouped by kind: negative stock
    taken as 0, the price chosen when two conflict, items put in "To be placed", mapping
-   rows changed for review. Each says where it was in the workbook and what
-   to do.
+   rows changed for review. Each says what to do and, where the workbook gives
+   one, the sheet and row it came from.
 3. Where an exception names an item or place, a link opens the screen that
    puts it right (Count stock, the item, Locations); one with none, such as a
    name found in two categories, is put right by hand. Once done, it is marked **Fixed**, and one that was right is
