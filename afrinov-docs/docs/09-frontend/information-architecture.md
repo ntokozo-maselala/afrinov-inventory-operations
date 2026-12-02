@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-09-004</b></td>
 <td align="center"><b><i>Information Architecture</i></b><br><i>Frontend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-11-26 by="Ntokozo Maselala" body=27e2d6299186 -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-02 by="Ntokozo Maselala" body=7d7fe74f9544 -->
 
 # Information Architecture
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; menu against 6bcf296, 2026-12-02
 
 The sidebar groups, as implemented:
 
@@ -21,41 +21,50 @@ Overview
 
 Store
  |- Stock                         /stock
- |- Issue stock                   /stock/issue      (inventory:issue)
- |- Receive stock                 /stock/receive    (inventory:receive)
- |- Return stock                  /stock/return     (inventory:return)
- |- Count stock                   /stock/count      (inventory:count)
- |- Order stock                   /stock/orders     (stores:order; unless VITE_PROCUREMENT_ENABLED=false)
+ |- Issue stock                   /stock/issue            (inventory:issue)
+ |- Receive stock                 /stock/receive          (inventory:receive; with procurement on, orders:receive too)
+ |- Return stock                  /stock/return           (inventory:return)
+ |- Count stock                   /stock/count            (inventory:count)
+ |- Write-offs to approve         /stock/write-offs       (writeoffs:view)
+ |- Issues to approve             /stock/issue-approvals  (issues:view)
+ |- Order stock                   /stock/orders           (stores:view: the store controller, and the Procurement
+ |                                                          and Workshop Managers who sign; unless VITE_PROCUREMENT_ENABLED=false)
  `- Tools                         /tools
 
 Reports
  |- Stock status                  /reports/stock-status
  |- Stock used                    /reports/consumption
- |- Procurement savings           /reports/procurement-savings (sales:view; unless VITE_PROCUREMENT_ENABLED=false)
  |- Stock report                  /reports/stock-report
+ |- Procurement savings           /reports/procurement-savings (sales:view; unless VITE_PROCUREMENT_ENABLED=false)
  `- Movements                     /movements
 
 Operations
  |- Materials                     /materials
  |- Locations                     /locations
  |- Recipients                    /recipients
- `- Suppliers                     /suppliers
+ |- Suppliers                     /suppliers
+ `- Data to check                 /data-to-check          (dataChecks:manage, ADR-048)
 
 Sales
  |- Projects                      /projects
- `- Sales RFQ                     /sales-rfqs           (sales:view; unless VITE_PROCUREMENT_ENABLED=false)
+ |- Project board                 /projects/board
+ `- Sales RFQ                     /sales-rfqs             (sales:view; unless VITE_PROCUREMENT_ENABLED=false)
 
-Production
- `- Labour rates                  /labour-rates         (labourRates:view; unless VITE_PROCUREMENT_ENABLED=false)
+Production                        (shown even with no entries)
+ `- Labour rates                  /labour-rates           (labourRates:view; unless VITE_PROCUREMENT_ENABLED=false)
+
+Quality
+ |- Quality Control               /quality                (quality:view, ADR-049)
+ `- Approvals                     /quality/waiting        (quality:waiting)
 
 Procurement                       (unless VITE_PROCUREMENT_ENABLED=false)
- |- RFQ                           /rfqs                 (procurement:manage)
- |- New purchase order            /purchase-orders/new  (procurement:manage)
- `- Purchase orders               /purchase-orders      (orders:view; project orders only, ADR-021)
+ |- RFQ                           /rfqs                   (procurement:manage)
+ |- New purchase order            /purchase-orders/new    (procurement:manage)
+ `- Purchase orders               /purchase-orders        (orders:view; project orders only, ADR-021)
 
 Account
  `- Settings                      /settings  (General, Notifications, Inventory, Purchase orders*,
-                                              Appearance, Users, Security, System, Data, History)
+                                              Projects, Appearance, Users, Security, System, Data, History)
 ```
 \* Purchase-order settings only when procurement is on.
 
@@ -64,7 +73,14 @@ rest are shown to every signed-in user. Transfers and adjustments are
 actions launched from a row on the Stock page (`StockActionForm`); reversals
 and returns of a single movement are launched from its detail drawer on
 Movements (`TransactionDrawer`). Neither has its own page. A purchase order's
-page and its edit page are reached from the Purchase orders list.
+page and its edit page are reached from the Purchase orders list. A project's
+page (`/projects/:projectNumber`, with its schedules) is reached from Projects
+or the Project board, and its **Quality plan** button opens
+`/quality/:projectNumber`, also for the project's own manager, who has no
+Quality menu (ADR-049). The Quality plan page holds the plan, its Records and
+its Data pack in tabs; a new record (`/quality/:projectNumber/records/new`)
+and the index being edited (`/quality/:projectNumber/data-pack/index/edit`)
+have pages of their own.
 
 **Planned** (from the original design, not built): Documents, and
 supplier/location merge tooling.

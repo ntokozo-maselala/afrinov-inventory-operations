@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-009</b></td>
 <td align="center"><b><i>User Personas</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-11-26 by="Ntokozo Maselala" body=77c0ccdb9cb4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-02 by="Ntokozo Maselala" body=342401a0a643 -->
 
 # User Personas
 
-**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality Engineer, Workshop Manager and Administrator against 6bcf296, 2026-12-02
 
 ## Store Controller — "Nomvula"
 **Responsible for:** keeping the Main sheets/system accurate; the closest
@@ -49,9 +49,35 @@ system configuration.
 today, which is how "Store", "Stores", "STOREROOM" all ended up as separate
 locations).
 **Needs:** master-data management screens with merge/dedupe tooling.
-*Status:* master-data screens exist (Materials, Locations, Racks,
-Projects, Recipients, Suppliers, Settings → Users); merge/dedupe tooling is
-**Planned**.
+*Status:* master-data screens exist (Materials, Locations, Projects,
+Recipients, Suppliers, Settings → Users); racks are locations. The workbook
+import keeps each place's spellings and lists what it couldn't know on
+**Data to check** for the store controller (ADR-048); merge/dedupe tooling
+is **Planned**.
+
+## Quality Engineer
+**Responsible for:** each project's quality file: the Quality Control Plan,
+the NCRs, concessions, technical queries, certificates and inspection
+reports, and the data pack the client receives at the end of the job.
+**Goals:** know, before the client asks, what is still missing from a job's
+pack; stop a job closing with an open non-conformance; stop assembling the
+pack by hand from OneDrive folders.
+**Needs:** the plan drafted from the current template and printed in its
+paper layout; records raised against the plan's steps with their forms and
+files; forms printed to sign and their scans uploaded; a data pack generated
+with its gaps listed. *Status:* implemented (`QUALITY_ENGINEER` role,
+ADR-049; `04-processes/quality-control.md`).
+
+## Workshop Manager
+**Responsible for:** the workshop's work and the material it draws for
+projects.
+**Goals:** approve what leaves the store for a project; approve each
+project's quality plan; keep the labour rates Sales prices from.
+**Needs:** Issues to approve (ADR-043), Quality → Approvals (ADR-055), the
+Labour rates page, and purchase orders, which they sign standing in for the
+Procurement Manager on a Stores order or for a project order's signers, at
+any value (ADR-030). *Status:*
+implemented; the Director stands in for project issues and quality plans.
 
 ## Business Owner / Manager
 **Responsible for:** oversight, decisions on scope and investment.

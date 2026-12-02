@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-014</b></td>
 <td align="center"><b><i>Afrinov Inventory Platform: Project Tracking Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-014 updated=2026-11-26 by="Ntokozo Maselala" body=33274129dead -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-014 updated=2026-12-02 by="Ntokozo Maselala" body=058bcf6c30cf -->
 
 # Afrinov Inventory Platform: Project Tracking Roadmap
 
@@ -19,7 +19,7 @@ Six phases that bring job tracking into the platform, aligned with the **03 Proj
 
 This goes against the current scope: `01-product/product-scope.md` lists production scheduling and full project management as out of scope, and `01-product/capability-map.md` lists project management as "Future or never". Phase 0 changes both and records the decision as **ADR-032**. It stays job tracking: no budgets, step dependencies or resource levelling.
 
-**Status:** Phases 0 and 1 merged (#163, #164). Phase 2 on `feature/project-tracking-2`, Phase 3 on `feature/project-tracking-3` (branched from Phase 2), Phase 4 on `feature/project-tracking-4` (branched from Phase 3); Phase 5 not started. Every question was decided on 7 Nov 2026: the business answered the main ones and left the rest to engineering (marked "Engineering" under Decisions). Progress is tracked in the **Project Tracking — Implementation Tracker** Claude doc.
+**Status:** Phases 0 to 4 merged: 0 and 1 (#163, #164), 2 (#166, with review fixes in #170), 3 (#167) and 4 (#169); a fix for orders closed short followed (#177). Phase 5 not started. Every question was decided on 7 Nov 2026: the business answered the main ones and left the rest to engineering (marked "Engineering" under Decisions). Progress is tracked in the **Project Tracking — Implementation Tracker** Claude doc.
 
 | Phase | What | Size | Status |
 |---|---|---|---|

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-010</b></td>
 <td align="center"><b><i>Changelog</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-01 by="Ntokozo Maselala" body=2bafe6e925b9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-02 by="Ntokozo Maselala" body=a1dd28d4a694 -->
 
 # Changelog
 
@@ -90,6 +90,33 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   optional note; who and when are kept, and a Dashboard card counts the open
   ones. New permission `manage:data_exceptions`, given to the store controller
   by the seed on the next start.
+- **Quality Control** (a new Quality section, ADR-049 to ADR-059, PR #226):
+  each project's quality file in the platform. A **Quality Control Plan** is
+  drafted from the current QCP template by the Quality Engineer or the
+  Workshop Manager, approved or sent back by the Workshop Manager (the
+  Director standing in), printed in its paper layout, signed on paper by the
+  Workshop supervisor, the Quality Engineer and the client, and its scan
+  uploaded; an approved plan changes only by an approved revision.
+  **Records** (NCRs, concessions, technical queries, Certificates of
+  Conformance, documents and Dimensional Inspection Reports) are raised,
+  linked to a step of the plan where they concern one, with their paper
+  forms' fields and files (PDF,
+  JPEG or PNG, up to 10 MB, kept in the database); the COC, concession and
+  inspection report print for signing and take their signed copies. The
+  **data pack** follows a project's index, printed, signed and uploaded; it
+  is generated as one PDF in versions, lists what is still missing, and is
+  approved only when complete. A project is completed only with no draft
+  plan, no open NCR and, once a plan is approved, its signed copy in. New
+  role `QUALITY_ENGINEER`; new permissions `view:quality`, `manage:quality`
+  and `contribute:quality` (the Workshop Manager), with `view:quality` for
+  the Director and CEO; a project's own manager sees its plan from the
+  project page. New dependency `pdf-lib`.
+  Upgrade: run migrations `20260101000076` to `20260101000087` (there is no 78
+  or 79): a role, nine tables, three permissions, the built-in data pack
+  index, checks and constraint triggers; no stock, project or order row
+  changes. Each has a tested rollback in `prisma/rollbacks/` except 76 and 83.
+  Then give the Quality Engineers their role under Settings → Users. The
+  pilot on live projects has not started.
 - The browser tests start Vite on `127.0.0.1` only. With `--host` it listened on
   every interface, and passed `/api` through to the test backend, for the length
   of a run (RE-02).
@@ -103,6 +130,10 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 - New: the readiness evidence report (`docs/engineering/READINESS_EVIDENCE_REPORT.md`),
   and in the testing guide, how to run every CI check locally (RE-05).
 - `AGENTS.md` holds `pg` below 9 while Prisma needs its queueing (RE-01).
+- The specification set, the READMEs and the orientation describe the latest
+  features: Quality Control, the workbook memory and Data to check, and job
+  tracking as built. New: the process
+  `afrinov-docs/docs/04-processes/quality-control.md`.
 
 ### Tests
 

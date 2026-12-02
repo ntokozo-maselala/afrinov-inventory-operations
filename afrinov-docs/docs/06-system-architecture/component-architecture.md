@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-003</b></td>
 <td align="center"><b><i>Component Architecture (Inventory module example)</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-003 updated=2026-11-26 by="Ntokozo Maselala" body=ae9b3b55d633 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-003 updated=2026-12-02 by="Ntokozo Maselala" body=6235edea55cb -->
 
 # Component Architecture (Inventory module example)
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; file list against 6bcf296, 2026-12-02
 
 The inventory module as it exists in
 `afrinov-platform/apps/backend/src/modules/inventory/` (tests omitted):
@@ -19,17 +19,24 @@ The inventory module as it exists in
 ```
 inventory/
 ├── material.routes.ts        # /materials and /locations routes (both live in this file)
-├── material.service.ts       # material master create/update/list, with audit entries
-├── location.service.ts       # location create/update/status/delete (delete only when unused)
-├── rack.routes.ts            # /racks
-├── rack.service.ts           # rack create/update/archive (archive = status INACTIVE)
+├── material.service.ts       # material master create/update/list (units, packs, unit cost), with audit entries
+├── material-status.ts, item-status-check.ts   # deactivating an item only when clear (ADR-033)
+├── material-section.ts, catalogue.service.ts  # Stores, Tools, Projects; how the catalogue adds up (ADR-031)
+├── location.service.ts       # location create/update/status/delete (racks are locations)
 ├── stock-item.routes.ts      # POST /stock-items (retired, ADR-039)
-├── stock-item.service.ts     # new material + optional opening RECEIPT in one transaction
 ├── inventory.routes.ts       # ledger reads and stock movements (issue, transfer, adjust,
-│                             #   stock count, counter receipt, return, reversal)
+│                             #   stock count, counter receipt, return, reversal), adjustment and issue requests
 ├── inventory.service.ts      # issue, return, transfer, adjust, reverse, post goods receipt
+├── issue-request.service.ts  # project issues on the Workshop Manager's approval (ADR-043)
+├── write-off-approval.service.ts, write-off-requests.ts, write-off-limit.ts  # write-offs over the limit (ADR-028, ADR-044)
+├── receipt.routes.ts, receipt-confirmation.service.ts, receipt-check.ts     # slips confirmed by the person collecting (ADR-034)
+├── consumable-outcome.service.ts, consumable-outcomes.ts                    # used up or broken (ADR-026)
 ├── stock-receipt.service.ts  # receiving at the counter without a purchase order
-├── stock-count.service.ts    # count by location; differences posted as COUNT_VARIANCE adjustments
+├── stock-count.service.ts    # FULL or SPOT counts of one stock; differences posted as COUNT_VARIANCE adjustments
+├── tool.routes.ts, tool-loan.service.ts, tool-loan-terms.ts, tool-loan-dates.ts, tool-repair.service.ts
+├── project-leftovers.service.ts  # a closed project's leftovers moved to Stores
+├── stock-reconciliation.ts, .job.ts, .routes.ts  # the daily check that balances match the ledger (ADR-047)
+├── issued-stock-check.ts, movements-export.ts
 └── balances.ts               # recomputeBalancesFor() — used by the seed
 ```
 
@@ -43,8 +50,9 @@ shared/inventory/
 ```
 
 Each service method that moves stock runs one Prisma transaction: it
-validates the referenced material, location, recipient or project, checks
-the no-negative-stock rule against the current balance, inserts
+validates the referenced material, location, recipient or project, locks
+every balance it touches before reading them (ADR-047), checks the
+no-negative-stock rule and whole units (`checkWholeUnits`), inserts
 `inventory_transactions` rows, recomputes the affected balance rows, and in
 some cases writes an audit entry and dispatches in-process domain events.
 
@@ -52,6 +60,13 @@ Tool check-out and check-in live in the inventory module
 (`tool.routes.ts`, `tool-loan.service.ts`; see `04-processes/tool-loans.md`). There are no separate
 `application/`, `domain/` or `persistence/` folders: rules live in the
 service files.
+
+The `quality/` module follows the same shape: `quality.routes.ts`, one
+service per aggregate (`quality-plan.service.ts`, `quality-record.service.ts`,
+`data-pack-index.service.ts`, `data-pack.service.ts`), the template
+(`qcp-template.ts`), and the PDFs it draws (`qcp-pdf.ts`, `forms-pdf.ts`,
+`data-pack-pdf.ts`, with pdfkit, merging filed PDFs and images with
+`pdf-lib`; the logo in `afrinov-logo.ts`).
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/inventory/` — file list

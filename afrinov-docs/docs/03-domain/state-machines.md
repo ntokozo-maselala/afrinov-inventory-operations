@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-008</b></td>
 <td align="center"><b><i>State Machines</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-11-26 by="Ntokozo Maselala" body=8432092d4acd -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-02 by="Ntokozo Maselala" body=a97dee06f8a2 -->
 
 # State Machines
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02
 
 ## Purchase Order
 Seven states (ADR-007; migration `20260101000004` mapped the old ones):
@@ -21,7 +21,6 @@ DRAFT -> PENDING_APPROVAL -> APPROVED -> PARTIALLY_RECEIVED -> RECEIVED -> CLOSE
    +-------------+---------------+--> CANCELLED  (only before anything is received)
                                    PARTIALLY_RECEIVED -> CLOSED (closing short, reason required)
 DRAFT -> APPROVED  (submit, when the approval setting is off)
-APPROVED / PARTIALLY_RECEIVED -> RECEIVED  ("receive everything outstanding")
 APPROVED -> PENDING_APPROVAL  (an edit takes the total past the approver's limit, or unprices a line)
 ```
 Rules, as enforced:
@@ -36,8 +35,9 @@ Rules, as enforced:
   `PARTIALLY_RECEIVED` orders. Posting sets `RECEIVED` when every line's
   received quantity reaches its ordered quantity, otherwise
   `PARTIALLY_RECEIVED`. A line can never be received above its ordered
-  quantity. "Receive everything outstanding" books each line's shortfall
-  and sets `RECEIVED`.
+  quantity, beyond an over-delivery allowance (ADR-040). "Receive everything
+  outstanding" (`POST /purchase-orders/:id/receive`) is retired (ADR-039):
+  every delivery is booked on Receive stock.
 - **Close**: `PARTIALLY_RECEIVED` or `RECEIVED` → `CLOSED`; a reason is
   required when any line is short.
 - **Cancel**: `DRAFT`, `PENDING_APPROVAL` or `APPROVED` → `CANCELLED`, with
@@ -109,13 +109,66 @@ A consumable outcome (`consumable_outcomes`) has no states either: it is
 added once and withdrawn, at most once, by a second row naming it.
 
 ## Project
-`status` is one of PLANNING, ACTIVE, ON_HOLD, COMPLETED, CANCELLED, set
-freely by `PATCH /projects/:projectNumber` (no transition rules).
-Archiving sets CANCELLED and inactive.
+`status` is one of PLANNING, ACTIVE, ON_HOLD, COMPLETED, CANCELLED, set by
+`PATCH /projects/:projectNumber`; archiving sets CANCELLED. The status
+decides `active` (Completed and Cancelled are inactive), held by a database
+check (ADR-038). A project is completed or cancelled only when clear of
+what both outcomes share: no open order, open RFQ, tool on loan, write-off of
+its stock waiting for approval, or issue of its material waiting for the
+Workshop Manager (ADR-038, ADR-043). Completing it also needs every schedule
+done or cancelled (ADR-032) and, for Quality, no plan still a draft, no NCR
+open and, once a plan is approved, its signed copy uploaded (ADR-051,
+ADR-056); cancelling doesn't. Closing it needs close:project or being its
+manager (ADR-039). `GET /projects/:projectNumber/closing-check` lists what stands in the way
+(`closingBlockers` in `project.service.ts`).
 
 ## Rack
-`status` is ACTIVE, INACTIVE or FULL, set freely on update; archiving sets
-INACTIVE.
+Retired: a rack is a Location of type Rack and follows the location's
+active/inactive status.
+
+## Quality Control Plan (ADR-049, ADR-055, ADR-056)
+```
+(drafted) DRAFT -> APPROVED -> SUPERSEDED   (when a revision is approved)
+          DRAFT -> (discarded)
+          DRAFT -> DRAFT   (sent back with a note, cleared by the next change)
+```
+Drafted from the template by the Quality Engineer or the Workshop Manager;
+approved or sent back only by the `WORKSHOP_MANAGER` or `DIRECTOR` role, and
+not while a step says nothing about how Workshop or Quality takes part. An
+APPROVED plan is never edited: a revision, with a reason, is a new DRAFT
+beside it, and approving it supersedes the plan in force. One DRAFT and one
+APPROVED plan per project (partial unique indexes). The plan in force is
+printed, signed on paper and its scan uploaded; that is not a state, but a
+project can't be completed without it.
+
+## Quality record (ADR-051, ADR-054, ADR-058, ADR-059)
+```
+NCR               OPEN -> CORRECTED -> CLOSED      (CLOSE with "not effective" or "not satisfied" goes back to OPEN)
+Concession        PENDING -> APPROVED | REJECTED   (recorded from the signed copy)
+Technical query   OPEN -> ANSWERED -> CLOSED
+COC               ISSUED
+Document          FILED
+Inspection report OPEN -> CLOSED                   (with its signed copy and a disposition per part)
+any               -> WITHDRAWN                     (with a reason: by whoever raised it while open, by the Quality Engineer at any time)
+```
+Each kind's statuses are held by a CHECK. Every step is a row of
+`quality_record_events`, only added. A concession or inspection report isn't
+edited once its signed copy is in.
+
+## Data pack index (ADR-053) and data pack (ADR-052)
+```
+Index   DRAFT -> SIGNED (by uploading its stamped scan) -> SUPERSEDED (when a revision is signed)
+Pack    DRAFT (each version generated) -> APPROVED -> SUPERSEDED (by a later approved version)
+```
+Only a draft index prints for signing; a signed index changes only by a
+revision. A pack is approved only if it is the latest version, has no gaps,
+was built from the signed index and nothing has changed since.
+
+## Data exception (ADR-048)
+```
+(added by the import) OPEN -> CONFIRMED | FIXED   (once; a second close is 409)
+```
+Never deleted; who closed it, when and the note are kept.
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:1-17,170-447`
@@ -126,4 +179,5 @@ INACTIVE.
 - `afrinov-platform/apps/backend/prisma/schema.prisma:278-286,350-354`
 - `afrinov-platform/apps/backend/prisma/migrations/20260101000004_simplify_purchase_order_statuses/migration.sql`
 - `afrinov-platform/apps/backend/src/modules/operations/project.service.ts:14-20,190-198`
-- `afrinov-platform/apps/backend/src/modules/inventory/rack.service.ts:157-170`
+- `afrinov-platform/apps/backend/src/modules/quality/quality-plan.service.ts`, `quality-record.service.ts`, `data-pack.service.ts`, `data-pack-index.service.ts`
+- `afrinov-platform/apps/backend/src/modules/data-exceptions/data-exception.service.ts`

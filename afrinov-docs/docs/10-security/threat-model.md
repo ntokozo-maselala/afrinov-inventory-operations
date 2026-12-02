@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-10-008</b></td>
 <td align="center"><b><i>Threat Model</i></b><br><i>Security</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-008 updated=2026-11-26 by="Ntokozo Maselala" body=b0d4f94effea -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-008 updated=2026-12-02 by="Ntokozo Maselala" body=cdbd29551464 -->
 
 # Threat Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; upload and quality read rows against 6bcf296, 2026-12-02
 
 | Threat | Relevant because | Mitigation (intended) | Status in code |
 |---|---|---|---|
@@ -22,6 +22,8 @@
 | Audit log tampering | Someone covering their tracks after a bad edit | Append-only table, no UPDATE/DELETE grant on `audit_log_entries` | No API path edits it; no DB grant restriction (TD-006) |
 | Injection (SQL etc.) | Any user-input field | Parameterised queries/ORM throughout | Met: Prisma queries; the few raw queries use tagged templates (parameterised) |
 | Sensitive data exposure | Stock value, supplier pricing could be commercially sensitive | Role-gated reporting | Partial: reports need `view:reports`, which every role (including VIEWER) holds; material unit costs are readable by any signed-in user via `/materials` |
+| Malicious or oversized uploads | Quality takes scans and files (and RFQs take quote PDFs) from signed-in users, and serves them back to others | Type checked from content, size capped, served as a download | Met for Quality: PDF, JPEG or PNG only, recognised from the first bytes rather than the declared type; 10 MB cap enforced before the body is read, and who is sending checked first; stored in the database, never on disk or executed; served with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`. The RFQ quote upload is checked less: only that the file starts with `%PDF-` (`putQuoteFile` in `rfq.service.ts`). Files are not scanned for malware |
+| Reading another project's quality file | Quality records can carry client drawings and reports | Per-project read check | Met: `view:quality` or being the project's manager, decided before a file is read |
 | Cross-site requests from other origins | Browser-based SPA with bearer token | — | CORS allow-list; credentialed wildcard only with explicit `CORS_ALLOW_ANY=true`, outside production (production refuses to start with it, SEC-04) |
 
 ## Evidence
@@ -31,3 +33,4 @@
 - `afrinov-platform/apps/backend/src/shared/config.ts:126-141`
 - `afrinov-platform/apps/backend/src/modules/inventory/stock-receipt.service.ts:70` — tagged-template raw query
 - `afrinov-platform/apps/backend/src/shared/permissions.ts:42-91`
+- `afrinov-platform/apps/backend/src/modules/quality/quality.routes.ts` — upload scope, size limit, per-project read check, download headers; `quality-record.service.ts` (`sniffType`)

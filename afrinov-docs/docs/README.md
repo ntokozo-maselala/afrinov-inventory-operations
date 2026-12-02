@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-002</b></td>
 <td align="center"><b><i>Afrinov Inventory &amp; Operations Platform — Documentation</i></b><br><i>Index</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-002 updated=2026-11-26 by="Ntokozo Maselala" body=15a64e0cb16d -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-002 updated=2026-12-02 by="Ntokozo Maselala" body=d63ed18f8757 -->
 
 # Afrinov Inventory & Operations Platform — Documentation
 
@@ -34,8 +34,10 @@ for the product, business, domain, and technical reference set below.
    was learned from SAP and, just as importantly, what was deliberately
    rejected.
 6. `00-governance/decision-log.md` — the key architecture decisions (ADR-001
-   through ADR-017; ADR-009 onwards are inferred from the code and await
-   confirmation) and why they were made.
+   through ADR-059; ADR-009 to ADR-017 were inferred from the code and await
+   confirmation) and why they were made. The latest: what the platform keeps
+   of the stock workbook and Data to check (ADR-048), and Quality Control
+   (ADR-049 to ADR-059).
 7. `00-governance/assumptions-register.md` — everything that still needs
    confirmation from the business owner before this goes further.
 
@@ -58,7 +60,8 @@ the repository root; specialist implementation roadmaps are in
 **Next action:** review Milestone 0 (`01-product/product-roadmap.md`) with
 the business owner — see `14-validation/stakeholder-review.md` for what
 that review should cover. *Unverified:* whether that review has happened;
-implementation has continued (Phases 0–3 of the root roadmap).
+implementation has continued (Phases 0–3 and 5 of the root roadmap, then job
+tracking, Sales RFQs and Quality Control).
 
 ## Folder index
 | Folder | Contents |
@@ -67,7 +70,7 @@ implementation has continued (Phases 0–3 of the root roadmap).
 | `01-product` | Vision, charter, scope, principles, stakeholders, personas, journeys, capability map, roadmap |
 | `02-business-analysis` | Business context, process model, AS-IS/TO-BE, rules, requirements, traceability, gap analysis |
 | `03-domain` | Domain overview, bounded contexts, domain model, entity catalog, aggregates, events, state machines, transactions |
-| `04-processes` | Procure-to-stock, receiving, issuing, transfer, adjustment, supplier mgmt, PO lifecycle, reporting |
+| `04-processes` | Procure-to-stock, receiving, issuing, transfer, adjustment, tool loans, supplier mgmt, PO lifecycle, reporting, quality control of a project |
 | `05-sap-study` | Study plan, terminology, processes, inventory/procurement/document/org models, lessons, what NOT to copy |
 | `06-system-architecture` | System context, architecture overview & principles, module/component/integration/data/security/observability/deployment architecture |
 | `07-data` | Database schema, migration strategy (schema migrations and workbook import, incl. reconciliation), audit model |
@@ -76,5 +79,5 @@ implementation has continued (Phases 0–3 of the root roadmap).
 | `10-security` | Requirements, threat model, access control, authn/authz model, audit & accountability, secrets, security testing |
 | `11-testing` | Strategy, pyramid, unit/integration/API/contract/E2E/acceptance/performance testing, traceability |
 | `12-operations` | Environments, deployment, CI/CD, monitoring, logging, alerting, backup/DR, incident management, error handling |
-| `13-project-management` | Developer onboarding (run, test, deploy), workflow, branching, coding standards, PR guidelines, DoR/DoD, release process, tech debt, specialist implementation roadmaps |
+| `13-project-management` | Developer onboarding (run, test, deploy), workflow, branching, coding standards, PR guidelines, DoR/DoD, release process, tech debt, specialist implementation roadmaps (materials sections, procurement, RFQs, stores ordering, project material, project tracking, quality control) |
 | `14-validation` | Prototype validation, stakeholder review, UAT plan, acceptance criteria, readiness checklist, production readiness |

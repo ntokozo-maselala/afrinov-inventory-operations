@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-008</b></td>
 <td align="center"><b><i>Task Context</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-11-27 by="Ntokozo Maselala" body=3c377fc1971c -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-12-02 by="Ntokozo Maselala" body=63d32c32aa05 -->
 
 # Task Context
 
@@ -15,7 +15,8 @@ Orientation for anyone, human or AI assistant, starting work in this
 repository.
 
 Rewritten 2026-10-08, at the end of Phase 0; brought up to date on
-2026-11-27 (TD-021). Where this file and the code disagree, trust the code
+2026-11-27 (TD-021), and on 2026-12-02 for the workbook memory, Data to check
+and Quality Control. Where this file and the code disagree, trust the code
 and update this file.
 
 ## What this is
@@ -33,6 +34,13 @@ now. Phase 4 (pilot and go-live: production environment, accounts,
 training, parallel run, cutover) is open. What stands between the code and a
 production release is in
 `docs/engineering/PRODUCTION_READINESS_ASSESSMENT.md`.
+
+Beyond the workbook, the platform also holds job tracking (each project's
+schedules of steps, ADR-032), Sales RFQs that price a job for a client, and
+Quality Control: each project's Quality Control Plan, its records and the data
+pack the client receives (ADR-049 to ADR-059,
+`afrinov-docs/docs/04-processes/quality-control.md`). Quality is built and
+waits for its pilot.
 
 ## Repository layout
 
@@ -85,8 +93,11 @@ database; CI runs them on every backend pull request.
 - **Accounts are created by an administrator.** There is no self-registration
   (ADR-006).
 - **Roles:** `ADMIN`, `STORE_CONTROLLER`, `PROCUREMENT`, `APPROVER` (view only),
-  `TECHNICIAN`, `VIEWER`, `SALES` (sales RFQs), and those who sign orders:
-  `PROCUREMENT_MANAGER`, `DIRECTOR`, `CEO`, `WORKSHOP_MANAGER` (ADR-030). Server permissions are in
+  `TECHNICIAN`, `VIEWER`, `SALES` (sales RFQs), `QUALITY_ENGINEER` (each
+  project's quality file, ADR-049), and those who sign orders:
+  `PROCUREMENT_MANAGER`, `DIRECTOR`, `CEO`, `WORKSHOP_MANAGER` (ADR-030); the
+  Workshop Manager, with the Director standing in, also approves project
+  issues (ADR-043) and quality plans (ADR-055). Server permissions are in
   `apps/backend/src/shared/permissions.ts`. In the UI, `useHasRole()` lets
   ADMIN pass any check.
 - **Purchase orders** go DRAFT → PENDING_APPROVAL → APPROVED →
@@ -114,6 +125,15 @@ database; CI runs them on every backend pull request.
   award raises a draft purchase order in the same transaction. They are for
   one project and its material only, use the purchase order permissions and
   sit behind the same procurement switch.
+- **The workbook import keeps what it learns** (ADR-048): item codes
+  (`material_codes`), place spellings (`location_aliases`), packs on items
+  (a 5 l tin kept in l), and every default it applied as a data exception,
+  worked through on **Data to check** by the store controller.
+- **Quality Control** (`modules/quality/`) moves no stock. A plan is drafted
+  from `qcp-template.ts`, approved by the Workshop Manager, printed, signed on
+  paper and its scan uploaded; records go through `QualityRecordService`; the
+  data pack is generated, never uploaded. Files (PDF, JPEG, PNG up to 10 MB)
+  are kept in the database. `AGENTS.md` lists the rules a change must keep.
 - **Settings** come from `SETTING_CATALOG` in `settings.service.ts`. A key is
   added only with the code that reads it; one nothing reads is retired with a
   migration that deletes its row (ADR-035).

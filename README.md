@@ -4,16 +4,20 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-001</b></td>
 <td align="center"><b><i>Afrinov Inventory &amp; Operations Platform</i></b><br><i>Repository Overview</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-001 updated=2026-11-26 by="Ntokozo Maselala" body=69f380a6e00c -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-001 updated=2026-12-02 by="Ntokozo Maselala" body=d9b67f350ebb -->
 
 # Afrinov Inventory & Operations Platform
 
 A multi-user platform to replace Afrinov's stock workbook: receiving and
-issuing stock, locations and racks, projects, valuation and reports, with
-every stock change recorded in a ledger that can be audited.
+issuing stock, tools, locations and racks, projects, valuation and reports,
+with every stock change recorded in a ledger that can be audited. Around the
+store it also covers purchasing (RFQs and purchase orders), pricing jobs for
+clients (Sales RFQs), each project's schedule of steps, and each project's
+quality file: the Quality Control Plan, its records and the data pack the
+client receives.
 
 ## Start here
 
@@ -44,6 +48,8 @@ every stock change recorded in a ledger that can be audited.
   [SAP lessons](afrinov-docs/docs/05-sap-study/sap-lessons-for-afrinov.md) —
   early analysis (the root-level copies now point there).
 - [Project roadmaps](afrinov-docs/docs/13-project-management/roadmaps/) —
-  materials and procurement implementation plans.
+  materials, procurement, project tracking and quality control
+  implementation plans.
+- [`CHANGELOG.md`](CHANGELOG.md) — what changes from one release to the next.
 - [`docs/archive/`](docs/archive/README.md) — earlier audits and reports, kept
   for history.

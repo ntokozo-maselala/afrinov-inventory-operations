@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-004</b></td>
 <td align="center"><b><i>Product Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-11-26 by="Ntokozo Maselala" body=30a5e7c40ad3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-02 by="Ntokozo Maselala" body=a17f93e9fec8 -->
 
 # Product Roadmap
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; milestones 4 and 7, Job tracking, Quality control and Sales against 6bcf296, 2026-12-02
 
 This sequencing follows the document dependency chain in
 `13-project-management/development-workflow.md`: understand the business
@@ -47,7 +47,10 @@ alerting against `Required Stock`.
 ## Milestone 4 — Tools & Category-Specific Behaviour
 Tool check-out/check-in state tracking, PPE/consumable distinctions if
 required (pending A-06 in the assumptions register; A-05 is corrected).
-*Status:* **Planned** (Phase 5 in the root roadmap).
+*Status:* tool loans built (`04-processes/tool-loans.md`): check-out with a
+due date, check-in, due date changes, tools held for repair, lost tools
+written off (ADR-024, ADR-025, ADR-040, ADR-045); consumables that track use
+(ADR-026). PPE distinctions not built.
 
 ## Milestone 5 — Reporting & Dashboard
 Stock value, movement history, low-stock alerts, project-filtered
@@ -63,16 +66,35 @@ all in the current spreadsheet system.
 Import and reconcile historical data from `07__July_2026_Report.xlsm` and
 prior monthly workbooks; parallel-run period; sign-off; retire the
 spreadsheets.
-*Status:* import, dry run and reconciliation tooling built; cutover not evidenced in the repository (Phase 4 in the root roadmap). The importer reads `AFRI-03A-08-IAM-02 - Stock Inventory1.xlsm`, not `07__July_2026_Report.xlsm`.
+*Status:* import, dry run and reconciliation tooling built; cutover not evidenced in the repository (Phase 4 in the root roadmap). The importer reads `AFRI-03A-08-IAM-02 - Stock Inventory1.xlsm`, not `07__July_2026_Report.xlsm`. It settles the workbook's usual edge cases itself (the mapping refresh), keeps item codes, place spellings and packs, and lists every default it took on **Data to check** (ADR-040, ADR-048).
 
 ## Job tracking
 Each project's schedules of steps, with baseline, forecast and actual dates,
 the user assigned, progress, a chart and a board of open jobs, replacing
 ClickUp and the retired *03 Projects Tracking Schedule* workbook.
-*Status:* planned, not started (ADR-032). Six phases in
+*Status:* phases 0 to 4 built (ADR-032): schedules and steps, the project
+page, the chart and the board of open jobs, and the Procurement step reading
+the orders. Phase 5, moving off ClickUp, not started. See
 `13-project-management/roadmaps/project-tracking-roadmap.md`.
+
+## Quality control
+Each project's quality file in the platform: the Quality Control Plan, its
+records and the data pack the client receives (ADR-049 to ADR-059).
+*Status:* phases 1, 2, 4 and 5 built, with the forms printed for signing on
+paper (5a to 5c); phase 3's on-screen sign-offs replaced by the plan signed on
+paper (ADR-056). Phase 0's open questions and the phase 6 pilot are with the
+business; go-live proposed for 10 May 2027. See
+`13-project-management/roadmaps/quality-control-roadmap.md` and
+`04-processes/quality-control.md`.
+
+## Sales
+Sales RFQs that price a job for a client, from Procurement's quotes and the
+labour rates, with the quotation PDF.
+*Status:* built, with procurement on.
 
 ## Future / candidate modules (not scheduled)
 Document management, fixed-asset register (Office Device List), scrap
 tracking, finance/GL integration, full project management (budgets, step
-dependencies, resource levelling), sales/CRM.
+dependencies, resource levelling), CRM. For Quality: measured sizes typed in
+on screen (5d) and an incoming check at Receive stock with material
+certificates (5e).

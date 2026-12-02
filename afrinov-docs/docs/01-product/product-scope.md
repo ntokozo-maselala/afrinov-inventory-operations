@@ -4,19 +4,20 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-005</b></td>
 <td align="center"><b><i>Product Scope</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-11-26 by="Ntokozo Maselala" body=c2d7093b6146 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-02 by="Ntokozo Maselala" body=412c96d7a568 -->
 
 # Product Scope
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09 · validate with business owner before architecture sign-off
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; in-scope list against 6bcf296, 2026-12-02 · validate with business owner before architecture sign-off
 
 ## In scope (v1)
 - **Material master** — one record per trackable item, with category
   (Fasteners/Slugs/Insulation, Tooling/PPE/Electrical, Project Material,
-  Consumables, Tools), unit of measure, required-stock threshold.
+  Consumables, Tools), unit of measure, required-stock threshold, and for an
+  item bought in tins or bags its pack size and name (ADR-048). *Built.*
 - **Location master** — normalised racks, storerooms, shop-floor areas,
   containers (replacing free-text location strings).
 - **Supplier master** — replacing free-text supplier names on transactions.
@@ -40,7 +41,22 @@
   Procurement, Manufacturing and so on) with baseline, forecast and actual
   dates, the user assigned, progress, a chart and a board of open jobs,
   replacing ClickUp and the retired *03 Projects Tracking Schedule* workbook.
-  *Planned (ADR-032, `13-project-management/roadmaps/project-tracking-roadmap.md`).*
+  *Built (ADR-032, `13-project-management/roadmaps/project-tracking-roadmap.md`,
+  phases 0 to 4); moving off ClickUp (phase 5) not started.*
+- **Quality control** — each project's Quality Control Plan, the records that
+  prove each step (NCRs, concessions, technical queries, Certificates of
+  Conformance, documents, Dimensional Inspection Reports) and the data pack
+  the client receives, replacing the paper file in OneDrive's `05 - Quality`
+  folders. Forms are printed from the system, signed on paper, and their scans
+  uploaded. *Built (ADR-049 to ADR-059, `04-processes/quality-control.md`);
+  the pilot on live projects has not started.*
+- **Sales pricing** — Sales RFQs that price a job for a client from the
+  Procurement RFQ quotes and the labour rates, and the quotation PDF. *Built,
+  with procurement on.*
+- **Workbook import and its checks** — the one-off import of the stock
+  workbook, keeping the item codes, place spellings and packs it learns, and
+  listing every default it took on **Data to check** until a person confirms
+  or fixes it (ADR-048). *Built.*
 - **Reporting** — current stock, movement history, low-stock/reorder alerts,
   stock value, category summaries (replacing `*Stock Summary`/`*Stock
   Report` sheets and the Dashboard).
@@ -52,7 +68,10 @@
   simple stock value).
 - **Payroll / HR** — the Employees list is used only as an issue/receive
   actor reference, not an HR record.
-- **CRM / sales order management.**
+- **CRM / sales order management.** Pricing a job (Sales RFQs) is in scope;
+  managing clients, leads and sales orders is not.
+- **Client access to quality records.** The client doesn't sign in: Quality
+  uploads the copy the client signed (decision of 25 Nov 2026).
 - **Manufacturing execution / production scheduling** — machine loading,
   work orders and shop-floor sequencing. Job tracking (above) records a job's
   steps and dates; it does not schedule the workshop.
