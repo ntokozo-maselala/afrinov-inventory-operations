@@ -137,7 +137,13 @@ const boardColumns: DataTableColumn<BoardRow>[] = [
     ),
   },
   { key: 'schedule', header: 'Schedule', render: (r) => (
-    <div className="flex items-center gap-2">{r.name}<Badge tone={SCHEDULE_STATUS_TONE[r.status]} dot>{SCHEDULE_STATUS_LABEL[r.status]}</Badge></div>
+    <div>
+      <div className="flex items-center gap-2">{r.name}<Badge tone={SCHEDULE_STATUS_TONE[r.status]} dot>{SCHEDULE_STATUS_LABEL[r.status]}</Badge>
+        {/* The project manager's own flag, with why (ADR-060). */}
+        {r.atRisk && <Badge tone="danger" title={r.atRisk.reason}>At risk</Badge>}
+      </div>
+      {r.atRisk && <div className="text-xs text-danger-700 truncate max-w-72">{r.atRisk.reason}</div>}
+    </div>
   ) },
   { key: 'manager', header: 'Manager', render: (r) => r.manager?.name ?? <span className="text-surface-300">—</span>, width: '10rem' },
   { key: 'progress', header: 'Progress', width: '9rem', render: (r) => <ProgressBar value={r.totals.progress} label={`${r.totals.progress}% done, ${r.stepsDone} of ${r.steps} steps`} /> },

@@ -114,6 +114,8 @@ export interface SalesRfq {
   quoteReference: string | null;
   status: SalesRfqStatus;
   projectNumber: string;
+  /** Accepted as its project's budget once the client ordered (ADR-060); supersededAt once a later one replaced it. Optional: older answers have none. */
+  budget?: { acceptedAt: string; supersededAt: string | null; clientOrderRef: string | null } | null;
   project?: { projectNumber: string; name?: string | null; client?: string | null } | null;
   /** The first equipment line's name, for lists and the file name. */
   equipment: string | null;

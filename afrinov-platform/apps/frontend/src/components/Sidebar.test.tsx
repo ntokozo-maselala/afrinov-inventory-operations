@@ -83,7 +83,7 @@ describe('useNavGroups', () => {
     expect(useLabelsIn('Operations').includes('Data to check')).toBe(shown);
   });
 
-  it.each(['STORE_CONTROLLER', 'PROCUREMENT', 'APPROVER', 'TECHNICIAN', 'VIEWER'])(
+  it.each(['PROCUREMENT', 'APPROVER', 'TECHNICIAN', 'VIEWER'])(
     'shows %s a Production header after Sales, with nothing under it yet',
     (role) => {
       signedIn.roles = [role];
@@ -94,27 +94,35 @@ describe('useNavGroups', () => {
     },
   );
 
-  it.each(['ADMIN', 'WORKSHOP_MANAGER', 'SALES', 'DIRECTOR'])('shows %s the Labour rates under Production', (role) => {
+  // Project Control (ADR-060): the workshop's days and its load, then the rates hours are priced at.
+  it.each([
+    ['ADMIN', ['Timesheets', 'Capacity', 'Labour rates']],
+    ['WORKSHOP_MANAGER', ['Timesheets', 'Capacity', 'Labour rates']],
+    ['DIRECTOR', ['Timesheets', 'Capacity', 'Labour rates']],
+    ['SALES', ['Capacity', 'Labour rates']],
+    ['TIMEKEEPER', ['Timesheets', 'Capacity']],
+    ['STORE_CONTROLLER', []],
+  ])('shows %s what they may use under Production', (role, expected) => {
     signedIn.roles = [role];
-    expect(useLabelsIn('Production')).toEqual(['Labour rates']);
+    expect(useLabelsIn('Production')).toEqual(expected);
   });
 
   it('has no Labour rates with procurement off', () => {
     features.procurement = false;
     signedIn.roles = ['WORKSHOP_MANAGER'];
-    expect(useLabelsIn('Production')).toEqual([]);
+    expect(useLabelsIn('Production')).toEqual(['Timesheets', 'Capacity']);
   });
 
   // Sales prices can give away a job's margin (Procurement savings report, step 1).
   // Everyone sees the Project board (ADR-032): any job's schedules are readable by all.
   it.each([
-    ['SALES', ['Projects', 'Project board', 'Sales RFQ']],
-    ['DIRECTOR', ['Projects', 'Project board', 'Sales RFQ']],
-    ['CEO', ['Projects', 'Project board', 'Sales RFQ']],
-    ['PROCUREMENT_MANAGER', ['Projects', 'Project board', 'Sales RFQ']],
-    ['PROCUREMENT', ['Projects', 'Project board']],
-    ['STORE_CONTROLLER', ['Projects', 'Project board']],
-    ['VIEWER', ['Projects', 'Project board']],
+    ['SALES', ['Projects', 'Project board', 'Project control', 'Sales RFQ']],
+    ['DIRECTOR', ['Projects', 'Project board', 'Project control', 'Sales RFQ']],
+    ['CEO', ['Projects', 'Project board', 'Project control', 'Sales RFQ']],
+    ['PROCUREMENT_MANAGER', ['Projects', 'Project board', 'Project control', 'Sales RFQ']],
+    ['PROCUREMENT', ['Projects', 'Project board', 'Project control']],
+    ['STORE_CONTROLLER', ['Projects', 'Project board', 'Project control']],
+    ['VIEWER', ['Projects', 'Project board', 'Project control']],
   ])('shows %s the Sales entries they may see', (role, expected) => {
     signedIn.roles = [role];
     expect(useLabelsIn('Sales')).toEqual(expected);
@@ -122,7 +130,7 @@ describe('useNavGroups', () => {
 
   it('offers no Sales RFQ with procurement off', () => {
     features.procurement = false;
-    expect(useLabelsIn('Sales')).toEqual(['Projects', 'Project board']);
+    expect(useLabelsIn('Sales')).toEqual(['Projects', 'Project board', 'Project control']);
   });
 
   // Quality Control Plans (ADR-049): a section of its own, after the workshop's.
@@ -152,7 +160,7 @@ describe('useNavGroups', () => {
   });
 
   it('puts Projects under Sales, after Operations', () => {
-    expect(useLabelsIn('Sales')).toEqual(['Projects', 'Project board', 'Sales RFQ']);
+    expect(useLabelsIn('Sales')).toEqual(['Projects', 'Project board', 'Project control', 'Sales RFQ']);
     const titles = useNavGroups().map((g) => g.title);
     expect(titles.indexOf('Sales')).toBe(titles.indexOf('Operations') + 1);
   });

@@ -36,6 +36,8 @@ export function landingPathFor(key: string, roles: readonly string[] = []): stri
   if (key === 'by-role') {
     const upper = roles.map((r) => r.toUpperCase());
     if (PROCUREMENT_ENABLED && upper.length > 0 && upper.every((r) => r === 'APPROVER' || PROJECT_SIGNERS.includes(r))) return '/purchase-orders?status=mine';
+    // A timekeeper records the workshop's days (ADR-060), so starts on the day sheet.
+    if (upper.length > 0 && upper.every((r) => r === 'TIMEKEEPER')) return '/timesheets';
     const technicianOnly = upper.includes('TECHNICIAN') && !upper.some((r) => OVERVIEW_ROLES.includes(r));
     return technicianOnly ? LANDING_PATHS['issue-stock']! : LANDING_PATHS['dashboard']!;
   }

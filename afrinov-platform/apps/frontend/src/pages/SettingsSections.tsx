@@ -448,9 +448,27 @@ export function SettingsPurchaseOrders() {
   );
 }
 
+// The Project Control settings (ADR-060), in the order the page shows them:
+// the working day, then the overtime multipliers, then the limits.
+const PROJECT_NUMBER_SETTINGS = [
+  'projects.hoursPerDay',
+  'projects.weekdayOvertimeRate', 'projects.saturdayRate', 'projects.sundayRate', 'projects.publicHolidayRate',
+  'projects.dailyOvertimeLimit', 'projects.weeklyOvertimeLimit',
+] as const;
+const PROJECT_CLOCK_SETTINGS = ['projects.ordinaryDayStart', 'projects.overtimeFrom', 'projects.overtimeUntil'] as const;
+
+/** One of the number settings of the Projects section, when the server has it. */
+function ProjectNumber({ k, items, draft, setDraft, errors }: {
+  k: string; items: SettingValue[]; draft: Record<string, unknown>; setDraft: (key: string, v: unknown) => void; errors: Record<string, string | undefined>;
+}) {
+  const def = items.find((s) => s.key === k);
+  if (!def) return null;
+  return <NumberField def={def} value={Number(draft[k] ?? 0)} onChange={(v) => setDraft(k, v)} error={errors[k] ?? null} />;
+}
+
 // ── Projects (job tracking, ADR-032) ──────────────────────────────────
-// Both are text, one entry per line; the server checks each line and says
-// which one it can't read.
+// Templates and closed days are text, one entry per line; the server checks
+// each line and says which one it can't read.
 export function SettingsProjects() {
   const { draft, setDraft, errors, save, saving } = useSettings();
   const toast = useToast();
@@ -468,6 +486,26 @@ export function SettingsProjects() {
         <TextField def={closedDays} value={(draft[closedDays.key] as string) ?? ''} onChange={(v) => setDraft(closedDays.key, v)} error={errors[closedDays.key] ?? null} multiline />
       )}
       <p className="text-xs text-surface-500 -mt-2">For example: <code>2026-12-25 Christmas Day</code>. Weekends are always left out.</p>
+      {/* Project Control (ADR-060): capacity, and the overtime rules the owner set. They price time against a project; payroll is kept outside the platform. */}
+      {PROJECT_NUMBER_SETTINGS.slice(0, 1).map((key) => <ProjectNumber key={key} k={key} items={items} draft={draft} setDraft={setDraft} errors={errors} />)}
+      {items.some((s) => s.key === 'projects.ordinaryDayStart') && (
+        <h3 className="text-sm font-semibold text-surface-800 pt-2">Working time and overtime</h3>
+      )}
+      {PROJECT_CLOCK_SETTINGS.map((key) => {
+        const def = items.find((s) => s.key === key);
+        return def ? <TextField key={key} def={def} value={(draft[key] as string) ?? ''} onChange={(v) => setDraft(key, v)} error={errors[key] ?? null} /> : null;
+      })}
+      {PROJECT_NUMBER_SETTINGS.slice(1, 5).map((key) => <ProjectNumber key={key} k={key} items={items} draft={draft} setDraft={setDraft} errors={errors} />)}
+      {(() => {
+        const holidays = items.find((s) => s.key === 'projects.publicHolidays');
+        return holidays ? (
+          <>
+            <TextField def={holidays} value={(draft[holidays.key] as string) ?? ''} onChange={(v) => setDraft(holidays.key, v)} error={errors[holidays.key] ?? null} multiline />
+            <p className="text-xs text-surface-500 -mt-2">For example: <code>2026-12-16 Day of Reconciliation</code></p>
+          </>
+        ) : null;
+      })()}
+      {PROJECT_NUMBER_SETTINGS.slice(5).map((key) => <ProjectNumber key={key} k={key} items={items} draft={draft} setDraft={setDraft} errors={errors} />)}
       <SaveBar items={items} onSave={async () => {
         try {
           const r = await save();
@@ -511,8 +549,8 @@ export function SettingsAppearance() {
 }
 
 // ── Users & permissions ───────────────────────────────────────────────
-type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER';
-const ALL_ROLES: RoleName[] = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'APPROVER', 'TECHNICIAN', 'VIEWER'];
+type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER';
+const ALL_ROLES: RoleName[] = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER', 'APPROVER', 'TECHNICIAN', 'VIEWER'];
 const ROLE_LABEL: Record<RoleName, string> = {
   ADMIN: 'Administrator',
   STORE_CONTROLLER: 'Store controller',
@@ -526,6 +564,7 @@ const ROLE_LABEL: Record<RoleName, string> = {
   WORKSHOP_MANAGER: 'Workshop Manager',
   SALES: 'Sales',
   QUALITY_ENGINEER: 'Quality Engineer',
+  TIMEKEEPER: 'Timekeeper',
 };
 
 interface AdminUser {

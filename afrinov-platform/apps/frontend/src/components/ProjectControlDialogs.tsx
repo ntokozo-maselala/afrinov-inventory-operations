@@ -1,0 +1,138 @@
+// The project manager's Project Control dialogs (ADR-060): a step's crew with
+// planned hours, and the at-risk flag with its reason.
+import { useState } from 'react';
+import { Modal } from './Modal';
+import { Button } from './Button';
+import { Field, Input, Select, Textarea } from './Field';
+import { Icon } from './Icon';
+import { useApi } from '../hooks/useApi';
+import { api } from '../api/client';
+import { errorToast } from '../lib/errorPresentation';
+import { useIdempotencyKey } from '../lib/idempotency';
+import type { ProjectSchedule, ScheduleStep } from '../api/types';
+
+interface Candidate { id: string; name: string; type: string; trade: { id: string; role: string } | null }
+
+/** A crew's planned hours as typed: more than 0, to 2 places. */
+const HOURS = /^\d{1,4}(\.\d{1,2})?$/;
+
+export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }: {
+  projectNumber: string; schedule: ProjectSchedule; step: ScheduleStep;
+  onCancel: () => void; onSaved: (schedule: ProjectSchedule, message: string) => void;
+}) {
+  const people = useApi<Candidate[]>(`/projects/${encodeURIComponent(projectNumber)}/crew-candidates`);
+  const [rows, setRows] = useState<Array<{ recipientId: string; hours: string }>>(
+    (step.crew ?? []).map((c) => ({ recipientId: c.recipientId, hours: String(Number(c.plannedHours)) })),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const idem = useIdempotencyKey('project-step-crew');
+  const list = people.data ?? [];
+  // Someone already on the crew stays choosable, even if no longer offered (inactive since).
+  const known = [...list, ...(step.crew ?? []).filter((c) => !list.some((p) => p.id === c.recipientId)).map((c) => ({ id: c.recipientId, name: `${c.name} (inactive)`, type: 'WORKER', trade: c.trade }))];
+  const total = rows.reduce((s, r) => s + (HOURS.test(r.hours) ? Number(r.hours) : 0), 0);
+
+  async function save() {
+    setError(null);
+    const chosen = rows.filter((r) => r.recipientId);
+    if (chosen.some((r) => !HOURS.test(r.hours) || Number(r.hours) <= 0)) { setError('Give each person their planned hours: more than 0, to 2 decimal places.'); return; }
+    if (new Set(chosen.map((r) => r.recipientId)).size !== chosen.length) { setError('Each person is on the crew once: add their hours together.'); return; }
+    const body = { crew: chosen.map((r) => ({ recipientId: r.recipientId, plannedHours: Number(r.hours) })) };
+    setBusy(true);
+    try {
+      const saved = await api.put<ProjectSchedule>(`/project-steps/${step.id}/crew`, body, { idempotencyKey: idem.keyFor({ stepId: step.id, ...body }) });
+      idem.confirm();
+      onSaved(saved, `${step.name}: crew saved, ${total} h planned.`);
+    } catch (err) {
+      idem.resolve(err);
+      setError(errorToast(err).description ?? errorToast(err).title);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open onClose={onCancel} size="lg"
+      title={`Crew for ${step.name}`}
+      description={`${schedule.name}. Planned hours are effort, not days: a one-day step can hold 2 hours. Hours already recorded stay when someone is taken off.`}
+      footer={(
+        <>
+          <span className="mr-auto text-sm text-surface-600 text-num">{total} h planned</span>
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>Save crew</Button>
+        </>
+      )}
+    >
+      <div className="space-y-2">
+        {people.error && <p className="text-sm text-danger-700" role="alert">{errorToast(people.error).title}</p>}
+        {rows.length === 0 && <p className="text-sm text-surface-500">Nobody on this step yet.</p>}
+        {rows.map((r, i) => {
+          const person = known.find((p) => p.id === r.recipientId);
+          return (
+            <div key={i} className="flex flex-wrap items-end gap-2">
+              <Field label={i === 0 ? 'Person' : ''} htmlFor={`crew-person-${i}`} className="flex-1 min-w-[14rem]">
+                <Select id={`crew-person-${i}`} value={r.recipientId} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, recipientId: e.target.value } : x)))}>
+                  <option value="">Choose a person…</option>
+                  {known.map((p) => (
+                    <option key={p.id} value={p.id} disabled={!p.trade}>{p.name}{p.trade ? ` · ${p.trade.role}` : ' · no trade yet'}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={i === 0 ? 'Planned hours' : ''} htmlFor={`crew-hours-${i}`} className="w-32">
+                <Input id={`crew-hours-${i}`} inputMode="decimal" className="text-right font-mono" value={r.hours}
+                  invalid={r.hours !== '' && !HOURS.test(r.hours)}
+                  onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, hours: e.target.value } : x)))} aria-label={`Planned hours for ${person?.name ?? 'this person'}`} />
+              </Field>
+              <Button size="sm" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Take ${person?.name ?? 'this person'} off the crew`}><Icon.Trash size={12} /></Button>
+            </div>
+          );
+        })}
+        <Button size="sm" variant="secondary" leadingIcon={<Icon.Plus size={12} />} onClick={() => setRows([...rows, { recipientId: '', hours: '' }])}>Add a person</Button>
+        <p className="text-xs text-surface-500">Only workers and contractors with a trade can be on a crew: the trade prices their hours and decides which allowance they count against. Set it on Recipients.</p>
+        {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+export function AtRiskDialog({ schedule, onCancel, onSaved }: {
+  schedule: ProjectSchedule; onCancel: () => void; onSaved: (schedule: ProjectSchedule, message: string) => void;
+}) {
+  const flagged = !!schedule.atRisk;
+  const [reason, setReason] = useState(schedule.atRisk?.reason ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(clear: boolean) {
+    setError(null);
+    if (!clear && !reason.trim()) { setError('Say what puts the job at risk.'); return; }
+    setBusy(true);
+    try {
+      const saved = await api.put<ProjectSchedule>(`/project-schedules/${schedule.id}/at-risk`, { reason: clear ? null : reason.trim() });
+      onSaved(saved, clear ? `${schedule.name} is no longer marked at risk.` : `${schedule.name} is marked at risk.`);
+    } catch (err) {
+      setError(errorToast(err).description ?? errorToast(err).title);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open onClose={onCancel} size="md"
+      title={flagged ? `${schedule.name} is at risk` : `Mark ${schedule.name} at risk`}
+      description="Your own judgement, with the reason. It shows on the board and in the project report until you clear it."
+      footer={(
+        <>
+          {flagged && <Button variant="ghost" className="mr-auto" onClick={() => void save(true)} disabled={busy}>No longer at risk</Button>}
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save(false)}>{flagged ? 'Save the reason' : 'Mark at risk'}</Button>
+        </>
+      )}
+    >
+      <Field label="Why" htmlFor="at-risk-reason" required>
+        <Textarea id="at-risk-reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Cylinders late from the supplier" />
+      </Field>
+      {error && <p className="text-sm text-danger-700 mt-2" role="alert">{error}</p>}
+    </Modal>
+  );
+}
