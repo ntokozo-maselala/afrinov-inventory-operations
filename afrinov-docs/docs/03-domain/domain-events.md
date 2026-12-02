@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-004</b></td>
 <td align="center"><b><i>Domain Events</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-004 updated=2026-11-26 by="Ntokozo Maselala" body=e716dcff8a6b -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-004 updated=2026-12-02 by="Ntokozo Maselala" body=3c9c2218bbae -->
 
 # Domain Events
 
@@ -38,8 +38,11 @@ behaviour (TD-007).
 | `ToolCheckedOut` / `ToolCheckedIn` | — | Reporting | **Planned** |
 | `UserCreated` / `RoleAssigned` | — | Audit log | **Planned** (user changes are written to the audit log directly) |
 
-Reversals, purchase-order receive-all, and the opening-balance import raise
-no events.
+Reversals and the opening-balance import raise no events. Nor do the
+modules added since this table was written (job tracking, Sales RFQs, Quality
+Control, Data to check): they record each step in their own history tables
+(`quality_record_events`, `adjustment_request_events` and the like) and the
+audit log, not through the dispatcher.
 
 ## Note on implementation weight
 At Afrinov's current scale, these events do not require a message broker.

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-002</b></td>
 <td align="center"><b><i>Product Charter</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-11-26 by="Ntokozo Maselala" body=101b021b9fcb -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-12-02 by="Ntokozo Maselala" body=634e2ceae7a9 -->
 
 # Product Charter
 
@@ -78,3 +78,8 @@ root.
 Operations (project/workshop consumption context), Document Management,
 eventual Finance/Sales integration — added as bounded contexts, not bolted
 onto Inventory.
+
+*Since then:* the platform is called Afrinov OMS on screen, and beyond
+Inventory and Procurement it has added job tracking (ADR-032), Sales pricing
+(Sales RFQs and labour rates) and Quality Control (ADR-049 to ADR-059), each a
+module of its own (`03-domain/bounded-contexts.md`).

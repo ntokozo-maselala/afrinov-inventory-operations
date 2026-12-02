@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-08-008</b></td>
 <td align="center"><b><i>Resource Model</i></b><br><i>API Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-01 by="Ntokozo Maselala" body=adafd12794c1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-02 by="Ntokozo Maselala" body=3392e5fa8363 -->
 
 # Resource Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; DataException against PR #230, 2026-12-01
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; DataException against PR #230, 2026-12-01; the rows added on 2026-12-02 (quality, job tracking, RFQs, approvals, slips, month close) against 6bcf296
 
 Every route below is under `/api/v1` and requires a valid token unless
 marked *public*. "auth" means any signed-in user; otherwise the named
@@ -19,9 +19,11 @@ permission is required (see `authorization.md`).
 
 | Resource | Table(s) | Operations (method path — permission) |
 |---|---|---|
-| Auth | `users` | `POST /auth/login` — *public*; `GET /auth/me` — auth |
+| Auth | `users`, `sign_in_events` | `POST /auth/login` — *public*; `GET /auth/me`, `POST /auth/refresh`, `POST /auth/password`, `POST /auth/logout` — auth (ADR-035, ADR-036, ADR-042) |
 | User | `users`, `user_roles` | `GET /users`, `GET /users/:id`, `POST /users`, `PATCH /users/:id` (name, active, roles) — manage:users; `GET /users/lookup` — view:users |
-| Material | `materials` | `GET /materials` (category, active, q), `GET /materials/:id` — auth; `POST /materials` — create:material; `PATCH /materials/:id` (incl. active) — edit:material |
+| Material | `materials` | `GET /materials` (category, active, q), `GET /materials/:id` — auth; `POST /materials` — create:material; `PATCH /materials/:id` (incl. active) — edit:material. An item kept in a measured unit may carry `packSize` and `packLabel` (both or neither, size above 0; ADR-048); `unitCost` needs edit:unit_cost and a `unitCostReason` (ADR-039) |
+| UnitOfMeasure | `units_of_measure` | `GET /units-of-measure` — auth. COUNTED units take whole numbers, MEASURED ones up to 4 decimals |
+| MaterialCode, LocationAlias | `material_codes`, `location_aliases` | No endpoint: written by the workbook import, read by its dry run (ADR-048) |
 | StockItem (action) | `materials` + `inventory_transactions` | `POST /stock-items` — retired (ADR-039): add the item, then receive it |
 | Location | `locations` | `GET /locations` (q, type, active), `GET /locations/:id` — auth; `POST` — create:location; `PATCH /:id` — edit:location; `PATCH /:id/status` — manage:location_status; `DELETE /:id` (only when unused) — delete:location |
 | Rack | — | Dropped in Phase 3.3 (migration `20260101000022_drop_racks`): a rack is a Location of type Rack, inside its room (`parentId`). Each rack's last record is in the audit log (`MOVE_TO_LOCATION` or `DISCARD`) |
@@ -39,9 +41,22 @@ permission is required (see `authorization.md`).
 | InventoryAdjustment (action) | inserts an ADJUSTMENT row | `POST /inventory-adjustments` — adjust:inventory |
 | StockCount (action) | inserts COUNT_VARIANCE adjustments | `POST /stock-counts` (location, 1–2000 lines) — adjust:inventory |
 | DataException (Data to check, ADR-048) | `data_exceptions` (added by the workbook import; status changes, rows stay) | `GET /data-exceptions` (status OPEN, CONFIRMED or FIXED; kind; limit up to 1000), `GET /data-exceptions/summary`, `PATCH /data-exceptions/:id` (status CONFIRMED or FIXED, optional note; once: a closed one is 409 INVALID_STATE) — manage:data_exceptions |
+| AdjustmentRequest (write-off waiting for approval) | `adjustment_requests`, `adjustment_request_events` (added to only) | Raised by an adjustment, count or tool write-off over the limit. `GET /adjustment-requests`, `/summary` — approve:write_off or adjust:inventory; `POST /:id/approve`, `/:id/request-changes` — approve:write_off, never one's own (ADR-028, ADR-044); `POST /:id/reject` — approve:write_off, or whoever asked withdrawing it; `POST /:id/resubmit` — adjust:inventory, whoever asked |
+| IssueRequest (project issue waiting for approval) | `issue_requests` (+lines) | `POST /issue-requests` — issue:inventory; `GET /issue-requests`, `/summary` — issue:inventory or approve:project_issue; `POST /:id/approve` (each line's quantity may be lowered), `/:id/reject` — approve:project_issue, held by the Workshop Manager and the Director (ADR-043); `POST /:id/cancel` — issue:inventory, the storeman who asked |
+| ReceiptConfirmation (a slip confirmed by the person collecting) | `receipt_confirmations` | `POST /slips/:slipId/confirmation` (counter PIN, signature, photo of the signed slip, or the reason) — issue:inventory or checkout:tool; `GET /slips/:slipId/confirmation/image`, `/slips/unconfirmed/summary` — view:reports; `GET /slips/images/past-keep` — manage:settings. Never moves stock (ADR-034) |
 | ToolCheckOut / ToolCheckIn (action) | `inventory_transactions` (`LOAN` with `due_on`, `LOAN_RETURN`) | `GET /tools` — signed in; `POST /tools/check-out` — checkout:tool; `POST /tools/check-in` — checkin:tool |
 | ToolLoanExtension (a due date change) | `tool_loan_extensions` (added to only) | `POST /tools/loans/:id/due-date` — extend:tool_loan; listed on each loan in `GET /tools`, among the movements in `GET /inventory-transactions` (type `DUE_DATE_CHANGE`, no quantity) and in `GET /tools/loans/:id/history` |
-| Project | `projects` | `GET /projects` (q, status, active), `GET /projects/:projectNumber` — auth; `POST`, `PATCH`, `DELETE` (archive) — manage:projects |
+| ToolRepair (a tool held for repair) | `tool_repairs` | `POST /tools/repairs/:id/repaired`, `POST /tools/repairs/:id/write-off` (through an adjustment request) — adjust:inventory (ADR-040, ADR-045) |
+| Project | `projects` | `GET /projects` (q, status, active), `GET /projects/:projectNumber` — auth; `POST`, `PATCH`, `DELETE` (archive) — manage:projects; closing a project or changing its manager also needs close:project or being its manager (ADR-039) |
+| ProjectSchedule, ProjectStep (job tracking, ADR-032) | `project_schedules`, `project_steps` | `GET /projects/:projectNumber/schedules`, `/project-schedules/:id`, `/project-board`, `/my-project-steps`, `/project-step-templates` — auth; `POST /projects/:projectNumber/schedules`, `PATCH /project-schedules/:id`, `POST /project-schedules/:id/steps`, `/replan`, `/next-month`, `PATCH /project-steps/:id` — the project's manager, or manage:project_schedule for any project |
+| Leftovers (action) | `materials` (section changes) | `GET /projects/:projectNumber/leftovers`, `/materials/no-project/leftovers`; `POST …/move`: a closed project's items, or Projects items with no project, moved to Stores with their stock and history |
+| RFQ (Procurement) | `rfqs`, `rfq_lines`, `rfq_suppliers`, `rfq_quote_prices`, `rfq_quote_files` | Unless `PROCUREMENT_ENABLED=false`. `GET /rfqs`, `/rfqs/:id`, `/:id/history`, a quote's file — view:purchase_order; create, edit, `/:id/send`, a supplier's quote or decline (`PUT …/suppliers/:supplierId/quote`, `/quote-file`, `POST …/decline`), `PUT /:id/recommended-quote`, `/:id/award` (a draft order), `/:id/cancel` — create:purchase_order |
+| SalesRfq (a job priced for a client) | `sales_rfqs` (+equipment, labour, material, allowance and other-cost lines) | Unless `PROCUREMENT_ENABLED=false`. `GET /sales-rfqs`, `/:id`, `/:id/history` — view:sales_rfq; create, edit, `/quote-options`, `/:id/submit`, `/:id/cancel` — manage:sales_rfq; `/:id/approve`, `/:id/send-back` — approve:sales_rfq, never one's own |
+| LabourRate | `labour_rates` | Unless `PROCUREMENT_ENABLED=false`. `GET /labour-rates` — manage:labour_rates or view:sales_rfq; `POST /labour-rates`, `PATCH /labour-rates/:id` (incl. inactive) — manage:labour_rates (the Workshop Manager) |
+| QualityPlan (ADR-049, ADR-055, ADR-056) | `quality_plans`, `quality_plan_steps`, `quality_plan_signed_copies` | `GET /quality-plans` (status, projectNumber) — view:quality; `GET /quality-plans/:id`, `/projects/:projectNumber/quality-plans`, `/quality-plans/:id/print` (PDF), `/quality-plans/:id/signed-copy` — view:quality or the project's manager; `GET /quality-plans/waiting` — auth (what waits on the caller); `GET /quality-plans/template`, `POST /projects/:projectNumber/quality-plans`, `PATCH /quality-plans/:id` (a draft only), `POST /quality-plans/:id/revisions` (reason), `DELETE /quality-plans/:id` (a draft) — manage:quality or contribute:quality; `POST /quality-plans/:id/approve`, `/send-back` (note) — the `WORKSHOP_MANAGER` or `DIRECTOR` role, checked in the service; `POST /quality-plans/:id/signed-copy` (`application/octet-stream`, PDF, JPEG or PNG up to 10 MB) — manage:quality |
+| QualityRecord (ADR-051, ADR-054, ADR-058, ADR-059) | `quality_records`, `quality_record_events` (added to only), `quality_files` | NCR, concession, technical query, COC, document or Dimensional Inspection Report. `GET /projects/:projectNumber/quality-records` (kind), `/quality-records/:id`, `/quality-records/:id/print` (COC, report or concession form), `/quality-files/:id` — view:quality or the project's manager; `POST /projects/:projectNumber/quality-records`, `PATCH /quality-records/:id`, `POST /quality-records/:id/actions` (CORRECT, CLOSE, APPROVE, REJECT, ANSWER, WITHDRAW; who may take each is checked by role in the service), `/files`, `/signed-copy` (octet-stream, 10 MB), `PATCH /quality-records/:id/index-item`, `DELETE /quality-files/:id`, `GET /quality-records/waiting` — manage:quality or contribute:quality |
+| DataPackIndex (ADR-053, ADR-057) | `data_pack_indexes`, `data_pack_index_template_items` (the built-in default, migration 82) | `GET /projects/:projectNumber/data-pack-index`, `/data-pack-indexes/:id/print`, `/signed-copy` — view:quality or the project's manager; `POST /projects/:projectNumber/data-pack-index` (drafted from the default), `PATCH /data-pack-indexes/:id` (a draft's items), `POST /data-pack-indexes/:id/revisions`, `/signed-copy` (the stamped scan, which signs it) — manage:quality |
+| DataPack (ADR-052) | `data_packs` (each version's PDF) | `GET /projects/:projectNumber/data-pack` (index, records by item, gaps, versions), `/data-packs/:id/pdf` — view:quality or the project's manager; `POST /projects/:projectNumber/data-packs` (generate a version), `/data-packs/:id/approve` (the latest, with no gaps and nothing changed since) — manage:quality |
 | Recipient | `recipients` | `GET /recipients` (q, type, active), `GET /recipients/:id` — auth; `POST`, `PATCH /:id` (incl. active) — manage:recipients |
 | Report: CurrentStock | derived | `GET /reports/current-stock` (category, locationId, materialId) — view:reports |
 | Report: MovementHistory | derived | `GET /reports/movement-history` (materialId, type, from, to, projectNumber, limit) — view:reports |
@@ -56,7 +71,10 @@ permission is required (see `authorization.md`).
 | Report: MonthEnd | derived | `GET /reports/month-end` and `/export` (.xlsx) (month `YYYY-MM`) — view:reports |
 | Report: Inventory | derived | `GET /reports/inventory` and `/export` (`format=xlsx` or `format=pdf`) — view:reports |
 | Setting | `settings` | `GET /settings`, `/settings/values`, `/settings/:key` — auth; `PUT /settings/:key`, `PATCH /settings`, `POST /settings/reset` — ADMIN role and manage:settings |
-| AuditLogEntry | `audit_log_entries` | `GET /audit` (entityType, entityId, limit) — view:audit_log |
+| AuditLogEntry | `audit_log_entries` | `GET /audit` (entityType, entityId, limit) — view:audit_log; `GET /activity`, `/activity/actors` (Movements' other changes) — view:audit_log |
+| MonthClose (ADR-041) | `month_closes`, `month_close_prices` | `GET /month-closes` — view:reports; `POST /month-closes` (close a month that is over), `POST /month-closes/:month/reopen` (reason) — manage:settings |
+| SignInEvent | `sign_in_events` | `GET /sign-ins` — manage:users; kept 12 months (ADR-039) |
+| BackupRun, StockReconciliationRun | `backup_runs`, `stock_reconciliation_runs` | `GET /backups/status`, `GET /stock-reconciliation/status` — manage:settings (read only: the backup service and the daily stock check write them; ADR-037, ADR-047) |
 | Health | — | `GET /health`, `GET /health/ready` — *public* (also at the root) |
 | Role | `roles` | No endpoint; roles are assigned through `/users` |
 
@@ -69,3 +87,5 @@ permission is required (see `authorization.md`).
 - `afrinov-platform/apps/backend/src/modules/reporting/reporting.routes.ts:26-198`
 - `afrinov-platform/apps/backend/src/modules/settings/settings.routes.ts:26-75`
 - `afrinov-platform/apps/backend/src/modules/audit/audit.routes.ts:17-38`, `afrinov-platform/apps/backend/src/modules/health/health.routes.ts:17-33`
+- `afrinov-platform/apps/backend/src/modules/quality/quality.routes.ts`, `afrinov-platform/apps/backend/src/modules/data-exceptions/data-exception.routes.ts`
+- `afrinov-platform/apps/backend/src/modules/inventory/receipt.routes.ts`, `afrinov-platform/apps/backend/src/modules/inventory/tool.routes.ts`, `afrinov-platform/apps/backend/src/modules/procurement/rfq.routes.ts`, `afrinov-platform/apps/backend/src/modules/sales/sales-rfq.routes.ts`, `afrinov-platform/apps/backend/src/modules/backups/backup.routes.ts`, `afrinov-platform/apps/backend/src/modules/inventory/stock-reconciliation.routes.ts`

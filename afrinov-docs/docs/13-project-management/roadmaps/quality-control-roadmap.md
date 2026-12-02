@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-019</b></td>
 <td align="center"><b><i>Afrinov OMS: Quality Control Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-01 by="Ntokozo Maselala" body=3b2a96c03287 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-02 by="Ntokozo Maselala" body=4c0ddb69636e -->
 
 # Afrinov OMS: Quality Control Roadmap
 
@@ -17,7 +17,7 @@ Nov 26, 2026 · Sbonakaliso Ngcobo
 
 Seven phases that bring each project's quality file into the platform, from the paper flow in OneDrive's `05 - Quality` folders: the Quality Control Plan (QCP), its hold-point sign-offs, the records that prove each step, and the data pack the client receives. Decisions taken on 25 Nov 2026: QCP, sign-offs, records and a generated data pack in the system; a new Quality Engineer role signs column B and the Workshop Manager column A; the client does not log in, Quality uploads the copy the client signed; the current QCP layout (AFRI-02A-1438-06-05-02-QCP.xlsx) is the template. The analysis and the full design are in the **Quality Control in Afrinov OMS** Claude doc, the dated plan in the **Quality Control roadmap** Claude doc.
 
-**Status:** Phases 1 to 5 built on `feature/quality-control` (ADR-049 to ADR-052). On 27 Nov 2026 the plan went back to being signed on paper (ADR-056): it is printed, signed by the Workshop supervisor, the Quality Engineer and the client, and its scan uploaded once every step is signed; phase 3's on-screen sign-offs are removed. Phase 6, the pilot, is with the business. Phase 0's open questions are with the business.
+**Status:** Phases 1 to 5 built (ADR-049 to ADR-052) and merged to `main` on 2026-12-01 (PR #226). The process as built is [Quality Control of a Project](../../04-processes/quality-control.md). On 27 Nov 2026 the plan went back to being signed on paper (ADR-056): it is printed, signed by the Workshop supervisor, the Quality Engineer and the client, and its scan uploaded once every step is signed; phase 3's on-screen sign-offs are removed. Phase 6, the pilot, is with the business. Phase 0's open questions are with the business.
 
 | Phase | What | Proposed dates | Status |
 |---|---|---|---|

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-009</b></td>
 <td align="center"><b><i>Requirements Traceability Matrix</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-009 updated=2026-11-26 by="Ntokozo Maselala" body=5e1b6c2e53b4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-009 updated=2026-12-02 by="Ntokozo Maselala" body=19df4aa36061 -->
 
 # Requirements Traceability Matrix
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02
 
 Paths in the Code column are under `afrinov-platform/apps/backend/src/`.
 Tests are listed in `11-testing/test-traceability.md`.
@@ -30,12 +30,16 @@ Tests are listed in `11-testing/test-traceability.md`.
 | BR-010 (consumption per project) | FR-REP-004 | Reporting/Operations | `04-processes/reporting-and-controls.md` | `/reports/consumption`, `/reports/project-consumption/:projectNumber` | `modules/reporting/consumption.service.ts` | Implemented |
 | BR-011 (role-based restriction) | FR-SEC-002 | Identity & Access | `10-security/access-control.md` | all mutating routes | `shared/permissions.ts`, `shared/authorization.ts` | Implemented |
 | BR-012 (audit trail) | FR-SEC-001, FR-SEC-003 | Identity & Access | `07-data/audit-model.md` | `/audit` | services' audit writes, `modules/audit/audit.routes.ts` | Partly (TD-006, TD-008) |
-| BR-013 (supplier master) | FR-PROC-001 | Procurement | `03-domain/entity-catalog.md` | `/suppliers` | `modules/procurement/procurement.service.ts` | Partly (no edit; TD-013) |
+| BR-013 (supplier master) | FR-PROC-001 | Procurement | `04-processes/supplier-management.md` | `/suppliers`, `PATCH /suppliers/:id` | `modules/procurement/procurement.service.ts` | Implemented (TD-013 resolved) |
 | BR-014 (PO lifecycle) | FR-PROC-002, FR-PROC-003 | Procurement | `04-processes/purchase-order-lifecycle.md` | `/purchase-orders` | `modules/procurement/procurement.service.ts` | Implemented, on by default (ADR-019) |
+| BR-015 (project quality file) | FR-QC-001 to FR-QC-004 | Quality | `04-processes/quality-control.md` | `/quality-plans`, `/projects/:projectNumber/quality-records`, `/quality-records`, `/data-pack-indexes`, `/data-packs` | `modules/quality/` | Implemented (ADR-049 to ADR-059); pilot not started |
+| BR-016 (what the workbook knew) | FR-MIG-001, FR-MIG-002 | Inventory / workbook import | `07-data/migration-strategy.md` | `/materials` (pack), `/data-exceptions` | `modules/migration/`, `modules/data-exceptions/` | Implemented (ADR-048) |
+| BR-017 (job tracking) | FR-OPS-001 | Operations | `13-project-management/roadmaps/project-tracking-roadmap.md` | `/projects/:projectNumber/schedules`, `/project-schedules`, `/project-board` | `modules/operations/project-schedule.service.ts` | Implemented (ADR-032); ClickUp not yet retired |
 
 Downstream: each Functional Requirement maps to an API endpoint
 (`08-api/resource-model.md`), a UI page (`09-frontend/page-inventory.md`),
 and automated tests (`11-testing/test-traceability.md`).
 
 ## Evidence
-- The files and routes named in the table, at commit 4e6d76f.
+- The files and routes named in the table, at commit 4e6d76f; the rows for
+  BR-013 and BR-015 to BR-017 at 6bcf296.

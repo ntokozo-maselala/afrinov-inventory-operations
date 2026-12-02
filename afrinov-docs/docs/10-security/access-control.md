@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-10-001</b></td>
 <td align="center"><b><i>Access Control</i></b><br><i>Security</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-001 updated=2026-11-26 by="Ntokozo Maselala" body=82bfc9180cd6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-001 updated=2026-12-02 by="Ntokozo Maselala" body=a1f4672fbe3b -->
 
 # Access Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; quality and Data to check against 6bcf296, 2026-12-02
 
 See `08-api/authorization.md` for the role table. Implementation notes:
 - *Intended:* deny-by-default, so an endpoint with no explicit permission
@@ -39,6 +39,14 @@ See `08-api/authorization.md` for the role table. Implementation notes:
 - Signing a purchase order also depends on the order: its value, the signatures
   it has, and whether this person has already signed (ADR-030,
   `04-processes/purchase-order-lifecycle.md`).
+- Quality reads are narrower than the other read routes: a project's plan,
+  records, index, pack and their files need `view:quality` or being that
+  project's manager, decided before any file is read; a request for another
+  project's quality file is refused (403). Uploads (up to 10 MB) are checked
+  for who is sending them when the request arrives, before the body is read
+  (`quality/quality.routes.ts`).
+- Data to check (`/data-exceptions`) needs `manage:data_exceptions` for reads
+  as well as changes (ADR-048).
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/shared/authorization.ts`

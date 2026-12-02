@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-001</b></td>
 <td align="center"><b><i>Aggregate Model</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-11-26 by="Ntokozo Maselala" body=7507f07855d3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-02 by="Ntokozo Maselala" body=eb4b4c0668e8 -->
 
 # Aggregate Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296
 
 Aggregates define transactional consistency boundaries — what must be
 saved together, atomically. In the code each boundary is one Prisma
@@ -36,9 +36,24 @@ InventoryBalance (not an aggregate — a read model, recomputed from the
    ledger sum for each affected material/location in the same database
    transaction as the movement)
 
-Material (aggregate root)       Location (aggregate root)     Rack (aggregate root)
-Supplier (aggregate root)       Project (aggregate root)      Recipient (aggregate root)
+Material (aggregate root)       Location (aggregate root)     Supplier (aggregate root)
+   |-- MaterialCode[]              |-- LocationAlias[]
+Project (aggregate root)        Recipient (aggregate root)
+   |-- ProjectSchedule[] -- ProjectStep[]
+
+QualityPlan (aggregate root)    -- every change takes the project's row FOR UPDATE first
+   |-- QualityPlanStep[]           (replaced together when a draft is saved; records keep their step)
+   |-- signed copy
+QualityRecord (aggregate root)
+   |-- QualityRecordEvent[]        (added to only)
+   |-- QualityFile[]
+   (QualityPlanStep referenced by id; held to the same project by a constraint trigger)
+DataPackIndex (aggregate root)  DataPack (aggregate root; plan and index referenced by id)
+DataException (single-entity aggregate; added by the import, closed once)
 ```
+
+Racks were folded into Location (a Location of type Rack) and are no longer an
+aggregate of their own.
 
 ## Rule
 *Intended:* no aggregate reaches across and mutates another aggregate's
@@ -50,8 +65,9 @@ directly, in the same database transaction:
 `InventoryService.postGoodsReceipt` inserts the RECEIPT rows, increments
 each `PurchaseOrderLine.receivedQty` (refusing to exceed the ordered
 quantity), marks the receipt POSTED and sets the order to
-PARTIALLY_RECEIVED or RECEIVED. `PurchaseOrderService.receive`
-(receive everything outstanding) likewise writes inventory rows directly.
+PARTIALLY_RECEIVED or RECEIVED. (`PurchaseOrderService.receive`, receive
+everything outstanding, which also wrote inventory rows directly, is retired
+by ADR-039.)
 `GoodsReceived` is dispatched afterwards but has no handler (TD-007). The
 "balance changes only via transactions" rule (ADR-002) does hold: every
 balance write is a recompute from the ledger.

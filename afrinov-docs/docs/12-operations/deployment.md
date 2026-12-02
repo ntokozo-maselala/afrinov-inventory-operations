@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-004</b></td>
 <td align="center"><b><i>Deployment</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-11-27 by="Ntokozo Maselala" body=b3efd2b98e16 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-02 by="Ntokozo Maselala" body=6d7ac54ca535 -->
 
 # Deployment
 
@@ -326,7 +326,9 @@ sign-in of the account ends.
 
 **7.3 Accounts** (Settings → Users): one per person, with their real email and
 the roles their job needs (the store controller, Procurement, the signers,
-technicians). Give the **second Admin** the Admin role now; until then
+technicians, Sales, the **Workshop Manager**, who approves project issues and
+quality plans, and the **Quality Engineers**, who keep each project's quality
+file; `04-processes/quality-control.md`). Give the **second Admin** the Admin role now; until then
 Settings → Users and the Dashboard warn. The password you type for each new
 account is a starting one: the person signs in with it once and must choose
 their own, so nobody else knows it. Tell them the starting password in
@@ -471,6 +473,15 @@ the workbook; every difference must be explained before going on. A mistake
 found after this is corrected with the count screen or an adjustment, never a
 second import.
 
+The import also keeps what it learnt (ADR-048): each item's workbook Product
+IDs, each spelling of a place, packs (an item counted in tins is kept in l,
+its count multiplied by the pack size and its price divided by it), and every
+default it applied: negative stock taken as 0, the first of two prices, an
+item put in "To be placed" and the rest. Those defaults are listed on **Data
+to check** (Operations) for the store controller, counted on the Dashboard,
+and closed one by one as **Confirmed** or **Fixed** in the first weeks. They
+don't stop go-live: the stock is already as the import says.
+
 **10.6** In Settings → Inventory, set where project deliveries are booked, now
 that the locations exist.
 
@@ -505,6 +516,7 @@ further entries.
 | Every working day | Admin | Glance at the Dashboard: a **Backups**, **Stock check** or **Admins** card means something needs doing |
 | Every week | Admin | `docker compose ps` all running; `df -h /mnt/backup` has room |
 | Every week | Store controller | Dashboard **Slips not confirmed** counts the last 30 days only: open it from the card, then set an earlier start date in Movements → Issued stock → **Not confirmed** to see older ones. Have each person confirm their slip, or ask why not. **Disputed slips**: check each one, reverse any line that was wrong, then have the person confirm the lines that remain. It stays on the Dashboard until then, or until every line is reversed. A slip that stays unconfirmed is still issued stock: the question is who took it, not whether the stock is there |
+| Every week, until none are left | Store controller | Dashboard **Data to check**: work through the defaults the import took, putting each right from its link (Count stock, the item, Locations) or confirming it was right (ADR-048) |
 | At each month close | Admin | Settings → Data & backup says the stock figures add up (the server checks once a day, ADR-047); note it with the close |
 | Every three months | Admin, then the owner | Restore test (8.3, second command); the owner signs it off under Settings → Data & backup |
 | Every year, before it lapses | Admin | Renew the backup service's Azure access: `ACCOUNT=<name> RG=rg-afrinov-backups bash backup/azure-setup.sh renew` |

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-007</b></td>
 <td align="center"><b><i>Module Architecture</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-11-26 by="Ntokozo Maselala" body=8e29d02cf431 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-02 by="Ntokozo Maselala" body=3c6c120fb02c -->
 
 # Module Architecture
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02
 
 ```
 afrinov-platform/apps/backend/
@@ -19,15 +19,22 @@ afrinov-platform/apps/backend/
 │   ├── index.ts              # entry point: validate config, start server
 │   ├── server.ts             # Fastify setup: CORS, helmet, JWT, rate limits, error handler, routes
 │   ├── modules/
-│   │   ├── identity/         # login, /auth/me, users and their roles
-│   │   ├── inventory/        # materials, locations, racks, stock items, ledger, movements, counts
-│   │   ├── procurement/      # suppliers, purchase orders, goods receipts
-│   │   ├── operations/       # projects, recipients ("Issued To")
-│   │   ├── reporting/        # read-only reports and Excel/PDF exports
+│   │   ├── identity/         # sign-in, sessions, password, users and their roles, sign-in log
+│   │   ├── inventory/        # materials, locations, ledger, movements, counts, tools and repairs,
+│   │   │                     #   write-off and issue approvals, slip confirmations, leftovers,
+│   │   │                     #   the daily stock reconciliation
+│   │   ├── procurement/      # suppliers, RFQs, purchase orders, goods receipts, supplier returns
+│   │   ├── operations/       # projects, schedules and steps (job tracking), recipients ("Issued To") and PINs
+│   │   ├── sales/            # Sales RFQs, their costing and quotation, labour rates
+│   │   ├── quality/          # quality plans, records, data pack index and data pack; their PDFs (ADR-049)
+│   │   ├── reporting/        # read-only reports and Excel/PDF exports; month close
 │   │   ├── settings/         # typed settings catalog and its API
-│   │   ├── audit/            # GET /audit
+│   │   ├── audit/            # GET /audit, /activity
+│   │   ├── backups/          # GET /backups/status (reads backup_runs)
+│   │   ├── data-exceptions/  # the Data to check API (ADR-048)
 │   │   ├── health/           # /api/v1/health, /api/v1/health/ready
-│   │   └── migration/        # workbook reading, mapping, opening balances, reconciliation
+│   │   └── migration/        # workbook reading, mapping and its refresh, opening balances,
+│   │                         #   reconciliation, item codes, aliases and data exceptions
 │   ├── shared/               # config, db, errors, events, permissions, authorization, decimal, ids,
 │   │                         # version, inventory/balances, inventory/stock-status
 │   ├── openapi/              # OpenAPI document served at /api/docs
@@ -38,10 +45,19 @@ afrinov-platform/apps/backend/
 ```
 
 There is no `suppliers/` module (suppliers live in `procurement/`), no
-`documents/` module (document management is **Planned**), and no
-`infrastructure/` folder (bootstrap is `server.ts`). The procurement
-routes for purchase orders and goods receipts are registered unless
-`PROCUREMENT_ENABLED=false`; supplier routes are always registered.
+`documents/` module (document management is **Planned**; quality files and
+RFQ quote files are kept by their own modules), and no `infrastructure/`
+folder (bootstrap is `server.ts`). The procurement routes for purchase
+orders, goods receipts and RFQs, and the Sales routes, are registered unless
+`PROCUREMENT_ENABLED=false`; supplier routes are always registered. The
+quality routes take uploads as `application/octet-stream` in a scope of
+their own, so no other route starts accepting them.
+
+`quality/` depends on `operations` data (the project and its manager) and on
+users' roles; a project's close in `operations` reads `quality_plans` and
+`quality_records` (a draft plan, an open NCR or a missing signed copy stop
+it). `data-exceptions/` reads the rows `migration/` writes. Neither moves
+stock.
 
 ## Module boundary rule
 *Intended:* a module depends only on another module's public interface and

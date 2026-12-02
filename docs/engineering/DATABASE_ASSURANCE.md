@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-003</b></td>
 <td align="center"><b><i>Database assurance</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-11-26 by="Ntokozo Maselala" body=705b4ad3e0b5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-12-02 by="Ntokozo Maselala" body=d6a84690ff90 -->
 
 # Database assurance
 
@@ -260,6 +260,26 @@ an error-level `ledger-drift` log event and a Dashboard card for Admins, with
 the list under Settings → Data & backup. Rollback:
 `prisma/rollbacks/20260101000074_stock_reconciliation_runs.sql` drops only that
 table, tested inside an undone transaction like the floor's.
+
+**Workbook memory and Quality Control (migrations 75 to 87).** Migration
+`20260101000075_workbook_memory` (ADR-048) adds two nullable pack columns on
+`materials`, three tables (`material_codes`, `location_aliases`,
+`data_exceptions`) and checks (a pack's size above 0 with its label; a data
+exception's status); no existing row changes. Migrations 76 to 87 (no 78 or
+79, removed before release) add the `QUALITY_ENGINEER` role, nine quality
+tables, three permissions, the built-in data pack index (82), partial unique
+indexes for one DRAFT and one APPROVED plan per project, a CHECK per record
+kind's statuses, and constraint triggers that keep a record's step and a
+pack's plan and index on their own project (87); no stock, project or order
+row changes. Each has a rollback in `prisma/rollbacks/` except 76 (an enum
+value stays) and 83 (its enum value is dropped by 80's rollback, so 83 is run
+again straight after 80 is put back). Rollbacks run newest first: 87, 86, 85,
+84, 82, 81, 80, 77, then 75. Each is tested inside an undone transaction:
+`workbook-memory.real-http.test.ts`, `quality-plans.real-http.test.ts`,
+`quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`,
+`data-packs.real-http.test.ts`, `data-pack-index.real-http.test.ts`. Quality
+files and generated packs are stored in the database (`bytea`, up to 10 MB a
+file), so they are in every backup and grow it.
 
 ## Backup, restore and rollback
 

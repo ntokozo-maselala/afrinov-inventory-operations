@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-007</b></td>
 <td align="center"><b><i>Entity Catalog</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-11-26 by="Ntokozo Maselala" body=6f13f942add0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-02 by="Ntokozo Maselala" body=d047f56db2c4 -->
 
 # Entity Catalog
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Supplier, order lines and the entities added on 2026-12-02 against 6bcf296
 
 For every entity: purpose, owner (domain), key attributes, lifecycle,
 source in the AS-IS system, mutability, and auditability. Column-level
@@ -22,16 +22,50 @@ detail is in `07-data/database-schema.md`.
 - **Owner:** Inventory.
 - **Attributes:** id, sku (unique), name, description, category (enum:
   FASTENERS_SLUGS_INSULATION, TOOLING_PPE_ELECTRICAL, PROJECT_MATERIAL,
-  CONSUMABLES, TOOLS), unitOfMeasure, requiredStock, unitCost (optional),
-  active, trackUse (each issue is later marked used up or broken; never on a
-  tool, ADR-026).
+  CONSUMABLES, TOOLS), unitOfMeasure (a row of `units_of_measure`, COUNTED
+  or MEASURED), requiredStock, unitCost (optional; set only with
+  edit:unit_cost and a reason, each change a `material_cost_changes` row,
+  ADR-039), active, trackUse (each issue is later marked used up or broken;
+  never on a tool, ADR-026), projectNumber (a Projects item's project,
+  ADR-046), packSize and packLabel (an item kept in a measured unit and
+  counted in packs, a 5 l tin; both or neither, size above 0; ADR-048).
 - **Lifecycle:** created, then active or inactive (`PATCH /materials/:id`).
   Category cannot be changed after creation (it is not in the update
   schema).
 - **AS-IS source:** one row per `*Main` sheet; the import reads four
   categories (not Tools), see `07-data/migration-strategy.md`.
-- **Mutable:** name, description, unit, Required Stock, unit cost, active.
+- **Mutable:** name, description, unit, Required Stock, unit cost, track use,
+  pack size and label, and its project until it has stock movements. Its
+  status changes only on `PATCH /materials/:id/status`, with a reason, once
+  it is clear (ADR-033).
 - **Auditable:** yes (CREATE, UPDATE).
+
+## MaterialCode
+- **Purpose:** an item's earlier codes: a workbook Product ID and the name
+  its row had, so an item can be found by the code people know (ADR-048).
+- **Attributes:** material, code, the name as written, source, import.
+  Unique per item and code; one code may belong to several items, as the
+  workbook reused them.
+- **Lifecycle:** written by the workbook import, in its one transaction.
+
+## LocationAlias
+- **Purpose:** a spelling of a place the workbook used and the one location it
+  means, so the next import suggests it by itself (ADR-048).
+- **Attributes:** alias (the spelling, unique), location, source, import.
+- **Lifecycle:** written by the import; it stops if a spelling already means
+  another place.
+
+## DataException
+- **Purpose:** a default the workbook import applied because it could not
+  know better, kept until someone checks it (ADR-048).
+- **Attributes:** kind (the dry run's problem code, such as NEGATIVE_STOCK or
+  PRICE_CONFLICT), status (OPEN, CONFIRMED, FIXED), material and location
+  where known, sheet, row, Product ID and item name, detail, source, import,
+  createdAt, resolvedAt, resolvedBy, resolutionNote.
+- **Lifecycle:** added OPEN by the import; closed once, as CONFIRMED (the
+  default was right) or FIXED, on **Data to check**; a second close is 409.
+  Never deleted.
+- **Auditable:** yes, each close.
 
 ## Location
 - **Purpose:** where stock physically sits.
@@ -58,20 +92,23 @@ detail is in `07-data/database-schema.md`.
 - **Purpose:** external vendor of materials.
 - **Attributes:** id, name (unique ignoring case), contact name/email/phone,
   notes, active.
-- **Lifecycle:** created, active. **Planned:** update and deactivate (the
-  `active` column exists; no endpoint changes it).
-- **AS-IS source:** free-text `Supplier Name`; no master exists today. The
-  import takes supplier names typed in by the buyer.
-- **Mutable:** not through the API today.
-- **Auditable:** yes (CREATE).
+- **Lifecycle:** created, edited and deactivated (`PATCH /suppliers/:id`);
+  deactivated only when nothing still depends on it (ADR-038).
+- **AS-IS source:** free-text `Supplier Name`; the purchase order template's
+  vendor list. The import takes supplier names typed in by the buyer.
+- **Mutable:** the master fields and active.
+- **Auditable:** yes (CREATE, UPDATE).
 
 ## PurchaseOrder / PurchaseOrderLine
 - **Purpose:** a formal order for material from a supplier.
 - **Attributes (PO):** id, number, supplier, status, notes,
   expectedDeliveryDate, createdBy/At, approved/delivered/cancelled/closed
   by and at, cancellation and close reasons.
-- **Attributes (Line):** material, orderedQty, receivedQty (incremented as
-  goods are received). No price is stored.
+- **Attributes (Line):** material, orderedQty, receivedQty (raised as goods
+  are received, lowered by a return to the supplier or a reversed receipt
+  line, ADR-040), unitPrice (the supplier's list price) and the line's
+  discount; the order carries VAT, settlement discount, project (none for a
+  Stores order) and its signatures (ADR-030).
 - **Lifecycle:** see `state-machines.md`.
 - **AS-IS source:** does not exist today; new capability.
 - **Mutable:** only notes and expected delivery date, while DRAFT,
@@ -156,7 +193,68 @@ detail is in `07-data/database-schema.md`.
 
 ## Setting, AuditLogEntry, Role, Permission
 Supporting entities; see `07-data/database-schema.md` and
-`07-data/audit-model.md`.
+`07-data/audit-model.md`. Other entities added since this catalog was first
+written are in `07-data/database-schema.md`: adjustment and issue requests
+(ADR-043, ADR-044), receipt confirmations (ADR-034), tool repairs and loan
+extensions, project schedules and steps (ADR-032), RFQs and Sales RFQs,
+labour rates, month closes (ADR-041), sign-in events, backup and stock
+reconciliation runs.
+
+## QualityPlan
+- **Purpose:** a project's Quality Control Plan: what is checked at each step
+  of the job and how the Workshop (A), Quality (B) and the client (C) take
+  part (ADR-049).
+- **Owner:** Quality.
+- **Attributes:** project, revision (0, then one more each time), status
+  (DRAFT, APPROVED, SUPERSEDED), item, quantity, client order, drawing and
+  revision, stages and their steps (description, verification document, data
+  book, check for A, B and C: H, W, R, V, S or C, remarks; in
+  `quality_plan_steps`), revision note, who approved it and when, the
+  send-back note, by whom and when; its signed copy in
+  `quality_plan_signed_copies`.
+- **Lifecycle:** drafted from the template (`quality/qcp-template.ts`) by the
+  Quality Engineer or the Workshop Manager; approved, or sent back with a
+  note, by the Workshop Manager or the Director standing in (ADR-055); printed,
+  signed on paper and its scan uploaded by the Quality Engineer once every
+  step is signed (ADR-056). Never edited once approved: a revision, with a
+  reason, supersedes it when approved. One draft and one approved per
+  project.
+- **Auditable:** yes.
+
+## QualityRecord
+- **Purpose:** what proves a step: an NCR, concession, technical query,
+  Certificate of Conformance, document or Dimensional Inspection Report
+  (ADR-051, ADR-054).
+- **Attributes:** project, kind, number within the project (NCR-1438-001,
+  CR-, TQ-, DOC-; AFRI-COC-1438; an inspection report
+  AFRI-02A-1438-06-05-07-01), status, title, step of the plan, section (for a document), document
+  revision, index item, the paper form's fields (JSON checked by kind), its
+  files (`quality_files`: PDF, JPEG or PNG up to 10 MB, one may be its signed
+  copy) and its events (`quality_record_events`, added to only).
+- **Lifecycle:** NCR: OPEN → CORRECTED → CLOSED (back to OPEN if not
+  effective). Concession: PENDING → APPROVED or REJECTED from its signed copy
+  (ADR-058). Technical query: OPEN → ANSWERED → CLOSED. COC: ISSUED.
+  Document: FILED. Inspection report: OPEN → CLOSED with a disposition per
+  part (ADR-059). Any may be WITHDRAWN with a reason.
+- **Auditable:** yes, every step.
+
+## DataPackIndex
+- **Purpose:** what a project's data pack holds, in order (ADR-053).
+- **Attributes:** project, revision, status (DRAFT, SIGNED, SUPERSEDED),
+  items (name, applicable, what each takes by default), the signed scan, who
+  uploaded it and when.
+- **Lifecycle:** drafted from the built-in default (migration 82, not edited
+  in the app, ADR-057), edited for the job, printed, signed by uploading its
+  stamped scan; changed after signing only by a revision.
+
+## DataPack
+- **Purpose:** the PDF the client receives, generated from the plan in force,
+  the signed index and the records (ADR-052).
+- **Attributes:** project, version, status (DRAFT, APPROVED, SUPERSEDED), the
+  plan and index it was built from, its sections and gaps, page count, the
+  PDF and its size, who generated and approved it and when.
+- **Lifecycle:** each version generated by the Quality Engineer; only the
+  latest, with no gaps and nothing changed since, is approved.
 
 ## Tool (Material subtype behaviour)
 - **Purpose:** a Material in the Tools category with check-out tracking.

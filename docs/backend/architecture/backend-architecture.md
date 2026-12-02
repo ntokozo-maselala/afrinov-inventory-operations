@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-BE-002</b></td>
 <td align="center"><b><i>Backend architecture</i></b><br><i>Backend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-11-26 by="Ntokozo Maselala" body=34ab32da18a7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-02 by="Ntokozo Maselala" body=4131425f9c69 -->
 
 # Backend architecture
 
@@ -36,7 +36,7 @@ than implying a strict layered design.
 | Process bootstrap | Fatal process hooks, fail-fast configuration, start orchestration | `shared/config`, `server` |
 | Fastify application | HTTP listener, parser/hooks, CORS, headers, JWT, rate limiting, error translation, health and API route mounting | Fastify plugins, shared config, singleton Prisma |
 | Identity/security | Login, account records, JWT verification, active-account revalidation, DB-backed permissions | Prisma, bcryptjs, `@fastify/jwt`, shared errors/permissions |
-| Feature modules | Inventory, procurement, operations, reporting, settings, audit | Shared helpers and direct Prisma queries/transactions |
+| Feature modules | Inventory, procurement, sales, operations, quality, reporting, settings, audit, backups, data exceptions | Shared helpers and direct Prisma queries/transactions |
 | Persistence | PostgreSQL schema, foreign keys/unique/index constraints, migration history | Prisma Client and SQL migrations |
 | Operator scripts | Seed, migration, diagnostic, import/transform commands | Prisma Client and environment-provided DB URL |
 | Test harnesses | Mock-backed unit tests and separate real-HTTP/Postgres tests | Vitest, Fastify inject/socket, PostgreSQL for integration |

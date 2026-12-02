@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DEV-003</b></td>
 <td align="center"><b><i>Frontend-only development mode</i></b><br><i>Developer Guide</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DEV-003 updated=2026-11-26 by="Ntokozo Maselala" body=157d6f6e579c -->
+<!-- /afrinov:document-control id=AFRI-OMS-DEV-003 updated=2026-12-02 by="Ntokozo Maselala" body=dfb07aee61d5 -->
 
 # Frontend-only development mode
 
@@ -162,6 +162,12 @@ emulated:
 - **File uploads / document attachments** — the Documents bounded context is
   not implemented; the mock returns `NOT_FOUND` for any document-related
   route (none currently called by the UI).
+- **Quality Control and Data to check** — the mock serves no `/quality-*`,
+  `/data-pack*`, `/quality-files` or `/data-exceptions` routes, so those
+  pages show their error state (`No mock route for …`). Exercise them against
+  a real backend; their page tests and the backend integration suites
+  (`quality-*.real-http.test.ts`, `data-pack*.real-http.test.ts`,
+  `data-exceptions.real-http.test.ts`) cover them.
 
 ## Files involved
 

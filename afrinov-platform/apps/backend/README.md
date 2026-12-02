@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DEV-002</b></td>
 <td align="center"><b><i>@afrinov/backend</i></b><br><i>Developer Guide</i></td>
-<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DEV-002 updated=2026-12-01 by="Ntokozo Maselala" body=7f6e514d54a7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DEV-002 updated=2026-12-02 by="Ntokozo Maselala" body=a33bc5ceac14 -->
 
 # @afrinov/backend
 
@@ -253,15 +253,22 @@ src/
   openapi/             The OpenAPI document served at /api/docs
   shared/              Config, errors, permissions, authorization, Prisma client
   modules/
-    identity/          Login, users and roles
-    inventory/         Materials, locations (racks inside their rooms), stock items, stock movements and counts, tool loans, balances
-    procurement/       Suppliers, purchase orders, goods receipts
-    operations/        Projects and recipients ("Issued To")
-    migration/         Reading and checking the stock workbook; opening-balance import; reconciliation
+    identity/          Sign-in, sessions, passwords, users and roles, sign-in log
+    inventory/         Materials (units, packs), locations (racks inside their rooms), stock movements
+                       and counts, tool loans and repairs, write-off and issue approvals, slip
+                       confirmations, balances and the daily stock reconciliation
+    procurement/       Suppliers, RFQs, purchase orders, goods receipts, returns to suppliers
+    operations/        Projects, their schedules of steps, and recipients ("Issued To") with PINs
+    sales/             Sales RFQs, their quotation, labour rates
+    quality/           Quality plans, records, the data pack index and data pack, and their PDFs (ADR-049)
+    migration/         Reading and checking the stock workbook; mapping refresh; opening-balance
+                       import; reconciliation; item codes, location aliases and data exceptions (ADR-048)
+    data-exceptions/   The Data to check API
     reporting/         Stock, movement, stock-status, stock-value, consumption, month-end and
-                       inventory reports; Excel/PDF export
+                       inventory reports; Excel/PDF export; month close
     settings/          Typed application settings
-    audit/             Audit log
+    audit/             Audit log and Movements' other activity
+    backups/           Backup status (reads backup_runs)
     health/            Health checks
 ```
 
@@ -290,11 +297,15 @@ needs an `Authorization: Bearer <token>` header, using the token returned by
 
 | Area | Endpoints |
 | --- | --- |
-| Auth | `/auth/login`, `/auth/me` |
-| Users | `/users`, `/users/lookup` |
-| Inventory | `/materials`, `/locations`, `/stock-items`, `/inventory-transactions` (with `/:id/returns` and `/:id/reversal`), `/inventory-issues`, `/inventory-transfers`, `/inventory-adjustments`, `/stock-counts`, `/stock-receipts` |
-| Procurement | `/suppliers`; `/purchase-orders` and `/goods-receipts` unless `PROCUREMENT_ENABLED=false` |
-| Projects and recipients | `/projects`, `/recipients` |
+| Auth | `/auth/login`, `/auth/me`, `/auth/refresh`, `/auth/password`, `/auth/logout` |
+| Users | `/users`, `/users/lookup`, `/sign-ins` |
+| Inventory | `/materials`, `/units-of-measure`, `/locations`, `/inventory-transactions` (with `/:id/returns` and `/:id/reversal`), `/inventory-issues`, `/inventory-returns`, `/inventory-transfers`, `/inventory-adjustments`, `/stock-counts`, `/stock-receipts`, `/adjustment-requests`, `/issue-requests`, `/slips`, `/tools`, `/stock-reconciliation/status`; `/stock-items` is retired |
+| Procurement | `/suppliers`; `/rfqs`, `/purchase-orders` and `/goods-receipts` unless `PROCUREMENT_ENABLED=false` |
+| Sales | `/sales-rfqs`, `/labour-rates`, unless `PROCUREMENT_ENABLED=false` |
+| Projects and recipients | `/projects` (with `/:projectNumber/schedules` and `/leftovers`), `/project-schedules`, `/project-steps`, `/project-board`, `/my-project-steps`, `/recipients` |
+| Quality | `/quality-plans`, `/projects/:projectNumber/quality-plans`, `/projects/:projectNumber/quality-records`, `/quality-records`, `/quality-files`, `/projects/:projectNumber/data-pack-index`, `/data-pack-indexes`, `/projects/:projectNumber/data-pack(s)`, `/data-packs` |
+| Data to check | `/data-exceptions` (with `/summary`) |
+| Month close, backups | `/month-closes`, `/backups/status` |
 | Reports | `/reports/current-stock`, `/reports/movement-history`, `/reports/stock-status`, `/reports/stock-value`, `/reports/low-stock`, `/reports/reorder-list/export`, `/reports/project-consumption/:projectNumber`, `/reports/consumption` (+ `/export`), `/reports/month-end` (+ `/export`), `/reports/inventory` (+ `/export`) |
 | Settings | `/settings` |
 | Audit | `/audit` |
@@ -304,8 +315,9 @@ Errors use one shape: `{ "error": { "code", "message", "details" } }`.
 
 Permissions are checked on the server. The roles are `ADMIN`,
 `STORE_CONTROLLER`, `PROCUREMENT`, `APPROVER` (view only), `TECHNICIAN`, `VIEWER`,
-and the roles that sign purchase orders: `PROCUREMENT_MANAGER`, `DIRECTOR`, `CEO`
-and `WORKSHOP_MANAGER` (`src/modules/procurement/po-approval.ts` has the rule);
+`SALES`, `QUALITY_ENGINEER`, and the roles that sign purchase orders:
+`PROCUREMENT_MANAGER`, `DIRECTOR`, `CEO` and `WORKSHOP_MANAGER`
+(`src/modules/procurement/po-approval.ts` has the rule);
 `src/shared/permissions.ts` maps each role to what it may do.
 
 There is no self-registration: an administrator creates accounts and

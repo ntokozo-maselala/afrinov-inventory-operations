@@ -4,21 +4,23 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-004</b></td>
 <td align="center"><b><i>Data Architecture</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-004 updated=2026-11-26 by="Ntokozo Maselala" body=968e462e5678 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-004 updated=2026-12-02 by="Ntokozo Maselala" body=1eaec79de8ee -->
 
 # Data Architecture
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; data classes and storage against 6bcf296, 2026-12-02
 
 ## Data classes
 | Class | Examples (Prisma models) | Characteristics |
 |---|---|---|
-| Master data | Material, Location, Rack, Supplier, Project, Recipient, User | Changes rarely, referenced everywhere |
-| Transactional data | InventoryTransaction, PurchaseOrder (+lines), GoodsReceipt (+lines) | Created continuously; ledger rows are never updated or deleted by any endpoint |
-| Reference data | Enums: MaterialCategory, LocationType, InventoryTransactionType, AdjustmentReasonCode, RecipientType, RackStatus, RoleName; tables: Role, Permission | Small, mostly static |
+| Master data | Material (with MaterialCode), Location (with LocationAlias; racks are locations), Supplier, Project, Recipient, User, LabourRate | Changes rarely, referenced everywhere |
+| Transactional data | InventoryTransaction, PurchaseOrder (+lines), GoodsReceipt (+lines), Rfq, SalesRfq, AdjustmentRequest, IssueRequest, ReceiptConfirmation, ProjectSchedule (+steps) | Created continuously; ledger rows are never updated or deleted by any endpoint |
+| Quality records and documents | QualityPlan (+steps, signed copy), QualityRecord (+events, files), DataPackIndex, DataPack | Each project's quality file (ADR-049); uploaded scans and files (PDF, JPEG, PNG up to 10 MB) and each generated pack PDF are kept **in the database**, in their own tables so a plan or record list never loads them |
+| Import knowledge | DataException | Written once by the workbook import; status changes, rows never deleted (ADR-048) |
+| Reference data | Enums: MaterialCategory, LocationType, InventoryTransactionType, AdjustmentReasonCode, RecipientType, RoleName, the quality statuses and kinds; tables: Role, Permission, UnitOfMeasure, the built-in data pack index | Small, mostly static |
 | Configuration | Setting (typed key/value, catalog in `settings.service.ts`) | Edited by administrators, audited |
 | Derived data | InventoryBalance; report figures (stock value, stock status, month-end, consumption) | Computed from the ledger; never a separate source of truth |
 | Audit data | AuditLogEntry | Written by services; no endpoint updates or deletes it |
@@ -31,10 +33,15 @@ stock at a past date (month-end) rebuild it from the ledger instead of
 reading this table.
 
 ## Storage
-Single relational database: PostgreSQL 16 accessed through Prisma 5 (see
+Single relational database: PostgreSQL 16 accessed through Prisma 7 (see
 `07-data/database-schema.md`). Relational fits well because the domain is
 fundamentally about consistent sums and referential integrity — a balance
 must always equal the sum of its transactions.
+
+Files are stored in the database, not on disk: RFQ quote files, slip
+signatures and photos, and the quality module's files, signed copies and data
+pack PDFs. They are therefore in every backup (ADR-037) and grow it; there is
+no separate file store to back up or keep in step.
 
 ## System of record
 This platform is intended to become the system of record for inventory.

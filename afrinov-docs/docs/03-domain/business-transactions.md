@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-003</b></td>
 <td align="center"><b><i>Business Transaction Catalogue</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-11-26 by="Ntokozo Maselala" body=e5e644c3c5b8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-02 by="Ntokozo Maselala" body=444e791da3e6 -->
 
 # Business Transaction Catalogue
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows changed or added on 2026-12-02 against 6bcf296
 
 Each transaction lists the API operation that implements it, or **Planned**
 when no code path exists. Purchase-order and goods-receipt operations are
@@ -21,13 +21,14 @@ registered unless `PROCUREMENT_ENABLED=false`.
 | Transaction | API |
 |---|---|
 | Create supplier | `POST /suppliers` |
-| Update supplier | **Planned** (no endpoint) |
-| Deactivate supplier | **Planned** (no endpoint) |
+| Update supplier | `PATCH /suppliers/:id` |
+| Deactivate supplier (only when nothing depends on it, ADR-038) | `PATCH /suppliers/:id` (`active: false`) |
+| Raise, send, record quotes for and award a request for quotation | `POST /rfqs`, `POST /rfqs/:id/send`, `PUT /rfqs/:id/suppliers/:supplierId/quote`, `PUT /rfqs/:id/recommended-quote`, `POST /rfqs/:id/award` |
 | Create purchase order | `POST /purchase-orders` |
-| Edit purchase order (notes, expected delivery date) | `PATCH /purchase-orders/:id` |
+| Edit purchase order (prices, VAT, details, notes, dates) | `PATCH /purchase-orders/:id` |
 | Submit purchase order | `POST /purchase-orders/:id/submit` |
-| Approve purchase order | `POST /purchase-orders/:id/approve` |
-| Receive everything outstanding | `POST /purchase-orders/:id/receive` |
+| Approve purchase order (by role and value, ADR-030) | `POST /purchase-orders/:id/approve` |
+| Receive everything outstanding | Retired (ADR-039): book the delivery on Receive stock |
 | Record and post a goods receipt | `POST /goods-receipts`, `POST /goods-receipts/:id/post` |
 | Close purchase order | `POST /purchase-orders/:id/close` |
 | Cancel purchase order | `POST /purchase-orders/:id/cancel` |
@@ -36,14 +37,14 @@ registered unless `PROCUREMENT_ENABLED=false`.
 | Transaction | API |
 |---|---|
 | Create material | `POST /materials` |
-| Create material with opening stock | `POST /stock-items` |
-| Update material (name, description, unit, required stock, unit cost) | `PATCH /materials/:id` |
+| Create material with opening stock | Retired (ADR-039): add the item, then receive it |
+| Update material (name, description, unit, required stock, unit cost with a reason, pack size and label) | `PATCH /materials/:id` |
 | Deactivate or reactivate material, with a reason (ADR-033) | `PATCH /materials/:id/status`; `GET /materials/:id/deactivation-check` lists what must be cleared first |
 | Create / update location | `POST /locations`, `PATCH /locations/:id` |
 | Activate / deactivate location | `PATCH /locations/:id/status` |
 | Delete unused location | `DELETE /locations/:id` |
-| Merge locations | **Planned** (no endpoint; import maps spellings instead) |
-| Create / update / archive rack | `POST /racks`, `PATCH /racks/:id`, `DELETE /racks/:id` |
+| Merge locations | **Planned** (no endpoint; the import maps spellings instead, and keeps them as location aliases, ADR-048) |
+| Create / update / archive rack | A rack is a location of type Rack: the location transactions above |
 | Receive stock at the counter (no PO) | `POST /stock-receipts` |
 | Issue stock (to a recipient, optional project, several items) | `POST /inventory-issues` |
 | Return unused stock from an issue | `POST /inventory-transactions/:id/returns` |
@@ -56,12 +57,41 @@ registered unless `PROCUREMENT_ENABLED=false`.
 | Reverse a movement | `POST /inventory-transactions/:id/reversal` |
 | Check out tool / Check in tool | `POST /tools/check-out`, `POST /tools/check-in` |
 | Change a tool loan's due date (later or earlier; listed on Movements) | `POST /tools/loans/:id/due-date` |
+| Approve, reject, send back, resubmit or withdraw a write-off over the limit (ADR-028, ADR-044) | `POST /adjustment-requests/:id/approve`, `…/reject`, `…/request-changes`, `…/resubmit` |
+| Ask for, approve, reject or cancel a project issue (ADR-043) | `POST /issue-requests`, `POST /issue-requests/:id/approve`, `…/reject`, `…/cancel` |
+| Confirm a slip by counter PIN, signature or photo (ADR-034) | `POST /slips/:slipId/confirmation` |
+| Mark a tool held for repair repaired, or write it off (ADR-040, ADR-045) | `POST /tools/repairs/:id/repaired`, `POST /tools/repairs/:id/write-off` |
+| Move a closed project's leftovers to Stores | `POST /projects/:projectNumber/leftovers/move`, `POST /materials/no-project/leftovers/move` |
+| Confirm or mark fixed a default the workbook import took (ADR-048) | `PATCH /data-exceptions/:id` |
 
 ## Operations
 | Transaction | API |
 |---|---|
 | Create / update / archive project | `POST /projects`, `PATCH /projects/:projectNumber`, `DELETE /projects/:projectNumber` |
 | Create / update (incl. deactivate) recipient | `POST /recipients`, `PATCH /recipients/:id` |
+| Set, reset or unlock a recipient's counter PIN (ADR-034) | `PUT /recipients/:id/pin`, `POST /recipients/:id/pin/reset`, `POST /recipients/:id/pin/unlock` |
+| Plan, start, update and re-plan a project's schedule of steps (ADR-032) | `POST /projects/:projectNumber/schedules`, `PATCH /project-schedules/:id`, `POST /project-schedules/:id/steps`, `…/replan`, `…/next-month`, `PATCH /project-steps/:id` |
+
+## Sales
+
+| Transaction | API |
+|---|---|
+| Price a job for a client, submit, approve or send back, cancel | `POST /sales-rfqs`, `PATCH /sales-rfqs/:id`, `POST /sales-rfqs/:id/submit`, `…/approve`, `…/send-back`, `…/cancel` |
+| Keep the labour rates | `POST /labour-rates`, `PATCH /labour-rates/:id` |
+
+## Quality
+
+| Transaction | API |
+|---|---|
+| Draft a Quality Control Plan from the template, edit it, discard a draft | `POST /projects/:projectNumber/quality-plans`, `PATCH /quality-plans/:id`, `DELETE /quality-plans/:id` |
+| Approve a plan, or send it back with a note (Workshop Manager, Director) | `POST /quality-plans/:id/approve`, `POST /quality-plans/:id/send-back` |
+| Revise an approved plan, with a reason | `POST /quality-plans/:id/revisions` |
+| Print the plan in force, upload its signed copy | `GET /quality-plans/:id/print`, `POST /quality-plans/:id/signed-copy` |
+| Raise a record (NCR, concession, technical query, COC, document, inspection report), edit it, file it under an index item | `POST /projects/:projectNumber/quality-records`, `PATCH /quality-records/:id`, `PATCH /quality-records/:id/index-item` |
+| Move a record on (correct, close, approve, reject, answer, withdraw) | `POST /quality-records/:id/actions` |
+| Add or remove a record's file; upload a form's signed copy | `POST /quality-records/:id/files`, `DELETE /quality-files/:id`, `POST /quality-records/:id/signed-copy` |
+| Draft, edit, print, sign and revise the data pack index | `POST /projects/:projectNumber/data-pack-index`, `PATCH /data-pack-indexes/:id`, `GET /data-pack-indexes/:id/print`, `POST /data-pack-indexes/:id/signed-copy`, `POST /data-pack-indexes/:id/revisions` |
+| Generate a data pack version, approve it | `POST /projects/:projectNumber/data-packs`, `POST /data-packs/:id/approve` |
 
 ## Reporting
 | Transaction | API |
@@ -75,12 +105,14 @@ registered unless `PROCUREMENT_ENABLED=false`.
 | Stock used (by project, recipient, category, date range) | `GET /reports/consumption`, `GET /reports/consumption/export` |
 | Month-end report | `GET /reports/month-end`, `GET /reports/month-end/export` |
 | Inventory report | `GET /reports/inventory`, `GET /reports/inventory/export` |
+| Close a month, keeping its report and prices; reopen it with a reason (ADR-041) | `POST /month-closes`, `POST /month-closes/:month/reopen` |
 
 ## Identity & Access
 | Transaction | API |
 |---|---|
 | Create user (with roles) | `POST /users` |
-| Assign roles / deactivate user | `PATCH /users/:id` |
+| Assign roles / deactivate user (two Admins kept, ADR-036) | `PATCH /users/:id` |
+| Change one's own password; sign out on the server | `POST /auth/password`, `POST /auth/logout` |
 
 All paths are under `/api/v1`. Mapping to acceptance scenarios is in
 `11-testing/test-traceability.md`.

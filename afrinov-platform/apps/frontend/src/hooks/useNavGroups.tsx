@@ -113,7 +113,7 @@ export function useNavGroups(): NavGroup[] {
       title: 'Quality',
       items: [
         { to: '/quality', label: 'Quality Control', icon: <Icon.Check />, permissions: ['quality:view'], excludes: ['/quality/waiting'] },
-        // Steps waiting on the signed-in person: the Workshop Manager's column A, the Quality Engineer's B and C (ADR-050).
+        // What waits on the signed-in person: plans to approve or sent back (ADR-055), and records for the Quality Engineer (ADR-051). Plans are signed on paper (ADR-056).
         { to: '/quality/waiting', label: 'Approvals', icon: <Icon.Warning />, permissions: ['quality:waiting'] },
       ],
     },

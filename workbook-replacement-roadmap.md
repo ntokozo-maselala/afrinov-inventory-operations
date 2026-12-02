@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-009</b></td>
 <td align="center"><b><i>Afrinov Inventory Platform: Workbook Replacement Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-009 updated=2026-11-26 by="Ntokozo Maselala" body=42214a4b929b -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-009 updated=2026-12-02 by="Ntokozo Maselala" body=80d42b3de0c0 -->
 
 # Afrinov Inventory Platform: Workbook Replacement Roadmap
 
@@ -222,6 +222,9 @@ The goal is to load the workbook's items, prices, locations and opening balances
 - [x] Projects, recipients and suppliers loaded from the Project No. and Employees sheets and the supplier names
 - [x] Reconciliation report: item count and rand value per category, platform against workbook
 - [x] Stock count screen: count sheet by location, with variances posted as adjustments
+- [x] The dry run brings the mapping file up to date when the workbook has changed, settling the usual edge cases itself and marking each change for review (PR #227)
+- [x] What the import learns is kept: each item's workbook Product IDs, each spelling of a place, packs for items counted in tins and bags, and every default applied (ADR-048, PR #229)
+- [x] **Data to check**: the store controller confirms or fixes each default the import took, from a page with links to the screens that put it right (ADR-048, PR #230)
 
 **Exit criteria:** the dry run reports no unresolved problems; item counts and value per category match the workbook to the rand, or each difference is explained.
 
@@ -265,6 +268,11 @@ These are built only once the business asks for them (see Open decisions).
 - ~~Requests for quotation from the RFQ sheet of the Manhours and Material workbook~~ Done: raised for a project or Stores, sent to suppliers as a PDF each, quotes recorded with the supplier's own PDF, compared side by side and awarded as a draft purchase order (`afrinov-docs/docs/13-project-management/roadmaps/rfq-roadmap.md`). The date from which RFQs are raised in the app only is still to be set.
 - Low-stock email alerts to the buyer
 - Office asset register (from the Office Device List)
+
+Built since, outside the stock workbook's scope and with roadmaps of their
+own: job tracking (ADR-032, `afrinov-docs/docs/13-project-management/roadmaps/project-tracking-roadmap.md`),
+Sales RFQs, and Quality Control (ADR-049 to ADR-059,
+`afrinov-docs/docs/13-project-management/roadmaps/quality-control-roadmap.md`).
 - Scrap sales log (kg per metal, rand value)
 - Printed QR labels for racks and items
 
@@ -291,13 +299,13 @@ Only opening balances need to move, not history, because all four issue logs are
 
 | Problem | Size | Resolution |
 | --- | --- | --- |
-| Duplicate Product IDs | 77 in Consumables, 30 in Fasteners, plus IDs reused across categories | Generate new SKUs with a category prefix (e.g. CON-0001); keep the old ID for reference |
-| Location spellings | About 50 in Consumables, 23 in Tooling, 17 in Fasteners, 12 in Project Material | Mapping file reviewed by the storeman |
-| No unit of measure | All items | Default "each", with a review list for metres, kg, litres and boxes |
+| Duplicate Product IDs | 77 in Consumables, 30 in Fasteners, plus IDs reused across categories | Generate new SKUs with a category prefix (e.g. CON-0001); the old IDs are kept per item in `material_codes` (ADR-048) |
+| Location spellings | About 50 in Consumables, 23 in Tooling, 17 in Fasteners, 12 in Project Material | Mapping file reviewed by the storeman; each spelling kept as a location alias, so the next dry run suggests it by itself (ADR-048) |
+| No unit of measure | All items | Default "each", with a review list for metres, kg, litres and boxes; an item held in part with a size in its name gets m, l or kg, and a tin or bag becomes a pack of a measured unit (ADR-048) |
 | Required Stock blank | 578 of 921 lines | Imported as 0; store fills in the top movers first |
 | Missing unit price | 3 lines | Listed for the buyer |
 | Item with no Product ID | 1 line in Tooling | New SKU assigned |
-| Negative stock | 2 lines in Fasteners | Set by the physical count |
+| Negative stock | 2 lines in Fasteners | Taken as 0 and kept as a data exception; set by the physical count, then marked fixed on Data to check |
 | Same item name in two categories | 8 names | Store decides which category owns it |
 
 ### Method

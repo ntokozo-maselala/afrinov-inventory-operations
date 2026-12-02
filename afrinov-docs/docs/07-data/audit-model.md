@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-001</b></td>
 <td align="center"><b><i>Audit Model</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-11-26 by="Ntokozo Maselala" body=524953df45c0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-02 by="Ntokozo Maselala" body=cddbca2b4a1f -->
 
 # Audit Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02
 
 Two records answer "who changed what, when":
 
@@ -34,10 +34,14 @@ Two records answer "who changed what, when":
 | Racks | CREATE, UPDATE, ARCHIVE (until Phase 3.2 retired the Racks page); MOVE_TO_LOCATION and DISCARD by racks to locations, each carrying the rack's full record |
 | Projects | CREATE, UPDATE, ARCHIVE |
 | Recipients | CREATE, UPDATE |
-| Suppliers | CREATE |
+| Suppliers | CREATE, UPDATE |
 | Purchase orders | UPDATE, PO_SUBMIT, PO_SUBMIT_AUTO_APPROVE, PO_APPROVE, PO_RECEIVE, PO_CANCEL, PO_CLOSE |
 | Stock | RECEIVE_STOCK (counter receipt), STOCK_COUNT, RETURN, REVERSE, CONSUMABLE_OUTCOME, CONSUMABLE_OUTCOME_WITHDRAW (entity: the issue) |
-| Import | IMPORT_OPENING_BALANCES |
+| Import | IMPORT_OPENING_BALANCES (entity `WorkbookImport`; the item codes, location aliases and data exceptions it writes are in the same transaction, ADR-048) |
+| Data to check | UPDATE on `DataException` (confirmed or fixed, with the note; once) |
+| Quality plans | CREATE, UPDATE, DISCARD, APPROVE, SEND_BACK, REVISE, UPLOAD_SIGNED (entity `QualityPlan`, ADR-049, ADR-055, ADR-056) |
+| Quality records | Each step of a record, as its own history row in `quality_record_events` (only added) and an audit entry on `QualityRecord`: RAISE, ISSUE (a COC), FILE (a document), PREPARE (an inspection report), EDIT, the actions (CORRECT, CLOSE, APPROVE, REJECT, ANSWER, WITHDRAW), FILE_UNDER (an index item), ADD_FILE, ADD_SIGNED_COPY and REMOVE_FILE; an NCR closed as not effective or the originator not satisfied is NOT_EFFECTIVE or NOT_SATISFIED (ADR-051) |
+| Data pack index and pack | CREATE, UPDATE, REVISE, UPLOAD_SIGNED on `DataPackIndex`; GENERATE and APPROVE on `DataPack` (ADR-052, ADR-053) |
 | Settings | SETTING_UPDATE, SETTING_BULK_UPDATE, SETTING_RESET (one section; `after.section`). Switching off a two-person check keeps `after.reason` (ADR-039) |
 
 **Not written to the audit log** (the ledger row still records the actor
@@ -74,4 +78,5 @@ no foreign key to `users`.
 - `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:138-167,186-195,220-248` — create (none), update, submit
 - `afrinov-platform/apps/backend/src/modules/identity/identity.service.ts:87-95,115-149` — audit after the transaction
 - `afrinov-platform/apps/frontend/src/pages/SettingsSections.tsx` — `GET /audit?entityType=Setting&limit=100`
-- `afrinov-platform/apps/backend/prisma/migrations/` — no GRANT, REVOKE or TRIGGER statements
+- `afrinov-platform/apps/backend/prisma/migrations/` — no GRANT or REVOKE statements, and no trigger that protects the audit log or ledger (migration 87's constraint triggers keep quality records on their own project)
+- `afrinov-platform/apps/backend/src/modules/quality/*.service.ts`, `afrinov-platform/apps/backend/src/modules/data-exceptions/data-exception.service.ts`, `afrinov-platform/apps/backend/src/modules/migration/opening-balance.service.ts`
