@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-006 updated=2026-12-02 by="Ntokozo Maselala" body=61c51b3e8822 -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-006 updated=2026-12-02 by="Ntokozo Maselala" body=e90e72ce6af5 -->
 
 # Navigation Model
 
@@ -17,14 +17,19 @@ A persistent sidebar (a drawer on small screens) with up to nine groups:
 Overview, Store, Reports, Operations, Sales, Production, Quality, Procurement
 (unless `VITE_PROCUREMENT_ENABLED=false`) and Account — see
 `information-architecture.md`. A group whose entries the user may not use is
-left out, except Production, kept as a header while its pages are still to
-come. The original intent was one top-level section per bounded context
+left out, except Production: its header stays even when its one entry,
+Labour rates, is hidden (procurement off, or the user doesn't see labour
+rates), as more workshop pages are to come. The original intent was one top-level section per bounded context
 (Procurement, Inventory, Tools, Reports, Administration); the implemented
 groups follow the work instead: the counter actions, the approvals the store
 waits on and Tools under Store, the reports and Movements under Reports, the
 master lists and Data to check under Operations, projects and their board
 under Sales, and each project's Quality Control Plan, records and data pack
-under Quality (ADR-049).
+under Quality (ADR-049). The Quality group shows only to those who see
+quality (the Quality Engineer, Workshop Manager, Director, CEO and Admin); a
+project's own manager without that permission opens its plan from the
+**Quality plan** button on the project's page (`/projects/:projectNumber` →
+`/quality/:projectNumber`).
 
 Each section's landing page is a list or table; drill-in goes to a detail
 page (`/materials/:id`, `/suppliers/:id`, `/purchase-orders/:id`,

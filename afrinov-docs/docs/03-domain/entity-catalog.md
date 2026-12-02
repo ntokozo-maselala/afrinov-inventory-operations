@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-02 by="Ntokozo Maselala" body=d047f56db2c4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-02 by="Ntokozo Maselala" body=fc55f110db34 -->
 
 # Entity Catalog
 
@@ -92,8 +92,9 @@ detail is in `07-data/database-schema.md`.
 - **Purpose:** external vendor of materials.
 - **Attributes:** id, name (unique ignoring case), contact name/email/phone,
   notes, active.
-- **Lifecycle:** created, edited and deactivated (`PATCH /suppliers/:id`);
-  deactivated only when nothing still depends on it (ADR-038).
+- **Lifecycle:** created, edited, deactivated and reactivated
+  (`PATCH /suppliers/:id`). An inactive supplier gets no new orders or
+  quotes; orders already placed with them carry on (ADR-038).
 - **AS-IS source:** free-text `Supplier Name`; the purchase order template's
   vendor list. The import takes supplier names typed in by the buyer.
 - **Mutable:** the master fields and active.

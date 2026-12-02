@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-02 by="Ntokozo Maselala" body=fd5d689a528f -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-02 by="Ntokozo Maselala" body=342401a0a643 -->
 
 # User Personas
 
@@ -74,7 +74,9 @@ projects.
 **Goals:** approve what leaves the store for a project; approve each
 project's quality plan; keep the labour rates Sales prices from.
 **Needs:** Issues to approve (ADR-043), Quality → Approvals (ADR-055), the
-Labour rates page, and order approvals within their limit. *Status:*
+Labour rates page, and purchase orders, which they sign standing in for the
+Procurement Manager on a Stores order or for a project order's signers, at
+any value (ADR-030). *Status:*
 implemented; the Director stands in for project issues and quality plans.
 
 ## Business Owner / Manager

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DEV-002 updated=2026-12-02 by="Ntokozo Maselala" body=a33bc5ceac14 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DEV-002 updated=2026-12-02 by="Ntokozo Maselala" body=c23554d48e67 -->
 
 # @afrinov/backend
 
@@ -303,7 +303,7 @@ needs an `Authorization: Bearer <token>` header, using the token returned by
 | Procurement | `/suppliers`; `/rfqs`, `/purchase-orders` and `/goods-receipts` unless `PROCUREMENT_ENABLED=false` |
 | Sales | `/sales-rfqs`, `/labour-rates`, unless `PROCUREMENT_ENABLED=false` |
 | Projects and recipients | `/projects` (with `/:projectNumber/schedules` and `/leftovers`), `/project-schedules`, `/project-steps`, `/project-board`, `/my-project-steps`, `/recipients` |
-| Quality | `/quality-plans`, `/projects/:projectNumber/quality-plans`, `/projects/:projectNumber/quality-records`, `/quality-records`, `/quality-files`, `/projects/:projectNumber/data-pack-index`, `/data-pack-indexes`, `/projects/:projectNumber/data-pack(s)`, `/data-packs` |
+| Quality | `/quality-plans` (with `/waiting`, `/template`, `/:id`, `/:id/approve`, `/:id/send-back`, `/:id/revisions`, `/:id/print`, `/:id/signed-copy`); `/projects/:projectNumber/quality-plans`; `/projects/:projectNumber/quality-records`; `/quality-records/waiting`, `/quality-records/:id` (with `/actions`, `/files`, `/signed-copy`, `/print`, `/index-item`); `/quality-files/:id`; `GET`/`POST /projects/:projectNumber/data-pack-index`; `/data-pack-indexes/:id` (with `/revisions`, `/print`, `/signed-copy`); `GET /projects/:projectNumber/data-pack`, `POST /projects/:projectNumber/data-packs`; `/data-packs/:id/approve`, `/data-packs/:id/pdf` |
 | Data to check | `/data-exceptions` (with `/summary`) |
 | Month close, backups | `/month-closes`, `/backups/status` |
 | Reports | `/reports/current-stock`, `/reports/movement-history`, `/reports/stock-status`, `/reports/stock-value`, `/reports/low-stock`, `/reports/reorder-list/export`, `/reports/project-consumption/:projectNumber`, `/reports/consumption` (+ `/export`), `/reports/month-end` (+ `/export`), `/reports/inventory` (+ `/export`) |

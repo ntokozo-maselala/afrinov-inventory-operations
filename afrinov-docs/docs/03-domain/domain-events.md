@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-004 updated=2026-12-02 by="Ntokozo Maselala" body=3c9c2218bbae -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-004 updated=2026-12-02 by="Ntokozo Maselala" body=09e233400d50 -->
 
 # Domain Events
 
@@ -38,11 +38,13 @@ behaviour (TD-007).
 | `ToolCheckedOut` / `ToolCheckedIn` | — | Reporting | **Planned** |
 | `UserCreated` / `RoleAssigned` | — | Audit log | **Planned** (user changes are written to the audit log directly) |
 
-Reversals and the opening-balance import raise no events. Nor do the
-modules added since this table was written (job tracking, Sales RFQs, Quality
-Control, Data to check): they record each step in their own history tables
-(`quality_record_events`, `adjustment_request_events` and the like) and the
-audit log, not through the dispatcher.
+Reversals and the opening-balance import raise no events. A write-off
+waiting for approval raises none until it is approved: approving it posts
+through `InventoryService.adjust`, which dispatches `InventoryAdjusted` as any
+adjustment does. Job tracking, Sales RFQs, Quality Control and Data to check,
+added since this table was written, dispatch no events: they record each step
+in their own history tables (`quality_record_events` and the like) and the
+audit log.
 
 ## Note on implementation weight
 At Afrinov's current scale, these events do not require a message broker.

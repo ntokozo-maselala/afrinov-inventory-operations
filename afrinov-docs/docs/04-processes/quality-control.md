@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-02 by="Ntokozo Maselala" body=67584b2bbc95 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-02 by="Ntokozo Maselala" body=3354e3761887 -->
 
 # Process: Quality Control of a Project
 
@@ -115,7 +115,7 @@ Engineer.
    default (a document section or a form kind).
 3. **Print, sign and upload** (`GET /data-pack-indexes/:id/print`,
    `POST /data-pack-indexes/:id/signed-copy`): printed on Afrinov's index form
-   (AFRI-02A-<job>-06-05-01), signed by the Workshop and Quality, stamped; the
+   (`AFRI-02A-<job>-06-05-01`), signed by the Workshop and Quality, stamped; the
    uploaded scan signs it and is the pack's index page. A change after signing
    is a revision (`POST /data-pack-indexes/:id/revisions`).
 4. **File records under it** (`PATCH /quality-records/:id/index-item`): a

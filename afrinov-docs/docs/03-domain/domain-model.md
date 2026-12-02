@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-02 by="Ntokozo Maselala" body=c1f872bc7f9e -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-02 by="Ntokozo Maselala" body=3e42f6e63acf -->
 
 # Domain Model
 
@@ -59,8 +59,9 @@ Project 1----* DataPackIndex; Project 1----* DataPack *----1 QualityPlan, *----0
   optional code, status, manager, client, dates, notes, active flag.
 - **Recipient**: id, name (unique ignoring case and surrounding spaces),
   type (worker / machine / site / contractor), notes, active flag.
-- **PurchaseOrder**: id, number `AFRI-NNNN` (the template's numbering,
-  from `purchaseOrders.firstNumber`), supplier, status, project (none for a
+- **PurchaseOrder**: id, number `AFRI-NNNN` for new orders (the template's
+  numbering, from `purchaseOrders.firstNumber`; orders raised before the
+  switch keep their `PO-YYYY-NNNN` numbers), supplier, status, project (none for a
   Stores order), lines (material, ordered and received quantity, unit price
   and discount), VAT, notes, expected delivery date, created-by, signatures
   and lifecycle timestamps/actors.
@@ -94,7 +95,8 @@ one dated opening-balance RECEIPT per item and location
 
 ## Evidence
 - `afrinov-platform/apps/backend/prisma/schema.prisma:102-475`
-- `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:449-455` — PO numbers
+- `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:1095` — `generatePONumber`, `formatPONumber`
+- `afrinov-platform/apps/backend/src/modules/quality/` — QualityPlan, QualityRecord, DataPackIndex, DataPack services
 - `afrinov-platform/apps/backend/src/modules/procurement/goods-receipt.service.ts` — `generateGRNumber`
 - `afrinov-platform/apps/backend/src/modules/inventory/inventory.service.ts:256-261,475-478` — the only updates link the legs of a new pair
 - `afrinov-platform/apps/backend/src/modules/reporting/month-end.service.ts:5-9,79`

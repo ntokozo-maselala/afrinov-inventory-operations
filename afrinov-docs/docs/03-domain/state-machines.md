@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-02 by="Ntokozo Maselala" body=1e77e6c7dba3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-02 by="Ntokozo Maselala" body=a97dee06f8a2 -->
 
 # State Machines
 
@@ -112,11 +112,15 @@ added once and withdrawn, at most once, by a second row naming it.
 `status` is one of PLANNING, ACTIVE, ON_HOLD, COMPLETED, CANCELLED, set by
 `PATCH /projects/:projectNumber`; archiving sets CANCELLED. The status
 decides `active` (Completed and Cancelled are inactive), held by a database
-check (ADR-038). A project is completed or cancelled only when clear: no open
-order, open RFQ, tool on loan or waiting write-off (ADR-038); and, for
-Quality, no plan still a draft, no NCR open and, once a plan is approved, its
-signed copy uploaded (ADR-051, ADR-056). Closing it needs close:project or
-being its manager (ADR-039).
+check (ADR-038). A project is completed or cancelled only when clear of
+what both outcomes share: no open order, open RFQ, tool on loan, write-off of
+its stock waiting for approval, or issue of its material waiting for the
+Workshop Manager (ADR-038, ADR-043). Completing it also needs every schedule
+done or cancelled (ADR-032) and, for Quality, no plan still a draft, no NCR
+open and, once a plan is approved, its signed copy uploaded (ADR-051,
+ADR-056); cancelling doesn't. Closing it needs close:project or being its
+manager (ADR-039). `GET /projects/:projectNumber/closing-check` lists what stands in the way
+(`closingBlockers` in `project.service.ts`).
 
 ## Rack
 Retired: a rack is a Location of type Rack and follows the location's

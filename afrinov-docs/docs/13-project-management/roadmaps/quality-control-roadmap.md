@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-02 by="Ntokozo Maselala" body=4c0ddb69636e -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-02 by="Ntokozo Maselala" body=53a8ef75d010 -->
 
 # Afrinov OMS: Quality Control Roadmap
 
@@ -38,8 +38,8 @@ Agreed on 26 Nov 2026. The data pack forms Afrinov fills on paper are printed fr
 | Step | What | Status |
 |---|---|---|
 | 5a | **Data pack index** (ADR-053): a built-in default list (AFRI-1404's index, not edited in the app since ADR-057); each project's index copied from it and edited for the job (items added, renamed, reordered, applicable or not); printed on Afrinov's index form, signed by the Workshop and Quality, stamped, and the scan uploaded, which is the pack's index page; a change after signing is a new revision; records filed under its items; the pack follows it, and is approved only from a signed index | Built |
-| 5b | **Certificate of Conformance form**: the COC printed on its paper layout (AFRI-02A-<job>-06-05-11: order, certificate number, item, delivery address, drawing, quantity, Quality Representative, statement), signed and stamped, the signed copy uploaded and used in the pack in place of the drawn page. Issuing it in the system, against the approved plan, stays (ADR-054, ADR-056) | Built |
-| 5c | **Dimensional Inspection Report, step 1**: Quality enters the drawing (Internal: detail drawing; External: GA drawing), the parts and their features (nominal, tolerance, instrument, instrument ID); the system prints the sheet AFRI-02A-<job>-06-05-07-02; the floor writes the measured sizes, disposition and NCR reference, signs (created, reviewed, approved), and the scan is uploaded under Inspection Reports; the Quality Engineer closes it with each part's disposition (ADR-054). Since ADR-059: rows A to L to start, removable; print matched to the paper; entry screen laid out as the sheet | Built |
+| 5b | **Certificate of Conformance form**: the COC printed on its paper layout (`AFRI-02A-<job>-06-05-11`: order, certificate number, item, delivery address, drawing, quantity, Quality Representative, statement), signed and stamped, the signed copy uploaded and used in the pack in place of the drawn page. Issuing it in the system, against the approved plan, stays (ADR-054, ADR-056) | Built |
+| 5c | **Dimensional Inspection Report, step 1**: Quality enters the drawing (Internal: detail drawing; External: GA drawing), the parts and their features (nominal, tolerance, instrument, instrument ID); the system prints the sheet `AFRI-02A-<job>-06-05-07-02`; the floor writes the measured sizes, disposition and NCR reference, signs (created, reviewed, approved), and the scan is uploaded under Inspection Reports; the Quality Engineer closes it with each part's disposition (ADR-054). Since ADR-059: rows A to L to start, removable; print matched to the paper; entry screen laid out as the sheet | Built |
 | 5d | **Dimensional Inspection Report, step 2** (later): measured sizes typed in on screen, each checked against its tolerance; a reject offers Raise NCR with the reference filled in; instrument IDs linked to Tools for calibration | Later |
 | 5e | **Receiving and certificates**, from the Quality Process Flow: an incoming check at Receive stock (against order and drawing, accept or reject, a reject through the supplier return, signed off by Quality and the storeman); material certificates expected, requested from the supplier through Procurement, and received against each delivery; outsourced work (painting, balancing, hardening) expecting its certificate back; both counted in the data pack's gaps | Not started |
 

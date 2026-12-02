@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-02 by="Ntokozo Maselala" body=444e791da3e6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-02 by="Ntokozo Maselala" body=639c313241a0 -->
 
 # Business Transaction Catalogue
 
@@ -22,7 +22,7 @@ registered unless `PROCUREMENT_ENABLED=false`.
 |---|---|
 | Create supplier | `POST /suppliers` |
 | Update supplier | `PATCH /suppliers/:id` |
-| Deactivate supplier (only when nothing depends on it, ADR-038) | `PATCH /suppliers/:id` (`active: false`) |
+| Deactivate supplier (no new orders or quotes; orders already placed carry on, ADR-038) | `PATCH /suppliers/:id` (`active: false`) |
 | Raise, send, record quotes for and award a request for quotation | `POST /rfqs`, `POST /rfqs/:id/send`, `PUT /rfqs/:id/suppliers/:supplierId/quote`, `PUT /rfqs/:id/recommended-quote`, `POST /rfqs/:id/award` |
 | Create purchase order | `POST /purchase-orders` |
 | Edit purchase order (prices, VAT, details, notes, dates) | `PATCH /purchase-orders/:id` |
@@ -120,7 +120,7 @@ All paths are under `/api/v1`. Mapping to acceptance scenarios is in
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/procurement/procurement.routes.ts:78-224`
 - `afrinov-platform/apps/backend/src/modules/inventory/material.routes.ts:27-161`
-- `afrinov-platform/apps/backend/src/modules/inventory/rack.routes.ts:34-80`
+- `afrinov-platform/apps/backend/src/modules/inventory/material.routes.ts` — the location routes, which serve racks (Rack locations)
 - `afrinov-platform/apps/backend/src/modules/inventory/stock-item.routes.ts:37-58`
 - `afrinov-platform/apps/backend/src/modules/inventory/inventory.routes.ts:70-170`
 - `afrinov-platform/apps/backend/src/modules/operations/project.routes.ts:40-85`, `afrinov-platform/apps/backend/src/modules/operations/recipient.routes.ts:32-71`

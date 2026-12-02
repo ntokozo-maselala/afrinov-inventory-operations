@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-02 by="Ntokozo Maselala" body=a4efa89d3e5b -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-02 by="Ntokozo Maselala" body=7d7fe74f9544 -->
 
 # Information Architecture
 
@@ -27,7 +27,8 @@ Store
  |- Count stock                   /stock/count            (inventory:count)
  |- Write-offs to approve         /stock/write-offs       (writeoffs:view)
  |- Issues to approve             /stock/issue-approvals  (issues:view)
- |- Order stock                   /stock/orders           (stores:view; unless VITE_PROCUREMENT_ENABLED=false)
+ |- Order stock                   /stock/orders           (stores:view: the store controller, and the Procurement
+ |                                                          and Workshop Managers who sign; unless VITE_PROCUREMENT_ENABLED=false)
  `- Tools                         /tools
 
 Reports

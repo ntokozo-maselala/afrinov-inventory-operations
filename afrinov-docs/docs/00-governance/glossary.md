@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-02 by="Ntokozo Maselala" body=90adbbe0be93 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-02 by="Ntokozo Maselala" body=e5e585a92b37 -->
 
 # Glossary
 
@@ -51,7 +51,7 @@ idea, that's noted — this becomes the AS-IS → TO-BE terminology bridge.
 | Pack | How much of a measured unit one pack holds and what it is called (a 5 l tin), on an item counted in packs. A view of the unit, never a unit: stock stays in l or kg and screens show the packs beside it (ADR-048) | Counts and prices per tin or bag |
 | Material code | An earlier code of an item, such as a workbook Product ID and the name its row had, kept by the import (ADR-048) | `Product ID` column |
 | Location alias | A spelling of a place the workbook used ("STORES", "Store room") and the one location it means (ADR-048) | Free-text `Location` |
-| Data exception | A default the workbook import applied because it could not know better (negative stock taken as 0, the first of two prices, "To be placed"), kept until someone confirms it or marks it fixed on **Data to check** (ADR-048) | — |
+| Data exception | A default the workbook import applied because it could not know better (negative stock taken as 0, the price chosen when two conflict, "To be placed"), kept until someone confirms it or marks it fixed on **Data to check** (ADR-048) | — |
 | Slip | One issue or tool loan handed over at the counter (one `issueId`), confirmed by the person collecting by counter PIN, signature or a photo of the signed slip (ADR-034) | A signed paper slip |
 | Write-off request | An adjustment over the write-off limit, waiting for someone other than whoever asked; approved, rejected, sent back for changes or withdrawn (ADR-028, ADR-044) | — |
 | Schedule, step | A project's plan of work (Kick-off, Engineering, Procurement, Manufacturing…), each step with its Plan and Actual dates (ADR-032) | *03 Projects Tracking Schedule* workbook, ClickUp |

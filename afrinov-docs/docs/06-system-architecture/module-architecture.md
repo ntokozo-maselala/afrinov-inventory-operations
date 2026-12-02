@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-02 by="Ntokozo Maselala" body=3c6c120fb02c -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-02 by="Ntokozo Maselala" body=1a0ca55fbe8c -->
 
 # Module Architecture
 
@@ -27,7 +27,7 @@ afrinov-platform/apps/backend/
 │   │   ├── operations/       # projects, schedules and steps (job tracking), recipients ("Issued To") and PINs
 │   │   ├── sales/            # Sales RFQs, their costing and quotation, labour rates
 │   │   ├── quality/          # quality plans, records, data pack index and data pack; their PDFs (ADR-049)
-│   │   ├── reporting/        # read-only reports and Excel/PDF exports; month close
+│   │   ├── reporting/        # reports and Excel/PDF exports; month close writes its own records
 │   │   ├── settings/         # typed settings catalog and its API
 │   │   ├── audit/            # GET /audit, /activity
 │   │   ├── backups/          # GET /backups/status (reads backup_runs)
@@ -63,7 +63,9 @@ stock.
 *Intended:* a module depends only on another module's public interface and
 never reaches into another module's tables; `reporting` owns no write path.
 
-*As implemented:* `reporting` has no write path (verified). The other rules
+*As implemented:* `reporting`'s reports and exports have no write path;
+its one write path is month close (ADR-041), which writes `month_closes`,
+`month_close_prices` and audit entries of its own. The other rules
 are not enforced and are currently broken (TD-004):
 
 | From | Depends on | How |

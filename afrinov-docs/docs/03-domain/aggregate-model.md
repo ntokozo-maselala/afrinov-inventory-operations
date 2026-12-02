@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-02 by="Ntokozo Maselala" body=eb4b4c0668e8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-02 by="Ntokozo Maselala" body=4197d4d72d90 -->
 
 # Aggregate Model
 
@@ -73,8 +73,8 @@ by ADR-039.)
 balance write is a recompute from the ledger.
 
 ## Evidence
-- `afrinov-platform/apps/backend/src/modules/inventory/inventory.service.ts:542-624` — goods receipt posting
-- `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:289-356` — receive all outstanding
-- `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:138-167` — lines created with the order; `update` changes only notes and expected date (:170-198)
+- `afrinov-platform/apps/backend/src/modules/inventory/inventory.service.ts:1677` — goods receipt posting (`postGoodsReceipt`)
+- `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:936` — `receive`, retired: it refuses (ADR-039)
+- `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:497` (`create`, lines created with the order), `:626` (`update`)
 - `afrinov-platform/apps/backend/prisma/schema.prisma:414-459` — transaction references, `pairedWithId`, `reversesId`
 - `afrinov-platform/apps/backend/src/shared/inventory/balances.ts:6-21`

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-02 by="Ntokozo Maselala" body=997d86dc731f -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-02 by="Ntokozo Maselala" body=948a71c42677 -->
 
 # Key User Journeys
 
@@ -78,11 +78,12 @@ month; the Stock used page filters by date range, project and recipient.
 1. After the workbook import, the Dashboard's **Data to check** card shows
    how many defaults the import took.
 2. Nomvula opens Data to check (Operations), grouped by kind: negative stock
-   taken as 0, the first of two prices, items put in "To be placed", mapping
+   taken as 0, the price chosen when two conflict, items put in "To be placed", mapping
    rows changed for review. Each says where it was in the workbook and what
    to do.
-3. A link on each opens the screen that puts it right (Count stock, the item,
-   Locations); once done, it is marked **Fixed**, and one that was right is
+3. Where an exception names an item or place, a link opens the screen that
+   puts it right (Count stock, the item, Locations); one with none, such as a
+   name found in two categories, is put right by hand. Once done, it is marked **Fixed**, and one that was right is
    marked **Confirmed**, with a note. Who and when are kept (ADR-048).
 
 ## 7. Quality Engineer builds a job's data pack
@@ -93,9 +94,10 @@ month; the Stock used page filters by date range, project and recipient.
    Workshop supervisor, the Quality Engineer and the client as the work goes.
    NCRs, certificates and inspection reports are raised against its steps;
    forms are printed, signed and their scans uploaded.
-3. The Data pack tab lists what is missing. Once the index and plan are
-   signed and uploaded and nothing is missing, the Quality Engineer
-   generates the pack and approves it, and the PDF goes to the client
+3. The Data pack tab lists what is missing. The Quality Engineer may
+   generate a version at any time, gaps and all, as a draft to check; once
+   the index and plan are signed and uploaded and nothing is missing, the
+   latest version is approved, and the PDF goes to the client
    (`04-processes/quality-control.md`).
 
 *Unverified:* the names (George, Vincent) and the example items come from

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-02 by="Ntokozo Maselala" body=e192e4f275b2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-02 by="Ntokozo Maselala" body=20df95c23c9c -->
 
 # Functional Requirements
 
@@ -102,11 +102,18 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   spelling of a place and the one location it means, and an item's pack size
   and name, from the workbook import. *(→ BR-016)*
   *Status:* Implemented (ADR-048).
-- **FR-MIG-002** The system shall keep every default the import applied as an
-  open data exception, list them for the store controller with what to do and
-  where they were in the workbook, and let each be confirmed or marked fixed
-  once, keeping who and when. *(→ BR-016)*
-  *Status:* Implemented: Data to check (ADR-048).
+- **FR-MIG-002** The system shall keep each default the import applied that
+  someone must check (the kinds ADR-048 keeps: negative stock, stock that
+  doesn't add up, missing and conflicting prices, a name in two categories, a
+  tool uncounted or checked out, a merged repeat, "To be placed", a mapping
+  row changed for the reviewer, an SKU joining different names, a rack with no
+  room, a name not on the lists) as an open data exception; list them for the
+  store controller with what to do and, where the workbook gives one, the
+  sheet and row; and let each be confirmed or marked fixed once, keeping who
+  and when. Required Stock left blank (imported as 0, shown as Not set on
+  Stock status) and notes that change nothing are not kept. *(→ BR-016)*
+  *Status:* Implemented: Data to check (ADR-048). A name in two categories
+  has no single sheet and row, and no link to a screen that fixes it.
 
 ## Job tracking
 - **FR-OPS-001** The system shall keep each project's schedules of steps with

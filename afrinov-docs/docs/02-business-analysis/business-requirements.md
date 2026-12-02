@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-003 updated=2026-12-02 by="Ntokozo Maselala" body=456c6a6d32f6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-003 updated=2026-12-02 by="Ntokozo Maselala" body=5f516d75c779 -->
 
 # Business Requirements
 
@@ -82,7 +82,7 @@ pilot on live projects has not started.
 
 **BR-016** The organisation must not lose what its stock workbook knew when it
 moves off it: the codes people know items by, how places were spelled, items
-bought and counted in packs, and every assumption made while loading it, which
+bought and counted in packs, and the assumptions made while loading it that
 someone must then check.
 *Status:* Implemented (ADR-048): item codes, location aliases, packs on items,
 and data exceptions worked through on Data to check.

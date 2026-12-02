@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-02 by="Ntokozo Maselala" body=66635894721d -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-02 by="Ntokozo Maselala" body=29562a35b4c4 -->
 
 # Business Rules
 
@@ -36,7 +36,7 @@ column says how the platform implements each rule today.
 | (new, no ID) | With procurement on, stock is received into the store only against an approved Stores order | ADR-022 | `POST /stock-receipts`, and `POST /goods-receipts` without an order, refused (400); the order must be APPROVED or PARTIALLY_RECEIVED |
 | (new, no ID) | Returned stock cannot exceed what is still out on the issue | Platform rule (no workbook source) | Return quantity ≤ issued − already returned |
 | (new, no ID) | An item counted in packs is kept in its measured unit; a pack is a view of it | Paint and flux counted in tins and bags (ADR-048) | `pack_size` and `pack_label` on a measured item; stock, issues and the whole-unit rule stay in the unit; the import multiplies workbook counts by the size and divides the price |
-| (new, no ID) | Every default the workbook import takes is checked by a person | ADR-048 | A data exception per default, closed once as confirmed or fixed on Data to check |
+| (new, no ID) | Every default the workbook import takes that someone must check is checked by a person | ADR-048 | A data exception per default of the kinds ADR-048 keeps (not Required Stock left blank), closed once as confirmed or fixed on Data to check |
 | (new, no ID) | A quality plan is approved by the Workshop Manager, signed on paper, and never changed once approved except by an approved revision | Quality's paper QCP (ADR-055, ADR-056) | Approval by role; the signed scan uploaded; one draft and one approved plan per project |
 | (new, no ID) | A project is not completed with its quality file open | ADR-051, ADR-056 | Refused while a plan is a draft, an NCR is open, or an approved plan's signed copy is missing |
 | (new, no ID) | The client's data pack is released only when complete | ADR-052, ADR-053 | Approved only from the signed index, as the latest version, with no gaps and nothing changed since |

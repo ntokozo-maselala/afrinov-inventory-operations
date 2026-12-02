@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-007 updated=2026-12-02 by="Ntokozo Maselala" body=ac721f394055 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-007 updated=2026-12-02 by="Ntokozo Maselala" body=aa929f0457fa -->
 
 # Gap Analysis: AS-IS vs TO-BE
 
@@ -26,7 +26,7 @@
 | Tools tracked via a `Check In/Out` column, easy to leave inconsistent | Can't reliably answer "who currently has this tool" | Explicit Tool state machine (`03-domain/state-machines.md`) | Implemented (2026-10-13): check-out and check-in as ledger movements, Tools page with who has what, overdue loans; Tools register imported |
 | Dashboard manually refreshed via dropdown selectors | Point-in-time snapshot, not live; requires opening the file | Live reporting views computed from the ledger | Implemented (dashboard, reports, month-end) |
 | Items bought in tins and bags counted as whole units; workbook Product IDs only in free text | Half a tin refused or read as half a litre; nobody can find an item by its old code | Measured units with packs; earlier codes kept per item | Implemented (ADR-048) |
-| Assumptions made while loading the workbook (negative stock as 0, the first of two prices, no place) | Silent defaults become the record | Each kept as a data exception until a person confirms or fixes it | Implemented: Data to check (ADR-048) |
+| Assumptions made while loading the workbook (negative stock as 0, the price chosen when two conflict, no place) | Silent defaults become the record | Each kept as a data exception until a person confirms or fixes it | Implemented: Data to check (ADR-048) |
 | Quality file kept as loose files in OneDrive, data pack assembled by hand | No view of what is still missing before the client's pack; open NCRs don't stop a job closing | Plan, records and a generated data pack in the system | Implemented (ADR-049 to ADR-059); pilot not started |
 | Office equipment (`Office Device List`) mixed into the same workbook family conceptually, but structurally different (no IN/OUT) | Blurs inventory (consumed) with fixed assets (owned, assigned, insured) | Explicitly out of scope for v1; candidate separate Asset Management module | Out of scope (not built) |
 

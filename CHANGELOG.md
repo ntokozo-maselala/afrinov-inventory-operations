@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-02 by="Ntokozo Maselala" body=8f4f96bbed40 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-02 by="Ntokozo Maselala" body=a1dd28d4a694 -->
 
 # Changelog
 
@@ -98,8 +98,9 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   Workshop supervisor, the Quality Engineer and the client, and its scan
   uploaded; an approved plan changes only by an approved revision.
   **Records** (NCRs, concessions, technical queries, Certificates of
-  Conformance, documents and Dimensional Inspection Reports) are raised
-  against the plan's steps with their paper forms' fields and files (PDF,
+  Conformance, documents and Dimensional Inspection Reports) are raised,
+  linked to a step of the plan where they concern one, with their paper
+  forms' fields and files (PDF,
   JPEG or PNG, up to 10 MB, kept in the database); the COC, concession and
   inspection report print for signing and take their signed copies. The
   **data pack** follows a project's index, printed, signed and uploaded; it

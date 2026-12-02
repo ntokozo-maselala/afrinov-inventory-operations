@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-02 by="Ntokozo Maselala" body=cddbca2b4a1f -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-02 by="Ntokozo Maselala" body=5762c55fc34e -->
 
 # Audit Model
 
@@ -41,7 +41,7 @@ Two records answer "who changed what, when":
 | Data to check | UPDATE on `DataException` (confirmed or fixed, with the note; once) |
 | Quality plans | CREATE, UPDATE, DISCARD, APPROVE, SEND_BACK, REVISE, UPLOAD_SIGNED (entity `QualityPlan`, ADR-049, ADR-055, ADR-056) |
 | Quality records | Each step of a record, as its own history row in `quality_record_events` (only added) and an audit entry on `QualityRecord`: RAISE, ISSUE (a COC), FILE (a document), PREPARE (an inspection report), EDIT, the actions (CORRECT, CLOSE, APPROVE, REJECT, ANSWER, WITHDRAW), FILE_UNDER (an index item), ADD_FILE, ADD_SIGNED_COPY and REMOVE_FILE; an NCR closed as not effective or the originator not satisfied is NOT_EFFECTIVE or NOT_SATISFIED (ADR-051) |
-| Data pack index and pack | CREATE, UPDATE, REVISE, UPLOAD_SIGNED on `DataPackIndex`; GENERATE and APPROVE on `DataPack` (ADR-052, ADR-053) |
+| Data pack index and pack | CREATE, UPDATE, REVISE, SIGN (its stamped scan uploaded) on `DataPackIndex`; GENERATE and APPROVE on `DataPack` (ADR-052, ADR-053) |
 | Settings | SETTING_UPDATE, SETTING_BULK_UPDATE, SETTING_RESET (one section; `after.section`). Switching off a two-person check keeps `after.reason` (ADR-039) |
 
 **Not written to the audit log** (the ledger row still records the actor

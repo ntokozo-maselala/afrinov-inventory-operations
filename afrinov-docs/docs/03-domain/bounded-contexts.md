@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-02 by="Ntokozo Maselala" body=c7dcf49b381c -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-02 by="Ntokozo Maselala" body=3967d25c9ca7 -->
 
 # Bounded Contexts
 
@@ -39,7 +39,8 @@
 | Operations Context         |   backend module: operations/
 |                            |
 | Project (master record)    |
-| ProjectSchedule, Step      |   (job tracking, ADR-032)
+| ProjectSchedule,           |
+| ProjectStep                |   (job tracking, ADR-032)
 | Recipient ("Issued To")    |
 +--------------+-------------+
                |

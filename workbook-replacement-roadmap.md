@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-009 updated=2026-12-02 by="Ntokozo Maselala" body=80d42b3de0c0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-009 updated=2026-12-02 by="Ntokozo Maselala" body=c6615882a734 -->
 
 # Afrinov Inventory Platform: Workbook Replacement Roadmap
 
@@ -268,13 +268,13 @@ These are built only once the business asks for them (see Open decisions).
 - ~~Requests for quotation from the RFQ sheet of the Manhours and Material workbook~~ Done: raised for a project or Stores, sent to suppliers as a PDF each, quotes recorded with the supplier's own PDF, compared side by side and awarded as a draft purchase order (`afrinov-docs/docs/13-project-management/roadmaps/rfq-roadmap.md`). The date from which RFQs are raised in the app only is still to be set.
 - Low-stock email alerts to the buyer
 - Office asset register (from the Office Device List)
-
-Built since, outside the stock workbook's scope and with roadmaps of their
-own: job tracking (ADR-032, `afrinov-docs/docs/13-project-management/roadmaps/project-tracking-roadmap.md`),
-Sales RFQs, and Quality Control (ADR-049 to ADR-059,
-`afrinov-docs/docs/13-project-management/roadmaps/quality-control-roadmap.md`).
 - Scrap sales log (kg per metal, rand value)
 - Printed QR labels for racks and items
+
+Built since, outside the stock workbook's scope: job tracking (ADR-032,
+`afrinov-docs/docs/13-project-management/roadmaps/project-tracking-roadmap.md`),
+Sales RFQs (no roadmap of their own), and Quality Control (ADR-049 to ADR-059,
+`afrinov-docs/docs/13-project-management/roadmaps/quality-control-roadmap.md`).
 
 ## Data migration
 

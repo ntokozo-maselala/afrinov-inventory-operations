@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-004 updated=2026-12-02 by="Ntokozo Maselala" body=1eaec79de8ee -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-004 updated=2026-12-02 by="Ntokozo Maselala" body=9a69101ed338 -->
 
 # Data Architecture
 
@@ -18,9 +18,9 @@
 |---|---|---|
 | Master data | Material (with MaterialCode), Location (with LocationAlias; racks are locations), Supplier, Project, Recipient, User, LabourRate | Changes rarely, referenced everywhere |
 | Transactional data | InventoryTransaction, PurchaseOrder (+lines), GoodsReceipt (+lines), Rfq, SalesRfq, AdjustmentRequest, IssueRequest, ReceiptConfirmation, ProjectSchedule (+steps) | Created continuously; ledger rows are never updated or deleted by any endpoint |
-| Quality records and documents | QualityPlan (+steps, signed copy), QualityRecord (+events, files), DataPackIndex, DataPack | Each project's quality file (ADR-049); uploaded scans and files (PDF, JPEG, PNG up to 10 MB) and each generated pack PDF are kept **in the database**, in their own tables so a plan or record list never loads them |
+| Quality records and documents | QualityPlan (+steps, signed copy), QualityRecord (+events, files), DataPackIndex, DataPack | Each project's quality file (ADR-049); uploaded scans and files (PDF, JPEG, PNG up to 10 MB) and each generated pack PDF are kept **in the database**: record files in `quality_files`, a plan's signed copy in `quality_plan_signed_copies` and each pack's PDF in `data_packs`, so a plan or record list never loads them; a signed index's scan is held on its own `data_pack_indexes` row |
 | Import knowledge | DataException | Written once by the workbook import; status changes, rows never deleted (ADR-048) |
-| Reference data | Enums: MaterialCategory, LocationType, InventoryTransactionType, AdjustmentReasonCode, RecipientType, RoleName, the quality statuses and kinds; tables: Role, Permission, UnitOfMeasure, the built-in data pack index | Small, mostly static |
+| Reference data | Enums: MaterialCategory, LocationType, InventoryTransactionType, AdjustmentReasonCode, RecipientType, RoleName, the quality statuses and kinds; tables: Role, Permission, UnitOfMeasure, DataPackIndexTemplateItem (`data_pack_index_template_items`, the built-in default index, migration 82) | Small, mostly static |
 | Configuration | Setting (typed key/value, catalog in `settings.service.ts`) | Edited by administrators, audited |
 | Derived data | InventoryBalance; report figures (stock value, stock status, month-end, consumption) | Computed from the ledger; never a separate source of truth |
 | Audit data | AuditLogEntry | Written by services; no endpoint updates or deletes it |

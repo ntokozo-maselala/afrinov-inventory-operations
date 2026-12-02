@@ -7,11 +7,13 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-BE-005 updated=2026-12-02 by="Ntokozo Maselala" body=52c6f09826ea -->
+<!-- /afrinov:document-control id=AFRI-OMS-BE-005 updated=2026-12-02 by="Ntokozo Maselala" body=3b7fddec96f7 -->
 
 # Backend system inventory
 
-**Evidence date:** 2026-10-23. This inventory describes the code in
+**Evidence date:** 2026-10-23; the module rows, migration count, runtime
+dependencies and timers re-checked against `6bcf296` on 2026-12-02. This
+inventory describes the code in
 [`afrinov-platform/apps/backend`](../../../afrinov-platform/apps/backend/).
 
 ## Boundary and runtime
@@ -62,12 +64,18 @@ for environment behavior.
 | `src/openapi/document.ts` | Static OpenAPI document assembled from route schemas/operations and conditionally served by Swagger plugins. |
 | `scripts/` | Admin password rotation, diagnostics, workbook/supplier imports, and rack/location conversion. Several scripts write to the `DATABASE_URL` database. |
 | `integration/` | Real-socket API tests against a real PostgreSQL database; rows are left behind and are isolated by random suffixes, not rolled back. |
-| `prisma/schema.prisma`, `prisma/migrations/` | PostgreSQL schema definition and 23 ordered SQL migrations. |
+| `prisma/schema.prisma`, `prisma/migrations/`, `prisma/rollbacks/` | PostgreSQL schema definition, 87 ordered SQL migration folders at `6bcf296`, and tested rollback scripts for most migrations from 73 on (ADR-047; none for 76 or 83). |
 
 The module folders organize a **modular monolith**, not separately deployable
-services. There is no queue, scheduler, remote service client, blob store,
-external authentication provider, or metrics/tracing client in this backend's
-runtime dependency graph. Excel and PDF libraries produce files in-process.
+services. There is no queue, job scheduler library, remote service client,
+blob store, external authentication provider, or metrics/tracing client in
+this backend's runtime dependency graph. Two in-process timers started from
+`server.ts` stand in for a scheduler: an hourly `setInterval` that prunes
+idempotency keys, and the stock reconciliation job, which ticks at start-up
+and hourly and runs the stock check once a day (ADR-047). Excel and PDF
+libraries (exceljs, pdfkit, and `pdf-lib` for merging the quality data pack's
+filed PDFs and images) produce files in-process; uploaded and generated files
+are stored in PostgreSQL, not on disk.
 
 ## Package scripts
 

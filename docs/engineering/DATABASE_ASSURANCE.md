@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-12-02 by="Ntokozo Maselala" body=d6a84690ff90 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-12-02 by="Ntokozo Maselala" body=5fa03bc2a345 -->
 
 # Database assurance
 
@@ -278,8 +278,10 @@ again straight after 80 is put back). Rollbacks run newest first: 87, 86, 85,
 `workbook-memory.real-http.test.ts`, `quality-plans.real-http.test.ts`,
 `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`,
 `data-packs.real-http.test.ts`, `data-pack-index.real-http.test.ts`. Quality
-files and generated packs are stored in the database (`bytea`, up to 10 MB a
-file), so they are in every backup and grow it.
+files and generated packs are stored in the database (`bytea`; an upload is
+capped at 10 MB, while a generated pack has no upper limit beyond a size
+above 0, and holds every file filed under its index), so they are in every
+backup and grow it.
 
 ## Backup, restore and rollback
 

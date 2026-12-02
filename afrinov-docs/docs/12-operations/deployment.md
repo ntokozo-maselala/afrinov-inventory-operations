@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-02 by="Ntokozo Maselala" body=6d7ac54ca535 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-02 by="Ntokozo Maselala" body=fbb45cb30d5a -->
 
 # Deployment
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12; accounts (7.3), the import's kept data and Data to check (10.5) and upkeep against 6bcf296, 2026-12-02
 
 This is the step-by-step guide for putting Afrinov Inventory into production,
 from an empty server to the day the workbook is retired, and for looking after
@@ -476,7 +476,7 @@ second import.
 The import also keeps what it learnt (ADR-048): each item's workbook Product
 IDs, each spelling of a place, packs (an item counted in tins is kept in l,
 its count multiplied by the pack size and its price divided by it), and every
-default it applied: negative stock taken as 0, the first of two prices, an
+default it applied: negative stock taken as 0, the price chosen when two conflict, an
 item put in "To be placed" and the rest. Those defaults are listed on **Data
 to check** (Operations) for the store controller, counted on the Dashboard,
 and closed one by one as **Confirmed** or **Fixed** in the first weeks. They

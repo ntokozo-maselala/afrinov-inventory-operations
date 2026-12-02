@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-004 updated=2026-12-02 by="Ntokozo Maselala" body=7424a73785c2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-004 updated=2026-12-02 by="Ntokozo Maselala" body=870fff79881c -->
 
 # Documentation index
 
@@ -51,8 +51,10 @@ audits, project entry points, and code-adjacent guides.
   [project tracking](../afrinov-docs/docs/13-project-management/roadmaps/project-tracking-roadmap.md),
   and [quality control](../afrinov-docs/docs/13-project-management/roadmaps/quality-control-roadmap.md),
   whose process is [Quality Control of a Project](../afrinov-docs/docs/04-processes/quality-control.md).
-- What the workbook import keeps and the **Data to check** page (ADR-048) are
-  described in [`07-data/migration-strategy.md`](../afrinov-docs/docs/07-data/migration-strategy.md).
+- What the workbook import keeps and the data exceptions it records (ADR-048)
+  are described in [`07-data/migration-strategy.md`](../afrinov-docs/docs/07-data/migration-strategy.md);
+  the **Data to check** page that works through them is in the
+  [page inventory](../afrinov-docs/docs/09-frontend/page-inventory.md).
 - UAT, acceptance, stakeholder review, and readiness records are in
   [`14-validation`](../afrinov-docs/docs/14-validation/).
 - Repository orientation and the main workbook replacement plan remain at

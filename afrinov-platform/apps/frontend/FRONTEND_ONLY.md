@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DEV-003 updated=2026-12-02 by="Ntokozo Maselala" body=dfb07aee61d5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DEV-003 updated=2026-12-02 by="Ntokozo Maselala" body=b7e8b94727bc -->
 
 # Frontend-only development mode
 
@@ -164,7 +164,8 @@ emulated:
   route (none currently called by the UI).
 - **Quality Control and Data to check** — the mock serves no `/quality-*`,
   `/data-pack*`, `/quality-files` or `/data-exceptions` routes, so those
-  pages show their error state (`No mock route for …`). Exercise them against
+  pages show a "not found" error state (the mock answers `NOT_FOUND`, and the
+  screen shows its own wording, not the mock's message). Exercise them against
   a real backend; their page tests and the backend integration suites
   (`quality-*.real-http.test.ts`, `data-pack*.real-http.test.ts`,
   `data-exceptions.real-http.test.ts`) cover them.
