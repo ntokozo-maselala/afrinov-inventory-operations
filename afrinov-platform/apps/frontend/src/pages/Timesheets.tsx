@@ -346,16 +346,19 @@ function DayDialog({ workDate, person, day, suggestions, ordinaryStart, canRecor
                       </optgroup>
                     </Select>
                   ) : (
-                    <div className="text-sm py-2">{current?.entries[i]?.step ? `${current.entries[i]!.step!.projectNumber}: ${current.entries[i]!.step!.name}` : current?.entries[i]?.activity?.name ?? '—'}</div>
+                    <div className="text-sm py-1">
+                      {current?.entries[i]?.step ? `${current.entries[i]!.step!.projectNumber}: ${current.entries[i]!.step!.name}` : current?.entries[i]?.activity?.name ?? '—'}
+                      {/* Under its own stretch, however long, so it never wraps onto the next row. */}
+                      {current?.entries[i] && (
+                        <div className="text-xs text-surface-500">
+                          {minutesText(current.entries[i]!.minutes)}
+                          {current.entries[i]!.minutes - current.entries[i]!.split.ordinary > 0 && `, of which ${minutesText(current.entries[i]!.minutes - current.entries[i]!.split.ordinary)} overtime`}
+                          {current.entries[i]!.cost && ` · ${formatMoney(current.entries[i]!.cost)}`}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </Field>
-                {current?.entries[i] && !editable && (
-                  <span className="text-xs text-surface-500 pb-2">
-                    {minutesText(current.entries[i]!.minutes)}
-                    {current.entries[i]!.minutes - current.entries[i]!.split.ordinary > 0 && `, of which ${minutesText(current.entries[i]!.minutes - current.entries[i]!.split.ordinary)} overtime`}
-                    {current.entries[i]!.cost && ` · ${formatMoney(current.entries[i]!.cost)}`}
-                  </span>
-                )}
                 {editable && <Button size="sm" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove stretch ${i + 1}`}><Icon.Trash size={12} /></Button>}
               </div>
             ))}
