@@ -71,6 +71,12 @@ export interface AuthContextValue {
    * sign-in page can explain why the user is suddenly signed out. */
   sessionExpired: boolean;
   login: (email: string, password: string) => Promise<{ user: AuthUser; landingPath: string }>;
+  /**
+   * Where the last sign-in should land (by role or the Settings choice). The
+   * sign-in page and the guard that moves a signed-in user off it both go here,
+   * so whichever runs last can't send the user somewhere else.
+   */
+  landingPath?: string | null;
   logout: () => void;
   /** Change your own password; the session carries on with the new token (ADR-036). */
   changePassword: (currentPassword: string, newPassword: string) => Promise<AuthUser>;
@@ -91,6 +97,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(() => readPersistedSession()?.user ?? null);
   const [loading, setLoading] = useState<boolean>(false);
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
+  const [landingPath, setLandingPath] = useState<string | null>(null);
 
   // A 401 from any request means the token that request carried is no longer
   // accepted. The API client announces it once, with the rejected token; here
@@ -162,6 +169,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const login = useCallback(async (email: string, password: string) => {
     const result = await serviceLogin(email, password);
+    setLandingPath(result.landingPath);
     setUser(result.user);
     writePersistedSession(result.user);
     setSessionExpired(false);
@@ -188,8 +196,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, sessionExpired, login, logout, changePassword }),
-    [user, loading, sessionExpired, login, logout, changePassword],
+    () => ({ user, loading, sessionExpired, landingPath, login, logout, changePassword }),
+    [user, loading, sessionExpired, landingPath, login, logout, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
