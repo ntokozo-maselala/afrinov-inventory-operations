@@ -77,6 +77,20 @@ export const PermissionCode = {
   // The workshop's part (ADR-055, ADR-056): drafting and editing a plan, and
   // raising and filing quality records. Plans are signed on paper.
   ContributeQuality: 'contribute:quality',
+  // Project Control (ADR-060). A project's budget and spend in rand: the
+  // Director, the CEO and Admin; a project's own manager sees that project's
+  // without it. Margin stays with view:sales_rfq.
+  ViewProjectBudget: 'view:project_budget',
+  // Accepting an approved Sales RFQ as the project's budget, once the client orders.
+  AcceptProjectBudget: 'accept:project_budget',
+  // Recording each worker's day: the timekeeper and the Workshop Manager.
+  RecordTime: 'record:time',
+  // Approving a recorded day, or sending it back. The service also asks for the
+  // Workshop Manager's or the Director's role, and never someone who recorded
+  // or changed that day, so Admin approves only by holding one of those roles.
+  ApproveTime: 'approve:time',
+  // Seeing timesheets, clock times and overtime by person.
+  ViewTime: 'view:time',
 } as const;
 
 export type PermissionCodeValue = (typeof PermissionCode)[keyof typeof PermissionCode];
@@ -144,9 +158,14 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
   APPROVER: [PermissionCode.ViewPurchaseOrder, PermissionCode.ViewReports],
   // These open the orders they sign. Who signs which order is decided in po-approval.ts.
   PROCUREMENT_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewReports],
-  DIRECTOR: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ApproveSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports],
-  CEO: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports],
-  WORKSHOP_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ManageLabourRates, PermissionCode.ViewQuality, PermissionCode.ContributeQuality, PermissionCode.ViewReports],
+  DIRECTOR: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ApproveSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports,
+    // Project Control (ADR-060): budgets and spend, accepting a budget, and standing in to approve a day.
+    PermissionCode.ViewProjectBudget, PermissionCode.AcceptProjectBudget, PermissionCode.ApproveTime, PermissionCode.ViewTime],
+  CEO: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports,
+    PermissionCode.ViewProjectBudget, PermissionCode.ViewTime],
+  WORKSHOP_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ManageLabourRates, PermissionCode.ViewQuality, PermissionCode.ContributeQuality, PermissionCode.ViewReports,
+    // Records the crew's days, and approves those a timekeeper recorded (ADR-060).
+    PermissionCode.RecordTime, PermissionCode.ApproveTime, PermissionCode.ViewTime],
   // Owns each project's Quality Control Plan (ADR-049): drafts it, and uploads it signed on paper (ADR-056).
   QUALITY_ENGINEER: [PermissionCode.ViewQuality, PermissionCode.ManageQuality, PermissionCode.ViewReports],
   // Sales prices jobs for clients, so the project has to exist first. No
@@ -156,7 +175,11 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
     PermissionCode.ManageSalesRfq,
     PermissionCode.ManageProjects,
     PermissionCode.ViewReports,
+    // The client has ordered: the approved quotation becomes the project's budget (ADR-060).
+    PermissionCode.AcceptProjectBudget,
   ],
+  // Records each worker's day for the Workshop Manager to approve (ADR-060).
+  TIMEKEEPER: [PermissionCode.RecordTime, PermissionCode.ViewTime, PermissionCode.ViewReports],
   TECHNICIAN: [
     PermissionCode.IssueInventory,
     PermissionCode.CheckOutTool,

@@ -30,6 +30,8 @@ const db = {
   loans: [] as Array<{ id: string; materialId: string; sku: string; projectNumber: string; lent: number; back: number }>,
   waiting: new Map<string, number>(),
   waitingIssues: new Map<string, number>(),
+  // Working days with time on a project, not yet approved (ADR-060).
+  waitingDays: new Map<string, number>(),
   locks: 0,
 };
 
@@ -119,6 +121,10 @@ function makePrisma(): unknown {
       count: async ({ where }: { where: { OR: Array<{ projectNumber?: string; heldForProject?: string }> } }) =>
         db.waiting.get(where.OR[0]!.projectNumber ?? '') ?? 0,
     },
+    timesheet: {
+      count: async ({ where }: { where: { entries: { some: { step: { schedule: { projectNumber: string } } } } } }) =>
+        db.waitingDays.get(where.entries.some.step.schedule.projectNumber) ?? 0,
+    },
     issueRequest: {
       count: async ({ where }: { where: { projectNumber: string } }) => db.waitingIssues.get(where.projectNumber) ?? 0,
     },
@@ -151,6 +157,7 @@ beforeEach(() => {
   db.loans.length = 0;
   db.waiting.clear();
   db.waitingIssues.clear();
+  db.waitingDays.clear();
   db.locks = 0;
   db.users.set('user-1', { id: 'user-1', name: 'Alice', email: 'alice@example.com' });
   db.users.set('user-2', { id: 'user-2', name: 'Bob', email: 'bob@example.com' });
@@ -238,6 +245,18 @@ describe('ProjectService', () => {
     db.waiting.clear();
     db.waitingIssues.clear();
     expect((await ProjectService.update({ projectNumber: 'P-8', status: 'CANCELLED' }, 'user-1', ADMIN))).toMatchObject({ status: 'CANCELLED', active: false });
+  });
+
+  // ADR-060: hours approved after it closes would change a closed job's cost.
+  it('refuses closing while a working day with time on it is not approved', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    await ProjectService.create({ projectNumber: 'P-11', name: 'X', status: 'ACTIVE' }, 'user-1');
+    db.waitingDays.set('P-11', 2);
+    const { blockers } = await ProjectService.closingCheck('P-11', 'COMPLETED');
+    expect(blockers).toEqual([{ kind: 'APPROVAL', text: expect.stringMatching(/2 working days with time on it not approved yet/) }]);
+    await expect(ProjectService.update({ projectNumber: 'P-11', status: 'COMPLETED' }, 'user-1', ADMIN)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    db.waitingDays.clear();
+    expect((await ProjectService.update({ projectNumber: 'P-11', status: 'COMPLETED' }, 'user-1', ADMIN)).status).toBe('COMPLETED');
   });
 
   // System audit E2: status decides whether a project is active.

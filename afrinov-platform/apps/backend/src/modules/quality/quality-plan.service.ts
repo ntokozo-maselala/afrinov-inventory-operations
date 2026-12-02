@@ -330,11 +330,16 @@ export const QualityPlanService = {
       if (existing) {
         throw Errors.conflict(`Project ${projectNumber} already has a quality plan (Rev ${existing.revision}): open it, or start a new revision.`, { planId: existing.id });
       }
+      // The client's order number is typed once, when the quotation becomes the
+      // budget (ADR-060, D11); a draft takes it from there unless one is given.
+      const ordered = input.clientOrderNumber === undefined
+        ? (await tx.projectBudget.findFirst({ where: { projectNumber, supersededAt: null }, select: { clientOrderRef: true } }))?.clientOrderRef ?? null
+        : input.clientOrderNumber;
       const created = await tx.qualityPlan.create({
         data: {
           projectNumber,
           revision: 0,
-          clientOrderNumber: text(input.clientOrderNumber, 100, 'The client order number'),
+          clientOrderNumber: text(ordered, 100, 'The client order number'),
           item,
           quantity: text(input.quantity, 50, 'The quantity'),
           drawingNumber: text(input.drawingNumber, 100, 'The drawing number'),

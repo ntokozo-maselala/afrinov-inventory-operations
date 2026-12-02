@@ -38,6 +38,8 @@ enum RoleName {
   SALES
   // Owns a project's Quality Control Plan, its records and its data pack (ADR-049).
   QUALITY_ENGINEER
+  // Records each worker's day for the Workshop Manager to approve (ADR-060).
+  TIMEKEEPER
 }
 
 // The signatures an order can need, in the order they are signed.
@@ -67,62 +69,70 @@ model User {
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
-  roles                      UserRole[]
-  settingsUpdated            Setting[]                   @relation("SettingUpdatedBy")
-  purchaseOrders             PurchaseOrder[]             @relation("PO_CreatedBy")
-  approvedPurchaseOrders     PurchaseOrder[]             @relation("PO_ApprovedBy")
-  shippedPurchaseOrders      PurchaseOrder[]             @relation("PO_ShippedBy")
-  deliveredPurchaseOrders    PurchaseOrder[]             @relation("PO_DeliveredBy")
-  cancelledPurchaseOrders    PurchaseOrder[]             @relation("PO_CancelledBy")
-  closedPurchaseOrders       PurchaseOrder[]             @relation("PO_ClosedBy")
-  purchaseOrderSignatures    PurchaseOrderSignature[]    @relation("PO_SignedBy")
-  goodsReceipts              GoodsReceipt[]              @relation("GR_ReceivedBy")
-  inventoryTransactions      InventoryTransaction[]
-  managedProjects            Project[]                   @relation("ProjectManager")
-  rfqs                       Rfq[]                       @relation("RFQ_CreatedBy")
-  sentRfqs                   Rfq[]                       @relation("RFQ_SentBy")
-  awardedRfqs                Rfq[]                       @relation("RFQ_AwardedBy")
-  cancelledRfqs              Rfq[]                       @relation("RFQ_CancelledBy")
-  recommendedRfqs            Rfq[]                       @relation("RFQ_RecommendedBy")
-  rfqQuoteFiles              RfqQuoteFile[]              @relation("RFQ_QuoteFileUploadedBy")
-  salesRfqs                  SalesRfq[]                  @relation("SalesRfq_CreatedBy")
-  submittedSalesRfqs         SalesRfq[]                  @relation("SalesRfq_SubmittedBy")
-  approvedSalesRfqs          SalesRfq[]                  @relation("SalesRfq_ApprovedBy")
-  returnedSalesRfqs          SalesRfq[]                  @relation("SalesRfq_ReturnedBy")
-  cancelledSalesRfqs         SalesRfq[]                  @relation("SalesRfq_CancelledBy")
-  idempotencyKeys            IdempotencyKey[]
-  toolLoanExtensions         ToolLoanExtension[]
-  consumableOutcomes         ConsumableOutcome[]
-  materialStatusChanges      MaterialStatusChange[]
-  requestedAdjustments       AdjustmentRequest[]         @relation("AdjustmentRequestedBy")
-  decidedAdjustments         AdjustmentRequest[]         @relation("AdjustmentDecidedBy")
-  adjustmentRequestEvents    AdjustmentRequestEvent[]    @relation("AdjustmentRequestEventActor")
-  requestedIssues            IssueRequest[]              @relation("IssueRequestedBy")
-  decidedIssues              IssueRequest[]              @relation("IssueDecidedBy")
-  createdProjectSchedules    ProjectSchedule[]           @relation("ProjectScheduleCreatedBy")
-  assignedProjectSteps       ProjectStep[]               @relation("ProjectStepAssignee")
-  capturedReceipts           ReceiptConfirmation[]       @relation("ReceiptCapturedBy")
-  costChanges                MaterialCostChange[]
-  signIns                    SignInEvent[]
-  toolRepairsReported        ToolRepair[]                @relation("ToolRepairReportedBy")
-  toolRepairsResolved        ToolRepair[]                @relation("ToolRepairResolvedBy")
-  supplierReturns            SupplierReturn[]
+  roles                   UserRole[]
+  settingsUpdated         Setting[]                   @relation("SettingUpdatedBy")
+  purchaseOrders          PurchaseOrder[]             @relation("PO_CreatedBy")
+  approvedPurchaseOrders  PurchaseOrder[]             @relation("PO_ApprovedBy")
+  shippedPurchaseOrders   PurchaseOrder[]             @relation("PO_ShippedBy")
+  deliveredPurchaseOrders PurchaseOrder[]             @relation("PO_DeliveredBy")
+  cancelledPurchaseOrders PurchaseOrder[]             @relation("PO_CancelledBy")
+  closedPurchaseOrders    PurchaseOrder[]             @relation("PO_ClosedBy")
+  purchaseOrderSignatures PurchaseOrderSignature[]    @relation("PO_SignedBy")
+  goodsReceipts           GoodsReceipt[]              @relation("GR_ReceivedBy")
+  inventoryTransactions   InventoryTransaction[]
+  managedProjects         Project[]                   @relation("ProjectManager")
+  rfqs                    Rfq[]                       @relation("RFQ_CreatedBy")
+  sentRfqs                Rfq[]                       @relation("RFQ_SentBy")
+  awardedRfqs             Rfq[]                       @relation("RFQ_AwardedBy")
+  cancelledRfqs           Rfq[]                       @relation("RFQ_CancelledBy")
+  recommendedRfqs         Rfq[]                       @relation("RFQ_RecommendedBy")
+  rfqQuoteFiles           RfqQuoteFile[]              @relation("RFQ_QuoteFileUploadedBy")
+  salesRfqs               SalesRfq[]                  @relation("SalesRfq_CreatedBy")
+  submittedSalesRfqs      SalesRfq[]                  @relation("SalesRfq_SubmittedBy")
+  approvedSalesRfqs       SalesRfq[]                  @relation("SalesRfq_ApprovedBy")
+  returnedSalesRfqs       SalesRfq[]                  @relation("SalesRfq_ReturnedBy")
+  cancelledSalesRfqs      SalesRfq[]                  @relation("SalesRfq_CancelledBy")
+  idempotencyKeys         IdempotencyKey[]
+  toolLoanExtensions      ToolLoanExtension[]
+  consumableOutcomes      ConsumableOutcome[]
+  materialStatusChanges   MaterialStatusChange[]
+  requestedAdjustments    AdjustmentRequest[]         @relation("AdjustmentRequestedBy")
+  decidedAdjustments      AdjustmentRequest[]         @relation("AdjustmentDecidedBy")
+  adjustmentRequestEvents AdjustmentRequestEvent[]    @relation("AdjustmentRequestEventActor")
+  requestedIssues         IssueRequest[]              @relation("IssueRequestedBy")
+  decidedIssues           IssueRequest[]              @relation("IssueDecidedBy")
+  createdProjectSchedules ProjectSchedule[]           @relation("ProjectScheduleCreatedBy")
+  assignedProjectSteps    ProjectStep[]               @relation("ProjectStepAssignee")
+  capturedReceipts        ReceiptConfirmation[]       @relation("ReceiptCapturedBy")
+  costChanges             MaterialCostChange[]
+  signIns                 SignInEvent[]
+  toolRepairsReported     ToolRepair[]                @relation("ToolRepairReportedBy")
+  toolRepairsResolved     ToolRepair[]                @relation("ToolRepairResolvedBy")
+  supplierReturns         SupplierReturn[]
   // The recipient this person is at the counter, when they are one (system audit F5).
-  recipient                  Recipient?
-  monthCloses                MonthClose[]                @relation("MonthClosedBy")
-  createdQualityPlans        QualityPlan[]               @relation("QualityPlanCreatedBy")
-  approvedQualityPlans       QualityPlan[]               @relation("QualityPlanApprovedBy")
-  sentBackQualityPlans       QualityPlan[]               @relation("QualityPlanSentBackBy")
-  qualityPlanSignedCopies    QualityPlanSignedCopy[]
-  createdQualityRecords      QualityRecord[]             @relation("QualityRecordCreatedBy")
-  qualityRecordEvents        QualityRecordEvent[]        @relation("QualityRecordEventActor")
-  uploadedQualityFiles       QualityFile[]               @relation("QualityFileUploadedBy")
-  generatedDataPacks         DataPack[]                  @relation("DataPackGeneratedBy")
-  approvedDataPacks          DataPack[]                  @relation("DataPackApprovedBy")
-  dataPackIndexesCreated     DataPackIndex[]             @relation("DataPackIndexCreatedBy")
-  dataPackIndexesSigned      DataPackIndex[]             @relation("DataPackIndexSignedBy")
-  indexTemplateItems         DataPackIndexTemplateItem[]
-  resolvedDataExceptions     DataException[]             @relation("DataExceptionResolvedBy")
+  recipient               Recipient?
+  monthCloses             MonthClose[]                @relation("MonthClosedBy")
+  createdQualityPlans     QualityPlan[]               @relation("QualityPlanCreatedBy")
+  approvedQualityPlans    QualityPlan[]               @relation("QualityPlanApprovedBy")
+  sentBackQualityPlans    QualityPlan[]               @relation("QualityPlanSentBackBy")
+  qualityPlanSignedCopies QualityPlanSignedCopy[]
+  createdQualityRecords   QualityRecord[]             @relation("QualityRecordCreatedBy")
+  qualityRecordEvents     QualityRecordEvent[]        @relation("QualityRecordEventActor")
+  uploadedQualityFiles    QualityFile[]               @relation("QualityFileUploadedBy")
+  generatedDataPacks      DataPack[]                  @relation("DataPackGeneratedBy")
+  approvedDataPacks       DataPack[]                  @relation("DataPackApprovedBy")
+  dataPackIndexesCreated  DataPackIndex[]             @relation("DataPackIndexCreatedBy")
+  dataPackIndexesSigned   DataPackIndex[]             @relation("DataPackIndexSignedBy")
+  indexTemplateItems      DataPackIndexTemplateItem[]
+  // Project Control (ADR-060).
+  acceptedBudgets         ProjectBudget[]             @relation("ProjectBudgetAcceptedBy")
+  supersededBudgets       ProjectBudget[]             @relation("ProjectBudgetSupersededBy")
+  flaggedSchedules        ProjectSchedule[]           @relation("ProjectScheduleAtRiskBy")
+  recordedTimesheets      Timesheet[]                 @relation("TimesheetRecordedBy")
+  submittedTimesheets     Timesheet[]                 @relation("TimesheetSubmittedBy")
+  decidedTimesheets       Timesheet[]                 @relation("TimesheetDecidedBy")
+  timesheetEvents         TimesheetEvent[]            @relation("TimesheetEventActor")
+  resolvedDataExceptions  DataException[]             @relation("DataExceptionResolvedBy")
 
   @@map("users")
 }
@@ -371,6 +381,7 @@ model Project {
   qualityRecords        QualityRecord[]
   dataPackIndexes       DataPackIndex[]
   dataPacks             DataPack[]
+  budgets               ProjectBudget[]
 
   @@index([status])
   @@index([active])
@@ -401,12 +412,18 @@ model ProjectSchedule {
   // A joint job is tracked on one of its projects; these are the others it
   // covers, so their orders count towards its Procurement step.
   alsoCovers    String[]              @default([]) @map("also_covers")
+  // The project manager's own judgement that the job is at risk, and why
+  // (ADR-060). Cleared when it no longer is; each change is in the audit log.
+  atRiskReason  String?               @map("at_risk_reason")
+  atRiskAt      DateTime?             @map("at_risk_at")
+  atRiskById    String?               @map("at_risk_by_id")
   createdById   String                @map("created_by_id")
   createdAt     DateTime              @default(now()) @map("created_at")
   updatedAt     DateTime              @updatedAt @map("updated_at")
 
   project   Project       @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Restrict)
   createdBy User          @relation("ProjectScheduleCreatedBy", fields: [createdById], references: [id])
+  atRiskBy  User?         @relation("ProjectScheduleAtRiskBy", fields: [atRiskById], references: [id])
   steps     ProjectStep[]
 
   @@index([projectNumber])
@@ -436,12 +453,214 @@ model ProjectStep {
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  schedule ProjectSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  assignee User?           @relation("ProjectStepAssignee", fields: [assigneeId], references: [id])
+  schedule ProjectSchedule   @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  assignee User?             @relation("ProjectStepAssignee", fields: [assigneeId], references: [id])
+  crew     ProjectStepCrew[]
+  time     TimeEntry[]
 
   @@index([scheduleId, position])
   @@index([assigneeId])
   @@map("project_steps")
+}
+
+// ── Project Control (ADR-060) ───────────────────────────────────────────────
+
+// The approved Sales RFQ the client took, frozen as the project's budget when
+// Sales or the Director accepts it (D1). At cost, excl. VAT and markup (D2):
+// the quotation's price is the revenue. One budget is current per project (a
+// partial unique index on superseded_at IS NULL); a revised quote supersedes it
+// with a reason, and the old one stays.
+model ProjectBudget {
+  id               String    @id @default(uuid())
+  projectNumber    String    @map("project_number")
+  salesRfqId       String    @unique @map("sales_rfq_id")
+  // The client's order number, typed once here (D11): a new quality plan draft
+  // takes it from the current budget.
+  clientOrderRef   String?   @map("client_order_ref")
+  // Rand excl. VAT, as the Sales RFQ priced them, each line times its quantity.
+  labourCost       Decimal   @map("labour_cost") @db.Decimal(18, 2)
+  materialCost     Decimal   @map("material_cost") @db.Decimal(18, 2)
+  otherCost        Decimal   @map("other_cost") @db.Decimal(18, 2)
+  // The quotation's Delivery line: charged at cost, with no markup.
+  deliveryCost     Decimal   @map("delivery_cost") @db.Decimal(18, 2)
+  // The quotation's total excl. VAT: what the client pays.
+  revenueExVat     Decimal   @map("revenue_ex_vat") @db.Decimal(18, 2)
+  acceptedAt       DateTime  @default(now()) @map("accepted_at")
+  acceptedById     String    @map("accepted_by_id")
+  supersededAt     DateTime? @map("superseded_at")
+  supersededById   String?   @map("superseded_by_id")
+  supersededReason String?   @map("superseded_reason")
+
+  project      Project               @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Restrict)
+  salesRfq     SalesRfq              @relation(fields: [salesRfqId], references: [id], onDelete: Restrict)
+  acceptedBy   User                  @relation("ProjectBudgetAcceptedBy", fields: [acceptedById], references: [id])
+  supersededBy User?                 @relation("ProjectBudgetSupersededBy", fields: [supersededById], references: [id])
+  labour       ProjectBudgetLabour[]
+
+  @@index([projectNumber])
+  @@map("project_budgets")
+}
+
+// The hours a budget allows each trade: Σ hours × equipment line quantity over
+// the Sales RFQ's labour lines for that role, and what they cost.
+model ProjectBudgetLabour {
+  id           String  @id @default(uuid())
+  budgetId     String  @map("budget_id")
+  labourRateId String  @map("labour_rate_id")
+  // The role as the Sales RFQ named it.
+  role         String
+  hours        Decimal @db.Decimal(10, 2)
+  cost         Decimal @db.Decimal(18, 2)
+
+  budget     ProjectBudget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  labourRate LabourRate    @relation(fields: [labourRateId], references: [id], onDelete: Restrict)
+
+  @@unique([budgetId, labourRateId])
+  @@map("project_budget_labour")
+}
+
+// One person on a schedule step's crew, with the hours planned for them (an
+// effort, not a duration: a one-day step can hold two hours).
+model ProjectStepCrew {
+  id           String   @id @default(uuid())
+  stepId       String   @map("step_id")
+  recipientId  String   @map("recipient_id")
+  plannedHours Decimal  @map("planned_hours") @db.Decimal(7, 2)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  step      ProjectStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  recipient Recipient   @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+
+  @@unique([stepId, recipientId])
+  @@index([recipientId])
+  @@map("project_step_crew")
+}
+
+// Workshop time that isn't on a project: maintenance, cleaning, training,
+// waiting. Kept by the Workshop Manager; one in use is deactivated, never deleted.
+model WorkActivity {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  time TimeEntry[]
+
+  @@map("work_activities")
+}
+
+enum TimesheetStatus {
+  DRAFT
+  SUBMITTED
+  // Sent back with a reason, by the approver, or reopened after approval: open again.
+  RETURNED
+  APPROVED
+}
+
+// One person's working day (ADR-060): when they clocked in and out, and what
+// the time went on. Recorded by a timekeeper or the Workshop Manager, approved
+// by someone who neither recorded nor changed it. Only an approved day counts.
+model Timesheet {
+  id            String          @id @default(uuid())
+  recipientId   String          @map("recipient_id")
+  // The South African day the shift began on.
+  workDate      DateTime        @map("work_date") @db.Date
+  status        TimesheetStatus @default(DRAFT)
+  clockIn       DateTime        @map("clock_in")
+  // Null while the clock-out is missing; it can't be submitted then.
+  clockOut      DateTime?       @map("clock_out")
+  // Needed to submit a day that runs past midnight or past the overtime window.
+  note          String?
+  recordedById  String          @map("recorded_by_id")
+  recordedAt    DateTime        @default(now()) @map("recorded_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  submittedById String?         @map("submitted_by_id")
+  submittedAt   DateTime?       @map("submitted_at")
+  // The last approval, return or reopening.
+  decidedById   String?         @map("decided_by_id")
+  decidedAt     DateTime?       @map("decided_at")
+  returnReason  String?         @map("return_reason")
+  // The overtime rules the day was approved under, kept with it.
+  rules         Json?
+
+  recipient   Recipient        @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  recordedBy  User             @relation("TimesheetRecordedBy", fields: [recordedById], references: [id])
+  submittedBy User?            @relation("TimesheetSubmittedBy", fields: [submittedById], references: [id])
+  decidedBy   User?            @relation("TimesheetDecidedBy", fields: [decidedById], references: [id])
+  entries     TimeEntry[]
+  events      TimesheetEvent[]
+
+  @@unique([recipientId, workDate])
+  @@index([workDate])
+  @@index([status])
+  @@map("timesheets")
+}
+
+// A stretch of a day spent on one schedule step, or on one workshop activity.
+// The minutes are split by the overtime rules, and priced at the person's
+// trade, each time the day is saved; approving it fixes them.
+model TimeEntry {
+  id                     String   @id @default(uuid())
+  timesheetId            String   @map("timesheet_id")
+  startsAt               DateTime @map("starts_at")
+  endsAt                 DateTime @map("ends_at")
+  minutes                Int
+  stepId                 String?  @map("step_id")
+  activityId             String?  @map("activity_id")
+  note                   String?
+  ordinaryMinutes        Int      @map("ordinary_minutes")
+  weekdayOvertimeMinutes Int      @map("weekday_overtime_minutes")
+  saturdayMinutes        Int      @map("saturday_minutes")
+  sundayMinutes          Int      @map("sunday_minutes")
+  holidayMinutes         Int      @map("holiday_minutes")
+  labourRateId           String   @map("labour_rate_id")
+  // Rand per hour excl. VAT, the trade's rate when saved; fixed on approval.
+  hourlyRate             Decimal  @map("hourly_rate") @db.Decimal(18, 2)
+  // The minutes at the rate, each category at its multiplier.
+  cost                   Decimal  @db.Decimal(18, 2)
+
+  timesheet  Timesheet     @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+  step       ProjectStep?  @relation(fields: [stepId], references: [id], onDelete: Restrict)
+  activity   WorkActivity? @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  labourRate LabourRate    @relation(fields: [labourRateId], references: [id], onDelete: Restrict)
+
+  @@index([timesheetId])
+  // Time on a project, by step and by when, for its hours and spend.
+  @@index([stepId, startsAt])
+  @@index([activityId])
+  @@map("time_entries")
+}
+
+enum TimesheetEventKind {
+  RECORDED
+  CHANGED
+  SUBMITTED
+  RETURNED
+  APPROVED
+  REOPENED
+}
+
+// Every step of a timesheet, with the day as it stood after it. Only added.
+model TimesheetEvent {
+  id          String             @id @default(uuid())
+  timesheetId String             @map("timesheet_id")
+  seq         Int
+  kind        TimesheetEventKind
+  actorId     String             @map("actor_id")
+  at          DateTime           @default(now())
+  fromStatus  TimesheetStatus?   @map("from_status")
+  toStatus    TimesheetStatus    @map("to_status")
+  reason      String?
+  snapshot    Json
+
+  timesheet Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+  actor     User      @relation("TimesheetEventActor", fields: [actorId], references: [id])
+
+  @@unique([timesheetId, seq])
+  @@index([actorId])
+  @@map("timesheet_events")
 }
 
 // A project's Quality Control Plan (ADR-049): the inspection and test plan
@@ -560,25 +779,31 @@ enum RecipientType {
 // Names are unique ignoring case (index in migration 20260101000005).
 // Deactivate instead of deleting, so issue history keeps its recipient.
 model Recipient {
-  id             String        @id @default(uuid())
+  id             String            @id @default(uuid())
   name           String
   type           RecipientType
   notes          String?
-  active         Boolean       @default(true)
-  createdAt      DateTime      @default(now()) @map("created_at")
-  updatedAt      DateTime      @updatedAt @map("updated_at")
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
   // Counter PIN (ADR-034): workers and contractors confirm what they take with
   // it. Only the bcrypt hash is kept, and it never leaves the server. Wrong
   // tries count up to inventory.receiptPinTries, then the PIN locks until a
   // store controller unlocks it.
-  pinHash        String?       @map("pin_hash")
-  pinSetAt       DateTime?     @map("pin_set_at")
-  pinFailedTries Int           @default(0) @map("pin_failed_tries")
-  pinLockedAt    DateTime?     @map("pin_locked_at")
+  pinHash        String?           @map("pin_hash")
+  pinSetAt       DateTime?         @map("pin_set_at")
+  pinFailedTries Int               @default(0) @map("pin_failed_tries")
+  pinLockedAt    DateTime?         @map("pin_locked_at")
   // The user account of this person, when they have one, so a slip they issue
   // to themselves is seen (system audit F5). One account per recipient.
-  userId         String?       @unique @map("user_id")
-  user           User?         @relation(fields: [userId], references: [id])
+  userId         String?           @unique @map("user_id")
+  user           User?             @relation(fields: [userId], references: [id])
+  // A person's trade, as a role on the Labour rates list (ADR-060): what an
+  // hour of theirs is priced at, and which allowance it counts against.
+  labourRateId   String?           @map("labour_rate_id")
+  labourRate     LabourRate?       @relation(fields: [labourRateId], references: [id], onDelete: Restrict)
+  crewSteps      ProjectStepCrew[]
+  timesheets     Timesheet[]
 
   inventoryTransactions InventoryTransaction[]
   adjustmentRequests    AdjustmentRequest[]
@@ -1019,6 +1244,7 @@ model SalesRfq {
   materials      SalesRfqMaterial[]
   otherCosts     SalesRfqOtherCost[]
   allowances     SalesRfqMaterialAllowance[]
+  budget         ProjectBudget?
 
   @@index([status])
   @@index([projectNumber])
@@ -1164,7 +1390,10 @@ model LabourRate {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  lines SalesRfqLabourLine[]
+  lines       SalesRfqLabourLine[]
+  workers     Recipient[]
+  budgetRows  ProjectBudgetLabour[]
+  timeEntries TimeEntry[]
 
   @@map("labour_rates")
 }
@@ -2022,30 +2251,30 @@ enum QualityDocumentSection {
 }
 
 model QualityRecord {
-  id                      String                  @id @default(uuid())
-  projectNumber           String                  @map("project_number")
-  kind                    QualityRecordKind
+  id               String                  @id @default(uuid())
+  projectNumber    String                  @map("project_number")
+  kind             QualityRecordKind
   // NCR-1404-001, CR-1404-001, TQ-1404-001, AFRI-COC-1404, DOC-1404-001.
-  number                  String                  @unique
-  status                  QualityRecordStatus
-  title                   String
+  number           String                  @unique
+  status           QualityRecordStatus
+  title            String
   // The step of the plan it belongs to, if any; moved to the same step of a revision.
-  stepId                  String?                 @map("step_id")
-  section                 QualityDocumentSection?
-  documentRevision        String?                 @map("document_revision")
+  stepId           String?                 @map("step_id")
+  section          QualityDocumentSection?
+  documentRevision String?                 @map("document_revision")
   // The data pack index item it is filed under (ADR-053), by its key; null: by its section or kind.
-  indexItemKey            String?                 @map("index_item_key")
+  indexItemKey     String?                 @map("index_item_key")
   // The form's fields, by kind (quality-record.service.ts).
-  fields                  Json                    @default("{}")
-  createdById             String                  @map("created_by_id")
-  createdAt               DateTime                @default(now()) @map("created_at")
-  updatedAt               DateTime                @updatedAt @map("updated_at")
+  fields           Json                    @default("{}")
+  createdById      String                  @map("created_by_id")
+  createdAt        DateTime                @default(now()) @map("created_at")
+  updatedAt        DateTime                @updatedAt @map("updated_at")
 
-  project               Project              @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
-  step                  QualityPlanStep?     @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  createdBy             User                 @relation("QualityRecordCreatedBy", fields: [createdById], references: [id])
-  events                QualityRecordEvent[]
-  files                 QualityFile[]
+  project   Project              @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  step      QualityPlanStep?     @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  createdBy User                 @relation("QualityRecordCreatedBy", fields: [createdById], references: [id])
+  events    QualityRecordEvent[]
+  files     QualityFile[]
 
   @@index([projectNumber, kind])
   @@index([stepId])
