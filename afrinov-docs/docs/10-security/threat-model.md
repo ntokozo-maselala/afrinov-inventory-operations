@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-008 updated=2026-12-03 by="Ntokozo Maselala" body=28240c378d4c -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-008 updated=2026-12-03 by="Ntokozo Maselala" body=9c93262a5572 -->
 
 # Threat Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; upload and quality read rows against 6bcf296, 2026-12-02; the job cost row against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; upload and quality read rows against 6bcf296, 2026-12-02; the job cost row against 03de161, 2026-12-03, and its labour rate audit guard against bddf4d8 (PR #235), 2026-12-03
 
 | Threat | Relevant because | Mitigation (intended) | Status in code |
 |---|---|---|---|
@@ -24,7 +24,7 @@
 | Sensitive data exposure | Stock value, supplier pricing could be commercially sensitive | Role-gated reporting | Partial: reports need `view:reports`, which every role (including VIEWER) holds; material unit costs are readable by any signed-in user via `/materials` |
 | Malicious or oversized uploads | Quality takes scans and files (and RFQs take quote PDFs) from signed-in users, and serves them back to others | Type checked from content, size capped, served as a download | Met for Quality: PDF, JPEG or PNG only, recognised from the first bytes rather than the declared type; 10 MB cap enforced before the body is read, and who is sending checked first; stored in the database, never on disk or executed; served with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`. The RFQ quote upload is checked less: only that the file starts with `%PDF-` (`putQuoteFile` in `rfq.service.ts`). Files are not scanned for malware |
 | Reading another project's quality file | Quality records can carry client drawings and reports | Per-project read check | Met: `view:quality` or being the project's manager, decided before a file is read |
-| A job's cost, rates and margin seen by the wrong people | Budgets, labour rates and margin are commercially sensitive, and a page that hides them still receives them | Cut on the server | Met: `controlViewer` leaves spend, costs and margin out of a project's figures for anyone without `view:project_budget` who isn't the project's manager, and margin out without `view:sales_rfq` too; a day's history and the overtime report show rates and costs only with `view:project_budget` (no manager exception); `GET /audit` hides budget entries without `view:project_budget` and labour rate entries from anyone who may not read the rates (ADR-060) |
+| A job's cost, rates and margin seen by the wrong people | Budgets, labour rates and margin are commercially sensitive, and a page that hides them still receives them | Cut on the server | Met: `controlViewer` leaves spend, costs and margin out of a project's figures for anyone without `view:project_budget` who isn't the project's manager, and margin out without `view:sales_rfq` too; a day's history shows rates and costs, and the overtime report costs, only with `view:project_budget` (no manager exception); `GET /audit` hides budget entries without `view:project_budget` and labour rate entries from anyone who may not read the rates (ADR-060) |
 | Cross-site requests from other origins | Browser-based SPA with bearer token | — | CORS allow-list; credentialed wildcard only with explicit `CORS_ALLOW_ANY=true`, outside production (production refuses to start with it, SEC-04) |
 
 ## Evidence

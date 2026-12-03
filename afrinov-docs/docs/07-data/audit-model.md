@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-03 by="Ntokozo Maselala" body=de351e63d489 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-03 by="Ntokozo Maselala" body=a2c774608841 -->
 
 # Audit Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02; Project Control rows against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02; Project Control rows against 03de161, 2026-12-03, and the Labour rates row against bddf4d8 (PR #235), 2026-12-03
 
 Two records answer "who changed what, when":
 

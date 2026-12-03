@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-004 updated=2026-12-03 by="Ntokozo Maselala" body=8b4e5ffd1f8e -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-004 updated=2026-12-03 by="Ntokozo Maselala" body=defe28a32aef -->
 
 # Authorization Model
 
@@ -30,7 +30,7 @@ without `view:quality`; a working day is approved only by the
 `WORKSHOP_MANAGER` or `DIRECTOR` role, never by whoever recorded, changed or
 submitted it, nor the person whose day it is, and a project's own manager
 sees its budget and spend without `view:project_budget`, though not the
-rates and costs of a day or the overtime report (ADR-060). Admin
+rates and costs of a day or the overtime report's costs (ADR-060). Admin
 holds every permission but approves these only by also holding the role. Roles are named bundles of permissions (see
 `08-api/authorization.md`). A user's effective permissions are the union
 across all assigned roles.

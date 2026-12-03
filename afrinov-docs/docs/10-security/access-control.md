@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-001 updated=2026-12-03 by="Ntokozo Maselala" body=63e60328ab16 -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-001 updated=2026-12-03 by="Ntokozo Maselala" body=026934270edc -->
 
 # Access Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; quality and Data to check against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; quality and Data to check against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03, and the labour rate audit guard against bddf4d8 (PR #235), 2026-12-03
 
 See `08-api/authorization.md` for the role table. Implementation notes:
 - *Intended:* deny-by-default, so an endpoint with no explicit permission
@@ -50,9 +50,9 @@ See `08-api/authorization.md` for the role table. Implementation notes:
 - A job's rand figures are cut on the server, not hidden in the page. A
   project's figures (`controlViewer`) carry budget, spend and costs only for
   `view:project_budget` or the project's own manager, and margin and revenue
-  only with `view:sales_rfq` too. A day's rates and costs (on the day, in its
-  history and in the overtime report) need `view:project_budget` itself:
-  managing a project doesn't show them. `GET /audit` leaves out budget
+  only with `view:sales_rfq` too. A day's rates and costs (on the day and in
+  its history), and the overtime report's costs, need `view:project_budget`
+  itself: managing a project doesn't show them. `GET /audit` leaves out budget
   entries without `view:project_budget`, and labour rate entries without
   `manage:labour_rates` or `view:sales_rfq` (ADR-060).
 - A working day is decided only by the Workshop Manager or the Director, never
