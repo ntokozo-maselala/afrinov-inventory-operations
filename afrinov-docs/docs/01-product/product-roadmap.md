@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-004</b></td>
 <td align="center"><b><i>Product Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-02 by="Ntokozo Maselala" body=a17f93e9fec8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-03 by="Ntokozo Maselala" body=2aef710b125e -->
 
 # Product Roadmap
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; milestones 4 and 7, Job tracking, Quality control and Sales against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; milestones 4 and 7, Job tracking, Quality control and Sales against 6bcf296, 2026-12-02; Project control against 03de161, 2026-12-03
 
 This sequencing follows the document dependency chain in
 `13-project-management/development-workflow.md`: understand the business
@@ -87,6 +87,17 @@ business; go-live proposed for 10 May 2027. See
 `13-project-management/roadmaps/quality-control-roadmap.md` and
 `04-processes/quality-control.md`.
 
+## Project control
+Each job measured against what Sales sold it for: its budget from the
+quotation the client ordered, crews and planned hours on its steps, working
+days recorded by the timekeeper and approved by the Workshop Manager,
+overtime by the owner's rules, hours and spend against the budget, the
+Project control overview, the project report and Capacity (ADR-060).
+*Status:* phases 1 to 5 built (PR #234). Phase 6, the ClickUp import, waits
+for a token or an export. See
+`13-project-management/roadmaps/project-control-roadmap.md` and
+`04-processes/project-control.md`.
+
 ## Sales
 Sales RFQs that price a job for a client, from Procurement's quotes and the
 labour rates, with the quotation PDF.
@@ -94,7 +105,8 @@ labour rates, with the quotation PDF.
 
 ## Future / candidate modules (not scheduled)
 Document management, fixed-asset register (Office Device List), scrap
-tracking, finance/GL integration, full project management (budgets, step
-dependencies, resource levelling), CRM. For Quality: measured sizes typed in
+tracking, finance/GL integration, payroll, the rest of full project
+management (step dependencies, milestones, resource levelling; budgets came
+with Project Control), CRM. For Quality: measured sizes typed in
 on screen (5d) and an incoming check at Receive stock with material
 certificates (5e).

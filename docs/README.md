@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-004</b></td>
 <td align="center"><b><i>Documentation index</i></b><br><i>Index</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-004 updated=2026-12-02 by="Ntokozo Maselala" body=870fff79881c -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-004 updated=2026-12-03 by="Ntokozo Maselala" body=4bd2349cd19d -->
 
 # Documentation index
 
@@ -49,8 +49,10 @@ audits, project entry points, and code-adjacent guides.
   [project material through the store](../afrinov-docs/docs/13-project-management/roadmaps/project-material-through-the-store-roadmap.md),
   [project on the order](../afrinov-docs/docs/13-project-management/roadmaps/project-on-the-order-roadmap.md),
   [project tracking](../afrinov-docs/docs/13-project-management/roadmaps/project-tracking-roadmap.md),
-  and [quality control](../afrinov-docs/docs/13-project-management/roadmaps/quality-control-roadmap.md),
-  whose process is [Quality Control of a Project](../afrinov-docs/docs/04-processes/quality-control.md).
+  [quality control](../afrinov-docs/docs/13-project-management/roadmaps/quality-control-roadmap.md),
+  whose process is [Quality Control of a Project](../afrinov-docs/docs/04-processes/quality-control.md),
+  and [project control](../afrinov-docs/docs/13-project-management/roadmaps/project-control-roadmap.md),
+  whose process is [Project Control](../afrinov-docs/docs/04-processes/project-control.md).
 - What the workbook import keeps and the data exceptions it records (ADR-048)
   are described in [`07-data/migration-strategy.md`](../afrinov-docs/docs/07-data/migration-strategy.md);
   the **Data to check** page that works through them is in the

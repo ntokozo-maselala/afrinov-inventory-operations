@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-003</b></td>
 <td align="center"><b><i>Component Architecture (Inventory module example)</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-003 updated=2026-12-02 by="Ntokozo Maselala" body=6235edea55cb -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-003 updated=2026-12-03 by="Ntokozo Maselala" body=d6489e43ccf7 -->
 
 # Component Architecture (Inventory module example)
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; file list against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; file list against 6bcf296, 2026-12-02; project-control against 03de161, 2026-12-03
 
 The inventory module as it exists in
 `afrinov-platform/apps/backend/src/modules/inventory/` (tests omitted):
@@ -67,6 +67,16 @@ service per aggregate (`quality-plan.service.ts`, `quality-record.service.ts`,
 (`qcp-template.ts`), and the PDFs it draws (`qcp-pdf.ts`, `forms-pdf.ts`,
 `data-pack-pdf.ts`, with pdfkit, merging filed PDFs and images with
 `pdf-lib`; the logo in `afrinov-logo.ts`).
+
+The `project-control/` module (ADR-060) has `project-control.routes.ts`, a
+service per aggregate (`budget.service.ts`, `timesheet.service.ts`,
+`work-activity.service.ts`), `control.service.ts` (every figure: a
+project's hours, spend, margin, material and signals; the overview;
+`CapacityService` and `OvertimeService`), and `time-rules.ts` (the
+overtime rules read from the `projects.*` settings, splitting each minute in
+South African time and pricing it). Crews and the at-risk flag are in
+`operations/project-schedule.service.ts`; the report's Excel and PDF are made
+in the browser (`lib/projectReportExport.ts`).
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/inventory/` — file list

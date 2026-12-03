@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-10-008</b></td>
 <td align="center"><b><i>Threat Model</i></b><br><i>Security</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-008 updated=2026-12-02 by="Ntokozo Maselala" body=cdbd29551464 -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-008 updated=2026-12-03 by="Ntokozo Maselala" body=42dcd25899bc -->
 
 # Threat Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; upload and quality read rows against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; upload and quality read rows against 6bcf296, 2026-12-02; the job cost row against 03de161, 2026-12-03
 
 | Threat | Relevant because | Mitigation (intended) | Status in code |
 |---|---|---|---|
@@ -24,6 +24,7 @@
 | Sensitive data exposure | Stock value, supplier pricing could be commercially sensitive | Role-gated reporting | Partial: reports need `view:reports`, which every role (including VIEWER) holds; material unit costs are readable by any signed-in user via `/materials` |
 | Malicious or oversized uploads | Quality takes scans and files (and RFQs take quote PDFs) from signed-in users, and serves them back to others | Type checked from content, size capped, served as a download | Met for Quality: PDF, JPEG or PNG only, recognised from the first bytes rather than the declared type; 10 MB cap enforced before the body is read, and who is sending checked first; stored in the database, never on disk or executed; served with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`. The RFQ quote upload is checked less: only that the file starts with `%PDF-` (`putQuoteFile` in `rfq.service.ts`). Files are not scanned for malware |
 | Reading another project's quality file | Quality records can carry client drawings and reports | Per-project read check | Met: `view:quality` or being the project's manager, decided before a file is read |
+| A job's cost, rates and margin seen by the wrong people | Budgets, labour rates and margin are commercially sensitive, and a page that hides them still receives them | Cut on the server | Met: `controlViewer` leaves spend, rates, costs and margin out of the answer for anyone without `view:project_budget` (or being the project's manager), margin without `view:sales_rfq`; a day's history and `GET /audit` follow the same rule (ADR-060) |
 | Cross-site requests from other origins | Browser-based SPA with bearer token | — | CORS allow-list; credentialed wildcard only with explicit `CORS_ALLOW_ANY=true`, outside production (production refuses to start with it, SEC-04) |
 
 ## Evidence

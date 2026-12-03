@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-009</b></td>
 <td align="center"><b><i>Requirements Traceability Matrix</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-009 updated=2026-12-02 by="Ntokozo Maselala" body=19df4aa36061 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-009 updated=2026-12-03 by="Ntokozo Maselala" body=8a896167677f -->
 
 # Requirements Traceability Matrix
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02; BR-018 against 03de161, 2026-12-03
 
 Paths in the Code column are under `afrinov-platform/apps/backend/src/`.
 Tests are listed in `11-testing/test-traceability.md`.
@@ -35,6 +35,7 @@ Tests are listed in `11-testing/test-traceability.md`.
 | BR-015 (project quality file) | FR-QC-001 to FR-QC-004 | Quality | `04-processes/quality-control.md` | `/quality-plans`, `/projects/:projectNumber/quality-records`, `/quality-records`, `/data-pack-indexes`, `/data-packs` | `modules/quality/` | Implemented (ADR-049 to ADR-059); pilot not started |
 | BR-016 (what the workbook knew) | FR-MIG-001, FR-MIG-002 | Inventory / workbook import | `07-data/migration-strategy.md` | `/materials` (pack), `/data-exceptions` | `modules/migration/`, `modules/data-exceptions/` | Implemented (ADR-048) |
 | BR-017 (job tracking) | FR-OPS-001 | Operations | `13-project-management/roadmaps/project-tracking-roadmap.md` | `/projects/:projectNumber/schedules`, `/project-schedules`, `/project-board` | `modules/operations/project-schedule.service.ts` | Implemented (ADR-032); ClickUp not yet retired |
+| BR-018 (project control) | FR-PC-001 to FR-PC-007 | Project Control | `04-processes/project-control.md` | `/sales-rfqs/:id/accept-budget`, `/projects/:projectNumber/budget`, `/project-steps/:id/crew`, `/project-schedules/:id/at-risk`, `/timesheets`, `/projects/:projectNumber/control`, `/project-control/overview`, `/capacity`, `/overtime` | `modules/project-control/` | Implemented (ADR-060); ClickUp import deferred |
 
 Downstream: each Functional Requirement maps to an API endpoint
 (`08-api/resource-model.md`), a UI page (`09-frontend/page-inventory.md`),
@@ -42,4 +43,4 @@ and automated tests (`11-testing/test-traceability.md`).
 
 ## Evidence
 - The files and routes named in the table, at commit 4e6d76f; the rows for
-  BR-013 and BR-015 to BR-017 at 6bcf296.
+  BR-013 and BR-015 to BR-017 at 6bcf296; BR-018 at 03de161.

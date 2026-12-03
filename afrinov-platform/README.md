@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DEV-001</b></td>
 <td align="center"><b><i>Afrinov Platform — Implementation</i></b><br><i>Developer Guide</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DEV-001 updated=2026-12-02 by="Ntokozo Maselala" body=89b853b71a4e -->
+<!-- /afrinov:document-control id=AFRI-OMS-DEV-001 updated=2026-12-03 by="Ntokozo Maselala" body=6d540cfe78e4 -->
 
 # Afrinov Platform — Implementation
 
@@ -22,7 +22,7 @@ the disagreement is logged in
 
 | Concern | Implementation |
 |---|---|
-| Architecture | Modular monolith, one backend deployable; modules `identity`, `inventory`, `procurement`, `sales`, `operations`, `quality`, `reporting`, `settings`, `audit`, `backups`, `data-exceptions`, `health`, `migration` (boundaries are folder convention, not enforced) |
+| Architecture | Modular monolith, one backend deployable; modules `identity`, `inventory`, `procurement`, `sales`, `operations`, `quality`, `project-control`, `reporting`, `settings`, `audit`, `backups`, `data-exceptions`, `health`, `migration` (boundaries are folder convention, not enforced) |
 | Backend | Node.js 24, Fastify 5, TypeScript strict, Zod 4 validation |
 | Database | PostgreSQL 16 via Prisma 7 |
 | Frontend | React 19 + Vite 8 + TypeScript + Tailwind CSS 4 |
@@ -101,7 +101,7 @@ afrinov-platform/
 ```
 apps/backend/src/
 ├── index.ts, server.ts      # entry point and server bootstrap
-├── modules/                 # identity, inventory, procurement, sales, operations, quality,
+├── modules/                 # identity, inventory, procurement, sales, operations, quality, project-control,
 │                            # reporting, settings, audit, backups, data-exceptions, health, migration
 ├── shared/                  # config, db, errors, events, permissions, authorization, inventory helpers
 ├── openapi/                 # OpenAPI document for /api/docs
@@ -126,6 +126,7 @@ apps/frontend/src/
 | Data model, migrations, import | `07-data/` | `apps/backend/prisma/`, `src/modules/migration/`, `scripts/import-workbook.ts` |
 | FR-INV-001…008 | `02-business-analysis/functional-requirements.md` | `modules/inventory/*` |
 | FR-QC-001…004 | same; `04-processes/quality-control.md` | `modules/quality/*` |
+| FR-PC-001…007 | same; `04-processes/project-control.md` | `modules/project-control/*`, crews in `modules/operations/project-schedule.service.ts` |
 | FR-MIG-001…002 | same; `07-data/migration-strategy.md` | `modules/migration/*`, `modules/data-exceptions/*` |
 | FR-OPS-001 | same | `modules/operations/project-schedule.service.ts` |
 | FR-PROC-001…004 | same | `modules/procurement/*`, `modules/inventory/stock-receipt.service.ts` |

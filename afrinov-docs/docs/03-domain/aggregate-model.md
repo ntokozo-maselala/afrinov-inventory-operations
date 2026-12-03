@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-001</b></td>
 <td align="center"><b><i>Aggregate Model</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-02 by="Ntokozo Maselala" body=4197d4d72d90 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-03 by="Ntokozo Maselala" body=de5f6d50783f -->
 
 # Aggregate Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296; Project Control's on 2026-12-03 against 03de161
 
 Aggregates define transactional consistency boundaries — what must be
 saved together, atomically. In the code each boundary is one Prisma
@@ -50,6 +50,13 @@ QualityRecord (aggregate root)
    (QualityPlanStep referenced by id; held to the same project by a constraint trigger)
 DataPackIndex (aggregate root)  DataPack (aggregate root; plan and index referenced by id)
 DataException (single-entity aggregate; added by the import, closed once)
+ProjectBudget (aggregate root)  -- one current per project (partial unique index); superseded, never edited
+   |-- ProjectBudgetLabour[]       (hours and cost per trade, frozen with it)
+   (ProjectStep.crew: ProjectStepCrew[] belongs to the Project aggregate, set whole by setCrew)
+Timesheet (aggregate root)      -- one per person per day; changed only as DRAFT or RETURNED
+   |-- TimeEntry[]                 (replaced together on save; each priced and split by minute)
+   |-- TimesheetEvent[]            (added to only; a snapshot per step)
+WorkActivity (single-entity aggregate; made inactive, never deleted)
 ```
 
 Racks were folded into Location (a Location of type Rack) and are no longer an

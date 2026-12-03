@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-008</b></td>
 <td align="center"><b><i>Task Context</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-12-02 by="Ntokozo Maselala" body=63d32c32aa05 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-12-03 by="Ntokozo Maselala" body=6c10364b7293 -->
 
 # Task Context
 
@@ -40,7 +40,12 @@ schedules of steps, ADR-032), Sales RFQs that price a job for a client, and
 Quality Control: each project's Quality Control Plan, its records and the data
 pack the client receives (ADR-049 to ADR-059,
 `afrinov-docs/docs/04-processes/quality-control.md`). Quality is built and
-waits for its pilot.
+waits for its pilot. Project Control measures each job against what it was
+sold for: its budget from the quotation the client ordered, crews, working
+days recorded by a timekeeper and approved by the Workshop Manager, overtime,
+and hours and spend against the budget (ADR-060,
+`afrinov-docs/docs/04-processes/project-control.md`). It is built; it is not
+payroll.
 
 ## Repository layout
 
@@ -94,10 +99,12 @@ database; CI runs them on every backend pull request.
   (ADR-006).
 - **Roles:** `ADMIN`, `STORE_CONTROLLER`, `PROCUREMENT`, `APPROVER` (view only),
   `TECHNICIAN`, `VIEWER`, `SALES` (sales RFQs), `QUALITY_ENGINEER` (each
-  project's quality file, ADR-049), and those who sign orders:
+  project's quality file, ADR-049), `TIMEKEEPER` (records working days,
+  ADR-060), and those who sign orders:
   `PROCUREMENT_MANAGER`, `DIRECTOR`, `CEO`, `WORKSHOP_MANAGER` (ADR-030); the
   Workshop Manager, with the Director standing in, also approves project
-  issues (ADR-043) and quality plans (ADR-055). Server permissions are in
+  issues (ADR-043), quality plans (ADR-055) and working days (ADR-060).
+  Server permissions are in
   `apps/backend/src/shared/permissions.ts`. In the UI, `useHasRole()` lets
   ADMIN pass any check.
 - **Purchase orders** go DRAFT → PENDING_APPROVAL → APPROVED →
@@ -134,6 +141,13 @@ database; CI runs them on every backend pull request.
   paper and its scan uploaded; records go through `QualityRecordService`; the
   data pack is generated, never uploaded. Files (PDF, JPEG, PNG up to 10 MB)
   are kept in the database. `AGENTS.md` lists the rules a change must keep.
+- **Project Control** (`modules/project-control/`) moves no stock. A budget
+  is frozen from an approved Sales RFQ; a working day goes DRAFT → SUBMITTED →
+  APPROVED (or RETURNED), decided only by the Workshop Manager or the
+  Director and never by whoever recorded, changed or submitted it; overtime is
+  split minute by minute in `time-rules.ts` from the `projects.*` settings;
+  every figure is defined in `control.service.ts`, and rand is cut on the
+  server (`controlViewer`).
 - **Settings** come from `SETTING_CATALOG` in `settings.service.ts`. A key is
   added only with the code that reads it; one nothing reads is retired with a
   migration that deletes its row (ADR-035).

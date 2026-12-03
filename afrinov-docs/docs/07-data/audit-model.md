@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-001</b></td>
 <td align="center"><b><i>Audit Model</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-02 by="Ntokozo Maselala" body=5762c55fc34e -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-03 by="Ntokozo Maselala" body=cdc4dd184e3f -->
 
 # Audit Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02; Project Control rows against 03de161, 2026-12-03
 
 Two records answer "who changed what, when":
 
@@ -42,6 +42,9 @@ Two records answer "who changed what, when":
 | Quality plans | CREATE, UPDATE, DISCARD, APPROVE, SEND_BACK, REVISE, UPLOAD_SIGNED (entity `QualityPlan`, ADR-049, ADR-055, ADR-056) |
 | Quality records | Each step of a record, as its own history row in `quality_record_events` (only added) and an audit entry on `QualityRecord`: RAISE, ISSUE (a COC), FILE (a document), PREPARE (an inspection report), EDIT, the actions (CORRECT, CLOSE, APPROVE, REJECT, ANSWER, WITHDRAW), FILE_UNDER (an index item), ADD_FILE, ADD_SIGNED_COPY and REMOVE_FILE; an NCR closed as not effective or the originator not satisfied is NOT_EFFECTIVE or NOT_SATISFIED (ADR-051) |
 | Data pack index and pack | CREATE, UPDATE, REVISE, SIGN (its stamped scan uploaded) on `DataPackIndex`; GENERATE and APPROVE on `DataPack` (ADR-052, ADR-053) |
+| Project budgets | PROJECT_BUDGET_ACCEPT (its cost by kind, revenue and hours per trade, and the reason when it supersedes one) and PROJECT_BUDGET_ORDER_REF on `ProjectBudget` (ADR-060). `GET /audit` hides these from anyone without `view:project_budget`, as it hides Sales RFQs without `view:sales_rfq` |
+| Crews and at risk | STEP_CREW (the crew before and after), AT_RISK and AT_RISK_CLEARED on the schedule (ADR-060) |
+| Working days | Each step of a day as its own history row in `timesheet_events` (only added; RECORDED, CHANGED, SUBMITTED, RETURNED, APPROVED, REOPENED, each with a snapshot; rates and costs shown only with `view:project_budget`). A draft never submitted that is discarded leaves TIMESHEET_DISCARD on `Timesheet`, its last state without rates or costs. Workshop activities: CREATE and UPDATE on `WorkActivity` (ADR-060) |
 | Settings | SETTING_UPDATE, SETTING_BULK_UPDATE, SETTING_RESET (one section; `after.section`). Switching off a two-person check keeps `after.reason` (ADR-039) |
 
 **Not written to the audit log** (the ledger row still records the actor
@@ -79,4 +82,5 @@ no foreign key to `users`.
 - `afrinov-platform/apps/backend/src/modules/identity/identity.service.ts:87-95,115-149` — audit after the transaction
 - `afrinov-platform/apps/frontend/src/pages/SettingsSections.tsx` — `GET /audit?entityType=Setting&limit=100`
 - `afrinov-platform/apps/backend/prisma/migrations/` — no GRANT or REVOKE statements, and no trigger that protects the audit log or ledger (migration 87's constraint triggers keep quality records on their own project)
+- `afrinov-platform/apps/backend/src/modules/project-control/*.service.ts`, `afrinov-platform/apps/backend/src/modules/audit/audit.routes.ts` (the `ProjectBudget` guard)
 - `afrinov-platform/apps/backend/src/modules/quality/*.service.ts`, `afrinov-platform/apps/backend/src/modules/data-exceptions/data-exception.service.ts`, `afrinov-platform/apps/backend/src/modules/migration/opening-balance.service.ts`

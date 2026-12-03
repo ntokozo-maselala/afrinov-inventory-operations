@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-014</b></td>
 <td align="center"><b><i>Afrinov Inventory Platform: Project Tracking Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-014 updated=2026-12-02 by="Ntokozo Maselala" body=058bcf6c30cf -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-014 updated=2026-12-03 by="Ntokozo Maselala" body=fe9a57e4e0ea -->
 
 # Afrinov Inventory Platform: Project Tracking Roadmap
 
@@ -17,7 +17,7 @@ Nov 7, 2026 · Sbonakaliso Ngcobo
 
 Six phases that bring job tracking into the platform, aligned with the **03 Projects Tracking Schedule** workbook. Before 2026 a project manager kept that workbook: one sheet per month, each job broken into steps (Kick-off, Engineering, Procurement, Manufacturing, FAT, Packaging, Data Pack, Delivery, Postmortem, Closure), each step with planned and actual dates, the person assigned, % complete and a day-by-day chart. The team now uses ClickUp, which the business says holds the same things, and plans to move away from it. In the app, each project holds one or more schedules of steps, managers keep them up to date, the chart and a board of open jobs show what is late, and the Procurement step reads the project's orders and deliveries, which neither the workbook nor ClickUp could.
 
-This goes against the current scope: `01-product/product-scope.md` lists production scheduling and full project management as out of scope, and `01-product/capability-map.md` lists project management as "Future or never". Phase 0 changes both and records the decision as **ADR-032**. It stays job tracking: no budgets, step dependencies or resource levelling.
+This goes against the current scope: `01-product/product-scope.md` lists production scheduling and full project management as out of scope, and `01-product/capability-map.md` lists project management as "Future or never". Phase 0 changes both and records the decision as **ADR-032**. It stays job tracking: no budgets, step dependencies or resource levelling. *Since then:* ADR-060 (Project Control) amends ADR-032: each step has a crew with planned hours and a schedule can be marked at risk, and budgets, working days and overtime are added beside job tracking (`project-control-roadmap.md`, `04-processes/project-control.md`); step dependencies, milestones and resource levelling stay out.
 
 **Status:** Phases 0 to 4 merged: 0 and 1 (#163, #164), 2 (#166, with review fixes in #170), 3 (#167) and 4 (#169); a fix for orders closed short followed (#177). Phase 5 not started. Every question was decided on 7 Nov 2026: the business answered the main ones and left the rest to engineering (marked "Engineering" under Decisions). Progress is tracked in the **Project Tracking — Implementation Tracker** Claude doc.
 
@@ -28,7 +28,7 @@ This goes against the current scope: `01-product/product-scope.md` lists product
 | 2 | The project page | M | Built |
 | 3 | The chart and the board of open jobs | M | Built |
 | 4 | The Procurement step reads the orders | S–M | Built |
-| 5 | Moving off ClickUp | S | Not started |
+| 5 | Moving off ClickUp | S | Not started; the ClickUp import is Project Control's phase 6 (D7), deferred until a token or an export exists |
 
 Sizes used below: **S** is about a day, **M** is 2 to 4 days, **L** is a week or more.
 

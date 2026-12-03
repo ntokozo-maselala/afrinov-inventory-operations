@@ -4,20 +4,21 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-10-004</b></td>
 <td align="center"><b><i>Authorization Model</i></b><br><i>Security</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-004 updated=2026-12-02 by="Ntokozo Maselala" body=056b6c3d30ec -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-004 updated=2026-12-03 by="Ntokozo Maselala" body=be5418c8b916 -->
 
 # Authorization Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; permission count and role-based decisions against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; permission count and role-based decisions against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
 
 Permission = (action, resource-type), written `action:resource`, e.g.
-`create:purchase_order`, `approve:purchase_order`, `issue:inventory`; 46
+`create:purchase_order`, `approve:purchase_order`, `issue:inventory`; 51
 codes are defined, among them `view:quality`, `manage:quality` and
-`contribute:quality` (ADR-049, ADR-056) and `manage:data_exceptions`
-(ADR-048).
+`contribute:quality` (ADR-049, ADR-056), `manage:data_exceptions`
+(ADR-048), and `view:project_budget`, `accept:project_budget`,
+`record:time`, `approve:time` and `view:time` (ADR-060).
 
 A few decisions also depend on the person, not only on a permission: a
 purchase order's signers by role and value (ADR-030); a project issue
@@ -25,8 +26,11 @@ approved only by the `WORKSHOP_MANAGER` or `DIRECTOR` role (ADR-043); a
 quality plan approved or sent back only by those roles (ADR-055), and a
 record's next step by role (only the `QUALITY_ENGINEER` closes an NCR or
 issues a COC, ADR-051); a project's own manager sees its quality plan
-without `view:quality`. Admin holds every permission but approves these only
-by also holding the role. Roles are named bundles of permissions (see
+without `view:quality`; a working day is approved only by the
+`WORKSHOP_MANAGER` or `DIRECTOR` role, never by whoever recorded, changed or
+submitted it, nor the person whose day it is, and a project's own manager
+sees its budget and spend without `view:project_budget` (ADR-060). Admin
+holds every permission but approves these only by also holding the role. Roles are named bundles of permissions (see
 `08-api/authorization.md`). A user's effective permissions are the union
 across all assigned roles.
 

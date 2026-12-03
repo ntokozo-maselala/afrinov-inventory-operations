@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-10-001</b></td>
 <td align="center"><b><i>Access Control</i></b><br><i>Security</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-001 updated=2026-12-02 by="Ntokozo Maselala" body=a1f4672fbe3b -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-001 updated=2026-12-03 by="Ntokozo Maselala" body=a58263a583b2 -->
 
 # Access Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; quality and Data to check against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; quality and Data to check against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
 
 See `08-api/authorization.md` for the role table. Implementation notes:
 - *Intended:* deny-by-default, so an endpoint with no explicit permission
@@ -47,6 +47,14 @@ See `08-api/authorization.md` for the role table. Implementation notes:
   (`quality/quality.routes.ts`).
 - Data to check (`/data-exceptions`) needs `manage:data_exceptions` for reads
   as well as changes (ADR-048).
+- A job's rand figures (budget, spend, rates and costs of time, margin) are
+  cut on the server, not hidden in the page: `controlViewer` sends them only
+  to `view:project_budget` or the project's own manager, and margin and
+  revenue only with `view:sales_rfq` too. A day's history, the overtime
+  report and the audit log's budget entries follow the same rule (ADR-060).
+- A working day is decided only by the Workshop Manager or the Director, never
+  by whoever recorded, changed or submitted it, nor the person whose day it is
+  (`checkDecider`); Admin decides only by holding one of those roles.
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/shared/authorization.ts`

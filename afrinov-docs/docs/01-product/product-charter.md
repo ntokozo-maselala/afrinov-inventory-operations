@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-002</b></td>
 <td align="center"><b><i>Product Charter</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-12-02 by="Ntokozo Maselala" body=c8d4594a12b7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-12-03 by="Ntokozo Maselala" body=dfcee76933b4 -->
 
 # Product Charter
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; "Since then" under Future direction against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; "Since then" under Future direction against 6bcf296, 2026-12-02, and Project Control against 03de161, 2026-12-03
 
 ## Product name
 Afrinov Inventory & Operations Platform (working name — module 1: Inventory & Procurement)
@@ -81,6 +81,8 @@ onto Inventory.
 
 *Since then:* the platform is called Afrinov OMS on screen, and beyond
 Inventory and Procurement it has added job tracking (ADR-032), Sales pricing
-(Sales RFQs and labour rates) and Quality Control (ADR-049 to ADR-059). Sales
-and Quality are modules of their own; job tracking sits in the Operations
-context, in `operations/` (`03-domain/bounded-contexts.md`).
+(Sales RFQs and labour rates), Quality Control (ADR-049 to ADR-059) and
+Project Control (ADR-060): each job's budget, crews, working days, overtime
+and hours and spend against the budget. Sales, Quality and Project Control
+are modules of their own; job tracking sits in the Operations context, in
+`operations/` (`03-domain/bounded-contexts.md`).
