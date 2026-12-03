@@ -1,16 +1,16 @@
 // Real-HTTP + real-database tests for a project's data pack (ADR-052, built
 // from its index, ADR-053): the items and their gaps, generating versions as
-// one PDF with the signed index, the plan (as printed for signing until its
-// signed copy is uploaded, ADR-056) and the filed documents in it, approving
+// one PDF with the signed index, the plan (as printed, its clearances
+// signed in the system, ADR-060) and the filed documents in it, approving
 // only from a signed index and plan with no gaps and nothing changed since, and
-// the rollback of migration 80.
+// the rollback of migration 81.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
-import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
+import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, signWholePlan, startServer, type TestServer } from './helpers.js';
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000081_data_packs.sql');
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000081_data_packs/migration.sql');
@@ -94,7 +94,6 @@ describe('Data packs over real HTTP', () => {
   afterAll(async () => {
     await prisma.dataPack.deleteMany({ where: { projectNumber } });
     await prisma.dataPackIndex.deleteMany({ where: { projectNumber } });
-    await prisma.qualityPlanSignedCopy.deleteMany({ where: { plan: { projectNumber } } });
     await prisma.qualityRecord.deleteMany({ where: { projectNumber } });
     await prisma.qualityPlan.deleteMany({ where: { projectNumber } });
     await server?.close();
@@ -112,7 +111,7 @@ describe('Data packs over real HTTP', () => {
     expect(res.body.index).toMatchObject({ revision: 0, status: 'SIGNED' });
     expect(res.body.items.filter((i) => i.applicable).map((i) => i.name)).toEqual(['Index', 'QCP – Quality Control Plan', 'Drawings']);
     expect(res.body.gaps).toEqual([
-      'Quality plan Rev 0 is not uploaded signed yet: once every step is signed and the plan stamped, upload the signed copy.',
+      'Quality plan Rev 0: 6 of 6 clearances still to sign.',
       'Drawings: nothing filed', '1.1 Approval of Drawings: no record for the data book',
     ]);
   });
@@ -122,7 +121,7 @@ describe('Data packs over real HTTP', () => {
     expect((await post(qualityToken, `/quality-records/${drawing.id}/files`, await onePagePdf(), 'D002.pdf')).status).toBe(201);
     expect((await post(workshopToken, `/quality-records/${drawing.id}/files`, PNG, 'photo.png')).status).toBe(201);
     const gaps = (await quality<Overview>('GET', `/projects/${projectNumber}/data-pack`)).body.gaps;
-    expect(gaps).toEqual([expect.stringContaining('not uploaded signed yet')]);
+    expect(gaps).toEqual([expect.stringContaining('clearances still to sign')]);
   });
 
   let v1: Pack;
@@ -136,7 +135,7 @@ describe('Data packs over real HTTP', () => {
     expect(res.status).toBe(201);
     v1 = res.body;
     expect(v1).toMatchObject({ version: 1, status: 'DRAFT', index: { revision: 1, signed: false } });
-    expect(v1.gaps).toEqual([expect.stringContaining('Index Rev 1 is not signed yet'), expect.stringContaining('Quality plan Rev 0 is not uploaded signed yet'), 'Dye Penetrant Test: nothing filed']);
+    expect(v1.gaps).toEqual([expect.stringContaining('Index Rev 1 is not signed yet'), expect.stringContaining('Quality plan Rev 0: 6 of 6 clearances still to sign'), 'Dye Penetrant Test: nothing filed']);
     expect(v1.sections.find((s) => s.label === 'Drawings')).toMatchObject({ applicable: true, records: [drawing.number] });
     // Cover, the index's divider and its page saying it is not signed, the plan's divider and the plan as printed for signing (one page),
     // the drawings' divider, the drawing's PDF and its photo.
@@ -156,8 +155,8 @@ describe('Data packs over real HTTP', () => {
     const draft = (await quality<{ draft: Index }>('GET', `/projects/${projectNumber}/data-pack-index`)).body.draft!;
     await saveAndSign(draft, withApplicable(draft.items, { 'Dye Penetrant Test': false }));
     expect(index).toMatchObject({ revision: 1, status: 'SIGNED' });
-    // Every step signed on paper and the plan stamped: the scan in (ADR-056).
-    expect((await post(qualityToken, `/quality-plans/${plan.id}/signed-copy`, await onePagePdf(), 'QCP signed.pdf')).status).toBe(200);
+    // Every column the plan asks for signed in the system (ADR-060): no client column on this plan.
+    await signWholePlan(plan as unknown as Parameters<typeof signWholePlan>[0], { A: workshop, B: quality, C: quality });
     const v2 = (await generate()).body;
     expect(v2).toMatchObject({ version: 2, gaps: [], index: { revision: 1, signed: true } });
     // The signed scans are the index and plan pages: one page each, as uploaded.

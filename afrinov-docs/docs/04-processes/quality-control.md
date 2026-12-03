@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-02 by="Ntokozo Maselala" body=3354e3761887 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=a211455f545c -->
 
 # Process: Quality Control of a Project
 
@@ -16,9 +16,11 @@
 Each project's quality file, kept in the platform instead of OneDrive's
 `05 - Quality` folders: the Quality Control Plan (QCP) that says what is
 checked at each step of the job, the records that prove each step, and the
-data pack the client receives at the end. The forms that are signed are
-printed from the system, signed and stamped on paper, and their scans
-uploaded. Nothing here moves stock. Decisions: ADR-049 to ADR-059; the plan
+data pack the client receives at the end. The plan, the concession, the
+request for inspection and the inspection report are signed in the system
+(ADR-060 to ADR-063); the COC, the data pack index and a hydraulic cylinder test's release are
+printed, signed and stamped on paper, and their scans uploaded. Nothing here moves stock.
+Decisions: ADR-049 to ADR-064; the plan
 and its status: the
 [Quality Control Roadmap](../13-project-management/roadmaps/quality-control-roadmap.md).
 
@@ -26,13 +28,13 @@ and its status: the
 
 | Role | What they do |
 |---|---|
-| Quality Engineer (`QUALITY_ENGINEER`: `view:quality`, `manage:quality`) | Drafts and revises plans; uploads the signed plan; raises every kind of record and issues the COC; closes NCRs, inspection reports and technical queries, records a concession's outcome; drafts, prints and signs the data pack index; generates and approves the data pack |
-| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; raises records (not the COC) and records an NCR's corrective action |
+| Quality Engineer (`QUALITY_ENGINEER`: `view:quality`, `manage:quality`) | Drafts and revises plans; signs column B of the plan in force; raises records and issues the COC; prepares inspection reports from requests, enters their readings, submits and reviews them; approves a concession's Quality or Engineering row; closes NCRs and technical queries; drafts, prints and signs the data pack index; generates and approves the data pack |
+| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; signs column A; raises records (not the COC or an inspection report) and requests inspections; records an NCR's corrective action; releases a concession; approves an internal inspection report |
 | Director | Sees quality (`view:quality`); approves or sends back a plan, standing in for the Workshop Manager |
 | CEO | Sees quality (`view:quality`) |
 | The project's manager | Sees the project's plan, records and pack from the project page, without `view:quality` |
 | Admin | Holds `manage:quality` and `contribute:quality`; approves a plan only by also holding the Workshop Manager or Director role (ADR-055) |
-| Workshop supervisor, client | Sign the printed plan on paper (columns A and C); they don't sign in |
+| Client's person (`CLIENT`, no permissions) | Signs in to see only the plans of the projects an Admin gives them, and signs column C (ADR-060) |
 
 ## Inputs
 A project (`AFRI-####`) with its client order, the item to be made and its
@@ -57,13 +59,16 @@ drawing. A COC needs an approved plan.
    can't be approved while a step says nothing about how Workshop or Quality
    takes part. A note sent back shows on the draft until it changes. Plans to
    approve, and plans sent back, are on **Quality → Approvals**.
-4. **Print and sign on paper** (`GET /quality-plans/:id/print`): the plan in
-   force prints in Afrinov's paper layout and is signed step by step, by the
-   Workshop supervisor (A), the Quality Engineer (B) and the client (C), as the
-   work goes. The system keeps no sign-offs and no hold points (ADR-056).
-5. **Upload the signed copy** (`POST /quality-plans/:id/signed-copy`): once
-   every step is signed and the plan stamped, the Quality Engineer uploads the
-   scan (PDF, JPEG or PNG, up to 10 MB); a wrong scan is replaced.
+4. **Sign in the system** (`POST /quality-plan-steps/:id/sign-offs`, ADR-060):
+   each step of the plan in force is cleared column by column as the work
+   goes: A by the Workshop Manager, B by the Quality Engineer, C by the
+   client's person, each only where the column has a check; a clearance given
+   by mistake is taken back by whoever gave it. The plan shows how many
+   clearances are signed. Columns B and C of a step wait while a request for
+   inspection of it is open (ADR-062).
+5. **Print** (`GET /quality-plans/:id/print`): the plan in force prints in
+   Afrinov's paper layout with each signer's initials, and at the foot their
+   names, "Approved", the date and telephone.
 6. **Revise** (`POST /quality-plans/:id/revisions`, with a reason): an approved
    plan is never edited. A revision is a draft beside the plan in force, and
    supersedes it once approved; the records follow their steps (same stage and
@@ -80,9 +85,15 @@ drawing. A COC needs an approved plan.
    - **NCR** (FORM-NCR-001): OPEN; the corrective action recorded by Quality
      or the workshop (CORRECTED); CLOSED by the Quality Engineer only when the
      action is effective and the originator satisfied, otherwise back to OPEN.
-   - **Concession** (FORM-AFRI-QAS-003): PENDING; printed, signed on paper by
-     two Quality Engineers, the signed copy uploaded, then recorded APPROVED or
-     REJECTED by the Quality Engineer from that copy (ADR-058).
+   - **Concession** (FORM-AFRI-QAS-003, ADR-061): PENDING; approved on screen
+     row by row: Quality and Engineering by two different Quality Engineers,
+     the requester (whoever raised it), then released by the Workshop Manager
+     (APPROVED); Quality, Engineering or the release may reject it with reasons
+     (REJECTED). It prints with "Approved in Afrinov OMS" where the stamp was.
+   - **Request for inspection** (FORM-AFRI-QAS-008, ADR-062): raised by the
+     Workshop Manager on a step of the plan in force, with its items, the types
+     of inspection and a proposed date at least 48 hours ahead; OPEN until its
+     inspection report is closed, then CLOSED. Not in the data pack.
    - **Technical query** (FORM-AFRI-PRJ-009): answered and closed by the
      Quality Engineer.
    - **Certificate of Conformance**: ISSUED by the Quality Engineer against
@@ -91,20 +102,32 @@ drawing. A COC needs an approved plan.
    - **Document**: FILED, with its section (drawing, material certificate,
      welding, NDE, inspection, stress relief, test, client signed, picture,
      other) and revision.
-   - **Dimensional Inspection Report**: Quality enters the drawing, the parts
-     (rows A to L to start, removable) and the features to measure; the sheet
-     prints for the floor, is measured and signed on paper, its scan uploaded,
-     and the Quality Engineer closes it with each part's disposition and NCR
-     number (ADR-059).
+   - **Dimensional Inspection Report** (ADR-063): prepared by the Quality
+     Engineer from an open request, its parts the request's items; the
+     features to measure are added (rows A to L to start). The readings are
+     entered on screen, each In or Out against its tolerance (else judged Pass
+     or Fail); submitting rejects a part with a row out and raises its NCR. An
+     internal report is reviewed by a Quality Engineer and approved by the
+     Workshop Manager (CLOSED); an external one closes on submission. Closing
+     it closes its request.
+   - **Hydraulic cylinder test** (ADR-064): prepared by the Quality Engineer
+     from an open request that ticks Pressure test, one sheet per cylinder;
+     the stroke test, static pressure test and final checks are entered on
+     screen with the technician's name; a cylinder fails on a short stroke, a
+     leak, a failed retract, any pressure drop, rough rod movement or a NO, and
+     an NCR is raised for it. Submitted, it is verified by Quality (PENDING),
+     printed for the Workshop supervisor's release, and closed by the signed
+     scan. A request asking for both reports closes once both are closed.
    - Any record may be **withdrawn** with a reason: by whoever raised it while
      it is open, by the Quality Engineer at any time.
 3. **Files** (`POST /quality-records/:id/files`, `/signed-copy`): PDF, JPEG or
    PNG up to 10 MB, recognised by their first bytes; a record's files are
-   kept once it is closed. A concession or inspection report isn't edited once
-   its signed copy is in.
+   kept once it is closed. The COC's signed copy is uploaded; a concession and
+   an inspection report take none.
 
-Records waiting for a decision are on **Quality → Approvals** for the Quality
-Engineer.
+Records waiting on someone are on **Quality → Approvals**: concessions to
+approve, requests waiting for their report, reports to measure, review or
+approve, queries and NCRs.
 
 ### 3. The data pack index
 1. **Draft** (`POST /projects/:projectNumber/data-pack-index`): copied from
@@ -124,13 +147,13 @@ Engineer.
 
 ### 4. The data pack
 1. **See the gaps** (`GET /projects/:projectNumber/data-pack`, the Data pack
-   tab): an unsigned index or plan, an applicable item with nothing filed, a
-   document with no file, a COC, concession or inspection report without its
-   signed copy, an open inspection report, NCR or concession, a data book step
+   tab): an unsigned index, clearances on the plan still to sign, an applicable
+   item with nothing filed, a document with no file, a COC without its signed
+   copy, an inspection report not yet approved, an open NCR or concession, a data book step
    with no record, a record filed under an item no longer applicable.
 2. **Generate** (`POST /projects/:projectNumber/data-packs`): the Quality
-   Engineer builds a version as one PDF: cover, the signed index, the signed
-   plan (or the plan as printed while unsigned, a gap), a divider per item and
+   Engineer builds a version as one PDF: cover, the signed index, the plan as
+   printed with its clearances, a divider per item and
    its records (drawn pages, signed copies in place of drawn forms, filed PDFs
    and images merged), every page numbered. It may be generated with gaps, as
    a draft to check.
@@ -140,12 +163,12 @@ Engineer.
    version (`GET /data-packs/:id/pdf`).
 
 ### 5. Completing the project
-A project is completed only with no plan still a draft, no NCR open and, once
-a plan is approved, its signed copy uploaded (ADR-051, ADR-056), besides the
+A project is completed only with no plan still a draft, no NCR open and every
+clearance on the plan in force signed (ADR-051, ADR-060), besides the
 stock and order checks of ADR-038.
 
 ## Outputs
-`quality_plans` and their steps, `quality_plan_signed_copies`,
+`quality_plans` and their steps, `quality_plan_sign_offs`, `client_project_access`,
 `quality_records` with their `quality_record_events` (only added) and
 `quality_files`, `data_pack_indexes`, `data_packs`; every change in the audit
 log. No movement in the ledger.
@@ -156,7 +179,13 @@ log. No movement in the ledger.
 - One DRAFT and one APPROVED plan per project (partial unique indexes). Every
   change to a plan takes the project's row `FOR UPDATE` first.
 - A record's step, and a pack's plan and index, belong to its own project,
-  held by constraint triggers (migration 87).
+  held by constraint triggers (migration 87); a report's request is of its own
+  project (migration 91).
+- A concession's Quality and Engineering rows are given by two different
+  Quality Engineers; a client's person reaches only the routes kept for them
+  (`shared/client-fence.ts`).
+- A reading is judged against its tolerance by the server, not the screen
+  (`inspection-readings.ts`).
 - Each record kind's statuses are held by a CHECK; its form's fields are
   checked by kind in the service.
 - A file's type is read from its first bytes, not from what the browser says.
@@ -164,8 +193,8 @@ log. No movement in the ledger.
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/quality/quality.routes.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/quality-plan.service.ts`, `qcp-template.ts`, `qcp-pdf.ts`
-- `afrinov-platform/apps/backend/src/modules/quality/quality-record.service.ts`, `forms-pdf.ts`
+- `afrinov-platform/apps/backend/src/modules/quality/quality-record.service.ts`, `forms-pdf.ts`, `concession-approvals.ts`, `inspection-readings.ts`, `cylinder-test.ts`, `quality-sign-offs.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/data-pack-index.service.ts`, `data-pack.service.ts`, `data-pack-pdf.ts`
-- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000087_quality_integrity/` (no 78 or 79)
+- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000094_cylinder_tests/` (no 78 or 79)
 - `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `QualityRecords.tsx`, `DataPack.tsx`, `DataPackIndex.tsx`
-- `afrinov-platform/apps/backend/integration/quality-plans.real-http.test.ts`, `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`, `data-pack-index.real-http.test.ts`, `data-packs.real-http.test.ts`
+- `afrinov-platform/apps/backend/integration/quality-plans.real-http.test.ts`, `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`, `inspection-requests.real-http.test.ts`, `inspection-readings.real-http.test.ts`, `cylinder-tests.real-http.test.ts`, `data-pack-index.real-http.test.ts`, `data-packs.real-http.test.ts`

@@ -80,3 +80,12 @@ export const QCP_TEMPLATE: TemplateStage[] = [
 export function qcpNumber(projectNumber: string): string {
   return `AFRI-02A-${projectNumber.replace(/^AFRI-/i, '')}-06-05-02`;
 }
+
+/**
+ * The paper header's "QCP No": the plan's number within its job, AFRI-001 for the first (jobs 1404 and 1438 both
+ * show AFRI-001). A job has one plan, and its revisions keep the number, so today it is always AFRI-001; if a job
+ * ever has several plans, they are numbered here.
+ */
+export function qcpNo(_projectNumber: string): string {
+  return 'AFRI-001';
+}

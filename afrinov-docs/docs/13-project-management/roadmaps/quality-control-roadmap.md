@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-019</b></td>
 <td align="center"><b><i>Afrinov OMS: Quality Control Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-02 by="Ntokozo Maselala" body=53a8ef75d010 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=55e35f0a9f0f -->
 
 # Afrinov OMS: Quality Control Roadmap
 
@@ -17,14 +17,14 @@ Nov 26, 2026 · Sbonakaliso Ngcobo
 
 Seven phases that bring each project's quality file into the platform, from the paper flow in OneDrive's `05 - Quality` folders: the Quality Control Plan (QCP), its hold-point sign-offs, the records that prove each step, and the data pack the client receives. Decisions taken on 25 Nov 2026: QCP, sign-offs, records and a generated data pack in the system; a new Quality Engineer role signs column B and the Workshop Manager column A; the client does not log in, Quality uploads the copy the client signed; the current QCP layout (AFRI-02A-1438-06-05-02-QCP.xlsx) is the template. The analysis and the full design are in the **Quality Control in Afrinov OMS** Claude doc, the dated plan in the **Quality Control roadmap** Claude doc.
 
-**Status:** Phases 1 to 5 built (ADR-049 to ADR-052) and merged to `main` on 2026-12-01 (PR #226). The process as built is [Quality Control of a Project](../../04-processes/quality-control.md). On 27 Nov 2026 the plan went back to being signed on paper (ADR-056): it is printed, signed by the Workshop supervisor, the Quality Engineer and the client, and its scan uploaded once every step is signed; phase 3's on-screen sign-offs are removed. Phase 6, the pilot, is with the business. Phase 0's open questions are with the business.
+**Status:** Phases 1 to 5 built (ADR-049 to ADR-052) and merged to `main` on 2026-12-01 (PR #226). The process as built is [Quality Control of a Project](../../04-processes/quality-control.md). On 27 Nov 2026 the plan went to being signed on paper (ADR-056); on 1 Dec 2026 it came back into the system (ADR-060): each step is signed column by column by the Workshop Manager, the Quality Engineer and the client's person, who signs in with an account kept to their own projects, with a progress figure and the signers' initials on the print. Phase 6, the pilot, is with the business. Phase 0's open questions are with the business.
 
 | Phase | What | Proposed dates | Status |
 |---|---|---|---|
 | 0 | Agree the design: open questions, template checked against live projects | 30 Nov – 11 Dec 2026 | Open questions with the business |
 | 1 | Quality Engineer role, `view:quality` and `manage:quality`, Quality section in the menu | 7 – 15 Dec 2026 | Built |
-| 2 | The QCP: template, editor, approval and revisions | 11 – 29 Jan 2027 | Built; printed for signing on paper (ADR-056) |
-| 3 | Hold points and sign-offs: rules, rejection, progress, Approvals and sign-offs | 1 – 19 Feb 2027 | Replaced by ADR-056: printed for signing on paper, the signed copy uploaded |
+| 2 | The QCP: template, editor, approval and revisions | 11 – 29 Jan 2027 | Built; signed in the system (ADR-060) |
+| 3 | Hold points and sign-offs: rules, rejection, progress, Approvals and sign-offs | 1 – 19 Feb 2027 | Built as ADR-060: each column signed in the system by role, a client account for column C, progress; no hold points enforced |
 | 4 | Records: NCR, concession, TQ and COC forms; uploads linked to steps | 22 Feb – 19 Mar 2027 | Built |
 | 5 | Data pack: index, gap list, generated PDF, approval and release | 22 Mar – 9 Apr 2027 | Built |
 | 6 | Pilot on two live projects alongside paper | 12 Apr – 7 May 2027 | Not started |
@@ -46,19 +46,19 @@ Agreed on 26 Nov 2026. The data pack forms Afrinov fills on paper are printed fr
 Before and after 5b and 5c:
 
 - **The logo:** done. The backend holds its own copy (ADR-054), on the forms, the pack cover and the index form.
-- **Paper or on-screen approval, per form:** the Index, the QCP (ADR-056), the COC and the concession (ADR-058) are signed on paper and their signed copies uploaded. The NCR and technical query stay approved on screen.
+- **Paper or on-screen approval, per form:** the Index and the COC are signed on paper and their signed copies uploaded; the Dimensional Inspection Report is measured and signed on screen (ADR-063); the Hydraulic Cylinder Test is entered on screen and its release signed on paper (ADR-064); the QCP (ADR-060) and the concession (ADR-061) are approved in the system, and a Request for Inspection (ADR-062) is raised in the system ahead of each inspection report. The NCR and technical query stay approved on screen.
 - Other forms in AFRI-1404's folder that could follow: the hydraulic cylinder test record sheets, WPS and PQR.
 
 ## How to run phases 1 to 5
 
 ### Before release, on every database
 
-1. Apply migrations 76 to 87 (`npx prisma migrate deploy`; there is no 78 or 79). They add a role, nine tables, columns on records, packs and plans, three permissions (and give the Quality Engineer the existing `view:reports`), and checks that keep a record's step and a pack's plan and index on their own project (87). They also grant the new permissions to existing roles and seed the default index; no existing stock, project or order record changes. Migration 82 seeds the default data pack index with AFRI-1404's items; it isn't edited in the app (ADR-057).
-2. Under **Settings → Users**, give the Quality Engineers (today M. Khoza and T. Nkhuna) the **Quality Engineer** role, and the Workshop Manager the **Workshop Manager** role.
+1. Apply migrations 76 to 92 (`npx prisma migrate deploy`; there is no 78 or 79). They add a role, nine tables, columns on records, packs and plans, three permissions (and give the Quality Engineer the existing `view:reports`), checks that keep a record's step and a pack's plan and index on their own project (87), the CLIENT role (88), the plan's sign-offs, client project access and users' telephones (89), requests for inspection (90, 91) and inspection reports measured on screen (92). They also grant the new permissions to existing roles and seed the default index; no existing stock, project or order record changes. Migration 82 seeds the default data pack index with AFRI-1404's items; it isn't edited in the app (ADR-057).
+2. Under **Settings → Users**, give the Quality Engineers (today M. Khoza and T. Nkhuna) the **Quality Engineer** role, and the Workshop Manager the **Workshop Manager** role; add everyone's telephone. For each client who signs, add an account with the **Client** role alone and give it the client's projects.
 
 ### Rolling back
 
-Newest first: `prisma/rollbacks/20260101000087_quality_integrity.sql` drops those checks, `prisma/rollbacks/20260101000086_quality_plan_signed_copy.sql` the plans' signed copies, `prisma/rollbacks/20260101000085_quality_plan_send_back.sql` the send-back note, `prisma/rollbacks/20260101000084_quality_forms.sql` the inspection reports, `prisma/rollbacks/20260101000082_data_pack_index.sql` the index and its template, `prisma/rollbacks/20260101000081_data_packs.sql` the data packs, `prisma/rollbacks/20260101000080_quality_records.sql` the records and their files (with them the inspection report kind of migration 83, which has no rollback of its own: put 83 back straight after 80), then `prisma/rollbacks/20260101000077_quality_plans.sql` the plans and the permissions (each with `npx prisma db execute --file …`; what was drafted or signed since is lost). The role's enum value stays.
+Newest first: `prisma/rollbacks/20260101000092_inspection_readings.sql` sends submitted inspection reports back to open, `prisma/rollbacks/20260101000091_inspection_requests.sql` drops the requests for inspection (90 has none: the kind's name stays), `prisma/rollbacks/20260101000089_quality_sign_offs.sql` drops the sign-offs, client access and telephones (88 has none: the role's name stays), `prisma/rollbacks/20260101000087_quality_integrity.sql` drops those checks, `prisma/rollbacks/20260101000086_quality_plan_signed_copy.sql` the plans' signed copies, `prisma/rollbacks/20260101000085_quality_plan_send_back.sql` the send-back note, `prisma/rollbacks/20260101000084_quality_forms.sql` the inspection reports, `prisma/rollbacks/20260101000082_data_pack_index.sql` the index and its template, `prisma/rollbacks/20260101000081_data_packs.sql` the data packs, `prisma/rollbacks/20260101000080_quality_records.sql` the records and their files (with them the inspection report kind of migration 83, which has no rollback of its own: put 83 back straight after 80), then `prisma/rollbacks/20260101000077_quality_plans.sql` the plans and the permissions (each with `npx prisma db execute --file …`; what was drafted or signed since is lost). The role's enum value stays.
 
 ## Open questions (phase 0)
 

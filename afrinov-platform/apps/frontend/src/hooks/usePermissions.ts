@@ -1,6 +1,15 @@
 import { useAuth } from '../auth';
 
-export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER';
+export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'CLIENT';
+
+/**
+ * A client's person (ADR-060): their only role is CLIENT. The server keeps them to the quality plans of the projects
+ * an Admin gave them (the client fence); the app shows them only Quality Control.
+ */
+export function isClientOnly(roles: readonly string[] | undefined): boolean {
+  const upper = (roles ?? []).map((r) => r.toUpperCase());
+  return upper.length > 0 && upper.every((r) => r === 'CLIENT');
+}
 
 export function useHasRole(requiredRoles: RoleName | RoleName[]): boolean {
   const { user } = useAuth();
@@ -87,11 +96,11 @@ export const PERMISSION_ROLES = {
   'labourRates:manage': ['WORKSHOP_MANAGER'], // manage:labour_rates
   'labourRates:view': ['WORKSHOP_MANAGER', 'SALES', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO'], // manage:labour_rates or view:sales_rfq
   // ADR-049: a project's Quality Control Plan. A project's own manager sees its plan too (canSeeQualityPlan).
-  'quality:view': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO'], // view:quality
+  'quality:view': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'CLIENT'], // view:quality; a client's person sees only their projects' plans (ADR-060)
   'quality:manage': ['QUALITY_ENGINEER'], // manage:quality (the data pack and its index; a plan is drafted with quality:draft and approved by role: canApproveQualityPlan)
   // ADR-055: the Quality Engineer drafts a plan, and the Workshop Manager may too.
   'quality:draft': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'], // manage:quality or contribute:quality
-  'quality:waiting': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR'], // the Approvals page: plans to approve (the Director standing in, ADR-055), plans sent back, and records; plans are signed on paper (ADR-056)
+  'quality:waiting': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR'], // the Approvals page: plans to approve (the Director standing in, ADR-055), plans sent back, and records; plans are signed on the plan's page (ADR-060)
   'users:manage': [], // manage:users (ADMIN only)
   'dataChecks:manage': ['STORE_CONTROLLER'], // manage:data_exceptions (the Data to check page, ADR-048)
 } as const satisfies Record<string, readonly RoleName[]>;

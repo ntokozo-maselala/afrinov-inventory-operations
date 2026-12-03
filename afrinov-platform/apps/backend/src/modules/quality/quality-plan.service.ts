@@ -8,10 +8,12 @@
 // A draft can be discarded. Every step of a plan's life goes to the audit log
 // (entity type QualityPlan).
 //
-// The plan in force is printed and signed on paper, step by step, by the
-// Workshop supervisor (A), the Quality Engineer (B) and the client (C), then
-// stamped; once every step is signed the Quality Engineer uploads the scan
-// (ADR-056). The system keeps no record of which steps are signed.
+// The plan in force is signed in the system, step by step and column by
+// column (ADR-060, superseding ADR-056's paper): A by the Workshop Manager, B
+// by the Quality Engineer, C by the client's person, each only where that
+// column has a check (quality-sign-offs.ts). The printed plan shows each
+// signer's initials, and their name, "Approved", the date and telephone at the
+// foot; the progress figure counts the clearances given against those asked for.
 //
 // Approving asks for the role itself, so Admin approves only by holding it (as
 // with project issues, ADR-043).
@@ -19,14 +21,15 @@
 // Every change to a project's plans holds the project's row first, so two
 // people can't draft two plans, or approve two revisions, at once; the partial
 // unique indexes of migration 77 stand behind that.
-import { Prisma, QualityPlanStatus, type QualityCheck } from '@prisma/client';
+import { Prisma, QualityPlanStatus, type QualityCheck, type QualityParty } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
-import { QCP_TEMPLATE, qcpNumber, type TemplateStage } from './qcp-template.js';
+import { QCP_TEMPLATE, qcpNo, qcpNumber, type TemplateStage } from './qcp-template.js';
 import { pairSteps, stepNumber } from './quality-steps.js';
-import { QUALITY_FILE_LIMIT, QualityRecordService, sniffType } from './quality-record.service.js';
+import { QualityRecordService } from './quality-record.service.js';
 import { printQcp } from './qcp-pdf.js';
+import { PARTY_COLUMN, PARTY_LABEL, PARTY_ROLE, initialsOf, progressOf } from './quality-sign-offs.js';
 
 /** Who approves a plan, or sends a draft back (ADR-055): the Workshop Manager, or the Director standing in. */
 export const QUALITY_APPROVER_ROLES = ['WORKSHOP_MANAGER', 'DIRECTOR'] as const;
@@ -64,25 +67,21 @@ export interface PlanUpdateInput extends PlanHeaderInput {
   stages?: StageInput[];
 }
 
-/** What is shown of a plan's signed copy: never the file itself. */
-const signedCopySelect = {
-  fileName: true, contentType: true, size: true, uploadedAt: true, uploadedBy: { select: { id: true, name: true } },
-} satisfies Prisma.QualityPlanSignedCopySelect;
-
-type SignedCopyRow = Prisma.QualityPlanSignedCopyGetPayload<{ select: typeof signedCopySelect }>;
-
-const signedCopyView = (c: SignedCopyRow | null) => (c ? { ...c, uploadedAt: c.uploadedAt.toISOString() } : null);
+/** Who signed a step's column, and when (ADR-060). */
+const signOffSelect = {
+  party: true, signedAt: true, signedBy: { select: { id: true, name: true, phone: true } },
+} satisfies Prisma.QualityPlanSignOffSelect;
 
 const withDetail = {
   project: { select: { projectNumber: true, name: true, client: true, managerId: true } },
   createdBy: { select: { id: true, name: true } },
   approvedBy: { select: { id: true, name: true } },
   sentBackBy: { select: { id: true, name: true } },
-  signedCopy: { select: signedCopySelect },
   steps: {
     orderBy: [{ stageNo: 'asc' }, { position: 'asc' }],
     include: {
       records: { select: { id: true, kind: true, number: true, status: true, title: true }, orderBy: { createdAt: 'asc' } },
+      signOffs: { select: signOffSelect },
     },
   },
 } satisfies Prisma.QualityPlanInclude;
@@ -106,6 +105,7 @@ function shape(p: PlanWithDetail) {
   return {
     id: p.id,
     number: qcpNumber(p.projectNumber),
+    qcpNo: qcpNo(p.projectNumber),
     projectNumber: p.projectNumber,
     projectName: p.project.name,
     client: p.project.client,
@@ -127,8 +127,8 @@ function shape(p: PlanWithDetail) {
       ? { note: p.sentBackNote ?? '', by: p.sentBackBy, at: p.sentBackAt.toISOString(), changedSince: p.updatedAt > p.sentBackAt }
       : null,
     stages,
-    // The plan signed on paper and stamped, once uploaded (ADR-056).
-    signedCopy: signedCopyView(p.signedCopy),
+    // Clearances given against those asked for, on the plan's steps (ADR-060).
+    progress: progressOf(p.steps),
   };
 }
 
@@ -145,6 +145,8 @@ function stepView(s: PlanWithDetail['steps'][number]) {
     remarks: s.remarks,
     // Records on the step (ADR-051).
     records: s.records,
+    // Who cleared each column, and when (ADR-060); the phone stays on the server, for the print.
+    signOffs: Object.fromEntries(s.signOffs.map((o) => [o.party, { by: { id: o.signedBy.id, name: o.signedBy.name }, initials: initialsOf(o.signedBy.name), at: o.signedAt.toISOString() }])) as Partial<Record<QualityParty, { by: { id: string; name: string }; initials: string; at: string }>>,
   };
 }
 
@@ -195,6 +197,55 @@ async function lockPlan(id: string, tx: Prisma.TransactionClient) {
   return { plan, project };
 }
 
+/** The plan in force of an open project: the only plan signed (ADR-060). */
+function refuseUnlessInForce(plan: { status: QualityPlanStatus; revision: number }, project: { projectNumber: string; active: boolean; status: string }) {
+  refuseClosedProject(project);
+  if (plan.status !== QualityPlanStatus.APPROVED) {
+    throw Errors.invalidState(plan.status === QualityPlanStatus.DRAFT
+      ? `Rev ${plan.revision} is a draft: a plan is signed once the Workshop Manager approves it.`
+      : `Rev ${plan.revision} has been superseded: sign the plan in force.`, { status: plan.status });
+  }
+}
+
+/** The person signs this column: holds its role, and for the client's column, has been given the project. */
+async function refuseUnlessSigner(party: QualityParty, actorId: string, projectNumber: string, tx: Prisma.TransactionClient) {
+  if (!(await rolesOf(actorId, tx)).includes(PARTY_ROLE[party])) {
+    throw Errors.forbidden(party === 'A' ? 'Column A is signed by the Workshop Manager.' : party === 'B' ? 'Column B is signed by the Quality Engineer.' : "Column C is signed by the client's person.");
+  }
+  if (party === 'C' && !(await tx.clientProjectAccess.findUnique({ where: { userId_projectNumber: { userId: actorId, projectNumber } }, select: { userId: true } }))) {
+    throw Errors.forbidden(`You haven't been given project ${projectNumber}.`);
+  }
+}
+
+/** The plan as printed, read afresh: for the data pack's plan page. */
+export async function qcpPrintFor(id: string, db: Prisma.TransactionClient | typeof prisma = prisma) {
+  return qcpPrintOf(await load(id, db));
+}
+
+/** The plan as printed: each column's initials, and at the foot who signed for each party (ADR-060). */
+export function qcpPrintOf(p: PlanWithDetail) {
+  const signers = (party: QualityParty) => {
+    const offs = p.steps.flatMap((s) => s.signOffs.filter((o) => o.party === party));
+    const people = [...new Map(offs.map((o) => [o.signedBy.id, o.signedBy])).values()];
+    const last = offs.reduce<Date | null>((d, o) => (!d || o.signedAt > d ? o.signedAt : d), null);
+    return { names: people.map((x) => x.name), phones: people.map((x) => x.phone).filter((x): x is string => !!x), lastAt: last };
+  };
+  const stageNos = [...new Set(p.steps.map((s) => s.stageNo))];
+  return {
+    number: qcpNumber(p.projectNumber), revision: p.revision, projectNumber: p.projectNumber, client: p.project.client,
+    clientOrderNumber: p.clientOrderNumber, item: p.item, quantity: p.quantity, drawingNumber: p.drawingNumber, drawingRevision: p.drawingRevision,
+    stages: stageNos.map((n) => ({
+      stageNo: n, name: p.steps.find((s) => s.stageNo === n)!.stageName,
+      steps: p.steps.filter((s) => s.stageNo === n).map((s) => ({
+        number: stepNumber(s), description: s.description, verificationDocument: s.verificationDocument, dataBook: s.dataBook,
+        workshopCheck: s.workshopCheck, qualityCheck: s.qualityCheck, clientCheck: s.clientCheck, remarks: s.remarks,
+        initials: Object.fromEntries(s.signOffs.map((o) => [o.party, initialsOf(o.signedBy.name)])) as Partial<Record<QualityParty, string>>,
+      })),
+    })),
+    signers: { A: signers('A'), B: signers('B'), C: signers('C') },
+  };
+}
+
 function refuseClosedProject(project: { projectNumber: string; active: boolean; status: string }) {
   if (!project.active) {
     throw Errors.invalidState(`Project ${project.projectNumber} is ${project.status.toLowerCase()}: its quality plan can no longer change.`, { status: project.status });
@@ -243,17 +294,18 @@ export const QualityPlanService = {
    * project (its draft when it has one, as that is where the work is), newest
    * change first. Superseded revisions only on request.
    */
-  async list(filter: { status?: QualityPlanStatus; projectNumber?: string } = {}) {
+  async list(filter: { status?: QualityPlanStatus; projectNumber?: string; projectNumbers?: string[] } = {}) {
     const plans = await prisma.qualityPlan.findMany({
       where: {
         ...(filter.status ? { status: filter.status } : { status: { not: QualityPlanStatus.SUPERSEDED } }),
         ...(filter.projectNumber ? { projectNumber: filter.projectNumber } : {}),
+        // A client's person: only the projects they have been given (ADR-060).
+        ...(filter.projectNumbers ? { projectNumber: { in: filter.projectNumber ? filter.projectNumbers.filter((n) => n === filter.projectNumber) : filter.projectNumbers } } : {}),
       },
       include: {
         project: { select: { name: true, client: true, status: true } },
         approvedBy: { select: { id: true, name: true } },
-        signedCopy: { select: { uploadedAt: true, uploadedBy: { select: { id: true, name: true } } } },
-        _count: { select: { steps: true } },
+        steps: { select: { workshopCheck: true, qualityCheck: true, clientCheck: true, signOffs: { select: { party: true } } } },
       },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       take: 500,
@@ -271,9 +323,9 @@ export const QualityPlanService = {
       revision: p.revision,
       status: p.status,
       item: p.item,
-      steps: p._count.steps,
-      // When the plan signed on paper was uploaded, and by whom (ADR-056).
-      signedCopy: p.signedCopy ? { uploadedAt: p.signedCopy.uploadedAt.toISOString(), uploadedBy: p.signedCopy.uploadedBy } : null,
+      steps: p.steps.length,
+      // Clearances given against those asked for (ADR-060).
+      progress: progressOf(p.steps),
       approvedBy: p.approvedBy,
       approvedAt: p.approvedAt?.toISOString() ?? null,
       updatedAt: p.updatedAt.toISOString(),
@@ -421,7 +473,7 @@ export const QualityPlanService = {
       }
       const before = await tx.qualityPlan.findFirst({
         where: { projectNumber: plan.projectNumber, status: QualityPlanStatus.APPROVED },
-        select: { id: true, steps: { select: { id: true, stageName: true, description: true }, orderBy: [{ stageNo: 'asc' }, { position: 'asc' }] } },
+        select: { id: true, steps: { select: { id: true, stageName: true, description: true, signOffs: { select: { party: true, signedById: true, signedAt: true } } }, orderBy: [{ stageNo: 'asc' }, { position: 'asc' }] } },
       });
       const superseded = await tx.qualityPlan.updateMany({
         where: { projectNumber: plan.projectNumber, status: QualityPlanStatus.APPROVED },
@@ -434,7 +486,15 @@ export const QualityPlanService = {
       // The records on the revision before follow their steps to this one (ADR-051): the same stage and description.
       if (before) {
         const ordered = [...plan.steps].sort((a, b) => a.stageNo - b.stageNo || a.position - b.position);
-        await QualityRecordService.moveToRevision(pairSteps(before.steps, ordered), tx);
+        const pairs = pairSteps(before.steps, ordered);
+        await QualityRecordService.moveToRevision(pairs, tx);
+        // Clearances follow their steps too (ADR-060), where the step still asks for them.
+        const copies = pairs.flatMap((pr) => {
+          const from = before.steps.find((s) => s.id === pr.from)!;
+          const to = ordered.find((s) => s.id === pr.to)!;
+          return from.signOffs.filter((o) => to[PARTY_COLUMN[o.party]] !== null).map((o) => ({ stepId: to.id, party: o.party, signedById: o.signedById, signedAt: o.signedAt }));
+        });
+        if (copies.length) await tx.qualityPlanSignOff.createMany({ data: copies });
       }
       await tx.auditLogEntry.create({
         data: {
@@ -557,80 +617,84 @@ export const QualityPlanService = {
   },
 
   /**
-   * The plan on Afrinov's paper form, to be signed step by step (ADR-056). Only the plan in force is printed: a
-   * draft isn't agreed yet, and a superseded revision isn't worked to.
+   * The plan on Afrinov's paper form (ADR-060): each column cleared shows its signer's initials, and the foot each
+   * party's name, "Approved", the date and telephone. Only the plan in force is printed: a draft isn't agreed yet,
+   * and a superseded revision isn't worked to.
    * @throws {ApiError} NOT_FOUND; INVALID_STATE unless approved.
    */
   async print(id: string) {
     const p = await load(id);
     if (p.status !== QualityPlanStatus.APPROVED) {
       throw Errors.invalidState(p.status === QualityPlanStatus.DRAFT
-        ? `Rev ${p.revision} is a draft: it is printed for signing once the Workshop Manager approves it.`
+        ? `Rev ${p.revision} is a draft: it is printed once the Workshop Manager approves it.`
         : `Rev ${p.revision} has been superseded: print the plan in force.`, { status: p.status });
     }
-    const view = shape(p);
-    const pdf = await printQcp({
-      number: view.number, revision: p.revision, projectNumber: p.projectNumber, client: p.project.client,
-      clientOrderNumber: p.clientOrderNumber, item: p.item, quantity: p.quantity, drawingNumber: p.drawingNumber, drawingRevision: p.drawingRevision,
-      stages: view.stages.map((st) => ({ stageNo: st.stageNo, name: st.name, steps: st.steps })),
-    });
-    return { pdf, fileName: `${view.number} QCP Rev ${p.revision}.pdf` };
+    const pdf = await printQcp(qcpPrintOf(p));
+    return { pdf, fileName: `${qcpNumber(p.projectNumber)} QCP Rev ${p.revision}.pdf` };
   },
 
   /**
-   * Files the plan in force as signed on paper by the workshop, Quality and the client and stamped, once every step
-   * is signed (ADR-056): the Quality Engineer's, PDF, JPEG or PNG up to 10 MB, typed from its first bytes. A
-   * wrong scan is replaced; each upload is audited.
-   * @throws {ApiError} FORBIDDEN unless the Quality Engineer; VALIDATION_ERROR for the file; INVALID_STATE unless the plan in force of an open project.
+   * Clears a step's column on the plan in force (ADR-060): A by the Workshop Manager, B by the Quality Engineer, C by
+   * a client's person given the project; only a column with a check, once; B and C only once any request for
+   * inspection of the step is inspected (ADR-062). Audited on the plan.
+   * @throws {ApiError} FORBIDDEN without the role (or, for a client, the project); VALIDATION_ERROR for a column with
+   * no check; INVALID_STATE unless the plan in force of an open project, or while the step's inspection waits; CONFLICT when already cleared.
    */
-  async uploadSignedCopy(id: string, file: { fileName: string; data: Buffer }, actorId: string) {
-    if (file.data.length === 0) throw Errors.validation('The file is empty');
-    if (file.data.length > QUALITY_FILE_LIMIT) throw Errors.validation('A file is at most 10 MB');
-    const contentType = sniffType(file.data);
-    if (!contentType) throw Errors.validation('Attach the signed plan as a PDF, JPEG or PNG');
-    const fileName = file.fileName.trim().slice(0, 200) || 'signed plan';
+  async signOff(stepId: string, party: QualityParty, actorId: string) {
     return prisma.$transaction(async (tx) => {
-      if (!(await rolesOf(actorId, tx)).includes('QUALITY_ENGINEER')) throw Errors.forbidden('The signed plan is uploaded by the Quality Engineer.');
-      const { plan, project } = await lockPlan(id, tx);
-      refuseClosedProject(project);
-      if (plan.status !== QualityPlanStatus.APPROVED) {
-        throw Errors.invalidState(plan.status === QualityPlanStatus.DRAFT
-          ? `Rev ${plan.revision} is a draft: the plan is signed once approved and printed.`
-          : `Rev ${plan.revision} has been superseded: upload the plan in force, signed.`, { status: plan.status });
+      const found = await tx.qualityPlanStep.findUnique({ where: { id: stepId }, select: { planId: true } });
+      if (!found) throw Errors.notFound('Plan step');
+      const { plan, project } = await lockPlan(found.planId, tx);
+      await refuseUnlessSigner(party, actorId, plan.projectNumber, tx);
+      refuseUnlessInForce(plan, project);
+      const step = plan.steps.find((s) => s.id === stepId)!;
+      if (step[PARTY_COLUMN[party]] === null) throw Errors.validation(`Step ${stepNumber(step)} asks nothing of ${PARTY_LABEL[party]}: there is nothing to sign in column ${party}.`);
+      // ADR-062: Quality and the client clear a step only once its requested inspection is done (its report closed).
+      if (party !== 'A') {
+        const waiting = await QualityRecordService.openRequestOn(stepId, tx);
+        if (waiting) throw Errors.invalidState(`Step ${stepNumber(step)} waits on ${waiting.number}: column ${party} is signed once its inspection report is closed.`);
       }
-      const previous = await tx.qualityPlanSignedCopy.findUnique({ where: { planId: id }, select: { fileName: true } });
-      const data = { fileName, contentType, size: file.data.length, data: new Uint8Array(file.data), uploadedById: actorId, uploadedAt: new Date() };
-      await tx.qualityPlanSignedCopy.upsert({ where: { planId: id }, create: { planId: id, ...data }, update: data });
-      await tx.auditLogEntry.create({
-        data: {
-          actorId, action: 'UPLOAD_SIGNED', entityType: 'QualityPlan', entityId: id,
-          before: previous ? { fileName: previous.fileName } : Prisma.JsonNull, after: { revision: plan.revision, fileName, size: file.data.length },
-        },
-      });
-      return shape(await load(id, tx));
+      const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { signedBy: { select: { name: true } } } });
+      if (existing) throw Errors.conflict(`Step ${stepNumber(step)} is already signed in column ${party}, by ${existing.signedBy.name}.`);
+      await tx.qualityPlanSignOff.create({ data: { stepId, party, signedById: actorId } });
+      await tx.auditLogEntry.create({ data: { actorId, action: 'SIGN', entityType: 'QualityPlan', entityId: plan.id, after: { step: stepNumber(step), party } } });
+      return shape(await load(plan.id, tx));
     });
   },
 
-  /** The signed copy's file. @throws {ApiError} NOT_FOUND when there is none. */
-  async getSignedCopy(id: string) {
-    const c = await prisma.qualityPlanSignedCopy.findUnique({ where: { planId: id }, select: { fileName: true, contentType: true, data: true, plan: { select: { projectNumber: true, revision: true } } } });
-    if (!c) {
-      if (!(await prisma.qualityPlan.count({ where: { id } }))) throw Errors.notFound('Quality plan');
-      throw Errors.notFound('Signed copy');
-    }
-    return c;
+  /** Takes back a clearance given by mistake: only by whoever gave it, while the plan is in force and the project open. */
+  async takeBack(stepId: string, party: QualityParty, actorId: string) {
+    return prisma.$transaction(async (tx) => {
+      const found = await tx.qualityPlanStep.findUnique({ where: { id: stepId }, select: { planId: true } });
+      if (!found) throw Errors.notFound('Plan step');
+      const { plan, project } = await lockPlan(found.planId, tx);
+      refuseUnlessInForce(plan, project);
+      const step = plan.steps.find((s) => s.id === stepId)!;
+      const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { id: true, signedById: true } });
+      if (!existing) throw Errors.notFound('Sign-off');
+      if (existing.signedById !== actorId) throw Errors.forbidden('A clearance is taken back only by whoever gave it.');
+      await tx.qualityPlanSignOff.delete({ where: { id: existing.id } });
+      await tx.auditLogEntry.create({ data: { actorId, action: 'UNSIGN', entityType: 'QualityPlan', entityId: plan.id, before: { step: stepNumber(step), party } } });
+      return shape(await load(plan.id, tx));
+    });
   },
 
   /**
    * What stops the project being completed on its quality plan, or null: a plan still a draft (approve or discard
-   * it), or the plan in force not uploaded signed (ADR-056). A project with no plan at all isn't held up.
+   * it), or the plan in force with clearances still to sign (ADR-060). A project with no plan at all isn't held up.
    */
   async completionBlocker(projectNumber: string, db: Prisma.TransactionClient): Promise<string | null> {
-    const plans = await db.qualityPlan.findMany({ where: { projectNumber, status: { in: [QualityPlanStatus.APPROVED, QualityPlanStatus.DRAFT] } }, select: { revision: true, status: true, signedCopy: { select: { planId: true } } } });
+    const plans = await db.qualityPlan.findMany({
+      where: { projectNumber, status: { in: [QualityPlanStatus.APPROVED, QualityPlanStatus.DRAFT] } },
+      select: { revision: true, status: true, steps: { select: { workshopCheck: true, qualityCheck: true, clientCheck: true, signOffs: { select: { party: true } } } } },
+    });
     const draft = plans.find((p) => p.status === QualityPlanStatus.DRAFT);
     if (draft) return `Its quality plan Rev ${draft.revision} is still a draft: approve it or discard it`;
     const inForce = plans.find((p) => p.status === QualityPlanStatus.APPROVED);
-    if (inForce && !inForce.signedCopy) return `Its quality plan (Rev ${inForce.revision}) isn't uploaded signed yet: upload the signed copy once every step is signed`;
+    if (inForce) {
+      const { cleared, required } = progressOf(inForce.steps);
+      if (cleared < required) return `Its quality plan (Rev ${inForce.revision}) has ${required - cleared} of ${required} clearances still to sign`;
+    }
     return null;
   },
 

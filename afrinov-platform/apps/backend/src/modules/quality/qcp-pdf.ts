@@ -1,12 +1,14 @@
-// The Quality Control Plan printed for signing (ADR-056), laid out as Afrinov's
-// paper plan (AFRI-02A-1404-06-05-02-QCP): the header with the logo, the job,
-// the item and the code key; each step with its check activity in columns A, B
-// and C; the Operation/Event Clearance Signature columns, the report number and
-// the remarks left for the workshop, Quality and the client to fill in by hand;
-// and the names, signatures, dates and telephones at the foot. The same page
-// stands in the data pack until the signed copy is uploaded.
+// The Quality Control Plan as printed (ADR-060), laid out as Afrinov's paper
+// plan (AFRI-02A-1404-06-05-02-QCP): the header with the logo, the job, the
+// item and the code key; each step with its check activity in columns A, B and
+// C; the Operation/Event Clearance Signature columns with the initials of
+// whoever cleared each step in the system; the report number and remarks; and
+// at the foot each party's name, "Approved", the date of their last clearance
+// and their telephone. The same page is the plan in the data pack.
 import PDFDocument from 'pdfkit';
 import { logo } from './forms-pdf.js';
+import { qcpNo } from './qcp-template.js';
+import { saDayOf } from '../../shared/dates.js';
 
 const W = 841.89;
 const H = 595.28;
@@ -19,13 +21,22 @@ const ROW = 12;
 export interface QcpPrintStep {
   number: string; description: string; verificationDocument: string | null; dataBook: boolean;
   workshopCheck: string | null; qualityCheck: string | null; clientCheck: string | null; remarks: string | null;
+  /** The initials of whoever cleared each column in the system (ADR-060). */
+  initials?: Partial<Record<'A' | 'B' | 'C', string>>;
 }
+
+/** Who signed for a party: their names, telephones, and when they last cleared a step. */
+export interface QcpSigners { names: string[]; phones: string[]; lastAt: Date | null }
 
 export interface QcpPrint {
   number: string; revision: number; projectNumber: string; client: string | null; clientOrderNumber: string | null;
   item: string; quantity: string | null; drawingNumber: string | null; drawingRevision: string | null;
   stages: Array<{ stageNo: number; name: string; steps: QcpPrintStep[] }>;
+  signers?: Partial<Record<'A' | 'B' | 'C', QcpSigners>>;
 }
+
+/** 2026-11-28 as the paper writes it, 28/11/2026, in South African time. */
+const paperDate = (d: Date) => { const day = saDayOf(d); return `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`; };
 
 // The step table's columns, as the paper plan has them.
 const COLS = [
@@ -77,11 +88,11 @@ export function printQcp(p: QcpPrint): Promise<Buffer> {
         cell(mx + mw / 2, y + ROW * 6, mw / 2, ROW, 'C – Client', { bold: true });
         const rx = mx + mw;
         const half = rw / 2;
-        cell(rx, y, half, ROW, `${p.number}-QCP`, { bold: true });
+        cell(rx, y, half, ROW, `${p.number}-QCP Rev ${p.revision}`, { bold: true });
         cell(rx + half, y, half, ROW, `JOB NUMBER - ${p.projectNumber}`, { bold: true });
         cell(rx, y + ROW, half, ROW, 'QCP No:', { bold: true });
-        cell(rx + half, y + ROW, half, ROW, `Rev ${p.revision}`);
-        cell(rx, y + ROW * 2, rw, ROW, `Client Order no.: ${p.clientOrderNumber ?? ''}`, { bold: true });
+        cell(rx + half, y + ROW, half, ROW, qcpNo(p.projectNumber), { align: 'center' });
+        cell(rx, y + ROW * 2, rw, ROW, `Client Order no. PR no: ${p.clientOrderNumber ?? ''}`, { bold: true });
         cell(rx, y + ROW * 3, rw, ROW, '');
         pageCells.push({ page: doc.bufferedPageRange().start + doc.bufferedPageRange().count - 1, x: rx, y: y + ROW * 3, w: rw });
         const key: Array<[string, string]> = [['C = Certificate', 'R = Review'], ['H = Hold', 'V = Verify'], ['W = Witness', 'S = Surveillance']];
@@ -125,18 +136,25 @@ export function printQcp(p: QcpPrint): Promise<Buffer> {
       for (const stage of p.stages) {
         row([String(stage.stageNo), stage.name, '', '', '', '', '', '', '', '', '', ''], { bold: true });
         for (const s of stage.steps) {
-          row([s.number, s.description, s.verificationDocument ?? '', s.dataBook ? 'X' : '', s.workshopCheck ?? '', s.qualityCheck ?? '', s.clientCheck ?? '', '', '', '', '', s.remarks ?? '']);
+          const i = s.initials ?? {};
+          row([s.number, s.description, s.verificationDocument ?? '', s.dataBook ? 'X' : '', s.workshopCheck ?? '', s.qualityCheck ?? '', s.clientCheck ?? '', i.A ?? '', i.B ?? '', i.C ?? '', '', s.remarks ?? '']);
         }
       }
 
-      // Who signs: names, signatures, dates and telephones, written in by hand; the client's name filled in.
+      // Who signed for each party, from the system: their names, "Approved", the date of their last clearance and telephones.
       const sw = [26, 190, 160, 170, 110, FULL - 656];
       const sx = sw.reduce<number[]>((xs, _w, i) => [...xs, i === 0 ? M : xs[i - 1]! + sw[i - 1]!], []);
+      const signed = (party: 'A' | 'B' | 'C', name: string): string[] => {
+        const who = p.signers?.[party];
+        const names = who?.names.join(', ') ?? '';
+        const shown = party === 'C' && p.client ? (names ? `${names}, ${p.client}` : p.client) : names;
+        return [party, name, shown, who?.names.length ? 'Approved' : '', who?.lastAt ? paperDate(who.lastAt) : '', who?.phones.join(', ') ?? ''];
+      };
       const signRows: string[][] = [
         ['', '', 'NAME', 'SIGNATURE', 'DATE', 'TELEPHONE'],
-        ['A', 'AFRINOV WORKSHOP', '', '', '', ''],
-        ['B', 'AFRINOV QUALITY ENGINEER', '', '', '', ''],
-        ['C', 'CLIENT', p.client ?? '', '', '', ''],
+        signed('A', 'AFRINOV WORKSHOP'),
+        signed('B', 'AFRINOV QUALITY ENGINEER'),
+        signed('C', 'CLIENT'),
       ];
       if (y + 6 + signRows.length * 15 > bottom) { doc.addPage({ size: 'A4', layout: 'landscape', margin: M }); y = header(); }
       y += 6;

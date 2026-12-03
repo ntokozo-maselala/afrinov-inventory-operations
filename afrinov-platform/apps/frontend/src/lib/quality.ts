@@ -18,7 +18,18 @@ export interface QualityStep {
   remarks: string | null;
   /** Records on the step (ADR-051). */
   records?: Array<{ id: string; kind: string; number: string; status: string; title: string }>;
+  /** Who cleared each column in the system, and when (ADR-060). */
+  signOffs?: Partial<Record<QualityParty, SignOff>>;
 }
+
+/** A plan's columns: A Afrinov Workshop, B Afrinov Quality Engineer, C Client. */
+export type QualityParty = 'A' | 'B' | 'C';
+
+/** A clearance given in the system (ADR-060). */
+export interface SignOff { by: { id: string; name: string }; initials: string; at: string }
+
+/** Clearances given against those asked for (ADR-060). */
+export interface PlanProgress { cleared: number; required: number }
 
 export interface QualityStage {
   stageNo: number;
@@ -30,6 +41,8 @@ export interface QualityStage {
 export interface QualityPlan {
   id: string;
   number: string;
+  /** The paper header's "QCP No", worked out by the system (AFRI-001). */
+  qcpNo: string;
   projectNumber: string;
   projectName: string | null;
   client: string | null;
@@ -49,13 +62,8 @@ export interface QualityPlan {
   /** The latest send-back of a draft by its approver, and whether it has changed since (ADR-055). */
   sentBack?: { note: string; by: { id: string; name: string } | null; at: string; changedSince: boolean } | null;
   stages: QualityStage[];
-  /** The plan signed on paper and stamped, once uploaded (ADR-056). */
-  signedCopy?: SignedCopy | null;
-}
-
-/** A plan's signed copy, as described (the file is downloaded on its own). */
-export interface SignedCopy {
-  fileName: string; contentType: string; size: number; uploadedBy: { id: string; name: string } | null; uploadedAt: string;
+  /** Clearances given against those asked for, on the plan's steps (ADR-060). */
+  progress?: PlanProgress;
 }
 
 /** GET /projects/:projectNumber/quality-plans */
@@ -85,8 +93,8 @@ export interface QualityPlanListRow {
   approvedBy: { id: string; name: string } | null;
   approvedAt: string | null;
   updatedAt: string;
-  /** When the plan signed on paper was uploaded (ADR-056). */
-  signedCopy: { uploadedAt: string; uploadedBy: { id: string; name: string } | null } | null;
+  /** Clearances given against those asked for (ADR-060). */
+  progress?: PlanProgress;
 }
 
 /** The legend printed on the QCP. */
@@ -121,10 +129,27 @@ type User = { id?: string; roles?: string[]; permissions?: string[] } | null | u
 
 const rolesOf = (user: User) => (user?.roles ?? []).map((r) => r.toUpperCase());
 
-/** view:quality, or the project's own manager, as the server allows. */
+/** view:quality (a client's person holds it for the projects they were given, ADR-060), or the project's own manager, as the server allows. */
 export function canSeeQualityPlan(user: User, managerId: string | null | undefined, hasViewPermission: boolean): boolean {
   if (hasViewPermission) return true;
   return !!user?.id && !!managerId && user.id === managerId;
+}
+
+/** The column each role clears on the plan in force (ADR-060): Admin only by holding the role. */
+export const PARTY_ROLE: Record<QualityParty, string> = { A: 'WORKSHOP_MANAGER', B: 'QUALITY_ENGINEER', C: 'CLIENT' };
+export const PARTY_COLUMN = { A: 'workshopCheck', B: 'qualityCheck', C: 'clientCheck' } as const satisfies Record<QualityParty, keyof QualityStep>;
+export const PARTY_LABEL: Record<QualityParty, string> = { A: 'Afrinov Workshop', B: 'Afrinov Quality Engineer', C: 'Client' };
+
+/** The columns this person clears, by role. The server also checks a client's person was given the project. */
+export function partiesSignedBy(user: User): QualityParty[] {
+  const roles = rolesOf(user);
+  return (['A', 'B', 'C'] as const).filter((p) => roles.includes(PARTY_ROLE[p]));
+}
+
+/** "18 of 40 signed", or the plan fully signed. */
+export function progressLabel(p: PlanProgress | undefined): string {
+  if (!p || p.required === 0) return 'Nothing to sign';
+  return p.cleared === p.required ? `All ${p.required} signed` : `${p.cleared} of ${p.required} signed`;
 }
 
 /** Approving, or sending a draft back, asks for the Workshop Manager's role or the Director's standing in: Admin alone is refused (ADR-055). */

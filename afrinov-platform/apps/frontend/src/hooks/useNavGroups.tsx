@@ -1,6 +1,7 @@
 import { Icon } from '../components/Icon';
 import type { ReactNode } from 'react';
-import { usePermissions } from './usePermissions';
+import { isClientOnly, usePermissions } from './usePermissions';
+import { useAuth } from '../auth';
 import { PROCUREMENT_ENABLED } from '../config/features';
 
 export interface NavItem {
@@ -33,6 +34,8 @@ export interface NavGroup {
 
 export function useNavGroups(): NavGroup[] {
   const { hasPermission } = usePermissions();
+  // A client's person sees only the plans of their projects (ADR-060): Quality Control, nothing else.
+  const clientOnly = isClientOnly(useAuth().user?.roles);
 
   // In the order the work happens: the store counter first, then reports,
   // then the lists the counter work draws on. Actions show only to the roles
@@ -139,6 +142,7 @@ export function useNavGroups(): NavGroup[] {
   function filterItems(items: NavItem[]): NavItem[] {
     return items
       .filter((item) => {
+        if (clientOnly && item.to !== '/quality') return false;
         if (item.permissions && item.permissions.length > 0) {
           return item.permissions.every((p) => hasPermission(p));
         }
@@ -163,7 +167,7 @@ export function useNavGroups(): NavGroup[] {
         items: filterItems(group.items),
       }))
       // A section whose entries the user may not use is left out; a placeholder stays.
-      .filter((group) => group.items.length > 0 || group.placeholder);
+      .filter((group) => group.items.length > 0 || (group.placeholder && !clientOnly));
   }
 
   return filterGroups(allGroups);

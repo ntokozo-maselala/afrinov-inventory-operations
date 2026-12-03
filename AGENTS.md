@@ -318,36 +318,56 @@ Use these forms; the older spellings still work but are deprecated or removed.
   APPROVED plan per project are held by partial unique indexes. Saving a
   draft's steps keeps the records raised against them on the same steps. A
   project's own manager sees its plan without `view:quality`.
-- **A plan is signed on paper; its scan comes back (ADR-056).** The system
-  keeps no sign-offs and no hold points: the plan in force prints from
-  `quality/qcp-pdf.ts` (`GET /quality-plans/:id/print`), is signed by the
-  Workshop supervisor (A), the Quality Engineer (B) and the client (C), and
-  once every step is signed the `QUALITY_ENGINEER` role uploads the scan to
-  `quality_plan_signed_copies` (its own table, so a plan never loads its file).
-  A project is completed only with no plan still a draft and, once one is
-  approved, its scan uploaded. On a revision's approval the step's records
+- **A plan is signed in the system, column by column (ADR-060).** Each step
+  of the plan in force is cleared in `quality_plan_sign_offs`: A by the
+  `WORKSHOP_MANAGER` role, B by `QUALITY_ENGINEER`, C by a `CLIENT` given the
+  project, each only where the column has a check (`quality/quality-sign-offs.ts`:
+  `partiesOf`, `progressOf`); taken back only by whoever gave it. Hold
+  points aren't enforced by the plan alone: columns B and C wait only while a
+  request for inspection of the step is open (ADR-062). The print (`quality/qcp-pdf.ts`) shows each signer's
+  initials and, at the foot, names, "Approved", the date and `users.phone`.
+  A project is completed only with no plan still a draft and every clearance
+  on the plan in force signed. On a revision's approval the step's records
   follow it (`pairSteps`: same stage and description, in order). There is
   no migration 78; the workshop's permission is `contribute:quality`.
 - **Quality records go through `QualityRecordService` (ADR-051).** Each kind
-  (NCR, concession, technical query, COC, document, inspection report) has its own statuses,
+  (NCR, concession, technical query, COC, document, inspection report, request for inspection) has its own statuses,
   held by a CHECK; its form's fields are JSON checked by kind in the service.
-  A concession is signed on paper by two Quality Engineers and its outcome
-  recorded from the signed copy (ADR-058); there is no Engineer role (no
-  migration 79). An NCR closes only when the action is effective and the
-  originator satisfied; a concession or inspection report isn't edited once
-  its signed copy is in. A project is completed only with no NCR open. Files are PDF, JPEG or PNG up to
+  A concession is approved on screen row by row (ADR-061,
+  `concession-approvals.ts`): Quality and Engineering by two different Quality
+  Engineers, the requester (whoever raised it), then released by the Workshop
+  Manager; Quality, Engineering or the release may reject it with reasons. It
+  takes no signed copy and isn't edited once anyone approves it. There is no
+  Engineer role (no migration 79). An NCR closes only when the action is
+  effective and the originator satisfied. An inspection report is measured and
+  signed on screen (ADR-063, `inspection-readings.ts`, mirrored in the
+  frontend's `lib/inspection.ts`): the Quality Engineer enters readings, each
+  IN or OUT against its tolerance (else judged PASS or FAIL); submitting
+  rejects a part with any row out and raises its NCR; an internal report is
+  reviewed by a Quality Engineer and approved by the Workshop Manager, an
+  external one is done on submission; it takes no signed copy and isn't
+  edited once submitted unless sent back. A Request for Inspection (ADR-062) is raised by the
+  Workshop Manager with 48 hours' notice; the Quality Engineer prepares the
+  inspection report from it (`inspection_request_id`), its parts the
+  request's items, fixed; closing the report closes the request. A request ticking
+  Pressure test also takes a Hydraulic Cylinder Test (ADR-064, `cylinder-test.ts`,
+  mirrored in `lib/cylinderTest.ts`): entered by the Quality Engineer, any
+  pressure drop fails a cylinder and raises its NCR, and the Workshop
+  supervisor's release, signed on the printed sheet, closes it on upload; a
+  request closes once every report it asks for (`reportsAskedFor`) is closed. Requests stay
+  out of the data pack (`NOT_IN_PACK`). A project is completed only with no NCR open. Files are PDF, JPEG or PNG up to
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87). Rollbacks run newest first: 87, 86, 85, 84, 82,
-  81, 80, 77; 83 has none (80's drops its enum value), so it is run again
+  triggers (migration 87; a report's request, migration 91). Rollbacks run newest first: 94, 92, 91, 89, 87, 86, 85, 84,
+  82, 81, 80, 77; 93, 90, 88 and 83 have none (enum values) (80's drops its enum value), so it is run again
   straight after 80 is put back.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
   builds each version from the plan in force and the records (`data-pack-pdf.ts`:
   pdfkit for the pages the system draws, `pdf-lib` to merge filed PDFs and
   images). Its gaps and approval rules live in `data-pack.service.ts`; the
-  plan's page is its signed scan, else the plan as printed, and an unsigned
-  plan is a gap (ADR-056).
+  plan's page is the plan as printed with its clearances, and clearances
+  still to sign are a gap (ADR-060).
 - **The data pack holds what its index lists (ADR-053).** A project's index is
   copied from the built-in default (migration 82, not edited in the app,
   ADR-057), edited, printed and signed by uploading
@@ -355,12 +375,20 @@ Use these forms; the older spellings still work but are deprecated or removed.
   item by `index_item_key`, else by the item whose default section or kind
   matches (`itemOf` in `data-pack-index.service.ts`); a pack is approved only
   from the signed index.
+- **A client's person sees only their plans (ADR-060).** Someone whose only
+  role is `CLIENT` holds no permissions and is given projects by an Admin
+  (`client_project_access`, `clientProjects` on `/users`). The authentication
+  hook refuses them every route not in `src/shared/client-fence.ts`, because
+  many routes answer any signed-in person: a new route a client must reach goes
+  on that list, with its project checked. `CLIENT` is never combined with
+  another role. In the app, `isClientOnly` shows them Quality Control alone.
 - **A form printed for signing comes back as its signed copy (ADR-054).** A
-  COC, Dimensional Inspection Report or concession (QAS-003) prints from `quality/forms-pdf.ts`
+  COC prints from `quality/forms-pdf.ts`, as do the concession (QAS-003), the
+  request for inspection (QAS-008) and the Dimensional Inspection Report, which are signed on screen
   (the logo is `afrinov-logo.ts`); the scan is a record file with
   `signed_copy`, and in the pack the latest one replaces the drawn page, else
-  it is a gap (`SIGNED_FORMS`). A report closes only with its signed copy and
-  a disposition per part; a row may be blank, printed for the floor (ADR-059).
+  it is a gap (`SIGNED_FORMS`, now the COC only). A report signed on paper
+  before ADR-063 still closes from its scan with a disposition per part (ADR-059).
 - **A setting on the page has an effect.** Add a key to `SETTING_CATALOG` only
   with the code that reads it; one nothing reads is retired with a migration
   that deletes its row (ADR-035). A changed description needs a migration too:

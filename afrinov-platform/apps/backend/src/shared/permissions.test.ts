@@ -84,9 +84,10 @@ describe('RolePermissions', () => {
     }
   });
 
-  it('every known role has at least one permission', () => {
+  it('every known role has at least one permission, but a client account, kept out by the client fence (ADR-060)', () => {
     for (const [role, perms] of Object.entries(RolePermissions)) {
-      expect(perms.length, `${role} has no permissions`).toBeGreaterThan(0);
+      if (role === 'CLIENT') expect(perms).toEqual([]);
+      else expect(perms.length, `${role} has no permissions`).toBeGreaterThan(0);
     }
   });
 

@@ -8,6 +8,7 @@ import { GlobalPreferencesApplier } from './components/GlobalPreferencesApplier'
 import { ChangePasswordScreen } from './components/PasswordForms';
 import { PROCUREMENT_ENABLED } from './config/features';
 import { applyTheme, getAppearance } from './hooks/useAppearance';
+import { isClientOnly } from './hooks/usePermissions';
 
 function importPage(
   importFn: () => Promise<{ default: React.ComponentType<unknown> }>,
@@ -17,6 +18,12 @@ function importPage(
 
 const Login = importPage(() => import('./pages/Login').then(m => ({ default: m.Login })));
 const Dashboard = importPage(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
+
+/** The Dashboard, except for a client's person, whose home is the quality plans of their projects (ADR-060). */
+function Home() {
+  const { user } = useAuth();
+  return isClientOnly(user?.roles) ? <Navigate to="/quality" replace /> : <Dashboard />;
+}
 const Materials = importPage(() => import('./pages/Materials').then(m => ({ default: m.Materials })));
 const MaterialDetail = importPage(() => import('./pages/MaterialDetail').then(m => ({ default: m.MaterialDetail })));
 const Stock = importPage(() => import('./pages/Stock').then(m => ({ default: m.Stock })));
@@ -148,7 +155,7 @@ export function App() {
         />
 
       <Route element={<Protected />}>
-        <Route path="/" element={<RouteBoundary name="Dashboard"><Dashboard /></RouteBoundary>} />
+        <Route path="/" element={<RouteBoundary name="Dashboard"><Home /></RouteBoundary>} />
         <Route path="/stock" element={<RouteBoundary name="Stock"><Stock /></RouteBoundary>} />
         <Route path="/stock/issue" element={<RouteBoundary name="Issue stock"><IssueStock /></RouteBoundary>} />
         <Route path="/stock/return" element={<RouteBoundary name="Return stock"><ReturnStock /></RouteBoundary>} />

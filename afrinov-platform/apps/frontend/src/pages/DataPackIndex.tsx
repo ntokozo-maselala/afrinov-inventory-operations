@@ -44,7 +44,7 @@ export interface DataPackIndex {
 
 const FORMS = [
   { value: 'NCR', label: 'NCRs' }, { value: 'CONCESSION', label: 'Concessions' },
-  { value: 'TECHNICAL_QUERY', label: 'Technical queries' }, { value: 'COC', label: 'COCs' }, { value: 'INSPECTION_REPORT', label: 'Inspection reports' },
+  { value: 'TECHNICAL_QUERY', label: 'Technical queries' }, { value: 'COC', label: 'COCs' }, { value: 'INSPECTION_REPORT', label: 'Inspection reports' }, { value: 'CYLINDER_TEST', label: 'Hydraulic cylinder tests' },
 ] as const;
 
 interface Row extends IndexItem { rowKey: number }

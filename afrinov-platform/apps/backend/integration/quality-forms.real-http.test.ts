@@ -1,7 +1,8 @@
 // Real-HTTP + real-database tests for the forms printed from the system and
 // signed on paper (ADR-054): the Certificate of Conformance and the Dimensional
 // Inspection Report, their signed copies, closing a report with its
-// disposition, their place in the data pack, and the rollback of migration 83.
+// disposition, their place in the data pack, and the rollback of migration 84
+// (after 91's, as the rollback order says).
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -12,6 +13,9 @@ import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startS
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000084_quality_forms.sql');
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000084_quality_forms/migration.sql');
+// 90 rolls back first (its requests are a status 84's check doesn't know), and is put back last.
+const ROLLBACK_91 = resolve(process.cwd(), 'prisma/rollbacks/20260101000091_inspection_requests.sql');
+const MIGRATION_91 = resolve(process.cwd(), 'prisma/migrations/20260101000091_inspection_requests/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -73,8 +77,8 @@ describe('Quality forms over real HTTP', () => {
 
   afterAll(async () => {
     await prisma.dataPack.deleteMany({ where: { projectNumber } });
+    await prisma.qualityRecord.updateMany({ where: { projectNumber }, data: { inspectionRequestId: null } });
     await prisma.dataPackIndex.deleteMany({ where: { projectNumber } });
-    await prisma.qualityPlanSignedCopy.deleteMany({ where: { plan: { projectNumber } } });
     await prisma.qualityRecord.deleteMany({ where: { projectNumber } });
     await prisma.qualityPlan.deleteMany({ where: { projectNumber } });
     await server?.close();
@@ -82,18 +86,23 @@ describe('Quality forms over real HTTP', () => {
 
   let report: Rec;
 
-  it('prepares a Dimensional Inspection Report from the plan, numbered as the paper one', async () => {
-    expect((await record(workshop, { kind: 'INSPECTION_REPORT', fields: { variant: 'EXTERNAL' } })).body.error.message).toContain('at least one part');
-    expect((await record(workshop, { kind: 'INSPECTION_REPORT', fields: { parts: [{ partNo: 'X', features: [] }] } })).body.error.message).toContain('at least one row');
-    // Malformed parts or rows are refused as such, not a server error.
-    expect((await record(workshop, { kind: 'INSPECTION_REPORT', fields: { parts: [null] } })).status).toBe(400);
-    expect((await record(workshop, { kind: 'INSPECTION_REPORT', fields: { parts: [{ partNo: 'X', features: ['A'] }] } })).status).toBe(400);
+  it('prepares a Dimensional Inspection Report from a request for inspection, numbered as the paper one', async () => {
+    // ADR-062: the Workshop Manager asks for the inspection; its items are the report's parts.
+    const proposedDate = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    const request = (await record(workshop, { kind: 'INSPECTION_REQUEST', stepId: step('1.1').id, fields: {
+      items: [{ itemNo: 'AFRI-05CB-032-1C-000', description: 'Secondary Manifold' }, { itemNo: 'AFRI-05CB-032-1C-001', description: 'Nozzle' }],
+      inspectionTypes: ['DIMENSIONAL'], proposedDate,
+    } })).body;
+    expect(request.number).toBe(`RFI-${job}-001`);
+    expect((await record(quality, { kind: 'INSPECTION_REPORT', fields: { variant: 'EXTERNAL' } })).body.error.message).toContain('request for inspection');
+    // Malformed rows are refused as such, not a server error.
+    expect((await record(quality, { kind: 'INSPECTION_REPORT', inspectionRequestId: request.id, fields: { parts: [{ features: ['A'] }] } })).status).toBe(400);
     // Blank rows are kept, printed empty for the floor to fill in (ADR-059).
-    const res = await record(workshop, { kind: 'INSPECTION_REPORT', stepId: step('1.1').id, fields: { variant: 'EXTERNAL', inspectionDate: '2026-09-29', parts: [...parts, { partNo: 'AFRI-05CB-032-1C-001', name: 'Nozzle', features: [{ feature: '' }, { feature: '' }] }] } });
+    const res = await record(quality, { kind: 'INSPECTION_REPORT', inspectionRequestId: request.id, fields: { variant: 'EXTERNAL', inspectionDate: '2026-09-29', parts: [...parts, { features: [{ feature: '' }, { feature: '' }] }] } });
     expect(res.status).toBe(201);
     report = res.body;
     expect(report).toMatchObject({ number: `AFRI-02A-${job}-06-05-07-01`, status: 'OPEN', title: 'External dimensional inspection, AFRI-05CB-032-D002' });
-    expect(report.fields).toMatchObject({ drawingNumber: 'AFRI-05CB-032-D002', description: 'Hot Air Distribution Outlet Manifold', qualityEngineer: `workshop ${run}` });
+    expect(report.fields).toMatchObject({ drawingNumber: 'AFRI-05CB-032-D002', description: 'Hot Air Distribution Outlet Manifold', qualityEngineer: `quality ${run}` });
     expect((report.fields.parts as Array<{ features: Array<{ feature: string }> }>)[1]!.features.map((f) => f.feature)).toEqual(['', '']);
     const sheet = await print(report.id);
     expect(sheet.status).toBe(200);
@@ -101,27 +110,20 @@ describe('Quality forms over real HTTP', () => {
     expect(Buffer.from(await sheet.arrayBuffer()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   });
 
-  it('closes a report with a disposition for each part only once its signed copy is uploaded, by the Quality Engineer', async () => {
-    const both = (a: string, b: string, extra: Record<string, unknown> = {}) => ({ parts: [{ disposition: a }, { disposition: b, ...extra }] });
-    const early = await quality<ApiErrorBody>('POST', `/quality-records/${report.id}/actions`, { action: 'CLOSE', data: both('ACCEPTED', 'ACCEPTED') });
-    expect(early.status).toBe(409);
-    expect(early.body.error.message).toContain('Upload the signed copy');
-    expect((await signedCopy(workshopToken, report.id, Buffer.from('not a scan'))).status).toBe(400);
-    const up = await signedCopy(workshopToken, report.id, await onePagePdf());
-    expect(up.status).toBe(201);
-    expect(await up.json()).toMatchObject({ signedCopy: true });
-    // What was signed stands: the report is closed from the sheet, no longer edited.
-    const edited = await quality<ApiErrorBody>('PATCH', `/quality-records/${report.id}`, { fields: { description: 'Changed after signing' } });
-    expect(edited.status).toBe(409);
-    expect(edited.body.error.message).toContain('has its signed copy');
-    expect((await workshop('POST', `/quality-records/${report.id}/actions`, { action: 'CLOSE', data: both('ACCEPTED', 'ACCEPTED') })).status).toBe(403);
-    // Every part, and a rejected one with what was rejected or its NCR.
-    expect((await quality('POST', `/quality-records/${report.id}/actions`, { action: 'CLOSE', data: { parts: [{ disposition: 'ACCEPTED' }] } })).status).toBe(400);
-    expect((await quality('POST', `/quality-records/${report.id}/actions`, { action: 'CLOSE', data: both('ACCEPTED', 'REJECTED') })).status).toBe(400);
-    const closed = await quality<Rec>('POST', `/quality-records/${report.id}/actions`, { action: 'CLOSE', data: both('ACCEPTED', 'REJECTED', { ncrRef: 'NCR-1404-001' }) });
+  it('closes an external report on submitting its readings, with no signed copy (ADR-063)', async () => {
+    expect((await signedCopy(workshopToken, report.id, await onePagePdf())).status).toBe(400);
+    const given = { parts: [
+      { features: [{ feature: 'Overall Length', nominal: '1045', tolerance: '±1', measured: '1045.5' }, { feature: 'Hole Distance', nominal: '7', tolerance: '±1', measured: '7.2' }] },
+      { features: [{ feature: 'Bore', nominal: '50', tolerance: '±0.5', measured: '51' }, { feature: '' }] },
+    ] };
+    expect((await workshop('POST', `/quality-records/${report.id}/actions`, { action: 'SUBMIT', data: given })).status).toBe(403);
+    const closed = await quality<Rec>('POST', `/quality-records/${report.id}/actions`, { action: 'SUBMIT', data: given });
     expect(closed.body).toMatchObject({ status: 'CLOSED', fields: { disposition: 'REJECTED' } });
-    expect((closed.body.fields.parts as Array<{ disposition: string; ncrRef: string | null }>).map((p) => [p.disposition, p.ncrRef])).toEqual([['ACCEPTED', null], ['REJECTED', 'NCR-1404-001']]);
-    expect((await signedCopy(workshopToken, report.id, await onePagePdf())).status).toBe(409);
+    const decided = closed.body.fields.parts as Array<{ disposition: string; ncrRef?: string | null }>;
+    expect(decided.map((p) => p.disposition)).toEqual(['ACCEPTED', 'REJECTED']);
+    expect(decided[1]!.ncrRef).toMatch(/^NCR-/);
+    // Done, it is no longer edited.
+    expect((await quality('PATCH', `/quality-records/${report.id}`, { fields: { description: 'Changed after approval' } })).status).toBe(409);
   });
 
   let coc: Rec;
@@ -154,11 +156,13 @@ describe('Quality forms over real HTTP', () => {
     const column = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'quality_files' AND column_name = 'signed_copy'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
+      for (const s of statements(ROLLBACK_91)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       expect(await column(tx)).toBe(0);
       expect(await tx.qualityRecord.count({ where: { projectNumber, kind: 'INSPECTION_REPORT' } })).toBe(0);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       for (const s of statements(MIGRATION)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(MIGRATION_91)) await tx.$executeRawUnsafe(s);
       expect(await column(tx)).toBe(1);
       throw new LookedOnly();
     }, { timeout: 30_000 });
