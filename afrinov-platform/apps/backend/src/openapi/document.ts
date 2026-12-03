@@ -40,7 +40,11 @@ import {
   createQualityPlanSchema, createQualityRecordSchema, listQualityPlansQuerySchema, listQualityRecordsQuerySchema, qualityRecordActionSchema,
   reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema,
 } from '../modules/quality/quality.routes.js';
-import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema } from '../modules/operations/recipient.routes.js';
+import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema, setTradeSchema } from '../modules/operations/recipient.routes.js';
+import {
+  acceptBudgetSchema, activityCreateSchema, activityListQuerySchema, activityUpdateSchema, atRiskSchema, budgetOrderRefSchema, capacityQuerySchema, createDaySchema, crewSchema,
+  dayBodySchema, decisionReasonSchema, monthQuerySchema, rangeQuerySchema, timesheetListQuerySchema,
+} from '../modules/project-control/project-control.routes.js';
 import { confirmationSchema } from '../modules/inventory/receipt.routes.js';
 import {
   createSupplierSchema,
@@ -780,6 +784,146 @@ export const OPERATIONS: Operation[] = [
     query: z.object({ reason: z.string().optional() }),
     permissions: [P.ManageProjectSchedule], errors: [403, 404, 409],
   },
+  // ── Project Control (ADR-060) ──────────────────────────────────────────
+  {
+    method: 'post', path: '/sales-rfqs/:id/accept-budget', tag: 'Project Control', summary: "Accept an approved Sales RFQ as its project's budget",
+    description: 'Once the client orders. Its figures freeze: labour, material, other costs and delivery at cost (excl. VAT and markup), the hours each trade is allowed '
+      + '(Σ hours × equipment line quantity), and the quotation total excl. VAT as revenue. clientOrderRef is the client\'s order number, kept here once; a new quality plan draft takes it. '
+      + 'A project has one current budget: accepting another supersedes it, and needs a reason. Refused (409) unless approved and the project open, or when it is already a budget. '
+      + 'revenueExVat is returned only to those who see Sales RFQs. Retry-safe with an Idempotency-Key header.',
+    procurement: true, permissions: [P.AcceptProjectBudget], body: acceptBudgetSchema, success: 201, errors: [404, 409],
+  },
+  {
+    method: 'get', path: '/projects/:projectNumber/budget', tag: 'Project Control', summary: "Get a project's budget and its history",
+    description: '{ current, history }: the current budget and every one it superseded, with the reason. For view:project_budget or the project\'s own manager; revenue only with view:sales_rfq too.',
+    errors: [403, 404],
+  },
+  {
+    method: 'patch', path: '/projects/:projectNumber/budget', tag: 'Project Control', summary: "Correct the client's order number on the current budget",
+    description: 'The old one stays in the audit log.', permissions: [P.AcceptProjectBudget], body: budgetOrderRefSchema, errors: [404],
+  },
+  {
+    method: 'put', path: '/project-steps/:id/crew', tag: 'Project Control', summary: "Set a step's crew",
+    description: 'The whole crew: people the store issues to (workers and contractors) with a trade, each with planned hours (more than 0, to 2 places). '
+      + 'Someone taken off keeps the hours they recorded. A done or cancelled schedule, or a closed project, is read-only (409). '
+      + "Only the project's manager or Admin (manage:project_schedule). Returns the schedule. Retry-safe with an Idempotency-Key header.",
+    body: crewSchema, errors: [403, 404, 409],
+  },
+  {
+    method: 'get', path: '/projects/:projectNumber/crew-candidates', tag: 'Project Control', summary: 'List who can be put on a crew',
+    description: "Active workers and contractors, with their trade. For the project's manager or Admin (manage:project_schedule).", errors: [403, 404],
+  },
+  {
+    method: 'put', path: '/project-schedules/:id/at-risk', tag: 'Project Control', summary: 'Mark a schedule at risk, or clear it',
+    description: "The project manager's own judgement, with why; null clears it. On the board and in the report; each change is in the audit log. The project's manager or Admin (manage:project_schedule).",
+    body: atRiskSchema, errors: [403, 404, 409],
+  },
+  {
+    method: 'get', path: '/projects/:projectNumber/control', tag: 'Project Control', summary: "Get a project's control figures",
+    description: 'Schedule totals; hours allowed, planned, booked (approved), pending and forecast, by trade and by step and person; material quantities received, issued, returned and held; '
+      + 'signals; and what the figures can\'t show. spend (budget against forecast cost) only for view:project_budget or the project\'s own manager; margin with view:sales_rfq too; '
+      + "quality for view:quality or the project's own manager. Each figure's definition is in control.service.ts.",
+    errors: [404],
+  },
+  {
+    method: 'get', path: '/project-control/overview', tag: 'Project Control', summary: 'Get every open job at a glance',
+    description: 'Each project with an open schedule: progress, lateness, hours against allowance, at-risk, warnings, and for those who may see it, budget against forecast.',
+  },
+  {
+    method: 'get', path: '/capacity', tag: 'Project Control', summary: "Get a month's capacity and load",
+    description: 'Capacity per person is the month\'s working days × projects.hoursPerDay; load is time recorded in the month plus what is left of each plan, spread over the step\'s remaining working days. '
+      + 'By trade too. With salesRfqId, start and end, a job not yet won adds its hours by role over those dates, and `fits` says whether every trade it needs has room. '
+      + 'For view:time, manage:project_schedule, view:project_budget, accept:project_budget, or anyone managing an open project.',
+    query: capacityQuerySchema, errors: [403, 404],
+  },
+  {
+    method: 'get', path: '/overtime', tag: 'Project Control', summary: "Get a month's overtime",
+    description: 'Approved time in the month (by the day each shift began), by person and by project: ordinary, weekday overtime, Saturday, Sunday and public holiday hours, and the cost for view:project_budget.',
+    query: monthQuerySchema, permissions: [P.ViewTime], errors: [403],
+  },
+  {
+    method: 'get', path: '/timesheets', tag: 'Timesheets', summary: 'List working days',
+    description: 'In a range of at most 62 days, newest first, at most 500. Each with its stretches, totals (attendance, worked, project, other work, unbooked, overtime) and flags. Rand only for view:project_budget.',
+    query: timesheetListQuerySchema, permissions: [P.ViewTime], errors: [403],
+  },
+  {
+    method: 'get', path: '/timesheets/day/:date', tag: 'Timesheets', summary: 'Get the day sheet',
+    description: 'Everyone whose days are recorded (active workers and contractors with a trade), each with their day if it is recorded, and what the plan suggests: '
+      + 'the steps under way that day they are on, with what is left of their hours over the step\'s remaining working days. A suggestion is never counted.',
+    permissions: [P.ViewTime], errors: [403],
+  },
+  {
+    method: 'get', path: '/timesheets/missing', tag: 'Timesheets', summary: 'List working days not recorded',
+    description: 'For each working day in the range up to today, the people whose day isn\'t recorded. A prompt, not a rule: leave isn\'t recorded in the platform.',
+    query: rangeQuerySchema, permissions: [P.ViewTime], errors: [403],
+  },
+  {
+    method: 'get', path: '/timesheets/bookable-steps', tag: 'Timesheets', summary: 'List the steps time can be booked to',
+    description: 'Steps of started schedules of open projects, by project, schedule and position. A step of a schedule since marked done still takes a late entry, but isn\'t offered.',
+    permissions: [P.RecordTime], errors: [403],
+  },
+  {
+    method: 'get', path: '/timesheets/waiting', tag: 'Timesheets', summary: 'List days waiting for approval',
+    description: 'Oldest first, each with canDecide: whether the signed-in user may approve or send it back.',
+    permissions: [P.ViewTime], errors: [403],
+  },
+  { method: 'get', path: '/timesheets/:id', tag: 'Timesheets', summary: 'Get a working day', permissions: [P.ViewTime], errors: [403, 404] },
+  {
+    method: 'get', path: '/timesheets/:id/history', tag: 'Timesheets', summary: "Get a working day's history",
+    description: 'Every step, oldest first, with the day as it stood after it.', permissions: [P.ViewTime], errors: [403, 404],
+  },
+  {
+    method: 'post', path: '/timesheets', tag: 'Timesheets', summary: "Record a person's working day",
+    description: 'A draft: clock-in on the work date, clock-out (may be after midnight, within 24 hours; null while missing), and stretches inside them, each on a step of a started '
+      + 'schedule of an open project or on a workshop activity, not overlapping. Times are South African, to the minute. Each stretch is split by the overtime rules and priced at the person\'s trade. '
+      + 'One day per person and date (409). Retry-safe with an Idempotency-Key header.',
+    permissions: [P.RecordTime], body: createDaySchema, success: 201, errors: [404, 409],
+  },
+  {
+    method: 'put', path: '/timesheets/:id', tag: 'Timesheets', summary: 'Change a draft or a day sent back',
+    description: 'As a whole, with the same checks as recording it.', permissions: [P.RecordTime], body: dayBodySchema, errors: [404, 409],
+  },
+  {
+    method: 'delete', path: '/timesheets/:id', tag: 'Timesheets', summary: 'Delete a draft never submitted',
+    description: 'For a day recorded for the wrong person or date. The audit log keeps it.', permissions: [P.RecordTime], success: 204, errors: [404, 409],
+  },
+  {
+    method: 'post', path: '/timesheets/:id/submit', tag: 'Timesheets', summary: 'Submit a day for approval',
+    description: 'Needs the clock-out and a stretch, and a note when the day runs past midnight or the overtime window. Re-split with the rules in force. Retry-safe with an Idempotency-Key header.',
+    permissions: [P.RecordTime], errors: [404, 409],
+  },
+  {
+    method: 'post', path: '/timesheets/:id/approve', tag: 'Timesheets', summary: 'Approve a day',
+    description: 'By the Workshop Manager, or the Director standing in, who neither recorded, changed nor submitted it, and whose own day it isn\'t (403). Fixes the split, the trade rate and the rules. '
+      + 'Retry-safe with an Idempotency-Key header.',
+    permissions: [P.ApproveTime], errors: [403, 404, 409],
+  },
+  {
+    method: 'post', path: '/timesheets/:id/return', tag: 'Timesheets', summary: 'Send a submitted day back',
+    description: 'With what to put right. By the same people who may approve it. Retry-safe with an Idempotency-Key header.',
+    permissions: [P.ApproveTime], body: decisionReasonSchema, errors: [403, 404, 409],
+  },
+  {
+    method: 'post', path: '/timesheets/:id/reopen', tag: 'Timesheets', summary: 'Reopen an approved day for correction',
+    description: 'With what needs correcting. It no longer counts until approved again; its history keeps what was approved. Refused once a project it books time to is closed. Retry-safe with an Idempotency-Key header.',
+    permissions: [P.ApproveTime], body: decisionReasonSchema, errors: [403, 404, 409],
+  },
+  {
+    method: 'get', path: '/trades', tag: 'Timesheets', summary: 'List the trades a worker can have',
+    description: 'The roles on the Labour rates list that are in use, by name, without their rates (which are selling prices).',
+  },
+  {
+    method: 'get', path: '/work-activities', tag: 'Timesheets', summary: 'List workshop activities',
+    description: 'What time not on a project goes on. ?all=true includes inactive ones.', query: activityListQuerySchema,
+  },
+  {
+    method: 'post', path: '/work-activities', tag: 'Timesheets', summary: 'Add a workshop activity',
+    permissions: [P.ApproveTime], body: activityCreateSchema, success: 201, errors: [409],
+  },
+  {
+    method: 'patch', path: '/work-activities/:id', tag: 'Timesheets', summary: 'Rename a workshop activity, or stop using it',
+    permissions: [P.ApproveTime], body: activityUpdateSchema, errors: [404, 409],
+  },
   {
     method: 'get', path: '/projects/:projectNumber/leftovers', tag: 'Projects', summary: 'List the project material still in stock',
     description: 'Its leftovers (Stores stock of its own items) and any item with stock held for it, each with `held`, how much is held for the project, and `itemProject`, the item\'s own. '
@@ -1008,6 +1152,11 @@ export const OPERATIONS: Operation[] = [
     description: 'The last 30 days, newest first, at most 200: issues and tool loans whose recipient is linked to the account that posted them '
       + '(system audit F5). Returns { days, slips: [{ issueId, kind, postedAt, by, recipient, lines }] }.',
     permissions: [P.ViewAuditLog],
+  },
+  {
+    method: 'put', path: '/recipients/:id/trade', tag: 'Recipients', summary: 'Set a worker or contractor’s trade',
+    description: 'A role on the Labour rates list (ADR-060): what an hour of theirs is priced at, and which allowance it counts against. null clears it. For the store (manage:recipients) or the Workshop Manager (manage:labour_rates).',
+    body: setTradeSchema, errors: [403, 404],
   },
   {
     method: 'put', path: '/recipients/:id/pin', tag: 'Recipients', summary: 'Set a worker or contractor’s counter PIN',

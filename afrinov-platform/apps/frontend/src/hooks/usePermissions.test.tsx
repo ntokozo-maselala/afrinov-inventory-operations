@@ -191,20 +191,29 @@ describe('usePermissions — the role check sheet', () => {
       'issues:view',
       // The Data to check page: what the workbook import took a default for (ADR-048).
       'dataChecks:manage',
+      // A worker's trade (ADR-060): the store keeps the list.
+      'trade:set',
     ],
     // Buyers add client-specific material from an order line, but don't edit the catalogue.
     PROCUREMENT: ['materials:create', 'materials:cost', 'inventory:receive', 'projects:manage', 'suppliers:manage', 'procurement:manage', 'orders:view', 'receipts:view'],
     // What a job is priced at is kept from buyers and the store. Sales no longer deals with suppliers.
-    SALES: ['sales:view', 'sales:manage', 'projects:manage', 'labourRates:view'],
+    // ADR-060: Sales accepts the quotation the client took as the budget, and asks whether a job fits.
+    SALES: ['sales:view', 'sales:manage', 'projects:manage', 'labourRates:view', 'budget:accept', 'capacity:view'],
     // View only: orders are signed by the roles below.
     APPROVER: ['orders:view'],
     PROCUREMENT_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'sales:view', 'labourRates:view'],
     // The Director approves a Sales RFQ's price.
     // The Director stands in for the Workshop Manager on project issues (ADR-043).
-    DIRECTOR: ['orders:approve', 'orders:view', 'sales:view', 'sales:approve', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:waiting'],
-    CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view', 'quality:view'],
+    // ADR-060: budgets and spend, accepting a budget, and standing in to approve a working day.
+    DIRECTOR: ['orders:approve', 'orders:view', 'sales:view', 'sales:approve', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:waiting',
+      'budget:view', 'budget:accept', 'time:approve', 'time:view', 'capacity:view'],
+    CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view', 'quality:view', 'budget:view', 'time:view', 'capacity:view'],
     // The Workshop Manager keeps the labour rates.
-    WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:draft', 'quality:waiting'],
+    WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:draft', 'quality:waiting',
+      // ADR-060: records the crew's days, approves those a timekeeper recorded, sets a worker's trade.
+      'time:record', 'time:approve', 'time:view', 'capacity:view', 'trade:set'],
+    // Records each worker's day for the Workshop Manager to approve (ADR-060).
+    TIMEKEEPER: ['time:record', 'time:view', 'capacity:view'],
     // Owns each project's Quality Control Plan (ADR-049), the records and the data pack; the plan is signed on paper (ADR-056).
     QUALITY_ENGINEER: ['quality:view', 'quality:manage', 'quality:draft', 'quality:waiting'],
     // Technicians have no quality permissions.

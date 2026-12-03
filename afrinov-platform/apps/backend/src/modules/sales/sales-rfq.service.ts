@@ -126,6 +126,8 @@ const DETAIL = {
   approvedBy: person,
   returnedBy: person,
   cancelledBy: person,
+  // Whether the client took it: accepted as its project's budget, and whether a later quotation has since superseded it (ADR-060).
+  budget: { select: { acceptedAt: true, supersededAt: true, clientOrderRef: true } },
   equipmentLines: {
     orderBy: { lineNo: 'asc' },
     include: {
@@ -440,6 +442,19 @@ export const SalesRfqService = {
   },
 
   /**
+   * The Sales RFQ with its money, read in the caller's transaction after it has
+   * held the row: what a project's budget is frozen from (ADR-060). Once
+   * submitted, its quotes keep the amounts they had then, so the figures are
+   * those the Director approved.
+   */
+  async costedIn(id: string, tx: Prisma.TransactionClient) {
+    const rfq = await tx.salesRfq.findUnique({ where: { id }, include: DETAIL });
+    if (!rfq) throw Errors.notFound('Sales RFQ');
+    const [vatSetting, { rates }] = await Promise.all([currentVatRate(), loadApprovalSettings()]);
+    return withCosting(rfq, vatSetting, rates);
+  },
+
+  /**
    * The project's Procurement RFQs a Sales RFQ can take its material from, sent
    * or since awarded, each with every supplier who quoted: their total excl. VAT
    * in their currency and in rand, which one Procurement recommends, and any
@@ -699,6 +714,11 @@ export const SalesRfqService = {
     await prisma.$transaction(async (tx) => {
       const rfq = await held(id, tx);
       if (rfq.status === 'CANCELLED') throw Errors.invalidState(`Sales RFQ ${rfq.number} is already cancelled`, { status: rfq.status });
+      // The client took it: it is the project's budget (ADR-060). A revised quotation, accepted, supersedes it first.
+      const budget = await tx.projectBudget.findFirst({ where: { salesRfqId: id, supersededAt: null }, select: { projectNumber: true } });
+      if (budget) {
+        throw Errors.invalidState(`${rfq.number} is project ${budget.projectNumber}'s budget, so it can't be cancelled. Accept the revised quotation as the budget instead: that keeps this one in its history.`);
+      }
       await tx.salesRfq.update({ where: { id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: actorId, cancellationReason: why } });
       await tx.auditLogEntry.create({
         data: { actorId, action: 'RFQ_CANCEL', entityType: 'SalesRfq', entityId: id, before: { status: rfq.status }, after: { status: 'CANCELLED', reason: why } },

@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { RecipientService, RECIPIENT_TYPES } from './recipient.service.js';
 import { PermissionCode } from '../../shared/permissions.js';
-import { requirePermission } from '../../shared/authorization.js';
+import { requirePermission, userHasPermission } from '../../shared/authorization.js';
 import { PIN_PATTERN } from './recipient-pin.js';
 import { selfIssuedSlips } from './self-issue.js';
 
@@ -20,6 +20,8 @@ export const createRecipientSchema = z.object({
   notes: z.string().max(1000).optional(),
   /** The person's user account (system audit F5). */
   userId: z.uuid().optional(),
+  /** A worker's or contractor's trade, from Labour rates (ADR-060). */
+  labourRateId: z.uuid().nullable().optional(),
 });
 
 export const updateRecipientSchema = z.object({
@@ -28,7 +30,10 @@ export const updateRecipientSchema = z.object({
   notes: z.string().max(1000).nullable().optional(),
   active: z.boolean().optional(),
   userId: z.uuid().nullable().optional(),
+  labourRateId: z.uuid().nullable().optional(),
 });
+
+export const setTradeSchema = z.object({ labourRateId: z.uuid().nullable() });
 
 export const setPinSchema = z.object({
   pin: z.string().regex(PIN_PATTERN),
@@ -87,6 +92,19 @@ export async function recipientRoutes(app: FastifyInstance): Promise<void> {
       });
     }
     return RecipientService.update({ id: (req.params as { id: string }).id, ...parsed.data }, actorId(req));
+  });
+
+  // A worker's trade (ADR-060): the store keeps the list, the Workshop Manager
+  // the labour rates, so either may set it.
+  app.put('/recipients/:id/trade', { preHandler: [app.authenticate] }, async (req, reply) => {
+    if (!(await userHasPermission(req, PermissionCode.ManageRecipients))) await requirePermission(req, PermissionCode.ManageLabourRates);
+    const parsed = setTradeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: { code: 'VALIDATION_ERROR', message: 'Choose a trade, or none', details: parsed.error.flatten() },
+      });
+    }
+    return RecipientService.update({ id: (req.params as { id: string }).id, labourRateId: parsed.data.labourRateId }, actorId(req));
   });
 
   // Counter PINs (ADR-034). A store controller starts each of these; the PIN

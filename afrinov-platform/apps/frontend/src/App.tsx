@@ -51,6 +51,11 @@ const Projects = importPage(() => import('./pages/Projects').then(m => ({ defaul
 const ProjectLeftovers = importPage(() => import('./pages/ProjectLeftovers').then(m => ({ default: m.ProjectLeftovers })));
 const ProjectDetail = importPage(() => import('./pages/ProjectDetail').then(m => ({ default: m.ProjectDetail })));
 const ProjectBoard = importPage(() => import('./pages/ProjectBoard').then(m => ({ default: m.ProjectBoard })));
+// Project Control (ADR-060).
+const ProjectControl = importPage(() => import('./pages/ProjectControl').then(m => ({ default: m.ProjectControl })));
+const ProjectReport = importPage(() => import('./pages/ProjectReport').then(m => ({ default: m.ProjectReport })));
+const Timesheets = importPage(() => import('./pages/Timesheets').then(m => ({ default: m.Timesheets })));
+const Capacity = importPage(() => import('./pages/Capacity').then(m => ({ default: m.Capacity })));
 const ReceiveStock = importPage(() => import('./pages/ReceiveStock').then(m => ({ default: m.ReceiveStock })));
 const IssueStock = importPage(() => import('./pages/IssueStock').then(m => ({ default: m.IssueStock })));
 const ReturnStock = importPage(() => import('./pages/ReturnStock').then(m => ({ default: m.ReturnStock })));
@@ -97,12 +102,13 @@ function AuthLoading() {
 }
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, landingPath } = useAuth();
   const location = useLocation();
   if (loading) return <AuthLoading />;
   if (user) {
     const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
-    return <Navigate to={from && from !== '/login' ? from : '/'} replace />;
+    // Where the sign-in page sends them too, so the two never race to different pages.
+    return <Navigate to={from && from !== '/login' ? from : (landingPath || '/')} replace />;
   }
   return <>{children}</>;
 }
@@ -209,6 +215,10 @@ export function App() {
         <Route path="/locations" element={<RouteBoundary name="Locations"><Locations /></RouteBoundary>} />
         <Route path="/projects" element={<RouteBoundary name="Projects"><Projects /></RouteBoundary>} />
         <Route path="/projects/board" element={<RouteBoundary name="Project board"><ProjectBoard /></RouteBoundary>} />
+        <Route path="/projects/control" element={<RouteBoundary name="Project control"><ProjectControl /></RouteBoundary>} />
+        <Route path="/projects/:projectNumber/report" element={<RouteBoundary name="Project report"><ProjectReport /></RouteBoundary>} />
+        <Route path="/timesheets" element={<RouteBoundary name="Timesheets"><Timesheets /></RouteBoundary>} />
+        <Route path="/capacity" element={<RouteBoundary name="Capacity"><Capacity /></RouteBoundary>} />
         <Route path="/projects/:projectNumber" element={<RouteBoundary name="Project"><ProjectDetail /></RouteBoundary>} />
         {/* Before /quality/:projectNumber, which would read "waiting" as a project. */}
         <Route path="/quality/waiting" element={<RouteBoundary name="Approvals"><QualityWaiting /></RouteBoundary>} />

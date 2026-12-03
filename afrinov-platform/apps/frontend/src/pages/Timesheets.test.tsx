@@ -1,0 +1,126 @@
+// Timesheets (ADR-060): the day sheet, recording a day from the plan's
+// suggestion, a night shift typed as read off the board, and the Workshop
+// Manager's decision. Figures come from the server; the page only sends what
+// was typed.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+
+const { mockGet, mockPost, mockPut, mockPatch, mockDel, auth } = vi.hoisted(() => ({
+  mockGet: vi.fn(), mockPost: vi.fn(), mockPut: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(),
+  auth: { user: { id: 'u-tk', roles: ['TIMEKEEPER'] as string[] } },
+}));
+vi.mock('../api/client', () => ({
+  api: { get: mockGet, post: mockPost, put: mockPut, patch: mockPatch, del: mockDel },
+  FRONTEND_ONLY: false,
+  isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
+  isSafeServerMessage: () => true,
+}));
+vi.mock('../auth', () => ({ useAuth: () => ({ user: auth.user }) }));
+vi.mock('../lib/dates', async (orig) => ({ ...(await orig<typeof import('../lib/dates')>()), today: () => '2026-11-27' }));
+
+const { Timesheets } = await import('./Timesheets');
+const { ToastProvider } = await import('../components/Toast');
+
+const split = { ordinary: 0, weekdayOvertime: 0, saturday: 0, sunday: 0, holiday: 0 };
+const SIPHO = { id: 'r-1', name: 'Sipho', type: 'WORKER', trade: { id: 'ga', role: 'General Assistants' } };
+const day = (over: Record<string, unknown> = {}) => ({
+  id: 't-1', recipient: SIPHO, workDate: '2026-11-27', status: 'SUBMITTED', clockIn: '2026-11-27T07:00', clockOut: '2026-11-27T16:00', note: null,
+  recordedBy: { id: 'u-tk', name: 'Timekeeper' }, recordedAt: '', submittedBy: null, submittedAt: null, decidedBy: null, decidedAt: null, returnReason: null,
+  entries: [{ id: 'e1', start: '2026-11-27T07:00', end: '2026-11-27T15:00', minutes: 480, step: { id: 's-cut', name: 'Cutting', scheduleId: 'sch', scheduleName: 'Main', projectNumber: 'AFRI-1325', projectName: 'HPU' }, activity: null, offCrew: false, note: null, split: { ...split, ordinary: 480 }, hourlyRate: null, cost: null }],
+  totals: { attendanceMinutes: 540, workedMinutes: 480, projectMinutes: 480, otherWorkMinutes: 0, unbookedMinutes: 60, overtimeMinutes: 0, split: { ...split, ordinary: 480 }, projectCost: null },
+  flags: { overtimeMinutes: 0, weekOvertimeMinutes: 0, pastMidnight: false, pastOvertimeWindow: false, overDailyLimit: false, overWeeklyLimit: false, noteNeeded: false, missingClockOut: false },
+  rules: null,
+  ...over,
+});
+let sheetDay: unknown = null;
+
+function renderPage() {
+  render(<MemoryRouter><ToastProvider><Timesheets /></ToastProvider></MemoryRouter>);
+}
+
+beforeEach(() => {
+  auth.user = { id: 'u-tk', roles: ['TIMEKEEPER'] };
+  sheetDay = null;
+  mockGet.mockReset().mockImplementation(async (path: string) => {
+    if (path.startsWith('/timesheets/day/')) {
+      return {
+        workDate: '2026-11-27', workingDay: true, ordinaryDayStart: '2026-11-27T07:00', overtimeFrom: '2026-11-27T17:00', others: [],
+        people: [{ recipient: SIPHO, timesheet: sheetDay, suggestions: [{ stepId: 's-cut', stepName: 'Cutting', scheduleName: 'Main', projectNumber: 'AFRI-1325', hours: '6.00', leftHours: '30.00' }] }],
+      };
+    }
+    if (path === '/timesheets/bookable-steps') return [{ stepId: 's-cut', stepName: 'Cutting', scheduleName: 'Main', projectNumber: 'AFRI-1325', projectName: 'HPU' }];
+    if (path.startsWith('/work-activities')) return [{ id: 'a-maint', name: 'Maintenance', active: true }];
+    if (path === '/timesheets/waiting') return [{ ...day(), canDecide: true }];
+    if (path.endsWith('/history')) return [];
+    return [];
+  });
+  mockPost.mockReset().mockImplementation(async (path: string) => (path === '/timesheets' ? day({ status: 'DRAFT' }) : day({ status: 'APPROVED' })));
+  mockPut.mockReset().mockResolvedValue(day({ status: 'DRAFT' }));
+});
+
+describe('Timesheets', () => {
+  it('is for those who see working days only', () => {
+    auth.user = { id: 'u-sc', roles: ['STORE_CONTROLLER'] };
+    renderPage();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
+  it("records a day from the plan's suggestion, laid out from the ordinary start, retry-safe", async () => {
+    renderPage();
+    const sheet = await screen.findByRole('table', { name: 'Day sheet for 2026-11-27' });
+    expect(within(sheet).getByText(/Plan suggests: Cutting 6 h \(AFRI-1325\)/)).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Record' }));
+    const dialog = await screen.findByRole('dialog');
+    // The suggestion becomes a stretch from 07:00, for six hours.
+    expect(within(dialog).getByLabelText('From')).toHaveValue('07:00');
+    expect(within(dialog).getByLabelText('To')).toHaveValue('13:00');
+    await waitFor(() => expect(within(dialog).getByLabelText('On')).toHaveValue('step:s-cut'));
+    fireEvent.change(within(dialog).getByLabelText('Clock-out'), { target: { value: '15:30' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/timesheets', {
+      recipientId: 'r-1', workDate: '2026-11-27', clockIn: '2026-11-27T07:00', clockOut: '2026-11-27T15:30', note: null,
+      entries: [{ start: '2026-11-27T07:00', end: '2026-11-27T13:00', stepId: 's-cut', note: null }],
+    }, { idempotencyKey: expect.any(String) }));
+  });
+
+  it('reads a time before the clock-in as the next morning, for a night shift', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Record' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Clock-in'), { target: { value: '22:00' } });
+    fireEvent.change(within(dialog).getByLabelText('Clock-out'), { target: { value: '02:00' } });
+    fireEvent.change(within(dialog).getByLabelText('From'), { target: { value: '22:00' } });
+    fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: '02:00' } });
+    fireEvent.change(within(dialog).getByLabelText(/^Note/), { target: { value: 'Night shift' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit for approval' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/timesheets', expect.objectContaining({
+      clockIn: '2026-11-27T22:00', clockOut: '2026-11-28T02:00', note: 'Night shift',
+      entries: [{ start: '2026-11-27T22:00', end: '2026-11-28T02:00', stepId: 's-cut', note: null }],
+    }), expect.anything()));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/timesheets/t-1/submit'));
+  });
+
+  it('lets the Workshop Manager approve a day waiting, and asks why before sending one back', async () => {
+    auth.user = { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] };
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Waiting for approval' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Decide' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send back' }));
+    expect(await within(dialog).findByText('Say what to put right.')).toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/timesheets/t-1/approve', undefined, { idempotencyKey: expect.any(String) }));
+  });
+
+  it("doesn't offer a timekeeper the Workshop Manager's decision", async () => {
+    sheetDay = day();
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Waiting for approval')).toBeInTheDocument();
+  });
+});

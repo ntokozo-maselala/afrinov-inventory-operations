@@ -340,7 +340,23 @@ export interface ScheduleStep {
   done: boolean;
   assignee: { id: string; name: string } | null;
   notes: string | null;
+  /** The people on the step and their planned hours (ADR-060). Optional: older answers have none. */
+  crew?: CrewMember[];
+  /** Σ the crew's planned hours, "0.00" for none. */
+  plannedHours?: string;
 }
+
+/** One person on a step's crew (ADR-060): a recipient with a trade, and their planned hours. */
+export interface CrewMember {
+  recipientId: string;
+  name: string;
+  active: boolean;
+  trade: { id: string; role: string } | null;
+  plannedHours: string;
+}
+
+/** The project manager's flag that a job is at risk, and why (ADR-060). */
+export interface AtRisk { reason: string; since: string }
 
 /** Worked out by the server from the steps, in working days. */
 export interface ScheduleTotals {
@@ -364,6 +380,8 @@ export interface ProjectSchedule {
   status: ScheduleStatus;
   dueDate: string | null;
   alsoCovers: string[];
+  /** Null when not at risk. Optional: older answers have none. */
+  atRisk?: AtRisk | null;
   createdAt: string;
   updatedAt: string;
   steps: ScheduleStep[];
@@ -391,6 +409,7 @@ export interface BoardRow {
   steps: number;
   stepsDone: number;
   totals: ScheduleTotals;
+  atRisk?: AtRisk | null;
 }
 
 /** GET /my-project-steps: an unfinished step assigned to the signed-in user. */

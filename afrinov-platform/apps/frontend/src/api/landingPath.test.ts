@@ -32,6 +32,13 @@ describe('landingPathFor', () => {
     }
   });
 
+  // ADR-060: a timekeeper records the workshop's days, so starts on the day sheet.
+  it('by role, sends a timekeeper to Timesheets, unless they hold another role too', () => {
+    expect(landingPathFor('by-role', ['TIMEKEEPER'])).toBe('/timesheets');
+    expect(landingPathFor('by-role', ['TIMEKEEPER', 'STORE_CONTROLLER'])).toBe('/');
+    expect(landingPathFor('dashboard', ['TIMEKEEPER'])).toBe('/');
+  });
+
   it('by role, sends someone who only approves to the orders waiting for them', () => {
     expect(landingPathFor('by-role', ['APPROVER'])).toBe('/purchase-orders?status=mine');
     expect(landingPathFor('by-role', ['APPROVER', 'STORE_CONTROLLER'])).toBe('/');

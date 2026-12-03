@@ -4,7 +4,7 @@
 // date and re-plan them, as the server allows.
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useApi } from '../hooks/useApi';
+import { useApi, type UseApiResult } from '../hooks/useApi';
 import { useAuth } from '../auth';
 import { usePermissions } from '../hooks/usePermissions';
 import { PageHeader } from '../components/PageHeader';
@@ -21,6 +21,10 @@ import { ProjectStepForm } from '../components/ProjectStepForm';
 import { ProjectGantt } from '../components/ProjectGantt';
 import { ProcurementStepNote, procurementStepOf } from '../components/ProcurementStep';
 import { RemoveStepDialog, ReplanDialog, ScheduleForm } from '../components/ProjectScheduleDialogs';
+import { AtRiskDialog, CrewDialog } from '../components/ProjectControlDialogs';
+import { ProjectControlPanel } from '../components/ProjectControlPanel';
+import { FRONTEND_ONLY } from '../api/client';
+import { hoursText, type ControlFigures } from '../lib/projectControl';
 import { api } from '../api/client';
 import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
@@ -53,7 +57,9 @@ type Dialog =
   | { kind: 'step'; schedule: ProjectSchedule; step: ScheduleStep | null; finishOn?: string }
   | { kind: 'remove-step'; schedule: ProjectSchedule; step: ScheduleStep }
   | { kind: 'status'; schedule: ProjectSchedule; to: ScheduleStatus }
-  | { kind: 'next-month'; schedule: ProjectSchedule };
+  | { kind: 'next-month'; schedule: ProjectSchedule }
+  | { kind: 'crew'; schedule: ProjectSchedule; step: ScheduleStep }
+  | { kind: 'at-risk'; schedule: ProjectSchedule };
 
 const STATUS_CHANGE: Record<ScheduleStatus, { verb: string; description: string }> = {
   ACTIVE: { verb: 'Start', description: 'The plan is locked from now on: each step’s actual dates start out as planned and are kept up to date, and the plan changes only by a re-plan with the reason.' },
@@ -79,6 +85,10 @@ export function ProjectDetail() {
   const closedSet = useMemo(() => parseClosedDays(closedDays.data?.value), [closedDays.data]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
+  // The control figures (ADR-060), once the project has a schedule; the demo build has none.
+  // Read again after every change to a schedule, keeping the last figures on screen meanwhile.
+  const hasSchedules = (schedules.data?.schedules.length ?? 0) > 0;
+  const figures = useApi<ControlFigures>(!FRONTEND_ONLY && project.data && hasSchedules ? `/projects/${enc}/control` : null);
   const idemNextMonth = useIdempotencyKey('project-schedule-next-month');
   const toast = useToast();
   const canSeeOrders = PROCUREMENT_ENABLED && hasPermission('orders:view');
@@ -90,6 +100,7 @@ export function ProjectDetail() {
   function saved(_schedule: ProjectSchedule, message: string) {
     setDialog(null);
     schedules.reload();
+    figures.reload();
     toast.success(message);
   }
 
@@ -136,6 +147,7 @@ export function ProjectDetail() {
             <Link to={`/reports/consumption?projectNumber=${enc}`} className="btn-secondary btn-sm">Stock used</Link>
             {canSeeOrders && <Link to={`/purchase-orders?project=${enc}`} className="btn-secondary btn-sm">Orders</Link>}
             {canSeeQuality && <Link to={`/quality/${enc}`} className="btn-secondary btn-sm">Quality plan</Link>}
+            <Link to={`/projects/${enc}/report`} className="btn-secondary btn-sm">Report</Link>
             {canChange && !closed && (
               <Button variant="primary" size="sm" leadingIcon={<Icon.Plus size={14} />} onClick={() => setDialog({ kind: 'add-schedule' })}>Add schedule</Button>
             )}
@@ -190,6 +202,13 @@ export function ProjectDetail() {
         ))}
       </div>
 
+      {/* Project Control (ADR-060): hours, spend, material and signals, cut by the server to what this person may see. */}
+      {p && list.length > 0 && <ControlSection figures={figures} />}
+
+      {dialog?.kind === 'crew' && (
+        <CrewDialog projectNumber={projectNumber} schedule={dialog.schedule} step={dialog.step} onCancel={() => setDialog(null)} onSaved={saved} />
+      )}
+      {dialog?.kind === 'at-risk' && <AtRiskDialog schedule={dialog.schedule} onCancel={() => setDialog(null)} onSaved={saved} />}
       {dialog?.kind === 'add-schedule' && (
         <ScheduleForm projectNumber={projectNumber} templates={templates.data ?? []} onCancel={() => setDialog(null)} onSaved={saved} />
       )}
@@ -266,7 +285,10 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
           <h2 className="text-h3 text-surface-900 flex items-center gap-2">
             {s.name}
             <Badge tone={SCHEDULE_STATUS_TONE[s.status]} dot>{SCHEDULE_STATUS_LABEL[s.status]}</Badge>
+            {/* At risk matters while the schedule runs; a done or cancelled one keeps the flag only in its history. */}
+            {open && s.atRisk && <Badge tone="danger" title={s.atRisk.reason}>At risk</Badge>}
           </h2>
+          {open && s.atRisk && <p className="text-sm text-danger-700 mt-1">At risk: {s.atRisk.reason}</p>}
           <p className="text-sm text-surface-600 mt-1">
             {s.totals.progress}% done
             {s.totals.forecastEnd && <> · finish {formatDay(s.totals.forecastEnd)}</>}
@@ -296,6 +318,7 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
             {editable && s.status === 'DONE' && <Button size="sm" variant="secondary" onClick={() => onAction({ kind: 'status', schedule: s, to: 'ACTIVE' })}>Reopen</Button>}
             {editable && open && <Button size="sm" variant="secondary" leadingIcon={<Icon.Plus size={12} />} onClick={() => onAction({ kind: 'step', schedule: s, step: null })}>Add step</Button>}
             {editable && open && <Button size="sm" variant="ghost" leadingIcon={<Icon.Edit size={12} />} onClick={() => onAction({ kind: 'edit-schedule', schedule: s })}>Edit</Button>}
+            {editable && open && <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'at-risk', schedule: s })}>{s.atRisk ? 'At risk…' : 'Mark at risk'}</Button>}
             {editable && s.status !== 'CANCELLED' && <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'next-month', schedule: s })}>Next month</Button>}
             {open && <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'status', schedule: s, to: 'CANCELLED' })}>Cancel</Button>}
           </div>
@@ -327,7 +350,7 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
               <tr className="text-left text-surface-500">
                 <th rowSpan={2} className="py-2 pr-2 w-8 align-bottom border-b border-surface-200">#</th>
                 <th rowSpan={2} className="py-2 pr-2 align-bottom border-b border-surface-200">Step</th>
-                <th rowSpan={2} className="py-2 pr-2 align-bottom border-b border-surface-200">Assigned to</th>
+                <th rowSpan={2} className="py-2 pr-2 align-bottom border-b border-surface-200">Assigned to and crew</th>
                 <th colSpan={3} scope="colgroup" className="py-1 px-2 text-center bg-surface-100 text-surface-700 rounded-t">Plan</th>
                 {tracked && <th colSpan={3} scope="colgroup" className="py-1 px-2 text-center bg-info-100 text-info-700 rounded-t">Actual</th>}
                 <th rowSpan={2} className="py-2 px-2 w-36 align-bottom border-b border-surface-200">Progress</th>
@@ -400,7 +423,15 @@ function StepRow({ schedule, step: st, canChange, onAction, procurement, closedD
           />
         )}
       </td>
-      <td className="py-2 pr-2">{st.assignee?.name ?? <span className="text-surface-400">Nobody yet</span>}</td>
+      <td className="py-2 pr-2">
+        {st.assignee?.name ?? <span className="text-surface-400">Nobody yet</span>}
+        {(st.crew ?? []).length > 0 && (
+          <div className="text-xs text-surface-600 mt-0.5" aria-label={`Crew of ${st.name}`}>
+            {(st.crew ?? []).map((c) => `${c.name} ${hoursText(c.plannedHours)}`).join(', ')}
+            <span className="text-surface-500"> · {hoursText(st.plannedHours)} planned</span>
+          </div>
+        )}
+      </td>
       <td className="py-2 px-2 whitespace-nowrap bg-surface-50">{formatDay(st.baselineStart)}</td>
       <td className="py-2 px-2 whitespace-nowrap bg-surface-50">{formatDay(st.baselineEnd)}</td>
       <td className="py-2 px-2 text-num text-right bg-surface-50">{planDays ?? '—'}</td>
@@ -433,9 +464,35 @@ function StepRow({ schedule, step: st, canChange, onAction, procurement, closedD
       {canChange && (
         <td className="py-2 text-right whitespace-nowrap">
           <Button size="sm" variant="secondary" onClick={() => onAction({ kind: 'step', schedule, step: st })} aria-label={`Update ${st.name}`}>Update</Button>
+          <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'crew', schedule, step: st })} aria-label={`Crew for ${st.name}`}>Crew</Button>
           <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'remove-step', schedule, step: st })} aria-label={`Remove ${st.name}`}><Icon.Trash size={12} /></Button>
         </td>
       )}
     </tr>
+  );
+}
+
+/**
+ * The project's control figures (ADR-060), read again after each change to a
+ * schedule, as a crew or a step moves the forecast.
+ */
+function ControlSection({ figures }: { figures: UseApiResult<ControlFigures> }) {
+  // The demo build has no Project Control: say so, rather than show an error or made-up figures.
+  if (FRONTEND_ONLY) {
+    return (
+      <section className="surface-card p-4 mt-6">
+        <p className="text-sm text-surface-500">Hours, spend and the project report need the platform’s server: the demo build doesn’t include them.</p>
+      </section>
+    );
+  }
+  return (
+    <section className="surface-card p-4 mt-6" aria-label="Project control">
+      <h2 className="text-h3 text-surface-900 mb-3">Hours, spend and material</h2>
+      {figures.error && !figures.stale && <ErrorState error={figures.error} onRetry={figures.reload} />}
+      {figures.stale && <StaleDataNotice error={figures.error} onRetry={figures.reload} />}
+      {figures.loading && !figures.data && <Skeleton h={160} />}
+      {/* A refresh refused (FORBIDDEN) keeps the old figures in data: show them only while they are merely stale. */}
+      {figures.data && (!figures.error || figures.stale) && <ProjectControlPanel figures={figures.data} />}
+    </section>
   );
 }

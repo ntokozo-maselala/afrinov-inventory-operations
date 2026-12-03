@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-005</b></td>
 <td align="center"><b><i>Product Scope</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-02 by="Ntokozo Maselala" body=412c96d7a568 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-03 by="Ntokozo Maselala" body=493d96eb14cf -->
 
 # Product Scope
 
@@ -50,6 +50,13 @@
   folders. Forms are printed from the system, signed on paper, and their scans
   uploaded. *Built (ADR-049 to ADR-059, `04-processes/quality-control.md`);
   the pilot on live projects has not started.*
+- **Project Control** — each job measured against what Sales sold it for:
+  its budget from the quotation the client ordered, crews and planned hours
+  on its steps, working days recorded and approved, overtime by the owner's
+  rules, hours and spend against the budget, capacity and the project
+  report. *Built (ADR-060, `04-processes/project-control.md`,
+  `13-project-management/roadmaps/project-control-roadmap.md`); the ClickUp
+  import waits for a token or export.*
 - **Sales pricing** — Sales RFQs that price a job for a client from the
   Procurement RFQ quotes and the labour rates, and the quotation PDF. *Built,
   with procurement on.*
@@ -75,9 +82,10 @@
 - **Manufacturing execution / production scheduling** — machine loading,
   work orders and shop-floor sequencing. Job tracking (above) records a job's
   steps and dates; it does not schedule the workshop.
-- **Full project management** — budgets, step dependencies and resource
-  levelling stay out; job tracking (ADR-032) covers a job's steps and dates
-  only.
+- **Full project management** — step dependencies, milestones and resource
+  levelling (ADR-060). Project Control (in scope, above) is not payroll:
+  labour is priced at the quotation's rates, and it records no supplier
+  invoices.
 - **Office/fixed-asset register** (`Office Device List`) — different lifecycle
   (insurance, employee assignment, depreciation) from consumable stock;
   candidate for a later Asset Management module, not v1.

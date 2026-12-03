@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1512, frontend 1762)
+npm test               # both workspaces (backend 1532, frontend 1795)
 npm run build          # both workspaces
 ```
 
@@ -361,6 +361,25 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `signed_copy`, and in the pack the latest one replaces the drawn page, else
   it is a gap (`SIGNED_FORMS`). A report closes only with its signed copy and
   a disposition per part; a row may be blank, printed for the floor (ADR-059).
+- **Project Control measures a job against what Sales sold it for (ADR-060).**
+  A project's budget is an approved Sales RFQ accepted once the client orders
+  (`ProjectBudgetService.accept`): frozen at cost, one current per project
+  (partial unique index), replaced only with a reason; a current budget's
+  quotation isn't cancelled. A step's crew is store recipients with a trade
+  (`recipients.labour_rate_id`), set through `ProjectScheduleService.setCrew`.
+  A working day (`timesheets`) is recorded by `record:time`, and approved only
+  through `checkDecider`: the Workshop Manager or the Director, never anyone
+  who recorded, changed or submitted it, nor the person themselves. Only
+  APPROVED time counts as booked; RETURNED counts nowhere. Every figure is
+  defined once, in `control.service.ts` (the budget's own in
+  `budget.service.ts`); overtime only in `time-rules.ts`,
+  which reads its rules from the `projects.*` settings, judges each minute in
+  South African time and never rounds time. A new path that books time to a
+  step holds the project's row `FOR SHARE` (as `checkDay` does), so a project
+  isn't closed under it; a step with time isn't removed. Rand goes only to
+  `view:project_budget` or the project's own manager, cut on the server
+  (`controlViewer`). In integration tests, see
+  `integration/project-control.real-http.test.ts`.
 - **A setting on the page has an effect.** Add a key to `SETTING_CATALOG` only
   with the code that reads it; one nothing reads is retired with a migration
   that deletes its row (ADR-035). A changed description needs a migration too:

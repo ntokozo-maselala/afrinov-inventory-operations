@@ -82,6 +82,7 @@ describe('GET /api/v1/audit', () => {
     const { sql } = sentQuery();
     expect(sql).toContain(`a.entity_type <> 'Rfq'`);
     expect(sql).toContain(`a.entity_type <> 'SalesRfq'`);
+    expect(sql).toContain(`a.entity_type <> 'ProjectBudget'`);
     expect(sql).toContain('po.project_number IS NOT NULL');
     expect(sql).not.toContain('po.project_number IS NULL)');
   });

@@ -5,12 +5,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-const { mockGet, mockPost, mockPatch, mockDel, auth } = vi.hoisted(() => ({
-  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(),
+const { mockGet, mockPost, mockPatch, mockDel, mockPut, auth } = vi.hoisted(() => ({
+  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(), mockPut: vi.fn(),
   auth: { user: { id: 'u-mgr', roles: ['VIEWER'] as string[] } },
 }));
 vi.mock('../api/client', () => ({
-  api: { get: mockGet, post: mockPost, patch: mockPatch, del: mockDel },
+  api: { get: mockGet, post: mockPost, patch: mockPatch, del: mockDel, put: mockPut },
+  FRONTEND_ONLY: false,
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
   isSafeServerMessage: () => true,
 }));
@@ -45,6 +46,28 @@ const planning = (steps = [step('p1', 1, 'Kick-off', '2026-04-01', '2026-04-01')
 
 let scheduleList: unknown[] = [];
 
+/** GET /projects/:n/control as the server cuts it for someone who may not see rand (ADR-060). */
+const CONTROL = {
+  project: { projectNumber: 'AFRI-1086', name: 'Bellows and dampers', client: 'Precept', status: 'ACTIVE', manager: { id: 'u-mgr', name: 'Thandi M' }, closed: false },
+  asOf: '2026-12-02T08:00:00.000Z',
+  schedule: { openSchedules: 1, progress: 60, forecastEnd: '2026-03-20', daysLate: 4, daysPastDue: null },
+  schedules: [{ id: 'sch-1', name: 'Main', status: 'ACTIVE', dueDate: '2026-03-23', atRisk: null, totals: { progress: 60, daysLate: 4 } }],
+  budget: { salesRfq: { id: 'q1', number: 'AFRI-02A-1086-02-01', quoteReference: 'AFRI-02A-1086-04-1' }, clientOrderRef: 'PO 77', acceptedAt: '2026-11-20T08:00:00.000Z', acceptedBy: { name: 'Sales person' }, labour: [] },
+  hours: {
+    allowed: '96.00', planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00',
+    byTrade: [{ labourRateId: 'ga', role: 'General Assistants', allowed: '96.00', planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00', remaining: '56.00', overAllowance: true, allowanceUsed: false }],
+  },
+  steps: [{ stepId: 's2', scheduleId: 'sch-1', scheduleName: 'Main', name: 'Manufacturing', done: false, planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00',
+    crew: [{ recipientId: 'r-1', name: 'Sipho', onCrew: true, trade: 'General Assistants', planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00', left: '62.00' }] }],
+  spend: null,
+  margin: null,
+  materials: { items: [], byRecipient: [] },
+  quality: null,
+  signals: [{ kind: 'OVER_ALLOWANCE', severity: 'warning', text: 'General Assistants is forecast at 102.00 h against 96.00 h allowed.' }],
+  gaps: ['Other costs are shown at budget: supplier invoices are not recorded.'],
+};
+let control: Record<string, unknown> = CONTROL;
+
 function renderPage() {
   render(
     <MemoryRouter initialEntries={['/projects/AFRI-1086']}>
@@ -62,11 +85,15 @@ beforeEach(() => {
     if (path === '/project-step-templates') return [{ name: 'Workshop job', steps: ['Kick-off', 'Engineering'] }, { name: 'Buy and deliver', steps: ['Procurement', 'Delivery'] }];
     if (path === '/projects/AFRI-1086/assignees') return [{ id: 'u-tech', name: 'Sizwe K' }];
     if (path === '/settings/projects.closedDays') return { value: '' };
+    if (path.startsWith('/projects/AFRI-1086/control')) return control;
+    if (path === '/projects/AFRI-1086/crew-candidates') return [{ id: 'r-1', name: 'Sipho', type: 'WORKER', trade: { id: 'ga', role: 'General Assistants' } }, { id: 'r-2', name: 'Lerato', type: 'WORKER', trade: null }];
     return [];
   });
   mockPost.mockReset().mockResolvedValue(active());
   mockPatch.mockReset().mockResolvedValue(active());
   mockDel.mockReset().mockResolvedValue(active());
+  mockPut.mockReset().mockResolvedValue(active());
+  control = CONTROL;
 });
 
 describe('ProjectDetail', () => {
@@ -309,5 +336,64 @@ describe('ProjectDetail', () => {
     fireEvent.change(within(dialog).getByLabelText(/Why is it being removed/), { target: { value: 'Not needed' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove step' }));
     await waitFor(() => expect(mockDel).toHaveBeenCalledWith('/project-steps/s3?reason=Not%20needed'));
+  });
+
+  // Project Control (ADR-060).
+  it('shows hours against the allowance and what needs attention, and no rand to someone who may not see it', async () => {
+    auth.user = { id: 'u-other', roles: ['TECHNICIAN'] };
+    renderPage();
+    const panel = await screen.findByRole('region', { name: 'Project control' });
+    const trades = await within(panel).findByRole('table', { name: 'Hours by trade' });
+    expect(within(trades).getByText('General Assistants')).toBeInTheDocument();
+    expect(within(trades).getByText('Over allowance')).toBeInTheDocument();
+    expect(within(panel).getByText(/forecast at 102.00 h against 96.00 h allowed/)).toBeInTheDocument();
+    expect(within(panel).queryByRole('table', { name: 'Budget against spend' })).not.toBeInTheDocument();
+    expect(within(panel).getByText(/Other costs are shown at budget/)).toBeInTheDocument();
+  });
+
+  it('shows the project\'s manager the spend against the budget', async () => {
+    control = {
+      ...CONTROL,
+      spend: {
+        budget: { labourCost: '100000.00', materialCost: '120000.00', otherCost: '20000.00', deliveryCost: '1500.00', cost: '241500.00' },
+        labour: { booked: '30000.00', pending: '0.00', forecast: '101870.00' },
+        material: { received: '90000.00', committed: '30000.00', spent: '120000.00', notPlaced: [{ id: 'po', number: 'AFRI-0999', status: 'DRAFT', supplier: 'Steel', value: '5000.00' }], notPlacedValue: '5000.00', unpricedLines: 0, unconvertedLines: 0 },
+        other: { atBudget: '21500.00', tracked: false },
+        forecastCost: '243370.00',
+        variance: '1870.00',
+      },
+    };
+    renderPage();
+    const spend = await screen.findByRole('table', { name: 'Budget against spend' });
+    expect(within(spend).getByText('Not tracked')).toBeInTheDocument();
+    expect(screen.getByText(/AFRI-0999 \(draft/)).toBeInTheDocument();
+    expect(screen.getByText(/over budget by/)).toBeInTheDocument();
+  });
+
+  it("lets the project's manager set a step's crew with planned hours, retry-safe", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Crew for Engineering' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add a person' }));
+    const person = within(dialog).getByLabelText('Person');
+    await waitFor(() => expect(within(person).getByRole('option', { name: /Sipho · General Assistants/ })).toBeInTheDocument());
+    // Someone with no trade can't be chosen: their hours couldn't be priced.
+    expect(within(person).getByRole('option', { name: /Lerato · no trade yet/ })).toBeDisabled();
+    fireEvent.change(person, { target: { value: 'r-1' } });
+    fireEvent.change(within(dialog).getByLabelText('Planned hours for Sipho'), { target: { value: '12.5' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save crew' }));
+    await waitFor(() => expect(mockPut).toHaveBeenCalledWith('/project-steps/s1/crew', { crew: [{ recipientId: 'r-1', plannedHours: 12.5 }] }, { idempotencyKey: expect.any(String) }));
+  });
+
+  it('marks a schedule at risk only with the reason', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark at risk' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark at risk' }));
+    expect(await within(dialog).findByText(/Say what puts the job at risk/)).toBeInTheDocument();
+    expect(mockPut).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText(/Why/), { target: { value: 'Cylinders late' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark at risk' }));
+    await waitFor(() => expect(mockPut).toHaveBeenCalledWith('/project-schedules/sch-1/at-risk', { reason: 'Cylinders late' }));
   });
 });

@@ -18,6 +18,8 @@ export interface CreateRecipientInput {
   notes?: string;
   /** The person's user account, for a worker or contractor (system audit F5). */
   userId?: string | null;
+  /** A worker's or contractor's trade: a role on the Labour rates list (ADR-060). */
+  labourRateId?: string | null;
 }
 
 export interface UpdateRecipientInput {
@@ -27,6 +29,21 @@ export interface UpdateRecipientInput {
   notes?: string | null;
   active?: boolean;
   userId?: string | null;
+  labourRateId?: string | null;
+}
+
+/** The trade by name, for lists: the store doesn't see the labour rates themselves. */
+const TRADE = { labourRate: { select: { id: true, role: true } } } as const;
+
+/** People have a trade; machines and sites don't. */
+const holdsTrade = (type: RecipientType) => type === 'WORKER' || type === 'CONTRACTOR';
+
+/** A trade must be an active role on the Labour rates list, for a person. */
+async function checkTrade(labourRateId: string | null | undefined, type: RecipientType, db: Pick<Prisma.TransactionClient, 'labourRate'> = prisma): Promise<void> {
+  if (!labourRateId) return;
+  if (!holdsTrade(type)) throw Errors.validation('Only a worker or contractor has a trade.');
+  const rate = await db.labourRate.findUnique({ where: { id: labourRateId }, select: { active: true } });
+  if (!rate?.active) throw Errors.validation('Choose a trade that is on the Labour rates list and in use.');
 }
 
 const NO_PIN = { pinHash: null, pinSetAt: null, pinFailedTries: 0, pinLockedAt: null } as const;
@@ -96,9 +113,9 @@ async function changePin(
 ) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM "recipients" WHERE "id" = ${id} FOR UPDATE`;
-    const before = await tx.recipient.findUnique({ where: { id } });
+    const before = await tx.recipient.findUnique({ where: { id }, include: TRADE });
     if (!before) throw Errors.notFound('Recipient');
-    const after = await tx.recipient.update({ where: { id }, data: await decide(before) });
+    const after = await tx.recipient.update({ where: { id }, data: await decide(before), include: TRADE });
     await tx.auditLogEntry.create({
       data: {
         actorId,
@@ -119,13 +136,13 @@ export const RecipientService = {
     if (filter.type) where.type = filter.type;
     if (filter.active !== undefined) where.active = filter.active;
     if (filter.q) where.name = { contains: filter.q, mode: 'insensitive' };
-    const rows = await prisma.recipient.findMany({ where, orderBy: [{ active: 'desc' }, { name: 'asc' }] });
+    const rows = await prisma.recipient.findMany({ where, orderBy: [{ active: 'desc' }, { name: 'asc' }], include: TRADE });
     const unlocks = await unlocksOf(rows.filter((r) => r.pinHash).map((r) => r.id));
     return rows.map((r) => ({ ...publicRecipient(r), pinUnlocks30d: unlocks.get(r.id) ?? 0 }));
   },
 
   async getById(id: string) {
-    const recipient = await prisma.recipient.findUnique({ where: { id } });
+    const recipient = await prisma.recipient.findUnique({ where: { id }, include: TRADE });
     if (!recipient) throw Errors.notFound('Recipient');
     const unlocks = await unlocksOf(recipient.pinHash ? [recipient.id] : []);
     return { ...publicRecipient(recipient), pinUnlocks30d: unlocks.get(recipient.id) ?? 0 };
@@ -135,10 +152,12 @@ export const RecipientService = {
     const name = cleanName(input.name);
     await assertNameFree(name);
     if (input.userId) await checkAccount(input.userId, input.type);
+    await checkTrade(input.labourRateId, input.type);
     try {
       return await prisma.$transaction(async (tx) => {
         const created = await tx.recipient.create({
-          data: { name, type: input.type, notes: input.notes?.trim() || null, userId: input.userId || null },
+          data: { name, type: input.type, notes: input.notes?.trim() || null, userId: input.userId || null, labourRateId: input.labourRateId || null },
+          include: TRADE,
         });
         await tx.auditLogEntry.create({
           data: {
@@ -157,7 +176,7 @@ export const RecipientService = {
   },
 
   async update(input: UpdateRecipientInput, actorId: string) {
-    const before = await prisma.recipient.findUnique({ where: { id: input.id } });
+    const before = await prisma.recipient.findUnique({ where: { id: input.id }, include: TRADE });
     if (!before) throw Errors.notFound('Recipient');
     const data: Prisma.RecipientUpdateInput = {};
     if (input.name !== undefined) {
@@ -178,9 +197,18 @@ export const RecipientService = {
     }
     // A machine or site isn't a person, so it has no account.
     if (!holdsPin(type) && before.userId && input.userId === undefined) data.user = { disconnect: true };
+    // Nor a trade (ADR-060).
+    // Keeping the trade someone has is no change, even once that rate is out of use.
+    const keepsTrade = input.labourRateId !== undefined && input.labourRateId === before.labourRateId && holdsTrade(type);
+    if (input.labourRateId !== undefined && !keepsTrade) {
+      await checkTrade(input.labourRateId, type);
+      data.labourRate = input.labourRateId ? { connect: { id: input.labourRateId } } : { disconnect: true };
+    } else if (!holdsTrade(type) && before.labourRateId) {
+      data.labourRate = { disconnect: true };
+    }
     try {
       return await prisma.$transaction(async (tx) => {
-        const after = await tx.recipient.update({ where: { id: input.id }, data });
+        const after = await tx.recipient.update({ where: { id: input.id }, data, include: TRADE });
         await tx.auditLogEntry.create({
           data: {
             actorId,

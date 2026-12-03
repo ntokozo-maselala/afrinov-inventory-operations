@@ -85,11 +85,27 @@ export interface ReplanInput {
   steps: Array<{ id: string; baselineStart: string; baselineEnd: string }>;
 }
 
+/** A step's whole crew (ADR-060): who works on it, and the hours planned for each. */
+export interface CrewInput {
+  crew: Array<{ recipientId: string; plannedHours: number }>;
+}
+
+export const MAX_CREW = 30;
+/** People who can be on a crew: those who work with their hands, not machines or sites. */
+export const CREW_TYPES = ['WORKER', 'CONTRACTOR'] as const;
+
 const OPEN: ProjectScheduleStatus[] = ['PLANNING', 'ACTIVE'];
 const CLOSED_PROJECT = ['COMPLETED', 'CANCELLED'];
 const MAX_ALSO_COVERS = 10;
 
-const STEP_INCLUDE = { assignee: { select: { id: true, name: true } } } as const;
+const STEP_INCLUDE = {
+  assignee: { select: { id: true, name: true } },
+  // The crew (ADR-060): people on the step, each with planned hours, by name.
+  crew: {
+    select: { recipientId: true, plannedHours: true, recipient: { select: { name: true, type: true, active: true, labourRate: { select: { id: true, role: true } } } } },
+    orderBy: { recipient: { name: 'asc' } },
+  },
+} as const;
 const SCHEDULE_INCLUDE = { steps: { orderBy: { position: 'asc' }, include: STEP_INCLUDE } } as const;
 type ScheduleRow = Prisma.ProjectScheduleGetPayload<{ include: typeof SCHEDULE_INCLUDE }>;
 type StepRow = ScheduleRow['steps'][number];
@@ -148,6 +164,14 @@ function stepView(s: StepRow) {
     done: s.progress >= 100,
     assignee: s.assignee,
     notes: s.notes,
+    crew: s.crew.map((c) => ({
+      recipientId: c.recipientId,
+      name: c.recipient.name,
+      active: c.recipient.active,
+      trade: c.recipient.labourRate,
+      plannedHours: c.plannedHours.toFixed(2),
+    })),
+    plannedHours: s.crew.reduce((sum, c) => sum.plus(c.plannedHours), new Prisma.Decimal(0)).toFixed(2),
   };
 }
 
@@ -160,11 +184,17 @@ export interface ScheduleView {
   status: ProjectScheduleStatus;
   dueDate: string | null;
   alsoCovers: string[];
+  /** The project manager's flag, and why (ADR-060); null when not at risk. */
+  atRisk: { reason: string; since: string } | null;
   createdAt: string;
   updatedAt: string;
   steps: StepView[];
   totals: ScheduleTotals;
 }
+
+/** The at-risk flag as the API shows it. */
+const atRiskOf = (s: { atRiskReason: string | null; atRiskAt: Date | null }) =>
+  s.atRiskReason ? { reason: s.atRiskReason, since: (s.atRiskAt ?? new Date(0)).toISOString() } : null;
 
 /** A schedule's totals; only one under way can be behind (a planned one hasn't started). */
 const totalsOf = (s: ScheduleRow, today: Date, closed: ClosedDays) =>
@@ -178,6 +208,7 @@ function scheduleView(s: ScheduleRow, today: Date, closed: ClosedDays): Schedule
     status: s.status,
     dueDate: iso(s.dueDate),
     alsoCovers: s.alsoCovers,
+    atRisk: atRiskOf(s),
     createdAt: s.createdAt.toISOString(),
     updatedAt: s.updatedAt.toISOString(),
     steps: s.steps.map(stepView),
@@ -222,6 +253,7 @@ export interface BoardRow {
   steps: number;
   stepsDone: number;
   totals: ScheduleTotals;
+  atRisk: { reason: string; since: string } | null;
 }
 
 /** One unfinished step assigned to the signed-in user. */
@@ -568,6 +600,9 @@ export const ProjectScheduleService = {
               baselineStart: move(s.baselineStart),
               baselineEnd: move(s.baselineEnd),
               assigneeId: s.assigneeId && activeAssignees.has(s.assigneeId) ? s.assigneeId : null,
+              // The same crew and hours (ADR-060), leaving out anyone setCrew would refuse
+              // now: no longer active, no longer a worker or contractor, or with no trade.
+              crew: { create: s.crew.filter((c) => c.recipient.active && (CREW_TYPES as readonly string[]).includes(c.recipient.type) && c.recipient.labourRate !== null).map((c) => ({ recipientId: c.recipientId, plannedHours: c.plannedHours })) },
             })),
           },
         },
@@ -731,11 +766,103 @@ export const ProjectScheduleService = {
       const started = schedule.status === 'ACTIVE';
       const reason = started ? cleanReason(input.reason, 'removing a step from a started schedule changes its plan') : null;
       if (started && schedule.steps.length === 1) throw Errors.invalidState('A started schedule keeps at least one step.');
+      // Hours worked on it stay where they were booked (ADR-060).
+      const booked = await tx.timeEntry.count({ where: { stepId } });
+      if (booked > 0) throw Errors.invalidState(`${step.name} has hours recorded against it, so it can't be removed. Mark it done instead.`);
       await tx.projectStep.delete({ where: { id: stepId } });
       await renumber(tx, schedule.steps.filter((s) => s.id !== stepId));
       await audit(tx, actor.id, schedule.id, 'STEP_REMOVE', { stepId, ...stepView(step) }, { reason });
       return view(tx, schedule.id);
     });
+  },
+
+  /**
+   * Sets a step's whole crew (ADR-060): people the store issues to, each with
+   * a trade, and the hours planned for them. Changing it is planning, so only
+   * the project's manager and Admin do it, on a schedule not yet done. Hours
+   * already recorded stay where they are when someone leaves the crew.
+   */
+  async setCrew(stepId: string, input: CrewInput, actor: ScheduleActor, tx?: Tx): Promise<ScheduleView> {
+    return inTx(tx, async (tx) => {
+      const { schedule, project, step } = await lockStep(tx, stepId, actor);
+      refuseClosedProject(project, CHANGES_NOTHING);
+      refuseUnlessOpen(schedule);
+      if (input.crew.length > MAX_CREW) throw Errors.validation(`A step can have at most ${MAX_CREW} people on its crew.`);
+      const ids = input.crew.map((c) => c.recipientId);
+      if (new Set(ids).size !== ids.length) throw Errors.validation('Each person is on the crew once: give their hours together.');
+      for (const c of input.crew) {
+        const hours = new Prisma.Decimal(c.plannedHours);
+        if (!hours.isFinite() || hours.lte(0) || hours.gt(9999.99) || hours.decimalPlaces() > 2) {
+          throw Errors.validation('Planned hours are more than 0, up to 9 999.99, to 2 decimal places.');
+        }
+      }
+      const people = await tx.recipient.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, name: true, type: true, active: true, labourRateId: true },
+      });
+      const known = new Map(people.map((p) => [p.id, p]));
+      const already = new Set(step.crew.map((c) => c.recipientId));
+      for (const id of ids) {
+        const p = known.get(id);
+        if (!p) throw Errors.validation('Someone on the crew is not on the recipients list.');
+        if (!(CREW_TYPES as readonly string[]).includes(p.type)) throw Errors.validation(`${p.name} is a ${p.type.toLowerCase()}, not a person, so can't be on a crew.`);
+        // Someone already on the crew who has since left keeps their hours; nobody inactive is added.
+        if (!p.active && !already.has(id)) throw Errors.validation(`${p.name} is inactive, so can't be added to a crew.`);
+        if (!p.labourRateId) throw Errors.validation(`Give ${p.name} a trade on Recipients first: it decides the rate and the allowance their hours count against.`);
+      }
+      await tx.projectStepCrew.deleteMany({ where: { stepId, recipientId: { notIn: ids } } });
+      for (const c of input.crew) {
+        await tx.projectStepCrew.upsert({
+          where: { stepId_recipientId: { stepId, recipientId: c.recipientId } },
+          create: { stepId, recipientId: c.recipientId, plannedHours: c.plannedHours },
+          update: { plannedHours: c.plannedHours },
+        });
+      }
+      await audit(tx, actor.id, schedule.id, 'STEP_CREW',
+        { stepId, name: step.name, crew: step.crew.map((c) => ({ recipientId: c.recipientId, name: c.recipient.name, plannedHours: c.plannedHours.toFixed(2) })) },
+        { stepId, crew: input.crew.map((c) => ({ recipientId: c.recipientId, name: known.get(c.recipientId)!.name, plannedHours: new Prisma.Decimal(c.plannedHours).toFixed(2) })) });
+      return view(tx, schedule.id);
+    });
+  },
+
+  /**
+   * The project manager's own flag that a job is at risk, and why (ADR-060):
+   * on the board and in the report. A null reason clears it.
+   */
+  async setAtRisk(scheduleId: string, reason: string | null, actor: ScheduleActor): Promise<ScheduleView> {
+    return inTx(undefined, async (tx) => {
+      const { schedule, project } = await lockSchedule(tx, scheduleId, actor);
+      refuseClosedProject(project, CHANGES_NOTHING);
+      refuseUnlessOpen(schedule);
+      const before = await tx.projectSchedule.findUniqueOrThrow({ where: { id: scheduleId }, select: { atRiskReason: true } });
+      const why = reason === null ? null : cleanReason(reason, 'a job at risk says what puts it at risk');
+      if (why === before.atRiskReason) return view(tx, scheduleId);
+      await tx.projectSchedule.update({
+        where: { id: scheduleId },
+        data: why === null ? { atRiskReason: null, atRiskAt: null, atRiskById: null } : { atRiskReason: why, atRiskAt: new Date(), atRiskById: actor.id },
+      });
+      await audit(tx, actor.id, scheduleId, why === null ? 'AT_RISK_CLEARED' : 'AT_RISK', { atRiskReason: before.atRiskReason }, { atRiskReason: why });
+      return view(tx, scheduleId);
+    });
+  },
+
+  /**
+   * Who can be put on a crew: active workers and contractors, with their trade.
+   * For those who may change the project's schedules, who don't all hold
+   * manage:recipients.
+   */
+  async crewCandidates(projectNumber: string, actor: ScheduleActor) {
+    const project = await prisma.project.findUnique({ where: { projectNumber }, select: { managerId: true } });
+    if (!project) throw Errors.notFound('Project');
+    if (!actor.manageAll && project.managerId !== actor.id) {
+      throw Errors.forbidden("Only the project's manager or an administrator can change its schedules.");
+    }
+    const people = await prisma.recipient.findMany({
+      where: { active: true, type: { in: [...CREW_TYPES] } },
+      select: { id: true, name: true, type: true, labourRate: { select: { id: true, role: true } } },
+      orderBy: { name: 'asc' },
+    });
+    return people.map((p) => ({ id: p.id, name: p.name, type: p.type, trade: p.labourRate }));
   },
 
   /**
@@ -769,6 +896,7 @@ export const ProjectScheduleService = {
         steps: s.steps.length,
         stepsDone: s.steps.filter((st) => st.progress >= 100).length,
         totals: totalsOf(s, today, closed),
+        atRisk: atRiskOf(s),
       }))
       .sort(boardOrder);
   },

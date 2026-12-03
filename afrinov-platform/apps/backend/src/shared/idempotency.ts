@@ -79,7 +79,15 @@ export type IdempotencyEndpoint =
   | 'POST /projects/:projectNumber/data-pack-index'
   | 'POST /data-pack-indexes/:id/revisions'
   // Not a POST, but moving the later steps adds days: a replay must not move them twice.
-  | 'PATCH /project-steps/:id';
+  | 'PATCH /project-steps/:id'
+  // Project Control (ADR-060): a budget accepted, a day recorded, and the day's decisions.
+  | 'POST /sales-rfqs/:id/accept-budget'
+  | 'PUT /project-steps/:id/crew'
+  | 'POST /timesheets'
+  | 'POST /timesheets/:id/submit'
+  | 'POST /timesheets/:id/approve'
+  | 'POST /timesheets/:id/return'
+  | 'POST /timesheets/:id/reopen';
 
 /**
  * Stable hash of the request, so a reused key with a different payload is
