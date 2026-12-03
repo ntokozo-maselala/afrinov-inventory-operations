@@ -1,9 +1,9 @@
 // Real-HTTP + real-database tests for the Request for Inspection
-// (FORM-AFRI-QAS-008, ADR-061): raised by the Workshop Manager on a step of the
+// (FORM-AFRI-QAS-008, ADR-062): raised by the Workshop Manager on a step of the
 // plan in force with 48 hours' notice; the Quality Engineer prepares the
 // Dimensional Inspection Report from it, its parts the request's items; the
 // step's Quality clearance waits until that report is closed, which closes the
-// request; the request prints, stays out of the data pack, and migration 90
+// request; the request prints, stays out of the data pack, and migration 91
 // rolls back.
 //
 // Run with: npm run test:integration
@@ -12,8 +12,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
-const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000090_inspection_requests.sql');
-const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000090_inspection_requests/migration.sql');
+const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000091_inspection_requests.sql');
+const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000091_inspection_requests/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -128,7 +128,7 @@ describe('Requests for inspection over real HTTP', () => {
     const parts = report.fields.parts as Array<{ partNo: string; name: string; features: Array<{ feature: string }> }>;
     expect(parts.map((p) => [p.partNo, p.name])).toEqual(items.map((i) => [i.itemNo, i.description]));
     expect(parts[0]!.features.map((f) => f.feature)).toEqual(['Overall Length']);
-    // The second item starts with rows A to L blank, as the paper (ADR-058).
+    // The second item starts with rows A to L blank, as the paper (ADR-059).
     expect(parts[1]!.features).toHaveLength(12);
     expect((await record(quality, { kind: 'INSPECTION_REPORT', inspectionRequestId: request.id })).status).toBe(409);
     const patched = await quality<Rec>('PATCH', `/quality-records/${report.id}`, { fields: { parts: [{ partNo: 'X', name: 'Y', features: [{ feature: 'Hole Distance' }] }] } });
@@ -147,7 +147,7 @@ describe('Requests for inspection over real HTTP', () => {
   });
 
   it('is closed when its report is, and the step\'s Quality clearance may then be given', async () => {
-    // ADR-062: measured and signed on screen; an internal report closes on the Workshop Manager's approval.
+    // ADR-063: measured and signed on screen; an internal report closes on the Workshop Manager's approval.
     const submitted = await quality<Rec>('POST', `/quality-records/${report.id}/actions`, { action: 'SUBMIT', data: { parts: [
       { features: [{ feature: 'Hole Distance', measured: 'Correct', judged: 'PASS' }] },
       { features: [{ feature: 'Overall length', nominal: '90', tolerance: '±1', measured: '90.4' }] },
@@ -176,7 +176,7 @@ describe('Requests for inspection over real HTTP', () => {
     expect(numbers).not.toContain(request.number);
   });
 
-  it('rolls migration 90 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 91 back and forward again, inside a transaction it then undoes', async () => {
     const column = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'quality_records' AND column_name = 'inspection_request_id'`)[0]!.n;
     const requests = async (db: Pick<typeof prisma, '$queryRaw'>) =>

@@ -4,27 +4,37 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-09-006</b></td>
 <td align="center"><b><i>Navigation Model</i></b><br><i>Frontend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-006 updated=2026-11-26 by="Ntokozo Maselala" body=0a3e37b0c2bf -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-006 updated=2026-12-02 by="Ntokozo Maselala" body=e90e72ce6af5 -->
 
 # Navigation Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; groups against 6bcf296, 2026-12-02
 
-A persistent sidebar (a drawer on small screens) with six groups:
-Overview, Store, Reports, Operations, Procurement (unless
-`VITE_PROCUREMENT_ENABLED=false`) and Account — see
-`information-architecture.md`. The original intent was one top-level section
-per bounded context (Procurement, Inventory, Tools, Reports, Administration);
-the implemented groups follow the store's work instead: the counter
-actions and Tools under Store, the reports and Movements under Reports, and
-the master lists under Operations.
+A persistent sidebar (a drawer on small screens) with up to nine groups:
+Overview, Store, Reports, Operations, Sales, Production, Quality, Procurement
+(unless `VITE_PROCUREMENT_ENABLED=false`) and Account — see
+`information-architecture.md`. A group whose entries the user may not use is
+left out, except Production: its header stays even when its one entry,
+Labour rates, is hidden (procurement off, or the user doesn't see labour
+rates), as more workshop pages are to come. The original intent was one top-level section per bounded context
+(Procurement, Inventory, Tools, Reports, Administration); the implemented
+groups follow the work instead: the counter actions, the approvals the store
+waits on and Tools under Store, the reports and Movements under Reports, the
+master lists and Data to check under Operations, projects and their board
+under Sales, and each project's Quality Control Plan, records and data pack
+under Quality (ADR-049). The Quality group shows only to those who see
+quality (the Quality Engineer, Workshop Manager, Director, CEO and Admin); a
+project's own manager without that permission opens its plan from the
+**Quality plan** button on the project's page (`/projects/:projectNumber` →
+`/quality/:projectNumber`).
 
 Each section's landing page is a list or table; drill-in goes to a detail
-page (`/materials/:id`, `/suppliers/:id`, `/purchase-orders/:id`) or a side
-drawer (movements). Stock actions match how a storeman thinks: issuing,
+page (`/materials/:id`, `/suppliers/:id`, `/purchase-orders/:id`,
+`/projects/:projectNumber`, `/quality/:projectNumber`) or a side drawer
+(movements). Stock actions match how a storeman thinks: issuing,
 receiving, returning and counting are dedicated screens under `/stock/*`;
 transfers and adjustments are forms launched from the Stock page; reversals
 are launched from a movement's drawer. A purchase order is raised and edited

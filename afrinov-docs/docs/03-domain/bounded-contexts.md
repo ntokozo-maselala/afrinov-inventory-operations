@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-002</b></td>
 <td align="center"><b><i>Bounded Contexts</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-11-26 by="Ntokozo Maselala" body=5d59f4c0afbe -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-02 by="Ntokozo Maselala" body=3967d25c9ca7 -->
 
 # Bounded Contexts
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality, Sales and job tracking added against 6bcf296, 2026-12-02
 
 ```
 +----------------------------+
@@ -39,20 +39,37 @@
 | Operations Context         |   backend module: operations/
 |                            |
 | Project (master record)    |
+| ProjectSchedule,           |
+| ProjectStep                |   (job tracking, ADR-032)
 | Recipient ("Issued To")    |
++--------------+-------------+
+               |
+               | a plan, its records and data pack belong to one project
+               v
++----------------------------+      +----------------------------+
+| Quality Context            |      | Sales Context              |
+| (module quality/, ADR-049) |      | (module sales/)            |
+| QualityPlan (+steps,       |      | SalesRfq (+lines)          |
+|  signed copy)              |      | LabourRate                 |
+| QualityRecord (+events,    |      | reads Procurement RFQ      |
+|  files)                    |      |  quotes for a project      |
+| DataPackIndex, DataPack    |      +----------------------------+
 +----------------------------+
 
 +----------------------------+      +----------------------------+
 | Identity & Access Context  |      | Reporting Context          |
 | User, Role, Permission     |      | Read-only; reports and     |
 | (module identity/)         |      | Excel/PDF exports          |
-| AuditLogEntry (module      |      | (module reporting/)        |
-|  audit/, read endpoint)    |      +----------------------------+
-+----------------------------+
+| AuditLogEntry (module      |      | (module reporting/), and   |
+|  audit/, read endpoint)    |      | MonthClose (kept prices)   |
++----------------------------+      +----------------------------+
 ```
 
 Supporting modules outside these contexts: `settings/` (typed
-configuration), `migration/` (one-off workbook import), `health/`.
+configuration), `migration/` (one-off workbook import, which writes item
+codes, location aliases and data exceptions, ADR-048), `data-exceptions/`
+(the Data to check page's API), `backups/` (reads the backup service's
+runs), `health/`.
 
 ## Integration rules
 - *Intended:* contexts communicate through events or public interfaces, not
@@ -67,7 +84,14 @@ configuration), `migration/` (one-off workbook import), `health/`.
 - `Recipient` (ADR-008) belongs to Operations: the people and places stock
   is issued to. Recipients are not users.
 - Reporting is a read-only consumer of the other contexts; it owns no write
-  operations and no source-of-truth data (verified).
+  operations and no source-of-truth data, except a closed month's kept
+  report and unit costs (ADR-041).
+- Quality moves no stock. It reads the project and its users' roles, and a
+  project's close reads Quality back: a project is completed only with no
+  draft plan, no open NCR and, once a plan is approved, its signed copy
+  uploaded (ADR-051, ADR-056).
+- Sales prices a job from the project's Procurement RFQ quotes and the
+  labour rates, and writes nothing in Procurement.
 
 ## Deployment note
 These are logical boundaries within a single modular-monolith deployment
@@ -79,4 +103,5 @@ These are logical boundaries within a single modular-monolith deployment
 - `afrinov-platform/apps/backend/src/modules/operations/project.routes.ts:40-85`, `afrinov-platform/apps/backend/src/modules/operations/project.service.ts:1-20`
 - `afrinov-platform/apps/backend/src/modules/operations/recipient.service.ts:1-3`
 - `afrinov-platform/apps/backend/src/modules/inventory/inventory.service.ts:72-76,306` — project must exist and be active
-- `afrinov-platform/apps/backend/src/modules/reporting/` — no create/update/delete calls
+- `afrinov-platform/apps/backend/src/modules/reporting/` — no create/update/delete calls, other than month close
+- `afrinov-platform/apps/backend/src/modules/quality/`, `afrinov-platform/apps/backend/src/modules/sales/`, `afrinov-platform/apps/backend/src/modules/data-exceptions/`

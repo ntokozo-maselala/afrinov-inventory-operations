@@ -1,4 +1,4 @@
-// A Dimensional Inspection Report's readings, entered on screen (ADR-062).
+// A Dimensional Inspection Report's readings, entered on screen (ADR-063).
 //
 // Each row's tolerance is read into limits where it can be (±2, +0.5/-0,
 // 1036-1040, min 5, max 7): a reading is then IN or OUT by itself. A row whose
@@ -53,7 +53,7 @@ export function resultOf(row: { nominal?: unknown; tolerance?: unknown; measured
 
 export const failed = (r: RowResult | null) => r === 'OUT' || r === 'FAIL';
 
-/** The signatures of an internal sheet, in order (ADR-062); an external sheet has the Quality Engineer's only. */
+/** The signatures of an internal sheet, in order (ADR-063); an external sheet has the Quality Engineer's only. */
 export type ReportSignature = 'CREATED' | 'REVIEWED' | 'APPROVED';
 export const SIGNATURE_LABEL: Record<ReportSignature, string> = { CREATED: 'Created by', REVIEWED: 'Reviewed by', APPROVED: 'Approved by' };
 export interface Signed { byId: string; by: string; at: string }

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DEV-002</b></td>
 <td align="center"><b><i>@afrinov/backend</i></b><br><i>Developer Guide</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DEV-002 updated=2026-11-27 by="Ntokozo Maselala" body=c78bd62d109b -->
+<!-- /afrinov:document-control id=AFRI-OMS-DEV-002 updated=2026-12-02 by="Ntokozo Maselala" body=c23554d48e67 -->
 
 # @afrinov/backend
 
@@ -183,7 +183,7 @@ Run from `apps/backend`.
 | `npm run test:integration` | Run the integration tests against a real database |
 | `npm run db:migrate` | Apply pending Prisma migrations |
 | `npm run db:seed` | Load roles, permissions, settings and the admin account; demo data too with `SEED_DEMO_DATA=true`, outside production only |
-| `npm run import:workbook -- --file <workbook.xlsm>` | Dry run of the stock workbook import: checks the four Main and four Summary sheets against the mapping file and writes a problem report to `import-reports/` (git-ignored). The first run creates `import-reports/mapping.xlsx` (new SKUs, units, locations) and `import-reports/master-data.xlsx` (projects, recipients, suppliers) for the storeman and buyer to review; later runs read them. Never touches the database |
+| `npm run import:workbook -- --file <workbook.xlsm>` | Dry run of the stock workbook import: checks the four Main and four Summary sheets against the mapping file and writes a problem report to `import-reports/` (git-ignored). The first run creates `import-reports/mapping.xlsx` (new SKUs, units, locations) and `import-reports/master-data.xlsx` (projects, recipients, suppliers) for the storeman and buyer to review; later runs read them, and bring `mapping.xlsx` up to date when the workbook has changed (moved Product IDs, new rows, part units with a size in the name, items with no location), keeping the earlier file and marking each change in a Check column. Never touches the database |
 | `npm run import:workbook -- --file <workbook.xlsm> --apply --database <name> --date <YYYY-MM-DD> --actor <email>` | The real import, once per database: creates the projects, recipients and suppliers (skipping any that exist), the items and locations and posts one dated opening-balance receipt per item and location, all or nothing. Refuses while the dry run has blocking problems, when `--database` does not match `DATABASE_URL`, or when opening balances were imported before |
 | `npm run import:suppliers -- --file <Item Description workbook.xlsm>` | Dry run of the vendor list import: reads the "Suppliers" sheet of the AFRI-0000_x purchase order template, compares it with the suppliers in `DATABASE_URL` (by name, ignoring case) and writes a report to `import-reports/` of new suppliers, existing ones whose empty fields would be filled, and rows to review (duplicate names, vendor codes already taken, invalid emails, unknown currencies). Never touches the database |
 | `npm run import:suppliers -- --file <workbook.xlsm> --apply --database <name> --actor <email>` | The real vendor list import, in one transaction: creates the new suppliers and fills only empty fields on existing ones, so it never overwrites what was typed in the app and can be run again. Refuses when `--database` does not match `DATABASE_URL` |
@@ -253,15 +253,22 @@ src/
   openapi/             The OpenAPI document served at /api/docs
   shared/              Config, errors, permissions, authorization, Prisma client
   modules/
-    identity/          Login, users and roles
-    inventory/         Materials, locations (racks inside their rooms), stock items, stock movements and counts, tool loans, balances
-    procurement/       Suppliers, purchase orders, goods receipts
-    operations/        Projects and recipients ("Issued To")
-    migration/         Reading and checking the stock workbook; opening-balance import; reconciliation
+    identity/          Sign-in, sessions, passwords, users and roles, sign-in log
+    inventory/         Materials (units, packs), locations (racks inside their rooms), stock movements
+                       and counts, tool loans and repairs, write-off and issue approvals, slip
+                       confirmations, balances and the daily stock reconciliation
+    procurement/       Suppliers, RFQs, purchase orders, goods receipts, returns to suppliers
+    operations/        Projects, their schedules of steps, and recipients ("Issued To") with PINs
+    sales/             Sales RFQs, their quotation, labour rates
+    quality/           Quality plans, records, the data pack index and data pack, and their PDFs (ADR-049)
+    migration/         Reading and checking the stock workbook; mapping refresh; opening-balance
+                       import; reconciliation; item codes, location aliases and data exceptions (ADR-048)
+    data-exceptions/   The Data to check API
     reporting/         Stock, movement, stock-status, stock-value, consumption, month-end and
-                       inventory reports; Excel/PDF export
+                       inventory reports; Excel/PDF export; month close
     settings/          Typed application settings
-    audit/             Audit log
+    audit/             Audit log and Movements' other activity
+    backups/           Backup status (reads backup_runs)
     health/            Health checks
 ```
 
@@ -290,11 +297,15 @@ needs an `Authorization: Bearer <token>` header, using the token returned by
 
 | Area | Endpoints |
 | --- | --- |
-| Auth | `/auth/login`, `/auth/me` |
-| Users | `/users`, `/users/lookup` |
-| Inventory | `/materials`, `/locations`, `/stock-items`, `/inventory-transactions` (with `/:id/returns` and `/:id/reversal`), `/inventory-issues`, `/inventory-transfers`, `/inventory-adjustments`, `/stock-counts`, `/stock-receipts` |
-| Procurement | `/suppliers`; `/purchase-orders` and `/goods-receipts` unless `PROCUREMENT_ENABLED=false` |
-| Projects and recipients | `/projects`, `/recipients` |
+| Auth | `/auth/login`, `/auth/me`, `/auth/refresh`, `/auth/password`, `/auth/logout` |
+| Users | `/users`, `/users/lookup`, `/sign-ins` |
+| Inventory | `/materials`, `/units-of-measure`, `/locations`, `/inventory-transactions` (with `/:id/returns` and `/:id/reversal`), `/inventory-issues`, `/inventory-returns`, `/inventory-transfers`, `/inventory-adjustments`, `/stock-counts`, `/stock-receipts`, `/adjustment-requests`, `/issue-requests`, `/slips`, `/tools`, `/stock-reconciliation/status`; `/stock-items` is retired |
+| Procurement | `/suppliers`; `/rfqs`, `/purchase-orders` and `/goods-receipts` unless `PROCUREMENT_ENABLED=false` |
+| Sales | `/sales-rfqs`, `/labour-rates`, unless `PROCUREMENT_ENABLED=false` |
+| Projects and recipients | `/projects` (with `/:projectNumber/schedules` and `/leftovers`), `/project-schedules`, `/project-steps`, `/project-board`, `/my-project-steps`, `/recipients` |
+| Quality | `/quality-plans` (with `/waiting`, `/template`, `/:id`, `/:id/approve`, `/:id/send-back`, `/:id/revisions`, `/:id/print`, `/:id/signed-copy`); `/projects/:projectNumber/quality-plans`; `/projects/:projectNumber/quality-records`; `/quality-records/waiting`, `/quality-records/:id` (with `/actions`, `/files`, `/signed-copy`, `/print`, `/index-item`); `/quality-files/:id`; `GET`/`POST /projects/:projectNumber/data-pack-index`; `/data-pack-indexes/:id` (with `/revisions`, `/print`, `/signed-copy`); `GET /projects/:projectNumber/data-pack`, `POST /projects/:projectNumber/data-packs`; `/data-packs/:id/approve`, `/data-packs/:id/pdf` |
+| Data to check | `/data-exceptions` (with `/summary`) |
+| Month close, backups | `/month-closes`, `/backups/status` |
 | Reports | `/reports/current-stock`, `/reports/movement-history`, `/reports/stock-status`, `/reports/stock-value`, `/reports/low-stock`, `/reports/reorder-list/export`, `/reports/project-consumption/:projectNumber`, `/reports/consumption` (+ `/export`), `/reports/month-end` (+ `/export`), `/reports/inventory` (+ `/export`) |
 | Settings | `/settings` |
 | Audit | `/audit` |
@@ -304,8 +315,9 @@ Errors use one shape: `{ "error": { "code", "message", "details" } }`.
 
 Permissions are checked on the server. The roles are `ADMIN`,
 `STORE_CONTROLLER`, `PROCUREMENT`, `APPROVER` (view only), `TECHNICIAN`, `VIEWER`,
-and the roles that sign purchase orders: `PROCUREMENT_MANAGER`, `DIRECTOR`, `CEO`
-and `WORKSHOP_MANAGER` (`src/modules/procurement/po-approval.ts` has the rule);
+`SALES`, `QUALITY_ENGINEER`, and the roles that sign purchase orders:
+`PROCUREMENT_MANAGER`, `DIRECTOR`, `CEO` and `WORKSHOP_MANAGER`
+(`src/modules/procurement/po-approval.ts` has the rule);
 `src/shared/permissions.ts` maps each role to what it may do.
 
 There is no self-registration: an administrator creates accounts and

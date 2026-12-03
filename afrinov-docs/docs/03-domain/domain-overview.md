@@ -4,27 +4,30 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-006</b></td>
 <td align="center"><b><i>Domain Overview</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-006 updated=2026-11-26 by="Ntokozo Maselala" body=5085f281553c -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-006 updated=2026-12-02 by="Ntokozo Maselala" body=2c1e474ceca9 -->
 
 # Domain Overview
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; domains table against 6bcf296, 2026-12-02
 
 ## Domains identified
 | Domain | Responsibility | Backend module | Status |
 |---|---|---|---|
-| Procurement | Suppliers, purchase orders, goods receipts | `procurement/` | Implemented; purchase orders and goods receipts on unless `PROCUREMENT_ENABLED=false` |
-| Inventory | Materials, locations, racks, ledger, balances, counts | `inventory/` | Implemented |
-| Operations | Projects and recipients ("Issued To") | `operations/` | Implemented: projects are a full master record, not reference-only |
-| Reporting | Read-only reports and Excel/PDF exports | `reporting/` | Implemented |
-| Identity & Access | Users, roles, permissions; audit log | `identity/`, `audit/` | Implemented |
-| Document Management (future) | Delivery notes, invoices, PO documents as attachments | — | **Planned** |
+| Procurement | Suppliers, requests for quotation, purchase orders, goods receipts, returns to suppliers | `procurement/` | Implemented; on unless `PROCUREMENT_ENABLED=false` |
+| Inventory | Materials (with units, packs and earlier codes), locations (racks are locations), ledger, balances, counts, tools, write-off and issue approvals, slip confirmations, the daily stock check | `inventory/` | Implemented |
+| Operations | Projects, their schedules of steps (job tracking), and recipients ("Issued To") | `operations/` | Implemented: projects are a full master record, not reference-only |
+| Sales | Sales RFQs that price a job for a client, and the labour rates they use | `sales/` | Implemented; on unless `PROCUREMENT_ENABLED=false` |
+| Quality | Each project's Quality Control Plan, its records (NCR, concession, technical query, COC, documents, inspection reports) and the data pack | `quality/` | Implemented (ADR-049 to ADR-059); pilot not started |
+| Reporting | Read-only reports and Excel/PDF exports; closed months | `reporting/` | Implemented |
+| Identity & Access | Users, roles, permissions, sign-ins; audit log | `identity/`, `audit/` | Implemented |
+| Workbook import | One-off import of the stock workbook, and what it couldn't know (Data to check) | `migration/`, `data-exceptions/` | Implemented (ADR-015, ADR-048) |
+| Document Management (future) | Delivery notes, invoices, PO documents as attachments | — | **Planned**. Quality files and RFQ quote files are kept in their own modules |
 
 ## Potential future domains (not built now)
-Finance, Sales, Manufacturing, Asset Management (for `Office Device List`).
+Finance, Manufacturing, Asset Management (for `Office Device List`).
 
 ## Why these boundaries
 They mirror the business process observed in the spreadsheet: a

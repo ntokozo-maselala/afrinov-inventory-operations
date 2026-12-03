@@ -13,6 +13,13 @@ describe('RolePermissions', () => {
     expect(ALL_PERMISSION_CODES).not.toContain('update:inventory_transaction');
   });
 
+  it('leaves the Data to check list to admins and store controllers (ADR-048)', () => {
+    const authorized = Object.entries(RolePermissions)
+      .filter(([, permissions]) => permissions.includes(PermissionCode.ManageDataExceptions))
+      .map(([role]) => role).sort();
+    expect(authorized).toEqual(['ADMIN', 'STORE_CONTROLLER']);
+  });
+
   it('lets store controllers add and edit suppliers, as well as procurement (ADR-018), but not Sales, who never asks them', () => {
     for (const code of [PermissionCode.CreateSupplier, PermissionCode.EditSupplier]) {
       const roles = Object.entries(RolePermissions).filter(([, p]) => p.includes(code)).map(([role]) => role).sort();
@@ -52,13 +59,13 @@ describe('RolePermissions', () => {
     expect(holders(PermissionCode.ViewPurchaseOrder)).toEqual(['ADMIN', 'APPROVER', 'CEO', 'DIRECTOR', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'WORKSHOP_MANAGER']);
   });
 
-  it('leaves Quality Control Plans to the Quality Engineer, seen by the workshop and management (ADR-048)', () => {
+  it('leaves Quality Control Plans to the Quality Engineer, seen by the workshop and management (ADR-049)', () => {
     const holders = (code: string) => Object.entries(RolePermissions).filter(([, p]) => (p as string[]).includes(code)).map(([role]) => role).sort();
     expect(holders(PermissionCode.ManageQuality)).toEqual(['ADMIN', 'QUALITY_ENGINEER']);
     expect(holders(PermissionCode.ViewQuality)).toEqual(['ADMIN', 'CEO', 'DIRECTOR', 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER']);
-    // Column A of the plan in force (ADR-049).
+    // Column A of the plan in force (ADR-050).
     expect(holders(PermissionCode.ContributeQuality)).toEqual(['ADMIN', 'WORKSHOP_MANAGER']);
-    // Engineering's part of concessions and technical queries (ADR-050).
+    // Engineering's part of concessions and technical queries (ADR-051).
   });
 
   it('only references known permission codes', () => {
@@ -77,7 +84,7 @@ describe('RolePermissions', () => {
     }
   });
 
-  it('every known role has at least one permission, but a client account, kept out by the client fence (ADR-059)', () => {
+  it('every known role has at least one permission, but a client account, kept out by the client fence (ADR-060)', () => {
     for (const [role, perms] of Object.entries(RolePermissions)) {
       if (role === 'CLIENT') expect(perms).toEqual([]);
       else expect(perms.length, `${role} has no permissions`).toBeGreaterThan(0);

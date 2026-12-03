@@ -1,4 +1,4 @@
-// Quality Control (ADR-048, Quality Control Roadmap phase 2).
+// Quality Control (ADR-049, Quality Control Roadmap phase 2).
 //
 // QualityPlans (/quality): each project's current Quality Control Plan, for
 // Quality, the workshop and management, and where the Quality Engineer drafts
@@ -7,8 +7,8 @@
 // The Quality Engineer, or the Workshop Manager, edits a draft (header, stages,
 // steps and who takes part in each), starts a revision with a reason, or
 // discards a draft; the Workshop Manager, or the Director, approves it or sends
-// it back (ADR-054). The plan in force is printed, signed on paper and its scan
-// uploaded by the Quality Engineer (ADR-055). QualityWaiting (/quality/waiting,
+// it back (ADR-055). The plan in force is printed, signed on paper and its scan
+// uploaded by the Quality Engineer (ADR-056). QualityWaiting (/quality/waiting,
 // "Approvals"): the plans and records waiting on this person.
 // The server decides every rule; this page only offers what it would allow.
 import { useMemo, useState } from 'react';
@@ -68,7 +68,7 @@ export function QualityPlans() {
     { key: 'number', header: 'QCP', render: (p) => <span className="font-mono text-xs">{p.number} · {revisionLabel(p)}</span> },
     { key: 'status', header: 'Status', width: '8rem', render: (p) => <Badge tone={PLAN_STATUS_TONE[p.status]} dot>{PLAN_STATUS_LABEL[p.status]}</Badge> },
     {
-      // ADR-059: the plan in force is signed in the system; how far, against what it asks for.
+      // ADR-060: the plan in force is signed in the system; how far, against what it asks for.
       key: 'signed', header: 'Signed', width: '13rem',
       render: (p) => (p.status !== 'APPROVED' ? <span className="text-surface-500">—</span> : <ProgressFigure progress={p.progress} compact />),
     },
@@ -202,7 +202,7 @@ export function ProjectQuality() {
   const project = useApi<ProjectOpt>(`/projects/${enc}`);
   const canView = canSeeQualityPlan(user, project.data?.managerId, hasPermission('quality:view'));
   const plans = useApi<ProjectQualityPlans>(project.data && canView ? `/projects/${enc}/quality-plans` : null);
-  // Drafting: the Quality Engineer or the Workshop Manager; approving or sending back: the Workshop Manager or the Director (ADR-054).
+  // Drafting: the Quality Engineer or the Workshop Manager; approving or sending back: the Workshop Manager or the Director (ADR-055).
   const canDraft = hasPermission('quality:draft');
   const canApprove = canApproveQualityPlan(user);
   const closed = project.data ? project.data.status === 'COMPLETED' || project.data.status === 'CANCELLED' || project.data.active === false : false;
@@ -215,7 +215,7 @@ export function ProjectQuality() {
   const [tab, setTab] = useState<'plan' | 'records' | 'pack'>(() => (params.get('tab') === 'records' ? 'records' : params.get('tab') === 'pack' ? 'pack' : 'plan'));
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  // The columns this person signs on the plan in force (ADR-059); a client's person sees the plan alone.
+  // The columns this person signs on the plan in force (ADR-060); a client's person sees the plan alone.
   const signs = partiesSignedBy(user);
   const client = isClientOnly(user?.roles);
 
@@ -248,7 +248,7 @@ export function ProjectQuality() {
     }
   }
 
-  /** Clears a column of a step, or takes back one's own clearance (ADR-059). */
+  /** Clears a column of a step, or takes back one's own clearance (ADR-060). */
   async function sign(stepId: string, party: QualityParty, takeBack = false) {
     setBusy(true);
     try {
@@ -418,7 +418,7 @@ export function ProjectQuality() {
   );
 }
 
-/** Sends a draft back to whoever drafts it, saying what to change (ADR-054). */
+/** Sends a draft back to whoever drafts it, saying what to change (ADR-055). */
 function SendBackDialog({ plan, onClose, onSent }: { plan: QualityPlan; onClose: () => void; onSent: () => void }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -454,11 +454,11 @@ function SendBackDialog({ plan, onClose, onSent }: { plan: QualityPlan; onClose:
   );
 }
 
-/** The plan as the QCP prints it: header, legend and the steps by stage. The plan in force is signed on paper (ADR-055). */
-/** Signing the plan in force (ADR-059): the columns this person clears, and what to do on a click. */
+/** The plan as the QCP prints it: header, legend and the steps by stage. The plan in force is signed on paper (ADR-056). */
+/** Signing the plan in force (ADR-060): the columns this person clears, and what to do on a click. */
 interface Signing { parties: QualityParty[]; userId: string; busy: boolean; onSign: (stepId: string, party: QualityParty) => void; onTakeBack: (stepId: string, party: QualityParty) => void }
 
-/** How far the plan in force is signed: the clearances given against those asked for (ADR-059). */
+/** How far the plan in force is signed: the clearances given against those asked for (ADR-060). */
 function ProgressFigure({ progress, compact = false }: { progress: PlanProgress | undefined; compact?: boolean }) {
   const pct = progress && progress.required > 0 ? Math.round((progress.cleared / progress.required) * 100) : 0;
   const done = !!progress && progress.required > 0 && progress.cleared === progress.required;
@@ -771,7 +771,7 @@ function ReviseDialog({ plan, onClose, onSaved }: { plan: QualityPlan; onClose: 
 
 /**
  * Approvals (/quality/waiting): plans to approve for the Workshop Manager and the Director, plans sent back for
- * those who draft (ADR-054), and records waiting for a decision. Plans are signed on paper (ADR-055).
+ * those who draft (ADR-055), and records waiting for a decision. Plans are signed on paper (ADR-056).
  */
 export function QualityWaiting() {
   const { hasPermission } = usePermissions();
@@ -779,7 +779,7 @@ export function QualityWaiting() {
   const { user } = useAuth();
   const roles = (user?.roles ?? []).map((r) => r.toUpperCase());
   // Concessions, queries and NCRs wait on the Quality Engineer, not on the workshop.
-  // Records waiting: the Quality Engineer's, and concessions waiting for the Workshop Manager, as requester or at release (ADR-060).
+  // Records waiting: the Quality Engineer's, and concessions waiting for the Workshop Manager, as requester or at release (ADR-061).
   const seesRecords = roles.includes('QUALITY_ENGINEER') || roles.includes('WORKSHOP_MANAGER');
   const plansWaiting = useApi<WaitingPlan[]>(canWait ? '/quality-plans/waiting' : null);
   const approves = canApproveQualityPlan(user);

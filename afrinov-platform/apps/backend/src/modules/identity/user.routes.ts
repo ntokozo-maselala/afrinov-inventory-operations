@@ -8,9 +8,9 @@ import { listSignIns, SIGN_IN_OUTCOMES } from './sign-in-log.js';
 import { Errors } from '../../shared/errors.js';
 
 const ROLE_NAMES = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'CLIENT'] as const;
-// A telephone, printed beside the person's name on the plans they sign (ADR-059).
+// A telephone, printed beside the person's name on the plans they sign (ADR-060).
 const phoneSchema = z.string().trim().max(30).nullable().optional();
-// For a client's person: the projects whose quality plans they see and sign (ADR-059).
+// For a client's person: the projects whose quality plans they see and sign (ADR-060).
 const clientProjectsSchema = z.array(z.string().trim().min(1).max(50)).max(200).optional();
 
 export const createUserSchema = z.object({

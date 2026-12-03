@@ -25,6 +25,15 @@ export interface ItemMapping {
   unitOfMeasure: string | null;
   /** Tools kept as one unit: the serial number. */
   serialNumber: string | null;
+  /**
+   * An item counted in packs but kept in a measured unit (ADR-048): how much of
+   * the unit one pack holds (5 for a 5 l tin) and what a pack is called ("tin").
+   * The workbook's counts are in packs; the import multiplies them by the size.
+   */
+  packSize?: number | null;
+  packLabel?: string | null;
+  /** Why the row was added or changed for the reviewer, until they clear it (mapping-refresh.ts). */
+  check?: string | null;
   /** Row in the mapping file, for messages. */
   row?: number;
 }
@@ -35,6 +44,8 @@ export interface LocationMapping {
   type: string | null;
   /** The room or area the location stands in (a rack's room), by its platform name. */
   locatedIn: string | null;
+  /** As on ItemMapping. */
+  check?: string | null;
   row?: number;
 }
 
@@ -50,19 +61,33 @@ export interface PlannedMaterial {
   unitCost: number | null;
   serialNumber: string | null;
   oldProductIds: string[];
+  /** In the unit: a count in packs is already multiplied by the pack size. */
   balances: Array<{ location: string; quantity: number }>;
+  /** Pack size and label when the item is counted in packs (ADR-048); the price is per unit. */
+  packSize?: number | null;
+  packLabel?: string | null;
+  /** The workbook's codes for the item and the name on each row (material_codes). */
+  codes?: Array<{ code: string; nameAsWritten: string }>;
+  /** The workbook rows it came from, so a check on a row can name the item. */
+  sources?: Array<{ sheet: string; row: number }>;
 }
+
+/** A spelling of a place and the platform location it means (location_aliases). */
+export interface PlannedAlias { alias: string; location: string }
 
 /** A location to create or reuse; `parent` is the room it stands in, planned before it. */
 export interface PlannedLocation { name: string; type: LocationType; parent?: string }
 
 export const LOCATION_TYPES: LocationType[] = ['RACK', 'STOREROOM', 'SHOP_FLOOR_AREA', 'CONTAINER', 'OFF_SITE'];
-export const COMMON_UNITS = ['each', 'm', 'kg', 'l', 'box', 'pack', 'pair', 'roll', 'set', 'sheet', 'tube', 'can'];
+/** The mapping file's unit dropdown: every one is on the unit list (mapping.test.ts checks). */
+export const COMMON_UNITS = ['each', 'm', 'kg', 'l', 'box', 'pack', 'pair', 'roll', 'set', 'sheet', 'bag', 'length'];
 /** How a blank location is shown in the mapping file. */
 export const NO_LOCATION = '(no location)';
+/** Where items with no location in the workbook go, until someone puts them on a shelf. */
+export const TO_BE_PLACED = 'To be placed';
 
 const SKU_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/;
-const nameKey = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+export const nameKey = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 const locationKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const categoryByLabel = new Map(Object.entries(CATEGORY_LABEL).map(([k, v]) => [v.toLowerCase(), k as MaterialCategory]));
 
@@ -70,6 +95,22 @@ export function itemKey(r: { category: MaterialCategory; oldProductId: string | 
   const name = r.itemName ?? r.name ?? '';
   const loc = r.locationAsWritten !== undefined ? r.locationAsWritten : r.location;
   return [r.category, (r.oldProductId ?? '').trim(), nameKey(name), (loc ?? '').replace(/\s+/g, ' ').trim()].join('|');
+}
+
+/**
+ * A key function that numbers repeats of a tool row: the second identical tool
+ * row is `key#2`, matched with the second identical mapping row. Other rows keep
+ * the plain key. Make one counter per list being keyed.
+ */
+export function numberedKeys<T extends { category: MaterialCategory }>(keyOf: (r: T) => string): (r: T) => string {
+  const seen = new Map<string, number>();
+  return (r) => {
+    const key = keyOf(r);
+    if (r.category !== 'TOOLS') return key;
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    return n === 1 ? key : `${key}#${n}`;
+  };
 }
 
 /** Words in an item name that suggest it is not counted in units ("each"). */
@@ -109,7 +150,15 @@ function preferredSpelling(spellings: Array<{ text: string; rows: number }>): st
 }
 
 /** First mapping: a new SKU per row in sheet order, "each", and one location per spelling group. */
-export function suggestMapping(analysis: Analysis): Mapping {
+/** A place the platform already knows by a spelling (location_aliases, ADR-048). */
+export interface KnownPlace { platformName: string; type: string; locatedIn: string | null }
+
+/** The known place for a spelling, matched as written apart from spaces. */
+export function knownPlaceOf(known: ReadonlyMap<string, KnownPlace> | undefined, spelling: string): KnownPlace | undefined {
+  return known?.get(spelling.replace(/\s+/g, ' ').trim());
+}
+
+export function suggestMapping(analysis: Analysis, known?: ReadonlyMap<string, KnownPlace>): Mapping {
   const next = new Map<MaterialCategory, number>();
   const prefix = new Map(CATEGORY_SHEETS.map((c) => [c.category, c.skuPrefix]));
   const items = analysis.items.map((i): ItemMapping => {
@@ -127,8 +176,15 @@ export function suggestMapping(analysis: Analysis): Mapping {
   });
   const locations: LocationMapping[] = [];
   for (const group of analysis.locations) {
-    const platformName = preferredSpelling(group.spellings);
-    for (const s of group.spellings) locations.push({ asWritten: s.text, platformName, type: guessLocationType(platformName), locatedIn: null });
+    // A spelling the platform already knows means that place; the rest of the group follows it.
+    const knownInGroup = group.spellings.map((s) => knownPlaceOf(known, s.text)).find((k) => k);
+    const platformName = knownInGroup?.platformName ?? preferredSpelling(group.spellings);
+    for (const s of group.spellings) {
+      const place = knownPlaceOf(known, s.text) ?? knownInGroup;
+      locations.push(place
+        ? { asWritten: s.text, platformName: place.platformName, type: place.type, locatedIn: place.locatedIn }
+        : { asWritten: s.text, platformName, type: guessLocationType(platformName), locatedIn: null });
+    }
   }
   if (analysis.items.some((i) => !i.location)) locations.push({ asWritten: null, platformName: null, type: null, locatedIn: null });
   return { items, locations };
@@ -147,6 +203,9 @@ const ITEM_COLUMNS = [
   { header: 'Unit of measure', key: 'unit', width: 14, fromWorkbook: false },
   { header: 'Serial number (tools)', key: 'serial', width: 18, fromWorkbook: false },
   { header: 'Check the unit? (word found in the name)', key: 'hint', width: 22, fromWorkbook: true },
+  { header: 'Check', key: 'check', width: 48, fromWorkbook: false },
+  { header: 'Pack size', key: 'packSize', width: 10, fromWorkbook: false },
+  { header: 'Pack label', key: 'packLabel', width: 12, fromWorkbook: false },
 ] as const;
 
 const LOCATION_COLUMNS = [
@@ -155,6 +214,7 @@ const LOCATION_COLUMNS = [
   { header: 'Platform location', key: 'platformName', width: 24, fromWorkbook: false },
   { header: 'Type', key: 'type', width: 18, fromWorkbook: false },
   { header: 'Located in', key: 'locatedIn', width: 24, fromWorkbook: false },
+  { header: 'Check', key: 'check', width: 48, fromWorkbook: false },
 ] as const;
 
 const README = [
@@ -167,6 +227,7 @@ const README = [
   '- Give two rows the same SKU to make them one item kept in two locations. They must be in the same category and use the same unit.',
   '- Unit of measure: how the item is counted (each, m, kg, l, box, ...). Every item starts as "each"; check the rows with a word in the last column.',
   '- Serial number (tools): for a single tool, the maker\'s serial number. Suggested from a number at the end of the tool\'s name; leave it blank for a set of identical tools, and for everything that is not a tool.',
+  '- Pack size and Pack label: for an item counted in packs but kept in m, l or kg (a 5 l tin of paint: unit l, pack size 5, label tin). The workbook\'s count is read as packs, so 1.5 tins become 7.5 l, and its price as per pack. Leave both blank for everything else.',
   '- Tools: the Tools sheet\'s Required Tools is read as how many the store owns. Tools that are really consumables (blades, inserts) can move to Tooling, PPE & Electrical: change the category in the stock workbook.',
   '',
   'Locations sheet',
@@ -175,6 +236,10 @@ const README = [
   '- Located in: for a rack, the room it stands in (for D-1, say, Main Storeroom). Use the platform location name of a room or area; one that is not on this sheet is created as a STOREROOM. One level only: a room cannot itself be located in another, and nothing is located in a rack. Fill it in on one spelling of the place, or the same on each.',
   '',
   'Then save this file and run the dry run again. It reads this file and reports anything still missing.',
+  '',
+  'When the stock workbook changes',
+  '- The dry run brings this file up to date itself, keeping a copy of the earlier one beside it. A row whose Product ID or location spelling changed keeps its SKU; a new row gets the next SKU; an item counted in "each" that holds part of one gets m, l or kg when its name gives a size with a number (6000MM, 5L); items with no location go to "To be placed".',
+  '- Every row it added or changed says why in the Check column. When the row is right, clear its Check cell; until then the dry run lists it for review (it does not stop the import).',
 ];
 
 function styleHeader(ws: ExcelJS.Worksheet, columns: ReadonlyArray<{ fromWorkbook: boolean }>) {
@@ -221,6 +286,9 @@ export async function writeMappingFile(path: string, mapping: Mapping, analysis:
       unit: m.unitOfMeasure,
       serial: m.serialNumber,
       hint: unitHint(m.itemName),
+      check: m.check ?? null,
+      packSize: m.packSize ?? null,
+      packLabel: m.packLabel ?? null,
     });
     row.getCell(8).dataValidation = {
       type: 'list', allowBlank: false, formulae: [`"${COMMON_UNITS.join(',')}"`],
@@ -242,6 +310,7 @@ export async function writeMappingFile(path: string, mapping: Mapping, analysis:
       platformName: l.platformName,
       type: l.type,
       locatedIn: l.locatedIn,
+      check: l.check ?? null,
     });
     row.getCell(4).dataValidation = {
       type: 'list', allowBlank: false, formulae: [`"${LOCATION_TYPES.join(',')}"`],
@@ -272,6 +341,23 @@ export async function readMappingFile(path: string): Promise<{ mapping: Mapping;
   return readMappingSheets(wb);
 }
 
+/**
+ * A pack size the database keeps as it is (DECIMAL(18,4), ADR-048): above 0,
+ * at most 4 decimals, below 10^14. The item API holds the same bound.
+ */
+export function isStorablePackSize(n: number | null): n is number {
+  return n !== null && Number.isFinite(n) && n > 0 && n < 1e14 && Math.abs(Math.round(n * 10_000) - n * 10_000) < 1e-6;
+}
+
+/**
+ * Columns a mapping file can't be read without. A renamed header would make
+ * every row look blank, so it blocks rather than being read as nothing.
+ */
+const REQUIRED_HEADERS = {
+  Items: ['Category', 'Old Product ID', 'Item name', 'Location as written', 'New SKU', 'Unit of measure'],
+  Locations: ['Location as written', 'Platform location', 'Type'],
+} as const;
+
 export function readMappingSheets(wb: ExcelJS.Workbook): { mapping: Mapping; problems: Problem[] } {
   const problems: Problem[] = [];
   const mapping: Mapping = { items: [], locations: [] };
@@ -280,7 +366,24 @@ export function readMappingSheets(wb: ExcelJS.Workbook): { mapping: Mapping; pro
   const items = wb.getWorksheet(sheetNames.items);
   const locations = wb.getWorksheet(sheetNames.locations);
   for (const [ws, name] of [[items, sheetNames.items], [locations, sheetNames.locations]] as const) {
-    if (!ws) problems.push({ code: 'MAPPING_SHEET_MISSING', sheet: name, detail: `The mapping file has no "${name}" sheet` });
+    if (!ws) {
+      problems.push({ code: 'MAPPING_SHEET_MISSING', sheet: name, detail: `The mapping file has no "${name}" sheet` });
+      continue;
+    }
+    const headers = columnsByHeader(ws);
+    const required: readonly string[] = REQUIRED_HEADERS[name as keyof typeof REQUIRED_HEADERS];
+    const missing = required.filter((h) => !headers.has(h.toLowerCase()));
+    if (missing.length > 0) {
+      problems.push({ code: 'MAPPING_HEADER_MISSING', sheet: name, detail: `No ${missing.map((h) => `"${h}"`).join(', ')} column` });
+    }
+    // Two columns with one header: only the last is read, and a blank copy
+    // would pass for the reviewed one.
+    const seen = new Map<string, number>();
+    ws.getRow(1).eachCell((cell) => { const t = textOf(cell.value)?.toLowerCase(); if (t) seen.set(t, (seen.get(t) ?? 0) + 1); });
+    const repeated = required.filter((h) => (seen.get(h.toLowerCase()) ?? 0) > 1);
+    if (repeated.length > 0) {
+      problems.push({ code: 'MAPPING_HEADER_MISSING', sheet: name, detail: `Two or more ${repeated.map((h) => `"${h}"`).join(', ')} columns` });
+    }
   }
 
   if (items) {
@@ -297,7 +400,20 @@ export function readMappingSheets(wb: ExcelJS.Workbook): { mapping: Mapping; pro
         continue;
       }
       const location = get(row, 'Location as written');
+      // Absent from mapping files written before packs (ADR-048).
+      const packText = get(row, 'Pack size');
+      const packSize = packText === null ? null : Number(packText.replace(',', '.'));
+      const packLabel = get(row, 'Pack label');
+      if (packText !== null && !isStorablePackSize(packSize)) {
+        problems.push({ code: 'MAPPING_ROW_INVALID', sheet: 'Items', row: r, name: itemName, detail: `Pack size "${packText}": use a number above 0 with at most 4 decimals, how much of the unit one pack holds` });
+        continue;
+      }
+      if ((packText === null) !== (packLabel === null)) {
+        problems.push({ code: 'MAPPING_ROW_INVALID', sheet: 'Items', row: r, name: itemName, detail: 'Give a pack both a size and a label (5 and tin), or neither' });
+        continue;
+      }
       mapping.items.push({
+        ...(packSize !== null ? { packSize, packLabel } : {}),
         category,
         oldProductId: get(row, 'Old Product ID'),
         itemName,
@@ -306,6 +422,8 @@ export function readMappingSheets(wb: ExcelJS.Workbook): { mapping: Mapping; pro
         unitOfMeasure: get(row, 'Unit of measure'),
         // Absent from mapping files written before tools were imported.
         serialNumber: get(row, 'Serial number (tools)'),
+        // Absent from mapping files written before the dry run kept them up to date.
+        ...(get(row, 'Check') ? { check: get(row, 'Check') } : {}),
         row: r,
       });
     }
@@ -327,6 +445,7 @@ export function readMappingSheets(wb: ExcelJS.Workbook): { mapping: Mapping; pro
         type: get(row, 'Type')?.toUpperCase().replace(/[\s-]+/g, '_') ?? null,
         // Absent from mapping files written before rooms were asked for.
         locatedIn: get(row, 'Located in'),
+        ...(get(row, 'Check') ? { check: get(row, 'Check') } : {}),
         row: r,
       });
     }
@@ -340,7 +459,12 @@ export interface MappedImport {
   materials: PlannedMaterial[];
   locations: PlannedLocation[];
   problems: Problem[];
+  /** Every spelling an imported row used that differs from its location's name. */
+  aliases?: PlannedAlias[];
 }
+
+/** Four decimals, as the database keeps quantities and prices. */
+const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
 
 /**
  * Checks the mapping against the workbook and works out what the import would
@@ -411,16 +535,7 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
   const reportedSpellings = new Set<string>();
 
   // Items. A repeat of a tool row is the next tool of that model, so it is numbered.
-  const numbered = () => {
-    const seen = new Map<string, number>();
-    return (r: Parameters<typeof itemKey>[0]) => {
-      const key = itemKey(r);
-      if (r.category !== 'TOOLS') return key;
-      const n = (seen.get(key) ?? 0) + 1;
-      seen.set(key, n);
-      return n === 1 ? key : `${key}#${n}`;
-    };
-  };
+  const numbered = () => numberedKeys<Parameters<typeof itemKey>[0]>(itemKey);
   const mappingKey = numbered();
   const keyOf = new Map<ItemMapping, string>(mapping.items.map((m) => [m, mappingKey(m)]));
   const byKey = new Map<string, ItemMapping>();
@@ -431,9 +546,11 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
   }
 
   const used = new Set<string>();
+  const usedSpellings = new Set<string>();
   const groups = new Map<string, Array<{ item: PlannedItem; map: ItemMapping; location: string }>>();
   const workbookKey = numbered();
   for (const item of analysis.items) {
+    usedSpellings.add((item.location ?? NO_LOCATION).replace(/\s+/g, ' ').trim());
     const key = workbookKey(item);
     const map = byKey.get(key);
     if (!map) {
@@ -441,6 +558,7 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
       continue;
     }
     used.add(key);
+    if (map.check) problems.push({ code: 'MAPPING_ROW_SUGGESTED', ...at(map), detail: map.check });
     let ok = true;
     if (!map.sku) { problems.push({ code: 'MAPPING_ROW_INVALID', ...at(map), detail: 'No New SKU' }); ok = false; }
     else if (!SKU_PATTERN.test(map.sku)) { problems.push({ code: 'MAPPING_ROW_INVALID', ...at(map), detail: `SKU "${map.sku}": use letters, digits and - . / _ only, at most 64` }); ok = false; }
@@ -464,12 +582,20 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
       ok = false;
     }
     if (!ok) continue;
+    if (locationKey(location!) === locationKey(TO_BE_PLACED)) {
+      problems.push({ code: 'ITEM_TO_BE_PLACED', category: item.category, sheet: item.sheet, row: item.row, productId: item.oldProductId, name: item.name, detail: `No location on the row ("${item.location ?? NO_LOCATION}")` });
+    }
     const sku = map.sku!.toUpperCase();
     groups.set(sku, [...(groups.get(sku) ?? []), { item, map, location: location! }]);
   }
   for (const m of mapping.items) {
     if (!used.has(keyOf.get(m)!) && !problems.some((p) => p.code === 'MAPPING_ROW_INVALID' && p.row === m.row)) {
       problems.push({ code: 'UNUSED_MAPPING_ROW', ...at(m), detail: 'Not in the stock workbook any more; delete the row or check the workbook' });
+    }
+  }
+  for (const l of mapping.locations) {
+    if (l.check && usedSpellings.has((l.asWritten ?? NO_LOCATION).replace(/\s+/g, ' ').trim())) {
+      problems.push({ code: 'MAPPING_ROW_SUGGESTED', sheet: loc, row: l.row, name: l.asWritten ?? NO_LOCATION, detail: l.check });
     }
   }
 
@@ -506,17 +632,40 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
     if (prices.length > 1) {
       problems.push({ code: 'SKU_JOINS_DIFFERENT_NAMES', productId: sku, name: first.item.name, detail: `${sku} joins rows with prices ${prices.map((p) => `R${p}`).join(', ')}; R${prices[0]} is used` });
     }
+    // Packs (ADR-048): one item has one pack, and the workbook counts and prices packs.
+    const packs = new Set(rows.map((r) => (r.map.packSize ? `${r.map.packSize} ${r.map.packLabel ?? ''}` : '')));
+    if (packs.size > 1) {
+      problems.push({ code: 'SKU_CONFLICT', productId: sku, detail: `${sku} has different packs on its rows: ${[...packs].map((p) => p || 'none').join(', ')} (${where})` });
+      continue;
+    }
+    const pack = first.map.packSize ?? null;
+    const perUnit = (n: number) => round4(pack ? n * pack : n);
     materials.push({
       sku,
       name: first.item.name,
       category: first.item.category,
       unitOfMeasure: unitCode(first.map.unitOfMeasure!),
-      requiredStock: rows.reduce((a, r) => a + r.item.requiredStock, 0),
-      unitCost: prices[0] ?? null,
+      requiredStock: perUnit(rows.reduce((a, r) => a + r.item.requiredStock, 0)),
+      unitCost: prices[0] === undefined ? null : round4(pack ? prices[0] / pack : prices[0]),
       serialNumber: serials[0] ?? null,
-      oldProductIds: [...new Set(rows.map((r) => r.item.oldProductId).filter((x): x is string => !!x))],
-      balances: rows.map((r) => ({ location: r.location, quantity: r.item.quantity })),
+      oldProductIds: [...new Set(rows.flatMap((r) => [r.item.oldProductId, ...(r.item.mergedProductIds ?? [])]).filter((x): x is string => !!x))],
+      balances: rows.map((r) => ({ location: r.location, quantity: perUnit(r.item.quantity) })),
+      ...(pack ? { packSize: pack, packLabel: first.map.packLabel ?? null } : {}),
+      codes: [...new Map(rows.flatMap((r) => [r.item.oldProductId, ...(r.item.mergedProductIds ?? [])]
+        .filter((x): x is string => !!x)
+        .map((code) => [code, { code, nameAsWritten: r.item.name }] as const))).values()],
+      sources: rows.flatMap((r) => [r.item.row, ...(r.item.mergedRows ?? [])].map((row) => ({ sheet: r.item.sheet, row }))),
     });
+  }
+  // Spellings that differ from their location's name, for the next import (location_aliases).
+  const imported = new Set(materials.map((m) => m.sku));
+  const aliases = new Map<string, PlannedAlias>();
+  for (const [sku, rows] of groups) {
+    if (!imported.has(sku)) continue;
+    for (const r of rows) {
+      const spelt = r.item.location?.replace(/\s+/g, ' ').trim();
+      if (spelt && spelt !== r.location && !aliases.has(spelt)) aliases.set(spelt, { alias: spelt, location: r.location });
+    }
   }
 
   const usedLocations = new Set(materials.flatMap((m) => m.balances.map((b) => b.location)));
@@ -529,7 +678,7 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
     if (room && !planned.has(room) && !usedLocations.has(room)) planned.set(room, { name: room, type: typeByPlatform.get(room) ?? 'STOREROOM' });
   }
   for (const l of planned.values()) {
-    if (l.type === 'RACK' && !l.parent) problems.push({ code: 'RACK_WITHOUT_ROOM', sheet: loc, detail: `"${l.name}" has no Located in` });
+    if (l.type === 'RACK' && !l.parent) problems.push({ code: 'RACK_WITHOUT_ROOM', sheet: loc, name: l.name, detail: `"${l.name}" has no Located in` });
   }
   // Rooms first, so each exists before the locations inside it.
   const plannedLocations = [...planned.values()].sort((a, b) => Number(!!a.parent) - Number(!!b.parent) || a.name.localeCompare(b.name));
@@ -546,5 +695,5 @@ export function applyMapping(analysis: Analysis, mapping: Mapping): MappedImport
   if (sharing.size > 0) materials.splice(0, materials.length, ...materials.filter((m) => !sharing.has(m.sku)));
 
   materials.sort((a, b) => a.sku.localeCompare(b.sku, undefined, { numeric: true }));
-  return { materials, locations: plannedLocations, problems };
+  return { materials, locations: plannedLocations, problems, aliases: [...aliases.values()] };
 }

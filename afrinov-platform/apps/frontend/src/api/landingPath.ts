@@ -33,7 +33,7 @@ const PROJECT_SIGNERS = ['DIRECTOR', 'CEO'];
  * everyone else on the Dashboard.
  */
 export function landingPathFor(key: string, roles: readonly string[] = []): string {
-  // A client's person starts on, and sees only, the quality plans of their projects (ADR-059), whatever the setting.
+  // A client's person starts on, and sees only, the quality plans of their projects (ADR-060), whatever the setting.
   if (roles.length > 0 && roles.every((r) => r.toUpperCase() === 'CLIENT')) return '/quality';
   if (key === 'by-role') {
     const upper = roles.map((r) => r.toUpperCase());

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-006</b></td>
 <td align="center"><b><i>Integration Architecture</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-006 updated=2026-12-01 by="Sbonakaliso Ngcobo" body=1017f410cde8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-006 updated=2026-12-01 by="Ntokozo Maselala" body=9d3bb3d88cc5 -->
 
 # Integration Architecture
 
@@ -23,7 +23,7 @@ file-based exchanges exist:
   inventory report also as `.pdf`, built on the server with `exceljs` and
   `pdfkit` (see `08-api/resource-model.md`). A project's data pack is one
   PDF too, drawn with `pdfkit` and merged with its filed PDFs and images by
-  `pdf-lib` (ADR-051).
+  `pdf-lib` (ADR-052).
 - **Workbook import (one-off).** The command-line tool
   `npm run import:workbook` reads the stock workbook (`.xlsm`), checks it
   against reviewed mapping files and, with `--apply`, loads items,

@@ -1,4 +1,4 @@
-// The client fence (ADR-059). A client's person (someone whose only role is
+// The client fence (ADR-060). A client's person (someone whose only role is
 // CLIENT) signs in to sign column C of the Quality Control Plans of the
 // projects an Admin gave them, and to see those plans. Many routes answer any
 // signed-in user (materials, suppliers, projects, settings…), so holding no

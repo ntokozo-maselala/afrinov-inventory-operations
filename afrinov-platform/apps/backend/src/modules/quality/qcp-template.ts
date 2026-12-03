@@ -1,4 +1,4 @@
-// The Quality Control Plan template (ADR-048): the current layout,
+// The Quality Control Plan template (ADR-049): the current layout,
 // AFRI-02A-1438-06-05-02-QCP.xlsx, used on projects since about AFRI-1194.
 // Stages 1 and 2 are the same on every job; stage 3 is rewritten for each item
 // once the plan is drafted. Column A is the Afrinov Workshop, B the Afrinov

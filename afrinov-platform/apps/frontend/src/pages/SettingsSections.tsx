@@ -538,9 +538,9 @@ interface AdminUser {
   mustChangePassword?: boolean;
   createdAt: string;
   roles: { role: { name: RoleName } }[];
-  /** Printed beside their name on the quality plans they sign (ADR-059). */
+  /** Printed beside their name on the quality plans they sign (ADR-060). */
   phone?: string | null;
-  /** A client's person: the projects whose quality plans they see and sign (ADR-059). */
+  /** A client's person: the projects whose quality plans they see and sign (ADR-060). */
   clientProjects?: Array<{ projectNumber: string }>;
 }
 
@@ -581,7 +581,7 @@ function UserForm({ initial, onCancel, onSaved, onError }: UserFormProps) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   function toggleRole(r: RoleName): void {
-    // A client account holds the Client role alone (ADR-059): choosing it clears the others, and another clears it.
+    // A client account holds the Client role alone (ADR-060): choosing it clears the others, and another clears it.
     setRoles((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : r === 'CLIENT' ? ['CLIENT'] : [...prev.filter((x) => x !== 'CLIENT'), r]));
   }
   function toggleProject(p: string): void {

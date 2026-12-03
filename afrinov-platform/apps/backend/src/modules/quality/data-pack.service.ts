@@ -1,8 +1,8 @@
-// A project's data pack (ADR-051, its index ADR-052).
+// A project's data pack (ADR-052, its index ADR-053).
 //
 // The pack holds what its index says: the cover, the index page (the signed
 // scan once uploaded), the Quality Control Plan as printed with its clearances
-// signed in the system (ADR-059), then each applicable item of
+// signed in the system (ADR-060), then each applicable item of
 // the index behind its divider, with the records filed under it
 // (data-pack-index.service.ts decides which item a record goes under).
 // Before generating, the gaps are listed: an unsigned index, clearances on the
@@ -43,7 +43,7 @@ const recordInclude = {
 type RecordRow = Prisma.QualityRecordGetPayload<{ include: typeof recordInclude }>;
 
 /** A record is in the pack unless withdrawn, rejected, or a concession still waiting. */
-// ADR-061: a request for inspection is a working record, never in the pack.
+// ADR-062: a request for inspection is a working record, never in the pack.
 const inPack = (r: RecordRow) => r.kind !== 'INSPECTION_REQUEST' && r.status !== 'WITHDRAWN' && r.status !== 'REJECTED' && !(r.kind === 'CONCESSION' && r.status !== 'APPROVED');
 
 async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
@@ -98,7 +98,7 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
   if (!g.plan) return ['There is no approved quality plan.'];
   if (!g.index) return ['There is no data pack index yet: draft it from the template.'];
   if (g.index.status !== 'SIGNED') gaps.push(`Index Rev ${g.index.revision} is not signed yet: print it, have it signed by the Workshop and Quality, and upload the signed copy.`);
-  // ADR-059: the plan is signed in the system, every column a step asks for.
+  // ADR-060: the plan is signed in the system, every column a step asks for.
   const { cleared, required } = progressOf(g.plan.steps);
   if (cleared < required) gaps.push(`Quality plan Rev ${g.plan.revision}: ${required - cleared} of ${required} clearances still to sign.`);
   for (const i of items) {
@@ -106,9 +106,9 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
     if (i.records.length === 0) gaps.push(`${i.name}: nothing filed`);
     for (const r of i.records) {
       if (r.kind === 'DOCUMENT' && r.files.length === 0) gaps.push(`${r.number} ${r.title}: no file`);
-      // ADR-053: a form printed from the system goes in the pack as signed and stamped.
+      // ADR-054: a form printed from the system goes in the pack as signed and stamped.
       if (SIGNED_FORMS.includes(r.kind) && !r.files.some((f) => f.signedCopy)) gaps.push(`${r.number}: signed copy not uploaded`);
-      // ADR-062: measured and signed on screen; a report signed on paper before keeps its scan.
+      // ADR-063: measured and signed on screen; a report signed on paper before keeps its scan.
       if (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN') gaps.push(`${r.number}: readings not submitted`);
       if (r.kind === 'INSPECTION_REPORT' && r.status === 'PENDING') gaps.push(`${r.number}: waiting for review and approval`);
     }
@@ -207,7 +207,7 @@ export const DataPackService = {
       };
       const packFiles = async (r: RecordRow): Promise<PackFile[]> => {
         const all = r.files.map((f) => ({ fileName: f.fileName, contentType: f.contentType, data: fileData.get(f.id) ?? Buffer.alloc(0), signedCopy: f.signedCopy }));
-        // A concession approved on screen (ADR-060) prints with its approvals; one signed on paper before keeps its scan.
+        // A concession approved on screen (ADR-061) prints with its approvals; one signed on paper before keeps its scan.
         if (!FORM_PAGES.includes(r.kind)) return all;
         const signed = all.filter((f) => f.signedCopy);
         // The latest signed copy in place of the printed form, then the other files.
@@ -226,7 +226,7 @@ export const DataPackService = {
         replaceForm: FORM_PAGES.includes(r.kind),
       });
       const plan = g.plan;
-      // The plan's page: as printed, with the initials and names of those who cleared it in the system (ADR-059).
+      // The plan's page: as printed, with the initials and names of those who cleared it in the system (ADR-060).
       const planPage: PackFile = { fileName: `${qcpNumber(projectNumber)}.pdf`, contentType: 'application/pdf', data: await printQcp(await qcpPrintFor(plan.id, tx)) };
       const planSigned = (() => { const pr = progressOf(plan.steps); return pr.required > 0 && pr.cleared === pr.required; })();
       const generatedAt = new Date();

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-11-008</b></td>
 <td align="center"><b><i>Test Traceability</i></b><br><i>Testing</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-11-008 updated=2026-11-26 by="Ntokozo Maselala" body=a2523f6c11c4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-11-008 updated=2026-12-02 by="Ntokozo Maselala" body=23cd9beefc7a -->
 
 # Test Traceability
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-008 and BR-015 to BR-017 against 6bcf296, 2026-12-02
 
 Requirement → code → tests that exist today. Paths are under
 `afrinov-platform/apps/backend/` unless they start with `frontend/`.
@@ -26,16 +26,19 @@ Requirement → code → tests that exist today. Paths are under
 | BR-005 | FR-INV-004 | `inventory.service.ts` (`transfer`) | `integration/inventory.real-http.test.ts` (two linked legs) | Implemented |
 | BR-006 | FR-INV-005 | `inventory.service.ts` (`adjust`), `src/modules/inventory/stock-count.service.ts` | `src/modules/inventory/inventory.routes.test.ts`, `integration/stock-counts.real-http.test.ts`, `frontend/src/pages/StockCount.test.tsx` | Implemented |
 | BR-007 | FR-INV-007 | `src/shared/inventory/stock-status.ts`, `src/modules/reporting/reporting.service.ts` | `src/shared/inventory/stock-status.test.ts`, `src/modules/reporting/reorder-export.test.ts`, `integration/reorder-list.real-http.test.ts`, `frontend/src/pages/StockStatus.test.tsx` | Implemented (as % bands) |
-| BR-008 | FR-INV-008 | — | — | **Planned** |
+| BR-008 | FR-INV-008 | `src/modules/inventory/tool-loan.service.ts`, `tool-loan-terms.ts`, `tool-repair.service.ts` | `src/modules/inventory/tool-loan.service.test.ts`, `src/modules/inventory/tool-loan-terms.test.ts`, `integration/tool-loans.real-http.test.ts`, `frontend/src/pages/Tools.test.tsx` | Implemented |
 | BR-009 | FR-REP-001, FR-REP-003 | `reporting.service.ts` (`currentStock`, `stockValue`), `src/modules/reporting/month-end.service.ts`, `frontend/src/pages/Stock.tsx` | `src/modules/reporting/reporting.service.test.ts`, `src/modules/reporting/month-end.test.ts`, `integration/month-end.real-http.test.ts`, `frontend/src/pages/Stock.test.tsx` (current-stock table and Required header) | Implemented |
 | BR-010 | FR-REP-004 | `src/modules/reporting/consumption.service.ts`, `reporting.service.ts` (`projectConsumption`) | `src/modules/reporting/consumption.test.ts`, `integration/consumption.real-http.test.ts`, `frontend/src/pages/Consumption.test.tsx` | Implemented |
 | BR-011 | FR-SEC-002 | `src/shared/permissions.ts`, `src/shared/authorization.ts` | `src/shared/permissions.test.ts`, `src/shared/authorization.test.ts`, `integration/inventory.real-http.test.ts` (read-only user) | Implemented |
 | BR-012 | FR-SEC-001, FR-SEC-003 | `src/server.ts` (`authenticate`), services' audit writes | `src/security.regression.test.ts`, `integration/auth.real-http.test.ts` | Partly implemented (audit gaps, TD-008) |
 | BR-013 | FR-PROC-001 | `src/modules/procurement/procurement.service.ts` (`SupplierService`) | `src/server.procurement.test.ts` (route stays registered when procurement is off); `src/modules/procurement/supplier.service.test.ts` (template fields, duplicate name and vendor code, update) | Create and update (`PATCH /suppliers/:id`) |
 | BR-014 | FR-PROC-002/003 | `procurement.service.ts`, `goods-receipt.service.ts` | `src/modules/procurement/procurement.service.test.ts`, `integration/procurement.real-http.test.ts` | Implemented (on by default, behind `PROCUREMENT_ENABLED`) |
+| BR-015 | FR-QC-001 to FR-QC-004 | `src/modules/quality/` | `src/modules/quality/data-pack-index.service.test.ts`, `integration/quality-plans.real-http.test.ts`, `integration/quality-records.real-http.test.ts`, `integration/quality-forms.real-http.test.ts`, `integration/data-pack-index.real-http.test.ts`, `integration/data-packs.real-http.test.ts` (each also runs its migrations' rollbacks), `frontend/src/pages/Quality.test.tsx`, `frontend/src/pages/QualityRecords.test.tsx`, `frontend/src/pages/DataPack.test.tsx` | Implemented (ADR-049 to ADR-059) |
+| BR-016 | FR-MIG-001, FR-MIG-002 | `src/modules/migration/`, `src/modules/data-exceptions/` | `src/modules/migration/workbook-memory.test.ts`, `src/modules/migration/mapping-refresh.test.ts`, `integration/workbook-memory.real-http.test.ts`, `integration/opening-balances.real-http.test.ts`, `integration/data-exceptions.real-http.test.ts`, `frontend/src/lib/packs.test.ts`, `frontend/src/components/MaterialForm.test.tsx`, `frontend/src/pages/DataToCheck.test.tsx` | Implemented (ADR-048) |
+| BR-017 | FR-OPS-001 | `src/modules/operations/project-schedule.service.ts`, `project-schedule.rules.ts` | `src/modules/operations/project-schedule.rules.test.ts`, `integration/project-schedules.real-http.test.ts`, `frontend/src/pages/ProjectDetail.test.tsx`, `frontend/src/pages/ProjectBoard.test.tsx` | Implemented (ADR-032) |
 
 Update as each requirement is implemented and tested — this table links
 `02-business-analysis/business-requirements.md` to the actual test suite.
 
 ## Evidence
-- The files named in the table (all exist at commit 4e6d76f).
+- The files named in the table (all exist at commit 4e6d76f; those of BR-008 and BR-015 to BR-017 at 6bcf296).

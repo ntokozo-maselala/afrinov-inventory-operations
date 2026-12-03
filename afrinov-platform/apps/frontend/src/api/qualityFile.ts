@@ -1,4 +1,4 @@
-// Quality files (ADR-050 to ADR-055): sent to the server as the file itself,
+// Quality files (ADR-051 to ADR-056): sent to the server as the file itself,
 // not as JSON, with its name in the X-File-Name header, and downloaded back as
 // they were filed. The server reads the type from the file's first bytes.
 //
@@ -77,22 +77,22 @@ export function downloadQualityFile(fileId: string, fileName: string): Promise<v
   return downloadFrom(`/quality-files/${encodeURIComponent(fileId)}`, fileName);
 }
 
-/** Downloads a version of a project's data pack (ADR-051). */
+/** Downloads a version of a project's data pack (ADR-052). */
 export function downloadDataPack(packId: string, fileName: string): Promise<void> {
   return downloadFrom(`/data-packs/${encodeURIComponent(packId)}/pdf`, fileName);
 }
 
-/** Uploads the signed, stamped scan of a printed data pack index, which signs it (ADR-052). */
+/** Uploads the signed, stamped scan of a printed data pack index, which signs it (ADR-053). */
 export function uploadSignedIndex<T>(indexId: string, file: File): Promise<T> {
   return sendFile(`/data-pack-indexes/${encodeURIComponent(indexId)}/signed-copy`, file, 'is larger than 10 MB. Scan it at a lower resolution.');
 }
 
-/** Uploads the signed, stamped copy of a form printed from the system: a COC, inspection report or concession (ADR-053). */
+/** Uploads the signed, stamped copy of a form printed from the system: a COC, inspection report or concession (ADR-054). */
 export function uploadRecordSignedCopy(recordId: string, file: File): Promise<QualityFileInfo> {
   return sendFile(`/quality-records/${encodeURIComponent(recordId)}/signed-copy`, file, 'is larger than 10 MB. Scan it at a lower resolution.');
 }
 
-/** Uploads the plan in force signed on paper and stamped, once every step is signed (ADR-055); a second upload replaces the first. */
+/** Uploads the plan in force signed on paper and stamped, once every step is signed (ADR-056); a second upload replaces the first. */
 export function uploadPlanSignedCopy<T>(planId: string, file: File): Promise<T> {
   return sendFile(`/quality-plans/${encodeURIComponent(planId)}/signed-copy`, file, 'is larger than 10 MB. Scan it at a lower resolution.');
 }

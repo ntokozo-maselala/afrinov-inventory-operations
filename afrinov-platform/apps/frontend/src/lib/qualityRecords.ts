@@ -1,4 +1,4 @@
-// A project's quality records (ADR-050): their shapes as the API returns them,
+// A project's quality records (ADR-051): their shapes as the API returns them,
 // their words, and who may do what with them, as the server decides it.
 
 export type RecordKind = 'NCR' | 'CONCESSION' | 'TECHNICAL_QUERY' | 'COC' | 'DOCUMENT' | 'INSPECTION_REPORT' | 'INSPECTION_REQUEST';
@@ -14,14 +14,14 @@ export interface RecordRow {
   title: string;
   section: DocumentSection | null;
   documentRevision: string | null;
-  /** The data pack index item it is filed under (ADR-052); null: by its section or kind. */
+  /** The data pack index item it is filed under (ADR-053); null: by its section or kind. */
   indexItemKey?: string | null;
   step: { number: string; description: string } | null;
   stepId: string | null;
   files: number;
   createdAt: string;
   updatedAt: string;
-  /** A request for inspection: whether its report is prepared (ADR-061). */
+  /** A request for inspection: whether its report is prepared (ADR-062). */
   reportPrepared?: boolean;
 }
 
@@ -43,7 +43,7 @@ export interface QualityRecord {
   updatedAt: string;
   files: Array<{ id: string; fileName: string; contentType: string; size: number; uploadedAt: string; signedCopy?: boolean; uploadedBy: { id: string; name: string } }>;
   events: Array<{ id: string; action: string; actor: { id: string; name: string }; at: string; note: string | null; data: unknown }>;
-  /** An inspection report: the request it was prepared from; a request: its reports, a withdrawn one among them (ADR-061). */
+  /** An inspection report: the request it was prepared from; a request: its reports, a withdrawn one among them (ADR-062). */
   inspectionRequest?: { id: string; number: string; status: RecordStatus } | null;
   inspectionReports?: Array<{ id: string; number: string; status: RecordStatus }>;
 }
@@ -68,12 +68,12 @@ export const KIND_LABEL: Record<RecordKind, string> = {
 /** The kind, as the list of kinds names it. */
 export const KIND_PLURAL = (k: RecordKind) => (k === 'INSPECTION_REQUEST' ? 'Requests for inspection' : `${KIND_LABEL[k]}s`);
 export const KIND_SHORT: Record<RecordKind, string> = { NCR: 'NCR', CONCESSION: 'Concession', TECHNICAL_QUERY: 'TQ', COC: 'COC', DOCUMENT: 'Document', INSPECTION_REPORT: 'Inspection', INSPECTION_REQUEST: 'RFI' };
-/** Printed from the system, signed and stamped on paper, the signed copy uploaded (ADR-053). A concession (ADR-060) and an inspection report (ADR-062) are signed on screen. */
+/** Printed from the system, signed and stamped on paper, the signed copy uploaded (ADR-054). A concession (ADR-061) and an inspection report (ADR-063) are signed on screen. */
 export const SIGNED_FORMS: RecordKind[] = ['COC'];
 /** Printed from the system: the signed forms, a concession with its approvals, and a request for inspection. */
 export const PRINTED_FORMS: RecordKind[] = [...SIGNED_FORMS, 'INSPECTION_REPORT', 'CONCESSION', 'INSPECTION_REQUEST'];
 
-/** The kinds of inspection FORM-AFRI-QAS-008 ticks (ADR-061). */
+/** The kinds of inspection FORM-AFRI-QAS-008 ticks (ADR-062). */
 export const INSPECTION_TYPES = [
   { value: 'MATERIAL_IDENTIFICATION', label: 'Material identification' }, { value: 'VISUAL', label: 'Visual inspection' }, { value: 'DIMENSIONAL', label: 'Dimensional inspection' },
   { value: 'PRESSURE_TEST', label: 'Pressure test' }, { value: 'CORROSION_PROTECTION', label: 'Corrosion protection inspection' }, { value: 'DATA_PACKAGE_REVIEW', label: 'Review of data package' },
@@ -84,7 +84,7 @@ export const INSPECTION_POINTS = ['HOLD', 'WITNESS', 'VERIFY', 'REVIEW'] as cons
 export const INSPECTION_NOTICE_DAYS = 2;
 export interface RequestItem { itemNo: string; description: string }
 
-/** A concession's rows on FORM-AFRI-QAS-003, approved on screen (ADR-060). */
+/** A concession's rows on FORM-AFRI-QAS-003, approved on screen (ADR-061). */
 export type ConcessionRow = 'QUALITY' | 'ENGINEERING' | 'REQUESTER' | 'RELEASE';
 export const CONCESSION_ROWS: ConcessionRow[] = ['QUALITY', 'ENGINEERING', 'REQUESTER', 'RELEASE'];
 export const ROW_TITLE: Record<ConcessionRow, string> = { QUALITY: 'Afrinov (Quality)', ENGINEERING: 'Afrinov (Engineering)', REQUESTER: 'Requester', RELEASE: 'Afrinov (release by the Workshop Manager)' };
@@ -93,7 +93,7 @@ export const ROW_ACTION: Record<ConcessionRow, string> = { QUALITY: 'Approve as 
 export interface ConcessionApproval { byId: string; by: string; at: string }
 export const approvalsOf = (r: QualityRecord) => ((r.fields.approvals ?? {}) as Partial<Record<ConcessionRow, ConcessionApproval>>);
 export const rejectionOf = (r: QualityRecord) => (r.fields.rejection ?? null) as (ConcessionApproval & { as: ConcessionRow; reasons: string }) | null;
-/** The rows an inspection report's part starts with, as the paper's A to L: any not needed are removed (ADR-058). */
+/** The rows an inspection report's part starts with, as the paper's A to L: any not needed are removed (ADR-059). */
 export const STARTING_ROWS = 12;
 /** The instruments the floor measures with, offered on an inspection report; any other is typed in. */
 export const INSPECTION_INSTRUMENTS = ['Vernier Caliper', 'Measuring Tape', 'Micrometer', 'Steel Ruler', 'Height Gauge', 'Thread Gauge Plug'] as const;
@@ -186,9 +186,9 @@ export function recordActions(record: QualityRecord, user: User) {
   const wm = roles.includes('WORKSHOP_MANAGER');
   const own = !!user?.id && record.createdBy.id === user.id;
   const open = ['OPEN', 'CORRECTED', 'PENDING', 'ANSWERED'].includes(record.status);
-  // ADR-061: a request's report, once prepared (and not withdrawn), holds the request as it stands.
+  // ADR-062: a request's report, once prepared (and not withdrawn), holds the request as it stands.
   const reportLive = (record.inspectionReports ?? []).some((x) => x.status !== 'WITHDRAWN');
-  // ADR-062: a report measured and signed on screen; one signed on paper before keeps its scan and its old close.
+  // ADR-063: a report measured and signed on screen; one signed on paper before keeps its scan and its old close.
   const report = record.kind === 'INSPECTION_REPORT';
   const onPaper = report && record.files.some((f) => f.signedCopy);
   const internal = record.fields.variant !== 'EXTERNAL';
@@ -197,7 +197,7 @@ export function recordActions(record: QualityRecord, user: User) {
   return {
     correct: record.kind === 'NCR' && record.status === 'OPEN' && (qe || wm),
     closeNcr: record.kind === 'NCR' && record.status === 'CORRECTED' && qe,
-    // ADR-060: a concession is approved on screen, row by row, or rejected with reasons.
+    // ADR-061: a concession is approved on screen, row by row, or rejected with reasons.
     approveRows: concessionRowsFor(record, user),
     rejectAs: concessionRejectRow(record, user),
     answer: record.kind === 'TECHNICAL_QUERY' && record.status === 'OPEN' && qe,
@@ -216,7 +216,7 @@ export function recordActions(record: QualityRecord, user: User) {
   };
 }
 
-/** Who raises which kind: a COC and an inspection report the Quality Engineer, a request for inspection the Workshop Manager (ADR-061), the rest either. */
+/** Who raises which kind: a COC and an inspection report the Quality Engineer, a request for inspection the Workshop Manager (ADR-062), the rest either. */
 export function kindsRaisedBy(user: User): RecordKind[] {
   const roles = rolesOf(user);
   const qe = roles.includes('QUALITY_ENGINEER');

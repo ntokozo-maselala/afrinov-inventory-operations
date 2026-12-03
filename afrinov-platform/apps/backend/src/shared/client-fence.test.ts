@@ -11,7 +11,7 @@ vi.mock('./db.js', () => ({
 }));
 const { clientMayCall } = await import('./client-fence.js');
 
-describe('the client fence (ADR-059)', () => {
+describe('the client fence (ADR-060)', () => {
   it('lets a client account reach its plans, their print and signing column C', async () => {
     for (const [method, path] of [
       ['GET', '/api/v1/auth/me'], ['POST', '/api/v1/auth/logout'], ['GET', '/api/v1/quality-plans'],

@@ -36,9 +36,9 @@ enum RoleName {
   CEO
   WORKSHOP_MANAGER
   SALES
-  // Owns a project's Quality Control Plan, its records and its data pack (ADR-048).
+  // Owns a project's Quality Control Plan, its records and its data pack (ADR-049).
   QUALITY_ENGINEER
-  // A client's person: signs column C of the plans of the projects they are given, and sees nothing else (ADR-059).
+  // A client's person: signs column C of the plans of the projects they are given, and sees nothing else (ADR-060).
   CLIENT
 }
 
@@ -63,7 +63,7 @@ model User {
   // Signing out (system audit F7): a sign-in that began before this is refused,
   // so the signed-out token, and any copy of it, stops working at once.
   signedOutBefore    DateTime? @map("signed_out_before")
-  // Printed beside their name on the plans they sign (ADR-059).
+  // Printed beside their name on the plans they sign (ADR-060).
   phone              String?
   // No longer read: who signs an order goes by role and the order's value. Kept
   // so older records keep their history.
@@ -128,6 +128,7 @@ model User {
   dataPackIndexesCreated  DataPackIndex[]             @relation("DataPackIndexCreatedBy")
   dataPackIndexesSigned   DataPackIndex[]             @relation("DataPackIndexSignedBy")
   indexTemplateItems      DataPackIndexTemplateItem[]
+  resolvedDataExceptions  DataException[]             @relation("DataExceptionResolvedBy")
 
   @@map("users")
 }
@@ -228,10 +229,18 @@ model Material {
   // each issue of it is later closed off as used up or broken, and whatever is
   // neither returned nor closed off is still out with the person. Never a tool.
   trackUse      Boolean          @default(false) @map("track_use")
+  // An item kept in a measured unit but bought and counted in packs (ADR-048):
+  // a 5 l tin of paint is kept in l with pack size 5 and label "tin", so half a
+  // tin is 2.5 l, never a part of a counted unit. Both or neither; the size is
+  // above zero (checked in the migration). Stock and issues stay in the unit.
+  packSize      Decimal?         @map("pack_size") @db.Decimal(18, 4)
+  packLabel     String?          @map("pack_label")
   active        Boolean          @default(true)
   createdAt     DateTime         @default(now()) @map("created_at")
   updatedAt     DateTime         @updatedAt @map("updated_at")
 
+  codes                 MaterialCode[]
+  dataExceptions        DataException[]
   poLines               PurchaseOrderLine[]
   goodsReceiptLines     GoodsReceiptLine[]
   inventoryTransactions InventoryTransaction[]
@@ -292,6 +301,8 @@ model Location {
   toolRepairs           ToolRepair[]
   adjustmentRequests    AdjustmentRequest[]
   issueRequestLines     IssueRequestLine[]
+  aliases               LocationAlias[]
+  dataExceptions        DataException[]
   parent                Location?              @relation("LocationParent", fields: [parentId], references: [id], onDelete: Restrict)
   children              Location[]             @relation("LocationParent")
 
@@ -440,12 +451,12 @@ model ProjectStep {
   @@map("project_steps")
 }
 
-// A project's Quality Control Plan (ADR-048): the inspection and test plan
+// A project's Quality Control Plan (ADR-049): the inspection and test plan
 // printed as AFRI-02A-<job>-06-05-02. Drafted from the template, approved by
-// the Workshop Manager (or the Director standing in, ADR-054), then changed
+// the Workshop Manager (or the Director standing in, ADR-055), then changed
 // only by a new revision, which supersedes
 // it when approved. One draft and one approved plan per project at most
-// (partial unique indexes in migration 76).
+// (partial unique indexes in migration 77).
 enum QualityPlanStatus {
   DRAFT
   APPROVED
@@ -482,7 +493,7 @@ model QualityPlan {
   updatedAt         DateTime          @updatedAt @map("updated_at")
   approvedById      String?           @map("approved_by_id")
   approvedAt        DateTime?         @map("approved_at")
-  // The latest send-back by the approver, with what to change (ADR-054).
+  // The latest send-back by the approver, with what to change (ADR-055).
   sentBackNote      String?           @map("sent_back_note")
   sentBackById      String?           @map("sent_back_by_id")
   sentBackAt        DateTime?         @map("sent_back_at")
@@ -499,7 +510,7 @@ model QualityPlan {
   @@map("quality_plans")
 }
 
-// Who cleared a step of the plan in force, and when (ADR-059): column A by the
+// Who cleared a step of the plan in force, and when (ADR-060): column A by the
 // Workshop Manager, B by the Quality Engineer, C by the client's person. A step
 // is cleared in a column only where that column has a check. Only added and,
 // by the signer, taken back; on a revision's approval they follow their steps.
@@ -524,7 +535,7 @@ model QualityPlanSignOff {
   @@map("quality_plan_sign_offs")
 }
 
-// The projects a client's person may see and sign for (ADR-059), given by an Admin.
+// The projects a client's person may see and sign for (ADR-060), given by an Admin.
 model ClientProjectAccess {
   userId        String   @map("user_id")
   projectNumber String   @map("project_number")
@@ -1796,6 +1807,86 @@ model StockReconciliationRun {
   @@map("stock_reconciliation_runs")
 }
 
+// What the platform keeps of the stock workbook it replaced (ADR-048), so a
+// person can find an item by the code they knew, the next import recognises a
+// place however it was spelt, and every default the import applied is listed
+// for someone to confirm.
+
+// An item's earlier code: a workbook Product ID and the name it had there. One
+// item may have several (repeated rows counted once, rows joined under one
+// SKU); one code may belong to several items, as the workbook reused them.
+model MaterialCode {
+  id            String   @id @default(uuid())
+  materialId    String   @map("material_id")
+  code          String
+  // The item's name on the row that carried the code.
+  nameAsWritten String?  @map("name_as_written")
+  // Where it came from: WORKBOOK (the opening import).
+  source        String
+  // The import that recorded it (the opening-balance import id), when one did.
+  importId      String?  @map("import_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  material Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([materialId, code])
+  @@index([code])
+  @@map("material_codes")
+}
+
+// A spelling of a place, as the workbook wrote it ("STORES", "Store room"),
+// and the one location it means. The import reads them before suggesting a
+// place for a spelling, so each is decided once.
+model LocationAlias {
+  id         String   @id @default(uuid())
+  alias      String   @unique
+  locationId String   @map("location_id")
+  source     String
+  importId   String?  @map("import_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@index([locationId])
+  @@map("location_aliases")
+}
+
+// A default the platform applied when it could not know better (the import
+// took negative stock as 0, used the first of two prices, put an item in "To
+// be placed"), kept until someone confirms it or fixes it. Rows are added by
+// the import; their status changes, the row stays.
+model DataException {
+  id             String    @id @default(uuid())
+  // The problem it came from (a workbook-analysis ProblemCode: NEGATIVE_STOCK, PRICE_CONFLICT, ...).
+  kind           String
+  // OPEN, CONFIRMED (the default was right) or FIXED (put right); checked in the migration.
+  status         String    @default("OPEN")
+  materialId     String?   @map("material_id")
+  locationId     String?   @map("location_id")
+  // Where in the workbook, as the dry-run report names it.
+  sheet          String?
+  row            Int?
+  productId      String?   @map("product_id")
+  itemName       String?   @map("item_name")
+  // What was found and what was done about it, in the report's words.
+  detail         String
+  source         String
+  importId       String?   @map("import_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  resolvedAt     DateTime? @map("resolved_at")
+  resolvedById   String?   @map("resolved_by_id")
+  resolutionNote String?   @map("resolution_note")
+
+  material   Material? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  location   Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  resolvedBy User?     @relation("DataExceptionResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([materialId])
+  @@index([importId])
+  @@map("data_exceptions")
+}
+
 // A change of an item's unit cost, with why (system audit C3, ADR-039). Unit
 // cost values stock and decides whether a write-off needs someone else's
 // approval, so each change is kept and shown on the item.
@@ -1917,7 +2008,7 @@ model MonthClosePrice {
   @@map("month_close_prices")
 }
 
-// A project's quality records (ADR-050): the forms Afrinov fills (NCR, concession,
+// A project's quality records (ADR-051): the forms Afrinov fills (NCR, concession,
 // technical query, Certificate of Conformance) and the documents filed as they
 // come (certificates, reports, photos, the client's signed copies).
 enum QualityRecordKind {
@@ -1926,9 +2017,9 @@ enum QualityRecordKind {
   TECHNICAL_QUERY
   COC
   DOCUMENT
-  // A Dimensional Inspection Report (ADR-053): the sheet prepared in the system, measured and signed on paper.
+  // A Dimensional Inspection Report (ADR-054): the sheet prepared in the system, measured and signed on paper.
   INSPECTION_REPORT
-  // A Request for Inspection (ADR-061): the Workshop Manager asks Quality to inspect a step; its report is prepared from it.
+  // A Request for Inspection (ADR-062): the Workshop Manager asks Quality to inspect a step; its report is prepared from it.
   INSPECTION_REQUEST
 }
 
@@ -1974,9 +2065,9 @@ model QualityRecord {
   stepId              String?                 @map("step_id")
   section             QualityDocumentSection?
   documentRevision    String?                 @map("document_revision")
-  // The data pack index item it is filed under (ADR-052), by its key; null: by its section or kind.
+  // The data pack index item it is filed under (ADR-053), by its key; null: by its section or kind.
   indexItemKey        String?                 @map("index_item_key")
-  // An inspection report: the Request for Inspection it was prepared from (ADR-061), its parts the request's items.
+  // An inspection report: the Request for Inspection it was prepared from (ADR-062), its parts the request's items.
   inspectionRequestId String?                 @map("inspection_request_id")
   // The form's fields, by kind (quality-record.service.ts).
   fields              Json                    @default("{}")
@@ -2027,7 +2118,7 @@ model QualityFile {
   data         Bytes
   uploadedById String   @map("uploaded_by_id")
   uploadedAt   DateTime @default(now()) @map("uploaded_at")
-  // The signed, stamped copy of a form printed from the system (ADR-053): a COC or a Dimensional Inspection Report.
+  // The signed, stamped copy of a form printed from the system (ADR-054): a COC or a Dimensional Inspection Report.
   signedCopy   Boolean  @default(false) @map("signed_copy")
 
   record     QualityRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
@@ -2037,7 +2128,7 @@ model QualityFile {
   @@map("quality_files")
 }
 
-// A project's data pack (ADR-051): every version generated, as one PDF, with
+// A project's data pack (ADR-052): every version generated, as one PDF, with
 // the index it was built from and the gaps found then. The Quality Engineer
 // approves one; a later approval supersedes it.
 enum DataPackStatus {
@@ -2051,7 +2142,7 @@ model DataPack {
   projectNumber String         @map("project_number")
   // The plan in force it was built from.
   planId        String         @map("plan_id")
-  // The index it was built from (ADR-052).
+  // The index it was built from (ADR-053).
   indexId       String?        @map("index_id")
   // 1 for the first; each generation adds one.
   version       Int
@@ -2078,7 +2169,7 @@ model DataPack {
   @@map("data_packs")
 }
 
-// The default data pack index (ADR-052): the items each project's index starts
+// The default data pack index (ADR-053): the items each project's index starts
 // from, in order. The Quality Engineer keeps it.
 model DataPackIndexTemplateItem {
   id             String                  @id @default(uuid())
@@ -2104,7 +2195,7 @@ enum DataPackIndexStatus {
   SUPERSEDED
 }
 
-// A project's data pack index (ADR-052), AFRI-02A-<job>-06-05-01: its items, and
+// A project's data pack index (ADR-053), AFRI-02A-<job>-06-05-01: its items, and
 // once printed, signed by the Workshop and Quality and stamped, the scan of
 // it, which is the index page of every pack built from it. A signed index is
 // changed only by a new revision, which supersedes it once signed.

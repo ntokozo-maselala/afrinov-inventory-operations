@@ -1,4 +1,4 @@
-// A project's quality records (ADR-050, Quality Control Roadmap phase 4).
+// A project's quality records (ADR-051, Quality Control Roadmap phase 4).
 //
 // The forms Afrinov fills, with the fields of its paper forms:
 // - NCR (FORM-NCR-001): registered OPEN by Quality or the workshop, its
@@ -6,7 +6,7 @@
 //   once the action is effective, with the originator's satisfaction; an
 //   action found not effective sends it back to OPEN. A project is completed
 //   only with no NCR open.
-// - Concession (FORM-AFRI-QAS-003, ADR-060): PENDING, approved on screen row
+// - Concession (FORM-AFRI-QAS-003, ADR-061): PENDING, approved on screen row
 //   by row (concession-approvals.ts): Quality and Engineering by two different
 //   Quality Engineers, the requester (whoever raised it), then released by the
 //   Workshop Manager, which makes it APPROVED; Quality, Engineering or the
@@ -17,7 +17,7 @@
 //   Quality Engineer.
 // - Certificate of Conformance: ISSUED by the Quality Engineer against the
 //   approved plan.
-// - Request for Inspection (FORM-AFRI-QAS-008, ADR-061): raised OPEN by the
+// - Request for Inspection (FORM-AFRI-QAS-008, ADR-062): raised OPEN by the
 //   Workshop Manager on a step of the plan in force, at least 48 hours ahead;
 //   the Quality Engineer prepares the Dimensional Inspection Report from it,
 //   its parts the request's items (fixed), and closing that report CLOSES the
@@ -56,11 +56,11 @@ export const QUALITY_FILE_LIMIT = 10 * 1024 * 1024;
 
 const PREFIX: Record<QualityRecordKind, string> = { NCR: 'NCR', CONCESSION: 'CR', TECHNICAL_QUERY: 'TQ', COC: 'AFRI-COC', DOCUMENT: 'DOC', INSPECTION_REPORT: 'DIR', INSPECTION_REQUEST: 'RFI' };
 const FIRST_STATUS: Record<QualityRecordKind, QualityRecordStatus> = { NCR: 'OPEN', CONCESSION: 'PENDING', TECHNICAL_QUERY: 'OPEN', COC: 'ISSUED', DOCUMENT: 'FILED', INSPECTION_REPORT: 'OPEN', INSPECTION_REQUEST: 'OPEN' };
-/** Forms printed from the system and signed on paper, whose signed copy is uploaded (ADR-053). A concession is approved on screen (ADR-060). */
+/** Forms printed from the system and signed on paper, whose signed copy is uploaded (ADR-054). A concession is approved on screen (ADR-061). */
 export const SIGNED_FORMS: QualityRecordKind[] = ['COC'];
-/** Forms that are their own page in the data pack, printed or signed, not a list of fields: an inspection report measured and signed on screen (ADR-062), a concession approved on screen. */
+/** Forms that are their own page in the data pack, printed or signed, not a list of fields: an inspection report measured and signed on screen (ADR-063), a concession approved on screen. */
 export const FORM_PAGES: QualityRecordKind[] = [...SIGNED_FORMS, 'INSPECTION_REPORT', 'CONCESSION'];
-/** Kept with the project's records, never in its data pack (ADR-061). */
+/** Kept with the project's records, never in its data pack (ADR-062). */
 export const NOT_IN_PACK: QualityRecordKind[] = ['INSPECTION_REQUEST'];
 /** Still waiting on someone: an open NCR or query, a pending concession, a request not yet inspected. */
 export const OPEN_RECORD_STATUSES: QualityRecordStatus[] = ['OPEN', 'CORRECTED', 'PENDING', 'ANSWERED'];
@@ -96,9 +96,9 @@ export interface CreateRecordInput {
   section?: QualityDocumentSection | null;
   documentRevision?: string | null;
   fields?: Record<string, unknown>;
-  /** The data pack index item it is filed under (ADR-052); null: by its section or kind. */
+  /** The data pack index item it is filed under (ADR-053); null: by its section or kind. */
   indexItemKey?: string | null;
-  /** An inspection report: the Request for Inspection it is prepared from (ADR-061). */
+  /** An inspection report: the Request for Inspection it is prepared from (ADR-062). */
   inspectionRequestId?: string | null;
 }
 
@@ -142,7 +142,7 @@ function checkedParts(value: unknown): InspectionPart[] {
     const ncrRef = text(part.ncrRef, 100, `The NCR reference for ${partNo}`);
     return {
       partNo, name: text(part.name, 200, `Part ${partNo}'s name`) ?? '',
-      // An NCR already raised for the part stays with it (ADR-062).
+      // An NCR already raised for the part stays with it (ADR-063).
       ...(ncrRef ? { ncrRef } : {}),
       features: features.map((x, n) => {
         if (!isObject(x)) throw Errors.validation(`Row ${String.fromCharCode(65 + n)} of ${partNo} is not a row of the report`);
@@ -154,7 +154,7 @@ function checkedParts(value: unknown): InspectionPart[] {
         return {
           feature: text(f.feature, 200, `Feature ${L} of ${partNo}`) ?? '', nominal: text(f.nominal, 50, 'The nominal') ?? '', tolerance: text(f.tolerance, 50, 'The tolerance') ?? '',
           instrument: text(f.instrument, 100, 'The instrument') ?? '', instrumentId: text(f.instrumentId, 50, 'The instrument ID') ?? '',
-          // ADR-062: the reading entered on screen, the Quality Engineer's PASS or FAIL where the limits can't be read, and a row added while measuring.
+          // ADR-063: the reading entered on screen, the Quality Engineer's PASS or FAIL where the limits can't be read, and a row added while measuring.
           ...(measured ? { measured } : {}), ...(judged ? { judged } : {}), ...(f.addedOnFloor === true ? { addedOnFloor: true } : {}),
         };
       }),
@@ -183,7 +183,7 @@ function checkedItems(value: unknown): RequestItem[] {
   return items;
 }
 
-/** A request's items as the parts of its report (ADR-061): the number and name fixed, what to measure as given, else rows A to L blank. */
+/** A request's items as the parts of its report (ADR-062): the number and name fixed, what to measure as given, else rows A to L blank. */
 function partsFromRequest(items: RequestItem[], given: unknown): unknown[] {
   const list = Array.isArray(given) ? given : [];
   return items.map((it, i) => {
@@ -353,7 +353,7 @@ function shape(r: RecordWithDetail) {
     createdBy: r.createdBy, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(),
     files: r.files.map((f) => ({ ...f, uploadedAt: f.uploadedAt.toISOString() })),
     events: r.events.map((e) => ({ id: e.id, action: e.action, actor: e.actor, at: e.at.toISOString(), note: e.note, data: e.data })),
-    // ADR-061: a report's request, and a request's reports (a withdrawn one among them).
+    // ADR-062: a report's request, and a request's reports (a withdrawn one among them).
     inspectionRequest: r.inspectionRequest,
     inspectionReports: r.inspectionReports,
   };
@@ -382,7 +382,7 @@ async function nextNumber(projectNumber: string, kind: QualityRecordKind, tx: Pr
   return `${PREFIX[kind]}-${job}-${String(count + 1).padStart(3, '0')}`;
 }
 
-/** ADR-061: a report closed, its request is inspected; the step's Quality and client clearances may then be signed. */
+/** ADR-062: a report closed, its request is inspected; the step's Quality and client clearances may then be signed. */
 async function closeRequestOf(tx: Prisma.TransactionClient, r: { number: string; inspectionRequestId: string | null }, actorId: string) {
   if (!r.inspectionRequestId) return;
   await tx.qualityRecord.update({ where: { id: r.inspectionRequestId }, data: { status: 'CLOSED' } });
@@ -392,7 +392,7 @@ async function closeRequestOf(tx: Prisma.TransactionClient, r: { number: string;
 type ReportRow = { id: string; number: string; status: QualityRecordStatus; projectNumber: string; stepId: string | null; inspectionRequestId: string | null; fields: Prisma.JsonValue };
 
 /**
- * A report's readings as given (ADR-062): the prepared parts, their number and name kept, each row's text, reading and
+ * A report's readings as given (ADR-063): the prepared parts, their number and name kept, each row's text, reading and
  * PASS or FAIL as entered; rows past the prepared ones are rows added while measuring.
  */
 function readingsFrom(r: ReportRow, given: unknown): InspectionPart[] {
@@ -407,7 +407,7 @@ function readingsFrom(r: ReportRow, given: unknown): InspectionPart[] {
   }));
 }
 
-/** Measures, submits, reviews, approves or sends back an inspection report (ADR-062). */
+/** Measures, submits, reviews, approves or sends back an inspection report (ADR-063). */
 async function reportAction(tx: Prisma.TransactionClient, r: ReportRow, input: ActionInput, actorId: string, roles: string[]) {
   const fields = r.fields as Record<string, unknown>;
   const qe = has(roles, 'QUALITY_ENGINEER');
@@ -543,7 +543,7 @@ export const QualityRecordService = {
 
   /**
    * Raises a record. NCRs, concessions, queries and documents by Quality or the workshop; a COC, and an inspection
-   * report prepared from a Request for Inspection, by the Quality Engineer; the request by the Workshop Manager (ADR-061).
+   * report prepared from a Request for Inspection, by the Quality Engineer; the request by the Workshop Manager (ADR-062).
    * @throws {ApiError} FORBIDDEN; NOT_FOUND; INVALID_STATE for a closed project, a COC or request without an approved
    * plan, or a request already inspected or with its report prepared.
    */
@@ -569,7 +569,7 @@ export const QualityRecordService = {
       if (input.kind === 'COC') {
         if (!plan || plan.status !== QualityPlanStatus.APPROVED) throw Errors.invalidState('A Certificate of Conformance is issued against an approved quality plan.');
       }
-      // ADR-061: a request is of a step of the plan in force, whose operation and Quality check point it prints.
+      // ADR-062: a request is of a step of the plan in force, whose operation and Quality check point it prints.
       let operation: string | null = null;
       let point: string | null = null;
       if (input.kind === 'INSPECTION_REQUEST') {
@@ -580,7 +580,7 @@ export const QualityRecordService = {
         operation = `${stepNumber(step)} ${step.description}`;
         point = POINT_OF_CHECK[(plan.steps.find((s) => s.id === step!.id)?.qualityCheck ?? '').toUpperCase()] ?? null;
       }
-      // ADR-061: a report is prepared from an open request of this project, one at a time; its parts are the request's items.
+      // ADR-062: a report is prepared from an open request of this project, one at a time; its parts are the request's items.
       let request: { id: string; stepId: string | null; items: RequestItem[] } | null = null;
       if (input.kind === 'INSPECTION_REPORT') {
         if (!input.inspectionRequestId) throw Errors.validation('Prepare the report from the Workshop Manager\'s request for inspection');
@@ -623,10 +623,10 @@ export const QualityRecordService = {
       await lockProject(r.projectNumber, tx);
       const roles = await rolesOf(actorId, tx);
       if (!has(roles, 'QUALITY_ENGINEER') && r.createdById !== actorId) throw Errors.forbidden('Only whoever raised it, or the Quality Engineer, changes it.');
-      // A report submitted (PENDING) is what is being reviewed: it changes only once sent back (ADR-062).
+      // A report submitted (PENDING) is what is being reviewed: it changes only once sent back (ADR-063).
       const editable = r.kind === 'DOCUMENT' ? r.status === 'FILED' : r.kind === 'INSPECTION_REPORT' ? r.status === 'OPEN' : (r.status === 'OPEN' || r.status === 'PENDING');
       if (!editable || r.kind === 'COC') throw Errors.invalidState(`${r.number} is ${r.status.toLowerCase()} and can no longer be changed.`);
-      // ADR-060: once anyone has approved a concession, it is what they approved.
+      // ADR-061: once anyone has approved a concession, it is what they approved.
       const given = r.kind === 'CONCESSION' ? Object.values(approvalsOf(r.fields)) : [];
       if (given.length > 0) throw Errors.invalidState(`${r.number} has been approved by ${given.map((a) => a!.by).join(', ')}: withdraw it and raise another to change it.`);
       // What was signed is what stands: once its signed copy is in, a concession or inspection report is no longer changed.
@@ -637,7 +637,7 @@ export const QualityRecordService = {
       }
       const old = r.fields as Record<string, unknown>;
       const merged = { ...old, ...(input.fields ?? {}) };
-      // ADR-061: a request is changed only until its report is prepared; a report's parts stay its request's items.
+      // ADR-062: a request is changed only until its report is prepared; a report's parts stay its request's items.
       let requestItems: RequestItem[] | null = null;
       if (r.kind === 'INSPECTION_REQUEST') {
         const live = await tx.qualityRecord.findFirst({ where: { inspectionRequestId: id, status: { not: 'WITHDRAWN' } }, select: { number: true } });
@@ -691,7 +691,7 @@ export const QualityRecordService = {
       const fields = r.fields as Record<string, unknown>;
       let data: Prisma.QualityRecordUpdateInput = {};
 
-      // ADR-062: an inspection report is measured, submitted, reviewed and approved on screen.
+      // ADR-063: an inspection report is measured, submitted, reviewed and approved on screen.
       const onScreen: RecordAction[] = ['MEASURE', 'SUBMIT', 'REVIEW', 'SEND_BACK'];
       if (onScreen.includes(input.action) || (input.action === 'APPROVE' && r.kind === 'INSPECTION_REPORT')) {
         if (r.kind !== 'INSPECTION_REPORT') throw Errors.validation('Only an inspection report is measured, submitted, reviewed or sent back');
@@ -733,7 +733,7 @@ export const QualityRecordService = {
             // Closed only when the action worked and the originator is satisfied; otherwise it goes back to be corrected again.
             data = { status: d.effective && d.satisfied ? 'CLOSED' : 'OPEN', fields: { ...fields, closing } as Prisma.InputJsonValue };
           } else if (r.kind === 'INSPECTION_REPORT') {
-            // A report signed on paper before ADR-062, its scan uploaded, is still closed from the sheet.
+            // A report signed on paper before ADR-063, its scan uploaded, is still closed from the sheet.
             if (r.status !== 'OPEN') refuse('closed');
             if (!qe) throw Errors.forbidden('An inspection report is closed by the Quality Engineer.');
             const signed = await tx.qualityFile.count({ where: { recordId: id, signedCopy: true } });
@@ -770,7 +770,7 @@ export const QualityRecordService = {
           data = { status: 'ANSWERED', fields: { ...fields, response } as Prisma.InputJsonValue };
           break;
         }
-        // ADR-060: approved on screen row by row; any of Quality, Engineering or the release may reject it.
+        // ADR-061: approved on screen row by row; any of Quality, Engineering or the release may reject it.
         case 'APPROVE':
         case 'REJECT': {
           if (r.kind !== 'CONCESSION') throw Errors.validation('Only a concession is approved or rejected');
@@ -793,7 +793,7 @@ export const QualityRecordService = {
         }
       }
       await tx.qualityRecord.update({ where: { id }, data });
-      // ADR-061: the report closed, its request is inspected; the step's Quality and client clearances may be signed.
+      // ADR-062: the report closed, its request is inspected; the step's Quality and client clearances may be signed.
       if (input.action === 'CLOSE' && r.kind === 'INSPECTION_REPORT') await closeRequestOf(tx, r, actorId);
       const reopened = input.action === 'CLOSE' && r.kind === 'NCR' ? (d.effective === false ? 'NOT_EFFECTIVE' : d.satisfied === false ? 'NOT_SATISFIED' : null) : null;
       await event(tx, id, actorId, reopened ?? input.action, note,
@@ -804,9 +804,9 @@ export const QualityRecordService = {
   },
 
   /**
-   * Adds a file to a record: PDF, JPEG or PNG, at most 10 MB. A signed copy (ADR-053) is the signed, stamped copy of a
+   * Adds a file to a record: PDF, JPEG or PNG, at most 10 MB. A signed copy (ADR-054) is the signed, stamped copy of a
    * COC or an open inspection report, printed from the system, and takes the printed page's place in the data pack.
-   * A concession is approved on screen (ADR-060) and takes none.
+   * A concession is approved on screen (ADR-061) and takes none.
    */
   async addFile(id: string, file: { fileName: string; data: Buffer }, actorId: string, options: { signedCopy?: boolean } = {}) {
     if (file.data.length === 0) throw Errors.validation('The file is empty');
@@ -907,19 +907,19 @@ export const QualityRecordService = {
     });
   },
 
-  /** A request for inspection of a step not yet inspected (its report not closed), which its Quality and client clearances wait for (ADR-061). */
+  /** A request for inspection of a step not yet inspected (its report not closed), which its Quality and client clearances wait for (ADR-062). */
   async openRequestOn(stepId: string, db: Prisma.TransactionClient): Promise<{ number: string } | null> {
     return db.qualityRecord.findFirst({ where: { stepId, kind: 'INSPECTION_REQUEST', status: 'OPEN' }, select: { number: true }, orderBy: { createdAt: 'asc' } });
   },
 
-  /** NCRs still open on a project (a project is completed only with none, ADR-050). */
+  /** NCRs still open on a project (a project is completed only with none, ADR-051). */
   async openNcrs(projectNumber: string, db: Prisma.TransactionClient): Promise<number> {
     return db.qualityRecord.count({ where: { projectNumber, kind: 'NCR', status: { in: ['OPEN', 'CORRECTED'] } } });
   },
 
   /**
    * What waits on this person: for the Quality Engineer, queries to answer or close and NCRs to close; and concessions
-   * waiting for a row of the form they may give (ADR-060): Quality or Engineering, the requester's, the release.
+   * waiting for a row of the form they may give (ADR-061): Quality or Engineering, the requester's, the release.
    */
   async waitingFor(actorId: string) {
     const roles = await rolesOf(actorId, prisma as unknown as Prisma.TransactionClient);
@@ -930,9 +930,9 @@ export const QualityRecordService = {
           { kind: 'CONCESSION', status: 'PENDING' },
           ...(qe ? [
             { kind: 'NCR' as const, status: 'CORRECTED' as const }, { kind: 'TECHNICAL_QUERY' as const, status: { in: ['OPEN' as const, 'ANSWERED' as const] } },
-            // ADR-061: a request whose report isn't prepared yet.
+            // ADR-062: a request whose report isn't prepared yet.
             { kind: 'INSPECTION_REQUEST' as const, status: 'OPEN' as const, inspectionReports: { none: { status: { not: 'WITHDRAWN' as const } } } },
-            // ADR-062: a report to measure, or one submitted to review.
+            // ADR-063: a report to measure, or one submitted to review.
             { kind: 'INSPECTION_REPORT' as const, status: { in: ['OPEN' as const, 'PENDING' as const] } },
           ] : []),
           ...(has(roles, 'WORKSHOP_MANAGER') ? [{ kind: 'INSPECTION_REPORT' as const, status: 'PENDING' as const }] : []),

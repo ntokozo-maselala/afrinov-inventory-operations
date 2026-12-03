@@ -6,7 +6,7 @@ const WM = ['WORKSHOP_MANAGER'];
 const given = (rows: Record<string, string>) => ({ approvals: Object.fromEntries(Object.entries(rows).map(([row, byId]) => [row, { byId, by: byId, at: '2026-12-02T08:00:00.000Z' }])) });
 const concession = (rows: Record<string, string> = {}, status = 'PENDING') => ({ createdById: 'u-raiser', status, fields: given(rows) });
 
-describe('approving a concession on screen (ADR-060)', () => {
+describe('approving a concession on screen (ADR-061)', () => {
   it('lets a Quality Engineer give Quality or Engineering, and the raiser the requester row', () => {
     expect(rowsFor(concession(), 'u-qe1', QE)).toEqual(['QUALITY', 'ENGINEERING']);
     expect(rowsFor(concession(), 'u-raiser', WM)).toEqual(['REQUESTER']);

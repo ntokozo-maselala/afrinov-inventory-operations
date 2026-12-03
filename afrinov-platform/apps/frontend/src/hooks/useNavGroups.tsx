@@ -34,7 +34,7 @@ export interface NavGroup {
 
 export function useNavGroups(): NavGroup[] {
   const { hasPermission } = usePermissions();
-  // A client's person sees only the plans of their projects (ADR-059): Quality Control, nothing else.
+  // A client's person sees only the plans of their projects (ADR-060): Quality Control, nothing else.
   const clientOnly = isClientOnly(useAuth().user?.roles);
 
   // In the order the work happens: the store counter first, then reports,
@@ -86,6 +86,8 @@ export function useNavGroups(): NavGroup[] {
         { to: '/locations', label: 'Locations', icon: <Icon.Map /> },
         { to: '/recipients', label: 'Recipients', icon: <Icon.Users /> },
         { to: '/suppliers', label: 'Suppliers', icon: <Icon.Truck /> },
+        // What the workbook import took a default for (ADR-048).
+        { to: '/data-to-check', label: 'Data to check', icon: <Icon.Check />, permissions: ['dataChecks:manage'] },
       ],
     },
     {
@@ -109,12 +111,12 @@ export function useNavGroups(): NavGroup[] {
       placeholder: true,
     },
     {
-      // Quality control of the workshop's work (ADR-048). Shown to Quality, the
+      // Quality control of the workshop's work (ADR-049). Shown to Quality, the
       // workshop and management; a project's own manager opens its plan from the project.
       title: 'Quality',
       items: [
         { to: '/quality', label: 'Quality Control', icon: <Icon.Check />, permissions: ['quality:view'], excludes: ['/quality/waiting'] },
-        // Steps waiting on the signed-in person: the Workshop Manager's column A, the Quality Engineer's B and C (ADR-049).
+        // What waits on the signed-in person: plans to approve or sent back (ADR-055), and records for the Quality Engineer (ADR-051). Plans are signed on paper (ADR-056).
         { to: '/quality/waiting', label: 'Approvals', icon: <Icon.Warning />, permissions: ['quality:waiting'] },
       ],
     },

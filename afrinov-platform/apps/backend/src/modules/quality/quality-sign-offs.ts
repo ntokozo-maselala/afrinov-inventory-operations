@@ -1,4 +1,4 @@
-// Signing the Quality Control Plan in force in the system (ADR-059): each step
+// Signing the Quality Control Plan in force in the system (ADR-060): each step
 // is cleared column by column, A by the Workshop Manager, B by the Quality
 // Engineer, C by the client's person, and only in a column that has a check
 // (H, W, R, V, S or C). The printed plan shows each signer's initials, and the

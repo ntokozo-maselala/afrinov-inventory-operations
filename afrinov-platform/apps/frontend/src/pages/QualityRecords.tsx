@@ -1,4 +1,4 @@
-// A project's quality records (ADR-050, Quality Control Roadmap phase 4): the
+// A project's quality records (ADR-051, Quality Control Roadmap phase 4): the
 // NCRs, concessions, technical queries and Certificates of Conformance Afrinov
 // fills, with the fields of its paper forms, and the documents filed as they
 // come, each with its files. Shown on the project's quality plan page; a new
@@ -37,7 +37,7 @@ import { today } from '../lib/dates';
 import type { ReadingPart } from '../lib/inspection';
 import { ReadingsPanel, ReportSignatures } from './InspectionReadings';
 
-/** The earliest day an inspection may be proposed for: the form's 48 hours' notice (ADR-061). */
+/** The earliest day an inspection may be proposed for: the form's 48 hours' notice (ADR-062). */
 export function earliestInspection(from: string = today()): string {
   return new Date(Date.parse(`${from}T12:00:00Z`) + INSPECTION_NOTICE_DAYS * 86_400_000).toISOString().slice(0, 10);
 }
@@ -140,7 +140,7 @@ function InstrumentPicker({ label, value, onChange, className }: { label: string
   );
 }
 
-/** A part as the paper starts it: rows A to L, blank (ADR-058). */
+/** A part as the paper starts it: rows A to L, blank (ADR-059). */
 const blankPart = (): PartRow => ({ partNo: '', name: '', features: Array.from({ length: STARTING_ROWS }, blankFeature) });
 
 /**
@@ -157,7 +157,7 @@ function PartsEditor({ parts, onChange, fixed = false }: { parts: PartRow[]; onC
       {parts.map((p, i) => (
         <fieldset key={i} className="border border-surface-300 rounded" aria-label={`Part ${i + 1}`}>
           {fixed ? (
-            // ADR-061: the request's item, its number and description, not changed here.
+            // ADR-062: the request's item, its number and description, not changed here.
             <div className="flex flex-wrap items-center gap-2 border-b border-surface-300 bg-surface-50 p-2 text-sm">
               <span className="font-semibold" data-testid={`part-${i + 1}-number`}>{p.partNo}</span>
               <span className="text-surface-400" aria-hidden="true">|</span>
@@ -340,7 +340,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
   const [files, setFiles] = useState<File[]>([]);
   const [indexItemKey, setIndexItemKey] = useState('');
   const [parts, setParts] = useState<PartRow[]>(() => [blankPart()]);
-  // ADR-061: a request's items; a report's request, whose items are its parts.
+  // ADR-062: a request's items; a report's request, whose items are its parts.
   const [items, setItems] = useState<RequestItem[]>([{ itemNo: '', description: '' }]);
   const [requestId, setRequestId] = useState(initial?.requestId ?? '');
   const requests = useApi<RecordRow[]>(kind === 'INSPECTION_REPORT' ? `/projects/${encodeURIComponent(projectNumber)}/quality-records?kind=INSPECTION_REQUEST` : null);
@@ -707,13 +707,13 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
   const [form, setForm] = useState<Record<string, string>>({});
   const [effective, setEffective] = useState<'' | 'yes' | 'no'>('');
   const [satisfied, setSatisfied] = useState<'' | 'yes' | 'no'>('');
-  // A disposition and NCR reference per part, as written on the signed sheet (ADR-058).
+  // A disposition and NCR reference per part, as written on the signed sheet (ADR-059).
   const [dispositions, setDispositions] = useState<Array<{ disposition: string; ncrRef: string }>>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A concession row about to be approved, waiting for the confirmation (ADR-060).
+  // A concession row about to be approved, waiting for the confirmation (ADR-061).
   const [confirming, setConfirming] = useState<ConcessionRow | null>(null);
-  // An inspection report's review or approval, waiting for the confirmation (ADR-062).
+  // An inspection report's review or approval, waiting for the confirmation (ADR-063).
   const [signing, setSigning] = useState<null | 'REVIEW' | 'APPROVE'>(null);
   const r = rec.data;
   const can = r ? recordActions(r, user) : null;
@@ -883,7 +883,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
           )}
 
           {r.kind === 'INSPECTION_REPORT' && !r.files.some((x) => x.signedCopy) && (
-            // ADR-062: measured and signed on screen.
+            // ADR-063: measured and signed on screen.
             <>
               <ReadingsPanel
                 key={r.updatedAt} parts={(r.fields.parts as ReadingPart[] | undefined) ?? []} editable={can.measure} busy={busy}
@@ -895,7 +895,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
           )}
 
           {r.kind === 'INSPECTION_REQUEST' && (
-            // ADR-061: the report prepared from it; the step's Quality and client clearances wait until it is closed.
+            // ADR-062: the report prepared from it; the step's Quality and client clearances wait until it is closed.
             <section aria-label="Inspection report">
               <h3 className="text-sm font-semibold text-surface-900 mb-1">Inspection report</h3>
               {(r.inspectionReports ?? []).length === 0
@@ -910,7 +910,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
           )}
 
           {r.kind === 'CONCESSION' && (
-            // ADR-060: each row of the form, approved on screen.
+            // ADR-061: each row of the form, approved on screen.
             <section aria-label="Approvals">
               <h3 className="text-sm font-semibold text-surface-900 mb-1">Approvals</h3>
               <ul className="text-sm divide-y divide-surface-100 surface-card">

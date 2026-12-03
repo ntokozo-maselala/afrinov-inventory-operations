@@ -1,4 +1,4 @@
-// The data pack index (ADR-052): the editor of a project's index and the page
+// The data pack index (ADR-053): the editor of a project's index and the page
 // its draft is edited on. Each index starts from a built-in default list, not
 // edited in the app. A project's index is shown and signed on the Data pack tab
 // (DataPack.tsx).

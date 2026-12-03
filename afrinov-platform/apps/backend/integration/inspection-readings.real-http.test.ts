@@ -1,5 +1,5 @@
 // Real-HTTP + real-database tests for a Dimensional Inspection Report measured
-// and signed on screen (ADR-062): the Quality Engineer saves and submits the
+// and signed on screen (ADR-063): the Quality Engineer saves and submits the
 // readings; a reading out of tolerance rejects its part and raises an NCR; an
 // internal report is reviewed by a Quality Engineer and approved by the
 // Workshop Manager, an external one is done once submitted; either may be sent
@@ -13,8 +13,8 @@ import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
-const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000091_inspection_readings.sql');
-const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000091_inspection_readings/migration.sql');
+const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000092_inspection_readings.sql');
+const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000092_inspection_readings/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -176,7 +176,7 @@ describe('Inspection readings over real HTTP', () => {
     expect((await act(quality, report.id, { action: 'REVIEW' })).status).toBe(400);
   });
 
-  it('rolls migration 91 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 92 back and forward again, inside a transaction it then undoes', async () => {
     const pending = (await reportOn('1.1', 'INTERNAL')).report;
     expect((await act(quality, pending.id, { action: 'SUBMIT', data: { parts: readings('1038', '7') } })).body.status).toBe('PENDING');
     const statusOf = async (db: Pick<typeof prisma, '$queryRaw'>) => (await db.$queryRaw<Array<{ s: string }>>`SELECT status::text AS s FROM quality_records WHERE id = ${pending.id}`)[0]!.s;

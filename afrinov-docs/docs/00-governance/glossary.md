@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-005</b></td>
 <td align="center"><b><i>Glossary</i></b><br><i>Governance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-11-26 by="Ntokozo Maselala" body=170a6e669885 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-02 by="Ntokozo Maselala" body=e5e585a92b37 -->
 
 # Glossary
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; terms added 2026-12-02 against 6bcf296
 
 Terms are defined the way they are used **in this documentation and target
 system**. Where the current spreadsheet uses a different word for the same
@@ -46,6 +46,24 @@ idea, that's noted — this becomes the AS-IS → TO-BE terminology bridge.
 | Stock status | URGENT, WARNING, OK or NOT_SET: on hand as a share of Required Stock, by configurable bands | `URGENCY` column |
 | Opening balance | The one-off receipt per item and location that loads the workbook's stock at go-live | `Current Stock` at cut-over |
 | Month-end report | Per-category stock, value, status and stock used as at a month's end, rebuilt from the ledger | `*Stock Summary` / `*Stock Report` sheets |
-| Rack | A numbered storage position record (code, optional location and project) | `Rack` column |
+| Rack | A Location of type Rack, inside its room (the separate rack record was retired in Phase 3.3) | `Rack` column |
+| Unit of measure | The unit an item is kept in: COUNTED (each, pair, box: whole numbers only) or MEASURED (m, kg, l: up to 4 decimals) | `Unit` column |
+| Pack | How much of a measured unit one pack holds and what it is called (a 5 l tin), on an item counted in packs. A view of the unit, never a unit: stock stays in l or kg and screens show the packs beside it (ADR-048) | Counts and prices per tin or bag |
+| Material code | An earlier code of an item, such as a workbook Product ID and the name its row had, kept by the import (ADR-048) | `Product ID` column |
+| Location alias | A spelling of a place the workbook used ("STORES", "Store room") and the one location it means (ADR-048) | Free-text `Location` |
+| Data exception | A default the workbook import applied because it could not know better (negative stock taken as 0, the price chosen when two conflict, "To be placed"), kept until someone confirms it or marks it fixed on **Data to check** (ADR-048) | — |
+| Slip | One issue or tool loan handed over at the counter (one `issueId`), confirmed by the person collecting by counter PIN, signature or a photo of the signed slip (ADR-034) | A signed paper slip |
+| Write-off request | An adjustment over the write-off limit, waiting for someone other than whoever asked; approved, rejected, sent back for changes or withdrawn (ADR-028, ADR-044) | — |
+| Schedule, step | A project's plan of work (Kick-off, Engineering, Procurement, Manufacturing…), each step with its Plan and Actual dates (ADR-032) | *03 Projects Tracking Schedule* workbook, ClickUp |
+| Quality Engineer | The role that owns each project's quality file: drafts the Quality Control Plan, raises and closes records, builds the data pack (ADR-049) | — |
+| Quality Control Plan (QCP) | A project's list of stages and steps, each with its verification document and how the Workshop (A), Quality (B) and client (C) take part: H (Hold), W (Witness), R (Review), V (Verify), S (Surveillance), C (Certificate). Approved by the Workshop Manager; signed on paper and its scan uploaded (ADR-049, ADR-055, ADR-056) | `AFRI-02A-<job>-06-05-02-QCP.xlsx` |
+| NCR | Non-conformance report (FORM-NCR-001): raised OPEN, its corrective action recorded (CORRECTED), CLOSED by the Quality Engineer once effective and the originator satisfied (ADR-051) | Paper NCR |
+| Concession | Permission to accept work outside its specification (FORM-AFRI-QAS-003), signed on paper by two Quality Engineers and recorded approved or rejected from the signed copy (ADR-058) | Paper concession request |
+| Technical query (TQ) | A question to engineering or the client (FORM-AFRI-PRJ-009), answered and closed by the Quality Engineer (ADR-051) | Paper TQ |
+| Certificate of Conformance (COC) | The certificate that an item conforms, issued against the approved plan, printed on its paper layout, signed, stamped and its scan uploaded (ADR-051, ADR-054) | `AFRI-02A-<job>-06-05-11` |
+| Dimensional Inspection Report | The sheet of parts and features to measure, printed for the floor, measured and signed on paper, then closed with a disposition per part (ADR-054, ADR-059) | `AFRI-02A-<job>-06-05-07-NN` |
+| Data pack | The PDF the client receives at the end of a job: cover, the signed index, the signed plan, dividers and every record filed under the index, generated by the system in versions and approved by the Quality Engineer (ADR-052) | The paper data book in OneDrive's `05 - Quality` |
+| Data pack index | A project's list of what its data pack holds, drafted from the built-in default, printed, signed and stamped; the scan is the pack's index page (ADR-053, ADR-057) | `AFRI-02A-<job>-06-05-01` |
+| Signed copy | The scan of a form printed from the system and signed on paper (plan, index, COC, concession, inspection report), uploaded as PDF, JPEG or PNG (ADR-054, ADR-056) | The signed paper itself |
 | Bounded Context | A domain-driven-design boundary: a subsystem with its own model and language | New concept, not in spreadsheet |
 | SAP | Enterprise software this project studies as a reference model, not a target to replicate | External reference |

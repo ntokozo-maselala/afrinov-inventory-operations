@@ -5,8 +5,9 @@ import ExcelJS from 'exceljs';
 import type { MaterialCategory } from '@prisma/client';
 import { analyseWorkbook, PROBLEM_TEXT, RESOLVED_BY_MAPPING, type Analysis, type Problem, type ProblemCode } from './workbook-analysis.js';
 import type { MainRow, NumberCell, WorkbookRead } from './workbook-reader.js';
+import { UNIT_ALIASES } from '../../shared/units.js';
 import {
-  applyMapping, guessLocationType, itemKey, readMappingSheets, suggestMapping, suggestSerial, unitHint, NO_LOCATION, type Mapping,
+  applyMapping, guessLocationType, itemKey, readMappingSheets, suggestMapping, suggestSerial, unitHint, COMMON_UNITS, NO_LOCATION, TO_BE_PLACED, type Mapping,
 } from './mapping.js';
 
 const n = (value: number | null): NumberCell => ({ value });
@@ -366,5 +367,116 @@ describe('problem text', () => {
   it('says the Locations sheet problem covers the room as well as the type', () => {
     expect(PROBLEM_TEXT.MAPPING_LOCATION_INVALID.title).toBe('Location type or room missing or wrong');
     expect(PROBLEM_TEXT.MAPPING_LOCATION_INVALID.resolution).toMatch(/Located in/);
+  });
+});
+
+// The workbook's edge cases the import now settles itself (readiness follow-up,
+// plan phase 1), so the store controller decides only what a person must.
+describe('repeated rows', () => {
+  const read = (rows: MainRow[]): WorkbookRead => ({ mainRows: rows, summaryRows: [], summaryTotals: {}, summaryRowTotals: {}, missingSheets: [] });
+
+  it('counts a row repeated with the same figures once, keeping both Product IDs', () => {
+    const a = analyseWorkbook(read([
+      main('CONSUMABLES', 10, 'P-101', 'Flap wheel 40 grit', 'Stores', 6),
+      main('CONSUMABLES', 11, 'P-102', 'Flap wheel 40 grit', 'Stores', 6),
+    ]));
+    expect(a.items).toHaveLength(1);
+    expect(codes(a.problems, 'DUPLICATE_ROW')).toEqual([]);
+    expect(codes(a.problems, 'DUPLICATE_ROW_MERGED')).toEqual([
+      expect.objectContaining({ row: 11, detail: 'Same figures as row 10: counted once, Product IDs P-101 and P-102 kept' }),
+    ]);
+    expect(PROBLEM_TEXT.DUPLICATE_ROW_MERGED.severity).toBe('review');
+    expect(a.categories.find((c) => c.category === 'CONSUMABLES')?.quantity).toBe(6);
+    const r = applyMapping(a, suggestMapping(a));
+    expect(r.materials).toEqual([expect.objectContaining({ name: 'Flap wheel 40 grit', oldProductIds: ['P-101', 'P-102'], balances: [{ location: 'Stores', quantity: 6 }] })]);
+  });
+
+  it('still blocks a repeated row whose figures differ: nothing can tell which is right', () => {
+    const a = analyseWorkbook(read([
+      main('CONSUMABLES', 2, 'P-003', 'Bucket', 'A-1', 3),
+      main('CONSUMABLES', 3, 'P-004', 'Bucket', 'a-1', 1),
+    ]));
+    expect(a.items).toHaveLength(2);
+    expect(codes(a.problems, 'DUPLICATE_ROW')).toEqual([expect.objectContaining({ row: 3, detail: 'Also on row 2' })]);
+    expect(codes(a.problems, 'DUPLICATE_ROW_MERGED')).toEqual([]);
+    expect(PROBLEM_TEXT.DUPLICATE_ROW.severity).toBe('error');
+  });
+
+  it('still blocks a repeat whose stock matches but whose Required Stock differs', () => {
+    const second = { ...main('CONSUMABLES', 3, 'P-002', 'Bucket', 'A-1', 3), requiredStock: n(9) };
+    const a = analyseWorkbook(read([main('CONSUMABLES', 2, 'P-001', 'Bucket', 'A-1', 3), second]));
+    expect(a.items).toHaveLength(2);
+    expect(codes(a.problems, 'DUPLICATE_ROW')).toHaveLength(1);
+  });
+
+  it('counts a repeat with a different price once, naming both prices and the one used', () => {
+    const priced = analyseWorkbook({
+      ...read([main('CONSUMABLES', 2, 'P-001', 'Bucket', 'A-1', 3), main('CONSUMABLES', 3, 'P-002', 'Bucket', 'A-1', 3)]),
+      summaryRows: [
+        { category: 'CONSUMABLES', sheet: 'Stock Summary', row: 5, productId: 'P-001', name: 'Bucket', location: 'A-1', unitPrice: n(10), stockValue: n(30) },
+        { category: 'CONSUMABLES', sheet: 'Stock Summary', row: 6, productId: 'P-002', name: 'Bucket', location: 'A-1', unitPrice: n(12), stockValue: n(36) },
+      ],
+    });
+    expect(codes(priced.problems, 'DUPLICATE_ROW')).toEqual([]);
+    expect(priced.items).toEqual([expect.objectContaining({ row: 2, unitPrice: 10 })]);
+    expect(codes(priced.problems, 'DUPLICATE_ROW_MERGED')).toEqual([expect.objectContaining({
+      row: 3, detail: 'Same figures as row 2: counted once, Product IDs P-001 and P-002 kept; its price R12 differs from R10 on row 2, which is used: the buyer confirms',
+    })]);
+  });
+
+  it('names a Product ID once when both repeated rows carry it', () => {
+    const a = analyseWorkbook(read([main('CONSUMABLES', 2, 'P-001', 'Bucket', 'A-1', 3), main('CONSUMABLES', 3, 'P-001', 'Bucket', 'A-1', 3)]));
+    expect(codes(a.problems, 'DUPLICATE_ROW_MERGED')).toEqual([expect.objectContaining({ detail: 'Same figures as row 2: counted once' })]);
+  });
+
+  it('still reports a Product ID conflict that a merged repeat carries', () => {
+    const a = analyseWorkbook(read([
+      main('CONSUMABLES', 2, 'P-001', 'Bucket', 'A-1', 3),
+      main('CONSUMABLES', 3, 'P-002', 'Bucket', 'A-1', 3),
+      main('CONSUMABLES', 4, 'P-002', 'Mop', 'A-1', 1),
+    ]));
+    expect(codes(a.problems, 'DUPLICATE_ROW_MERGED')).toHaveLength(1);
+    expect(codes(a.problems, 'DUPLICATE_PRODUCT_ID').map((p) => p.productId)).toEqual(['P-002', 'P-002']);
+  });
+
+  it('keeps repeated tool rows as separate tools, even with the same figures', () => {
+    const a = analyseWorkbook(read([main('TOOLS', 2, null, 'Angle grinder', 'Cage', 1), main('TOOLS', 3, null, 'Angle grinder', 'Cage', 1)]));
+    expect(a.items).toHaveLength(2);
+    expect(codes(a.problems, 'TOOL_ON_SEVERAL_ROWS')).toHaveLength(1);
+  });
+});
+
+describe('the Check column and "To be placed"', () => {
+  it('offers only units that are on the unit list', () => {
+    const listed = new Set(Object.values(UNIT_ALIASES));
+    expect(COMMON_UNITS.filter((u) => !listed.has(u))).toEqual([]);
+    // Offered before, though no unit list had them: choosing either failed the dry run.
+    expect(COMMON_UNITS).not.toContain('tube');
+    expect(COMMON_UNITS).not.toContain('can');
+  });
+
+  it('lists a row someone has not checked yet, without blocking, and keeps the note through Excel', async () => {
+    const analysis = sample();
+    const mapping = suggestMapping(analysis);
+    mapping.items[0]!.check = 'New row in the workbook: check the SKU and unit';
+    const { mapping: back, problems } = await roundTrip(mapping, analysis);
+    expect(problems).toEqual([]);
+    expect(back.items[0]!.check).toBe('New row in the workbook: check the SKU and unit');
+    expect(back.items[1]!.check).toBeUndefined();
+    const r = applyMapping(analysis, back);
+    expect(codes(r.problems, 'MAPPING_ROW_SUGGESTED')).toEqual([expect.objectContaining({ productId: 'P-001', detail: 'New row in the workbook: check the SKU and unit' })]);
+    expect(PROBLEM_TEXT.MAPPING_ROW_SUGGESTED.severity).toBe('review');
+  });
+
+  it('names each item that goes to "To be placed", for review', () => {
+    const analysis = sample();
+    const mapping = suggestMapping(analysis);
+    const blank = mapping.locations.find((l) => l.asWritten === null)!;
+    Object.assign(blank, { platformName: TO_BE_PLACED, type: 'STOREROOM' });
+    for (const l of mapping.locations) if (!l.platformName) Object.assign(l, { platformName: 'Stores', type: 'STOREROOM' });
+    const r = applyMapping(analysis, mapping);
+    expect(codes(r.problems, 'UNMAPPED_LOCATION')).toEqual([]);
+    expect(codes(r.problems, 'ITEM_TO_BE_PLACED')).toEqual([expect.objectContaining({ name: 'Pipe', detail: 'No location on the row ("(no location)")' })]);
+    expect(PROBLEM_TEXT.ITEM_TO_BE_PLACED.severity).toBe('review');
   });
 });

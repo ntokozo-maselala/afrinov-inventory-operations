@@ -19,7 +19,7 @@ function importPage(
 const Login = importPage(() => import('./pages/Login').then(m => ({ default: m.Login })));
 const Dashboard = importPage(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
 
-/** The Dashboard, except for a client's person, whose home is the quality plans of their projects (ADR-059). */
+/** The Dashboard, except for a client's person, whose home is the quality plans of their projects (ADR-060). */
 function Home() {
   const { user } = useAuth();
   return isClientOnly(user?.roles) ? <Navigate to="/quality" replace /> : <Dashboard />;
@@ -65,6 +65,7 @@ const StockCount = importPage(() => import('./pages/StockCount').then(m => ({ de
 const Recipients = importPage(() => import('./pages/Recipients').then(m => ({ default: m.Recipients })));
 const Tools = importPage(() => import('./pages/Tools').then(m => ({ default: m.Tools })));
 const WriteOffApprovals = importPage(() => import('./pages/WriteOffApprovals').then(m => ({ default: m.WriteOffApprovals })));
+const DataToCheck = importPage(() => import('./pages/DataToCheck').then(m => ({ default: m.DataToCheck })));
 const IssueApprovals = importPage(() => import('./pages/IssueApprovals').then(m => ({ default: m.IssueApprovals })));
 const Locations = importPage(() => import('./pages/Locations').then(m => ({ default: m.Locations })));
 const Settings = importPage(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
@@ -161,6 +162,7 @@ export function App() {
         <Route path="/stock/receive" element={<RouteBoundary name="Receive stock"><ReceiveStock /></RouteBoundary>} />
         <Route path="/stock/count" element={<RouteBoundary name="Count stock"><StockCount /></RouteBoundary>} />
         <Route path="/stock/write-offs" element={<RouteBoundary name="Write-offs to approve"><WriteOffApprovals /></RouteBoundary>} />
+        <Route path="/data-to-check" element={<RouteBoundary name="Data to check"><DataToCheck /></RouteBoundary>} />
         <Route path="/stock/issue-approvals" element={<RouteBoundary name="Issues to approve"><IssueApprovals /></RouteBoundary>} />
         <Route path="/materials" element={<RouteBoundary name="Materials"><Materials /></RouteBoundary>} />
         <Route path="/materials/:id" element={<RouteBoundary name="Material"><MaterialDetail /></RouteBoundary>} />

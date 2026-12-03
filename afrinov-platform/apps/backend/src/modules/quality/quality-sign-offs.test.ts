@@ -4,7 +4,7 @@ import { initialsOf, partiesOf, progressOf } from './quality-sign-offs.js';
 const step = (a: 'H' | 'S' | null, b: 'H' | 'V' | null, c: 'W' | null, signed: Array<'A' | 'B' | 'C'> = []) =>
   ({ workshopCheck: a, qualityCheck: b, clientCheck: c, signOffs: signed.map((party) => ({ party })) });
 
-describe('signing the plan in the system (ADR-059)', () => {
+describe('signing the plan in the system (ADR-060)', () => {
   it('asks for a clearance only in a column with a check', () => {
     expect(partiesOf(step('H', 'H', null))).toEqual(['A', 'B']);
     expect(partiesOf(step(null, 'V', 'W'))).toEqual(['B', 'C']);

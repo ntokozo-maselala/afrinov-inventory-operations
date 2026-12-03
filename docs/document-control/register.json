@@ -381,6 +381,11 @@
       "type": "Business Process"
     },
     {
+      "id": "AFRI-OMS-04-010",
+      "path": "afrinov-docs/docs/04-processes/quality-control.md",
+      "type": "Business Process"
+    },
+    {
       "id": "AFRI-OMS-05-001",
       "path": "afrinov-docs/docs/05-sap-study/sap-business-processes.md",
       "type": "SAP Study"

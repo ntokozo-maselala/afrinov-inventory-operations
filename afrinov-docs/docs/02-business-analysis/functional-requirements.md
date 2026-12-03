@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-006</b></td>
 <td align="center"><b><i>Functional Requirements</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-11-26 by="Ntokozo Maselala" body=f4efbec8fda9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-02 by="Ntokozo Maselala" body=20df95c23c9c -->
 
 # Functional Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02
 
 Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 
@@ -19,7 +19,7 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 - **FR-INV-001** The system shall allow authorised users to create and edit
   Material master records (name, category, unit of measure, required-stock
   threshold). *(→ BR-001)*
-  *Status:* Implemented (plus description, unit cost, active flag; category fixed after creation).
+  *Status:* Implemented (plus description, unit cost, active flag, and a pack size and name for an item counted in packs, ADR-048; category fixed after creation).
 - **FR-INV-002** The system shall allow authorised users to record a Goods
   Receipt, creating an immutable inventory transaction. *(→ BR-003)*
   *Status:* Implemented (counter receipt or PO receipt).
@@ -44,12 +44,12 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   *Status:* Implemented. Corrected 2026-11-02 from "at or below its required-stock threshold": Required Stock is the quantity to keep on hand, not a threshold (A-05, ADR-014).
 - **FR-INV-008** The system shall track tools as checked-out-to-person state,
   distinct from consumable quantity tracking. *(→ BR-008)*
-  *Status:* **Planned** — not implemented.
+  *Status:* Implemented: check-out and check-in to a recipient with a due date, due date changes, damaged tools held for repair, lost tools written off (`04-processes/tool-loans.md`).
 
 ## Procurement
 - **FR-PROC-001** The system shall allow authorised users to maintain a
   Supplier master (name, contact details). *(→ BR-013)*
-  *Status:* Partly implemented: create and list only; no edit or deactivate (TD-013).
+  *Status:* Implemented: create, list, edit, deactivate and reactivate (TD-013 resolved).
 - **FR-PROC-002** The system shall allow authorised users to create a
   Purchase Order against a supplier with one or more material lines and
   quantities. *(→ BR-014)*
@@ -76,6 +76,50 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 - **FR-REP-004** The system shall provide a consumption report filterable by
   project number. *(→ BR-010)*
   *Status:* Implemented; also by recipient and date range.
+
+## Quality
+- **FR-QC-001** The system shall let Quality draft each project's Quality
+  Control Plan from the current template, have it approved by the Workshop
+  Manager (or the Director), print it for signing on paper, and keep the signed
+  copy; an approved plan changes only by an approved revision. *(→ BR-015)*
+  *Status:* Implemented (ADR-049, ADR-055, ADR-056).
+- **FR-QC-002** The system shall keep a project's quality records (NCRs,
+  concessions, technical queries, Certificates of Conformance, documents and
+  Dimensional Inspection Reports), each with its paper form's fields, its
+  files and every step it went through. *(→ BR-015)*
+  *Status:* Implemented (ADR-051, ADR-054, ADR-058, ADR-059).
+- **FR-QC-003** The system shall generate the client's data pack from the
+  signed index, the plan and the records, list what is missing, and allow only
+  a complete, current version to be approved. *(→ BR-015)*
+  *Status:* Implemented (ADR-052, ADR-053, ADR-057).
+- **FR-QC-004** The system shall not let a project be completed while its plan
+  is a draft, an NCR is open, or an approved plan's signed copy is missing.
+  *(→ BR-015)*
+  *Status:* Implemented.
+
+## Workbook import
+- **FR-MIG-001** The system shall keep each item's workbook codes, each
+  spelling of a place and the one location it means, and an item's pack size
+  and name, from the workbook import. *(→ BR-016)*
+  *Status:* Implemented (ADR-048).
+- **FR-MIG-002** The system shall keep each default the import applied that
+  someone must check (the kinds ADR-048 keeps: negative stock, stock that
+  doesn't add up, missing and conflicting prices, a name in two categories, a
+  tool uncounted or checked out, a merged repeat, "To be placed", a mapping
+  row changed for the reviewer, an SKU joining different names, a rack with no
+  room, a name not on the lists) as an open data exception; list them for the
+  store controller with what to do and, where the workbook gives one, the
+  sheet and row; and let each be confirmed or marked fixed once, keeping who
+  and when. Required Stock left blank (imported as 0, shown as Not set on
+  Stock status) and notes that change nothing are not kept. *(→ BR-016)*
+  *Status:* Implemented: Data to check (ADR-048). A name in two categories
+  has no single sheet and row, and no link to a screen that fixes it.
+
+## Job tracking
+- **FR-OPS-001** The system shall keep each project's schedules of steps with
+  planned and actual dates, the person assigned and progress, and show every
+  open job on one board. *(→ BR-017)*
+  *Status:* Implemented (ADR-032).
 
 ## Identity & Access
 - **FR-SEC-001** The system shall require authentication for any operation

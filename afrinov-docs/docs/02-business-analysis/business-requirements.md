@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-003</b></td>
 <td align="center"><b><i>Business Requirements</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-003 updated=2026-11-26 by="Ntokozo Maselala" body=2ce63c3e4eee -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-003 updated=2026-12-02 by="Ntokozo Maselala" body=5f516d75c779 -->
 
 # Business Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-004, BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02
 
 Written in business language, independent of implementation.
 
@@ -30,7 +30,7 @@ invoice document.
 
 **BR-004** The organisation must be able to record material or tools issued
 to an employee, optionally against a client project.
-*Status:* Implemented — issued to a recipient (a worker, machine, site or contractor; ADR-008), optionally against a project. Tools are issued like other material.
+*Status:* Implemented — issued to a recipient (a worker, machine, site or contractor; ADR-008), optionally against a project; project material only on the Workshop Manager's approval (ADR-043); the person collecting confirms the slip (ADR-034). Tools are lent, not issued (BR-008).
 
 **BR-005** The organisation must be able to transfer stock between
 locations without it appearing as a loss or gain.
@@ -66,11 +66,31 @@ of who changed inventory data and when.
 
 **BR-013** The organisation must be able to manage a list of approved
 suppliers rather than re-typing supplier names per transaction.
-*Status:* Partly implemented — create and select suppliers; no edit/deactivate (TD-013).
+*Status:* Implemented — create, edit, deactivate and reactivate suppliers (TD-013 resolved).
 
 **BR-014** The organisation must be able to track purchase orders from
 creation through to receipt.
 *Status:* Implemented; on by default, behind `PROCUREMENT_ENABLED` (ADR-019).
+
+**BR-015** The organisation must be able to keep each project's quality file:
+what is checked at each step of the job, the evidence that each check was
+done, the non-conformances and how they were closed, and the data pack the
+client receives.
+*Status:* Implemented (ADR-049 to ADR-059): the Quality Control Plan, quality
+records and the generated data pack (`04-processes/quality-control.md`); the
+pilot on live projects has not started.
+
+**BR-016** The organisation must not lose what its stock workbook knew when it
+moves off it: the codes people know items by, how places were spelled, items
+bought and counted in packs, and the assumptions made while loading it that
+someone must then check.
+*Status:* Implemented (ADR-048): item codes, location aliases, packs on items,
+and data exceptions worked through on Data to check.
+
+**BR-017** The organisation must be able to plan and follow each client job's
+steps and dates, replacing ClickUp and the projects tracking workbook.
+*Status:* Implemented (ADR-032): schedules of steps, the project page and the
+Project board; the move off ClickUp (Phase 5) has not started.
 
 Implementation status is traced to code and tests in
 `requirements-traceability-matrix.md` and `11-testing/test-traceability.md`.

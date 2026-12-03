@@ -1,4 +1,4 @@
-// The Quality Control Plan as printed (ADR-059), laid out as Afrinov's paper
+// The Quality Control Plan as printed (ADR-060), laid out as Afrinov's paper
 // plan (AFRI-02A-1404-06-05-02-QCP): the header with the logo, the job, the
 // item and the code key; each step with its check activity in columns A, B and
 // C; the Operation/Event Clearance Signature columns with the initials of
@@ -21,7 +21,7 @@ const ROW = 12;
 export interface QcpPrintStep {
   number: string; description: string; verificationDocument: string | null; dataBook: boolean;
   workshopCheck: string | null; qualityCheck: string | null; clientCheck: string | null; remarks: string | null;
-  /** The initials of whoever cleared each column in the system (ADR-059). */
+  /** The initials of whoever cleared each column in the system (ADR-060). */
   initials?: Partial<Record<'A' | 'B' | 'C', string>>;
 }
 

@@ -19,8 +19,12 @@ import { assertParent, lockLocationTree } from '../inventory/location.service.js
 import type { MappedImport } from './mapping.js';
 import { PROBLEM_TEXT } from './workbook-analysis.js';
 import type { MasterDataPlan } from './master-data.js';
+import { locationOf, materialOf, type PlannedException } from './data-exceptions.js';
 
 export const OPENING_BALANCE_REFERENCE = 'OpeningBalance';
+/** `source` on what the import keeps of the workbook (ADR-048). */
+export const WORKBOOK_SOURCE = 'WORKBOOK';
+export const WORKBOOK_IMPORT_SOURCE = 'WORKBOOK_IMPORT';
 
 export interface OpeningBalanceInput {
   plan: MappedImport;
@@ -31,6 +35,8 @@ export interface OpeningBalanceInput {
   actorId: string;
   /** Workbook file name, kept in the audit log. */
   sourceFile: string;
+  /** The defaults the dry run applied, kept as data exceptions to confirm (ADR-048). */
+  exceptions?: PlannedException[];
 }
 
 export interface OpeningBalanceResult {
@@ -46,6 +52,10 @@ export interface OpeningBalanceResult {
   projects: { created: number; existing: number };
   recipients: { created: number; existing: number };
   suppliers: { created: number; existing: number };
+  /** What was kept of the workbook (ADR-048). */
+  codesRecorded: number;
+  aliasesRecorded: number;
+  exceptionsRecorded: number;
 }
 
 export async function previousImport(): Promise<{ importId: string; postedAt: Date } | null> {
@@ -178,9 +188,45 @@ export const OpeningBalanceService = {
           requiredStock: m.category === 'PROJECT_MATERIAL' ? toDecimal(0) : toDecimal(m.requiredStock),
           unitCost: m.unitCost === null ? null : toDecimal(m.unitCost),
           serialNumber: m.serialNumber,
-          description: m.oldProductIds.length > 0 ? `Workbook Product ID: ${m.oldProductIds.join(', ')}` : null,
+          // Counted in packs, kept in the unit (ADR-048): the plan's quantities are already in the unit.
+          packSize: m.packSize ? toDecimal(m.packSize) : null,
+          packLabel: m.packSize ? m.packLabel ?? null : null,
         })),
       });
+
+      // The workbook's codes for each item and the names it had there.
+      const codes = materials.flatMap(({ id, m }) => (m.codes ?? m.oldProductIds.map((code) => ({ code, nameAsWritten: m.name })))
+        .map((c) => ({ materialId: id, code: c.code, nameAsWritten: c.nameAsWritten, source: WORKBOOK_SOURCE, importId })));
+      if (codes.length > 0) await tx.materialCode.createMany({ data: codes, skipDuplicates: true });
+
+      // Each spelling the workbook used for a place: decided once. One that already
+      // means another place stops the import, as its stock would land where the
+      // platform says the spelling isn't.
+      const aliases = (plan.aliases ?? [])
+        .filter((a) => locationIds.has(a.location))
+        .map((a) => ({ alias: a.alias, locationId: locationIds.get(a.location)!, source: WORKBOOK_SOURCE, importId }));
+      const known = aliases.length === 0 ? [] : await tx.locationAlias.findMany({ where: { alias: { in: aliases.map((a) => a.alias) } }, include: { location: { select: { name: true } } } });
+      const clash = known.find((k) => k.locationId !== aliases.find((a) => a.alias === k.alias)!.locationId);
+      if (clash) {
+        const meant = plan.aliases!.find((a) => a.alias === clash.alias)!.location;
+        throw Errors.conflict(`The spelling "${clash.alias}" already means ${clash.location.name} in the platform; the mapping file puts it in ${meant}. Change the mapping file to ${clash.location.name}, or correct the spelling's place first.`);
+      }
+      const aliasesRecorded = aliases.length === 0 ? 0 : (await tx.locationAlias.createMany({ data: aliases, skipDuplicates: true })).count;
+
+      // Every default the import applied, for someone to confirm (ADR-048).
+      const materialIdBySku = new Map(materials.map(({ id, m }) => [m.sku, id]));
+      const planned = new Set(plan.locations.map((l) => l.name));
+      const exceptions = (input.exceptions ?? []).map((e) => {
+        const sku = materialOf(e, plan.materials);
+        const location = locationOf(e, planned, plan.aliases ?? []);
+        return {
+          kind: e.kind, sheet: e.sheet, row: e.row, productId: e.productId, itemName: e.itemName, detail: e.detail,
+          materialId: sku ? materialIdBySku.get(sku) ?? null : null,
+          locationId: location ? locationIds.get(location) ?? null : null,
+          source: WORKBOOK_IMPORT_SOURCE, importId,
+        };
+      });
+      if (exceptions.length > 0) await tx.dataException.createMany({ data: exceptions });
 
       const receipts: Prisma.InventoryTransactionCreateManyInput[] = [];
       let zeroBalances = 0;
@@ -223,6 +269,9 @@ export const OpeningBalanceService = {
             projectsCreated: projects.created,
             recipientsCreated: recipients.created,
             suppliersCreated: suppliers.created,
+            codesRecorded: codes.length,
+            aliasesRecorded,
+            exceptionsRecorded: exceptions.length,
           } as Prisma.InputJsonValue,
         },
       });
@@ -238,6 +287,9 @@ export const OpeningBalanceService = {
         projects,
         recipients,
         suppliers,
+        codesRecorded: codes.length,
+        aliasesRecorded,
+        exceptionsRecorded: exceptions.length,
       };
     }, { timeout: 5 * 60_000, maxWait: 30_000 });
   },

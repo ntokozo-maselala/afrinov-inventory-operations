@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-008</b></td>
 <td align="center"><b><i>Key User Journeys</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-11-26 by="Ntokozo Maselala" body=2b449329962b -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-02 by="Ntokozo Maselala" body=6719ad3e71c9 -->
 
 # Key User Journeys
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02
 
 ## 1. Technician draws material for a job
 1. George needs 20x M16 bolts for project `AFRI-1325`.
@@ -74,9 +74,36 @@ back in good order, damaged or lost (`04-processes/tool-loans.md`).
 per category, stock on hand, value, status and stock used for a chosen
 month; the Stock used page filters by date range, project and recipient.
 
+## 6. Store controller checks what the import assumed
+1. After the workbook import, the Dashboard's **Data to check** card shows
+   how many defaults the import took.
+2. Nomvula opens Data to check (Operations), grouped by kind: negative stock
+   taken as 0, the price chosen when two conflict, items put in "To be placed", mapping
+   rows changed for review. Each says what to do and, where the workbook gives
+   one, the sheet and row it came from.
+3. Where an exception names an item or place, a link opens the screen that
+   puts it right (Count stock, the item, Locations); one with none, such as a
+   name found in two categories, is put right by hand. Once done, it is marked **Fixed**, and one that was right is
+   marked **Confirmed**, with a note. Who and when are kept (ADR-048).
+
+## 7. Quality Engineer builds a job's data pack
+1. A project starts: the Quality Engineer drafts its Quality Control Plan
+   from the template; the Workshop Manager approves it (or sends it back with
+   a note).
+2. The plan in force is printed and signed on paper, step by step, by the
+   Workshop supervisor, the Quality Engineer and the client as the work goes.
+   NCRs, certificates and inspection reports are raised against its steps;
+   forms are printed, signed and their scans uploaded.
+3. The Data pack tab lists what is missing. The Quality Engineer may
+   generate a version at any time, gaps and all, as a draft to check; once
+   the index and plan are signed and uploaded and nothing is missing, the
+   latest version is approved, and the PDF goes to the client
+   (`04-processes/quality-control.md`).
+
 *Unverified:* the names (George, Vincent) and the example items come from
 the July workbook and are illustrative.
 
 ## Evidence
 - `afrinov-platform/apps/frontend/src/pages/IssueStock.tsx`, `afrinov-platform/apps/frontend/src/pages/ReceiveStock.tsx`, `afrinov-platform/apps/frontend/src/pages/MonthEnd.tsx`
 - `afrinov-platform/apps/backend/src/modules/inventory/inventory.routes.ts:10-18,35-44`
+- `afrinov-platform/apps/frontend/src/pages/DataToCheck.tsx`, `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `afrinov-platform/apps/frontend/src/pages/DataPack.tsx`

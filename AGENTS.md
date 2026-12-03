@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1464, frontend 1672)
+npm test               # both workspaces (backend 1512, frontend 1762)
 npm run build          # both workspaces
 ```
 
@@ -203,6 +203,19 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `parseQuantity` (`src/lib/quantity.ts`, with the same `remainder` option),
   never `type="number"`, for a stock quantity. A new spelling of a unit goes in
   `UNIT_ALIASES`.
+- **A pack is a view of the unit, never a unit (ADR-048).** An item counted in
+  packs (a 5 l tin) is kept in its measured unit with `pack_size` and
+  `pack_label`; stock, issues, counts and the whole-unit rule stay in the unit,
+  and screens show the packs beside it (`src/lib/packs.ts`). A pack needs both
+  fields, a size above 0 (both also checked by the database) and a measured
+  unit (checked by `checkPack` and the import, not the database, like the
+  whole-unit rule). The import
+  multiplies workbook counts by the size and divides the price. What it keeps
+  of the workbook goes in `material_codes`, `location_aliases` and
+  `data_exceptions`; a data exception is only added, then CONFIRMED or FIXED
+  with `resolved_at`, and never deleted. The app closes one only through
+  `PATCH /data-exceptions/:id` (`DataExceptionService.resolve`), once, for
+  whoever holds `manage:data_exceptions`; the Data to check page lists them.
 - **Stock never goes below zero: lock, then read (ADR-047).** A path that moves
   stock takes `lockInventoryBalances` for every balance it touches *before*
   reading any of them, then checks, writes the ledger line and calls
@@ -293,47 +306,47 @@ Use these forms; the older spellings still work but are deprecated or removed.
   stock is a leftover, moved to Stores before it is issued
   (`refuseProjectsItemFromStores`). In integration tests issue to a project
   with `issueToProject` and `workshopManager` (`integration/helpers.ts`).
-- **A quality plan changes only as a draft (ADR-048).** A project's Quality
+- **A quality plan changes only as a draft (ADR-049).** A project's Quality
   Control Plan is drafted from `quality/qcp-template.ts`, edited while a
   draft by the Quality Engineer or the Workshop Manager (or anyone holding
   `manage:quality` or `contribute:quality`, Admin among them), and approved, or sent
   back with a note, only by someone holding the `WORKSHOP_MANAGER` or
-  `DIRECTOR` role (`QUALITY_APPROVER_ROLES`, ADR-054; Admin approves only by
+  `DIRECTOR` role (`QUALITY_APPROVER_ROLES`, ADR-055; Admin approves only by
   holding one). An approved plan is never edited: change it with a revision
   (`QualityPlanService.revise`), which supersedes it when approved. Every
   change takes the project's row `FOR UPDATE` first; one DRAFT and one
   APPROVED plan per project are held by partial unique indexes. Saving a
   draft's steps keeps the records raised against them on the same steps. A
   project's own manager sees its plan without `view:quality`.
-- **A plan is signed in the system, column by column (ADR-059).** Each step
+- **A plan is signed in the system, column by column (ADR-060).** Each step
   of the plan in force is cleared in `quality_plan_sign_offs`: A by the
   `WORKSHOP_MANAGER` role, B by `QUALITY_ENGINEER`, C by a `CLIENT` given the
   project, each only where the column has a check (`quality/quality-sign-offs.ts`:
   `partiesOf`, `progressOf`); taken back only by whoever gave it. Hold
   points aren't enforced by the plan alone: columns B and C wait only while a
-  request for inspection of the step is open (ADR-061). The print (`quality/qcp-pdf.ts`) shows each signer's
+  request for inspection of the step is open (ADR-062). The print (`quality/qcp-pdf.ts`) shows each signer's
   initials and, at the foot, names, "Approved", the date and `users.phone`.
   A project is completed only with no plan still a draft and every clearance
   on the plan in force signed. On a revision's approval the step's records
   follow it (`pairSteps`: same stage and description, in order). There is
-  no migration 77; the workshop's permission is `contribute:quality`.
-- **Quality records go through `QualityRecordService` (ADR-050).** Each kind
+  no migration 78; the workshop's permission is `contribute:quality`.
+- **Quality records go through `QualityRecordService` (ADR-051).** Each kind
   (NCR, concession, technical query, COC, document, inspection report, request for inspection) has its own statuses,
   held by a CHECK; its form's fields are JSON checked by kind in the service.
-  A concession is approved on screen row by row (ADR-060,
+  A concession is approved on screen row by row (ADR-061,
   `concession-approvals.ts`): Quality and Engineering by two different Quality
   Engineers, the requester (whoever raised it), then released by the Workshop
   Manager; Quality, Engineering or the release may reject it with reasons. It
   takes no signed copy and isn't edited once anyone approves it. There is no
-  Engineer role (no migration 78). An NCR closes only when the action is
+  Engineer role (no migration 79). An NCR closes only when the action is
   effective and the originator satisfied. An inspection report is measured and
-  signed on screen (ADR-062, `inspection-readings.ts`, mirrored in the
+  signed on screen (ADR-063, `inspection-readings.ts`, mirrored in the
   frontend's `lib/inspection.ts`): the Quality Engineer enters readings, each
   IN or OUT against its tolerance (else judged PASS or FAIL); submitting
   rejects a part with any row out and raises its NCR; an internal report is
   reviewed by a Quality Engineer and approved by the Workshop Manager, an
   external one is done on submission; it takes no signed copy and isn't
-  edited once submitted unless sent back. A Request for Inspection (ADR-061) is raised by the
+  edited once submitted unless sent back. A Request for Inspection (ADR-062) is raised by the
   Workshop Manager with 48 hours' notice; the Quality Engineer prepares the
   inspection report from it (`inspection_request_id`), its parts the
   request's items, fixed; closing the report closes the request. Requests stay
@@ -341,36 +354,36 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 86; a report's request, migration 90). Rollbacks run newest first: 91, 90, 88, 86, 85, 84, 83,
-  81, 80, 79, 76; 89, 87 and 82 have none (enum values) (79's drops its enum value), so it is run again
-  straight after 79 is put back.
-- **The data pack is generated, never uploaded (ADR-051).** `DataPackService`
+  triggers (migration 87; a report's request, migration 91). Rollbacks run newest first: 92, 91, 89, 87, 86, 85, 84,
+  82, 81, 80, 77; 90, 88 and 83 have none (enum values) (80's drops its enum value), so it is run again
+  straight after 80 is put back.
+- **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
   builds each version from the plan in force and the records (`data-pack-pdf.ts`:
   pdfkit for the pages the system draws, `pdf-lib` to merge filed PDFs and
   images). Its gaps and approval rules live in `data-pack.service.ts`; the
   plan's page is the plan as printed with its clearances, and clearances
-  still to sign are a gap (ADR-059).
-- **The data pack holds what its index lists (ADR-052).** A project's index is
-  copied from the built-in default (migration 81, not edited in the app,
-  ADR-056), edited, printed and signed by uploading
+  still to sign are a gap (ADR-060).
+- **The data pack holds what its index lists (ADR-053).** A project's index is
+  copied from the built-in default (migration 82, not edited in the app,
+  ADR-057), edited, printed and signed by uploading
   the stamped scan; a change after signing is a revision. Records go under an
   item by `index_item_key`, else by the item whose default section or kind
   matches (`itemOf` in `data-pack-index.service.ts`); a pack is approved only
   from the signed index.
-- **A client's person sees only their plans (ADR-059).** Someone whose only
+- **A client's person sees only their plans (ADR-060).** Someone whose only
   role is `CLIENT` holds no permissions and is given projects by an Admin
   (`client_project_access`, `clientProjects` on `/users`). The authentication
   hook refuses them every route not in `src/shared/client-fence.ts`, because
   many routes answer any signed-in person: a new route a client must reach goes
   on that list, with its project checked. `CLIENT` is never combined with
   another role. In the app, `isClientOnly` shows them Quality Control alone.
-- **A form printed for signing comes back as its signed copy (ADR-053).** A
+- **A form printed for signing comes back as its signed copy (ADR-054).** A
   COC prints from `quality/forms-pdf.ts`, as do the concession (QAS-003), the
   request for inspection (QAS-008) and the Dimensional Inspection Report, which are signed on screen
   (the logo is `afrinov-logo.ts`); the scan is a record file with
   `signed_copy`, and in the pack the latest one replaces the drawn page, else
   it is a gap (`SIGNED_FORMS`, now the COC only). A report signed on paper
-  before ADR-062 still closes from its scan with a disposition per part (ADR-058).
+  before ADR-063 still closes from its scan with a disposition per part (ADR-059).
 - **A setting on the page has an effect.** Add a key to `SETTING_CATALOG` only
   with the code that reads it; one nothing reads is retired with a migration
   that deletes its row (ADR-035). A changed description needs a migration too:

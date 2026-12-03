@@ -17,7 +17,7 @@ import {
   type AppConfig,
 } from './shared/config.js';
 import { prisma } from './shared/db.js';
-import { accountInDb } from './shared/authorization.js';
+import { accountInDb } from './shared/authorization.js';
 import { clientMayCall } from './shared/client-fence.js';
 import { pruneIdempotencyKeys } from './shared/idempotency.js';
 import { pruneReceiptImages } from './modules/inventory/receipt-check.js';
@@ -206,7 +206,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     if (account.mustChangePassword && !PASSWORD_CHANGE_PATHS.has(pathnameOf(req.url))) {
       return reply.code(403).send(toErrorEnvelope(Errors.forbidden('Choose a new password before carrying on.'), req.id));
     }
-    // A client's person reaches only their plans (ADR-059): every other route is refused here, whatever it checks.
+    // A client's person reaches only their plans (ADR-060): every other route is refused here, whatever it checks.
     if (account.clientOnly && !(await clientMayCall(payload.sub, req.method, pathnameOf(req.url)))) {
       return reply.code(403).send(toErrorEnvelope(Errors.forbidden('A client account sees only the quality plans of its projects.'), req.id));
     }
@@ -366,6 +366,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     const { healthRoutes } = await import('./modules/health/health.routes.js');
     const { backupRoutes } = await import('./modules/backups/backup.routes.js');
     const { stockReconciliationRoutes } = await import('./modules/inventory/stock-reconciliation.routes.js');
+    const { dataExceptionRoutes } = await import('./modules/data-exceptions/data-exception.routes.js');
     const { qualityRoutes } = await import('./modules/quality/quality.routes.js');
 
     await authRoutes(instance);
@@ -389,6 +390,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     await settingsRoutes(instance);
     await backupRoutes(instance);
     await stockReconciliationRoutes(instance);
+    await dataExceptionRoutes(instance);
     await auditRoutes(instance);
     await healthRoutes(instance);
   }, { prefix: '/api/v1' });

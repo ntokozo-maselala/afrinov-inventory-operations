@@ -23,6 +23,9 @@ export interface CreateMaterialInput {
   projectNumber?: string;
   /** Each issue is later marked used up or broken. Never on a tool. */
   trackUse?: boolean;
+  /** Counted in packs, kept in a measured unit (ADR-048). Both or neither. */
+  packSize?: number;
+  packLabel?: string;
 }
 
 /**
@@ -102,6 +105,27 @@ export interface UpdateMaterialInput {
   /** Projects material only: assigns its project. */
   projectNumber?: string;
   trackUse?: boolean;
+  /** Both or neither; null clears both (ADR-048). */
+  packSize?: number | null;
+  packLabel?: string | null;
+}
+
+const PACK_REFUSED = 'A pack is so much of a measured unit (a 5 l tin is a pack of 5 l), so it needs the item on m, l, kg or another measured unit.';
+
+/**
+ * The pack to keep, or null for none (ADR-048): a size above zero with its
+ * label, on a measured unit. Half a tin is then 2.5 l, never part of a
+ * counted unit, so the whole-unit rule is untouched.
+ */
+function checkPack(size: number | null | undefined, label: string | null | undefined, unitKind: 'COUNTED' | 'MEASURED'): { packSize: number; packLabel: string } | null {
+  const trimmed = label?.trim() || null;
+  if ((size === null || size === undefined) !== (trimmed === null)) {
+    throw Errors.validation('Give a pack both its size and what it is called (5 and tin), or neither.', { field: size === null || size === undefined ? 'packSize' : 'packLabel' });
+  }
+  if (size === null || size === undefined) return null;
+  if (!(size > 0)) throw Errors.validation('A pack holds more than nothing: give its size above 0.', { field: 'packSize' });
+  if (unitKind !== 'MEASURED') throw Errors.validation(PACK_REFUSED, { field: 'packSize' });
+  return { packSize: size, packLabel: trimmed! };
 }
 
 // Active too, so an order doesn't suggest a deactivated project from an item's tag (Qodo, PR #130).
@@ -181,6 +205,7 @@ export const MaterialService = {
     const projectNumber = await projectForNewMaterial(input, prisma);
     const unit = await checkUnitOfMeasure(input.unitOfMeasure, prisma);
     if (input.requiredStock !== undefined) checkQuantityForUnit(input.name, unit, input.requiredStock, 'requiredStock');
+    const pack = checkPack(input.packSize, input.packLabel, unit.kind);
 
     const created = await prisma.$transaction(async (tx) => {
       const material = await tx.material.create({
@@ -195,6 +220,8 @@ export const MaterialService = {
           serialNumber,
           projectNumber,
           trackUse: input.trackUse ?? false,
+          packSize: pack?.packSize ?? null,
+          packLabel: pack?.packLabel ?? null,
         },
         include: withProject,
       });
@@ -262,10 +289,29 @@ export const MaterialService = {
       if (serialNumber) await checkSerial(serialNumber, before.category, before.id);
       data.serialNumber = serialNumber;
     }
+    // The pack it will have, on the unit it will have (ADR-048): sent, or kept as it is.
+    const packSent = input.packSize !== undefined || input.packLabel !== undefined;
+    if (packSent || (newUnit && before.packSize !== null)) {
+      const unitKind = newUnit?.kind ?? (await prisma.unitOfMeasure.findUniqueOrThrow({ where: { code: before.unitOfMeasure }, select: { kind: true } })).kind;
+      const pack = packSent
+        ? checkPack(input.packSize === undefined ? before.packSize?.toNumber() : input.packSize, input.packLabel === undefined ? before.packLabel : input.packLabel, unitKind)
+        : checkPack(before.packSize?.toNumber(), before.packLabel, unitKind);
+      if (packSent) {
+        data.packSize = pack?.packSize ?? null;
+        data.packLabel = pack?.packLabel ?? null;
+      }
+    }
 
     const after = await prisma.$transaction(async (tx) => {
       if (newUnit?.kind === 'COUNTED') await refusePartUnits(before.id, input.name ?? before.name, newUnit.code, tx);
       const material = await tx.material.update({ where: { id: input.id }, data, include: withProject });
+      // Two edits at once (one moving the item to a counted unit, one giving it a
+      // pack) each pass the checks above. The update holds the row, so this sees
+      // the other's commit, and the pair never lands (ADR-048).
+      if (material.packSize != null) {
+        const unit = await tx.unitOfMeasure.findUniqueOrThrow({ where: { code: material.unitOfMeasure }, select: { kind: true } });
+        if (unit.kind !== 'MEASURED') throw Errors.validation(PACK_REFUSED, { field: 'packSize' });
+      }
       if (costChanges) {
         await tx.materialCostChange.create({ data: { materialId: input.id, before: before.unitCost, after: nextCost ?? null, reason: costReason, actorId } });
       }

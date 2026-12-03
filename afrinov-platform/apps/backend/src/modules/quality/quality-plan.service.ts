@@ -1,15 +1,15 @@
-// A project's Quality Control Plan (ADR-048, Quality Control Roadmap phase 2).
+// A project's Quality Control Plan (ADR-049, Quality Control Roadmap phase 2).
 //
 // The Quality Engineer drafts a plan from the template (qcp-template.ts),
 // fills in the header from the client order and rewrites stage 3 for the item;
 // the Workshop Manager may draft too, and approves it or sends it back
-// (ADR-054). An approved plan is never edited: a change is a new revision,
+// (ADR-055). An approved plan is never edited: a change is a new revision,
 // drafted beside it with a note saying why, which supersedes it when approved.
 // A draft can be discarded. Every step of a plan's life goes to the audit log
 // (entity type QualityPlan).
 //
 // The plan in force is signed in the system, step by step and column by
-// column (ADR-059, superseding ADR-055's paper): A by the Workshop Manager, B
+// column (ADR-060, superseding ADR-056's paper): A by the Workshop Manager, B
 // by the Quality Engineer, C by the client's person, each only where that
 // column has a check (quality-sign-offs.ts). The printed plan shows each
 // signer's initials, and their name, "Approved", the date and telephone at the
@@ -20,7 +20,7 @@
 //
 // Every change to a project's plans holds the project's row first, so two
 // people can't draft two plans, or approve two revisions, at once; the partial
-// unique indexes of migration 76 stand behind that.
+// unique indexes of migration 77 stand behind that.
 import { Prisma, QualityPlanStatus, type QualityCheck, type QualityParty } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
@@ -31,9 +31,9 @@ import { QualityRecordService } from './quality-record.service.js';
 import { printQcp } from './qcp-pdf.js';
 import { PARTY_COLUMN, PARTY_LABEL, PARTY_ROLE, initialsOf, progressOf } from './quality-sign-offs.js';
 
-/** Who approves a plan, or sends a draft back (ADR-054): the Workshop Manager, or the Director standing in. */
+/** Who approves a plan, or sends a draft back (ADR-055): the Workshop Manager, or the Director standing in. */
 export const QUALITY_APPROVER_ROLES = ['WORKSHOP_MANAGER', 'DIRECTOR'] as const;
-/** Who drafts and edits a plan: mainly the Quality Engineer, and the Workshop Manager too (ADR-054). */
+/** Who drafts and edits a plan: mainly the Quality Engineer, and the Workshop Manager too (ADR-055). */
 export const QUALITY_DRAFTER_ROLES = ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'] as const;
 const holdsAny = (roles: string[], wanted: readonly string[]) => wanted.some((r) => roles.includes(r));
 /** Every step says how Workshop or Quality takes part: a draft the approver can approve. */
@@ -67,7 +67,7 @@ export interface PlanUpdateInput extends PlanHeaderInput {
   stages?: StageInput[];
 }
 
-/** Who signed a step's column, and when (ADR-059). */
+/** Who signed a step's column, and when (ADR-060). */
 const signOffSelect = {
   party: true, signedAt: true, signedBy: { select: { id: true, name: true, phone: true } },
 } satisfies Prisma.QualityPlanSignOffSelect;
@@ -122,12 +122,12 @@ function shape(p: PlanWithDetail) {
     updatedAt: p.updatedAt.toISOString(),
     approvedBy: p.approvedBy,
     approvedAt: p.approvedAt?.toISOString() ?? null,
-    // The latest send-back of a draft, and whether the draft has changed since (ADR-054).
+    // The latest send-back of a draft, and whether the draft has changed since (ADR-055).
     sentBack: p.status === QualityPlanStatus.DRAFT && p.sentBackAt
       ? { note: p.sentBackNote ?? '', by: p.sentBackBy, at: p.sentBackAt.toISOString(), changedSince: p.updatedAt > p.sentBackAt }
       : null,
     stages,
-    // Clearances given against those asked for, on the plan's steps (ADR-059).
+    // Clearances given against those asked for, on the plan's steps (ADR-060).
     progress: progressOf(p.steps),
   };
 }
@@ -143,9 +143,9 @@ function stepView(s: PlanWithDetail['steps'][number]) {
     qualityCheck: s.qualityCheck,
     clientCheck: s.clientCheck,
     remarks: s.remarks,
-    // Records on the step (ADR-050).
+    // Records on the step (ADR-051).
     records: s.records,
-    // Who cleared each column, and when (ADR-059); the phone stays on the server, for the print.
+    // Who cleared each column, and when (ADR-060); the phone stays on the server, for the print.
     signOffs: Object.fromEntries(s.signOffs.map((o) => [o.party, { by: { id: o.signedBy.id, name: o.signedBy.name }, initials: initialsOf(o.signedBy.name), at: o.signedAt.toISOString() }])) as Partial<Record<QualityParty, { by: { id: string; name: string }; initials: string; at: string }>>,
   };
 }
@@ -197,7 +197,7 @@ async function lockPlan(id: string, tx: Prisma.TransactionClient) {
   return { plan, project };
 }
 
-/** The plan in force of an open project: the only plan signed (ADR-059). */
+/** The plan in force of an open project: the only plan signed (ADR-060). */
 function refuseUnlessInForce(plan: { status: QualityPlanStatus; revision: number }, project: { projectNumber: string; active: boolean; status: string }) {
   refuseClosedProject(project);
   if (plan.status !== QualityPlanStatus.APPROVED) {
@@ -222,7 +222,7 @@ export async function qcpPrintFor(id: string, db: Prisma.TransactionClient | typ
   return qcpPrintOf(await load(id, db));
 }
 
-/** The plan as printed: each column's initials, and at the foot who signed for each party (ADR-059). */
+/** The plan as printed: each column's initials, and at the foot who signed for each party (ADR-060). */
 export function qcpPrintOf(p: PlanWithDetail) {
   const signers = (party: QualityParty) => {
     const offs = p.steps.flatMap((s) => s.signOffs.filter((o) => o.party === party));
@@ -299,7 +299,7 @@ export const QualityPlanService = {
       where: {
         ...(filter.status ? { status: filter.status } : { status: { not: QualityPlanStatus.SUPERSEDED } }),
         ...(filter.projectNumber ? { projectNumber: filter.projectNumber } : {}),
-        // A client's person: only the projects they have been given (ADR-059).
+        // A client's person: only the projects they have been given (ADR-060).
         ...(filter.projectNumbers ? { projectNumber: { in: filter.projectNumber ? filter.projectNumbers.filter((n) => n === filter.projectNumber) : filter.projectNumbers } } : {}),
       },
       include: {
@@ -324,7 +324,7 @@ export const QualityPlanService = {
       status: p.status,
       item: p.item,
       steps: p.steps.length,
-      // Clearances given against those asked for (ADR-059).
+      // Clearances given against those asked for (ADR-060).
       progress: progressOf(p.steps),
       approvedBy: p.approvedBy,
       approvedAt: p.approvedAt?.toISOString() ?? null,
@@ -454,7 +454,7 @@ export const QualityPlanService = {
 
   /**
    * Approves a draft: the Workshop Manager, or the Director standing in, even
-   * a draft they wrote (ADR-054). A revision supersedes the plan approved
+   * a draft they wrote (ADR-055). A revision supersedes the plan approved
    * before it. Every step must say how Workshop or Quality takes part.
    * @throws {ApiError} FORBIDDEN without the role; INVALID_STATE unless a draft.
    */
@@ -483,12 +483,12 @@ export const QualityPlanService = {
         where: { id },
         data: { status: QualityPlanStatus.APPROVED, approvedById: actorId, approvedAt: new Date() },
       });
-      // The records on the revision before follow their steps to this one (ADR-050): the same stage and description.
+      // The records on the revision before follow their steps to this one (ADR-051): the same stage and description.
       if (before) {
         const ordered = [...plan.steps].sort((a, b) => a.stageNo - b.stageNo || a.position - b.position);
         const pairs = pairSteps(before.steps, ordered);
         await QualityRecordService.moveToRevision(pairs, tx);
-        // Clearances follow their steps too (ADR-059), where the step still asks for them.
+        // Clearances follow their steps too (ADR-060), where the step still asks for them.
         const copies = pairs.flatMap((pr) => {
           const from = before.steps.find((s) => s.id === pr.from)!;
           const to = ordered.find((s) => s.id === pr.to)!;
@@ -582,7 +582,7 @@ export const QualityPlanService = {
   },
 
   /**
-   * Drafts waiting on this person (ADR-054): for the Workshop Manager and the
+   * Drafts waiting on this person (ADR-055): for the Workshop Manager and the
    * Director, drafts ready to approve (every step says how Workshop or Quality
    * takes part) and not sent back unchanged; for those who draft, drafts sent
    * back by someone else and not changed since.
@@ -617,7 +617,7 @@ export const QualityPlanService = {
   },
 
   /**
-   * The plan on Afrinov's paper form (ADR-059): each column cleared shows its signer's initials, and the foot each
+   * The plan on Afrinov's paper form (ADR-060): each column cleared shows its signer's initials, and the foot each
    * party's name, "Approved", the date and telephone. Only the plan in force is printed: a draft isn't agreed yet,
    * and a superseded revision isn't worked to.
    * @throws {ApiError} NOT_FOUND; INVALID_STATE unless approved.
@@ -634,9 +634,9 @@ export const QualityPlanService = {
   },
 
   /**
-   * Clears a step's column on the plan in force (ADR-059): A by the Workshop Manager, B by the Quality Engineer, C by
+   * Clears a step's column on the plan in force (ADR-060): A by the Workshop Manager, B by the Quality Engineer, C by
    * a client's person given the project; only a column with a check, once; B and C only once any request for
-   * inspection of the step is inspected (ADR-061). Audited on the plan.
+   * inspection of the step is inspected (ADR-062). Audited on the plan.
    * @throws {ApiError} FORBIDDEN without the role (or, for a client, the project); VALIDATION_ERROR for a column with
    * no check; INVALID_STATE unless the plan in force of an open project, or while the step's inspection waits; CONFLICT when already cleared.
    */
@@ -649,7 +649,7 @@ export const QualityPlanService = {
       refuseUnlessInForce(plan, project);
       const step = plan.steps.find((s) => s.id === stepId)!;
       if (step[PARTY_COLUMN[party]] === null) throw Errors.validation(`Step ${stepNumber(step)} asks nothing of ${PARTY_LABEL[party]}: there is nothing to sign in column ${party}.`);
-      // ADR-061: Quality and the client clear a step only once its requested inspection is done (its report closed).
+      // ADR-062: Quality and the client clear a step only once its requested inspection is done (its report closed).
       if (party !== 'A') {
         const waiting = await QualityRecordService.openRequestOn(stepId, tx);
         if (waiting) throw Errors.invalidState(`Step ${stepNumber(step)} waits on ${waiting.number}: column ${party} is signed once its inspection report is closed.`);
@@ -681,7 +681,7 @@ export const QualityPlanService = {
 
   /**
    * What stops the project being completed on its quality plan, or null: a plan still a draft (approve or discard
-   * it), or the plan in force with clearances still to sign (ADR-059). A project with no plan at all isn't held up.
+   * it), or the plan in force with clearances still to sign (ADR-060). A project with no plan at all isn't held up.
    */
   async completionBlocker(projectNumber: string, db: Prisma.TransactionClient): Promise<string | null> {
     const plans = await db.qualityPlan.findMany({

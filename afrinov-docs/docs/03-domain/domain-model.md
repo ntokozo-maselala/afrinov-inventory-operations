@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-005</b></td>
 <td align="center"><b><i>Domain Model</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-11-26 by="Ntokozo Maselala" body=1c9c12b999f5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-02 by="Ntokozo Maselala" body=0c51266dff75 -->
 
 # Domain Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Rack, PurchaseOrder and the quality and import concepts against 6bcf296, 2026-12-02
 
 ## Core concepts and relationships
 ```
@@ -33,27 +33,40 @@ Supplier 1----* GoodsReceipt 1----* GoodsReceiptLine *----1 Material, *----1 Loc
             InventoryBalance (derived: Material x Location -> quantity)
 
 Material: category is an enum attribute (5 values)
-Rack *----0..1 Location, Rack *----0..1 Project
+Material *----1 UnitOfMeasure; Material 1----* MaterialCode (earlier codes)
+Location 1----* LocationAlias (workbook spellings); a rack is a Location
+DataException *----0..1 Material, *----0..1 Location
 Project *----0..1 User (manager)
+Project 1----* ProjectSchedule 1----* ProjectStep
+
+Project 1----* QualityPlan 1----* QualityPlanStep
+Project 1----* QualityRecord *----0..1 QualityPlanStep; QualityRecord 1----* QualityFile
+Project 1----* DataPackIndex; Project 1----* DataPack *----1 QualityPlan, *----0..1 DataPackIndex
 ```
 
 ## Key attributes
 - **Material**: id, SKU, name, description, category, unit of measure,
-  Required Stock, unit cost (optional; one price per item), active flag.
+  Required Stock, unit cost (optional; one price per item), active flag, and
+  for an item counted in packs its pack size and label (ADR-048).
 - **Location**: id, unique name, optional unique code, type (rack /
   storeroom / shop-floor area / container / off-site), active flag, address,
   description, contact fields, notes.
-- **Rack**: id, unique code, name, optional location, optional project,
-  capacity (informational), status (ACTIVE / INACTIVE / FULL).
+- **Rack**: retired as a record of its own; a rack is a Location of type
+  Rack inside its room (`parentId`).
 - **Supplier**: id, name (unique ignoring case), contact details, notes,
   active flag.
 - **Project**: project number (primary key, e.g. `AFRI-1325`), name,
   optional code, status, manager, client, dates, notes, active flag.
 - **Recipient**: id, name (unique ignoring case and surrounding spaces),
   type (worker / machine / site / contractor), notes, active flag.
-- **PurchaseOrder**: id, number `PO-YYYY-NNNN`, supplier, status, lines
-  (material, ordered and received quantity — no price), notes, expected
-  delivery date, created-by and lifecycle timestamps/actors.
+- **PurchaseOrder**: id, number `AFRI-NNNN` for new orders (the template's
+  numbering: one past the highest `AFRI-NNNN` issued, or `purchaseOrders.firstNumber` if that is higher; orders raised before the
+  switch keep their `PO-YYYY-NNNN` numbers), supplier, status, project (none for a
+  Stores order), lines (material, ordered and received quantity, unit price
+  and discount), VAT, notes, expected delivery date, created-by, signatures
+  and lifecycle timestamps/actors.
+- **QualityPlan, QualityRecord, DataPackIndex, DataPack**: a project's quality
+  file (ADR-049 to ADR-059); see `entity-catalog.md`.
 - **GoodsReceipt**: id, number `GR-YYYY-NNNN`, optional PO, supplier,
   delivery/invoice reference, status, lines (material, location, quantity,
   optional PO line), received-by, received-at.
@@ -82,7 +95,8 @@ one dated opening-balance RECEIPT per item and location
 
 ## Evidence
 - `afrinov-platform/apps/backend/prisma/schema.prisma:102-475`
-- `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:449-455` — PO numbers
+- `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:1095` — `generatePONumber`, `formatPONumber`
+- `afrinov-platform/apps/backend/src/modules/quality/` — QualityPlan, QualityRecord, DataPackIndex, DataPack services
 - `afrinov-platform/apps/backend/src/modules/procurement/goods-receipt.service.ts` — `generateGRNumber`
 - `afrinov-platform/apps/backend/src/modules/inventory/inventory.service.ts:256-261,475-478` — the only updates link the legs of a new pair
 - `afrinov-platform/apps/backend/src/modules/reporting/month-end.service.ts:5-9,79`

@@ -1,10 +1,10 @@
-// Quality Control (ADR-048): a project's Quality Control Plan. Seen with
+// Quality Control (ADR-049): a project's Quality Control Plan. Seen with
 // view:quality or by the project's own manager; drafted, edited, revised and
 // discarded by the Quality Engineer (manage:quality) or the Workshop Manager
 // (contribute:quality); approved, or sent back, by the Workshop Manager or
-// the Director standing in, checked by role in quality-plan.service.ts (ADR-054).
+// the Director standing in, checked by role in quality-plan.service.ts (ADR-055).
 // The plan in force is printed, signed on paper and its scan uploaded by the
-// Quality Engineer (ADR-055).
+// Quality Engineer (ADR-056).
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Errors } from '../../shared/errors.js';
@@ -65,9 +65,9 @@ export const createQualityRecordSchema = z.object({
   section: z.enum(QUALITY_DOCUMENT_SECTIONS).nullable().optional(),
   documentRevision: optionalText(20),
   fields: recordFields,
-  // The index item it is filed under (ADR-052); left out, by its section or kind.
+  // The index item it is filed under (ADR-053); left out, by its section or kind.
   indexItemKey: z.string().max(64).nullable().optional(),
-  // An inspection report: the Request for Inspection it is prepared from (ADR-061).
+  // An inspection report: the Request for Inspection it is prepared from (ADR-062).
   inspectionRequestId: z.uuid().nullable().optional(),
 });
 
@@ -79,7 +79,7 @@ export const qualityRecordActionSchema = z.object({
   data: z.record(z.string(), z.unknown()).optional(),
 });
 
-// The index's items, in order (ADR-052); the service checks the finer rules.
+// The index's items, in order (ADR-053); the service checks the finer rules.
 export const indexItemsSchema = z.object({
   items: z.array(z.object({
     key: z.string().max(64).nullable().optional(),
@@ -113,7 +113,7 @@ function parse<T>(schema: z.ZodType<T>, body: unknown, what: string): T {
 const idOf = (req: { params: unknown }) => (req.params as { id: string }).id;
 const projectOf = (req: { params: unknown }) => (req.params as { projectNumber: string }).projectNumber;
 
-/** Drafting and editing a plan: the Quality Engineer or the Workshop Manager (ADR-054). */
+/** Drafting and editing a plan: the Quality Engineer or the Workshop Manager (ADR-055). */
 async function requirePlanDrafting(req: FastifyRequest): Promise<void> {
   if (await userHasPermission(req, PermissionCode.ContributeQuality)) return;
   await requirePermission(req, PermissionCode.ManageQuality);
@@ -130,7 +130,7 @@ async function requireRecordActions(req: FastifyRequest): Promise<void> {
   await requireRecords(req);
 }
 
-/** view:quality, managing this project, or a client's person given it (ADR-059; the client fence keeps them to the plan). */
+/** view:quality, managing this project, or a client's person given it (ADR-060; the client fence keeps them to the plan). */
 async function requireSeesProject(req: FastifyRequest, projectNumber: string): Promise<void> {
   if (await userHasPermission(req, PermissionCode.ViewQuality)) return;
   const project = await prisma.project.findUnique({ where: { projectNumber }, select: { managerId: true } });
@@ -174,7 +174,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(201).send(await QualityRecordService.addFile(idOf(req), { fileName, data: req.body }, actorId(req)));
     });
 
-    // The signed, stamped copy of a COC or inspection report printed from the system (ADR-053).
+    // The signed, stamped copy of a COC or inspection report printed from the system (ADR-054).
     files.post('/quality-records/:id/signed-copy', {
       onRequest: [files.authenticate, async (req) => { await requireRecords(req); }],
       bodyLimit: QUALITY_FILE_LIMIT,
@@ -192,7 +192,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(201).send(await QualityRecordService.addFile(idOf(req), { fileName, data: req.body }, actorId(req), { signedCopy: true }));
     });
 
-    // The signed, stamped scan of a printed index, which signs it (ADR-052).
+    // The signed, stamped scan of a printed index, which signs it (ADR-053).
     files.post('/data-pack-indexes/:id/signed-copy', {
       onRequest: [files.authenticate, async (req) => { await requirePermission(req, PermissionCode.ManageQuality); }],
       bodyLimit: QUALITY_FILE_LIMIT,
@@ -215,7 +215,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   app.get('/quality-plans', { preHandler: [app.authenticate] }, async (req) => {
     const filter = parse(listQualityPlansQuerySchema, req.query ?? {}, 'quality plan filter');
     if (await userHasPermission(req, PermissionCode.ViewQuality)) return QualityPlanService.list(filter);
-    // A client's person sees the plans of the projects they have been given, and no others (ADR-059).
+    // A client's person sees the plans of the projects they have been given, and no others (ADR-060).
     const given = await prisma.clientProjectAccess.findMany({ where: { userId: actorId(req) }, select: { projectNumber: true } });
     if (given.length === 0) await requirePermission(req, PermissionCode.ViewQuality);
     return QualityPlanService.list({ ...filter, projectNumbers: given.map((g) => g.projectNumber) });
@@ -268,7 +268,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
     }));
   });
 
-  // Clearing a step's column on the plan in force (ADR-059): the service checks the role, and for column C the project.
+  // Clearing a step's column on the plan in force (ADR-060): the service checks the role, and for column C the project.
   app.post('/quality-plan-steps/:id/sign-offs', { preHandler: [app.authenticate] }, async (req, reply) => {
     const { party } = parse(signOffSchema, req.body ?? {}, 'sign-off');
     return reply.code(201).send(await QualityPlanService.signOff(idOf(req), party, actorId(req)));
@@ -277,7 +277,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   // Taking back a clearance given by mistake: only whoever gave it.
   app.delete('/quality-plan-steps/:id/sign-offs/:party', { preHandler: [app.authenticate] }, async (req) => QualityPlanService.takeBack(idOf(req), partyOf(req), actorId(req)));
 
-  // The plan in force on Afrinov's paper form, with the initials and names of those who cleared it (ADR-059).
+  // The plan in force on Afrinov's paper form, with the initials and names of those who cleared it (ADR-060).
   app.get('/quality-plans/:id/print', { preHandler: [app.authenticate] }, async (req, reply) => {
     await requireSeesProject(req, await QualityPlanService.projectOf(idOf(req)));
     const { pdf, fileName } = await QualityPlanService.print(idOf(req));
@@ -331,7 +331,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
     }));
   });
 
-  // The data pack index (ADR-052): each project's index, drafted from the built-in default, its printout and signed copy.
+  // The data pack index (ADR-053): each project's index, drafted from the built-in default, its printout and signed copy.
 
   app.get('/projects/:projectNumber/data-pack-index', { preHandler: [app.authenticate] }, async (req) => {
     await requireSeesProject(req, projectOf(req));
@@ -373,7 +373,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       .send(Buffer.from(x.signedData!));
   });
 
-  // A COC or inspection report sheet to print, sign and stamp (ADR-053).
+  // A COC or inspection report sheet to print, sign and stamp (ADR-054).
   app.get('/quality-records/:id/print', { preHandler: [app.authenticate] }, async (req, reply) => {
     await requireSeesProject(req, await QualityRecordService.projectOf(idOf(req)));
     const { pdf, fileName } = await QualityRecordService.print(idOf(req));

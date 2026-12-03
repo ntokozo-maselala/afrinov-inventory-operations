@@ -63,15 +63,18 @@ export const PermissionCode = {
   // The hourly selling rates Sales prices labour at; the Workshop Manager keeps them.
   ManageLabourRates: 'manage:labour_rates',
   ReverseInventoryTransaction: 'reverse:inventory_transaction',
-  // A project's Quality Control Plan (ADR-048). Seeing them: the Quality
+  // Seeing and closing the defaults the workbook import applied (ADR-048): the
+  // store controller, who knows the stock, and Admin.
+  ManageDataExceptions: 'manage:data_exceptions',
+  // A project's Quality Control Plan (ADR-049). Seeing them: the Quality
   // Engineer, the Workshop Manager, the Director and the CEO; a project's own
   // manager sees that project's without it.
   ViewQuality: 'view:quality',
   // The Quality Engineer's work: drafting, editing and revising a plan, the
   // data pack and its index, the plan's signed copy. Approving a plan is the
-  // Workshop Manager's, by role (ADR-054).
+  // Workshop Manager's, by role (ADR-055).
   ManageQuality: 'manage:quality',
-  // The workshop's part (ADR-054, ADR-055): drafting and editing a plan, and
+  // The workshop's part (ADR-055, ADR-056): drafting and editing a plan, and
   // raising and filing quality records. Plans are signed on paper.
   ContributeQuality: 'contribute:quality',
 } as const;
@@ -117,6 +120,8 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
     PermissionCode.ReverseInventoryTransaction,
     // Other activity on the Movements page (counts, catalogue and user changes).
     PermissionCode.ViewAuditLog,
+    // The Data to check page: what the workbook import could not know (ADR-048).
+    PermissionCode.ManageDataExceptions,
   ],
   PROCUREMENT: [
     // Buyers add client-specific material to the catalogue from an order line; editing it stays with the store.
@@ -142,9 +147,9 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
   DIRECTOR: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ApproveSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports],
   CEO: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports],
   WORKSHOP_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ManageLabourRates, PermissionCode.ViewQuality, PermissionCode.ContributeQuality, PermissionCode.ViewReports],
-  // Owns each project's Quality Control Plan (ADR-048): drafts it, and signs its column B (ADR-059).
+  // Owns each project's Quality Control Plan (ADR-049): drafts it, and signs its column B (ADR-060).
   QUALITY_ENGINEER: [PermissionCode.ViewQuality, PermissionCode.ManageQuality, PermissionCode.ViewReports],
-  // A client's person (ADR-059): no permissions. They see the plans of the projects an Admin gives them and sign
+  // A client's person (ADR-060): no permissions. They see the plans of the projects an Admin gives them and sign
   // column C; the client fence (client-fence.ts) refuses them every other route.
   CLIENT: [],
   // Sales prices jobs for clients, so the project has to exist first. No

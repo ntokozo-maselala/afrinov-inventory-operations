@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-001</b></td>
 <td align="center"><b><i>Architecture Overview</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-001 updated=2026-11-26 by="Ntokozo Maselala" body=65fc0b81e42c -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-001 updated=2026-12-02 by="Ntokozo Maselala" body=65e3fcbb2089 -->
 
 # Architecture Overview
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02
 
 ## Style
 **Modular monolith.** One deployable backend (a Fastify 5 API in
@@ -19,9 +19,10 @@
 (`afrinov-platform/apps/frontend`), in one npm-workspaces repository. The
 backend is organised into modules under `src/modules/` that broadly follow
 the bounded contexts in `03-domain/bounded-contexts.md`: `identity`,
-`inventory`, `procurement`, `operations` (projects and recipients),
-`reporting`, plus `settings`, `audit`, `health` and `migration` (the
-workbook import). This is the right choice at Afrinov's scale (per
+`inventory`, `procurement`, `sales`, `operations` (projects, their
+schedules, and recipients), `quality` (ADR-049) and `reporting`, plus
+`settings`, `audit`, `backups`, `data-exceptions` (Data to check, ADR-048),
+`health` and `migration` (the workbook import). This is the right choice at Afrinov's scale (per
 ADR-001): it avoids the operational overhead of microservices.
 
 The module boundaries are a folder convention only. Nothing in the build or

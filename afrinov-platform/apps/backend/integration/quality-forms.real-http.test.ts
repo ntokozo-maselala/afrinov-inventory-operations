@@ -1,8 +1,8 @@
 // Real-HTTP + real-database tests for the forms printed from the system and
-// signed on paper (ADR-053): the Certificate of Conformance and the Dimensional
+// signed on paper (ADR-054): the Certificate of Conformance and the Dimensional
 // Inspection Report, their signed copies, closing a report with its
-// disposition, their place in the data pack, and the rollback of migration 83
-// (after 90's, as the rollback order says).
+// disposition, their place in the data pack, and the rollback of migration 84
+// (after 91's, as the rollback order says).
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -11,11 +11,11 @@ import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
-const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000083_quality_forms.sql');
-const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000083_quality_forms/migration.sql');
-// 90 rolls back first (its requests are a status 83's check doesn't know), and is put back last.
-const ROLLBACK_90 = resolve(process.cwd(), 'prisma/rollbacks/20260101000090_inspection_requests.sql');
-const MIGRATION_90 = resolve(process.cwd(), 'prisma/migrations/20260101000090_inspection_requests/migration.sql');
+const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000084_quality_forms.sql');
+const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000084_quality_forms/migration.sql');
+// 90 rolls back first (its requests are a status 84's check doesn't know), and is put back last.
+const ROLLBACK_91 = resolve(process.cwd(), 'prisma/rollbacks/20260101000091_inspection_requests.sql');
+const MIGRATION_91 = resolve(process.cwd(), 'prisma/migrations/20260101000091_inspection_requests/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -87,7 +87,7 @@ describe('Quality forms over real HTTP', () => {
   let report: Rec;
 
   it('prepares a Dimensional Inspection Report from a request for inspection, numbered as the paper one', async () => {
-    // ADR-061: the Workshop Manager asks for the inspection; its items are the report's parts.
+    // ADR-062: the Workshop Manager asks for the inspection; its items are the report's parts.
     const proposedDate = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
     const request = (await record(workshop, { kind: 'INSPECTION_REQUEST', stepId: step('1.1').id, fields: {
       items: [{ itemNo: 'AFRI-05CB-032-1C-000', description: 'Secondary Manifold' }, { itemNo: 'AFRI-05CB-032-1C-001', description: 'Nozzle' }],
@@ -97,7 +97,7 @@ describe('Quality forms over real HTTP', () => {
     expect((await record(quality, { kind: 'INSPECTION_REPORT', fields: { variant: 'EXTERNAL' } })).body.error.message).toContain('request for inspection');
     // Malformed rows are refused as such, not a server error.
     expect((await record(quality, { kind: 'INSPECTION_REPORT', inspectionRequestId: request.id, fields: { parts: [{ features: ['A'] }] } })).status).toBe(400);
-    // Blank rows are kept, printed empty for the floor to fill in (ADR-058).
+    // Blank rows are kept, printed empty for the floor to fill in (ADR-059).
     const res = await record(quality, { kind: 'INSPECTION_REPORT', inspectionRequestId: request.id, fields: { variant: 'EXTERNAL', inspectionDate: '2026-09-29', parts: [...parts, { features: [{ feature: '' }, { feature: '' }] }] } });
     expect(res.status).toBe(201);
     report = res.body;
@@ -110,7 +110,7 @@ describe('Quality forms over real HTTP', () => {
     expect(Buffer.from(await sheet.arrayBuffer()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   });
 
-  it('closes an external report on submitting its readings, with no signed copy (ADR-062)', async () => {
+  it('closes an external report on submitting its readings, with no signed copy (ADR-063)', async () => {
     expect((await signedCopy(workshopToken, report.id, await onePagePdf())).status).toBe(400);
     const given = { parts: [
       { features: [{ feature: 'Overall Length', nominal: '1045', tolerance: '±1', measured: '1045.5' }, { feature: 'Hole Distance', nominal: '7', tolerance: '±1', measured: '7.2' }] },
@@ -152,17 +152,17 @@ describe('Quality forms over real HTTP', () => {
     expect(after.body.gaps.filter((g) => g.includes(coc.number))).toEqual([]);
   });
 
-  it('rolls migration 83 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 84 back and forward again, inside a transaction it then undoes', async () => {
     const column = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'quality_files' AND column_name = 'signed_copy'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
-      for (const s of statements(ROLLBACK_90)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_91)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       expect(await column(tx)).toBe(0);
       expect(await tx.qualityRecord.count({ where: { projectNumber, kind: 'INSPECTION_REPORT' } })).toBe(0);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       for (const s of statements(MIGRATION)) await tx.$executeRawUnsafe(s);
-      for (const s of statements(MIGRATION_90)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(MIGRATION_91)) await tx.$executeRawUnsafe(s);
       expect(await column(tx)).toBe(1);
       throw new LookedOnly();
     }, { timeout: 30_000 });

@@ -189,6 +189,8 @@ describe('usePermissions — the role check sheet', () => {
       'writeoffs:approve', 'writeoffs:view',
       // Sees the project issues they asked for, waiting for the Workshop Manager (ADR-043).
       'issues:view',
+      // The Data to check page: what the workbook import took a default for (ADR-048).
+      'dataChecks:manage',
     ],
     // Buyers add client-specific material from an order line, but don't edit the catalogue.
     PROCUREMENT: ['materials:create', 'materials:cost', 'inventory:receive', 'projects:manage', 'suppliers:manage', 'procurement:manage', 'orders:view', 'receipts:view'],
@@ -203,9 +205,9 @@ describe('usePermissions — the role check sheet', () => {
     CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view', 'quality:view'],
     // The Workshop Manager keeps the labour rates.
     WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:draft', 'quality:waiting'],
-    // Owns each project's Quality Control Plan (ADR-048), the records and the data pack; signs column B (ADR-059).
+    // Owns each project's Quality Control Plan (ADR-049), the records and the data pack; signs column B (ADR-060).
     QUALITY_ENGINEER: ['quality:view', 'quality:manage', 'quality:draft', 'quality:waiting'],
-    // A client's person sees the quality plans of their projects, and signs column C (ADR-059).
+    // A client's person sees the quality plans of their projects, and signs column C (ADR-060).
     CLIENT: ['quality:view'],
     // Technicians have no quality permissions.
     TECHNICIAN: ['inventory:issue', 'inventory:return', 'tools:lend', 'issues:view'],

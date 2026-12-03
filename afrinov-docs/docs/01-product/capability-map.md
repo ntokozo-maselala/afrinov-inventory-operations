@@ -4,33 +4,35 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-001</b></td>
 <td align="center"><b><i>Business Capability Map</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-001 updated=2026-11-26 by="Ntokozo Maselala" body=06faa0312f03 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-001 updated=2026-12-02 by="Ntokozo Maselala" body=069e36f3abd3 -->
 
 # Business Capability Map
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; map and statuses against 6bcf296, 2026-12-02
 
 ```
-                         AFRINOV OPERATIONS
-                                |
-        +------------------+---+---+------------------+
-        |                  |       |                  |
-   PROCUREMENT          INVENTORY            OPERATIONS
-        |                  |                     |
-   Supplier mgmt      Material master      Project reference
-   Purchase orders    Location mgmt        Job tracking
-   Goods receipt      Stock balances       Workshop consumption
-                       Stock movements      Tool check-out/in
-                       Reorder alerts
-        |                  |                     |
-        +---------+--------+---------------------+
-                  |
-              REPORTING
-                  |
-              MANAGEMENT
+                              AFRINOV OPERATIONS
+                                      |
+     +--------------+-----------+-----+--------+--------------+
+     |              |           |              |              |
+   SALES       PROCUREMENT   INVENTORY     OPERATIONS      QUALITY
+     |              |           |              |              |
+  Sales RFQs    Supplier mgmt Material master Projects     Quality plan
+  Labour rates  RFQs          Location mgmt   Job tracking Quality records
+                Purchase      Stock balances  Workshop     Data pack
+                 orders       Stock movements  consumption
+                Goods receipt Tool check-out/in
+                              Reorder alerts
+                              Data to check
+     |              |           |              |              |
+     +--------------+-----------+-----+--------+--------------+
+                                      |
+                                  REPORTING
+                                      |
+                                  MANAGEMENT
 ```
 
 ## Capability classification
@@ -38,7 +40,8 @@
 |---|---|---|---|
 | Material master management | Core | Yes | Implemented |
 | Location master management | Core | Yes | Implemented (no merge tooling) |
-| Supplier master management | Core | Yes | Partly (create only) |
+| Supplier master management | Core | Yes | Implemented (add, edit, deactivate) |
+| Requests for quotation | Core | Yes | Implemented (`13-project-management/roadmaps/rfq-roadmap.md`) |
 | Purchase order management | Core | Yes | Implemented, on by default (ADR-019) |
 | Goods receipt | Core | Yes | Implemented |
 | Stock issue | Core | Yes | Implemented |
@@ -49,11 +52,14 @@
 | Reporting & analytics | Supporting | Yes | Implemented |
 | Project consumption reference | Supporting | Yes | Implemented (projects are a full master) |
 | User/role administration | Supporting | Yes | Implemented (roles fixed in code) |
-| Document management | Supporting | Future | Not built |
+| Workbook import and its data checks | Supporting | Yes | Implemented: dry run, mapping refresh, opening balances; item codes, location aliases, packs and Data to check (ADR-048) |
+| Quality control (plan, records, data pack) | Core (workshop) | Yes | Implemented (ADR-049 to ADR-059, `04-processes/quality-control.md`); pilot not started |
+| Sales pricing (Sales RFQs, labour rates, quotations) | Supporting | Yes | Implemented, with procurement on |
+| Document management | Supporting | Future | Not built (quality files and RFQ quote files are kept by their own modules) |
 | Fixed asset / office equipment register | Strategic (adjacent) | Future | Not built |
 | Scrap sales tracking | Strategic (adjacent) | Future | Not built |
 | Finance/GL integration | Strategic | Future | Not built |
-| Job tracking (schedules, steps, chart, board of open jobs) | Supporting | Yes | Planned (ADR-032, `13-project-management/roadmaps/project-tracking-roadmap.md`) |
+| Job tracking (schedules, steps, chart, board of open jobs) | Supporting | Yes | Implemented, phases 0 to 4 (ADR-032, `13-project-management/roadmaps/project-tracking-roadmap.md`); moving off ClickUp not started |
 | Full project management (budgets, step dependencies, resource levelling) | External / not this system | Future or never | Not built |
 | Payroll/HR | External | Never (this system) | Not built |
 

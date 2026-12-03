@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-010</b></td>
 <td align="center"><b><i>Changelog</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-11-30 by="Ntokozo Maselala" body=118961f6ea50 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-02 by="Ntokozo Maselala" body=a1dd28d4a694 -->
 
 # Changelog
 
@@ -24,6 +24,10 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Fixed
 
+- `cross-spawn` is 7.1.2, past the critical advisory GHSA-ghv9-86vm-4v8m
+  (CVE-2026-137199: command injection on Windows when spawning batch files,
+  fixed in 7.1.0). An in-range update of a dependency of Prisma, ESLint and
+  `cross-env`; no application source files changed.
 - A list or report asked for with a `?category=` or `?type=` value it doesn't know
   now answers **400** ("category must be one of …", "type must be one of …")
   instead of **500**. One exception, as before: a Movements report
@@ -54,6 +58,65 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   `mockApi` and `mockReceipts` chunks (about 30 kB) are left out, and only a
   169-byte refusal stays. The demo bundle (`npm run build:frontend-only`) and a
   dev server in any mode keep them (RE-03).
+- The stock workbook import settles the workbook's usual edge cases itself instead
+  of blocking on them. When the workbook has changed since the mapping file was
+  made, the dry run brings the mapping up to date (a row whose Product ID or
+  location spelling changed keeps its SKU, new rows get the next SKU, a length
+  or tin held in part gets m, l or kg from a size in its name, items with no
+  location go to "To be placed" unless the mapping already says where), keeps
+  the earlier file, marks every added or changed row for review and lists the
+  rows it left out. A material row repeated with the same stock and Required
+  Stock is counted once with both Product IDs kept (a different price is named
+  for the buyer); repeated material rows whose stock or Required Stock differs
+  still block. Repeated tool
+  rows stay separate tools, as before.
+- The platform keeps what the import learns from the workbook (ADR-048, one
+  migration, `20260101000075_workbook_memory`). An item can be kept in l or kg
+  but counted in packs: a pack size and name on the item (a tin of 5 l), set
+  in the item form and shown beside its stock ("7.5 l, 1.5 tins"). The import
+  turns a workbook count of packs into the unit and its price per pack into a
+  price per unit, so half a tin is no longer refused or read as half a litre.
+  Each item's workbook Product IDs, each spelling of a place, and every
+  default the import applied (as an open data exception to confirm) are kept
+  in the database; the next dry run suggests known spellings by themselves.
+  Upgrade: run the migration. It adds two nullable columns, three tables with
+  their indexes and foreign keys, and checks (a pack's size above 0 with its
+  label; a data exception's status); no existing row changes.
+- **Data to check** (Operations, for the store controller and Admin): the
+  defaults the workbook import took, grouped by kind with what to do about each,
+  where each was in the workbook, and, where there is one, a link to the screen
+  that puts it right.
+  Each is confirmed (the default was right) or marked fixed, once, with an
+  optional note; who and when are kept, and a Dashboard card counts the open
+  ones. New permission `manage:data_exceptions`, given to the store controller
+  by the seed on the next start.
+- **Quality Control** (a new Quality section, ADR-049 to ADR-059, PR #226):
+  each project's quality file in the platform. A **Quality Control Plan** is
+  drafted from the current QCP template by the Quality Engineer or the
+  Workshop Manager, approved or sent back by the Workshop Manager (the
+  Director standing in), printed in its paper layout, signed on paper by the
+  Workshop supervisor, the Quality Engineer and the client, and its scan
+  uploaded; an approved plan changes only by an approved revision.
+  **Records** (NCRs, concessions, technical queries, Certificates of
+  Conformance, documents and Dimensional Inspection Reports) are raised,
+  linked to a step of the plan where they concern one, with their paper
+  forms' fields and files (PDF,
+  JPEG or PNG, up to 10 MB, kept in the database); the COC, concession and
+  inspection report print for signing and take their signed copies. The
+  **data pack** follows a project's index, printed, signed and uploaded; it
+  is generated as one PDF in versions, lists what is still missing, and is
+  approved only when complete. A project is completed only with no draft
+  plan, no open NCR and, once a plan is approved, its signed copy in. New
+  role `QUALITY_ENGINEER`; new permissions `view:quality`, `manage:quality`
+  and `contribute:quality` (the Workshop Manager), with `view:quality` for
+  the Director and CEO; a project's own manager sees its plan from the
+  project page. New dependency `pdf-lib`.
+  Upgrade: run migrations `20260101000076` to `20260101000087` (there is no 78
+  or 79): a role, nine tables, three permissions, the built-in data pack
+  index, checks and constraint triggers; no stock, project or order row
+  changes. Each has a tested rollback in `prisma/rollbacks/` except 76 and 83.
+  Then give the Quality Engineers their role under Settings → Users. The
+  pilot on live projects has not started.
 - The browser tests start Vite on `127.0.0.1` only. With `--host` it listened on
   every interface, and passed `/api` through to the test backend, for the length
   of a run (RE-02).
@@ -67,6 +130,10 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 - New: the readiness evidence report (`docs/engineering/READINESS_EVIDENCE_REPORT.md`),
   and in the testing guide, how to run every CI check locally (RE-05).
 - `AGENTS.md` holds `pg` below 9 while Prisma needs its queueing (RE-01).
+- The specification set, the READMEs and the orientation describe the latest
+  features: Quality Control, the workbook memory and Data to check, and job
+  tracking as built. New: the process
+  `afrinov-docs/docs/04-processes/quality-control.md`.
 
 ### Tests
 

@@ -126,7 +126,7 @@ function makePrisma(): unknown {
       count: async ({ where }: { where: { projectNumber: string; status: { in: string[] } } }) =>
         db.schedules.filter((s) => s.projectNumber === where.projectNumber && where.status.in.includes(s.status)).length,
     },
-    // No quality plan in these tests: integration/quality-plans covers an unsigned plan blocking a close (ADR-055).
+    // No quality plan in these tests: integration/quality-plans covers an unsigned plan blocking a close (ADR-056).
     qualityPlan: { findFirst: async () => null, findMany: async () => [] },
     qualityRecord: { count: async () => 0 },
     // The service wraps each mutation and its audit write in one transaction;

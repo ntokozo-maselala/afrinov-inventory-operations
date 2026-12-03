@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-006</b></td>
 <td align="center"><b><i>Developer Onboarding</i></b><br><i>Project Management</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-006 updated=2026-11-27 by="Ntokozo Maselala" body=d50a1fd941c9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-006 updated=2026-12-02 by="Ntokozo Maselala" body=c31aa29475d6 -->
 
 # Developer Onboarding
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Go-live data and Backups against 6bcf296, 2026-12-02
 
 How to get the platform running on your machine, check a change, and deploy
 it. For what the system is and why, start with `../README.md`; for the
@@ -244,12 +244,19 @@ Serve `apps/frontend/dist/` from a web server that:
 ### Go-live data
 The workbook's opening balances are loaded once with
 `npm run import:workbook` (dry run, review files, `--apply`,
-`--reconcile`). Follow `../07-data/migration-strategy.md`.
+`--reconcile`). Follow `../07-data/migration-strategy.md`. The import also
+keeps item codes, place spellings and packs, and lists every default it took
+on the **Data to check** page for the store controller (ADR-048).
 
 ### Backups
-None are configured; the compose stack keeps data in the Docker volume
-`afrinov_pg`. Arrange database backups before real data goes in
-(`../12-operations/backup-and-recovery.md`).
+The `backup` service of the Compose stack (`apps/backend/backup`, ADR-037)
+backs the database up every night, encrypted, to a backup disk and, once
+`BACKUP_REMOTE` is set, to an off-site store (empty by default: this server
+only), and reports each run to the Dashboard. Restore tests are run by hand,
+every three months in production. Without a key
+in `apps/backend/secrets/` each night's run is recorded as failed, as it will
+be on a developer stack; the database itself is in the Docker volume
+`afrinov_pg`. See `../12-operations/backup-and-recovery.md`.
 
 ## 8. Troubleshooting
 

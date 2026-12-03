@@ -1,4 +1,4 @@
-// A concession approved on screen (ADR-060, superseding ADR-057's paper): the
+// A concession approved on screen (ADR-061, superseding ADR-058's paper): the
 // rows of FORM-AFRI-QAS-003, each given by a click and printed as the name,
 // "Approved" and the date.
 // - QUALITY: a Quality Engineer.

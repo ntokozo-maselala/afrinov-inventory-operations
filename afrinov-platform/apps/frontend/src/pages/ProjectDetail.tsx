@@ -84,7 +84,7 @@ export function ProjectDetail() {
   const canSeeOrders = PROCUREMENT_ENABLED && hasPermission('orders:view');
   // The Procurement step's orders (Phase 4): for the project's manager and Admin, and those who see or receive project orders.
   const canSeeProcurement = PROCUREMENT_ENABLED && (canChange || hasPermission('orders:view') || hasPermission('orders:receive'));
-  // Quality, the workshop, management and the project's own manager (ADR-048).
+  // Quality, the workshop, management and the project's own manager (ADR-049).
   const canSeeQuality = canSeeQualityPlan(user, project.data?.managerId, hasPermission('quality:view'));
 
   function saved(_schedule: ProjectSchedule, message: string) {
