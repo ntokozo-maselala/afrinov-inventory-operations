@@ -30,11 +30,13 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
   const list = people.data ?? [];
   // Someone already on the crew stays choosable, even if no longer offered (inactive since).
   const known = [...list, ...(step.crew ?? []).filter((c) => !list.some((p) => p.id === c.recipientId)).map((c) => ({ id: c.recipientId, name: `${c.name} (inactive)`, type: 'WORKER', trade: c.trade }))];
-  const total = rows.reduce((s, r) => s + (HOURS.test(r.hours) ? Number(r.hours) : 0), 0);
+  // Hours of the rows with a person, to the cent of an hour: floats add 0.1 + 0.2 as 0.30000000000000004.
+  const total = Number(rows.filter((r) => r.recipientId).reduce((s, r) => s + (HOURS.test(r.hours) ? Number(r.hours) : 0), 0).toFixed(2));
 
   async function save() {
     setError(null);
     const chosen = rows.filter((r) => r.recipientId);
+    if (rows.some((r) => !r.recipientId && r.hours.trim() !== '')) { setError('Choose a person for each set of hours, or clear the hours.'); return; }
     if (chosen.some((r) => !HOURS.test(r.hours) || Number(r.hours) <= 0)) { setError('Give each person their planned hours: more than 0, to 2 decimal places.'); return; }
     if (new Set(chosen.map((r) => r.recipientId)).size !== chosen.length) { setError('Each person is on the crew once: add their hours together.'); return; }
     const body = { crew: chosen.map((r) => ({ recipientId: r.recipientId, plannedHours: Number(r.hours) })) };
@@ -71,7 +73,7 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
           return (
             <div key={i} className="flex flex-wrap items-end gap-2">
               <Field label={i === 0 ? 'Person' : ''} htmlFor={`crew-person-${i}`} className="flex-1 min-w-[14rem]">
-                <Select id={`crew-person-${i}`} value={r.recipientId} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, recipientId: e.target.value } : x)))}>
+                <Select id={`crew-person-${i}`} aria-label={i === 0 ? undefined : `Person ${i + 1}`} value={r.recipientId} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, recipientId: e.target.value } : x)))}>
                   <option value="">Choose a person…</option>
                   {known.map((p) => (
                     <option key={p.id} value={p.id} disabled={!p.trade}>{p.name}{p.trade ? ` · ${p.trade.role}` : ' · no trade yet'}</option>

@@ -3,7 +3,7 @@
 // already cut them to what the person may see, so a section it left out (spend,
 // margin, quality) is left out of the file too. One table definition feeds both
 // files, so they can't disagree.
-import type { ControlFigures } from './projectControl';
+import { nothingFlagged, type ControlFigures } from './projectControl';
 
 export type CellKind = 'text' | 'hours' | 'money' | 'qty';
 
@@ -49,7 +49,7 @@ export function reportFile(f: ControlFigures): ReportFile {
       heading: 'What needs attention',
       columns: [{ header: 'Level', kind: 'text' }, { header: 'Signal', kind: 'text' }],
       rows: f.signals.map((s) => [s.severity === 'danger' ? 'Act' : s.severity === 'warning' ? 'Watch' : 'Note', s.text]),
-      empty: 'Nothing: on plan, within the allowance and the budget.',
+      empty: nothingFlagged(f),
     },
     {
       heading: 'Hours by trade',
@@ -68,9 +68,16 @@ export function reportFile(f: ControlFigures): ReportFile {
   ];
   if (f.spend) {
     const b = f.spend.budget;
+    const m = f.spend.material;
+    // What the material figure leaves out, as the page says it: a file must not look more complete than the screen.
+    const leftOut = [
+      ...(m.notPlaced.length ? [`Not counted, as not placed yet: ${m.notPlaced.map((o) => `${o.number} (${o.status === 'DRAFT' ? 'draft' : 'waiting to be signed'}${o.value ? `, ${cellText(Number(o.value), 'money')}` : ''})`).join('; ')}.`] : []),
+      ...(m.unpricedLines > 0 ? [`${m.unpricedLines} order line${m.unpricedLines === 1 ? ' has' : 's have'} no price, so ${m.unpricedLines === 1 ? 'is' : 'are'} not in the material figure.`] : []),
+      ...(m.unconvertedLines > 0 ? [`${m.unconvertedLines} line${m.unconvertedLines === 1 ? '' : 's'} in another currency ${m.unconvertedLines === 1 ? 'has' : 'have'} no exchange rate yet, so ${m.unconvertedLines === 1 ? 'is' : 'are'} not in the material figure.`] : []),
+    ];
     sections.push({
       heading: 'Budget against spend',
-      note: 'Rand, excl. VAT, at cost. Labour is booked hours at the trade\'s rate, overtime at its multiplier. Material is received, and still owed on placed orders. Other costs are at budget: they are not tracked.',
+      note: ['Rand, excl. VAT, at cost. Labour is booked hours at the trade\'s rate, overtime at its multiplier. Material is received, and still owed on placed orders. Other costs are at budget: they are not tracked.', ...leftOut].join(' '),
       columns: [{ header: 'Line', kind: 'text' }, { header: 'Budget', kind: 'money' }, { header: 'Spent so far', kind: 'money' }, { header: 'Forecast', kind: 'money' }],
       rows: [
         ['Labour', num(b?.labourCost), num(f.spend.labour.booked), num(f.spend.labour.forecast)],

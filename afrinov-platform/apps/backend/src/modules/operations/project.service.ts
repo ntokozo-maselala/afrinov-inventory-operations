@@ -100,7 +100,7 @@ async function closingBlockers(projectNumber: string, to: 'COMPLETED' | 'CANCELL
   if (qualityPlan) blockers.push({ kind: 'QUALITY', text: qualityPlan });
   // ADR-051: a non-conformance still open isn't put right yet.
   if (ncrs > 0) blockers.push({ kind: 'QUALITY', text: `${ncrs} NCR${ncrs === 1 ? '' : 's'} still open: close ${ncrs === 1 ? 'it' : 'them'}` });
-  if (days > 0) blockers.push({ kind: 'APPROVAL', text: `${days} working day${days === 1 ? '' : 's'} with time on it not approved yet: approve ${days === 1 ? 'it' : 'them'}, or move the time off it` });
+  if (days > 0) blockers.push({ kind: 'APPROVAL', text: `${days} timesheet${days === 1 ? '' : 's'} (a person's working day each) with time on it not approved yet: approve ${days === 1 ? 'it' : 'them'}, or move the time off it` });
   return blockers;
 }
 

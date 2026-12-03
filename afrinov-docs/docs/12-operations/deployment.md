@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-004</b></td>
 <td align="center"><b><i>Deployment</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-02 by="Ntokozo Maselala" body=23b31bcff096 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-03 by="Ntokozo Maselala" body=97d94b6b0aff -->
 
 # Deployment
 
@@ -321,14 +321,15 @@ sign-in of the account ends.
 | General | Company name; where people start |
 | Purchase orders | Afrinov's VAT number, delivery address and contact, invoice and RFQ email addresses, the order small print; **first order number** set past the last number used in the workbook; who signs from what amount; exchange rates for USD, EUR and GBP |
 | Inventory | Write-off approval limit; tool loan periods; receipt confirmation on **Ask** for now; how long slip photos are kept |
-| Projects | Days the business is closed; the public holidays (in Closed days and in Public holidays); the working day and overtime rules, whose defaults are the owner's of 2 Dec 2026 (ADR-060) |
+| Projects | Days the business is closed. The year's public holidays, listed twice: in **Public holidays**, so time worked on them is paid at the holiday rate, and in **Closed days**, so they don't count as working days. The working day and overtime rules, whose defaults are the owner's of 2 Dec 2026 (ADR-060) |
 | Security | Minutes without activity before sign-out (60 unless the business says otherwise) |
 
 **7.3 Accounts** (Settings → Users): one per person, with their real email and
 the roles their job needs (the store controller, Procurement, the signers,
-technicians, Sales, the **Workshop Manager**, who approves project issues and
-quality plans, and the **Quality Engineers**, who keep each project's quality
-file; `04-processes/quality-control.md`). Give the **second Admin** the Admin role now; until then
+technicians, Sales, the **Workshop Manager**, who approves project issues,
+quality plans and working days, the **Quality Engineers**, who keep each
+project's quality file (`04-processes/quality-control.md`), and the
+**Timekeeper**, who records each worker's day (`04-processes/project-control.md`)). Give the **second Admin** the Admin role now; until then
 Settings → Users and the Dashboard warn. The password you type for each new
 account is a starting one: the person signs in with it once and must choose
 their own, so nobody else knows it. Tell them the starting password in
@@ -354,11 +355,26 @@ Dashboard shows **Slips not confirmed**; on **Ask** it doesn't.
 Recipients, suppliers and projects in the workbook are also created by the
 import in Part 10; anything created here first is kept, not duplicated.
 
+**7.5 Project Control** (ADR-060, `04-processes/project-control.md`, "Before
+the first day is recorded"), once the recipients are in:
+
+1. Give each worker and contractor their **trade** on Recipients (the store
+   controller or the Workshop Manager). It prices their hours; without it
+   they can't be put on a crew or have a day recorded.
+2. Check the **workshop activities** on Timesheets → Workshop activities
+   (maintenance, cleaning, training and so on), and add any the workshop uses.
+3. For each **running job**, Sales accepts the quotation the client ordered
+   as its budget (Sales RFQ → Client ordered: accept as budget), and the
+   project's manager plans each step's crew.
+
 - [ ] Admin password changed
 - [ ] Settings filled in, first order number past the workbook's
 - [ ] Accounts created, second Admin given the role
 - [ ] A second person given the store controller role
 - [ ] Recipients and PINs (or noted for Part 10)
+- [ ] Timekeeper account created
+- [ ] Public holidays in both Public holidays and Closed days
+- [ ] Trades on Recipients, workshop activities checked, running jobs' budgets accepted (or noted for after Part 10)
 
 ---
 

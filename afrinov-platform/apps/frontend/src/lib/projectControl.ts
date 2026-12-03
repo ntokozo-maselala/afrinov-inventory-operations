@@ -2,6 +2,7 @@
 // and the small rules a screen needs to show them. Every figure is worked out
 // on the server (control.service.ts, time-rules.ts); nothing here adds money
 // up, it only formats it and helps a person type a day.
+import { formatMoney } from './poMoney';
 
 export type TimesheetStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'APPROVED';
 
@@ -173,6 +174,19 @@ export function stretchesFromSuggestions(start: string, suggestions: Array<{ ste
 export function varianceTone(v: string | null | undefined): 'danger' | 'success' | 'neutral' {
   if (v === null || v === undefined) return 'neutral';
   return Number(v) > 0 ? 'danger' : 'success';
+}
+
+/** Forecast cost against budget in words: null is no budget, zero is on it (the server sends "0.00", which is truthy). */
+export function varianceText(v: string | null | undefined): string {
+  if (v === null || v === undefined) return 'no budget yet';
+  const n = Number(v);
+  if (n === 0) return 'on budget';
+  return `${n > 0 ? 'over' : 'under'} budget by ${formatMoney(String(Math.abs(n)))}`;
+}
+
+/** "Nothing flagged", naming only what was checked: budget signals go only to those who see money. */
+export function nothingFlagged(f: Pick<ControlFigures, 'spend'>): string {
+  return f.spend ? 'Nothing: on plan, within the allowance and the budget.' : 'Nothing: on plan and within the allowance.';
 }
 
 /** A month as "December 2026". */

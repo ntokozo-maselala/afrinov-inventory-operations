@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-03 by="Ntokozo Maselala" body=e399cf791502 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-03 by="Ntokozo Maselala" body=f8c5f632aae8 -->
 
 # Process: Project Control
 
@@ -28,11 +28,11 @@ Schedules, baselines and the board are described in the
 | Role | What they do |
 |---|---|
 | Sales (`accept:project_budget`) | Accepts the approved quotation the client ordered as the project's budget, with the client's order number; asks Capacity whether a quotation fits |
-| Director (`view:project_budget`, `accept:project_budget`, `approve:time`) | Sees budget, spend and margin; may accept a budget; approves a day the Workshop Manager recorded, or stands in for them |
+| Director (`view:project_budget`, `accept:project_budget`, `approve:time`) | Sees budget, spend and margin; may accept a budget; approves a day the Workshop Manager recorded, or stands in for them; as `approve:time` also keeps the workshop activities, can add or switch one off |
 | CEO (`view:project_budget`, `view:time`) | Sees budget, spend and margin, timesheets and overtime |
 | Project manager (the project's `managerId`) | Plans each step's crew and hours, marks a job at risk; sees that project's budget and spend |
-| Workshop Manager (`record:time`, `approve:time`, `view:time`) | Records days, approves days a timekeeper recorded, keeps the workshop activities; sets a worker's trade |
-| Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`) | Records each person's day and submits it |
+| Workshop Manager (`record:time`, `approve:time`, `view:time`) | Records days; approves days someone else recorded (a timekeeper, the Director, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade |
+| Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`, `view:reports`) | Records each person's day and submits it; views reports |
 | Store controller (`manage:recipients`) | Keeps the recipients list, a worker's trade among it |
 | Quality Engineer | Sees the plan, crew and hours like everyone; no rand; records no time (D12) |
 | Everyone signed in | Sees schedules, crews, hours and material quantities of any project |
@@ -72,8 +72,10 @@ capacity by month, overtime by person and project, the project report
    workshop activity), then submits it.
 4. **The Workshop Manager approves it.** *Waiting for approval* lists the
    days submitted. The Workshop Manager approves a day, or sends it back
-   saying what to put right. A day the Workshop Manager recorded is approved
-   by the Director. An approved day found wrong is reopened with a reason,
+   saying what to put right. Nobody decides on a day they recorded, changed
+   or submitted, or on their own day: one the Workshop Manager recorded is
+   approved by the Director (or by another Workshop Manager, where there is
+   one). An approved day found wrong is reopened with a reason,
    corrected and approved again; its history keeps every version.
 5. **The figures follow.** The project page's *Hours, spend and material*,
    the *Report* (on screen, or downloaded as Excel or PDF), the board's hours
@@ -109,7 +111,7 @@ capacity by month, overtime by person and project, the project report
 | PC-R23 | Other costs and delivery are shown at budget and marked not tracked | `ControlService.project` (D8) |
 | PC-R24 | Rand figures only for `view:project_budget` or the project's own manager; margin also needs `view:sales_rfq` | `controlViewer`, server-side |
 | PC-R25 | Capacity per person per month = working days × `projects.hoursPerDay`; load = recorded + what is left of each plan spread over the step's remaining working days | `CapacityService.month` |
-| PC-R26 | Every step of a day is kept, only added | `timesheet_events` |
+| PC-R26 | Every step of a day is kept, only added. A draft never submitted may be discarded (recorded for the wrong person or day): its events go with it, and its last state, without rates or costs, stays in the audit log | `timesheet_events`; `TimesheetService.discard` |
 
 ## Settings (Settings → Projects)
 

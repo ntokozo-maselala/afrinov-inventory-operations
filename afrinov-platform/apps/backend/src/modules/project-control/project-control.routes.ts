@@ -8,6 +8,7 @@ import { prisma } from '../../shared/db.js';
 import { PermissionCode } from '../../shared/permissions.js';
 import { requirePermission, userHasPermission } from '../../shared/authorization.js';
 import { Errors } from '../../shared/errors.js';
+import { parseDay } from '../../shared/working-days.js';
 import { idempotentMutation } from '../../shared/idempotency.js';
 import { ProjectScheduleService, type ScheduleActor } from '../operations/project-schedule.service.js';
 import { ProjectBudgetService, budgetView } from './budget.service.js';
@@ -15,7 +16,8 @@ import { TimesheetService, type TimeActor } from './timesheet.service.js';
 import { WorkActivityService } from './work-activity.service.js';
 import { CapacityService, ControlService, OvertimeService, type ControlViewer } from './control.service.js';
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date as YYYY-MM-DD');
+// A real calendar day: 2024-02-30 is refused here, not left to fail later as a 500.
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date as YYYY-MM-DD').refine((v) => parseDay(v) !== null, 'A date that exists, as YYYY-MM-DD');
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'A month as YYYY-MM');
 const localTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'A time as YYYY-MM-DDTHH:MM, South African time');
 const MAX_RANGE_DAYS = 62;
@@ -229,7 +231,7 @@ export async function projectControlRoutes(app: FastifyInstance, opts: { procure
 
   app.get('/timesheets/:id/history', { preHandler: [app.authenticate] }, async (req) => {
     await requirePermission(req, PermissionCode.ViewTime);
-    return TimesheetService.history(param(req, 'id'));
+    return TimesheetService.history(param(req, 'id'), await timeActor(req));
   });
 
   app.post('/timesheets', { preHandler: [app.authenticate] }, async (req, reply) => {

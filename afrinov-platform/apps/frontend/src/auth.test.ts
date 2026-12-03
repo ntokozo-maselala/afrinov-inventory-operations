@@ -60,6 +60,15 @@ describe('auth session persistence', () => {
     expect(got?.user.id).toBe('demo-vusi');
   });
 
+  it('keeps where sign-in sent the person across a reload, and through a later write of the user', () => {
+    writePersistedSession(makeUser(), '/timesheets');
+    expect(readPersistedSession()?.landingPath).toBe('/timesheets');
+    // Checking the session again on load writes the user back without a landing path.
+    writePersistedSession(makeUser({ id: 'again' }));
+    expect(readPersistedSession()?.landingPath).toBe('/timesheets');
+    expect(readPersistedSession()?.user.id).toBe('again');
+  });
+
   it('clearPersistedSession removes the stored value', () => {
     writePersistedSession(makeUser());
     expect(readPersistedSession()).not.toBeNull();

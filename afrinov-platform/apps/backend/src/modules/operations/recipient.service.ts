@@ -115,7 +115,7 @@ async function changePin(
     await tx.$queryRaw`SELECT 1 FROM "recipients" WHERE "id" = ${id} FOR UPDATE`;
     const before = await tx.recipient.findUnique({ where: { id } });
     if (!before) throw Errors.notFound('Recipient');
-    const after = await tx.recipient.update({ where: { id }, data: await decide(before) });
+    const after = await tx.recipient.update({ where: { id }, data: await decide(before), include: TRADE });
     await tx.auditLogEntry.create({
       data: {
         actorId,
@@ -157,6 +157,7 @@ export const RecipientService = {
       return await prisma.$transaction(async (tx) => {
         const created = await tx.recipient.create({
           data: { name, type: input.type, notes: input.notes?.trim() || null, userId: input.userId || null, labourRateId: input.labourRateId || null },
+          include: TRADE,
         });
         await tx.auditLogEntry.create({
           data: {
@@ -197,7 +198,9 @@ export const RecipientService = {
     // A machine or site isn't a person, so it has no account.
     if (!holdsPin(type) && before.userId && input.userId === undefined) data.user = { disconnect: true };
     // Nor a trade (ADR-060).
-    if (input.labourRateId !== undefined) {
+    // Keeping the trade someone has is no change, even once that rate is out of use.
+    const keepsTrade = input.labourRateId !== undefined && input.labourRateId === before.labourRateId && holdsTrade(type);
+    if (input.labourRateId !== undefined && !keepsTrade) {
       await checkTrade(input.labourRateId, type);
       data.labourRate = input.labourRateId ? { connect: { id: input.labourRateId } } : { disconnect: true };
     } else if (!holdsTrade(type) && before.labourRateId) {
@@ -205,7 +208,7 @@ export const RecipientService = {
     }
     try {
       return await prisma.$transaction(async (tx) => {
-        const after = await tx.recipient.update({ where: { id: input.id }, data });
+        const after = await tx.recipient.update({ where: { id: input.id }, data, include: TRADE });
         await tx.auditLogEntry.create({
           data: {
             actorId,

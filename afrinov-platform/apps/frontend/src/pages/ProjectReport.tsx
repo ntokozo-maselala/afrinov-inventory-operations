@@ -7,6 +7,7 @@ import { useApi } from '../hooks/useApi';
 import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/Button';
 import { EmptyState, ErrorState } from '../components/EmptyState';
+import { StaleDataNotice } from '../components/StaleDataNotice';
 import { Skeleton } from '../components/Skeleton';
 import { ProjectControlPanel } from '../components/ProjectControlPanel';
 import { DownloadMenu } from '../components/DownloadMenu';
@@ -35,7 +36,9 @@ export function ProjectReport() {
         />
       </div>
       {FRONTEND_ONLY && <EmptyState title="Not in the demo build" description="The project report needs the platform's server." />}
-      {figures.error && <ErrorState error={figures.error} onRetry={figures.reload} />}
+      {/* A failed refresh keeps the last figures, said to be stale; only a failure with nothing to show is an error. */}
+      {figures.error && !figures.stale && <ErrorState error={figures.error} onRetry={figures.reload} />}
+      {figures.stale && <div className="print:hidden"><StaleDataNotice error={figures.error} onRetry={figures.reload} /></div>}
       {figures.loading && !f && <Skeleton h={300} />}
       {f && (
         <article className="surface-card p-6 print:shadow-none print:border-0 print:p-0" aria-label={`Project report ${projectNumber}`}>

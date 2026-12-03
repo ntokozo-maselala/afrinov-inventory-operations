@@ -163,7 +163,7 @@ function DaySheetTab({ canRecord, canApprove }: { canRecord: boolean; canApprove
         <DayDialog
           workDate={date} person={open.person} day={open.day} suggestions={open.suggestions}
           ordinaryStart={sheet.data?.ordinaryDayStart.slice(11) ?? '07:00'}
-          canRecord={canRecord} canApprove={canApprove}
+          canRecord={canRecord} canApprove={canApprove && !!open.day?.canDecide}
           onClose={() => setOpen(null)} onChanged={() => { setOpen(null); sheet.reload(); }}
         />
       )}
@@ -416,8 +416,11 @@ function WaitingTab({ canRecord, canApprove }: { canRecord: boolean; canApprove:
   const [open, setOpen] = useState<Day | null>(null);
   if (waiting.error && !waiting.stale) return <ErrorState error={waiting.error} onRetry={waiting.reload} />;
   if (!waiting.data) return <Skeleton h={160} />;
-  if (waiting.data.length === 0) return <EmptyState title="Nothing waiting" description="Every submitted day has been decided." />;
+  const notice = waiting.stale && <StaleDataNotice error={waiting.error} onRetry={waiting.reload} />;
+  if (waiting.data.length === 0) return <>{notice}<EmptyState title="Nothing waiting" description="Every submitted day has been decided." /></>;
   return (
+    <>
+    {notice}
     <section className="surface-card overflow-x-auto">
       <table className="w-full text-sm" aria-label="Days waiting for approval">
         <thead>
@@ -449,6 +452,7 @@ function WaitingTab({ canRecord, canApprove }: { canRecord: boolean; canApprove:
           canRecord={canRecord} canApprove={canApprove && !!open.canDecide} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); waiting.reload(); }} />
       )}
     </section>
+    </>
   );
 }
 
@@ -463,6 +467,7 @@ function MissingTab() {
         <p className="text-sm text-surface-600">Working days from {formatDay(from)} to {formatDay(to)} with someone&apos;s day not recorded. Leave isn&apos;t recorded in the platform, so this is a prompt, not a rule.</p>
       </div>
       {missing.error && !missing.stale && <ErrorState error={missing.error} onRetry={missing.reload} />}
+      {missing.stale && <StaleDataNotice error={missing.error} onRetry={missing.reload} />}
       {missing.data && missing.data.missing.length === 0 && <EmptyState title="Nothing missing" description="Every working day in the fortnight is recorded for everyone." />}
       {missing.data && missing.data.missing.length > 0 && (
         <ul className="space-y-2">
@@ -510,9 +515,10 @@ function OvertimeTab() {
         <Button size="sm" variant="ghost" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Month before"><Icon.ChevronLeft size={14} /></Button>
         <span className="font-medium">{monthLabel(month)}</span>
         <Button size="sm" variant="ghost" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Month after"><Icon.ChevronRight size={14} /></Button>
-        <span className="text-sm text-surface-500">Approved days only, by the day each shift began.{ot.data && ot.data.daysNotApproved > 0 && ` ${ot.data.daysNotApproved} day(s) in the month not approved yet.`}</span>
+        <span className="text-sm text-surface-500">Approved days only, by the day each shift began.{ot.data && ot.data.daysNotApproved > 0 && ` ${ot.data.daysNotApproved} ${ot.data.daysNotApproved === 1 ? 'day' : 'days'} in the month not approved yet.`}</span>
       </div>
       {ot.error && !ot.stale && <ErrorState error={ot.error} onRetry={ot.reload} />}
+      {ot.stale && <StaleDataNotice error={ot.error} onRetry={ot.reload} />}
       {ot.data && (
         <>
           <div className="surface-card overflow-x-auto">
@@ -577,6 +583,9 @@ function ActivitiesTab() {
         <Input aria-label="New activity" placeholder="Machine setting" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
         <Button variant="primary" onClick={() => void add()}>Add</Button>
       </div>
+      {list.error && !list.stale && <ErrorState error={list.error} onRetry={list.reload} />}
+      {list.stale && <StaleDataNotice error={list.error} onRetry={list.reload} />}
+      {list.loading && !list.data && <Skeleton h={120} />}
       {list.data && (
         <ul className="surface-card divide-y divide-surface-100">
           {list.data.map((a) => (

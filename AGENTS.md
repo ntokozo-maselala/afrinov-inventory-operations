@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1531, frontend 1785)
+npm test               # both workspaces (backend 1532, frontend 1793)
 npm run build          # both workspaces
 ```
 
@@ -371,7 +371,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   through `checkDecider`: the Workshop Manager or the Director, never anyone
   who recorded, changed or submitted it, nor the person themselves. Only
   APPROVED time counts as booked; RETURNED counts nowhere. Every figure is
-  defined once in `control.service.ts`; overtime only in `time-rules.ts`,
+  defined once, in `control.service.ts` (the budget's own in
+  `budget.service.ts`); overtime only in `time-rules.ts`,
   which reads its rules from the `projects.*` settings, judges each minute in
   South African time and never rounds time. A new path that books time to a
   step holds the project's row `FOR SHARE` (as `checkDay` does), so a project

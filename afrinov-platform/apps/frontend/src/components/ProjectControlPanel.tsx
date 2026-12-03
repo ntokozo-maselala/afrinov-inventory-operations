@@ -7,7 +7,7 @@ import { Badge } from './Badge';
 import { Alert } from './Alert';
 import { formatMoney } from '../lib/poMoney';
 import { formatDay } from '../lib/projectSchedule';
-import { hoursText, varianceTone, type ControlFigures } from '../lib/projectControl';
+import { hoursText, nothingFlagged, varianceText, varianceTone, type ControlFigures } from '../lib/projectControl';
 
 const qty = (v: string) => {
   const n = Number(v);
@@ -32,7 +32,7 @@ export function ProjectControlPanel({ figures: f, printing = false }: { figures:
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Figure label="Done" value={f.schedule.progress === null ? '—' : `${f.schedule.progress}%`} helper={f.schedule.forecastEnd ? `finish ${formatDay(f.schedule.forecastEnd)}` : undefined} />
-        <Figure label="Against plan" value={f.schedule.daysLate === null ? '—' : behind ? `${f.schedule.daysLate} days behind` : 'On plan'}
+        <Figure label="Against plan" value={f.schedule.daysLate === null ? '—' : behind ? `${f.schedule.daysLate} day${f.schedule.daysLate === 1 ? '' : 's'} behind` : 'On plan'}
           tone={behind ? 'warning' : 'success'} helper="working days" />
         <Figure label="Hours booked" value={`${hoursText(f.hours.booked)}`} helper={f.budget ? `of ${hoursText(f.hours.allowed)} allowed` : 'no budget yet'} />
         <Figure label="Hours forecast" value={hoursText(f.hours.forecast)}
@@ -41,7 +41,7 @@ export function ProjectControlPanel({ figures: f, printing = false }: { figures:
         {f.spend ? (
           <Figure label="Forecast cost" value={formatMoney(f.spend.forecastCost)}
             tone={varianceTone(f.spend.variance) === 'danger' ? 'danger' : f.spend.variance ? 'success' : undefined}
-            helper={f.spend.variance ? `${Number(f.spend.variance) > 0 ? 'over' : 'under'} budget by ${formatMoney(String(Math.abs(Number(f.spend.variance))))}` : 'no budget yet'} />
+            helper={varianceText(f.spend.variance)} />
         ) : (
           <Figure label="Steps" value={f.steps.filter((s) => s.done).length + ' / ' + f.steps.length} helper="done" />
         )}
@@ -49,7 +49,7 @@ export function ProjectControlPanel({ figures: f, printing = false }: { figures:
 
       <section aria-label="What needs attention">
         <h3 className="text-sm font-semibold text-surface-800 mb-2">What needs attention</h3>
-        {f.signals.length === 0 ? <p className="text-sm text-surface-500">Nothing: on plan, within the allowance and the budget.</p> : (
+        {f.signals.length === 0 ? <p className="text-sm text-surface-500">{nothingFlagged(f)}</p> : (
           <ul className="space-y-1">
             {f.signals.map((s, i) => (
               <li key={i} className="flex items-start gap-2 text-sm">

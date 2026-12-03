@@ -29,8 +29,8 @@ const PROJECT_SIGNERS = ['DIRECTOR', 'CEO'];
  * Where a user lands after sign-in. "by-role" puts each role where it works:
  * a technician (who issues at the counter and nothing more) on Issue stock,
  * someone who signs only project orders on the orders waiting for their
- * signature, an approver (view only now) on the same list,
- * everyone else on the Dashboard.
+ * signature, an approver (view only now) on the same list, a timekeeper
+ * (ADR-060) on Timesheets, everyone else on the Dashboard.
  */
 export function landingPathFor(key: string, roles: readonly string[] = []): string {
   if (key === 'by-role') {

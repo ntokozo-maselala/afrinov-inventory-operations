@@ -191,6 +191,22 @@ async function resolveReference(key: string, value: unknown, db: Prisma.Transact
   return value;
 }
 
+/**
+ * Weekday overtime runs from projects.overtimeFrom to projects.overtimeUntil
+ * (ADR-060), each checked on its own by CLOCK_BETWEEN; together, the end comes
+ * after the start, or splitTime and dayFlags would disagree. Read in the
+ * transaction after the change, so a save of both at once is judged whole.
+ */
+async function checkOvertimeWindow(tx: Prisma.TransactionClient, keys: readonly string[]): Promise<void> {
+  const WINDOW = ['projects.overtimeFrom', 'projects.overtimeUntil'];
+  if (!keys.some((k) => WINDOW.includes(k))) return;
+  const rows = await tx.setting.findMany({ where: { key: { in: WINDOW } }, select: { key: true, value: true } });
+  const value = new Map(rows.map((r) => [r.key, String(r.value)]));
+  const from = value.get('projects.overtimeFrom') ?? '17:00';
+  const until = value.get('projects.overtimeUntil') ?? '24:00';
+  if (until <= from) throw Errors.validation(`Weekday overtime would run to ${until}, not after it starts at ${from}: set Overtime until later than Overtime from.`);
+}
+
 /** Turns a parser's problems into a setting's error: the first two, and how many more. */
 const parsed = (read: (text: string) => { problems: string[] }) => (v: unknown) => {
   if (typeof v !== 'string') return 'Must be text.';
@@ -481,6 +497,7 @@ export const SettingsService = {
           after: { value: setting.value as Prisma.InputJsonValue, ...(why ? { reason: why } : {}) },
         },
       });
+      await checkOvertimeWindow(tx, [key]);
       return setting;
     });
     invalidateSettingsCache();
@@ -515,6 +532,7 @@ export const SettingsService = {
         });
         out.push(rowToValue(updated));
       }
+      await checkOvertimeWindow(tx, Object.keys(updates));
     });
     invalidateSettingsCache();
     return out;

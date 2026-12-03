@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-02 by="Ntokozo Maselala" body=4ab32c180888 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-03 by="Ntokozo Maselala" body=4d38ecf77737 -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; ADR-060 against migration 20260101000090, 2026-12-03
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -2639,9 +2639,12 @@ and milestones stay out.
 - **Out:** the ClickUp import (D7), until a token or export is provided; step
   dependencies, milestones and resource levelling; supplier invoices; payroll.
 
-**Consequences:** Migrations 88 (the `TIMEKEEPER` role value) and 89 (seven
-tables, two columns, five permissions, eleven settings, five activities; a
-tested rollback). New pages: Project control, a project's report, Timesheets
+**Consequences:** Migrations 88 (the `TIMEKEEPER` role value; no rollback, as
+Postgres can't remove an enum value), 89 (seven tables, four columns: three
+on `project_schedules` for the at-risk flag and `recipients.labour_rate_id`;
+five permissions, eleven settings, five activities; a tested rollback) and 90
+(after review: reasons required outright, activity names unique whatever
+their case; a tested rollback). New pages: Project control, a project's report, Timesheets
 and Capacity; the project page gains crews, the at-risk flag and its figures;
 Sales RFQs gain Accept as budget; Recipients gain the trade. The figures
 depend on the business keeping them up: a budget exists only once Sales

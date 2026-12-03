@@ -109,6 +109,10 @@ export function ProjectBoard() {
           </FilterBar>
           {board.error && !board.stale && <ErrorState error={board.error} onRetry={board.reload} />}
           {board.stale && <StaleDataNotice error={board.error} onRetry={board.reload} />}
+          {/* The hours and cost columns come from their own request: say so when it fails, rather than show blanks. */}
+          {overview.error && !board.error && (
+            <StaleDataNotice error={overview.error} onRetry={overview.reload} label={overview.stale ? 'Could not refresh hours and cost' : 'Hours and cost could not be loaded'} />
+          )}
           {(!board.error || board.stale) && (
             <DataTable<BoardRow>
               ariaLabel="Open jobs"
@@ -192,10 +196,10 @@ const boardColumns = (byProject: Map<string, OverviewRow>, money: boolean): Data
       if (!o) return <span className="text-surface-300">—</span>;
       const over = Number(o.hours.allowed) > 0 && Number(o.hours.forecast) > Number(o.hours.allowed);
       return (
-        <div className="text-num" aria-label={`${hoursText(o.hours.booked)} booked of ${Number(o.hours.allowed) > 0 ? `${hoursText(o.hours.allowed)} allowed` : 'no budget'}`}>
+        <div className="text-num" aria-label={`${hoursText(o.hours.booked)} booked of ${Number(o.hours.allowed) > 0 ? `${hoursText(o.hours.allowed)} allowed` : 'no hours allowed'}`}>
           {hoursText(o.hours.booked)}
           <div className={`text-xs ${over ? 'text-warning-700' : 'text-surface-500'}`}>
-            {Number(o.hours.allowed) > 0 ? `of ${hoursText(o.hours.allowed)}${over ? `, forecast ${hoursText(o.hours.forecast)}` : ''}` : 'no budget'}
+            {Number(o.hours.allowed) > 0 ? `of ${hoursText(o.hours.allowed)}${over ? `, forecast ${hoursText(o.hours.forecast)}` : ''}` : 'no hours allowed'}
           </div>
         </div>
       );

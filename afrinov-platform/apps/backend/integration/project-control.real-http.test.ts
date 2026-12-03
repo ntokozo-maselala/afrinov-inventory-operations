@@ -4,7 +4,8 @@
 // Manager, with overtime split by the rules the owner set on 2 Dec 2026; the
 // figures a project adds up to, cut to what each role may see; capacity, the
 // overtime report, missing days; completing a project only once its time is
-// decided; and the rollback of migration 89.
+// decided; the rollbacks of migrations 89 and 90; and what review of PR #234
+// asked for.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -367,6 +368,84 @@ describe('Project Control over real HTTP', () => {
     });
   });
 
+  // What review of PR #234 asked for.
+  describe('after review', () => {
+    it("shows a day's rates and costs in its history only to those who may see money", async () => {
+      type History = Array<{ kind: string; snapshot: { entries: Array<{ hourlyRate?: string | null; cost?: string | null }> } }>;
+      const day = (await (await workshop()).api<Day[]>('GET', `/timesheets?from=2026-11-25&to=2026-11-25&recipientId=${thabo}`)).body[0]!;
+      const wmView = await (await workshop()).api<History>('GET', `/timesheets/${day.id}/history`);
+      expect(wmView.status).toBe(200);
+      expect(wmView.body.flatMap((h) => h.snapshot.entries).every((e) => e.hourlyRate === null && e.cost === null)).toBe(true);
+      const directorView = await (await director()).api<History>('GET', `/timesheets/${day.id}/history`);
+      expect(Number(directorView.body[0]!.snapshot.entries[0]!.hourlyRate)).toBe(Number(rates['Boiler Maker']!.hourlyRate));
+    });
+
+    it('says on the day sheet who may decide on a day: never whoever recorded it', async () => {
+      type Sheet = { people: Array<{ recipient: { id: string }; timesheet: (Day & { canDecide: boolean }) | null }> };
+      const of = (s: Sheet) => s.people.find((p) => p.recipient.id === thabo)!.timesheet!;
+      expect(of((await (await workshop()).api<Sheet>('GET', '/timesheets/day/2026-11-25')).body).canDecide).toBe(false);
+      expect(of((await (await director()).api<Sheet>('GET', '/timesheets/day/2026-11-25')).body).canDecide).toBe(true);
+    });
+
+    it('refuses a day that does not exist, and a new day for someone inactive', async () => {
+      const wm = (await workshop()).api;
+      const bad = await wm<ApiErrorBody>('GET', '/timesheets?from=2026-02-30&to=2026-03-01');
+      expect(bad.status).toBe(400);
+      expect(bad.body.error.code).toBe('VALIDATION_ERROR');
+      expect((await wm('GET', '/timesheets/day/2026-02-30')).status).toBe(400);
+      const left = await admin<{ id: string }>('POST', '/recipients', { name: `Nomsa ${run}`, type: 'WORKER', labourRateId: rates.Welder!.id });
+      expect((await admin('PATCH', `/recipients/${left.body.id}`, { active: false })).status).toBe(200);
+      const refused = await (await timekeeper()).api<ApiErrorBody>('POST', '/timesheets', {
+        recipientId: left.body.id, workDate: '2026-11-24', clockIn: '2026-11-24T07:00', clockOut: '2026-11-24T16:00', entries: [],
+      });
+      expect(refused.status).toBe(400);
+      expect(refused.body.error.message).toMatch(/inactive/);
+    });
+
+    it('keeps an activity on recorded days under its name, and its name unique whatever the case', async () => {
+      const wm = (await workshop()).api;
+      const renamed = await wm<ApiErrorBody>('PATCH', `/work-activities/${activity}`, { name: `Upkeep ${run}` });
+      expect(renamed.status).toBe(409);
+      expect(renamed.body.error.message).toMatch(/keeps its name/);
+      expect((await wm('POST', '/work-activities', { name: 'maintenance' })).status).toBe(409);
+    });
+
+    it('refuses an overtime window that ends before it starts', async () => {
+      const both = await admin<ApiErrorBody>('PATCH', '/settings', { updates: { 'projects.overtimeFrom': '22:00', 'projects.overtimeUntil': '20:00' } });
+      expect(both.status).toBe(400);
+      expect(both.body.error.message).toMatch(/Overtime until/);
+      expect((await admin('PUT', '/settings/projects.overtimeUntil', { value: '17:00' })).status).toBe(400);
+      const settings = await admin<Array<{ key: string; value: unknown }>>('GET', '/settings?category=projects');
+      expect(settings.body.find((s) => s.key === 'projects.overtimeUntil')?.value).toBe('24:00');
+    });
+
+    it('rolls migration 90 back and forward again, inside a transaction it then undoes', async () => {
+      const ROLLBACK_90 = resolve(process.cwd(), 'prisma/rollbacks/20260101000090_project_control_checks.sql');
+      const MIGRATION_90 = resolve(process.cwd(), 'prisma/migrations/20260101000090_project_control_checks/migration.sql');
+      const state = async (db: Pick<typeof prisma, '$queryRaw'>) => {
+        const [row] = await db.$queryRaw<Array<{ idx: number; returned: string }>>`
+          SELECT (SELECT count(*)::int FROM pg_indexes WHERE indexname = 'work_activities_name_ci_key') AS idx,
+                 (SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'timesheets_returned_check') AS returned`;
+        return row!;
+      };
+      const now = await state(prisma);
+      expect(now.idx).toBe(1);
+      expect(now.returned).toMatch(/return_reason IS NOT NULL/);
+      const attempt = prisma.$transaction(async (tx) => {
+        for (const statement of statements(ROLLBACK_90)) await tx.$executeRawUnsafe(statement);
+        for (const statement of statements(ROLLBACK_90)) await tx.$executeRawUnsafe(statement);
+        const back = await state(tx);
+        expect(back.idx).toBe(0);
+        expect(back.returned).not.toMatch(/IS NOT NULL/);
+        for (const statement of statements(MIGRATION_90)) await tx.$executeRawUnsafe(statement);
+        expect(await state(tx)).toEqual(now);
+        throw new LookedOnly();
+      }, { timeout: 30_000 });
+      await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+      expect(await state(prisma)).toEqual(now);
+    });
+  });
+
   describe('what it adds up to', () => {
     it('sets hours by trade against the allowance, and money only for those who may see it', async () => {
       const shopFloor = await (await store()).api<Control>('GET', `/projects/${projectNumber}/control`);
@@ -423,7 +502,7 @@ describe('Project Control over real HTTP', () => {
       expect(removed.status).toBe(409);
       expect(removed.body.error.message).toMatch(/hours recorded/);
       const check = await admin<{ blockers: Array<{ text: string }> }>('GET', `/projects/${projectNumber}/closing-check?to=COMPLETED`);
-      expect(check.body.blockers.some((b) => /working day.*not approved/.test(b.text))).toBe(true);
+      expect(check.body.blockers.some((b) => /timesheet.*not approved/.test(b.text))).toBe(true);
     });
   });
 

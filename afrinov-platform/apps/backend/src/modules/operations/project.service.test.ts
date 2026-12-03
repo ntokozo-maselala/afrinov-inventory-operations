@@ -122,8 +122,9 @@ function makePrisma(): unknown {
         db.waiting.get(where.OR[0]!.projectNumber ?? '') ?? 0,
     },
     timesheet: {
-      count: async ({ where }: { where: { entries: { some: { step: { schedule: { projectNumber: string } } } } } }) =>
-        db.waitingDays.get(where.entries.some.step.schedule.projectNumber) ?? 0,
+      // Counts only with the filter the service must send: every day not approved yet.
+      count: async ({ where }: { where: { status?: { not?: string }; entries: { some: { step: { schedule: { projectNumber: string } } } } } }) =>
+        where.status?.not === 'APPROVED' ? db.waitingDays.get(where.entries.some.step.schedule.projectNumber) ?? 0 : 0,
     },
     issueRequest: {
       count: async ({ where }: { where: { projectNumber: string } }) => db.waitingIssues.get(where.projectNumber) ?? 0,
@@ -253,7 +254,7 @@ describe('ProjectService', () => {
     await ProjectService.create({ projectNumber: 'P-11', name: 'X', status: 'ACTIVE' }, 'user-1');
     db.waitingDays.set('P-11', 2);
     const { blockers } = await ProjectService.closingCheck('P-11', 'COMPLETED');
-    expect(blockers).toEqual([{ kind: 'APPROVAL', text: expect.stringMatching(/2 working days with time on it not approved yet/) }]);
+    expect(blockers).toEqual([{ kind: 'APPROVAL', text: expect.stringMatching(/2 timesheets \(a person's working day each\) with time on it not approved yet/) }]);
     await expect(ProjectService.update({ projectNumber: 'P-11', status: 'COMPLETED' }, 'user-1', ADMIN)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     db.waitingDays.clear();
     expect((await ProjectService.update({ projectNumber: 'P-11', status: 'COMPLETED' }, 'user-1', ADMIN)).status).toBe('COMPLETED');

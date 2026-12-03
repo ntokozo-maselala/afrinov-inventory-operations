@@ -354,7 +354,7 @@ export const ControlService = {
       if (spend.variance && D(spend.variance).gt(0)) signals.push({ kind: 'COST_OVER', severity: 'danger', text: `Forecast cost is R ${spend.variance} over budget.` });
     }
     if (material.notPlaced.length) signals.push({ kind: 'NOT_PLACED', severity: 'info', text: `${material.notPlaced.length} order${material.notPlaced.length === 1 ? ' is' : 's are'} not placed yet, so not counted.` });
-    if (waiting) signals.push({ kind: 'TIME_WAITING', severity: 'info', text: `${waiting} working day${waiting === 1 ? '' : 's'} with time on this project ${waiting === 1 ? 'is' : 'are'} not approved yet.` });
+    if (waiting) signals.push({ kind: 'TIME_WAITING', severity: 'info', text: `${waiting} timesheet${waiting === 1 ? '' : 's'} (a person's day each) with time on this project ${waiting === 1 ? 'is' : 'are'} not approved yet.` });
     if (quality?.completionBlocker) signals.push({ kind: 'QUALITY', severity: 'info', text: quality.completionBlocker });
     if (quality && quality.openNcrs > 0) signals.push({ kind: 'QUALITY', severity: 'warning', text: `${quality.openNcrs} NCR${quality.openNcrs === 1 ? '' : 's'} open.` });
 
@@ -395,22 +395,26 @@ export const ControlService = {
   /**
    * Every open job at a glance (the management overview): progress, lateness,
    * hours against allowance, and for those who may see it, budget against
-   * forecast. Built from the same definitions, a project at a time.
+   * forecast. Built from the same definitions, OVERVIEW_PARALLEL projects at
+   * a time, so the board waits for the slowest of a few, not the sum of all.
    */
   async overview(viewer: Omit<ControlViewer, 'seesQuality'>) {
     const board = await ProjectScheduleService.board();
     const projectNumbers = [...new Set(board.map((b) => b.projectNumber))];
-    const rows = [];
-    for (const projectNumber of projectNumbers) {
+    const one = async (projectNumber: string) => {
       const isManager = board.find((b) => b.projectNumber === projectNumber)?.manager?.id === viewer.id;
       const c = await ControlService.project(projectNumber, { ...viewer, seesMoney: viewer.seesMoney || isManager, seesQuality: false });
-      rows.push({
+      return {
         projectNumber, name: c.project.name, manager: c.project.manager, progress: c.schedule.progress, daysLate: c.schedule.daysLate,
         forecastEnd: c.schedule.forecastEnd, daysPastDue: c.schedule.daysPastDue,
         atRisk: c.schedules.some((s) => s.atRisk), hours: { allowed: c.hours.allowed, booked: c.hours.booked, forecast: c.hours.forecast },
         budgetCost: c.spend?.budget?.cost ?? null, forecastCost: c.spend?.forecastCost ?? null, variance: c.spend?.variance ?? null,
         signals: c.signals.filter((s) => s.severity !== 'info'),
-      });
+      };
+    };
+    const rows: Array<Awaited<ReturnType<typeof one>>> = [];
+    for (let i = 0; i < projectNumbers.length; i += OVERVIEW_PARALLEL) {
+      rows.push(...await Promise.all(projectNumbers.slice(i, i + OVERVIEW_PARALLEL).map(one)));
     }
     return rows;
   },
@@ -427,6 +431,12 @@ export const ControlService = {
 //   by trade                         the people of the trade added up; a job not
 //                                    yet won adds its Sales RFQ hours by role,
 //                                    spread evenly over the dates proposed
+
+/** Projects the overview works out side by side: a few, so the connection pool isn't drained. */
+const OVERVIEW_PARALLEL = 4;
+
+/** The longest span a job not yet won may be proposed over: every day of it is counted. */
+const MAX_PROPOSAL_DAYS = 3 * 366;
 
 /** Working days of a month, as YYYY-MM-DD. */
 function workingDaysOf(first: string, last: string, closed: ReadonlySet<string>): string[] {
@@ -524,6 +534,9 @@ export const CapacityService = {
     if (q.salesRfqId) {
       if (!q.start || !q.end || !parseDay(q.start) || !parseDay(q.end) || q.end < q.start) {
         throw Errors.validation('Give the proposed start and end, as YYYY-MM-DD, the end not before the start.');
+      }
+      if ((parseDay(q.end)!.getTime() - parseDay(q.start)!.getTime()) / 86_400_000 > MAX_PROPOSAL_DAYS) {
+        throw Errors.validation('Propose a job over at most three years.');
       }
       const rfq = await SalesRfqService.getById(q.salesRfqId);
       if (rfq.status === 'CANCELLED') throw Errors.invalidState(`${rfq.number} is cancelled.`);

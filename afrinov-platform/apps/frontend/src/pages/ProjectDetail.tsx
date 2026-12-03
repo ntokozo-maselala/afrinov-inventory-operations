@@ -4,7 +4,7 @@
 // date and re-plan them, as the server allows.
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useApi } from '../hooks/useApi';
+import { useApi, type UseApiResult } from '../hooks/useApi';
 import { useAuth } from '../auth';
 import { usePermissions } from '../hooks/usePermissions';
 import { PageHeader } from '../components/PageHeader';
@@ -85,8 +85,10 @@ export function ProjectDetail() {
   const closedSet = useMemo(() => parseClosedDays(closedDays.data?.value), [closedDays.data]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
-  // Goes up on every change to a schedule, so the control figures are read again.
-  const [changes, setChanges] = useState(0);
+  // The control figures (ADR-060), once the project has a schedule; the demo build has none.
+  // Read again after every change to a schedule, keeping the last figures on screen meanwhile.
+  const hasSchedules = (schedules.data?.schedules.length ?? 0) > 0;
+  const figures = useApi<ControlFigures>(!FRONTEND_ONLY && project.data && hasSchedules ? `/projects/${enc}/control` : null);
   const idemNextMonth = useIdempotencyKey('project-schedule-next-month');
   const toast = useToast();
   const canSeeOrders = PROCUREMENT_ENABLED && hasPermission('orders:view');
@@ -98,7 +100,7 @@ export function ProjectDetail() {
   function saved(_schedule: ProjectSchedule, message: string) {
     setDialog(null);
     schedules.reload();
-    setChanges((n) => n + 1);
+    figures.reload();
     toast.success(message);
   }
 
@@ -201,7 +203,7 @@ export function ProjectDetail() {
       </div>
 
       {/* Project Control (ADR-060): hours, spend, material and signals, cut by the server to what this person may see. */}
-      {p && list.length > 0 && <ControlSection projectNumber={projectNumber} changes={changes} />}
+      {p && list.length > 0 && <ControlSection figures={figures} />}
 
       {dialog?.kind === 'crew' && (
         <CrewDialog projectNumber={projectNumber} schedule={dialog.schedule} step={dialog.step} onCancel={() => setDialog(null)} onSaved={saved} />
@@ -283,9 +285,10 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
           <h2 className="text-h3 text-surface-900 flex items-center gap-2">
             {s.name}
             <Badge tone={SCHEDULE_STATUS_TONE[s.status]} dot>{SCHEDULE_STATUS_LABEL[s.status]}</Badge>
-            {s.atRisk && <Badge tone="danger" title={s.atRisk.reason}>At risk</Badge>}
+            {/* At risk matters while the schedule runs; a done or cancelled one keeps the flag only in its history. */}
+            {open && s.atRisk && <Badge tone="danger" title={s.atRisk.reason}>At risk</Badge>}
           </h2>
-          {s.atRisk && <p className="text-sm text-danger-700 mt-1">At risk: {s.atRisk.reason}</p>}
+          {open && s.atRisk && <p className="text-sm text-danger-700 mt-1">At risk: {s.atRisk.reason}</p>}
           <p className="text-sm text-surface-600 mt-1">
             {s.totals.progress}% done
             {s.totals.forecastEnd && <> · finish {formatDay(s.totals.forecastEnd)}</>}
@@ -473,10 +476,8 @@ function StepRow({ schedule, step: st, canChange, onAction, procurement, closedD
  * The project's control figures (ADR-060), read again after each change to a
  * schedule, as a crew or a step moves the forecast.
  */
-function ControlSection({ projectNumber, changes }: { projectNumber: string; changes: number }) {
+function ControlSection({ figures }: { figures: UseApiResult<ControlFigures> }) {
   // The demo build has no Project Control: say so, rather than show an error or made-up figures.
-  // A change to a schedule makes a new path, which reads the figures again.
-  const figures = useApi<ControlFigures>(FRONTEND_ONLY ? null : `/projects/${encodeURIComponent(projectNumber)}/control${changes > 0 ? `?after=${changes}` : ''}`);
   if (FRONTEND_ONLY) {
     return (
       <section className="surface-card p-4 mt-6">

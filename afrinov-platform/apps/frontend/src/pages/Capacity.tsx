@@ -26,7 +26,7 @@ interface CapacityMonth {
   proposal: { salesRfq: { number: string; status: string; projectNumber: string; equipment: string | null }; start: string; end: string; workingDays: number } | null;
   fits: boolean | null;
 }
-interface SalesRfqRow { id: string; number: string; status: string; projectNumber: string; equipment: string | null }
+interface SalesRfqRow { id: string; number: string; status: string; projectNumber: string; equipment: string | null; budget?: { supersededAt: string | null } | null }
 
 const PALETTE = ['bg-brand-500', 'bg-info-500', 'bg-success-500', 'bg-warning-500', 'bg-danger-400', 'bg-surface-500'];
 
@@ -49,7 +49,8 @@ export function Capacity() {
 
   const projects = [...new Set((cap.data?.people ?? []).flatMap((p) => p.byProject.map((b) => b.projectNumber ?? '')))].sort();
   const colour = (projectNumber: string | null) => (projectNumber ? PALETTE[projects.indexOf(projectNumber) % (PALETTE.length - 1)] : PALETTE[PALETTE.length - 1]);
-  const open = (quotes.data ?? []).filter((q) => q.status !== 'CANCELLED');
+  // A quotation that is its project's current budget already loads the month through its crews: checking it would count it twice.
+  const open = (quotes.data ?? []).filter((q) => q.status !== 'CANCELLED' && !(q.budget && q.budget.supersededAt === null));
 
   return (
     <div>
@@ -72,6 +73,7 @@ export function Capacity() {
         <div className="space-y-6">
           <section className="surface-card p-4" aria-label="Can we take this job?">
             <h2 className="text-h3 text-surface-900 mb-2">Can we take this job?</h2>
+            {canSeeQuotes && quotes.error && !quotes.stale && <ErrorState error={quotes.error} onRetry={quotes.reload} />}
             {canSeeQuotes ? (
               <div className="flex flex-wrap items-end gap-2">
                 <Field label="Quotation" htmlFor="cap-rfq" className="min-w-[16rem]">

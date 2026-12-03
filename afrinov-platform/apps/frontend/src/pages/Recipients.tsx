@@ -258,6 +258,12 @@ function RecipientForm({ initial, onCancel, onSaved }: {
   const [trade, setTrade] = useState(initial?.labourRateId ?? '');
   // The trades in use, by name (ADR-060): the store doesn't see the rates themselves.
   const trades = useApi<Array<{ id: string; role: string }>>('/trades');
+  // The trades in use, and the one this person has even once its rate is out of use, so the form shows what is saved.
+  const inUse = Array.isArray(trades.data) ? trades.data : [];
+  const tradeOptions = [
+    ...inUse.map((t) => ({ ...t, inUse: true })),
+    ...(initial?.labourRate && !inUse.some((t) => t.id === initial.labourRate!.id) ? [{ ...initial.labourRate, inUse: false }] : []),
+  ];
   // Active accounts, for a worker or contractor who signs in too (system audit F5).
   const accounts = useApi<Array<{ id: string; name: string }>>('/users/lookup');
   const [busy, setBusy] = useState(false);
@@ -317,7 +323,7 @@ function RecipientForm({ initial, onCancel, onSaved }: {
         <Field label="Trade" htmlFor="rcp-trade" help="From Labour rates. It prices this person's hours on a project and decides which allowance they count against. Needed to put them on a crew or record their day." error={trades.error ? "Couldn't load the trades." : null}>
           <Select id="rcp-trade" value={trade} onChange={(e) => setTrade(e.target.value)}>
             <option value="">No trade</option>
-            {(Array.isArray(trades.data) ? trades.data : []).map((t) => <option key={t.id} value={t.id}>{t.role}</option>)}
+            {tradeOptions.map((t) => <option key={t.id} value={t.id}>{t.role}{t.inUse ? '' : ' (no longer in use)'}</option>)}
           </Select>
         </Field>
       )}

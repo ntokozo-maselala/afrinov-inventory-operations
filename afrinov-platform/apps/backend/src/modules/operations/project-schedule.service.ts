@@ -102,7 +102,7 @@ const STEP_INCLUDE = {
   assignee: { select: { id: true, name: true } },
   // The crew (ADR-060): people on the step, each with planned hours, by name.
   crew: {
-    select: { recipientId: true, plannedHours: true, recipient: { select: { name: true, active: true, labourRate: { select: { id: true, role: true } } } } },
+    select: { recipientId: true, plannedHours: true, recipient: { select: { name: true, type: true, active: true, labourRate: { select: { id: true, role: true } } } } },
     orderBy: { recipient: { name: 'asc' } },
   },
 } as const;
@@ -600,8 +600,9 @@ export const ProjectScheduleService = {
               baselineStart: move(s.baselineStart),
               baselineEnd: move(s.baselineEnd),
               assigneeId: s.assigneeId && activeAssignees.has(s.assigneeId) ? s.assigneeId : null,
-              // The same crew and hours (ADR-060), leaving out anyone no longer active.
-              crew: { create: s.crew.filter((c) => c.recipient.active).map((c) => ({ recipientId: c.recipientId, plannedHours: c.plannedHours })) },
+              // The same crew and hours (ADR-060), leaving out anyone setCrew would refuse
+              // now: no longer active, no longer a worker or contractor, or with no trade.
+              crew: { create: s.crew.filter((c) => c.recipient.active && (CREW_TYPES as readonly string[]).includes(c.recipient.type) && c.recipient.labourRate !== null).map((c) => ({ recipientId: c.recipientId, plannedHours: c.plannedHours })) },
             })),
           },
         },

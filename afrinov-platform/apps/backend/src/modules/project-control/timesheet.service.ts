@@ -162,6 +162,40 @@ function dayTotals(t: Pick<DayRow, 'clockIn' | 'clockOut' | 'entries'>) {
   };
 }
 
+/**
+ * Overtime minutes each day's person has on the other days of its week, as
+ * recorded, keyed by timesheet id: one query for a whole list, so a list of
+ * days doesn't ask once per row (cubic, PR #234).
+ */
+async function weekOvertimeOf(db: Tx | typeof prisma, days: ReadonlyArray<{ id: string; recipientId: string; workDate: Date }>): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!days.length) return out;
+  const keys = days.map((t) => dayKey(t.workDate)).sort();
+  const monday = weekStart(keys[0]!);
+  const sunday = new Date(Date.parse(`${weekStart(keys[keys.length - 1]!)}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+  const rows = await db.timeEntry.findMany({
+    where: { timesheet: { recipientId: { in: [...new Set(days.map((t) => t.recipientId))] }, workDate: { gte: parseDay(monday)!, lte: parseDay(sunday)! } } },
+    select: { ordinaryMinutes: true, weekdayOvertimeMinutes: true, saturdayMinutes: true, sundayMinutes: true, holidayMinutes: true, timesheet: { select: { recipientId: true, workDate: true } } },
+  });
+  // Overtime per person per day, then each day's week less the day itself.
+  const perDay = new Map<string, number>();
+  for (const r of rows) {
+    const key = `${r.timesheet.recipientId}|${dayKey(r.timesheet.workDate)}`;
+    perDay.set(key, (perDay.get(key) ?? 0) + overtimeMinutesOf(splitOf(r)));
+  }
+  for (const t of days) {
+    const date = dayKey(t.workDate);
+    const week = weekStart(date);
+    let sum = 0;
+    for (const [key, minutes] of perDay) {
+      const [who, other] = key.split('|') as [string, string];
+      if (who === t.recipientId && other !== date && weekStart(other) === week) sum += minutes;
+    }
+    out.set(t.id, sum);
+  }
+  return out;
+}
+
 /** Overtime minutes the person has on the other days of the week the day is in, as recorded. */
 async function otherDaysOvertime(db: Tx | typeof prisma, recipientId: string, workDate: string, exceptId: string | null): Promise<number> {
   const monday = weekStart(workDate);
@@ -179,11 +213,12 @@ async function otherDaysOvertime(db: Tx | typeof prisma, recipientId: string, wo
   return rows.filter((r) => dayKey(r.timesheet.workDate) !== workDate).reduce((s, r) => s + overtimeMinutesOf(splitOf(r)), 0);
 }
 
-async function dayView(db: Tx | typeof prisma, t: DayRow, rules: TimeRules, actor: TimeActor) {
+/** A day as the screens show it. `weekOvertime` is the rest of its week's overtime, when a list has loaded it already. */
+async function dayView(db: Tx | typeof prisma, t: DayRow, rules: TimeRules, actor: TimeActor, weekOvertime?: number) {
   const workDate = dayKey(t.workDate);
   const totals = dayTotals(t);
   const flags = dayFlags(workDate, t.entries.map((e) => ({ start: e.startsAt, end: e.endsAt })), rules,
-    await otherDaysOvertime(db, t.recipientId, workDate, t.id), t.clockOut);
+    weekOvertime ?? await otherDaysOvertime(db, t.recipientId, workDate, t.id), t.clockOut);
   return {
     id: t.id,
     recipient: { id: t.recipient.id, name: t.recipient.name, type: t.recipient.type, trade: t.recipient.labourRate },
@@ -217,8 +252,11 @@ async function dayView(db: Tx | typeof prisma, t: DayRow, rules: TimeRules, acto
 }
 export type DayView = Awaited<ReturnType<typeof dayView>>;
 
-/** The day as it stands, for its events. */
-function snapshot(t: Pick<DayRow, 'status' | 'clockIn' | 'clockOut' | 'note' | 'entries'>) {
+/**
+ * The day as it stands, for its events. `withMoney` false leaves out each
+ * entry's rate and cost: the audit log is read by people who may not see them.
+ */
+function snapshot(t: Pick<DayRow, 'status' | 'clockIn' | 'clockOut' | 'note' | 'entries'>, withMoney = true) {
   return {
     status: t.status,
     clockIn: localTimeText(t.clockIn),
@@ -227,9 +265,17 @@ function snapshot(t: Pick<DayRow, 'status' | 'clockIn' | 'clockOut' | 'note' | '
     entries: t.entries.map((e) => ({
       start: localTimeText(e.startsAt), end: localTimeText(e.endsAt), minutes: e.minutes,
       stepId: e.stepId, activityId: e.activityId, note: e.note, split: splitOf(e),
-      hourlyRate: e.hourlyRate.toFixed(2), cost: e.cost.toFixed(2),
+      ...(withMoney ? { hourlyRate: e.hourlyRate.toFixed(2), cost: e.cost.toFixed(2) } : {}),
     })),
   };
+}
+
+/** An event's snapshot, its rates and costs blanked for someone who may not see money (as `entryView` does). */
+function snapshotFor(raw: Prisma.JsonValue, seesMoney: boolean): Prisma.JsonValue {
+  if (seesMoney || !raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const s = raw as { entries?: unknown };
+  if (!Array.isArray(s.entries)) return raw;
+  return { ...s, entries: s.entries.map((e) => (e && typeof e === 'object' ? { ...(e as object), hourlyRate: null, cost: null } : e)) } as Prisma.JsonValue;
 }
 
 async function recordEvent(tx: Tx, timesheetId: string, kind: TimesheetEventKind, actorId: string, from: TimesheetStatus | null, reason: string | null): Promise<void> {
@@ -413,6 +459,22 @@ async function checkDecider(tx: Tx, t: DayRow, actorId: string): Promise<void> {
   if (hands) throw Errors.forbidden('You recorded or changed this day, so someone else decides on it.');
 }
 
+/**
+ * The days of a list this actor may decide on, by id: the rule checkDecider
+ * enforces, read for many days in one query, so a screen offers Approve, Send
+ * back and Reopen only where they would be accepted.
+ */
+async function decidableIds(db: Tx | typeof prisma, days: ReadonlyArray<{ id: string; recipient: { userId: string | null } }>, actorId: string): Promise<Set<string>> {
+  if (!days.length) return new Set();
+  const roles = await rolesOf(db, actorId);
+  if (!TIME_APPROVER_ROLES.some((r) => roles.includes(r))) return new Set();
+  const hands = new Set((await db.timesheetEvent.findMany({
+    where: { timesheetId: { in: days.map((d) => d.id) }, actorId, kind: { in: ['RECORDED', 'CHANGED', 'SUBMITTED'] } },
+    select: { timesheetId: true },
+  })).map((e) => e.timesheetId));
+  return new Set(days.filter((d) => !hands.has(d.id) && d.recipient.userId !== actorId).map((d) => d.id));
+}
+
 export const TimesheetService = {
   async get(id: string, actor: TimeActor): Promise<DayView> {
     const t = await prisma.timesheet.findUnique({ where: { id }, include: DAY_INCLUDE });
@@ -420,11 +482,11 @@ export const TimesheetService = {
     return dayView(prisma, t, await timeRules(), actor);
   },
 
-  /** Every step of a day, oldest first. */
-  async history(id: string) {
+  /** Every step of a day, oldest first; rates and costs only for someone who may see money. */
+  async history(id: string, actor: Pick<TimeActor, 'seesMoney'>) {
     if (!(await prisma.timesheet.findUnique({ where: { id }, select: { id: true } }))) throw Errors.notFound('Timesheet');
     const rows = await prisma.timesheetEvent.findMany({ where: { timesheetId: id }, orderBy: { seq: 'asc' }, include: { actor: { select: { id: true, name: true } } } });
-    return rows.map((r) => ({ seq: r.seq, kind: r.kind, at: r.at.toISOString(), actor: r.actor, fromStatus: r.fromStatus, toStatus: r.toStatus, reason: r.reason, snapshot: r.snapshot }));
+    return rows.map((r) => ({ seq: r.seq, kind: r.kind, at: r.at.toISOString(), actor: r.actor, fromStatus: r.fromStatus, toStatus: r.toStatus, reason: r.reason, snapshot: snapshotFor(r.snapshot, actor.seesMoney) }));
   },
 
   /** Days in a range, filtered, newest first; at most 500. */
@@ -440,7 +502,8 @@ export const TimesheetService = {
       take: 500,
     });
     const rules = await timeRules();
-    return Promise.all(rows.map((t) => dayView(prisma, t, rules, actor)));
+    const week = await weekOvertimeOf(prisma, rows);
+    return Promise.all(rows.map((t) => dayView(prisma, t, rules, actor, week.get(t.id))));
   },
 
   async create(input: CreateDayInput, actor: TimeActor, tx: Tx): Promise<DayView> {
@@ -448,6 +511,9 @@ export const TimesheetService = {
     if (!parseDay(workDate)) throw Errors.validation('The day is a date as YYYY-MM-DD.');
     if (workDate > saToday()) throw Errors.validation("A day is recorded once it has begun, not ahead.");
     const person = await personFor(tx, input.recipientId);
+    // An inactive person isn't on the day sheet, so no new day is recorded for them;
+    // a day recorded before they were made inactive can still be corrected.
+    if (!person.active) throw Errors.validation(`${person.name} is inactive, so no new working day is recorded for them.`);
     const existing = await tx.timesheet.findUnique({ where: { recipientId_workDate: { recipientId: input.recipientId, workDate: parseDay(workDate)! } }, select: { id: true } });
     if (existing) throw Errors.conflict(`${person.name}'s day of ${workDate} is already recorded: open it instead.`, { timesheetId: existing.id });
     const rules = await timeRules(tx);
@@ -558,7 +624,7 @@ export const TimesheetService = {
         throw Errors.invalidState('This day has been submitted before, so it is kept: change it instead.');
       }
       await tx.auditLogEntry.create({
-        data: { actorId, action: 'TIMESHEET_DISCARD', entityType: 'Timesheet', entityId: id, before: snapshot(t) as unknown as Prisma.InputJsonValue, after: Prisma.JsonNull },
+        data: { actorId, action: 'TIMESHEET_DISCARD', entityType: 'Timesheet', entityId: id, before: snapshot(t, false) as unknown as Prisma.InputJsonValue, after: Prisma.JsonNull },
       });
       await tx.timesheet.delete({ where: { id } });
     });
@@ -623,12 +689,15 @@ export const TimesheetService = {
       list.push({ stepId: c.step.id, stepName: c.step.name, scheduleName: c.step.schedule.name, projectNumber: c.step.schedule.projectNumber, hours: per.toFixed(2), leftHours: left.toFixed(2) });
       suggestions.set(c.recipientId, list);
     }
+    const week = await weekOvertimeOf(prisma, recorded);
+    const decides = await decidableIds(prisma, recorded, actor.id);
+    const view = async (t: DayRow) => ({ ...(await dayView(prisma, t, rules, actor, week.get(t.id))), canDecide: decides.has(t.id) });
     const rows = [];
     for (const p of people) {
       const t = byPerson.get(p.id);
       rows.push({
         recipient: { id: p.id, name: p.name, type: p.type, trade: p.labourRate },
-        timesheet: t ? await dayView(prisma, t, rules, actor) : null,
+        timesheet: t ? await view(t) : null,
         suggestions: suggestions.get(p.id) ?? [],
       });
     }
@@ -639,7 +708,7 @@ export const TimesheetService = {
       overtimeFrom: localTimeText(localInstant(workDate, rules.overtimeFrom)),
       people: rows,
       // Days recorded for people no longer on the list (made inactive since, or their trade removed).
-      others: await Promise.all(recorded.filter((t) => !people.some((p) => p.id === t.recipientId)).map((t) => dayView(prisma, t, rules, actor))),
+      others: await Promise.all(recorded.filter((t) => !people.some((p) => p.id === t.recipientId)).map(view)),
     };
   },
 
@@ -697,16 +766,12 @@ export const TimesheetService = {
   /** Days waiting for a decision, oldest first, each saying whether this person may decide on it. */
   async waiting(actor: TimeActor) {
     const rows = await prisma.timesheet.findMany({ where: { status: 'SUBMITTED' }, include: DAY_INCLUDE, orderBy: [{ workDate: 'asc' }, { submittedAt: 'asc' }], take: 500 });
-    const roles = await rolesOf(prisma, actor.id);
-    const approver = TIME_APPROVER_ROLES.some((r) => roles.includes(r));
-    const hands = new Set((await prisma.timesheetEvent.findMany({
-      where: { timesheetId: { in: rows.map((r) => r.id) }, actorId: actor.id, kind: { in: ['RECORDED', 'CHANGED', 'SUBMITTED'] } },
-      select: { timesheetId: true },
-    })).map((e) => e.timesheetId));
+    const decides = await decidableIds(prisma, rows, actor.id);
     const rules = await timeRules();
+    const week = await weekOvertimeOf(prisma, rows);
     return Promise.all(rows.map(async (t) => ({
-      ...(await dayView(prisma, t, rules, actor)),
-      canDecide: approver && !hands.has(t.id) && t.recipient.userId !== actor.id,
+      ...(await dayView(prisma, t, rules, actor, week.get(t.id))),
+      canDecide: decides.has(t.id),
     })));
   },
 };

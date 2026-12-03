@@ -34,6 +34,8 @@ const SESSION_KEY = 'afrinov.session';
 
 interface PersistedSession {
   user: AuthUser;
+  /** Where sign-in sent this person, kept so a reload doesn't send them to the Dashboard instead. */
+  landingPath?: string | null;
 }
 
 export function readPersistedSession(): PersistedSession | null {
@@ -48,9 +50,10 @@ export function readPersistedSession(): PersistedSession | null {
   }
 }
 
-export function writePersistedSession(user: AuthUser): void {
+/** Keeps the session; the landing path stays as it was unless one is given. */
+export function writePersistedSession(user: AuthUser, landingPath: string | null = readPersistedSession()?.landingPath ?? null): void {
   try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ user }));
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ user, landingPath }));
   } catch {
     /* sessionStorage unavailable (private mode, quota); fall back to in-memory only */
   }
@@ -97,7 +100,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(() => readPersistedSession()?.user ?? null);
   const [loading, setLoading] = useState<boolean>(false);
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
-  const [landingPath, setLandingPath] = useState<string | null>(null);
+  const [landingPath, setLandingPath] = useState<string | null>(() => readPersistedSession()?.landingPath ?? null);
 
   // A 401 from any request means the token that request carried is no longer
   // accepted. The API client announces it once, with the rejected token; here
@@ -171,7 +174,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const result = await serviceLogin(email, password);
     setLandingPath(result.landingPath);
     setUser(result.user);
-    writePersistedSession(result.user);
+    writePersistedSession(result.user, result.landingPath);
     setSessionExpired(false);
     return result;
   }, []);

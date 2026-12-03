@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-002</b></td>
 <td align="center"><b><i>Database Schema</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-02 by="Ntokozo Maselala" body=4bdcefe452a0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-03 by="Ntokozo Maselala" body=1565463f3137 -->
 
 # Database Schema
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01; the Project Control section (ADR-060) at migration 20260101000090, 2026-12-03
 
 PostgreSQL 16, defined in `afrinov-platform/apps/backend/prisma/schema.prisma`
 and created by the SQL migrations in `prisma/migrations/` (history in
@@ -27,7 +27,7 @@ Quantities and money are `DECIMAL(18,4)`.
 | `user_roles` (UserRole) | user_id, role_id | composite PK; cascade on delete |
 | `role_permissions` (RolePermission) | role_id, permission_id | composite PK; cascade on delete |
 
-`RoleName`: ADMIN, STORE_CONTROLLER, PROCUREMENT, APPROVER, TECHNICIAN, VIEWER, PROCUREMENT_MANAGER, DIRECTOR, CEO, WORKSHOP_MANAGER, SALES, QUALITY_ENGINEER.
+`RoleName`: ADMIN, STORE_CONTROLLER, PROCUREMENT, APPROVER, TECHNICIAN, VIEWER, PROCUREMENT_MANAGER, DIRECTOR, CEO, WORKSHOP_MANAGER, SALES, QUALITY_ENGINEER, TIMEKEEPER (ADR-060, migration 88).
 
 ## Master data
 | Table (model) | Key columns | Constraints and notes |
@@ -104,17 +104,17 @@ A project's Quality Control Plan (ADR-049), printed as AFRI-02A-<job>-06-05-02. 
 | `quality_plan_steps` (QualityPlanStep) | plan_id, stage_no, stage_name, position, description, verification_document, data_book, workshop_check, quality_check, client_check, remarks | (plan_id, stage_no, position) unique, numbered from 1; the step is shown as "<stage_no>.<position>"; workshop/quality/client check = columns A, B, C of the QCP; cascade on delete |
 
 ## Project Control
-ADR-060 (migrations 88 and 89, with a tested rollback). `TimesheetStatus`: DRAFT, SUBMITTED, RETURNED, APPROVED; `TimesheetEventKind`: RECORDED, CHANGED, SUBMITTED, RETURNED, APPROVED, REOPENED. Also added: `recipients.labour_rate_id` (a person's trade, FK restrict), `project_schedules.at_risk_reason`, `at_risk_at`, `at_risk_by_id` (all or none, CHECK), and the role value `TIMEKEEPER`.
+ADR-060 (migrations 88, 89 and 90; 89 and 90 have tested rollbacks, 88 none, as Postgres can't remove an enum value). `TimesheetStatus`: DRAFT, SUBMITTED, RETURNED, APPROVED; `TimesheetEventKind`: RECORDED, CHANGED, SUBMITTED, RETURNED, APPROVED, REOPENED. Also added: `recipients.labour_rate_id` (a person's trade, FK restrict), `project_schedules.at_risk_reason`, `at_risk_at`, `at_risk_by_id`, and the role value `TIMEKEEPER`. The CHECK on the at-risk columns holds the reason and its time together, all or none; `at_risk_by_id` is set by the service with them, and is cleared only if that user is deleted (FK set null), so the CHECK requires it to be empty when the flag is, not present when it is set.
 
 | Table (model) | Key columns | Constraints and notes |
 |---|---|---|
-| `project_budgets` (ProjectBudget) | project_number, sales_rfq_id (unique), client_order_ref, labour_cost, material_cost, other_cost, delivery_cost, revenue_ex_vat, accepted by and at, superseded by, at and reason | One current per project (partial unique index `project_budgets_one_current_key` on superseded_at IS NULL); CHECKs: amounts ≥ 0, superseded fields all or none with a reason; project and Sales RFQ FK restrict |
+| `project_budgets` (ProjectBudget) | project_number, sales_rfq_id (unique), client_order_ref, labour_cost, material_cost, other_cost, delivery_cost, revenue_ex_vat, accepted by and at, superseded by, at and reason | One current per project (partial unique index `project_budgets_one_current_key` on superseded_at IS NULL); CHECKs: amounts ≥ 0, superseded fields all or none with a reason that is not null or blank (migration 90); project and Sales RFQ FK restrict |
 | `project_budget_labour` (ProjectBudgetLabour) | budget_id, labour_rate_id, role, hours, cost | (budget_id, labour_rate_id) unique; hours = Σ hours × line quantity; cascade with the budget |
 | `project_step_crew` (ProjectStepCrew) | step_id, recipient_id, planned_hours | (step_id, recipient_id) unique; CHECK planned_hours > 0; cascade with the step, recipient FK restrict |
-| `work_activities` (WorkActivity) | name (unique), active | Time not on a project; five seeded; made inactive, never deleted |
-| `timesheets` (Timesheet) | recipient_id, work_date, status, clock_in, clock_out, note, recorded/submitted/decided by and at, return_reason, rules (JSON, at approval) | (recipient_id, work_date) unique; CHECKs: clock-out after clock-in within 24 h, a submitted or approved day has its clock-out, a returned one its reason |
+| `work_activities` (WorkActivity) | name (unique), active | Time not on a project; five seeded; name unique whatever its case (`work_activities_name_ci_key` on lower(btrim(name)), migration 90); made inactive, never deleted, and not renamed once on a recorded day |
+| `timesheets` (Timesheet) | recipient_id, work_date, status, clock_in, clock_out, note, recorded/submitted/decided by and at, return_reason, rules (JSON, at approval) | (recipient_id, work_date) unique; CHECKs: clock-out after clock-in within 24 h, a submitted or approved day has its clock-out, a returned one its reason, not null or blank (migration 90) |
 | `time_entries` (TimeEntry) | timesheet_id, starts_at, ends_at, minutes, step_id or activity_id, note, ordinary/weekday_overtime/saturday/sunday/holiday minutes, labour_rate_id, hourly_rate, cost | CHECKs: a step or an activity, not both; minutes = the times, whole minutes, within 24 h; the five categories add up to the minutes; money ≥ 0. Step and activity FK restrict; index (step_id, starts_at) |
-| `timesheet_events` (TimesheetEvent) | timesheet_id, seq, kind, actor_id, at, from_status, to_status, reason, snapshot (JSON) | (timesheet_id, seq) unique, seq ≥ 1; only added |
+| `timesheet_events` (TimesheetEvent) | timesheet_id, seq, kind, actor_id, at, from_status, to_status, reason, snapshot (JSON) | (timesheet_id, seq) unique, seq ≥ 1; only added. A draft never submitted can be discarded: its events go with it (cascade), and its last state, without rates or costs, is kept in the audit log (`TIMESHEET_DISCARD`) |
 
 ## Inventory ledger
 | Table (model) | Key columns | Constraints and notes |

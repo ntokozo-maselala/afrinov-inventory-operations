@@ -796,7 +796,7 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/projects/:projectNumber/budget', tag: 'Project Control', summary: "Get a project's budget and its history",
     description: '{ current, history }: the current budget and every one it superseded, with the reason. For view:project_budget or the project\'s own manager; revenue only with view:sales_rfq too.',
-    permissions: [P.ViewProjectBudget], errors: [403, 404],
+    errors: [403, 404],
   },
   {
     method: 'patch', path: '/projects/:projectNumber/budget', tag: 'Project Control', summary: "Correct the client's order number on the current budget",
@@ -807,16 +807,16 @@ export const OPERATIONS: Operation[] = [
     description: 'The whole crew: people the store issues to (workers and contractors) with a trade, each with planned hours (more than 0, to 2 places). '
       + 'Someone taken off keeps the hours they recorded. A done or cancelled schedule, or a closed project, is read-only (409). '
       + "Only the project's manager or Admin (manage:project_schedule). Returns the schedule. Retry-safe with an Idempotency-Key header.",
-    permissions: [P.ManageProjectSchedule], body: crewSchema, errors: [403, 404, 409],
+    body: crewSchema, errors: [403, 404, 409],
   },
   {
     method: 'get', path: '/projects/:projectNumber/crew-candidates', tag: 'Project Control', summary: 'List who can be put on a crew',
-    description: "Active workers and contractors, with their trade. For the project's manager or Admin.", permissions: [P.ManageProjectSchedule], errors: [403, 404],
+    description: "Active workers and contractors, with their trade. For the project's manager or Admin (manage:project_schedule).", errors: [403, 404],
   },
   {
     method: 'put', path: '/project-schedules/:id/at-risk', tag: 'Project Control', summary: 'Mark a schedule at risk, or clear it',
-    description: "The project manager's own judgement, with why; null clears it. On the board and in the report; each change is in the audit log.",
-    permissions: [P.ManageProjectSchedule], body: atRiskSchema, errors: [403, 404, 409],
+    description: "The project manager's own judgement, with why; null clears it. On the board and in the report; each change is in the audit log. The project's manager or Admin (manage:project_schedule).",
+    body: atRiskSchema, errors: [403, 404, 409],
   },
   {
     method: 'get', path: '/projects/:projectNumber/control', tag: 'Project Control', summary: "Get a project's control figures",
@@ -1156,7 +1156,7 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'put', path: '/recipients/:id/trade', tag: 'Recipients', summary: 'Set a worker or contractor’s trade',
     description: 'A role on the Labour rates list (ADR-060): what an hour of theirs is priced at, and which allowance it counts against. null clears it. For the store (manage:recipients) or the Workshop Manager (manage:labour_rates).',
-    permissions: [P.ManageRecipients], body: setTradeSchema, errors: [404],
+    body: setTradeSchema, errors: [403, 404],
   },
   {
     method: 'put', path: '/recipients/:id/pin', tag: 'Recipients', summary: 'Set a worker or contractor’s counter PIN',

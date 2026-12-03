@@ -1,7 +1,9 @@
 // A signed-in user on the sign-in page goes where their sign-in lands them,
-// never to the Dashboard by default: the sign-in page navigates there too, and
-// whichever of the two runs last used to win (found by the Project Control
-// smoke run: a timekeeper sometimes landed on the Dashboard, not Timesheets).
+// never to the Dashboard by default (found by the Project Control smoke run: a
+// timekeeper sometimes landed on the Dashboard, not Timesheets). This covers
+// the sign-in page's guard (PublicOnly), which used to send everyone to "/"
+// and could run after the sign-in form's own navigation; the form's navigation
+// to the landing path is covered by Login.test.tsx.
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';

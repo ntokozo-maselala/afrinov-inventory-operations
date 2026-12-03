@@ -4,6 +4,8 @@
 // the same definitions as the project page.
 import { Link } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
+import { useAuth } from '../auth';
+import { usePermissions } from '../hooks/usePermissions';
 import { PageHeader } from '../components/PageHeader';
 import { Badge } from '../components/Badge';
 import { EmptyState, ErrorState } from '../components/EmptyState';
@@ -25,9 +27,15 @@ interface OverviewRow {
 export function ProjectControl() {
   const rows = useApi<OverviewRow[]>(FRONTEND_ONLY ? null : '/project-control/overview');
   const money = (rows.data ?? []).some((r) => r.budgetCost !== null || r.forecastCost !== null);
+  const { user } = useAuth();
+  const { hasPermission } = usePermissions();
+  // The server lets the manager of an open job see Capacity whatever their role; the menu
+  // goes by role, so a manager who has no Capacity in it finds it here.
+  const managesOne = !!user && (rows.data ?? []).some((r) => r.manager?.id === user.id);
   return (
     <div>
       <PageHeader
+        actions={!hasPermission('capacity:view') && managesOne ? <Link className="link text-sm" to="/capacity">Capacity: the workshop&apos;s load</Link> : undefined}
         title="Project control"
         description="Every job with a schedule being planned or under way: how far along it is, hours against the quotation's allowance and, where you may see it, cost against the budget. Open a job for its detail and report."
         breadcrumb={[{ label: 'Projects', to: '/projects' }, { label: 'Project control' }]}
@@ -62,8 +70,8 @@ export function ProjectControl() {
                   </td>
                   <td className="py-2 px-2 text-right text-num">{r.progress === null ? '—' : `${r.progress}%`}</td>
                   <td className="py-2 px-2 whitespace-nowrap">
-                    {r.daysLate === null ? '—' : r.daysLate > 0 ? <span className="text-warning-700">{r.daysLate} days behind</span> : 'On plan'}
-                    {r.forecastEnd && <div className="text-xs text-surface-500">finish {formatDay(r.forecastEnd)}{r.daysPastDue ? `, ${r.daysPastDue} days past due` : ''}</div>}
+                    {r.daysLate === null ? '—' : r.daysLate > 0 ? <span className="text-warning-700">{r.daysLate} day{r.daysLate === 1 ? '' : 's'} behind</span> : 'On plan'}
+                    {r.forecastEnd && <div className="text-xs text-surface-500">finish {formatDay(r.forecastEnd)}{r.daysPastDue ? `, ${r.daysPastDue} day${r.daysPastDue === 1 ? '' : 's'} past due` : ''}</div>}
                   </td>
                   <td className="py-2 px-2 text-right text-num">{hoursText(r.hours.booked)}</td>
                   <td className={`py-2 px-2 text-right text-num ${Number(r.hours.forecast) > Number(r.hours.allowed) && Number(r.hours.allowed) > 0 ? 'text-warning-700' : ''}`}>

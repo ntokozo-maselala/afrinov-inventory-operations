@@ -123,6 +123,15 @@ describe('flagging a day', () => {
     expect(f.overDailyLimit).toBe(true);
   });
 
+  it('asks for a note when the clock-out is past midnight, though every stretch ends before it', () => {
+    const f = dayFlags('2026-12-01', [{ start: at('2026-12-01T07:00'), end: at('2026-12-01T16:00') }], rules, 0, at('2026-12-02T00:30'));
+    expect(f.pastMidnight).toBe(true);
+    expect(f.noteNeeded).toBe(true);
+    expect(f.overtimeMinutes).toBe(0);
+    // Clocking out at midnight itself is not past it.
+    expect(dayFlags('2026-12-01', [{ start: at('2026-12-01T07:00'), end: at('2026-12-01T16:00') }], rules, 0, at('2026-12-02T00:00')).pastMidnight).toBe(false);
+  });
+
   it('asks for a note when weekday overtime runs past the window the business set', () => {
     const r = readTimeRules({ 'projects.overtimeUntil': '20:00' });
     expect(dayFlags('2026-12-01', [{ start: at('2026-12-01T17:00'), end: at('2026-12-01T20:00') }], r, 0).pastOvertimeWindow).toBe(false);
