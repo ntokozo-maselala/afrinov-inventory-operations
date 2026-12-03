@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-004</b></td>
 <td align="center"><b><i>Product Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-02 by="Ntokozo Maselala" body=a17f93e9fec8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=8cc4b2651448 -->
 
 # Product Roadmap
 
@@ -79,10 +79,12 @@ the orders. Phase 5, moving off ClickUp, not started. See
 
 ## Quality control
 Each project's quality file in the platform: the Quality Control Plan, its
-records and the data pack the client receives (ADR-049 to ADR-059).
-*Status:* phases 1, 2, 4 and 5 built, with the forms printed for signing on
-paper (5a to 5c); phase 3's on-screen sign-offs replaced by the plan signed on
-paper (ADR-056). Phase 0's open questions and the phase 6 pilot are with the
+records and the data pack the client receives (ADR-049 to ADR-064).
+*Status:* phases 1 to 5 built and merged; the plan is signed in the system
+column by column (ADR-060), concessions are approved on screen (ADR-061), and
+inspections are requested and their reports and hydraulic cylinder tests
+entered on screen (ADR-062 to ADR-064); the COC, the index and a cylinder
+test's release are still signed on paper. Phase 0's open questions and the phase 6 pilot are with the
 business; go-live proposed for 10 May 2027. See
 `13-project-management/roadmaps/quality-control-roadmap.md` and
 `04-processes/quality-control.md`.

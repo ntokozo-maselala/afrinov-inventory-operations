@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-006</b></td>
 <td align="center"><b><i>Functional Requirements</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-02 by="Ntokozo Maselala" body=20df95c23c9c -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=ce25b045c17c -->
 
 # Functional Requirements
 
@@ -80,20 +80,24 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 ## Quality
 - **FR-QC-001** The system shall let Quality draft each project's Quality
   Control Plan from the current template, have it approved by the Workshop
-  Manager (or the Director), print it for signing on paper, and keep the signed
-  copy; an approved plan changes only by an approved revision. *(→ BR-015)*
-  *Status:* Implemented (ADR-049, ADR-055, ADR-056).
+  Manager (or the Director), have each step of the plan in force signed in the
+  system by the Workshop Manager, the Quality Engineer and the client's person,
+  and print it with the signers' initials; an approved plan changes only by an
+  approved revision. *(→ BR-015)*
+  *Status:* Implemented (ADR-049, ADR-055, ADR-060).
 - **FR-QC-002** The system shall keep a project's quality records (NCRs,
   concessions, technical queries, Certificates of Conformance, documents and
-  Dimensional Inspection Reports), each with its paper form's fields, its
-  files and every step it went through. *(→ BR-015)*
-  *Status:* Implemented (ADR-051, ADR-054, ADR-058, ADR-059).
+  Dimensional Inspection Reports, requests for inspection and hydraulic
+  cylinder tests), each with its paper form's fields, its files and every step
+  it went through; concessions approved, inspections requested and readings
+  entered on screen. *(→ BR-015)*
+  *Status:* Implemented (ADR-051, ADR-054, ADR-059, ADR-061 to ADR-064).
 - **FR-QC-003** The system shall generate the client's data pack from the
   signed index, the plan and the records, list what is missing, and allow only
   a complete, current version to be approved. *(→ BR-015)*
   *Status:* Implemented (ADR-052, ADR-053, ADR-057).
 - **FR-QC-004** The system shall not let a project be completed while its plan
-  is a draft, an NCR is open, or an approved plan's signed copy is missing.
+  is a draft, an NCR is open, or a clearance on the plan in force is still to sign.
   *(→ BR-015)*
   *Status:* Implemented.
 

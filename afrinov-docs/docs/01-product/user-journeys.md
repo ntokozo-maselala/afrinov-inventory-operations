@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-008</b></td>
 <td align="center"><b><i>Key User Journeys</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-02 by="Ntokozo Maselala" body=6719ad3e71c9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=8ecfc19f3744 -->
 
 # Key User Journeys
 
@@ -90,13 +90,16 @@ month; the Stock used page filters by date range, project and recipient.
 1. A project starts: the Quality Engineer drafts its Quality Control Plan
    from the template; the Workshop Manager approves it (or sends it back with
    a note).
-2. The plan in force is printed and signed on paper, step by step, by the
-   Workshop supervisor, the Quality Engineer and the client as the work goes.
-   NCRs, certificates and inspection reports are raised against its steps;
-   forms are printed, signed and their scans uploaded.
+2. The plan in force is signed in the system, step by step and column by
+   column, by the Workshop Manager, the Quality Engineer and the client's
+   person as the work goes. Before an inspection, the Workshop Manager
+   requests it; the Quality Engineer enters the inspection report's readings
+   (and a cylinder's hydraulic test) on screen, and the step is signed once
+   they are closed. NCRs and concessions are raised against its steps; the COC
+   is printed, signed and its scan uploaded.
 3. The Data pack tab lists what is missing. The Quality Engineer may
    generate a version at any time, gaps and all, as a draft to check; once
-   the index and plan are signed and uploaded and nothing is missing, the
+   the index is signed, every clearance on the plan is given and nothing is missing, the
    latest version is approved, and the PDF goes to the client
    (`04-processes/quality-control.md`).
 

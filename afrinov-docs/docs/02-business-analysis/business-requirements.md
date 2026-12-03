@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-003</b></td>
 <td align="center"><b><i>Business Requirements</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-003 updated=2026-12-02 by="Ntokozo Maselala" body=5f516d75c779 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-003 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=ac64343110ef -->
 
 # Business Requirements
 
@@ -76,7 +76,7 @@ creation through to receipt.
 what is checked at each step of the job, the evidence that each check was
 done, the non-conformances and how they were closed, and the data pack the
 client receives.
-*Status:* Implemented (ADR-049 to ADR-059): the Quality Control Plan, quality
+*Status:* Implemented (ADR-049 to ADR-064): the Quality Control Plan, quality
 records and the generated data pack (`04-processes/quality-control.md`); the
 pilot on live projects has not started.
 

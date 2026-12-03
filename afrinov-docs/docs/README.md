@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-002</b></td>
 <td align="center"><b><i>Afrinov Inventory &amp; Operations Platform — Documentation</i></b><br><i>Index</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-002 updated=2026-12-02 by="Ntokozo Maselala" body=d63ed18f8757 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-002 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=6841d56052ee -->
 
 # Afrinov Inventory & Operations Platform — Documentation
 
@@ -37,7 +37,7 @@ for the product, business, domain, and technical reference set below.
    through ADR-059; ADR-009 to ADR-017 were inferred from the code and await
    confirmation) and why they were made. The latest: what the platform keeps
    of the stock workbook and Data to check (ADR-048), and Quality Control
-   (ADR-049 to ADR-059).
+   (ADR-049 to ADR-064).
 7. `00-governance/assumptions-register.md` — everything that still needs
    confirmation from the business owner before this goes further.
 

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-005</b></td>
 <td align="center"><b><i>Product Scope</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-02 by="Ntokozo Maselala" body=412c96d7a568 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=9841be2147ea -->
 
 # Product Scope
 
@@ -47,8 +47,10 @@
   prove each step (NCRs, concessions, technical queries, Certificates of
   Conformance, documents, Dimensional Inspection Reports) and the data pack
   the client receives, replacing the paper file in OneDrive's `05 - Quality`
-  folders. Forms are printed from the system, signed on paper, and their scans
-  uploaded. *Built (ADR-049 to ADR-059, `04-processes/quality-control.md`);
+  folders. The plan, concessions, requests for inspection and inspection
+  reports are signed in the system; the COC, the data pack index and a
+  hydraulic cylinder test's release are signed on paper and their scans
+  uploaded. *Built (ADR-049 to ADR-064, `04-processes/quality-control.md`);
   the pilot on live projects has not started.*
 - **Sales pricing** — Sales RFQs that price a job for a client from the
   Procurement RFQ quotes and the labour rates, and the quotation PDF. *Built,

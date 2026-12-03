@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-003</b></td>
 <td align="center"><b><i>Business Transaction Catalogue</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-02 by="Ntokozo Maselala" body=6e9e7b0dde2b -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=e3301ec68aba -->
 
 # Business Transaction Catalogue
 
@@ -86,10 +86,10 @@ registered unless `PROCUREMENT_ENABLED=false`.
 | Draft a Quality Control Plan from the template, edit it, discard a draft | `POST /projects/:projectNumber/quality-plans`, `PATCH /quality-plans/:id`, `DELETE /quality-plans/:id` |
 | Approve a plan, or send it back with a note (Workshop Manager, Director) | `POST /quality-plans/:id/approve`, `POST /quality-plans/:id/send-back` |
 | Revise an approved plan, with a reason | `POST /quality-plans/:id/revisions` |
-| Print the plan in force, upload its signed copy | `GET /quality-plans/:id/print`, `POST /quality-plans/:id/signed-copy` |
-| Raise a record (NCR, concession, technical query, COC, document, inspection report), edit it, file it under an index item | `POST /projects/:projectNumber/quality-records`, `PATCH /quality-records/:id`, `PATCH /quality-records/:id/index-item` |
-| Move a record on (correct, close, approve, reject, answer, withdraw) | `POST /quality-records/:id/actions` |
-| Add or remove a record's file; upload a form's signed copy | `POST /quality-records/:id/files`, `DELETE /quality-files/:id`, `POST /quality-records/:id/signed-copy` |
+| Sign a step's column of the plan in force, take a clearance back; print the plan | `POST /quality-plan-steps/:id/sign-offs`, `DELETE /quality-plan-steps/:id/sign-offs/:party`, `GET /quality-plans/:id/print` |
+| Raise a record (NCR, concession, technical query, COC, document, request for inspection, inspection report, hydraulic cylinder test), edit it, file it under an index item | `POST /projects/:projectNumber/quality-records`, `PATCH /quality-records/:id`, `PATCH /quality-records/:id/index-item` |
+| Move a record on (correct, close, approve, reject, answer, withdraw; measure, submit, review and send back a report or test) | `POST /quality-records/:id/actions` |
+| Add or remove a record's file; upload a COC's signed copy or a cylinder test's signed release | `POST /quality-records/:id/files`, `DELETE /quality-files/:id`, `POST /quality-records/:id/signed-copy` |
 | Draft, edit, print, sign and revise the data pack index | `POST /projects/:projectNumber/data-pack-index`, `PATCH /data-pack-indexes/:id`, `GET /data-pack-indexes/:id/print`, `POST /data-pack-indexes/:id/signed-copy`, `POST /data-pack-indexes/:id/revisions` |
 | Generate a data pack version, approve it | `POST /projects/:projectNumber/data-packs`, `POST /data-packs/:id/approve` |
 

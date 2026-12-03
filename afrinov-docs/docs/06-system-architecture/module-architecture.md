@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-007</b></td>
 <td align="center"><b><i>Module Architecture</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-02 by="Ntokozo Maselala" body=1a0ca55fbe8c -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=b8497d40f795 -->
 
 # Module Architecture
 
@@ -55,8 +55,8 @@ their own, so no other route starts accepting them.
 
 `quality/` depends on `operations` data (the project and its manager) and on
 users' roles; a project's close in `operations` reads `quality_plans` and
-`quality_records` (a draft plan, an open NCR or a missing signed copy stop
-it). `data-exceptions/` reads the rows `migration/` writes. Neither moves
+`quality_records` (a draft plan, an open NCR or a clearance still to sign
+stop it). `data-exceptions/` reads the rows `migration/` writes. Neither moves
 stock.
 
 ## Module boundary rule

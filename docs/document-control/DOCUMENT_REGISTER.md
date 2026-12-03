@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=3e8821209152 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=ec2835007ea5 -->
 
 # Document Register
 
@@ -27,34 +27,34 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-01-001 | [Business Capability Map](../../afrinov-docs/docs/01-product/capability-map.md) | Product | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-01-002 | [Product Charter](../../afrinov-docs/docs/01-product/product-charter.md) | Product | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-01-001 | [Business Capability Map](../../afrinov-docs/docs/01-product/capability-map.md) | Product | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-01-002 | [Product Charter](../../afrinov-docs/docs/01-product/product-charter.md) | Product | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-01-003 | [Product & Architecture Principles](../../afrinov-docs/docs/01-product/product-principles.md) | Product | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-01-004 | [Product Roadmap](../../afrinov-docs/docs/01-product/product-roadmap.md) | Roadmap | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-01-005 | [Product Scope](../../afrinov-docs/docs/01-product/product-scope.md) | Product | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-01-004 | [Product Roadmap](../../afrinov-docs/docs/01-product/product-roadmap.md) | Roadmap | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-01-005 | [Product Scope](../../afrinov-docs/docs/01-product/product-scope.md) | Product | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-01-006 | [Product Vision](../../afrinov-docs/docs/01-product/product-vision.md) | Product | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-01-007 | [Stakeholder Map](../../afrinov-docs/docs/01-product/stakeholder-map.md) | Product | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-01-008 | [Key User Journeys](../../afrinov-docs/docs/01-product/user-journeys.md) | Product | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-01-008 | [Key User Journeys](../../afrinov-docs/docs/01-product/user-journeys.md) | Product | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-01-009 | [User Personas](../../afrinov-docs/docs/01-product/user-personas.md) | Product | 02/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-02-001 | [Business Context](../../afrinov-docs/docs/02-business-analysis/business-context.md) | Business Analysis | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-02-002 | [Business Process Model (Overview)](../../afrinov-docs/docs/02-business-analysis/business-process-model.md) | Business Analysis | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-02-003 | [Business Requirements](../../afrinov-docs/docs/02-business-analysis/business-requirements.md) | Business Analysis | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-02-004 | [Business Rules](../../afrinov-docs/docs/02-business-analysis/business-rules.md) | Business Analysis | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-02-002 | [Business Process Model (Overview)](../../afrinov-docs/docs/02-business-analysis/business-process-model.md) | Business Analysis | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-02-003 | [Business Requirements](../../afrinov-docs/docs/02-business-analysis/business-requirements.md) | Business Analysis | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-02-004 | [Business Rules](../../afrinov-docs/docs/02-business-analysis/business-rules.md) | Business Analysis | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-02-005 | [AS-IS: Current State (Excel System)](../../afrinov-docs/docs/02-business-analysis/current-state-as-is.md) | Business Analysis | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-02-006 | [Functional Requirements](../../afrinov-docs/docs/02-business-analysis/functional-requirements.md) | Business Analysis | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-02-007 | [Gap Analysis: AS-IS vs TO-BE](../../afrinov-docs/docs/02-business-analysis/gap-analysis.md) | Business Analysis | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-02-006 | [Functional Requirements](../../afrinov-docs/docs/02-business-analysis/functional-requirements.md) | Business Analysis | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-02-007 | [Gap Analysis: AS-IS vs TO-BE](../../afrinov-docs/docs/02-business-analysis/gap-analysis.md) | Business Analysis | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-02-008 | [Non-Functional Requirements](../../afrinov-docs/docs/02-business-analysis/non-functional-requirements.md) | Business Analysis | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-02-009 | [Requirements Traceability Matrix](../../afrinov-docs/docs/02-business-analysis/requirements-traceability-matrix.md) | Business Analysis | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-02-010 | [TO-BE: Target State](../../afrinov-docs/docs/02-business-analysis/target-state-to-be.md) | Business Analysis | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-03-001 | [Aggregate Model](../../afrinov-docs/docs/03-domain/aggregate-model.md) | Domain Model | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-03-002 | [Bounded Contexts](../../afrinov-docs/docs/03-domain/bounded-contexts.md) | Domain Model | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-03-003 | [Business Transaction Catalogue](../../afrinov-docs/docs/03-domain/business-transactions.md) | Domain Model | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-02-010 | [TO-BE: Target State](../../afrinov-docs/docs/02-business-analysis/target-state-to-be.md) | Business Analysis | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-03-001 | [Aggregate Model](../../afrinov-docs/docs/03-domain/aggregate-model.md) | Domain Model | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-03-002 | [Bounded Contexts](../../afrinov-docs/docs/03-domain/bounded-contexts.md) | Domain Model | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-03-003 | [Business Transaction Catalogue](../../afrinov-docs/docs/03-domain/business-transactions.md) | Domain Model | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-03-004 | [Domain Events](../../afrinov-docs/docs/03-domain/domain-events.md) | Domain Model | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-03-005 | [Domain Model](../../afrinov-docs/docs/03-domain/domain-model.md) | Domain Model | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-03-006 | [Domain Overview](../../afrinov-docs/docs/03-domain/domain-overview.md) | Domain Model | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-03-007 | [Entity Catalog](../../afrinov-docs/docs/03-domain/entity-catalog.md) | Domain Model | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-03-008 | [State Machines](../../afrinov-docs/docs/03-domain/state-machines.md) | Domain Model | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-03-005 | [Domain Model](../../afrinov-docs/docs/03-domain/domain-model.md) | Domain Model | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-03-006 | [Domain Overview](../../afrinov-docs/docs/03-domain/domain-overview.md) | Domain Model | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-03-007 | [Entity Catalog](../../afrinov-docs/docs/03-domain/entity-catalog.md) | Domain Model | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-03-008 | [State Machines](../../afrinov-docs/docs/03-domain/state-machines.md) | Domain Model | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-04-001 | [Process: Goods Receiving](../../afrinov-docs/docs/04-processes/goods-receiving.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-002 | [Process: Procure-to-Stock](../../afrinov-docs/docs/04-processes/procure-to-stock.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-003 | [Process: Purchase Order Lifecycle](../../afrinov-docs/docs/04-processes/purchase-order-lifecycle.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
@@ -77,14 +77,14 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-06-001 | [Architecture Overview](../../afrinov-docs/docs/06-system-architecture/architecture-overview.md) | System Architecture | 02/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-002 | [Architecture Principles](../../afrinov-docs/docs/06-system-architecture/architecture-principles.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-003 | [Component Architecture (Inventory module example)](../../afrinov-docs/docs/06-system-architecture/component-architecture.md) | System Architecture | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-06-004 | [Data Architecture](../../afrinov-docs/docs/06-system-architecture/data-architecture.md) | System Architecture | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-06-004 | [Data Architecture](../../afrinov-docs/docs/06-system-architecture/data-architecture.md) | System Architecture | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-06-005 | [Deployment Architecture](../../afrinov-docs/docs/06-system-architecture/deployment-architecture.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-006 | [Integration Architecture](../../afrinov-docs/docs/06-system-architecture/integration-architecture.md) | System Architecture | 01/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-06-007 | [Module Architecture](../../afrinov-docs/docs/06-system-architecture/module-architecture.md) | System Architecture | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-06-007 | [Module Architecture](../../afrinov-docs/docs/06-system-architecture/module-architecture.md) | System Architecture | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-06-008 | [Observability Architecture](../../afrinov-docs/docs/06-system-architecture/observability-architecture.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-009 | [Security Architecture (Overview)](../../afrinov-docs/docs/06-system-architecture/security-architecture.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-06-010 | [System Context](../../afrinov-docs/docs/06-system-architecture/system-context.md) | System Architecture | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-07-001 | [Audit Model](../../afrinov-docs/docs/07-data/audit-model.md) | Data Architecture | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-06-010 | [System Context](../../afrinov-docs/docs/06-system-architecture/system-context.md) | System Architecture | 03/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-07-001 | [Audit Model](../../afrinov-docs/docs/07-data/audit-model.md) | Data Architecture | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-07-002 | [Database Schema](../../afrinov-docs/docs/07-data/database-schema.md) | Data Architecture | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-07-003 | [Migration Strategy](../../afrinov-docs/docs/07-data/migration-strategy.md) | Data Architecture | 01/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-001 | [API Architecture](../../afrinov-docs/docs/08-api/api-architecture.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
@@ -94,7 +94,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-08-005 | [Authentication](../../afrinov-docs/docs/08-api/authentication.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-006 | [Authorization](../../afrinov-docs/docs/08-api/authorization.md) | API Reference | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-08-007 | [Error Model](../../afrinov-docs/docs/08-api/error-model.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-08-008 | [Resource Model](../../afrinov-docs/docs/08-api/resource-model.md) | API Reference | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-08-008 | [Resource Model](../../afrinov-docs/docs/08-api/resource-model.md) | API Reference | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-09-001 | [Accessibility](../../afrinov-docs/docs/09-frontend/accessibility.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-002 | [Frontend Design System](../../afrinov-docs/docs/09-frontend/design-system.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-003 | [Frontend Architecture](../../afrinov-docs/docs/09-frontend/frontend-architecture.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
@@ -239,7 +239,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-ENG-013 | [Remediation plan](../engineering/REMEDIATION_PLAN.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-014 | [Readiness evidence report](../engineering/READINESS_EVIDENCE_REPORT.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-001 | [Afrinov Inventory & Operations Platform](../../README.md) | Repository Overview | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-GEN-002 | [Afrinov Inventory & Operations Platform — Documentation](../../afrinov-docs/docs/README.md) | Index | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-002 | [Afrinov Inventory & Operations Platform — Documentation](../../afrinov-docs/docs/README.md) | Index | 03/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-GEN-003 | [Architecture & Product Decision Log](../../decision-log.md) | Decision Records | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-004 | [Documentation index](../README.md) | Index | 02/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-005 | [Gap Analysis: AS-IS vs TO-BE](../../gap-analysis.md) | General | 26/11/2026 | Ntokozo Maselala |

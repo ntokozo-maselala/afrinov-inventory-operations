@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-005</b></td>
 <td align="center"><b><i>Domain Model</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-02 by="Ntokozo Maselala" body=0c51266dff75 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=d25d33e6da2e -->
 
 # Domain Model
 
@@ -66,7 +66,7 @@ Project 1----* DataPackIndex; Project 1----* DataPack *----1 QualityPlan, *----0
   and discount), VAT, notes, expected delivery date, created-by, signatures
   and lifecycle timestamps/actors.
 - **QualityPlan, QualityRecord, DataPackIndex, DataPack**: a project's quality
-  file (ADR-049 to ADR-059); see `entity-catalog.md`.
+  file (ADR-049 to ADR-064); see `entity-catalog.md`.
 - **GoodsReceipt**: id, number `GR-YYYY-NNNN`, optional PO, supplier,
   delivery/invoice reference, status, lines (material, location, quantity,
   optional PO line), received-by, received-at.

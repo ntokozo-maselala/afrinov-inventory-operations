@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-001</b></td>
 <td align="center"><b><i>Aggregate Model</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-02 by="Ntokozo Maselala" body=4197d4d72d90 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=b6baef41c344 -->
 
 # Aggregate Model
 
@@ -43,11 +43,12 @@ Project (aggregate root)        Recipient (aggregate root)
 
 QualityPlan (aggregate root)    -- every change takes the project's row FOR UPDATE first
    |-- QualityPlanStep[]           (replaced together when a draft is saved; records keep their step)
-   |-- signed copy
+   |     |-- QualityPlanSignOff[]  (one per column A, B, C; ADR-060)
 QualityRecord (aggregate root)
    |-- QualityRecordEvent[]        (added to only)
    |-- QualityFile[]
-   (QualityPlanStep referenced by id; held to the same project by a constraint trigger)
+   (QualityPlanStep referenced by id; held to the same project by a constraint trigger;
+    a report's request for inspection likewise, ADR-062)
 DataPackIndex (aggregate root)  DataPack (aggregate root; plan and index referenced by id)
 DataException (single-entity aggregate; added by the import, closed once)
 ```

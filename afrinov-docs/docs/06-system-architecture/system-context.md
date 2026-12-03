@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-010</b></td>
 <td align="center"><b><i>System Context</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-02 by="Ntokozo Maselala" body=f5ea786666e1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=dfd734d56571 -->
 
 # System Context
 
@@ -34,7 +34,7 @@ Procurement  Sales      Inventory  Operations   Quality    Reporting
                         PostgreSQL 16 (also holds uploaded files)
 
   Stock workbook (.xlsm) --> import:workbook CLI (one-off, see 07-data)
-  Paper forms (QCP, index, COC, concession, inspection report):
+  Paper forms (index, COC, a cylinder test's release):
       printed from Quality --> signed on paper --> scan uploaded
 ```
 
@@ -42,10 +42,10 @@ Procurement  Sales      Inventory  Operations   Quality    Reporting
 None. This platform is self-contained, replacing the stock workbook. No
 live integration exists (suppliers are contacted outside the system; no
 accounting system integration). The workbook enters once, through the
-command-line import; reports leave as downloaded Excel or PDF files. Clients
-never sign in: the forms they sign (the quality plan's column C) are printed
-from the system and their signed scans uploaded by Quality, and the data
-pack reaches them as a downloaded PDF (ADR-052, ADR-056).
+command-line import; reports leave as downloaded Excel or PDF files. A
+client's person signs in only to see and sign column C of their projects'
+quality plans (ADR-060); the data pack reaches them as a downloaded PDF
+(ADR-052).
 
 ## Future integration points
 Finance (stock valuation / GL posting), a document store for scanned

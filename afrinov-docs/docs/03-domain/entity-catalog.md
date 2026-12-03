@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-007</b></td>
 <td align="center"><b><i>Entity Catalog</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-02 by="Ntokozo Maselala" body=2c2dac8c1602 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=e42733d2bad6 -->
 
 # Entity Catalog
 
@@ -212,32 +212,35 @@ reconciliation runs.
   revision, stages and their steps (description, verification document, data
   book, check for A, B and C: H, W, R, V, S or C, remarks; in
   `quality_plan_steps`), revision note, who approved it and when, the
-  send-back note, by whom and when; its signed copy in
-  `quality_plan_signed_copies`.
+  send-back note, by whom and when; each step's clearances in
+  `quality_plan_sign_offs` (A, B, C; ADR-060).
 - **Lifecycle:** drafted from the template (`quality/qcp-template.ts`) by the
   Quality Engineer or the Workshop Manager; approved, or sent back with a
-  note, by the Workshop Manager or the Director standing in (ADR-055); printed,
-  signed on paper and its scan uploaded by the Quality Engineer once every
-  step is signed (ADR-056). Never edited once approved: a revision, with a
+  note, by the Workshop Manager or the Director standing in (ADR-055); signed in
+  the system step by step: A by the Workshop Manager, B by the Quality
+  Engineer, C by the client's person (ADR-060). Never edited once approved: a revision, with a
   reason, supersedes it when approved. One draft and one approved per
   project.
 - **Auditable:** yes.
 
 ## QualityRecord
 - **Purpose:** what proves a step: an NCR, concession, technical query,
-  Certificate of Conformance, document or Dimensional Inspection Report
-  (ADR-051, ADR-054).
+  Certificate of Conformance, document, request for inspection, Dimensional
+  Inspection Report or hydraulic cylinder test (ADR-051, ADR-054, ADR-062 to ADR-064).
 - **Attributes:** project, kind, number within the project (NCR-1438-001,
-  CR-, TQ-, DOC-; AFRI-COC-1438; an inspection report
+  CR-, TQ-, DOC-, RFI-, HCT-; AFRI-COC-1438; an inspection report
   AFRI-02A-1438-06-05-07-01), status, title, step of the plan, section (for a document), document
-  revision, index item, the paper form's fields (JSON checked by kind), its
+  revision, index item, the request a report was prepared from, the paper form's fields (JSON checked by kind), its
   files (`quality_files`: PDF, JPEG or PNG up to 10 MB, one may be its signed
   copy) and its events (`quality_record_events`, added to only).
 - **Lifecycle:** NCR: OPEN → CORRECTED → CLOSED (back to OPEN if not
-  effective). Concession: PENDING → APPROVED or REJECTED from its signed copy
-  (ADR-058). Technical query: OPEN → ANSWERED → CLOSED. COC: ISSUED.
-  Document: FILED. Inspection report: OPEN → CLOSED with a disposition per
-  part (ADR-059). Any may be WITHDRAWN with a reason.
+  effective). Concession: PENDING → APPROVED or REJECTED on screen (ADR-061).
+  Technical query: OPEN → ANSWERED → CLOSED. COC: ISSUED. Document: FILED.
+  Request for inspection: OPEN → CLOSED once every report it asks for is
+  closed (ADR-062, ADR-064). Inspection report: OPEN → PENDING (submitted) →
+  CLOSED (approved; external: on submission) (ADR-063). Hydraulic cylinder
+  test: OPEN → PENDING (submitted) → CLOSED (its signed release uploaded)
+  (ADR-064). Any may be WITHDRAWN with a reason.
 - **Auditable:** yes, every step.
 
 ## DataPackIndex

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-008</b></td>
 <td align="center"><b><i>State Machines</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-02 by="Ntokozo Maselala" body=a97dee06f8a2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=d75d55f2d1a3 -->
 
 # State Machines
 
@@ -117,8 +117,8 @@ what both outcomes share: no open order, open RFQ, tool on loan, write-off of
 its stock waiting for approval, or issue of its material waiting for the
 Workshop Manager (ADR-038, ADR-043). Completing it also needs every schedule
 done or cancelled (ADR-032) and, for Quality, no plan still a draft, no NCR
-open and, once a plan is approved, its signed copy uploaded (ADR-051,
-ADR-056); cancelling doesn't. Closing it needs close:project or being its
+open and every clearance on the plan in force signed (ADR-051, ADR-060);
+cancelling doesn't. Closing it needs close:project or being its
 manager (ADR-039). `GET /projects/:projectNumber/closing-check` lists what stands in the way
 (`closingBlockers` in `project.service.ts`).
 
@@ -126,7 +126,7 @@ manager (ADR-039). `GET /projects/:projectNumber/closing-check` lists what stand
 Retired: a rack is a Location of type Rack and follows the location's
 active/inactive status.
 
-## Quality Control Plan (ADR-049, ADR-055, ADR-056)
+## Quality Control Plan (ADR-049, ADR-055, ADR-060)
 ```
 (drafted) DRAFT -> APPROVED -> SUPERSEDED   (when a revision is approved)
           DRAFT -> (discarded)
@@ -137,23 +137,26 @@ approved or sent back only by the `WORKSHOP_MANAGER` or `DIRECTOR` role, and
 not while a step says nothing about how Workshop or Quality takes part. An
 APPROVED plan is never edited: a revision, with a reason, is a new DRAFT
 beside it, and approving it supersedes the plan in force. One DRAFT and one
-APPROVED plan per project (partial unique indexes). The plan in force is
-printed, signed on paper and its scan uploaded; that is not a state, but a
-project can't be completed without it.
+APPROVED plan per project (partial unique indexes). Each step of the plan in
+force is signed in the system column by column (A, B, C); that is not a
+state, but a project can't be completed until every clearance is given, and
+a step's B and C wait while a request for inspection of it is open.
 
-## Quality record (ADR-051, ADR-054, ADR-058, ADR-059)
+## Quality record (ADR-051, ADR-054, ADR-059, ADR-061 to ADR-064)
 ```
 NCR               OPEN -> CORRECTED -> CLOSED      (CLOSE with "not effective" or "not satisfied" goes back to OPEN)
-Concession        PENDING -> APPROVED | REJECTED   (recorded from the signed copy)
+Concession        PENDING -> APPROVED | REJECTED   (approved row by row on screen, released by the Workshop Manager)
 Technical query   OPEN -> ANSWERED -> CLOSED
 COC               ISSUED
 Document          FILED
-Inspection report OPEN -> CLOSED                   (with its signed copy and a disposition per part)
+Request           OPEN -> CLOSED                   (once every report it asks for is closed)
+Inspection report OPEN -> PENDING -> CLOSED        (readings submitted; reviewed and approved; external closes on submission)
+Cylinder test     OPEN -> PENDING -> CLOSED        (results submitted; closed by its signed release)
 any               -> WITHDRAWN                     (with a reason: by whoever raised it while open, by the Quality Engineer at any time)
 ```
 Each kind's statuses are held by a CHECK. Every step is a row of
-`quality_record_events`, only added. A concession or inspection report isn't
-edited once its signed copy is in.
+`quality_record_events`, only added. A concession isn't edited once anyone
+approves it; a submitted report or test only once sent back.
 
 ## Data pack index (ADR-053) and data pack (ADR-052)
 ```

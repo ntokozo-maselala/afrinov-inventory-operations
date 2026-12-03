@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-002</b></td>
 <td align="center"><b><i>Bounded Contexts</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-02 by="Ntokozo Maselala" body=3967d25c9ca7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=c757ad5c2fa9 -->
 
 # Bounded Contexts
 
@@ -50,7 +50,7 @@
 | Quality Context            |      | Sales Context              |
 | (module quality/, ADR-049) |      | (module sales/)            |
 | QualityPlan (+steps,       |      | SalesRfq (+lines)          |
-|  signed copy)              |      | LabourRate                 |
+|  sign-offs)                |      | LabourRate                 |
 | QualityRecord (+events,    |      | reads Procurement RFQ      |
 |  files)                    |      |  quotes for a project      |
 | DataPackIndex, DataPack    |      +----------------------------+
@@ -88,8 +88,8 @@ runs), `health/`.
   report and unit costs (ADR-041).
 - Quality moves no stock. It reads the project and its users' roles, and a
   project's close reads Quality back: a project is completed only with no
-  draft plan, no open NCR and, once a plan is approved, its signed copy
-  uploaded (ADR-051, ADR-056).
+  draft plan, no open NCR and every clearance on the plan in force signed
+  (ADR-051, ADR-060).
 - Sales prices a job from the project's Procurement RFQ quotes and the
   labour rates, and writes nothing in Procurement.
 
