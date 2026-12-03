@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-02 by="Ntokozo Maselala" body=ad43dc57ff21 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-03 by="Ntokozo Maselala" body=2b8dc0034de5 -->
 
 # Document Register
 
@@ -65,7 +65,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-04-008 | [Process: Supplier Management](../../afrinov-docs/docs/04-processes/supplier-management.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-009 | [Process: Tool Check-out and Check-in](../../afrinov-docs/docs/04-processes/tool-loans.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-010 | [Process: Quality Control of a Project](../../afrinov-docs/docs/04-processes/quality-control.md) | Business Process | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-04-011 | [Process: Project Control](../../afrinov-docs/docs/04-processes/project-control.md) | Business Process | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-04-011 | [Process: Project Control](../../afrinov-docs/docs/04-processes/project-control.md) | Business Process | 03/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-001 | [SAP Business Processes Studied](../../afrinov-docs/docs/05-sap-study/sap-business-processes.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-002 | [SAP Document Flow — What Was Studied](../../afrinov-docs/docs/05-sap-study/sap-document-flow.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-003 | [SAP Inventory Model — What Was Studied](../../afrinov-docs/docs/05-sap-study/sap-inventory-model.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
@@ -151,7 +151,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-13-017 | [Afrinov Inventory Platform: Stores and Procurement Separation Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/stores-procurement-separation-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-018 | [Technical Debt Register](../../afrinov-docs/docs/13-project-management/technical-debt.md) | Project Management | 27/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-019 | [Afrinov OMS: Quality Control Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/quality-control-roadmap.md) | Roadmap | 02/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-13-020 | [Project Control Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-control-roadmap.md) | Roadmap | 02/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-13-020 | [Project Control Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-control-roadmap.md) | Roadmap | 03/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-14-001 | [Acceptance Criteria (Go-Live)](../../afrinov-docs/docs/14-validation/acceptance-criteria.md) | Validation | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-14-002 | [Production Readiness — Summary](../../afrinov-docs/docs/14-validation/production-readiness.md) | Validation | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-14-003 | [Prototype Validation](../../afrinov-docs/docs/14-validation/prototype-validation.md) | Validation | 26/11/2026 | Ntokozo Maselala |

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-020</b></td>
 <td align="center"><b><i>Project Control Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-020 updated=2026-12-02 by="Ntokozo Maselala" body=efc247f0f460 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-020 updated=2026-12-03 by="Ntokozo Maselala" body=11b648259e98 -->
 
 # Project Control Roadmap
 
@@ -38,7 +38,7 @@ baselines and the board come from the
 | P2 | A trade on each worker; crews with planned hours on steps | Built |
 | P3 | Timesheets: recorded, submitted, approved, sent back, reopened; overtime split and priced | Built (replaces the crew sheet of D4) |
 | P4 | Monthly capacity by person and trade; "can we take this job?" | Built |
-| P5 | Project report, at-risk flag, board, Project control overview | Built (report prints or saves as PDF from the browser; no Excel export yet) |
+| P5 | Project report (screen, Excel, PDF), at-risk flag, hours and budget columns on the board, Project control overview | Built |
 | P6 | Moving off ClickUp: cut-over and import | Not started: the import waits for a ClickUp token or export (D7) |
 
 ## Requirements and where they are met
@@ -74,9 +74,10 @@ Verification: **IT** `integration/project-control.real-http.test.ts` (real HTTP,
 | PC-RPT-01 | Hours allowed, planned, booked, pending, forecast by trade and step | Meeting; page | `ControlService.project` | IT (11.5 h BM, 108 h GA planned) |
 | PC-RPT-02 | Spend: labour at the trade's rate with overtime; material received and owed; other at budget | Meeting; D5, D8 | `ControlService.project`, `materialOf` | IT (labour R 4 650) |
 | PC-RPT-03 | Material received, issued, returned and held for the project; never added to cost | Directive §5.6; ADR-043 | `materialsAccountability` | R (reads the ledger; quantities are covered by the ledger's own tests) |
-| PC-RPT-04 | One project report, cut to the role, with its as-of time and gaps | Meeting; pack FR-054 | `/projects/:n/report` | FE (panel tests); R |
+| PC-RPT-04 | One project report, cut to the role, with its as-of time and gaps, on screen, in Excel and as PDF | Meeting; pack FR-054; page P5 | `/projects/:n/report`; `projectReportExport.ts` | FE `projectReportExport.test.ts` (no spend or margin sheet when the server sent none) |
 | PC-RPT-05 | At-risk flag with a reason, on the board and report | Meeting | `setAtRisk` | IT "flags a job at risk…"; FE "marks a schedule at risk only with the reason" |
 | PC-RPT-06 | Every open job at a glance | Directive §5.7 | `GET /project-control/overview` | R |
+| PC-RPT-08 | Hours and budget columns on the board, the budget only for those who may see it | Page P5 | `ProjectBoard.tsx`, from the overview | FE `ProjectBoard.test.tsx` (money column hidden when the server sends none) |
 | PC-RPT-07 | Quality on the report: plan in force, signed copy, open NCRs, data pack | Recheck, 2 Dec | `ControlService.project` | IT (`quality` for the manager, not the store) |
 | PC-GOV-01 | A project isn't closed while its time waits; a step with hours isn't removed | Page | `closingBlockers`, `removeStep` | UT `project.service.test.ts`; IT "won't remove a step with hours…" |
 | PC-GOV-02 | The migration rolls back | AGENTS.md | `prisma/rollbacks/20260101000089_project_control.sql` | IT "rolls migration 89 back and forward again…" |
@@ -96,9 +97,6 @@ Verification: **IT** `integration/project-control.real-http.test.ts` (real HTTP,
 
 ## Known limitations
 
-- **No Excel export of the project report** yet: it prints, or saves as PDF
-  from the browser. The Stock used and Procurement savings pattern can be
-  reused.
 - **The overview works a project at a time** (`ControlService.overview` calls
   the project figures for each open job). Fine for tens of jobs; for hundreds,
   aggregate in SQL.

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-011</b></td>
 <td align="center"><b><i>Process: Project Control</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-02 by="Ntokozo Maselala" body=773bc31839f3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-03 by="Ntokozo Maselala" body=e399cf791502 -->
 
 # Process: Project Control
 
@@ -76,8 +76,9 @@ capacity by month, overtime by person and project, the project report
    by the Director. An approved day found wrong is reopened with a reason,
    corrected and approved again; its history keeps every version.
 5. **The figures follow.** The project page's *Hours, spend and material*,
-   the *Report*, *Project control* (every open job) and *Capacity* read what
-   was recorded.
+   the *Report* (on screen, or downloaded as Excel or PDF), the board's hours
+   and forecast cost columns, *Project control* (every open job) and
+   *Capacity* read what was recorded.
 
 ## Business rules
 

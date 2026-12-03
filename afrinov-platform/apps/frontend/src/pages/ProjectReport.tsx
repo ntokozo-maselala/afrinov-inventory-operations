@@ -1,7 +1,7 @@
 // The project report (ADR-060): schedule, hours, spend, material and quality
 // on one page, with when it was worked out, cut to what the person pulling it
-// may see, and printed or saved as PDF from the browser. Each copy says what
-// its figures can't show.
+// may see: on screen, printed, or downloaded as Excel or PDF
+// (projectReportExport.ts). Each copy says what its figures can't show.
 import { useParams, Link } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { PageHeader } from '../components/PageHeader';
@@ -9,6 +9,8 @@ import { Button } from '../components/Button';
 import { EmptyState, ErrorState } from '../components/EmptyState';
 import { Skeleton } from '../components/Skeleton';
 import { ProjectControlPanel } from '../components/ProjectControlPanel';
+import { DownloadMenu } from '../components/DownloadMenu';
+import { downloadProjectReport } from '../lib/projectReportExport';
 import { FRONTEND_ONLY } from '../api/client';
 import { formatDay } from '../lib/projectSchedule';
 import type { ControlFigures } from '../lib/projectControl';
@@ -24,7 +26,12 @@ export function ProjectReport() {
         <PageHeader
           title={`Report: ${projectNumber}`}
           breadcrumb={[{ label: 'Projects', to: '/projects' }, { label: projectNumber, to: `/projects/${enc}` }, { label: 'Report' }]}
-          actions={f && <Button variant="primary" onClick={() => window.print()}>Print or save as PDF</Button>}
+          actions={f && (
+            <>
+              <DownloadMenu onDownload={(format) => downloadProjectReport(f, format)} />
+              <Button variant="secondary" onClick={() => window.print()}>Print</Button>
+            </>
+          )}
         />
       </div>
       {FRONTEND_ONLY && <EmptyState title="Not in the demo build" description="The project report needs the platform's server." />}
