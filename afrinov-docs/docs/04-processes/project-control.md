@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-03 by="Ntokozo Maselala" body=f8c5f632aae8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-03 by="Ntokozo Maselala" body=ead987afb1cf -->
 
 # Process: Project Control
 
@@ -31,7 +31,7 @@ Schedules, baselines and the board are described in the
 | Director (`view:project_budget`, `accept:project_budget`, `approve:time`) | Sees budget, spend and margin; may accept a budget; approves a day the Workshop Manager recorded, or stands in for them; as `approve:time` also keeps the workshop activities, can add or switch one off |
 | CEO (`view:project_budget`, `view:time`) | Sees budget, spend and margin, timesheets and overtime |
 | Project manager (the project's `managerId`) | Plans each step's crew and hours, marks a job at risk; sees that project's budget and spend |
-| Workshop Manager (`record:time`, `approve:time`, `view:time`) | Records days; approves days someone else recorded (a timekeeper, the Director, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade |
+| Workshop Manager (`record:time`, `approve:time`, `view:time`) | Records days; approves days someone else recorded (a timekeeper, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade |
 | Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`, `view:reports`) | Records each person's day and submits it; views reports |
 | Store controller (`manage:recipients`) | Keeps the recipients list, a worker's trade among it |
 | Quality Engineer | Sees the plan, crew and hours like everyone; no rand; records no time (D12) |

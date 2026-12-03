@@ -20,7 +20,8 @@ export function ProjectReport() {
   const { projectNumber = '' } = useParams<{ projectNumber: string }>();
   const enc = encodeURIComponent(projectNumber);
   const figures = useApi<ControlFigures>(FRONTEND_ONLY ? null : `/projects/${enc}/control`);
-  const f = figures.data;
+  // A refresh refused (FORBIDDEN) keeps the old figures in data: use them only while they are merely stale.
+  const f = !figures.error || figures.stale ? figures.data : null;
   return (
     <div className="print:text-[11px]">
       <div className="print:hidden">

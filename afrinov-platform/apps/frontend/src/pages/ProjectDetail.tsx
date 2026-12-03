@@ -491,7 +491,8 @@ function ControlSection({ figures }: { figures: UseApiResult<ControlFigures> }) 
       {figures.error && !figures.stale && <ErrorState error={figures.error} onRetry={figures.reload} />}
       {figures.stale && <StaleDataNotice error={figures.error} onRetry={figures.reload} />}
       {figures.loading && !figures.data && <Skeleton h={160} />}
-      {figures.data && <ProjectControlPanel figures={figures.data} />}
+      {/* A refresh refused (FORBIDDEN) keeps the old figures in data: show them only while they are merely stale. */}
+      {figures.data && (!figures.error || figures.stale) && <ProjectControlPanel figures={figures.data} />}
     </section>
   );
 }

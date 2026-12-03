@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMinutes, clockOf, hoursText, localTimeFor, minutesText, monthLabel, shiftMonth, stretchesFromSuggestions, varianceTone } from './projectControl';
+import { addMinutes, clockOf, hoursText, localTimeFor, minutesText, monthLabel, nothingFlagged, shiftMonth, stretchesFromSuggestions, varianceText, varianceTone } from './projectControl';
 
 describe('Project Control helpers', () => {
   it('shows hours and minutes plainly', () => {
@@ -38,5 +38,19 @@ describe('Project Control helpers', () => {
     expect(monthLabel('2026-12')).toBe('December 2026');
     expect(shiftMonth('2026-12', 1)).toBe('2027-01');
     expect(shiftMonth('2027-01', -1)).toBe('2026-12');
+  });
+
+  it('says forecast cost against budget in words: no budget, on it, over or under', () => {
+    expect(varianceText(null)).toBe('no budget yet');
+    expect(varianceText(undefined)).toBe('no budget yet');
+    // The server sends "0.00", which is truthy: it is on budget, not under by R 0.
+    expect(varianceText('0.00')).toBe('on budget');
+    expect(varianceText('1870.00')).toMatch(/^over budget by R/);
+    expect(varianceText('-250.50')).toMatch(/^under budget by R/);
+  });
+
+  it('names the budget among what was checked only when the figures carry money', () => {
+    expect(nothingFlagged({ spend: null })).toBe('Nothing: on plan and within the allowance.');
+    expect(nothingFlagged({ spend: {} as never })).toMatch(/and the budget/);
   });
 });

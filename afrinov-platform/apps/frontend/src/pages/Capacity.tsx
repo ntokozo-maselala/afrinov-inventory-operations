@@ -74,6 +74,7 @@ export function Capacity() {
           <section className="surface-card p-4" aria-label="Can we take this job?">
             <h2 className="text-h3 text-surface-900 mb-2">Can we take this job?</h2>
             {canSeeQuotes && quotes.error && !quotes.stale && <ErrorState error={quotes.error} onRetry={quotes.reload} />}
+            {canSeeQuotes && quotes.stale && <StaleDataNotice error={quotes.error} onRetry={quotes.reload} label="Could not refresh the quotations" />}
             {canSeeQuotes ? (
               <div className="flex flex-wrap items-end gap-2">
                 <Field label="Quotation" htmlFor="cap-rfq" className="min-w-[16rem]">

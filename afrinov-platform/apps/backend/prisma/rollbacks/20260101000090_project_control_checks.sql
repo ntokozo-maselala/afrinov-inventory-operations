@@ -6,6 +6,12 @@
 --
 --   npx prisma db execute --file prisma/rollbacks/20260101000090_project_control_checks.sql
 --
+-- Prisma still lists the migration as applied afterwards, so put it back with
+-- its own script before running a version that has it, or the weaker checks
+-- stay in place:
+--
+--   npx prisma db execute --file prisma/migrations/20260101000090_project_control_checks/migration.sql
+--
 -- Safe to run twice. integration/project-control.real-http.test.ts runs it
 -- inside a transaction it then undoes.
 DROP INDEX IF EXISTS "work_activities_name_ci_key";

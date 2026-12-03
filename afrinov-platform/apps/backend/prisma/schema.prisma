@@ -541,6 +541,8 @@ model ProjectStepCrew {
 // waiting. Kept by the Workshop Manager; one in use is deactivated, never deleted.
 model WorkActivity {
   id        String   @id @default(uuid())
+  // Also unique whatever its case: work_activities_name_ci_key on lower(btrim(name)),
+  // migration 90, which Prisma's schema can't express.
   name      String   @unique
   active    Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at")

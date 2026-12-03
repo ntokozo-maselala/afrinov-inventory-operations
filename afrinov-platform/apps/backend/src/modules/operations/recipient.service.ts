@@ -113,7 +113,7 @@ async function changePin(
 ) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM "recipients" WHERE "id" = ${id} FOR UPDATE`;
-    const before = await tx.recipient.findUnique({ where: { id } });
+    const before = await tx.recipient.findUnique({ where: { id }, include: TRADE });
     if (!before) throw Errors.notFound('Recipient');
     const after = await tx.recipient.update({ where: { id }, data: await decide(before), include: TRADE });
     await tx.auditLogEntry.create({
@@ -176,7 +176,7 @@ export const RecipientService = {
   },
 
   async update(input: UpdateRecipientInput, actorId: string) {
-    const before = await prisma.recipient.findUnique({ where: { id: input.id } });
+    const before = await prisma.recipient.findUnique({ where: { id: input.id }, include: TRADE });
     if (!before) throw Errors.notFound('Recipient');
     const data: Prisma.RecipientUpdateInput = {};
     if (input.name !== undefined) {
