@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { Modal, Drawer } from './Modal';
 
 describe('components/Modal.tsx', () => {
@@ -22,7 +22,17 @@ describe('components/Modal.tsx', () => {
       render(<Modal open={true} onClose={() => {}} title="Title">Content</Modal>);
       const dialog = screen.getByRole('dialog');
       expect(dialog).toHaveAttribute('aria-modal', 'true');
-      expect(dialog).toHaveAttribute('aria-labelledby', 'modal-title');
+      // Named by its own title, so a dialog opened over another isn't named by the one beneath.
+      expect(screen.getByRole('dialog', { name: 'Title' })).toBe(dialog);
+      expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)).toHaveTextContent('Title');
+    });
+
+    it('names a dialog opened over another by its own title', () => {
+      render(<><Modal open onClose={() => {}} title="Record">Under</Modal><Modal open onClose={() => {}} title="Confirm">Over</Modal></>);
+      expect(screen.getByRole('dialog', { name: 'Record' })).toHaveTextContent('Under');
+      expect(screen.getByRole('dialog', { name: 'Confirm' })).toHaveTextContent('Over');
+      cleanup();
+      document.body.style.overflow = '';
     });
 
     it('renders description when provided', () => {
@@ -86,7 +96,7 @@ describe('components/Modal.tsx', () => {
       render(<Drawer open={true} onClose={() => {}} title="Title">Content</Drawer>);
       const dialog = screen.getByRole('dialog');
       expect(dialog).toHaveAttribute('aria-modal', 'true');
-      expect(dialog).toHaveAttribute('aria-labelledby', 'drawer-title');
+      expect(screen.getByRole('dialog', { name: 'Title' })).toBe(dialog);
     });
 
     it('renders close button with aria-label', () => {

@@ -11,13 +11,15 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
+import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer, clientPerson, signWholePlan } from './helpers.js';
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000076_quality_plans.sql');
 // Rollbacks run newest first: signed copies (85), records (79) and packs (80, 81) hang on the plans.
 const ROLLBACK_86 = resolve(process.cwd(), 'prisma/rollbacks/20260101000086_quality_integrity.sql');
 const MIGRATION_86 = resolve(process.cwd(), 'prisma/migrations/20260101000086_quality_integrity/migration.sql');
 const MIGRATION_82 = resolve(process.cwd(), 'prisma/migrations/20260101000082_inspection_report_kind/migration.sql');
+const ROLLBACK_88 = resolve(process.cwd(), 'prisma/rollbacks/20260101000088_quality_sign_offs.sql');
+const MIGRATION_88 = resolve(process.cwd(), 'prisma/migrations/20260101000088_quality_sign_offs/migration.sql');
 const ROLLBACK_85 = resolve(process.cwd(), 'prisma/rollbacks/20260101000085_quality_plan_signed_copy.sql');
 const MIGRATION_85 = resolve(process.cwd(), 'prisma/migrations/20260101000085_quality_plan_signed_copy/migration.sql');
 const ROLLBACK_79 = resolve(process.cwd(), 'prisma/rollbacks/20260101000079_quality_records.sql');
@@ -37,6 +39,7 @@ type Check = 'H' | 'W' | 'R' | 'V' | 'S' | 'C' | null;
 interface Step {
   id: string; number: string; description: string; verificationDocument: string | null; dataBook: boolean;
   workshopCheck: Check; qualityCheck: Check; clientCheck: Check; remarks: string | null;
+  signOffs: Partial<Record<'A' | 'B' | 'C', { by: { id: string; name: string }; initials: string; at: string }>>;
 }
 interface Stage { stageNo: number; name: string; steps: Step[] }
 interface Plan {
@@ -44,7 +47,7 @@ interface Plan {
   clientOrderNumber: string | null; item: string; quantity: string | null; drawingNumber: string | null; drawingRevision: string | null;
   revisionNote: string | null; approvedBy: { id: string; name: string } | null; approvedAt: string | null;
   sentBack: { note: string; by: { id: string; name: string } | null; at: string; changedSince: boolean } | null;
-  signedCopy: { fileName: string; contentType: string; size: number; uploadedBy: { id: string } | null; uploadedAt: string } | null;
+  progress: { cleared: number; required: number };
   stages: Stage[];
 }
 interface ProjectPlans {
@@ -70,7 +73,6 @@ describe('Quality Control Plans over real HTTP', () => {
   let quality: ReturnType<typeof client>;
   let qualityId: string;
   let qualityToken: string;
-  let workshopToken: string;
   let managerToken: string;
   let workshop: ReturnType<typeof client>;
   let workshopId: string;
@@ -88,16 +90,13 @@ describe('Quality Control Plans over real HTTP', () => {
     return { api: client(server.port, token), id: made.body.id, token };
   }
   const get = (token: string, path: string) => fetch(`http://127.0.0.1:${server.port}/api/v1${path}`, { headers: { authorization: `Bearer ${token}` } });
-  const upload = (token: string, id: string, data: Buffer, name = 'QCP signed.pdf') => fetch(`http://127.0.0.1:${server.port}/api/v1/quality-plans/${id}/signed-copy`, {
-    method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) }, body: new Uint8Array(data),
-  });
 
   beforeAll(async () => {
     server = await startServer();
     adminToken = await login(server.port, ADMIN_EMAIL, requireAdminPassword());
     admin = client(server.port, adminToken);
     ({ api: quality, id: qualityId, token: qualityToken } = await user('quality', ['QUALITY_ENGINEER']));
-    ({ api: workshop, id: workshopId, token: workshopToken } = await user('workshop', ['WORKSHOP_MANAGER']));
+    ({ api: workshop, id: workshopId } = await user('workshop', ['WORKSHOP_MANAGER']));
     ({ api: director, id: directorId } = await user('director', ['DIRECTOR']));
     const pm = await user('manager', ['VIEWER']);
     manager = pm.api;
@@ -109,7 +108,6 @@ describe('Quality Control Plans over real HTTP', () => {
   });
 
   afterAll(async () => {
-    await prisma.qualityPlanSignedCopy.deleteMany({ where: { plan: { projectNumber: { in: [projectNumber, closedProject] } } } });
     await prisma.qualityPlan.deleteMany({ where: { projectNumber: { in: [projectNumber, closedProject] } } });
     await server?.close();
   });
@@ -313,7 +311,7 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(superseded.body.map((p) => p.id)).toEqual([rev0.id]);
   });
 
-  it('prints the plan in force for signing on paper, and no draft or superseded revision', async () => {
+  it('prints the plan in force, and no draft or superseded revision', async () => {
     const sheet = await get(qualityToken, `/quality-plans/${rev1.id}/print`);
     expect(sheet.status).toBe(200);
     expect(sheet.headers.get('content-type')).toBe('application/pdf');
@@ -327,32 +325,86 @@ describe('Quality Control Plans over real HTTP', () => {
     expect((await old.json()).error.message).toContain('superseded');
   });
 
-  it('keeps a project open until the plan signed on paper is uploaded, by the Quality Engineer only', async () => {
+  let customer: { api: ReturnType<typeof client>; id: string; token: string };
+
+  it('keeps a client account to the plans of its own projects (ADR-059)', async () => {
+    customer = await clientPerson(server.port, admin, `${run}-own`, [projectNumber]);
+    const listed = await customer.api<Array<{ projectNumber: string }>>('GET', '/quality-plans');
+    expect(listed.status).toBe(200);
+    expect([...new Set(listed.body.map((p) => p.projectNumber))]).toEqual([projectNumber]);
+    expect((await customer.api('GET', `/quality-plans/${rev1.id}`)).status).toBe(200);
+    expect((await customer.api('GET', `/projects/${projectNumber}/quality-plans`)).status).toBe(200);
+    expect((await customer.api('GET', `/projects/${projectNumber}`)).status).toBe(200);
+    expect((await get(customer.token, `/quality-plans/${rev1.id}/print`)).status).toBe(200);
+    // Nothing else, though many of these answer any other signed-in person.
+    for (const path of ['/materials', '/suppliers', '/projects', `/projects/${closedProject}`, '/recipients', '/settings', `/projects/${projectNumber}/quality-records`, `/projects/${projectNumber}/data-pack`, '/quality-plans/waiting']) {
+      expect((await customer.api('GET', path)).status, path).toBe(403);
+    }
+    expect((await customer.api('GET', '/auth/me')).status).toBe(200);
+    // Another client's person sees none of it.
+    const other = await clientPerson(server.port, admin, `${run}-other`, [closedProject]);
+    expect((await other.api<unknown[]>('GET', `/quality-plans?projectNumber=${projectNumber}`)).body).toEqual([]);
+    expect((await other.api('GET', `/quality-plans/${rev1.id}`)).status).toBe(403);
+    expect((await other.api('GET', `/projects/${projectNumber}`)).status).toBe(403);
+    // A client account holds the Client role alone, and only it is given projects.
+    expect((await admin('POST', '/users', { email: `it-mixed-${run}@example.test`, name: 'Mixed', password: `It-${run}-mixed`, roleNames: ['CLIENT', 'VIEWER'], mustChangePassword: false })).status).toBe(400);
+    expect((await admin('POST', '/users', { email: `it-given-${run}@example.test`, name: 'Given', password: `It-${run}-given`, roleNames: ['VIEWER'], clientProjects: [projectNumber], mustChangePassword: false })).status).toBe(400);
+    const shown = await admin<{ phone: string | null; clientProjects: Array<{ projectNumber: string }> }>('GET', `/users/${customer.id}`);
+    expect(shown.body).toMatchObject({ phone: '011 555 0100', clientProjects: [{ projectNumber }] });
+  });
+
+  it('signs each column by its role, only where the column has a check, once, and lets the signer take it back (ADR-059)', async () => {
+    const steps = rev1.stages.flatMap((st) => st.steps);
+    const first = steps[0]!;
+    const witnessed = steps.find((st) => st.clientCheck !== null)!;
+    const noClient = steps.find((st) => st.clientCheck === null)!;
+    const sign = (who: ReturnType<typeof client>, stepId: string, party: 'A' | 'B' | 'C') => who<Plan & ApiErrorBody>('POST', `/quality-plan-steps/${stepId}/sign-offs`, { party });
+    const before = (await quality<Plan>('GET', `/quality-plans/${rev1.id}`)).body.progress;
+    expect(before.cleared).toBe(0);
+    expect(before.required).toBeGreaterThan(steps.length);
+
+    const a = await sign(workshop, first.id, 'A');
+    expect(a.status).toBe(201);
+    const signedStep = a.body.stages.flatMap((st) => st.steps).find((st) => st.id === first.id)!;
+    expect(signedStep.signOffs.A).toMatchObject({ by: { id: workshopId } });
+    expect(signedStep.signOffs.A!.initials).toMatch(/^[A-Z]{1,4}$/);
+    expect(a.body.progress.cleared).toBe(1);
+    // Each column by its own role: an Admin only by holding it.
+    expect((await sign(quality, first.id, 'A')).status).toBe(403);
+    expect((await sign(workshop, first.id, 'B')).status).toBe(403);
+    expect((await sign(admin, first.id, 'B')).status).toBe(403);
+    expect((await sign(customer.api, first.id, 'B')).status).toBe(403);
+    expect((await sign(quality, first.id, 'B')).status).toBe(201);
+    expect((await sign(workshop, first.id, 'A')).status).toBe(409);
+    // Column C by the client's person given the project, only where the step asks for the client.
+    const c = await sign(customer.api, noClient.id, 'C');
+    expect(c.status).toBe(400);
+    expect(c.body.error.message).toContain('asks nothing of Client');
+    expect((await sign(quality, witnessed.id, 'C')).status).toBe(403);
+    expect((await sign(customer.api, witnessed.id, 'C')).status).toBe(201);
+    // Taken back only by whoever gave it.
+    expect((await quality('DELETE', `/quality-plan-steps/${first.id}/sign-offs/A`)).status).toBe(403);
+    const back = await workshop<Plan>('DELETE', `/quality-plan-steps/${first.id}/sign-offs/A`);
+    expect(back.status).toBe(200);
+    expect(back.body.stages.flatMap((st) => st.steps).find((st) => st.id === first.id)!.signOffs.A).toBeUndefined();
+    expect((await workshop('DELETE', `/quality-plan-steps/${first.id}/sign-offs/Z`)).status).toBe(400);
+    // Only the plan in force: never a superseded revision.
+    const old = rev0.stages.flatMap((st) => st.steps)[0]!;
+    expect((await sign(workshop, old.id, 'A')).status).toBe(409);
+    // The list carries the figure too.
+    const listed = await quality<Array<{ id: string; progress: { cleared: number; required: number } }>>('GET', `/quality-plans?projectNumber=${projectNumber}`);
+    expect(listed.body.find((p) => p.id === rev1.id)?.progress.cleared).toBe(2);
+  });
+
+  it('keeps the project open until every clearance on the plan in force is signed', async () => {
     const open = await admin<ApiErrorBody>('PATCH', `/projects/${projectNumber}`, { status: 'COMPLETED' });
     expect(open.status).toBe(409);
-    expect(open.body.error.message).toContain("isn't uploaded signed yet");
-
-    const scan = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
-    expect((await upload(workshopToken, rev1.id, scan)).status).toBe(403);
-    // Admin holds manage:quality but not the Quality Engineer's role.
-    expect((await upload(adminToken, rev1.id, scan)).status).toBe(403);
-    expect((await upload(qualityToken, rev1.id, Buffer.from('not a scan'))).status).toBe(400);
-    expect((await upload(qualityToken, rev0.id, scan)).status).toBe(409);
-    const first = await upload(qualityToken, rev1.id, scan, 'QCP first.pdf');
-    expect(first.status).toBe(200);
-    expect(((await first.json()) as Plan).signedCopy).toMatchObject({ fileName: 'QCP first.pdf', contentType: 'application/pdf', size: scan.length, uploadedBy: { id: qualityId } });
-    // A wrong scan is replaced; both uploads are in the audit log.
-    const second = await upload(qualityToken, rev1.id, scan, 'QCP signed.pdf');
-    expect(((await second.json()) as Plan).signedCopy?.fileName).toBe('QCP signed.pdf');
-    expect(await prisma.auditLogEntry.count({ where: { entityType: 'QualityPlan', entityId: rev1.id, action: 'UPLOAD_SIGNED' } })).toBe(2);
-
-    const down = await get(managerToken, `/quality-plans/${rev1.id}/signed-copy`);
-    expect(down.status).toBe(200);
-    expect(down.headers.get('content-type')).toBe('application/pdf');
-    expect(Buffer.from(await down.arrayBuffer()).equals(scan)).toBe(true);
-    expect((await get(qualityToken, `/quality-plans/${rev0.id}/signed-copy`)).status).toBe(404);
-    const listed = await quality<Array<{ id: string; signedCopy: { uploadedAt: string } | null }>>('GET', `/quality-plans?projectNumber=${projectNumber}`);
-    expect(listed.body.find((p) => p.id === rev1.id)?.signedCopy).not.toBeNull();
+    expect(open.body.error.message).toContain('clearances still to sign');
+    const current = (await quality<Plan>('GET', `/quality-plans/${rev1.id}`)).body;
+    const done = await signWholePlan<Plan>(current, { A: workshop, B: quality, C: customer.api });
+    expect(done.progress.cleared).toBe(done.progress.required);
+    const sheet = await get(customer.token, `/quality-plans/${rev1.id}/print`);
+    expect(sheet.status).toBe(200);
   });
 
   it('discards an unwanted draft revision, and logs each step of a plan', async () => {
@@ -369,7 +421,7 @@ describe('Quality Control Plans over real HTTP', () => {
     const actions = await prisma.auditLogEntry.findMany({
       where: { entityType: 'QualityPlan', entityId: { in: [rev0.id, rev1.id, draft.body.id] } }, orderBy: { createdAt: 'asc' }, select: { action: true },
     });
-    expect(new Set(actions.map((a) => a.action))).toEqual(new Set(['CREATE', 'UPDATE', 'SEND_BACK', 'APPROVE', 'REVISE', 'DISCARD', 'UPLOAD_SIGNED']));
+    expect(new Set(actions.map((a) => a.action))).toEqual(new Set(['CREATE', 'UPDATE', 'SEND_BACK', 'APPROVE', 'REVISE', 'DISCARD', 'SIGN', 'UNSIGN']));
   });
 
   it('keeps one draft and one approved plan per project in the database itself', async () => {
@@ -386,25 +438,46 @@ describe('Quality Control Plans over real HTTP', () => {
     })).rejects.toThrow(/quality_plans_approval_check/);
   });
 
-  it('completes the project once its plan in force is uploaded signed', async () => {
+  it('completes the project once its plan in force is signed throughout', async () => {
     expect((await admin('PATCH', `/projects/${projectNumber}`, { status: 'COMPLETED' })).status).toBe(200);
-    // A plan of a closed project takes no more uploads.
-    expect((await upload(qualityToken, rev1.id, Buffer.from('%PDF-1.4\n%%EOF\n'))).status).toBe(409);
+    // A plan of a closed project takes no more clearances, nor gives any back.
+    const step = rev1.stages.flatMap((st) => st.steps)[0]!;
+    expect((await workshop('DELETE', `/quality-plan-steps/${step.id}/sign-offs/A`)).status).toBe(409);
+  });
+
+  it('rolls migration 88 back and forward again, inside a transaction it then undoes', async () => {
+    const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('quality_plan_sign_offs', 'client_project_access')`)[0]!.n;
+    const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_88)) await tx.$executeRawUnsafe(statement);
+      expect(await tables(tx)).toBe(0);
+      for (const statement of statements(ROLLBACK_88)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_88)) await tx.$executeRawUnsafe(statement);
+      expect(await tables(tx)).toBe(2);
+      throw new LookedOnly();
+    }, { timeout: 30_000 });
+    await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+    expect(await tables(prisma)).toBe(2);
   });
 
   it('rolls migration 85 back and forward again, inside a transaction it then undoes', async () => {
     const table = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename = 'quality_plan_signed_copies'`)[0]!.n;
+    // 88 dropped the table again (ADR-059): its rollback puts it back, and 85's takes it away.
     const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_88)) await tx.$executeRawUnsafe(statement);
+      expect(await table(tx)).toBe(1);
       for (const statement of statements(ROLLBACK_85)) await tx.$executeRawUnsafe(statement);
       expect(await table(tx)).toBe(0);
       for (const statement of statements(ROLLBACK_85)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_85)) await tx.$executeRawUnsafe(statement);
       expect(await table(tx)).toBe(1);
+      for (const statement of statements(MIGRATION_88)) await tx.$executeRawUnsafe(statement);
+      expect(await table(tx)).toBe(0);
       throw new LookedOnly();
     }, { timeout: 30_000 });
     await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
-    expect(await table(prisma)).toBe(1);
+    expect(await table(prisma)).toBe(0);
   });
 
   it('rolls migration 84 back and forward again, inside a transaction it then undoes', async () => {
@@ -429,6 +502,7 @@ describe('Quality Control Plans over real HTTP', () => {
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE p.code IN ('view:quality', 'manage:quality')`)[0]!.n;
     const before = await grants(prisma);
     const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_88)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_85)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_81)) await tx.$executeRawUnsafe(statement);
@@ -446,6 +520,7 @@ describe('Quality Control Plans over real HTTP', () => {
       for (const statement of statements(MIGRATION_81)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_85)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_86)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_88)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(2);
       expect(await grants(tx)).toBeGreaterThanOrEqual(6);
       throw new LookedOnly();

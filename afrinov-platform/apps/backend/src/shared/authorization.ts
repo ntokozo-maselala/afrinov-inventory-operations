@@ -16,6 +16,8 @@ export interface AccountState {
   passwordChangedAt: Date | null;
   /** Sign-ins that began before this were signed out (system audit F7). */
   signedOutBefore: Date | null;
+  /** Their only role is CLIENT: a client's person, kept to their plans by the client fence (ADR-059). */
+  clientOnly: boolean;
 }
 
 // DB-fresh active check. A token issued before a user was deactivated still
@@ -35,13 +37,15 @@ export async function accountInDb(userId: string, req?: FastifyRequest): Promise
   }
   const row = await prisma.user.findUnique({
     where: { id: userId },
-    select: { active: true, mustChangePassword: true, passwordChangedAt: true, signedOutBefore: true },
+    select: { active: true, mustChangePassword: true, passwordChangedAt: true, signedOutBefore: true, roles: { select: { role: { select: { name: true } } } } },
   });
+  const roleNames = (row?.roles ?? []).map((r) => r.role.name as string);
   const account = {
     active: !!row?.active,
     mustChangePassword: row?.mustChangePassword === true,
     passwordChangedAt: row?.passwordChangedAt ?? null,
     signedOutBefore: row?.signedOutBefore ?? null,
+    clientOnly: roleNames.length > 0 && roleNames.every((n) => n === 'CLIENT'),
   };
   if (req) accountCache.set(req, account);
   return account;

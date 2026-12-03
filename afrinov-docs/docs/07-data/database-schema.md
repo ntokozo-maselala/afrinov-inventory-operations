@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-002</b></td>
 <td align="center"><b><i>Database Schema</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-01 by="Sbonakaliso Ngcobo" body=dee43e31737f -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-02 by="Sbonakaliso Ngcobo" body=696f952009fd -->
 
 # Database Schema
 
@@ -21,13 +21,14 @@ Quantities and money are `DECIMAL(18,4)`.
 ## Identity & access
 | Table (model) | Key columns | Constraints and notes |
 |---|---|---|
-| `users` (User) | id, email, name, password_hash, active | email unique; `active` default true |
+| `users` (User) | id, email, name, password_hash, active, phone | email unique; `active` default true; phone printed on the quality plans they sign (ADR-059), CHECK 1 to 30 characters |
+| `client_project_access` (ClientProjectAccess) | user_id, project_number, granted by and at | ADR-059; the projects a client's person sees and signs for; key (user_id, project_number); user and project FKs cascade |
 | `roles` (Role) | id, name (enum RoleName), description | name unique |
 | `permissions` (Permission) | id, code (`action:resource`), description | code unique |
 | `user_roles` (UserRole) | user_id, role_id | composite PK; cascade on delete |
 | `role_permissions` (RolePermission) | role_id, permission_id | composite PK; cascade on delete |
 
-`RoleName`: ADMIN, STORE_CONTROLLER, PROCUREMENT, APPROVER, TECHNICIAN, VIEWER, PROCUREMENT_MANAGER, DIRECTOR, CEO, WORKSHOP_MANAGER, SALES, QUALITY_ENGINEER.
+`RoleName`: ADMIN, STORE_CONTROLLER, PROCUREMENT, APPROVER, TECHNICIAN, VIEWER, PROCUREMENT_MANAGER, DIRECTOR, CEO, WORKSHOP_MANAGER, SALES, QUALITY_ENGINEER, CLIENT.
 
 ## Master data
 | Table (model) | Key columns | Constraints and notes |
@@ -92,8 +93,8 @@ A project's Quality Control Plan (ADR-048), printed as AFRI-02A-<job>-06-05-02. 
 | Table (model) | Key columns | Constraints and notes |
 |---|---|---|
 | `quality_plans` (QualityPlan) | project_number, revision, status, client_order_number, item, quantity, drawing_number, drawing_revision, revision_note, created_by, approved_by and at, sent_back_note, sent_back_by and at (the latest send-back of a draft, ADR-054) | (project_number, revision) unique, revision 0 up; at most one DRAFT and one APPROVED per project (partial unique indexes `quality_plans_one_draft_key`, `quality_plans_one_approved_key`); CHECKs: a draft has no approval, an approved or superseded plan has its approval time; a send-back has its note and time together; project FK restrict |
-| `quality_plan_signed_copies` (QualityPlanSignedCopy) | plan_id (the key), file_name, content_type, size, data (bytes), uploaded by and at | ADR-055; the plan signed on paper and stamped, uploaded by the Quality Engineer once every step is signed; one per plan, replaced by a later upload (each audited); CHECKs: size 1 byte to 10 MB, type PDF, JPEG or PNG; plan FK restrict |
-| `quality_records` (QualityRecord) | project_number, kind (NCR, CONCESSION, TECHNICAL_QUERY, COC, DOCUMENT, INSPECTION_REPORT (ADR-053)), number, status, title, step_id, section, document_revision, fields (JSON, by kind: a concession's supplier and description too, ADR-057; an inspection report's parts with each part's disposition and NCR reference once closed, ADR-058), created by and at | ADR-050; index_item_key the data pack index item it is filed under (ADR-052); number unique (NCR-<job>-001, CR-, TQ-, DOC-, AFRI-COC-<job>, AFRI-02A-<job>-06-05-07-01 for an inspection report, OPEN or CLOSED); CHECKs: each kind to its own statuses (any may be WITHDRAWN), a section only and always on a document; a concession's outcome is recorded from its signed copy (ADR-057); step FK set null, and the step on a plan of the record's own project (constraint trigger, migration 86); project FK restrict |
+| `quality_plan_sign_offs` (QualityPlanSignOff) | step_id, party (`QualityParty`: A, B, C), signed by and at | ADR-059 (replaces ADR-055's `quality_plan_signed_copies`, dropped by migration 88); a step's column cleared, by role; one per step and column (unique); step FK cascade, signer FK restrict |
+| `quality_records` (QualityRecord) | project_number, kind (NCR, CONCESSION, TECHNICAL_QUERY, COC, DOCUMENT, INSPECTION_REPORT (ADR-053), INSPECTION_REQUEST (ADR-061)), number, status, title, step_id, section, document_revision, fields (JSON, by kind: a concession's supplier and description too, ADR-057; an inspection report's parts with each part's disposition and NCR reference once closed, ADR-058, and each row's reading, judgement and result with the signatures (Created, Reviewed, Approved), ADR-062; an inspection report OPEN, PENDING once submitted (migration 91), then CLOSED), created by and at | ADR-050; index_item_key the data pack index item it is filed under (ADR-052); number unique (NCR-<job>-001, CR-, TQ-, DOC-, AFRI-COC-<job>, AFRI-02A-<job>-06-05-07-01 for an inspection report, OPEN or CLOSED; RFI-<job>-001 for a request for inspection, OPEN until its report is closed, then CLOSED); inspection_request_id: the request a report was prepared from (FK restrict, only on an inspection report, one report not withdrawn per request by a partial unique index, the request of the report's own project by constraint trigger, migration 90); CHECKs: each kind to its own statuses (any may be WITHDRAWN), a section only and always on a document; a concession's approvals, row by row, and any rejection are kept in its fields (`approvals`, `rejection`, ADR-060); step FK set null, and the step on a plan of the record's own project (constraint trigger, migration 86); project FK restrict |
 | `quality_record_events` (QualityRecordEvent) | record_id, action, actor_id, at, note, data | each step of a record as it stood; only added; cascade on delete of the record |
 | `quality_files` (QualityFile) | record_id, file_name, content_type, size, data (bytes), signed_copy (the signed scan of a COC or inspection report printed from the system, ADR-053), uploaded by and at | CHECKs: size 1 byte to 10 MB, type PDF, JPEG or PNG (read from the first bytes); cascade on delete of the record |
 | `data_pack_index_template_items` (DataPackIndexTemplateItem) | position, name, fixed (INDEX, QCP), default_section, default_kinds, updated by and at | ADR-052; position unique; seeded with AFRI-1404's index |

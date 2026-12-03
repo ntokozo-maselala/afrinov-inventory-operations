@@ -511,8 +511,8 @@ export function SettingsAppearance() {
 }
 
 // ── Users & permissions ───────────────────────────────────────────────
-type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER';
-const ALL_ROLES: RoleName[] = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'APPROVER', 'TECHNICIAN', 'VIEWER'];
+type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'CLIENT';
+const ALL_ROLES: RoleName[] = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'CLIENT'];
 const ROLE_LABEL: Record<RoleName, string> = {
   ADMIN: 'Administrator',
   STORE_CONTROLLER: 'Store controller',
@@ -526,6 +526,7 @@ const ROLE_LABEL: Record<RoleName, string> = {
   WORKSHOP_MANAGER: 'Workshop Manager',
   SALES: 'Sales',
   QUALITY_ENGINEER: 'Quality Engineer',
+  CLIENT: "Client (signs its projects' quality plans)",
 };
 
 interface AdminUser {
@@ -537,6 +538,10 @@ interface AdminUser {
   mustChangePassword?: boolean;
   createdAt: string;
   roles: { role: { name: RoleName } }[];
+  /** Printed beside their name on the quality plans they sign (ADR-059). */
+  phone?: string | null;
+  /** A client's person: the projects whose quality plans they see and sign (ADR-059). */
+  clientProjects?: Array<{ projectNumber: string }>;
 }
 
 /**
@@ -567,12 +572,20 @@ function UserForm({ initial, onCancel, onSaved, onError }: UserFormProps) {
   const [confirm, setConfirm] = useState('');
   const [roles, setRoles] = useState<RoleName[]>(initial?.roles?.map((r) => r.role.name) ?? ['VIEWER']);
   const [active, setActive] = useState(initial?.active ?? true);
+  const [phone, setPhone] = useState(initial?.phone ?? '');
+  const [projects, setProjects] = useState<string[]>(initial?.clientProjects?.map((p) => p.projectNumber) ?? []);
+  const isClient = roles.includes('CLIENT');
+  const projectList = useApi<Array<{ projectNumber: string; name?: string | null; client?: string | null; status?: string }>>(isClient ? '/projects' : null);
   const [busy, setBusy] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   function toggleRole(r: RoleName): void {
-    setRoles((prev) => prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]);
+    // A client account holds the Client role alone (ADR-059): choosing it clears the others, and another clears it.
+    setRoles((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : r === 'CLIENT' ? ['CLIENT'] : [...prev.filter((x) => x !== 'CLIENT'), r]));
+  }
+  function toggleProject(p: string): void {
+    setProjects((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]));
   }
 
   async function submit(e: React.FormEvent) {
@@ -588,6 +601,8 @@ function UserForm({ initial, onCancel, onSaved, onError }: UserFormProps) {
       if (password !== confirm) errs.confirm = 'Passwords do not match.';
     }
     if (roles.length === 0) errs.roles = 'Select at least one role.';
+    if (isClient && projects.length === 0) errs.clientProjects = 'Give the client at least one project.';
+    if (phone.trim().length > 30) errs.phone = 'At most 30 characters.';
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
       setValidation('Please correct the highlighted fields.');
@@ -596,10 +611,10 @@ function UserForm({ initial, onCancel, onSaved, onError }: UserFormProps) {
     setBusy(true);
     try {
       if (isEdit && initial?.id) {
-        await api.patch(`/users/${initial.id}`, { name: name.trim(), active, roleNames: roles });
+        await api.patch(`/users/${initial.id}`, { name: name.trim(), active, roleNames: roles, phone: phone.trim() || null, clientProjects: isClient ? projects : [] });
         onSaved(`User ${name.trim()} updated.`);
       } else {
-        await api.post('/users', { name: name.trim(), email: email.trim().toLowerCase(), password, roleNames: roles });
+        await api.post('/users', { name: name.trim(), email: email.trim().toLowerCase(), password, roleNames: roles, phone: phone.trim() || null, ...(isClient ? { clientProjects: projects } : {}) });
         onSaved(`User ${name.trim()} created.`);
       }
     } catch (err) {
@@ -640,6 +655,9 @@ function UserForm({ initial, onCancel, onSaved, onError }: UserFormProps) {
         <Field label="Email" htmlFor="usr-email" required error={fieldErrors.email}>
           <Input id="usr-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} invalid={!!fieldErrors.email} disabled={isEdit} autoComplete="off" />
         </Field>
+        <Field label="Telephone" htmlFor="usr-phone" help="Printed beside their name on the quality plans they sign." error={fieldErrors.phone}>
+          <Input id="usr-phone" type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} invalid={!!fieldErrors.phone} autoComplete="off" />
+        </Field>
       </div>
       {!isEdit && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -662,6 +680,20 @@ function UserForm({ initial, onCancel, onSaved, onError }: UserFormProps) {
           ))}
         </div>
       </Field>
+      {isClient && (
+        <Field label="Projects" htmlFor="usr-projects" required help="The client sees the quality plans of these projects, signs their column C, and nothing else." error={fieldErrors.clientProjects}>
+          <div id="usr-projects" className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto">
+            {(projectList.data ?? []).map((p) => (
+              <label key={p.projectNumber} className="flex items-center gap-2 p-2 rounded border border-surface-200 cursor-pointer hover:bg-surface-50">
+                <input type="checkbox" className="h-4 w-4" checked={projects.includes(p.projectNumber)} onChange={() => toggleProject(p.projectNumber)} aria-label={`Project ${p.projectNumber}`} />
+                <span className="text-sm text-surface-900">{p.projectNumber}{p.name ? ` · ${p.name}` : ''}</span>
+                {p.client && <span className="text-xs text-surface-500">{p.client}</span>}
+              </label>
+            ))}
+            {projectList.loading && <span className="text-sm text-surface-500">Loading projects…</span>}
+          </div>
+        </Field>
+      )}
       {isEdit && (
         <Field label="Status" htmlFor="usr-active" help="Inactive users cannot sign in but their historical records are preserved.">
           <Select id="usr-active" value={active ? 'ACTIVE' : 'INACTIVE'} onChange={(e) => setActive(e.target.value === 'ACTIVE')}>
