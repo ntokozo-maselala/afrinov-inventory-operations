@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-09-004</b></td>
 <td align="center"><b><i>Information Architecture</i></b><br><i>Frontend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-02 by="Ntokozo Maselala" body=7d7fe74f9544 -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-03 by="Ntokozo Maselala" body=c44d6e2176cc -->
 
 # Information Architecture
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; menu against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; menu against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
 
 The sidebar groups, as implemented:
 
@@ -48,9 +48,12 @@ Operations
 Sales
  |- Projects                      /projects
  |- Project board                 /projects/board
+ |- Project control               /projects/control       (ADR-060; money only as the server sends it)
  `- Sales RFQ                     /sales-rfqs             (sales:view; unless VITE_PROCUREMENT_ENABLED=false)
 
 Production                        (shown even with no entries)
+ |- Timesheets                    /timesheets             (time:view, ADR-060; the Timekeeper's start page)
+ |- Capacity                      /capacity               (capacity:view; a project's manager finds it on Project control)
  `- Labour rates                  /labour-rates           (labourRates:view; unless VITE_PROCUREMENT_ENABLED=false)
 
 Quality

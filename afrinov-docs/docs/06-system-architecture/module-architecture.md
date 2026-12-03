@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-007</b></td>
 <td align="center"><b><i>Module Architecture</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-02 by="Ntokozo Maselala" body=1a0ca55fbe8c -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-03 by="Ntokozo Maselala" body=d1f01c37aef2 -->
 
 # Module Architecture
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02; project-control against 03de161, 2026-12-03
 
 ```
 afrinov-platform/apps/backend/
@@ -27,6 +27,8 @@ afrinov-platform/apps/backend/
 │   │   ├── operations/       # projects, schedules and steps (job tracking), recipients ("Issued To") and PINs
 │   │   ├── sales/            # Sales RFQs, their costing and quotation, labour rates
 │   │   ├── quality/          # quality plans, records, data pack index and data pack; their PDFs (ADR-049)
+│   │   ├── project-control/  # budgets, timesheets, workshop activities, overtime rules, every
+│   │   │                     #   project figure, capacity and the overview (ADR-060)
 │   │   ├── reporting/        # reports and Excel/PDF exports; month close writes its own records
 │   │   ├── settings/         # typed settings catalog and its API
 │   │   ├── audit/            # GET /audit, /activity
@@ -56,8 +58,17 @@ their own, so no other route starts accepting them.
 `quality/` depends on `operations` data (the project and its manager) and on
 users' roles; a project's close in `operations` reads `quality_plans` and
 `quality_records` (a draft plan, an open NCR or a missing signed copy stop
-it). `data-exceptions/` reads the rows `migration/` writes. Neither moves
-stock.
+it). `project-control/` reads `sales` (an approved Sales RFQ becomes a
+budget), `operations` (schedules, steps and crews, recipients and their
+trades), `procurement` (orders for spend), the ledger (material
+quantities), `quality` (a plan's completion blocker, open NCRs, the plan in
+force and the latest data pack, for the report's Quality panel) and
+`settings` (the overtime rules, hours per day and closed days). It writes
+its own tables and shared audit rows (`audit_log_entries`); crews and the
+at-risk flag are written through `operations`' `ProjectScheduleService`; a project's close reads its
+`timesheets` (a day with time on the project waiting stops it), and a Sales
+RFQ that is a current budget can't be cancelled. `data-exceptions/` reads
+the rows `migration/` writes. None of these moves stock.
 
 ## Module boundary rule
 *Intended:* a module depends only on another module's public interface and
@@ -87,3 +98,6 @@ are not enforced and are currently broken (TD-004):
 - `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:324-335`
 - `afrinov-platform/apps/backend/src/shared/inventory/stock-status.ts:11`
 - `afrinov-platform/apps/backend/src/db/seed.ts` — import of `../modules/inventory/balances.js`
+- `afrinov-platform/apps/backend/src/modules/project-control/control.service.ts:34-46` — what Project Control reads (operations, quality, sales, settings, procurement pricing)
+- `afrinov-platform/apps/backend/src/modules/project-control/budget.service.ts`, `timesheet.service.ts`, `work-activity.service.ts` — its own tables and audit rows
+- `afrinov-platform/apps/backend/src/modules/operations/project.service.ts` (`closingBlockers`), `sales/sales-rfq.service.ts` (a current budget's cancel guard)

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-009</b></td>
 <td align="center"><b><i>User Personas</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-02 by="Ntokozo Maselala" body=342401a0a643 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-03 by="Ntokozo Maselala" body=638e61c8eb5f -->
 
 # User Personas
 
-**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality Engineer, Workshop Manager and Administrator against 6bcf296, 2026-12-02
+**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality Engineer, Workshop Manager and Administrator against 6bcf296, 2026-12-02; Timekeeper and the Workshop Manager's working days against 03de161, 2026-12-03
 
 ## Store Controller — "Nomvula"
 **Responsible for:** keeping the Main sheets/system accurate; the closest
@@ -72,12 +72,24 @@ ADR-049; `04-processes/quality-control.md`).
 **Responsible for:** the workshop's work and the material it draws for
 projects.
 **Goals:** approve what leaves the store for a project; approve each
-project's quality plan; keep the labour rates Sales prices from.
-**Needs:** Issues to approve (ADR-043), Quality → Approvals (ADR-055), the
+project's quality plan; approve each person's working day; keep the labour
+rates Sales prices from.
+**Needs:** Issues to approve (ADR-043), Quality → Approvals (ADR-055),
+Timesheets → Waiting for approval and the workshop activities (ADR-060), the
 Labour rates page, and purchase orders, which they sign standing in for the
 Procurement Manager on a Stores order or for a project order's signers, at
 any value (ADR-030). *Status:*
-implemented; the Director stands in for project issues and quality plans.
+implemented; the Director stands in for project issues, quality plans and
+working days.
+
+## Timekeeper
+**Responsible for:** recording each worker's and contractor's working day.
+**Goals:** every day recorded the day it was worked, on the right step or
+activity, without re-typing paper timesheets.
+**Needs:** a day sheet listing everyone with a trade and what the plan
+suggests for them, a quick way to record clock times and stretches, and a
+list of days not yet recorded. *Status:* implemented (`TIMEKEEPER` role,
+ADR-060; lands on Timesheets; `04-processes/project-control.md`).
 
 ## Business Owner / Manager
 **Responsible for:** oversight, decisions on scope and investment.

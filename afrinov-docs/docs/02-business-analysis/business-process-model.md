@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-002</b></td>
 <td align="center"><b><i>Business Process Model (Overview)</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-002 updated=2026-12-02 by="Ntokozo Maselala" body=cc6eba6f0ac2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-002 updated=2026-12-03 by="Ntokozo Maselala" body=192b5148f251 -->
 
 # Business Process Model (Overview)
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; process list against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; process list against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
 
 Detailed versions of each process live in `04-processes/`. This is the map.
 
@@ -45,6 +45,10 @@ SUPPLIER                 STORES                    PROJECT / WORKSHOP
 9. Reporting & Controls (`04-processes/reporting-and-controls.md`)
 10. Quality Control of a project (`04-processes/quality-control.md`): the
     plan, its records and the data pack; moves no stock (ADR-049 to ADR-059)
+11. Project Control (`04-processes/project-control.md`): a job's budget from
+    the quotation the client ordered, crews, working days recorded and
+    approved, overtime, and hours and spend against the budget; moves no
+    stock (ADR-060)
 
 ## Implemented sub-processes not in the original map
 - Stock count by location, posting differences as adjustments

@@ -4,18 +4,19 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-010</b></td>
 <td align="center"><b><i>System Context</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-02 by="Ntokozo Maselala" body=f5ea786666e1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-03 by="Ntokozo Maselala" body=2c63d5717afb -->
 
 # System Context
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; context diagram against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; context diagram against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
 
 ```
           AFRINOV USERS (Store Controller, Technicians, Procurement, Sales,
-           Project managers, Workshop Manager, Quality Engineers, Management)
+           Project managers, Workshop Manager, Quality Engineers, Timekeeper,
+           Management)
                               |
                        browser (React SPA)
                               |  HTTPS/JSON  /api/v1
@@ -30,6 +31,10 @@ Procurement  Sales      Inventory  Operations   Quality    Reporting
              on)        data,      recipients) data pack)
                         counts)
    +-----------+-----------+--+--------+-----------+-----------+
+                              |
+                       Project Control (budgets, working days, overtime,
+                        hours and spend; reads the others, and sets crews
+                        and the at-risk flag on Operations' schedules)
                               |
                         PostgreSQL 16 (also holds uploaded files)
 

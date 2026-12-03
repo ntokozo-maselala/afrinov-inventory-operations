@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-010</b></td>
 <td align="center"><b><i>Changelog</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-02 by="Ntokozo Maselala" body=a1dd28d4a694 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-03 by="Ntokozo Maselala" body=5627c4f2d649 -->
 
 # Changelog
 
@@ -24,6 +24,10 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Fixed
 
+- The audit log (`GET /audit`) no longer shows a labour rate's changes, which
+  hold its hourly selling rate, to someone who may not read the labour rates
+  (`manage:labour_rates` or `view:sales_rfq`), such as the store controller.
+  Found in review of PR #235.
 - `cross-spawn` is 7.1.2, past the critical advisory GHSA-ghv9-86vm-4v8m
   (CVE-2026-137199: command injection on Windows when spawning batch files,
   fixed in 7.1.0). An in-range update of a dependency of Prisma, ESLint and
@@ -117,6 +121,46 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   changes. Each has a tested rollback in `prisma/rollbacks/` except 76 and 83.
   Then give the Quality Engineers their role under Settings → Users. The
   pilot on live projects has not started.
+- **Project Control** (ADR-060, amends ADR-032, PR #234): each job measured
+  against what Sales sold it for. Sales (or the Director) accepts the approved
+  Sales RFQ the client ordered as the project's **budget**: its cost by kind
+  and the hours each trade is allowed freeze, with the client's order number,
+  which a new quality plan takes; a revised quotation supersedes it with a
+  reason. The project's manager plans each step's **crew** (workers and
+  contractors with a trade, set on Recipients) with planned hours, and can
+  mark a schedule **at risk**. A new **Timekeeper** role, or the Workshop
+  Manager, records each person's **working day** on Timesheets (clock-in,
+  clock-out, stretches on steps or workshop activities); the Workshop Manager
+  approves it, or sends it back, with the Director standing in. Nobody
+  decides on a day they recorded, changed or submitted, or their own: a day a
+  Workshop Manager recorded goes to the Director, or to another Workshop
+  Manager. **Overtime** is judged minute by minute
+  in South African time: a weekday before 07:00 or from 17:00 at 1.5×,
+  Saturday 1.5×, Sunday and public holidays 2×, more than 3 h a day or 10 h a
+  week flagged; every figure is a setting in Settings → Projects. New screens:
+  **Project control** (every open job), a project's **Report** (on screen,
+  Excel or PDF), **Timesheets** and **Capacity** ("can we take this job?");
+  the project page shows hours, spend and material, and the board hours and
+  forecast cost. Rand figures go only to `view:project_budget` or the
+  project's own manager, and margin also needs `view:sales_rfq`, cut on the
+  server. New permissions
+  `view:project_budget`, `accept:project_budget`, `record:time`,
+  `approve:time` and `view:time`. It is not payroll: labour is priced at
+  the quotation's rates, and other costs stay at budget.
+  Upgrade: run migrations `20260101000088` (the `TIMEKEEPER` role value) to
+  `20260101000090`: seven tables, four columns, five permissions, eleven
+  settings, five workshop activities, checks and a partial unique index; no
+  stock, order or quality row changes. 89 and 90 have tested rollbacks; 88 has
+  none, as Postgres can't remove an enum value. Then follow "Before the first
+  day is recorded" in `afrinov-docs/docs/04-processes/project-control.md`:
+  trades on Recipients, the timekeeper's account, the public holidays (in
+  Public holidays and in Closed days) and each running job's budget. The
+  ClickUp import waits for a token or an export.
+- After sign-in, a timekeeper or technician lands on their own start page by
+  default (unless Settings → General sends everyone to one page, or the
+  sign-in followed a link to another page); the sign-in page and the sign-in
+  form used to race, and the Dashboard sometimes won. A reload keeps the
+  start page.
 - The browser tests start Vite on `127.0.0.1` only. With `--host` it listened on
   every interface, and passed `/api` through to the test backend, for the length
   of a run (RE-02).
@@ -134,6 +178,10 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   features: Quality Control, the workbook memory and Data to check, and job
   tracking as built. New: the process
   `afrinov-docs/docs/04-processes/quality-control.md`.
+- ADR-060 and the new process `afrinov-docs/docs/04-processes/project-control.md`
+  and roadmap `13-project-management/roadmaps/project-control-roadmap.md`
+  describe Project Control; the specification set, the READMEs and the
+  orientation describe it too.
 
 ### Tests
 

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-003</b></td>
 <td align="center"><b><i>Business Requirements</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-003 updated=2026-12-02 by="Ntokozo Maselala" body=5f516d75c779 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-003 updated=2026-12-03 by="Ntokozo Maselala" body=6a676185d502 -->
 
 # Business Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-004, BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-004, BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02; BR-018 against 03de161, 2026-12-03
 
 Written in business language, independent of implementation.
 
@@ -91,6 +91,15 @@ and data exceptions worked through on Data to check.
 steps and dates, replacing ClickUp and the projects tracking workbook.
 *Status:* Implemented (ADR-032): schedules of steps, the project page and the
 Project board; the move off ClickUp (Phase 5) has not started.
+
+**BR-018** The organisation must be able to measure each client job against
+what it was sold for: the hours and cost the quotation allowed against the
+hours worked and the money spent, who worked on it and when, and the overtime
+it took, with the workshop's load to judge whether another job fits.
+*Status:* Implemented (ADR-060): a project's budget from the quotation the
+client ordered, crews, working days recorded and approved, overtime by the
+owner's rules, the Project control overview, the project report and Capacity.
+It is not payroll; the ClickUp import waits for a token or an export.
 
 Implementation status is traced to code and tests in
 `requirements-traceability-matrix.md` and `11-testing/test-traceability.md`.

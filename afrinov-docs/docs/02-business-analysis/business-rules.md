@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-004</b></td>
 <td align="center"><b><i>Business Rules</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-02 by="Ntokozo Maselala" body=29562a35b4c4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-03 by="Ntokozo Maselala" body=503abae15c0b -->
 
 # Business Rules
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rules added 2026-12-02 against 6bcf296
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rules added 2026-12-02 against 6bcf296; Project Control rules 2026-12-03 against 03de161
 
 Rules inferred from the spreadsheet's structure and formulas, to be
 confirmed with the business owner (see assumptions register). The last
@@ -40,6 +40,11 @@ column says how the platform implements each rule today.
 | (new, no ID) | A quality plan is approved by the Workshop Manager, signed on paper, and never changed once approved except by an approved revision | Quality's paper QCP (ADR-055, ADR-056) | Approval by role; the signed scan uploaded; one draft and one approved plan per project |
 | (new, no ID) | A project is not completed with its quality file open | ADR-051, ADR-056 | Refused while a plan is a draft, an NCR is open, or an approved plan's signed copy is missing |
 | (new, no ID) | The client's data pack is released only when complete | ADR-052, ADR-053 | Approved only from the signed index, as the latest version, with no gaps and nothing changed since |
+| (new, no ID) | A job's budget is the quotation the client ordered, frozen | Projects meeting of 25 Nov 2026 (ADR-060) | Accepted from an approved Sales RFQ; one current per project; replaced only with a reason |
+| (new, no ID) | Nobody approves their own working day, or one they recorded, changed or submitted | Owner, 2 Dec 2026 (ADR-060) | Only the Workshop Manager or the Director decides, and `checkDecider` refuses those hands: a day a Workshop Manager recorded goes to the Director, or to another Workshop Manager where there is one |
+| (new, no ID) | Overtime is weekday time before 07:00 or from 17:00 (1.5×), Saturday (1.5×), Sunday and public holidays (2×); more than 3 h of overtime a day or 10 h of overtime a week is flagged | Owner, 2 Dec 2026; BCEA (ADR-060) | Judged minute by minute in South African time; every figure a setting; approval fixes the split and the rules used |
+| (new, no ID) | Only approved time counts | ADR-060 | Booked hours and labour spend count APPROVED days; a project isn't completed or cancelled while any day with time on it (draft, submitted or sent back) is not approved |
+| (new, no ID) | Rand figures of a job go only to management and its own manager | ADR-060 | Cut on the server (`controlViewer`): `view:project_budget` or the project's manager; margin also needs `view:sales_rfq` |
 
 *Unverified:* the "Source" column describes the July workbook, which is not
 in the repository. These rules seed `functional-requirements.md` and

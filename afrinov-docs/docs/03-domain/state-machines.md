@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-008</b></td>
 <td align="center"><b><i>State Machines</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-02 by="Ntokozo Maselala" body=a97dee06f8a2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-03 by="Ntokozo Maselala" body=0b807b386e6d -->
 
 # State Machines
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02; the working day and budget machines against 03de161, 2026-12-03
 
 ## Purchase Order
 Seven states (ADR-007; migration `20260101000004` mapped the old ones):
@@ -118,7 +118,9 @@ its stock waiting for approval, or issue of its material waiting for the
 Workshop Manager (ADR-038, ADR-043). Completing it also needs every schedule
 done or cancelled (ADR-032) and, for Quality, no plan still a draft, no NCR
 open and, once a plan is approved, its signed copy uploaded (ADR-051,
-ADR-056); cancelling doesn't. Closing it needs close:project or being its
+ADR-056); cancelling doesn't. Both need every working day with time on the
+project approved: a draft, submitted or sent-back day stops it until it is
+approved or its time is moved off (ADR-060). Closing it needs close:project or being its
 manager (ADR-039). `GET /projects/:projectNumber/closing-check` lists what stands in the way
 (`closingBlockers` in `project.service.ts`).
 
@@ -164,6 +166,30 @@ Only a draft index prints for signing; a signed index changes only by a
 revision. A pack is approved only if it is the latest version, has no gaps,
 was built from the signed index and nothing has changed since.
 
+## Working day (timesheet, ADR-060)
+```
+(recorded) DRAFT -> SUBMITTED -> APPROVED
+                    SUBMITTED -> RETURNED   (sent back, with a reason)
+                    RETURNED  -> SUBMITTED  (amended and sent again)
+                    APPROVED  -> RETURNED   (reopened for correction, with a reason)
+DRAFT never submitted -> (discarded; its last state kept in the audit log)
+```
+Recorded and changed (as DRAFT or RETURNED) and submitted by `record:time`;
+approved, sent back or reopened only by the Workshop Manager or the Director,
+never by whoever recorded, changed or submitted it, nor the person whose day
+it is (`checkDecider`). A day with a stretch past midnight or after the
+overtime window needs a note to be submitted. Approval fixes the split, the
+rate and the rules used. A closed project's approved time isn't reopened.
+Every step is a row of `timesheet_events`, except a discard: it deletes the
+draft and its events, and writes TIMESHEET_DISCARD to the audit log.
+
+## Project budget (ADR-060)
+```
+(accepted from an approved Sales RFQ) CURRENT -> SUPERSEDED   (when a revised quotation is accepted, with a reason)
+```
+One current per project (partial unique index); a current budget's Sales RFQ
+can't be cancelled.
+
 ## Data exception (ADR-048)
 ```
 (added by the import) OPEN -> CONFIRMED | FIXED   (once; a second close is 409)
@@ -181,3 +207,4 @@ Never deleted; who closed it, when and the note are kept.
 - `afrinov-platform/apps/backend/src/modules/operations/project.service.ts:14-20,190-198`
 - `afrinov-platform/apps/backend/src/modules/quality/quality-plan.service.ts`, `quality-record.service.ts`, `data-pack.service.ts`, `data-pack-index.service.ts`
 - `afrinov-platform/apps/backend/src/modules/data-exceptions/data-exception.service.ts`
+- `afrinov-platform/apps/backend/src/modules/project-control/timesheet.service.ts`, `budget.service.ts`

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-006</b></td>
 <td align="center"><b><i>Functional Requirements</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-02 by="Ntokozo Maselala" body=20df95c23c9c -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-03 by="Ntokozo Maselala" body=14a7b05473f9 -->
 
 # Functional Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; the Project control section against 03de161, 2026-12-03
 
 Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 
@@ -120,6 +120,43 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   planned and actual dates, the person assigned and progress, and show every
   open job on one board. *(→ BR-017)*
   *Status:* Implemented (ADR-032).
+
+## Project control
+- **FR-PC-001** The system shall take a project's budget from the approved
+  Sales RFQ the client ordered: its cost by kind (excl. VAT and markup) and
+  the hours each trade is allowed, frozen, with the client's order number;
+  one current budget per project, replaced only with a reason. *(→ BR-018)*
+  *Status:* Implemented (ADR-060, `ProjectBudgetService`).
+- **FR-PC-002** The system shall keep each schedule step's crew (workers and
+  contractors with a trade) and their planned hours, and let the project's
+  manager mark a schedule at risk with a reason. *(→ BR-018)*
+  *Status:* Implemented (ADR-060).
+- **FR-PC-003** The system shall record each person's working day (clock-in,
+  clock-out and stretches on steps or workshop activities), have it submitted
+  and approved or sent back by someone who neither recorded, changed nor
+  submitted it, and keep every step of it. *(→ BR-018)*
+  *Status:* Implemented (ADR-060, `TimesheetService`).
+- **FR-PC-004** The system shall split each minute of an approved day into
+  ordinary time and overtime by the rules in Settings → Projects, price it at
+  the trade's rate and multiplier, and flag days over the daily or weekly
+  overtime limits or past midnight. *(→ BR-018)*
+  *Status:* Implemented (ADR-060, `time-rules.ts`).
+- **FR-PC-005** The system shall show each job's hours against its allowance
+  and, to those who may see money, its money against its budget: spend and
+  forecast cost on the project page (once it has a schedule) and in the
+  project report (on screen, Excel and PDF), with what the figures can't
+  show; forecast cost against budget on the board and the Project control
+  overview.
+  *(→ BR-018)*
+  *Status:* Implemented (ADR-060, `control.service.ts`).
+- **FR-PC-006** The system shall show each person's and each trade's load in
+  a month against their capacity, and whether a quotation not yet won fits.
+  *(→ BR-018)*
+  *Status:* Implemented (ADR-060, `CapacityService`).
+- **FR-PC-007** The system shall not let a project be completed or cancelled
+  while a day with time on it is not approved, nor a step with time on it be
+  removed. *(→ BR-018)*
+  *Status:* Implemented.
 
 ## Identity & Access
 - **FR-SEC-001** The system shall require authentication for any operation

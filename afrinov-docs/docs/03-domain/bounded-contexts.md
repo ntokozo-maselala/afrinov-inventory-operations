@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-002</b></td>
 <td align="center"><b><i>Bounded Contexts</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-02 by="Ntokozo Maselala" body=3967d25c9ca7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-03 by="Ntokozo Maselala" body=71b9613faa95 -->
 
 # Bounded Contexts
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality, Sales and job tracking added against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality, Sales and job tracking added against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
 
 ```
 +----------------------------+
@@ -53,8 +53,21 @@
 |  signed copy)              |      | LabourRate                 |
 | QualityRecord (+events,    |      | reads Procurement RFQ      |
 |  files)                    |      |  quotes for a project      |
-| DataPackIndex, DataPack    |      +----------------------------+
-+----------------------------+
+| DataPackIndex, DataPack    |      +-------------+--------------+
++----------------------------+                    |
+                                                  | an approved Sales RFQ becomes
+                                                  | a project's budget
+                                                  v
+                                    +----------------------------+
+                                    | Project Control Context    |
+                                    | (module project-control/,  |
+                                    |  ADR-060)                  |
+                                    | ProjectBudget (+labour)    |
+                                    | Timesheet (+entries,       |
+                                    |  events), WorkActivity     |
+                                    | reads steps, crews, orders |
+                                    |  and the ledger            |
+                                    +----------------------------+
 
 +----------------------------+      +----------------------------+
 | Identity & Access Context  |      | Reporting Context          |
@@ -92,6 +105,14 @@ runs), `health/`.
   uploaded (ADR-051, ADR-056).
 - Sales prices a job from the project's Procurement RFQ quotes and the
   labour rates, and writes nothing in Procurement.
+- Project Control moves no stock and writes nothing in Sales, Procurement or
+  the ledger. It freezes an approved Sales RFQ as a project's budget (and a
+  current budget's quotation can't then be cancelled), records working days
+  against Operations' schedule steps, and reads orders and the ledger for
+  spend and material quantities. Crews (`project_step_crew`) and the
+  at-risk flag live on Operations' steps and schedules; a project is
+  completed or cancelled only once every day with time on it is approved
+  (ADR-060).
 
 ## Deployment note
 These are logical boundaries within a single modular-monolith deployment

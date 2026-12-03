@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-11-008</b></td>
 <td align="center"><b><i>Test Traceability</i></b><br><i>Testing</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-11-008 updated=2026-12-02 by="Ntokozo Maselala" body=23cd9beefc7a -->
+<!-- /afrinov:document-control id=AFRI-OMS-11-008 updated=2026-12-03 by="Ntokozo Maselala" body=eede3d9b4368 -->
 
 # Test Traceability
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-008 and BR-015 to BR-017 against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-008 and BR-015 to BR-017 against 6bcf296, 2026-12-02; BR-018 against 03de161, 2026-12-03
 
 Requirement → code → tests that exist today. Paths are under
 `afrinov-platform/apps/backend/` unless they start with `frontend/`.
@@ -36,9 +36,10 @@ Requirement → code → tests that exist today. Paths are under
 | BR-015 | FR-QC-001 to FR-QC-004 | `src/modules/quality/` | `src/modules/quality/data-pack-index.service.test.ts`, `integration/quality-plans.real-http.test.ts`, `integration/quality-records.real-http.test.ts`, `integration/quality-forms.real-http.test.ts`, `integration/data-pack-index.real-http.test.ts`, `integration/data-packs.real-http.test.ts` (each also runs its migrations' rollbacks), `frontend/src/pages/Quality.test.tsx`, `frontend/src/pages/QualityRecords.test.tsx`, `frontend/src/pages/DataPack.test.tsx` | Implemented (ADR-049 to ADR-059) |
 | BR-016 | FR-MIG-001, FR-MIG-002 | `src/modules/migration/`, `src/modules/data-exceptions/` | `src/modules/migration/workbook-memory.test.ts`, `src/modules/migration/mapping-refresh.test.ts`, `integration/workbook-memory.real-http.test.ts`, `integration/opening-balances.real-http.test.ts`, `integration/data-exceptions.real-http.test.ts`, `frontend/src/lib/packs.test.ts`, `frontend/src/components/MaterialForm.test.tsx`, `frontend/src/pages/DataToCheck.test.tsx` | Implemented (ADR-048) |
 | BR-017 | FR-OPS-001 | `src/modules/operations/project-schedule.service.ts`, `project-schedule.rules.ts` | `src/modules/operations/project-schedule.rules.test.ts`, `integration/project-schedules.real-http.test.ts`, `frontend/src/pages/ProjectDetail.test.tsx`, `frontend/src/pages/ProjectBoard.test.tsx` | Implemented (ADR-032) |
+| BR-018 | FR-PC-001 to FR-PC-007 | `src/modules/project-control/`, `operations/project-schedule.service.ts` (crews, at risk) | `src/modules/project-control/time-rules.test.ts` (the overtime split, pricing and flags), `src/modules/operations/project.service.test.ts` (closing while a day waits), `src/modules/audit/audit.routes.test.ts` (budget entries hidden), `integration/project-control.real-http.test.ts` (budget, crews, working days, overtime, who decides, rights per role, capacity, closing, the review fixes, and the rollbacks of migrations 89 and 90), `frontend/src/lib/projectControl.test.ts`, `frontend/src/lib/projectReportExport.test.ts`, `frontend/src/pages/Timesheets.test.tsx`, `frontend/src/pages/ProjectDetail.test.tsx`, `frontend/src/pages/ProjectBoard.test.tsx`, `frontend/src/hooks/useSettings.test.ts`, `frontend/src/pages/Login.test.tsx` and `frontend/src/App.landing.test.tsx` (the Timekeeper lands on Timesheets) | Implemented (ADR-060) |
 
 Update as each requirement is implemented and tested — this table links
 `02-business-analysis/business-requirements.md` to the actual test suite.
 
 ## Evidence
-- The files named in the table (all exist at commit 4e6d76f; those of BR-008 and BR-015 to BR-017 at 6bcf296).
+- The files named in the table (all exist at commit 4e6d76f; those of BR-008 and BR-015 to BR-017 at 6bcf296; those of BR-018 at 03de161).

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DEV-003</b></td>
 <td align="center"><b><i>Frontend-only development mode</i></b><br><i>Developer Guide</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DEV-003 updated=2026-12-02 by="Ntokozo Maselala" body=b7e8b94727bc -->
+<!-- /afrinov:document-control id=AFRI-OMS-DEV-003 updated=2026-12-03 by="Ntokozo Maselala" body=80e547f4cc32 -->
 
 # Frontend-only development mode
 
-*Last verified against code: 4e6d76f, 2026-10-09.*
+*Last verified against code: 4e6d76f, 2026-10-09; the Project Control paragraph against 03de161 (PR #235), 2026-12-03.*
 
 Use this mode when you want to **inspect the UI without running the backend or
 database**. The frontend starts up, authenticates as a development user, and
@@ -169,6 +169,12 @@ emulated:
   a real backend; their page tests and the backend integration suites
   (`quality-*.real-http.test.ts`, `data-pack*.real-http.test.ts`,
   `data-exceptions.real-http.test.ts`) cover them.
+- **Project Control** — Project control, a project's report, Timesheets and
+  Capacity, and the hours, spend and material section of a project's page,
+  ask the mock for nothing: each says the demo build doesn't include it,
+  rather than showing an error or made-up figures. The board leaves out its
+  forecast cost column and shows a dash for each job's hours. `integration/project-control.real-http.test.ts`
+  and the page tests cover them.
 
 ## Files involved
 
