@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DEV-003 updated=2026-12-03 by="Ntokozo Maselala" body=5c6783d26c4f -->
+<!-- /afrinov:document-control id=AFRI-OMS-DEV-003 updated=2026-12-03 by="Ntokozo Maselala" body=80e547f4cc32 -->
 
 # Frontend-only development mode
 
-*Last verified against code: 4e6d76f, 2026-10-09.*
+*Last verified against code: 4e6d76f, 2026-10-09; the Project Control paragraph against 03de161 (PR #235), 2026-12-03.*
 
 Use this mode when you want to **inspect the UI without running the backend or
 database**. The frontend starts up, authenticates as a development user, and
@@ -173,7 +173,7 @@ emulated:
   Capacity, and the hours, spend and material section of a project's page,
   ask the mock for nothing: each says the demo build doesn't include it,
   rather than showing an error or made-up figures. The board leaves out its
-  hours and cost columns. `integration/project-control.real-http.test.ts`
+  forecast cost column and shows a dash for each job's hours. `integration/project-control.real-http.test.ts`
   and the page tests cover them.
 
 ## Files involved

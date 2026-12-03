@@ -83,6 +83,7 @@ describe('GET /api/v1/audit', () => {
     expect(sql).toContain(`a.entity_type <> 'Rfq'`);
     expect(sql).toContain(`a.entity_type <> 'SalesRfq'`);
     expect(sql).toContain(`a.entity_type <> 'ProjectBudget'`);
+    expect(sql).toContain(`a.entity_type <> 'LabourRate'`);
     expect(sql).toContain('po.project_number IS NOT NULL');
     expect(sql).not.toContain('po.project_number IS NULL)');
   });
@@ -93,6 +94,13 @@ describe('GET /api/v1/audit', () => {
     expect(sql).toContain('po.project_number IS NULL');
     expect(sql).not.toContain(`'Rfq'`);
     expect(sql).not.toContain(`'SalesRfq'`);
+    // Seeing Sales RFQs means seeing the labour rates they are priced from.
+    expect(sql).not.toContain(`'LabourRate'`);
+  });
+
+  it('shows labour rate entries to whoever keeps the rates', async () => {
+    await get('/api/v1/audit', withPermissions('u-wm', [P.ViewAuditLog, P.ManageLabourRates]));
+    expect(sentQuery().sql).not.toContain(`'LabourRate'`);
   });
 
   it('hides every order from someone who sees neither kind', async () => {

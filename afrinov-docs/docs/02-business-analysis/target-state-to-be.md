@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-010 updated=2026-12-03 by="Ntokozo Maselala" body=0c1c0457bf11 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-010 updated=2026-12-03 by="Ntokozo Maselala" body=4dd9427ec9a8 -->
 
 # TO-BE: Target State
 
@@ -55,7 +55,7 @@ InventoryTransaction (Issue) created  --->  InventoryBalance updated
 | The workbook's Product IDs and place spellings forgotten after each import; assumptions made while loading lived only in a report | Earlier codes and spellings kept; every default the import took listed until a person checks it | Implemented: Data to check (ADR-048) |
 | A project's quality file (QCP, NCRs, certificates, reports) kept as files in OneDrive's `05 - Quality`; the data pack assembled by hand | The plan, its records and the data pack in the system; forms printed from it, signed on paper and their scans uploaded; the pack generated and approved when complete | Implemented (ADR-049 to ADR-059); pilot not started (`04-processes/quality-control.md`) |
 | Job steps and dates tracked in ClickUp and the *03 Projects Tracking Schedule* workbook | Each project's schedules of steps in the platform, with a board of open jobs | Implemented (ADR-032); ClickUp not yet retired |
-| Hours on paper timesheets; a job's cost against its quotation not followed while it runs | Each person's working day recorded by the timekeeper and approved by the Workshop Manager; hours, overtime and spend against the budget per job, on screen and in a report | Implemented (ADR-060); it is not payroll |
+| Hours on paper timesheets; a job's cost against its quotation not followed while it runs | Each person's working day recorded by the timekeeper and approved by the Workshop Manager (a day the Workshop Manager recorded, changed or submitted by the Director, or another Workshop Manager); hours, overtime and spend against the budget per job, on screen and in a report | Implemented (ADR-060); it is not payroll |
 
 ## What stays conceptually the same
 Category structure (fasteners, consumables, tooling/PPE, project material,

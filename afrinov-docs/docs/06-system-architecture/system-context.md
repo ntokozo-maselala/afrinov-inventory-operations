@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-03 by="Ntokozo Maselala" body=7bf1fd758ccf -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-03 by="Ntokozo Maselala" body=2c63d5717afb -->
 
 # System Context
 
@@ -32,8 +32,9 @@ Procurement  Sales      Inventory  Operations   Quality    Reporting
                         counts)
    +-----------+-----------+--+--------+-----------+-----------+
                               |
-                       Project Control (budgets, crews, working days,
-                        overtime, hours and spend; reads the others)
+                       Project Control (budgets, working days, overtime,
+                        hours and spend; reads the others, and sets crews
+                        and the at-risk flag on Operations' schedules)
                               |
                         PostgreSQL 16 (also holds uploaded files)
 

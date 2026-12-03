@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-12-03 by="Ntokozo Maselala" body=dfcee76933b4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-12-03 by="Ntokozo Maselala" body=944e22abfff8 -->
 
 # Product Charter
 
@@ -82,7 +82,9 @@ onto Inventory.
 *Since then:* the platform is called Afrinov OMS on screen, and beyond
 Inventory and Procurement it has added job tracking (ADR-032), Sales pricing
 (Sales RFQs and labour rates), Quality Control (ADR-049 to ADR-059) and
-Project Control (ADR-060): each job's budget, crews, working days, overtime
-and hours and spend against the budget. Sales, Quality and Project Control
+Project Control (ADR-060). Project Control takes each job's budget from the
+Sales quotation the client ordered, plans a crew on each step, records each
+person's timesheet with its overtime, and sets the job's planned and booked
+hours and its spend against that budget. Sales, Quality and Project Control
 are modules of their own; job tracking sits in the Operations context, in
 `operations/` (`03-domain/bounded-contexts.md`).

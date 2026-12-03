@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-03 by="Ntokozo Maselala" body=c35c54797f8a -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-03 by="Ntokozo Maselala" body=00f8ceaf0bc2 -->
 
 # Entity Catalog
 
@@ -294,7 +294,9 @@ reconciliation runs.
 - **Lifecycle:** recorded as DRAFT, submitted, then approved or sent back
   (RETURNED); an approved day is reopened with a reason; a draft never
   submitted may be discarded (its last state kept in the audit log).
-- **Auditable:** every step in `timesheet_events`.
+- **Auditable:** every step in `timesheet_events`, except a discard, which
+  deletes the draft with its events and writes TIMESHEET_DISCARD to the audit
+  log.
 
 ## WorkActivity
 - **Purpose:** what time not on a project goes on (ADR-060).

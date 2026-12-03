@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-03 by="Ntokozo Maselala" body=410944d62422 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-03 by="Ntokozo Maselala" body=6d68bb11bf2e -->
 
 # Glossary
 
@@ -71,7 +71,7 @@ idea, that's noted — this becomes the AS-IS → TO-BE terminology bridge.
 | Timekeeper | The role that records each person's working day and submits it (`TIMEKEEPER`, ADR-060) | Paper timesheets |
 | Working day (timesheet) | One person's day: clock-in, clock-out and stretches on schedule steps or workshop activities; DRAFT, SUBMITTED, RETURNED or APPROVED, with every step kept (ADR-060) | Paper timesheet |
 | Workshop activity | What time not on a project goes on: maintenance, cleaning, training, waiting (ADR-060) | — |
-| Overtime | Weekday time before the ordinary start or from 17:00, and all Saturday, Sunday and public holiday time, priced at its multiplier of the trade's rate; settings in Settings → Projects (ADR-060) | — |
+| Overtime | Weekday time before the ordinary start (default 07:00) or from the overtime start (default 17:00), and all Saturday, Sunday and public holiday time, priced at its multiplier of the trade's rate; settings in Settings → Projects (ADR-060) | — |
 | At risk | A schedule its project's manager has flagged, with the reason (ADR-060) | — |
 | Capacity | A person's working hours in a month: its working days × the hours in a working day; load above it is overload (ADR-060) | — |
 | Bounded Context | A domain-driven-design boundary: a subsystem with its own model and language | New concept, not in spreadsheet |

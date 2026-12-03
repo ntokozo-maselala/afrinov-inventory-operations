@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-03 by="Ntokozo Maselala" body=703ad856c62e -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-03 by="Ntokozo Maselala" body=503abae15c0b -->
 
 # Business Rules
 
@@ -41,9 +41,9 @@ column says how the platform implements each rule today.
 | (new, no ID) | A project is not completed with its quality file open | ADR-051, ADR-056 | Refused while a plan is a draft, an NCR is open, or an approved plan's signed copy is missing |
 | (new, no ID) | The client's data pack is released only when complete | ADR-052, ADR-053 | Approved only from the signed index, as the latest version, with no gaps and nothing changed since |
 | (new, no ID) | A job's budget is the quotation the client ordered, frozen | Projects meeting of 25 Nov 2026 (ADR-060) | Accepted from an approved Sales RFQ; one current per project; replaced only with a reason |
-| (new, no ID) | Nobody approves their own working day, or one they recorded, changed or submitted | Owner, 2 Dec 2026 (ADR-060) | Only the Workshop Manager or the Director decides, and `checkDecider` refuses those hands |
-| (new, no ID) | Overtime is weekday time before 07:00 or from 17:00 (1.5×), Saturday (1.5×), Sunday and public holidays (2×); over 3 h a day or 10 h a week is flagged | Owner, 2 Dec 2026; BCEA (ADR-060) | Judged minute by minute in South African time; every figure a setting; approval fixes the split and the rules used |
-| (new, no ID) | Only approved time counts | ADR-060 | Booked hours and labour spend count APPROVED days; a project isn't closed while a day with time on it waits |
+| (new, no ID) | Nobody approves their own working day, or one they recorded, changed or submitted | Owner, 2 Dec 2026 (ADR-060) | Only the Workshop Manager or the Director decides, and `checkDecider` refuses those hands: a day a Workshop Manager recorded goes to the Director, or to another Workshop Manager where there is one |
+| (new, no ID) | Overtime is weekday time before 07:00 or from 17:00 (1.5×), Saturday (1.5×), Sunday and public holidays (2×); more than 3 h of overtime a day or 10 h of overtime a week is flagged | Owner, 2 Dec 2026; BCEA (ADR-060) | Judged minute by minute in South African time; every figure a setting; approval fixes the split and the rules used |
+| (new, no ID) | Only approved time counts | ADR-060 | Booked hours and labour spend count APPROVED days; a project isn't completed or cancelled while any day with time on it (draft, submitted or sent back) is not approved |
 | (new, no ID) | Rand figures of a job go only to management and its own manager | ADR-060 | Cut on the server (`controlViewer`): `view:project_budget` or the project's manager; margin also needs `view:sales_rfq` |
 
 *Unverified:* the "Source" column describes the July workbook, which is not

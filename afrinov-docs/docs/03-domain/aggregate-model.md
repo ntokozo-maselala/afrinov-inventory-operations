@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-03 by="Ntokozo Maselala" body=de5f6d50783f -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-03 by="Ntokozo Maselala" body=b71b0cb51b17 -->
 
 # Aggregate Model
 
@@ -50,7 +50,8 @@ QualityRecord (aggregate root)
    (QualityPlanStep referenced by id; held to the same project by a constraint trigger)
 DataPackIndex (aggregate root)  DataPack (aggregate root; plan and index referenced by id)
 DataException (single-entity aggregate; added by the import, closed once)
-ProjectBudget (aggregate root)  -- one current per project (partial unique index); superseded, never edited
+ProjectBudget (aggregate root)  -- one current per project (partial unique index); its figures never edited,
+                                   superseded instead; only the client's order number is corrected in place
    |-- ProjectBudgetLabour[]       (hours and cost per trade, frozen with it)
    (ProjectStep.crew: ProjectStepCrew[] belongs to the Project aggregate, set whole by setCrew)
 Timesheet (aggregate root)      -- one per person per day; changed only as DRAFT or RETURNED

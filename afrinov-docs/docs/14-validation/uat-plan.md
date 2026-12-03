@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-14-006 updated=2026-12-03 by="Ntokozo Maselala" body=25c208c33505 -->
+<!-- /afrinov:document-control id=AFRI-OMS-14-006 updated=2026-12-03 by="Ntokozo Maselala" body=9b34d889ce1e -->
 
 # UAT Plan
 
@@ -40,4 +40,5 @@ some overtime, a Saturday and, if one falls in the week, a public holiday),
 and the Workshop Manager to approve them, with the Director approving a day
 the Workshop Manager recorded. Accept it when the hours and overtime on the
 project page, the report and the overtime report agree with the paper
-timesheets for that week, and the store controller sees no rand.
+timesheets for that week, and a store controller who is not that project's
+manager sees no rand.

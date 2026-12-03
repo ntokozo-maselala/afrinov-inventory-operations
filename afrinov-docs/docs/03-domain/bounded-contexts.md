@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-03 by="Ntokozo Maselala" body=cc3f0d69de1f -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-03 by="Ntokozo Maselala" body=71b9613faa95 -->
 
 # Bounded Contexts
 
@@ -111,7 +111,8 @@ runs), `health/`.
   against Operations' schedule steps, and reads orders and the ledger for
   spend and material quantities. Crews (`project_step_crew`) and the
   at-risk flag live on Operations' steps and schedules; a project is
-  completed only with no day with time on it waiting (ADR-060).
+  completed or cancelled only once every day with time on it is approved
+  (ADR-060).
 
 ## Deployment note
 These are logical boundaries within a single modular-monolith deployment

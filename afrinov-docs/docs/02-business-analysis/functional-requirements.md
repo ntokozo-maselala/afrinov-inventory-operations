@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-03 by="Ntokozo Maselala" body=0f10890d277e -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-03 by="Ntokozo Maselala" body=14a7b05473f9 -->
 
 # Functional Requirements
 
@@ -142,9 +142,11 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   overtime limits or past midnight. *(→ BR-018)*
   *Status:* Implemented (ADR-060, `time-rules.ts`).
 - **FR-PC-005** The system shall show each job's hours against its allowance
-  and, to those who may see money, its spend against its budget, on the
-  project page, the board, the Project control overview and the project
-  report (on screen, Excel and PDF), with what the figures can't show.
+  and, to those who may see money, its money against its budget: spend and
+  forecast cost on the project page (once it has a schedule) and in the
+  project report (on screen, Excel and PDF), with what the figures can't
+  show; forecast cost against budget on the board and the Project control
+  overview.
   *(→ BR-018)*
   *Status:* Implemented (ADR-060, `control.service.ts`).
 - **FR-PC-006** The system shall show each person's and each trade's load in

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-03 by="Ntokozo Maselala" body=9cfc190f1248 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-03 by="Ntokozo Maselala" body=0a73a6d40f98 -->
 
 # Key User Journeys
 
@@ -112,7 +112,7 @@ month; the Stock used page filters by date range, project and recipient.
    person's clock-in, clock-out and what each stretch went on, and submit it.
 4. The Workshop Manager approves the day on **Waiting for approval**, or sends
    it back saying what to put right; a day the Workshop Manager recorded goes
-   to the Director. Overtime is split and priced as it is approved.
+   to the Director, or to another Workshop Manager where there is one. Overtime is split and priced as it is approved.
 5. The manager, the Director and the CEO follow the job on its project page,
    the board and **Project control**: hours against the allowance, and for
    those who may see money, spend against the budget. The **Report**

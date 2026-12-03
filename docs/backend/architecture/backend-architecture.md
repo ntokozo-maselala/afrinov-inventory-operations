@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-03 by="Ntokozo Maselala" body=1c3db667952a -->
+<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-03 by="Ntokozo Maselala" body=4108ff1c7b06 -->
 
 # Backend architecture
 
@@ -109,7 +109,7 @@ RFQ, purchase-order, goods-receipt and Sales endpoints are omitted when
 | `inventory` | Materials, locations, stock movement ledger, counts, tools | Shared balances/status helpers; references users, recipients, projects, suppliers and receipts |
 | `procurement` | Suppliers, RFQs, POs, approvals, goods receipts, returns to suppliers | Creates inventory movements when receipt is posted; shared inventory logic and settings |
 | `sales` | Sales RFQs, their quotation PDF, labour rates | Reads the project's Procurement RFQ quotes and the labour rates; writes nothing in procurement |
-| `operations` | Projects, their schedules of steps, recipients and PINs | Inventory movement validation and reporting references; a project's close reads open orders, RFQs, loans, write-offs and issue requests, and, to complete it (not to cancel it), its schedules and quality file |
+| `operations` | Projects, their schedules of steps, recipients and PINs | Inventory movement validation and reporting references; a project's close reads open orders, RFQs, loans, write-offs and issue requests and its timesheets not approved (ADR-060), and, to complete it (not to cancel it), its schedules and quality file |
 | `quality` | Quality plans, records and files, data pack index and data pack, their PDFs | Reads projects and users' roles; moves no stock; files kept in PostgreSQL |
 | `project-control` | Budgets, working days, workshop activities, overtime rules, project figures, capacity, overtime report, overview (ADR-060) | Freezes an approved Sales RFQ; records time on operations' steps; reads orders and the ledger for spend and material; a project's close reads its unapproved days; moves no stock |
 | `reporting` | Current stock, movement, value, consumption, month-end, exports; month close | Queries across inventory, project, procurement, settings and identity tables; month close writes its own records |

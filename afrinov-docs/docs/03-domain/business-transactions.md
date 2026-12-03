@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-03 by="Ntokozo Maselala" body=2b9a8923da1c -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-03 by="Ntokozo Maselala" body=8b9bc3aa191e -->
 
 # Business Transaction Catalogue
 
@@ -98,8 +98,8 @@ registered unless `PROCUREMENT_ENABLED=false`.
 
 | Transaction | API |
 |---|---|
-| Accept an approved Sales RFQ as the project's budget (a revised one supersedes it, with a reason); correct the client's order number | `POST /sales-rfqs/:id/accept-budget`, `PATCH /projects/:projectNumber/budget` |
-| Plan a step's crew and hours (the project's manager) | `PUT /project-steps/:id/crew` |
+| Accept an approved Sales RFQ as the project's budget (a revised one supersedes it, with a reason), only while purchasing is on (`PROCUREMENT_ENABLED`), as Sales RFQs are; correct the client's order number | `POST /sales-rfqs/:id/accept-budget`, `PATCH /projects/:projectNumber/budget` |
+| Plan a step's crew and hours (the project's manager, or `manage:project_schedule`: Admin) | `PUT /project-steps/:id/crew` |
 | Mark a schedule at risk, or clear it | `PUT /project-schedules/:id/at-risk` |
 | Record a working day, change it, discard a draft never submitted | `POST /timesheets`, `PUT /timesheets/:id`, `DELETE /timesheets/:id` |
 | Submit a day; approve it, send it back, or reopen an approved one, with a reason | `POST /timesheets/:id/submit`, `…/approve`, `…/return`, `…/reopen` |

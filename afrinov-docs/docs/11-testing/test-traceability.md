@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-11-008 updated=2026-12-03 by="Ntokozo Maselala" body=249007d291ac -->
+<!-- /afrinov:document-control id=AFRI-OMS-11-008 updated=2026-12-03 by="Ntokozo Maselala" body=eede3d9b4368 -->
 
 # Test Traceability
 
@@ -42,4 +42,4 @@ Update as each requirement is implemented and tested — this table links
 `02-business-analysis/business-requirements.md` to the actual test suite.
 
 ## Evidence
-- The files named in the table (all exist at commit 4e6d76f; those of BR-008 and BR-015 to BR-017 at 6bcf296).
+- The files named in the table (all exist at commit 4e6d76f; those of BR-008 and BR-015 to BR-017 at 6bcf296; those of BR-018 at 03de161).

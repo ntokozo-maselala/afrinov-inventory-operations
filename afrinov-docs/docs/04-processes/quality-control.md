@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-03 by="Ntokozo Maselala" body=ea28da13bcae -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-03 by="Ntokozo Maselala" body=7812fcdaad21 -->
 
 # Process: Quality Control of a Project
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; the client order from the budget against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03
 
 Each project's quality file, kept in the platform instead of OneDrive's
 `05 - Quality` folders: the Quality Control Plan (QCP) that says what is

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-03 by="Ntokozo Maselala" body=60a615207b3d -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-03 by="Ntokozo Maselala" body=d9455d7218e4 -->
 
 # Domain Model
 
@@ -43,7 +43,7 @@ Project 1----* QualityPlan 1----* QualityPlanStep
 Project 1----* QualityRecord *----0..1 QualityPlanStep; QualityRecord 1----* QualityFile
 Project 1----* DataPackIndex; Project 1----* DataPack *----1 QualityPlan, *----0..1 DataPackIndex
 
-Project 1----* ProjectBudget (one current) *----1 SalesRfq; ProjectBudget 1----* ProjectBudgetLabour *----1 LabourRate
+Project 1----* ProjectBudget (one current) 0..1----1 SalesRfq (a quotation is at most one budget); ProjectBudget 1----* ProjectBudgetLabour *----1 LabourRate
 ProjectStep 1----* ProjectStepCrew *----1 Recipient *----0..1 LabourRate (trade)
 Recipient 1----* Timesheet (one per day) 1----* TimeEntry *----0..1 ProjectStep, *----0..1 WorkActivity
 Timesheet 1----* TimesheetEvent
@@ -103,7 +103,7 @@ one dated opening-balance RECEIPT per item and location
 (`07-data/migration-strategy.md`).
 
 ## Evidence
-- `afrinov-platform/apps/backend/prisma/schema.prisma:102-475`
+- `afrinov-platform/apps/backend/prisma/schema.prisma:102-475`; Project Control's models from `model ProjectBudget` (line 473) to `model TimesheetEvent` (line 648)
 - `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:1095` — `generatePONumber`, `formatPONumber`
 - `afrinov-platform/apps/backend/src/modules/quality/` — QualityPlan, QualityRecord, DataPackIndex, DataPack services
 - `afrinov-platform/apps/backend/src/modules/project-control/` — budget, timesheet, work activity and control services

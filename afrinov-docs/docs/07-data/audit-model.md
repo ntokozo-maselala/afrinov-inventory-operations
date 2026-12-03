@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-03 by="Ntokozo Maselala" body=cdc4dd184e3f -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-03 by="Ntokozo Maselala" body=de351e63d489 -->
 
 # Audit Model
 
@@ -44,7 +44,9 @@ Two records answer "who changed what, when":
 | Data pack index and pack | CREATE, UPDATE, REVISE, SIGN (its stamped scan uploaded) on `DataPackIndex`; GENERATE and APPROVE on `DataPack` (ADR-052, ADR-053) |
 | Project budgets | PROJECT_BUDGET_ACCEPT (its cost by kind, revenue and hours per trade, and the reason when it supersedes one) and PROJECT_BUDGET_ORDER_REF on `ProjectBudget` (ADR-060). `GET /audit` hides these from anyone without `view:project_budget`, as it hides Sales RFQs without `view:sales_rfq` |
 | Crews and at risk | STEP_CREW (the crew before and after), AT_RISK and AT_RISK_CLEARED on the schedule (ADR-060) |
-| Working days | Each step of a day as its own history row in `timesheet_events` (only added; RECORDED, CHANGED, SUBMITTED, RETURNED, APPROVED, REOPENED, each with a snapshot; rates and costs shown only with `view:project_budget`). A draft never submitted that is discarded leaves TIMESHEET_DISCARD on `Timesheet`, its last state without rates or costs. Workshop activities: CREATE and UPDATE on `WorkActivity` (ADR-060) |
+| Working days | TIMESHEET_DISCARD on `Timesheet` (ADR-060): a draft never submitted, deleted, keeps its last state here, without rates or costs. A day's other steps are not audit actions: they are rows of its own history table, `timesheet_events`, whose kinds are RECORDED, CHANGED, SUBMITTED, RETURNED, APPROVED and REOPENED, each with a snapshot (rates and costs shown only with `view:project_budget`). Those rows are only added, except that discarding a draft deletes them with it (cascade) |
+| Workshop activities | CREATE and UPDATE on `WorkActivity` (ADR-060) |
+| Labour rates | CREATE and UPDATE on `LabourRate`, holding the hourly rate. `GET /audit` hides them from anyone who may not read the rates (`manage:labour_rates` or `view:sales_rfq`) |
 | Settings | SETTING_UPDATE, SETTING_BULK_UPDATE, SETTING_RESET (one section; `after.section`). Switching off a two-person check keeps `after.reason` (ADR-039) |
 
 **Not written to the audit log** (the ledger row still records the actor

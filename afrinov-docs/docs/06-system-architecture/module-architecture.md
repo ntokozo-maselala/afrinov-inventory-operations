@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-03 by="Ntokozo Maselala" body=a6fe7010b654 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-03 by="Ntokozo Maselala" body=d1f01c37aef2 -->
 
 # Module Architecture
 
@@ -60,8 +60,12 @@ users' roles; a project's close in `operations` reads `quality_plans` and
 `quality_records` (a draft plan, an open NCR or a missing signed copy stop
 it). `project-control/` reads `sales` (an approved Sales RFQ becomes a
 budget), `operations` (schedules, steps and crews, recipients and their
-trades), `procurement` (orders for spend) and the ledger (material
-quantities), and writes only its own tables; a project's close reads its
+trades), `procurement` (orders for spend), the ledger (material
+quantities), `quality` (a plan's completion blocker, open NCRs, the plan in
+force and the latest data pack, for the report's Quality panel) and
+`settings` (the overtime rules, hours per day and closed days). It writes
+its own tables and shared audit rows (`audit_log_entries`); crews and the
+at-risk flag are written through `operations`' `ProjectScheduleService`; a project's close reads its
 `timesheets` (a day with time on the project waiting stops it), and a Sales
 RFQ that is a current budget can't be cancelled. `data-exceptions/` reads
 the rows `migration/` writes. None of these moves stock.
@@ -94,3 +98,6 @@ are not enforced and are currently broken (TD-004):
 - `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:324-335`
 - `afrinov-platform/apps/backend/src/shared/inventory/stock-status.ts:11`
 - `afrinov-platform/apps/backend/src/db/seed.ts` — import of `../modules/inventory/balances.js`
+- `afrinov-platform/apps/backend/src/modules/project-control/control.service.ts:34-46` — what Project Control reads (operations, quality, sales, settings, procurement pricing)
+- `afrinov-platform/apps/backend/src/modules/project-control/budget.service.ts`, `timesheet.service.ts`, `work-activity.service.ts` — its own tables and audit rows
+- `afrinov-platform/apps/backend/src/modules/operations/project.service.ts` (`closingBlockers`), `sales/sales-rfq.service.ts` (a current budget's cancel guard)

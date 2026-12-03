@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-03 by="Ntokozo Maselala" body=8ab8e8539492 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-03 by="Ntokozo Maselala" body=0b807b386e6d -->
 
 # State Machines
 
@@ -118,8 +118,9 @@ its stock waiting for approval, or issue of its material waiting for the
 Workshop Manager (ADR-038, ADR-043). Completing it also needs every schedule
 done or cancelled (ADR-032) and, for Quality, no plan still a draft, no NCR
 open and, once a plan is approved, its signed copy uploaded (ADR-051,
-ADR-056); cancelling doesn't. Both need no working day with time on the
-project waiting for a decision (ADR-060). Closing it needs close:project or being its
+ADR-056); cancelling doesn't. Both need every working day with time on the
+project approved: a draft, submitted or sent-back day stops it until it is
+approved or its time is moved off (ADR-060). Closing it needs close:project or being its
 manager (ADR-039). `GET /projects/:projectNumber/closing-check` lists what stands in the way
 (`closingBlockers` in `project.service.ts`).
 
@@ -179,7 +180,8 @@ never by whoever recorded, changed or submitted it, nor the person whose day
 it is (`checkDecider`). A day with a stretch past midnight or after the
 overtime window needs a note to be submitted. Approval fixes the split, the
 rate and the rules used. A closed project's approved time isn't reopened.
-Every step is a row of `timesheet_events`.
+Every step is a row of `timesheet_events`, except a discard: it deletes the
+draft and its events, and writes TIMESHEET_DISCARD to the audit log.
 
 ## Project budget (ADR-060)
 ```

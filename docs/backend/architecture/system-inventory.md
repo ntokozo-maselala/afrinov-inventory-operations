@@ -7,12 +7,13 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-BE-005 updated=2026-12-03 by="Ntokozo Maselala" body=7e96893fb4ff -->
+<!-- /afrinov:document-control id=AFRI-OMS-BE-005 updated=2026-12-03 by="Ntokozo Maselala" body=78d1d144791c -->
 
 # Backend system inventory
 
-**Evidence date:** 2026-10-23; the module rows, migration count, runtime
-dependencies and timers re-checked against `6bcf296` on 2026-12-02. This
+**Evidence date:** 2026-10-23; the module rows, runtime dependencies and
+timers re-checked against `6bcf296` on 2026-12-02, and the module rows and
+migration count against `03de161` on 2026-12-03. This
 inventory describes the code in
 [`afrinov-platform/apps/backend`](../../../afrinov-platform/apps/backend/).
 

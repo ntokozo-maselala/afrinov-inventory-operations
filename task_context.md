@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-12-03 by="Ntokozo Maselala" body=6c10364b7293 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-12-03 by="Ntokozo Maselala" body=0fcd47816a5d -->
 
 # Task Context
 
@@ -144,10 +144,11 @@ database; CI runs them on every backend pull request.
 - **Project Control** (`modules/project-control/`) moves no stock. A budget
   is frozen from an approved Sales RFQ; a working day goes DRAFT → SUBMITTED →
   APPROVED (or RETURNED), decided only by the Workshop Manager or the
-  Director and never by whoever recorded, changed or submitted it; overtime is
-  split minute by minute in `time-rules.ts` from the `projects.*` settings;
-  every figure is defined in `control.service.ts`, and rand is cut on the
-  server (`controlViewer`).
+  Director and never by whoever recorded, changed or submitted it, nor the
+  person whose day it is; overtime is split minute by minute in
+  `time-rules.ts` from the `projects.*` settings; every figure is defined
+  in `control.service.ts` (the budget's own in `budget.service.ts`), and
+  rand is cut on the server (`controlViewer`).
 - **Settings** come from `SETTING_CATALOG` in `settings.service.ts`. A key is
   added only with the code that reads it; one nothing reads is retired with a
   migration that deletes its row (ADR-035).
