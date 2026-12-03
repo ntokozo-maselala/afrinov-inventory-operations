@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-03 by="Ntokozo Maselala" body=5627c4f2d649 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-03 by="Ntokozo Maselala" body=6053f8adb77d -->
 
 # Changelog
 
@@ -24,6 +24,10 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Fixed
 
+- The API document (`/api/docs`) lists the 400 that `GET /timesheets/day/:date`
+  answers for a date that isn't a real YYYY-MM-DD day. The route already
+  refused it; only the document left it out. Found by the API collection run
+  of 2026-12-03.
 - The audit log (`GET /audit`) no longer shows a labour rate's changes, which
   hold its hourly selling rate, to someone who may not read the labour rates
   (`manage:labour_rates` or `view:sales_rfq`), such as the store controller.

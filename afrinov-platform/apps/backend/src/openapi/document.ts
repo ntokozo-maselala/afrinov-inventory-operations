@@ -849,8 +849,10 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/timesheets/day/:date', tag: 'Timesheets', summary: 'Get the day sheet',
     description: 'Everyone whose days are recorded (active workers and contractors with a trade), each with their day if it is recorded, and what the plan suggests: '
-      + 'the steps under way that day they are on, with what is left of their hours over the step\'s remaining working days. A suggestion is never counted.',
-    permissions: [P.ViewTime], errors: [403],
+      + 'the steps under way that day they are on, with what is left of their hours over the step\'s remaining working days. A suggestion is never counted. '
+      + ':date is a day that exists, as YYYY-MM-DD; anything else is refused (400 VALIDATION_ERROR).',
+    // 400 by hand: the builder adds it only for a query, a body or an upload, and this route checks its path.
+    permissions: [P.ViewTime], errors: [400, 403],
   },
   {
     method: 'get', path: '/timesheets/missing', tag: 'Timesheets', summary: 'List working days not recorded',
