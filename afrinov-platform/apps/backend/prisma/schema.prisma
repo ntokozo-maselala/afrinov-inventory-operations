@@ -2021,6 +2021,8 @@ enum QualityRecordKind {
   INSPECTION_REPORT
   // A Request for Inspection (ADR-062): the Workshop Manager asks Quality to inspect a step; its report is prepared from it.
   INSPECTION_REQUEST
+  // A Hydraulic Cylinder Test Report Sheet (ADR-064): stroke and static pressure tests of each cylinder of a request.
+  CYLINDER_TEST
 }
 
 // NCR: OPEN, CORRECTED, CLOSED. Concession: PENDING, APPROVED, REJECTED.

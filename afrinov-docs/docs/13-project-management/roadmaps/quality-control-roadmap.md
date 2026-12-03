@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=b6134c223735 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=55e35f0a9f0f -->
 
 # Afrinov OMS: Quality Control Roadmap
 
@@ -46,7 +46,7 @@ Agreed on 26 Nov 2026. The data pack forms Afrinov fills on paper are printed fr
 Before and after 5b and 5c:
 
 - **The logo:** done. The backend holds its own copy (ADR-054), on the forms, the pack cover and the index form.
-- **Paper or on-screen approval, per form:** the Index and the COC are signed on paper and their signed copies uploaded; the Dimensional Inspection Report is measured and signed on screen (ADR-063); the QCP (ADR-060) and the concession (ADR-061) are approved in the system, and a Request for Inspection (ADR-062) is raised in the system ahead of each inspection report. The NCR and technical query stay approved on screen.
+- **Paper or on-screen approval, per form:** the Index and the COC are signed on paper and their signed copies uploaded; the Dimensional Inspection Report is measured and signed on screen (ADR-063); the Hydraulic Cylinder Test is entered on screen and its release signed on paper (ADR-064); the QCP (ADR-060) and the concession (ADR-061) are approved in the system, and a Request for Inspection (ADR-062) is raised in the system ahead of each inspection report. The NCR and technical query stay approved on screen.
 - Other forms in AFRI-1404's folder that could follow: the hydraulic cylinder test record sheets, WPS and PQR.
 
 ## How to run phases 1 to 5

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=16175ec10784 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=9762986b5c1d -->
 
 # Architecture & Product Decision Log
 
@@ -2741,3 +2741,55 @@ an NCR; and no paper fallback.
 tolerance as they are entered, with who entered and signed what on record.
 Every reading is entered by a Quality Engineer, on a device on the floor or
 afterwards. An instrument register with calibration dates is left for later.
+
+### ADR-064 — A hydraulic cylinder test is entered on screen; its release is signed on paper
+**Date:** 2026-12-03 · **Status:** Accepted · Amends ADR-062
+
+**Context:** Afrinov tests hydraulic cylinders on some jobs and records it on
+its Hydraulic Cylinder Test Report Sheet (a stroke test, a static pressure
+test, nine final checks, and the approval of the technician, Quality and the
+Workshop supervisor; job 1420's two sheets were the example). The request for
+inspection could tick "Pressure test", but nothing followed from it. The owner
+asked on 3 Dec 2026 for the test in the system. The answers given: the test is
+internal and Quality checks it; a pressure test step is added to a job's plan
+only where the job needs one; the pressure drop must be zero, any drop fails
+the test; the Quality Engineer enters the results and types the hydraulic
+technician's name; the Workshop supervisor, who has no account, signs the
+release on the printed sheet; a request asking for both a dimensional
+inspection and a pressure test closes once both reports are closed; and a
+double acting cylinder is tested at one pressure, checking only that it
+retracts as it should once the setup is changed to return it.
+
+**Decision:**
+- **A record of its own** (`CYLINDER_TEST`, migration 93; numbered
+  HCT-<job>-001), prepared only by the Quality Engineer role from an open
+  request that ticks Pressure test, one sheet per cylinder: the request's
+  items, their serial number and description fixed (migration 94). A request
+  now takes one report of each kind it asks for: the cylinder test for
+  Pressure test, the dimensional inspection report for anything else
+  (`reportsAskedFor`); it closes once each is closed, and its step's Quality
+  and client clearances wait until then.
+- **Entered on screen** (`cylinder-test.ts`, mirrored in the frontend's
+  `lib/cylinderTest.ts`): each cylinder's details (single or double acting,
+  bore, rod, stroke, operating and test pressure, hydraulic fluid), up to five
+  stroke cycles (extend pressure, stroke achieved, leakage, remarks, and for a
+  double acting cylinder whether it retracted), the static pressure test (test
+  pressure, hold time, pressure drop, leakage, rod movement) and the nine
+  final checks.
+- **Judged by the system**: a cylinder fails on a stroke short of its length,
+  any leak, a failed retract, **any pressure drop at all**, rough rod
+  movement, or a final check answered NO; an NCR is raised for it on
+  submission (sources Quality, the failures in its description).
+- **Signed**: submitting (the Quality Engineer, with the technician's name)
+  signs it as tested by the technician and verified by Quality, and makes it
+  PENDING; it prints on Afrinov's sheet with the Workshop supervisor's release
+  left blank, is signed on paper, and the scan's upload (`signed_copy`) closes
+  it. Sent back with a reason before then, it is entered again, its NCRs kept.
+- **In the data pack** under the index's test reports item (the template's
+  TEST item takes CYLINDER_TEST), its signed scan in place of the printed sheet,
+  a gap until it is uploaded.
+
+**Consequences:** A cylinder's test is data, judged as it is entered, with the
+technician, Quality and the date on record; only the supervisor's release is
+on paper. A pressure test step goes on a job's plan by hand where it needs
+one; the template is unchanged.

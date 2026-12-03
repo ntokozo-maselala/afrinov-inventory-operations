@@ -30,12 +30,14 @@ import { formatDateTime } from '../lib/format';
 import { formatSize } from '../lib/backups';
 import {
   CONCESSION_AFFECTS, CONCESSION_CHANGES, CONCESSION_ROWS, ROW_ACTION, ROW_TITLE, approvalsOf, rejectionOf, type ConcessionRow, INSPECTION_INSTRUMENTS, KIND_FORM, KIND_LABEL, KIND_PLURAL, KIND_SHORT, NCR_SOURCES, SECTIONS, SECTION_LABEL, STARTING_ROWS, STATUS_LABEL, STATUS_TONE,
-  INSPECTION_NOTICE_DAYS, INSPECTION_POINTS, INSPECTION_TYPES, SIGNED_FORMS, eventLabel, kindsRaisedBy, recordActions, word,
+  INSPECTION_NOTICE_DAYS, INSPECTION_POINTS, INSPECTION_TYPES, SIGNED_FORMS, eventLabel, kindsRaisedBy, recordActions, word, PREPARE_LABEL, REPORT_KINDS,
   type DocumentSection, type QualityRecord, type RecordKind, type RecordRow, type RequestItem, type WaitingRecord,
 } from '../lib/qualityRecords';
 import { today } from '../lib/dates';
 import type { ReadingPart } from '../lib/inspection';
 import { ReadingsPanel, ReportSignatures } from './InspectionReadings';
+import { CylinderDetails, CylinderPanel } from './CylinderTest';
+import { blankSheet, type CylinderSheet } from '../lib/cylinderTest';
 
 /** The earliest day an inspection may be proposed for: the form's 48 hours' notice (ADR-062). */
 export function earliestInspection(from: string = today()): string {
@@ -263,6 +265,7 @@ const KIND_DESCRIPTION = (kind: RecordKind): string => (kind === 'CONCESSION'
   : KIND_FORM[kind]
   ? `As ${KIND_FORM[kind]}.`
   : kind === 'COC' ? 'Filled from the plan in force: order, item, drawing and quantity. Print it, have it signed and stamped, and upload the signed copy.'
+    : kind === 'CYLINDER_TEST' ? 'Prepared from a request for inspection that asks for a pressure test: one sheet per cylinder, as the Hydraulic Cylinder Test Report Sheet. Enter each cylinder\'s details here; the tests are then entered on screen and submitted, and the sheet printed for the Workshop supervisor\'s release, whose scan closes the test.'
     : kind === 'INSPECTION_REPORT' ? 'Prepared from the Workshop Manager\'s request for inspection: its items are the parts. Add what to measure on each; the readings are then entered on screen, submitted, reviewed by a Quality Engineer and approved by the Workshop Manager.'
       : 'A certificate, procedure, report, photo or the client\'s signed copy, with its files.');
 
@@ -343,8 +346,10 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
   // ADR-062: a request's items; a report's request, whose items are its parts.
   const [items, setItems] = useState<RequestItem[]>([{ itemNo: '', description: '' }]);
   const [requestId, setRequestId] = useState(initial?.requestId ?? '');
-  const requests = useApi<RecordRow[]>(kind === 'INSPECTION_REPORT' ? `/projects/${encodeURIComponent(projectNumber)}/quality-records?kind=INSPECTION_REQUEST` : null);
-  const openRequests = (requests.data ?? []).filter((q) => q.status === 'OPEN' && !q.reportPrepared);
+  const requests = useApi<RecordRow[]>(REPORT_KINDS.includes(kind) ? `/projects/${encodeURIComponent(projectNumber)}/quality-records?kind=INSPECTION_REQUEST` : null);
+  // ADR-064: a request offered for a report it asks for and hasn't had prepared yet.
+  const openRequests = (requests.data ?? []).filter((q) => q.status === 'OPEN' && (q.reportsAsked ?? ['INSPECTION_REPORT']).includes(kind) && !(q.reportsPrepared ?? []).includes(kind));
+  const [sheets, setSheets] = useState<CylinderSheet[]>([]);
   const requestSteps = planInForce ? planInForce.stages.flatMap((st) => st.steps) : [];
   const requestBlocked = kind === 'INSPECTION_REQUEST' && !planInForce;
   const indexItems = useIndexItems(projectNumber);
@@ -352,12 +357,13 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
   const [error, setError] = useState<string | null>(null);
   const idem = useIdempotencyKey('quality-record-create');
   useEffect(() => {
-    if (kind !== 'INSPECTION_REPORT' || !requestId) return undefined;
+    if (!REPORT_KINDS.includes(kind) || !requestId) return undefined;
     let live = true;
     api.get<QualityRecord>(`/quality-records/${encodeURIComponent(requestId)}`).then((q) => {
       if (!live) return;
       const its = (q.fields.items as RequestItem[] | undefined) ?? [];
       setParts(its.map((it) => ({ partNo: it.itemNo, name: it.description, features: Array.from({ length: STARTING_ROWS }, blankFeature) })));
+      setSheets(its.map((it) => blankSheet(it.itemNo, it.description)));
     }).catch((err: unknown) => { if (live) setError(presentError(err).message); });
     return () => { live = false; };
   }, [kind, requestId]);
@@ -397,16 +403,16 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
       if (!f.proposedDate) { setError('Give the proposed date of the inspection.'); return; }
       if (f.proposedDate < earliestInspection()) { setError(`An inspection is requested with 48 hours' notice: propose ${earliestInspection()} or later.`); return; }
     }
-    if (kind === 'INSPECTION_REPORT' && !requestId) { setError('Choose the request for inspection the report is prepared from.'); return; }
+    if (REPORT_KINDS.includes(kind) && !requestId) { setError(`Choose the request for inspection the ${kind === 'CYLINDER_TEST' ? 'test' : 'report'} is prepared from.`); return; }
     const fields: Record<string, unknown> = {
-      ...prefilled, ...f, ...lists, ...(kind === 'INSPECTION_REPORT' ? { parts } : {}),
+      ...prefilled, ...f, ...lists, ...(kind === 'INSPECTION_REPORT' ? { parts } : {}), ...(kind === 'CYLINDER_TEST' ? { sheets } : {}),
       ...(kind === 'INSPECTION_REQUEST' ? { items: items.map((x) => ({ itemNo: x.itemNo.trim(), description: x.description.trim() })) } : {}),
     };
     const body = {
-      kind, stepId: kind === 'INSPECTION_REPORT' ? null : stepId || null, title: title.trim() || null, fields,
+      kind, stepId: REPORT_KINDS.includes(kind) ? null : stepId || null, title: title.trim() || null, fields,
       ...(kind === 'DOCUMENT' ? { section: section || null, documentRevision: revision.trim() || null } : {}),
       ...(indexItemKey && kind !== 'INSPECTION_REQUEST' ? { indexItemKey } : {}),
-      ...(kind === 'INSPECTION_REPORT' ? { inspectionRequestId: requestId } : {}),
+      ...(REPORT_KINDS.includes(kind) ? { inspectionRequestId: requestId } : {}),
     };
     setBusy(true);
     try {
@@ -415,7 +421,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
       for (const file of files) {
         try { await uploadQualityFile(made.id, file); } catch (err) { toast.error(`${file.name} not added`, presentError(err).message); }
       }
-      toast.success(`${made.number} ${made.kind === 'COC' ? 'issued' : made.kind === 'DOCUMENT' ? 'filed' : made.kind === 'INSPECTION_REPORT' ? 'prepared' : made.kind === 'INSPECTION_REQUEST' ? 'sent to Quality' : 'raised'}`);
+      toast.success(`${made.number} ${made.kind === 'COC' ? 'issued' : made.kind === 'DOCUMENT' ? 'filed' : REPORT_KINDS.includes(made.kind) ? 'prepared' : made.kind === 'INSPECTION_REQUEST' ? 'sent to Quality' : 'raised'}`);
       setSaved(true);
       onCreated(made);
     } catch (err) {
@@ -436,8 +442,8 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
               {kinds.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
             </Select>
           </Field>
-          {kind === 'INSPECTION_REPORT' ? (
-            <Field label="Request for inspection" htmlFor="rec-request" required help={requests.data && openRequests.length === 0 ? 'No request is waiting for its report: the Workshop Manager raises one first.' : 'Its items are the report\'s parts; the report is on its step.'}>
+          {REPORT_KINDS.includes(kind) ? (
+            <Field label="Request for inspection" htmlFor="rec-request" required help={requests.data && openRequests.length === 0 ? (kind === 'CYLINDER_TEST' ? 'No request asking for a pressure test is waiting: the Workshop Manager raises one first, ticking Pressure test.' : 'No request is waiting for its report: the Workshop Manager raises one first.') : 'Its items are the report\'s parts; the report is on its step.'}>
               <Select id="rec-request" value={requestId} onChange={(e) => setRequestId(e.target.value)}>
                 <option value="">Choose…</option>
                 {openRequests.map((q) => <option key={q.id} value={q.id}>{q.number} · {q.title}</option>)}
@@ -553,6 +559,26 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
           </>
         )}
 
+        {kind === 'CYLINDER_TEST' && (
+          <fieldset className="space-y-4" aria-label="Hydraulic cylinder test">
+            <div className="border border-surface-300 rounded text-center py-2">
+              <p className="font-semibold tracking-wide">HYDRAULIC CYLINDER TEST REPORT SHEET</p>
+              <p className="text-xs text-surface-600">Stroke Test &amp; Static Pressure Test Recording Sheet</p>
+            </div>
+            {requestId
+              ? sheets.map((sh, i) => (
+                <fieldset key={sh.serialNo} className="border border-surface-300 rounded" aria-label={`Cylinder ${sh.serialNo}`}>
+                  <div className="flex flex-wrap items-center gap-2 border-b border-surface-300 bg-surface-50 p-2 text-sm">
+                    <span className="font-semibold" data-testid={`cylinder-${i + 1}-serial`}>{sh.serialNo}</span><span className="text-surface-400" aria-hidden="true">|</span><span>{sh.description}</span>
+                    <span className="sm:ml-auto text-xs text-surface-500">From the request</span>
+                  </div>
+                  <div className="p-2"><CylinderDetails sheet={sh} onChange={(x) => setSheets((all) => all.map((y, j) => (j === i ? x : y)))} /></div>
+                </fieldset>
+              ))
+              : <p className="text-sm text-surface-500">Choose the request for inspection: its items are the cylinders tested.</p>}
+          </fieldset>
+        )}
+
         {kind === 'INSPECTION_REPORT' && (
           <fieldset className="space-y-4" aria-label="Dimensional inspection report">
             <div className="border border-surface-300 rounded text-center py-2">
@@ -608,7 +634,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
           </Field>
         )}
 
-        {kind !== 'COC' && kind !== 'INSPECTION_REPORT' && (
+        {kind !== 'COC' && !REPORT_KINDS.includes(kind) && (
           <Field label="Files" htmlFor="rec-files" help="PDF, JPEG or PNG, up to 10 MB each. More can be added later.">
             <input id="rec-files" type="file" multiple accept="application/pdf,image/jpeg,image/png" className="text-sm" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
           </Field>
@@ -619,7 +645,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
         {cocBlocked && <p className="text-sm text-warning-700 sm:mr-auto" role="status">Approve the plan first: a certificate is issued against the approved plan.</p>}
         {requestBlocked && <p className="text-sm text-warning-700 sm:mr-auto" role="status">Approve the plan first: an inspection is requested on a step of the approved plan.</p>}
         <Button type="button" variant="ghost" onClick={cancel} disabled={busy}>Cancel</Button>
-        <Button type="button" variant="primary" loading={busy} disabled={cocBlocked || requestBlocked} onClick={() => void save()}>{kind === 'COC' ? 'Issue certificate' : kind === 'DOCUMENT' ? 'File document' : kind === 'INSPECTION_REPORT' ? 'Prepare report' : kind === 'INSPECTION_REQUEST' ? 'Send request' : 'Raise'}</Button>
+        <Button type="button" variant="primary" loading={busy} disabled={cocBlocked || requestBlocked} onClick={() => void save()}>{kind === 'COC' ? 'Issue certificate' : kind === 'DOCUMENT' ? 'File document' : kind === 'INSPECTION_REPORT' ? 'Prepare report' : kind === 'CYLINDER_TEST' ? 'Prepare test' : kind === 'INSPECTION_REQUEST' ? 'Send request' : 'Raise'}</Button>
       </div>
       <ConfirmDialog
         open={discarding || leavingTo !== null} onClose={() => { setDiscarding(false); setLeavingTo(null); }}
@@ -673,6 +699,11 @@ function FieldList({ record }: { record: QualityRecord }) {
           ['Inspection required', f.inspectionRequired], ['Contact person', f.contactPerson], ['Contact number', f.contactNumber], ['Physical address', f.physicalAddress],
         ];
       }
+      case 'CYLINDER_TEST':
+        return [
+          ['Request for inspection', record.inspectionRequest?.number ?? null], ['Result', f.result === 'PASS' ? 'Pass' : f.result === 'FAIL' ? 'Fail' : null],
+          ['Cylinders', Array.isArray(f.sheets) ? (f.sheets as CylinderSheet[]).map((x) => `${x.serialNo} ${x.description}${x.result ? `: ${x.result === 'PASS' ? 'pass' : `fail${x.ncrRef ? `, ${x.ncrRef}` : ''}`}` : ''}`).join('\n') : null],
+        ];
       case 'INSPECTION_REPORT':
         return [
           ['Request for inspection', record.inspectionRequest?.number ?? null],
@@ -828,7 +859,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
 
   return (
     <Modal
-      open onClose={onClose} size={r?.kind === 'INSPECTION_REPORT' ? 'xl' : 'lg'} title={r ? `${r.number} · ${r.title}` : 'Record'}
+      open onClose={onClose} size={r && REPORT_KINDS.includes(r.kind) ? 'xl' : 'lg'} title={r ? `${r.number} · ${r.title}` : 'Record'}
       description={r ? `${KIND_LABEL[r.kind]}${r.step ? ` on step ${r.step.number} ${r.step.description}` : ''} · raised by ${r.createdBy.name}, ${formatDateTime(r.createdAt)}` : undefined}
       footer={<Button variant="ghost" onClick={onClose} disabled={busy}>Close</Button>}
     >
@@ -882,6 +913,15 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
             </div>
           )}
 
+          {r.kind === 'CYLINDER_TEST' && (
+            // ADR-064: entered and verified on screen; released on the printed sheet.
+            <CylinderPanel
+              key={r.updatedAt} fields={r.fields} editable={can.enterCylinder} busy={busy}
+              onSave={(data) => void send({ action: 'MEASURE', data }, 'Results saved')}
+              onSubmit={(data) => void send({ action: 'SUBMIT', data }, `${r.number} submitted: print it for the Workshop supervisor's release`)}
+            />
+          )}
+
           {r.kind === 'INSPECTION_REPORT' && !r.files.some((x) => x.signedCopy) && (
             // ADR-063: measured and signed on screen.
             <>
@@ -897,12 +937,13 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
           {r.kind === 'INSPECTION_REQUEST' && (
             // ADR-062: the report prepared from it; the step's Quality and client clearances wait until it is closed.
             <section aria-label="Inspection report">
-              <h3 className="text-sm font-semibold text-surface-900 mb-1">Inspection report</h3>
+              <h3 className="text-sm font-semibold text-surface-900 mb-1">Reports</h3>
+              <p className="text-xs text-surface-500 mb-1">It asks for: {(r.reportsAsked ?? ['INSPECTION_REPORT']).map((k) => KIND_LABEL[k].toLowerCase()).join(' and ')}.</p>
               {(r.inspectionReports ?? []).length === 0
                 ? <p className="text-sm text-surface-500">{r.status === 'OPEN' ? 'Not prepared yet: the Quality Engineer prepares it from this request.' : 'None.'}</p>
                 : (
                   <ul className="text-sm">
-                    {(r.inspectionReports ?? []).map((x) => <li key={x.id}><span className="font-mono text-xs mr-2">{x.number}</span><Badge tone={STATUS_TONE[x.status]} dot>{STATUS_LABEL[x.status]}</Badge></li>)}
+                    {(r.inspectionReports ?? []).map((x) => <li key={x.id}><span className="font-mono text-xs mr-2">{x.number}</span><span className="mr-2">{KIND_LABEL[x.kind ?? 'INSPECTION_REPORT']}</span><Badge tone={STATUS_TONE[x.status]} dot>{STATUS_LABEL[x.status]}</Badge></li>)}
                   </ul>
                 )}
               {r.status === 'OPEN' && r.step && <p className="text-xs text-surface-500 mt-1">Step {r.step.number}&apos;s Quality and client clearances wait until its report is closed.</p>}
@@ -933,10 +974,10 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
 
           {!acting && (
             <div className="flex flex-wrap gap-2 border-t border-surface-100 pt-3">
-              {can.prepareReport && <Button size="sm" variant="primary" onClick={() => navigate(newRecordPath(r.projectNumber, { kind: 'INSPECTION_REPORT', requestId: r.id }))}>Prepare inspection report</Button>}
+              {can.prepareKinds.map((k) => <Button key={k} size="sm" variant="primary" onClick={() => navigate(newRecordPath(r.projectNumber, { kind: k, requestId: r.id }))}>{PREPARE_LABEL[k]}</Button>)}
               {can.review && <Button size="sm" variant="primary" loading={busy} onClick={() => setSigning('REVIEW')}>Review</Button>}
               {can.approveReport && <Button size="sm" variant="primary" loading={busy} onClick={() => setSigning('APPROVE')}>Approve</Button>}
-              {can.sendBack && <Button size="sm" variant="ghost" onClick={() => setActing('sendBack')}>Send back</Button>}
+              {(can.sendBack || can.sendBackCylinder) && <Button size="sm" variant="ghost" onClick={() => setActing('sendBack')}>Send back</Button>}
               {can.closeReport && <Button size="sm" variant="primary" onClick={() => { setDispositions(((r.fields.parts as unknown[] | undefined) ?? []).map(() => ({ disposition: '', ncrRef: '' }))); setActing('closeReport'); }}>Close with disposition</Button>}
               {can.correct && <Button size="sm" variant="primary" onClick={() => setActing('correct')}>Record corrective action</Button>}
               {can.closeNcr && <Button size="sm" variant="primary" onClick={() => setActing('closeNcr')}>Close NCR</Button>}

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=ec89e3e6926c -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=a211455f545c -->
 
 # Process: Quality Control of a Project
 
@@ -18,9 +18,9 @@ Each project's quality file, kept in the platform instead of OneDrive's
 checked at each step of the job, the records that prove each step, and the
 data pack the client receives at the end. The plan, the concession, the
 request for inspection and the inspection report are signed in the system
-(ADR-060 to ADR-063); the COC and the data pack index are printed, signed and
-stamped on paper, and their scans uploaded. Nothing here moves stock.
-Decisions: ADR-049 to ADR-063; the plan
+(ADR-060 to ADR-063); the COC, the data pack index and a hydraulic cylinder test's release are
+printed, signed and stamped on paper, and their scans uploaded. Nothing here moves stock.
+Decisions: ADR-049 to ADR-064; the plan
 and its status: the
 [Quality Control Roadmap](../13-project-management/roadmaps/quality-control-roadmap.md).
 
@@ -110,6 +110,14 @@ drawing. A COC needs an approved plan.
      internal report is reviewed by a Quality Engineer and approved by the
      Workshop Manager (CLOSED); an external one closes on submission. Closing
      it closes its request.
+   - **Hydraulic cylinder test** (ADR-064): prepared by the Quality Engineer
+     from an open request that ticks Pressure test, one sheet per cylinder;
+     the stroke test, static pressure test and final checks are entered on
+     screen with the technician's name; a cylinder fails on a short stroke, a
+     leak, a failed retract, any pressure drop, rough rod movement or a NO, and
+     an NCR is raised for it. Submitted, it is verified by Quality (PENDING),
+     printed for the Workshop supervisor's release, and closed by the signed
+     scan. A request asking for both reports closes once both are closed.
    - Any record may be **withdrawn** with a reason: by whoever raised it while
      it is open, by the Quality Engineer at any time.
 3. **Files** (`POST /quality-records/:id/files`, `/signed-copy`): PDF, JPEG or
@@ -185,8 +193,8 @@ log. No movement in the ledger.
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/quality/quality.routes.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/quality-plan.service.ts`, `qcp-template.ts`, `qcp-pdf.ts`
-- `afrinov-platform/apps/backend/src/modules/quality/quality-record.service.ts`, `forms-pdf.ts`, `concession-approvals.ts`, `inspection-readings.ts`, `quality-sign-offs.ts`
+- `afrinov-platform/apps/backend/src/modules/quality/quality-record.service.ts`, `forms-pdf.ts`, `concession-approvals.ts`, `inspection-readings.ts`, `cylinder-test.ts`, `quality-sign-offs.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/data-pack-index.service.ts`, `data-pack.service.ts`, `data-pack-pdf.ts`
-- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000092_inspection_readings/` (no 78 or 79)
+- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000094_cylinder_tests/` (no 78 or 79)
 - `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `QualityRecords.tsx`, `DataPack.tsx`, `DataPackIndex.tsx`
-- `afrinov-platform/apps/backend/integration/quality-plans.real-http.test.ts`, `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`, `inspection-requests.real-http.test.ts`, `inspection-readings.real-http.test.ts`, `data-pack-index.real-http.test.ts`, `data-packs.real-http.test.ts`
+- `afrinov-platform/apps/backend/integration/quality-plans.real-http.test.ts`, `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`, `inspection-requests.real-http.test.ts`, `inspection-readings.real-http.test.ts`, `cylinder-tests.real-http.test.ts`, `data-pack-index.real-http.test.ts`, `data-packs.real-http.test.ts`

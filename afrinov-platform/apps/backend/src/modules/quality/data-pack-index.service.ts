@@ -23,7 +23,7 @@ import { QUALITY_FILE_LIMIT, sniffType } from './quality-record.service.js';
 import { logo } from './forms-pdf.js';
 
 export const DOCUMENT_SECTIONS: QualityDocumentSection[] = ['DRAWING', 'MATERIAL_CERTIFICATE', 'WELDING', 'NDE', 'INSPECTION', 'STRESS_RELIEF', 'TEST', 'CLIENT_SIGNED', 'PICTURE', 'OTHER'];
-export const FORM_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT'] as const;
+export const FORM_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST'] as const;
 export type FixedItem = 'INDEX' | 'QCP';
 
 export interface IndexItem {
@@ -70,7 +70,7 @@ export function checkedItems(items: ItemInput[], keep: (i: ItemInput) => string 
     if (i.fixed && i.fixed !== 'INDEX' && i.fixed !== 'QCP') throw Errors.validation(`Item ${n + 1} is fixed as INDEX or QCP only`);
     if (i.defaultSection && !DOCUMENT_SECTIONS.includes(i.defaultSection)) throw Errors.validation(`Item ${n + 1}'s section is not a data pack section`);
     const kinds = [...new Set(i.defaultKinds ?? [])];
-    if (kinds.some((k) => !(FORM_KINDS as readonly string[]).includes(k))) throw Errors.validation(`Item ${n + 1}'s forms are NCR, CONCESSION, TECHNICAL_QUERY, COC or INSPECTION_REPORT`);
+    if (kinds.some((k) => !(FORM_KINDS as readonly string[]).includes(k))) throw Errors.validation(`Item ${n + 1}'s forms are NCR, CONCESSION, TECHNICAL_QUERY, COC, INSPECTION_REPORT or CYLINDER_TEST`);
     return {
       key: keep(i), name, fixed: i.fixed ?? null,
       // The index and the plan are always in the pack.
@@ -101,6 +101,8 @@ export function itemOf(items: IndexItem[], r: { kind: string; section: string | 
   const byKind = items.find((i) => !i.fixed && i.defaultKinds.includes(r.kind));
   // An inspection report goes with the visual and dimensional reports on an index made before it was a kind (ADR-054).
   if (!byKind && r.kind === 'INSPECTION_REPORT') return items.find((i) => !i.fixed && i.defaultSection === 'INSPECTION') ?? null;
+  // A cylinder test goes with the test reports on an index made before it was a kind (ADR-064).
+  if (!byKind && r.kind === 'CYLINDER_TEST') return items.find((i) => !i.fixed && i.defaultSection === 'TEST') ?? null;
   return byKind ?? null;
 }
 

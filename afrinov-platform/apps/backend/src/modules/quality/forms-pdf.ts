@@ -6,6 +6,7 @@
 import PDFDocument from 'pdfkit';
 import { AFRINOV_LOGO_PNG, AFRINOV_LOGO_RATIO } from './afrinov-logo.js';
 import { saDayOf } from '../../shared/dates.js';
+import { FINAL_CHECKS, MAX_CYCLES, type CylinderSheet } from './cylinder-test.js';
 
 /** A time as the paper writes the day, 02/12/2026, in South African time. */
 const dayOf = (iso: string) => { const d = saDayOf(new Date(iso)); return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`; };
@@ -245,6 +246,133 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
       doc.text(label, M + FULL - doc.widthOfString(label), fy + 4, { lineBreak: false });
     }
   }, `${r.documentNumber} Dimensional Inspection Report`);
+}
+
+export interface CylinderTestForm {
+  number: string;
+  sheets: CylinderSheet[];
+  technician: string | null; testDate: string | null;
+  /** Verified by Quality on screen (ADR-064); the release is signed on the printed sheet. */
+  verified: { by: string; at: string } | null;
+}
+
+/**
+ * The Hydraulic Cylinder Test Report Sheet (ADR-064), one page per cylinder, laid out as Afrinov's: the cylinder's
+ * details, the stroke test (a Retracted column for a double acting cylinder), the static pressure test with its
+ * result, the final checks, and the approval: the technician's name as typed, Quality's verification as given on
+ * screen, and the Workshop supervisor's release left to sign on paper.
+ */
+export function printCylinderTest(t: CylinderTestForm): Promise<Buffer> {
+  return draw((doc) => {
+    const X = M;
+    const BLUE = '#1d4ed8';
+    const cell = (x: number, y: number, w: number, h: number) => doc.lineWidth(0.6).rect(x, y, w, h).stroke(INK);
+    const fit = (s: string, x: number, y: number, w: number, font: string, colour: string, size: number) => {
+      doc.font(font).fillColor(colour);
+      let pt = size;
+      while (pt > 6.5 && doc.fontSize(pt).widthOfString(s) > w) pt -= 0.5;
+      doc.fontSize(pt).text(s, x, y + (size - pt) / 2, { width: w, height: pt + 2, lineBreak: false, ellipsis: true });
+    };
+    const label = (s: string, x: number, y: number, w: number, bold = false) => fit(s, x, y, w, bold ? 'Helvetica-Bold' : 'Helvetica', INK, 9);
+    const value = (s: string, x: number, y: number, w: number, bad = false) => fit(s, x, y, w, bad ? 'Helvetica-Bold' : 'Helvetica', bad ? '#b91c1c' : BLUE, 9);
+    const yesNo = (v: boolean | null | undefined, yes = 'YES', no = 'NO') => (v === true ? yes : v === false ? no : '');
+    const RH = 15;
+    t.sheets.forEach((s, page) => {
+      if (page > 0) doc.addPage();
+      const double = s.cylinderType === 'DOUBLE_ACTING';
+      const kind = double ? 'DOUBLE ACTING CYLINDER' : 'SINGLE ACTING CYLINDER';
+      // The heading: logo, title, and the line under it.
+      cell(X, M, 120, 62); cell(X + 120, M, FULL - 120, 62);
+      logo(doc, X + 34, M + 6, 50);
+      doc.font('Helvetica-Bold').fontSize(15).fillColor(INK).text('HYDRAULIC CYLINDER TEST REPORT SHEET', X + 130, M + 24, { width: FULL - 140 });
+      doc.font('Helvetica').fontSize(8).text('Stroke Test & Static Pressure Test Recording Sheet', X, M + 66, { lineBreak: false });
+      let y = M + 86;
+      const section = (title: string) => { doc.font('Helvetica-Bold').fontSize(10).fillColor(INK).text(title, X, y, { lineBreak: false }); y += 14; };
+      section('1. CYLINDER DETAILS');
+      const half = FULL * 0.6;
+      for (const [k, v] of [
+        ['Cylinder Type', double ? 'Double Acting Cylinder' : 'Single Acting Cylinder'], ['Cylinder Serial No.', s.serialNo], ['Bore Diameter', s.bore ? `${s.bore} mm` : ''],
+        ['Rod Diameter', s.rod ? `${s.rod} mm` : ''], ['Stroke Length', s.stroke ? `${s.stroke} mm` : ''], ['Operating Pressure', s.operatingPressure ? `${s.operatingPressure} Bar` : ''],
+        ['Test Pressure', s.testPressure ? `${s.testPressure} Bar` : ''], ['Hydraulic Fluid', s.hydraulicFluid],
+      ] as Array<[string, string]>) {
+        cell(X, y, half, RH); cell(X + half, y, FULL - half, RH);
+        label(k, X + 4, y + 3, half - 8); value(v, X + half + 4, y + 3, FULL - half - 8);
+        y += RH;
+      }
+      y += 10;
+      section(`2. STROKE TEST – ${kind}`);
+      const heads = double ? ['Cycle', 'Extend Pressure (Bar)', 'Stroke Achieved (mm)', 'Leakage', 'Retracted', 'Remarks'] : ['Cycle', 'Extend Pressure (Bar)', 'Stroke Achieved (mm)', 'Leakage', 'Remarks'];
+      const widths = double ? [40, 105, 105, 65, 65, FULL - 380] : [45, 120, 120, 75, FULL - 360];
+      const row = (cells: string[], bold: boolean, bad: boolean[] = []) => {
+        let x = X;
+        cells.forEach((c, i) => { cell(x, y, widths[i]!, RH); (bold ? label : (v: string, a: number, b: number, w: number) => value(v, a, b, w, bad[i]))(c, x + 4, y + 3, widths[i]! - 8, bold); x += widths[i]!; });
+        y += RH;
+      };
+      row(heads, true);
+      const stroke = Number(String(s.stroke).replace(',', '.'));
+      for (let i = 0; i < MAX_CYCLES; i++) {
+        const c = s.cycles[i];
+        const used = c && (c.extendPressure || c.strokeAchieved || c.leakage !== null || c.remarks);
+        if (!used) { row(double ? ['', '', '', '', '', ''] : ['', '', '', '', ''], false); continue; }
+        const short = Number(String(c.strokeAchieved).replace(',', '.')) < stroke;
+        const cells = [String(i + 1), c.extendPressure, c.strokeAchieved, yesNo(c.leakage, 'Yes', 'No'), ...(double ? [yesNo(c.retracted, 'Yes', 'No')] : []), c.remarks || 'N/A'];
+        row(cells, false, [false, false, short, c.leakage === true, ...(double ? [c.retracted === false] : []), false]);
+      }
+      y += 10;
+      section(`3. STATIC PRESSURE TEST - ${kind}`);
+      const st = s.staticTest;
+      const sw = [95, 75, 90, 65, 95, FULL - 420];
+      const srow = (cells: string[], bold: boolean, bad: boolean[] = []) => {
+        let x = X;
+        cells.forEach((c, i) => { cell(x, y, sw[i]!, RH); if (bold) label(c, x + 4, y + 3, sw[i]! - 8, true); else value(c, x + 4, y + 3, sw[i]! - 8, bad[i]); x += sw[i]!; });
+        y += RH;
+      };
+      srow(['Test Pressure (Bar)', 'Hold Time', 'Pressure Drop', 'Leakage', 'Rod Movement', 'Result'], true);
+      const dropped = st.pressureDrop !== '' && Number(String(st.pressureDrop).replace(',', '.')) !== 0;
+      const staticFail = dropped || st.leakage === true || st.rodMovement === 'NOT_SMOOTH';
+      const staticDone = !!st.testPressure && st.pressureDrop !== '' && st.leakage !== null && !!st.rodMovement;
+      srow([st.testPressure, st.holdTime, st.pressureDrop === '' ? '' : `${st.pressureDrop} Bar`, yesNo(st.leakage, 'Yes', 'No'), st.rodMovement === 'SMOOTH' ? 'Smooth' : st.rodMovement === 'NOT_SMOOTH' ? 'Not smooth' : '', staticDone ? (staticFail ? 'FAIL' : 'PASS') : ''],
+        false, [false, false, dropped, st.leakage === true, st.rodMovement === 'NOT_SMOOTH', staticFail]);
+      y += 10;
+      section('4. FINAL TEST INSPECTION');
+      const fw = [190, 120, FULL - 310];
+      const frow = (cells: string[], bold: boolean, bad = false) => {
+        let x = X;
+        cells.forEach((c, i) => { cell(x, y, fw[i]!, RH); if (bold || i === 0) label(c, x + 4, y + 3, fw[i]! - 8, bold); else value(c, x + 4, y + 3, fw[i]! - 8, bad && i === 1); x += fw[i]!; });
+        y += RH;
+      };
+      frow(['Final Check', 'Result (YES/NO)', 'Remarks'], true);
+      for (const [key, text] of FINAL_CHECKS) { const c = s.checks[key]; frow([text, yesNo(c?.ok), c ? c.remarks || (c.ok !== null ? 'N/A' : '') : ''], false, c?.ok === false); }
+      if (s.result) {
+        y += 6;
+        const ok = s.result === 'PASS';
+        const mark = ok ? 'PASS' : `FAIL${s.ncrRef ? ` · ${s.ncrRef}` : ''}`;
+        doc.font('Helvetica-Bold').fontSize(10).fillColor(ok ? '#15803d' : '#b91c1c').text(`Result: ${mark}`, X, y, { lineBreak: false });
+        if (!ok && s.failures?.length) { y += 13; doc.font('Helvetica').fontSize(8).text(s.failures.join('; '), X, y, { width: FULL, height: 20, ellipsis: true }); }
+        doc.fillColor(INK);
+        y += 16;
+      }
+      y += 8;
+      section('5. TEST APPROVAL');
+      const aw = [220, 120, 100, FULL - 440];
+      const arow = (cells: string[], bold: boolean, h = RH + 3) => {
+        let x = X;
+        cells.forEach((c, i) => { cell(x, y, aw[i]!, h); if (bold || i === 0) label(c, x + 4, y + (h - 9) / 2, aw[i]! - 8, bold); else value(c, x + 4, y + (h - 9) / 2, aw[i]! - 8); x += aw[i]!; });
+        y += h;
+      };
+      arow(['', 'Name', 'Signature', 'Date'], true);
+      const day = (d: string | null) => (d ? paperDate(d) : '');
+      arow(['Tested by _Hydraulic Technician', t.technician ?? '', t.technician ? 'Recorded in Afrinov OMS' : '', day(t.testDate)], false);
+      arow(['Verified by _Quality', t.verified?.by ?? '', t.verified ? 'Approved' : '', t.verified ? dayOf(t.verified.at) : ''], false);
+      // The Workshop supervisor has no account: the release is signed here, on paper, and the scan uploaded.
+      arow(['Approved for release _ Workshop supervisor', '', '', ''], false, 30);
+      const fy = H - M - 12;
+      doc.lineWidth(0.6).moveTo(X, fy).lineTo(X + FULL, fy).stroke(INK);
+      doc.font('Helvetica').fontSize(8).fillColor(INK).text(`${t.number} · ${s.serialNo}`, X, fy + 4, { lineBreak: false });
+      const p = `Page ${page + 1} of ${t.sheets.length}`;
+      doc.text(p, X + FULL - doc.widthOfString(p), fy + 4, { lineBreak: false });
+    });
+  }, `${t.number} Hydraulic Cylinder Test Report`);
 }
 
 export interface InspectionRequestForm {

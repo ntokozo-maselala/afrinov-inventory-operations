@@ -349,13 +349,18 @@ Use these forms; the older spellings still work but are deprecated or removed.
   edited once submitted unless sent back. A Request for Inspection (ADR-062) is raised by the
   Workshop Manager with 48 hours' notice; the Quality Engineer prepares the
   inspection report from it (`inspection_request_id`), its parts the
-  request's items, fixed; closing the report closes the request. Requests stay
+  request's items, fixed; closing the report closes the request. A request ticking
+  Pressure test also takes a Hydraulic Cylinder Test (ADR-064, `cylinder-test.ts`,
+  mirrored in `lib/cylinderTest.ts`): entered by the Quality Engineer, any
+  pressure drop fails a cylinder and raises its NCR, and the Workshop
+  supervisor's release, signed on the printed sheet, closes it on upload; a
+  request closes once every report it asks for (`reportsAskedFor`) is closed. Requests stay
   out of the data pack (`NOT_IN_PACK`). A project is completed only with no NCR open. Files are PDF, JPEG or PNG up to
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 91). Rollbacks run newest first: 92, 91, 89, 87, 86, 85, 84,
-  82, 81, 80, 77; 90, 88 and 83 have none (enum values) (80's drops its enum value), so it is run again
+  triggers (migration 87; a report's request, migration 91). Rollbacks run newest first: 94, 92, 91, 89, 87, 86, 85, 84,
+  82, 81, 80, 77; 93, 90, 88 and 83 have none (enum values) (80's drops its enum value), so it is run again
   straight after 80 is put back.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
   builds each version from the plan in force and the records (`data-pack-pdf.ts`:

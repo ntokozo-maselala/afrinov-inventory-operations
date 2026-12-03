@@ -28,7 +28,8 @@ import { indexNumber, itemOf, type IndexItem } from './data-pack-index.service.j
 import { FORM_PAGES, SIGNED_FORMS } from './quality-record.service.js';
 import { signaturesOf } from './inspection-readings.js';
 import { approvalsOf, rejectionOf } from './concession-approvals.js';
-import { printCoc, printConcession, printInspectionReport, type InspectionPart } from './forms-pdf.js';
+import { printCoc, printConcession, printCylinderTest, printInspectionReport, type InspectionPart } from './forms-pdf.js';
+import type { CylinderSheet, CylinderSignatures } from './cylinder-test.js';
 
 /** The pack's number: AFRI-02A-<job>-06-05-14, the folder of the paper pack. */
 export const packNumber = (projectNumber: string) => qcpNumber(projectNumber).replace(/-02$/, '-14');
@@ -198,7 +199,9 @@ export const DataPackService = {
         const f = r.fields as Record<string, unknown>;
         const s = (v: unknown) => (typeof v === 'string' ? v : null);
         const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-        const data = r.kind === 'CONCESSION'
+        const data = r.kind === 'CYLINDER_TEST'
+          ? await printCylinderTest({ number: r.number, sheets: (f.sheets as CylinderSheet[] | undefined) ?? [], technician: s(f.technician), testDate: s(f.testDate), verified: ((f.signatures ?? {}) as CylinderSignatures).verified ?? null })
+          : r.kind === 'CONCESSION'
           ? await printConcession({ number: r.number, customer: g.project.client ?? '', supplier: s(f.supplier) ?? 'Afrinov (Pty) Ltd', orderNumber: s(f.orderNumber), drawingNumber: s(f.drawingNumber), description: s(f.description) ?? '', changes: list(f.changes), deviation: s(f.deviation) ?? '', reason: s(f.reason) ?? '', effect: s(f.effect) ?? 'None', affects: list(f.affects), requester: r.createdBy.name, approvals: approvalsOf(f), rejection: rejectionOf(f), status: r.status })
           : r.kind === 'COC'
           ? await printCoc({ certificateNumber: r.number, orderNumber: s(f.orderNumber), itemDescription: s(f.itemDescription), deliveryAddress: s(f.deliveryAddress), drawingNumber: s(f.drawingNumber), quantity: s(f.quantity), qualityRepresentative: r.createdBy.name, statement: s(f.statement) ?? '' })
