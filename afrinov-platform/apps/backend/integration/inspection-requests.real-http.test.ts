@@ -82,7 +82,10 @@ describe('Requests for inspection over real HTTP', () => {
   let request: Rec;
 
   it('is raised by the Workshop Manager on a step of the plan in force, with items, a type and 48 hours\' notice', async () => {
-    expect((await record(quality, requestBody())).status).toBe(403);
+    // ADR-069: a Quality Engineer may raise one too, with the same 48 hours' notice.
+    const qeEarly = await record(quality, requestBody({ fields: { items, inspectionTypes: ['VISUAL'], proposedDate: inDays(0) } }));
+    expect(qeEarly.status).toBe(400);
+    expect(qeEarly.body.error.message).toContain("48 hours' notice");
     expect((await record(workshop, requestBody({ stepId: null }))).body.error.message).toContain('Choose the step');
     const early = await record(workshop, requestBody({ fields: { items, inspectionTypes: ['VISUAL'], proposedDate: inDays(0) } }));
     expect(early.status).toBe(400);
@@ -97,7 +100,7 @@ describe('Requests for inspection over real HTTP', () => {
     expect(request).toMatchObject({ number: `RFI-${job}-001`, status: 'OPEN', title: 'Request for inspection, 1.1 Fit Up Inspection', step: { number: '1.1' } });
     expect(request.fields).toMatchObject({
       to: 'Quality', company: 'Afrinov (Pty) Ltd', poNumber: '4500606170', operation: '1.1 Fit Up Inspection', point: 'HOLD',
-      items, inspectionTypes: ['VISUAL', 'DIMENSIONAL'], contactPerson: `workshop ${run}`,
+      items, inspectionTypes: ['VISUAL', 'DIMENSIONAL'], contactPerson: `workshop ${run}`, requestedAs: 'WORKSHOP_MANAGER',
     });
     const waiting = (await quality<Array<{ number: string; waitingFor: string }>>('GET', '/quality-records/waiting')).body.find((w) => w.number === request.number);
     expect(waiting?.waitingFor).toContain('An inspection report');
@@ -174,6 +177,16 @@ describe('Requests for inspection over real HTTP', () => {
     const numbers = [...over.body.outside, ...over.body.items.flatMap((i) => i.records)].map((r) => r.number);
     expect(numbers).toContain(report.number);
     expect(numbers).not.toContain(request.number);
+  });
+
+  it('is raised by a Quality Engineer too, kept and printed as theirs (ADR-069)', async () => {
+    const res = await record(quality, requestBody({ stepId: step('1.2').id }));
+    expect(res.status).toBe(201);
+    expect(res.body.fields).toMatchObject({ contactPerson: `quality ${run}`, requestedAs: 'QUALITY_ENGINEER' });
+    const pdf = await fetch(`http://127.0.0.1:${server.port}/api/v1/quality-records/${res.body.id}/print`, { headers: { authorization: `Bearer ${qualityToken}` } });
+    expect(pdf.status).toBe(200);
+    // Its report is prepared from it as from any request.
+    expect((await record(quality, { kind: 'INSPECTION_REPORT', inspectionRequestId: res.body.id, fields: { variant: 'EXTERNAL' } })).status).toBe(201);
   });
 
   it('rolls migration 91 back and forward again, inside a transaction it then undoes', async () => {

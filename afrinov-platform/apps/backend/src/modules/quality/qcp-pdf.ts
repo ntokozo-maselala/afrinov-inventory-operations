@@ -3,8 +3,9 @@
 // item and the code key; each step with its check activity in columns A, B and
 // C; the Operation/Event Clearance Signature columns with the initials of
 // whoever cleared each step in the system; the report number and remarks; and
-// at the foot each party's name, "Approved", the date of their last clearance
-// and their telephone. The same page is the plan in the data pack.
+// at the foot each party's name, "Signed off in system" (was "Approved"), the
+// date of their last clearance and their telephone, and a line that it was
+// signed off in the system. The same page is the plan in the data pack.
 import PDFDocument from 'pdfkit';
 import { logo } from './forms-pdf.js';
 import { qcpNo } from './qcp-template.js';
@@ -23,6 +24,8 @@ export interface QcpPrintStep {
   workshopCheck: string | null; qualityCheck: string | null; clientCheck: string | null; remarks: string | null;
   /** The initials of whoever cleared each column in the system (ADR-060). */
   initials?: Partial<Record<'A' | 'B' | 'C', string>>;
+  /** Each signer's own remark (ADR-065), printed under the step's remarks. */
+  signOffRemarks?: Array<{ party: 'A' | 'B' | 'C'; initials: string; remark: string }>;
 }
 
 /** Who signed for a party: their names, telephones, and when they last cleared a step. */
@@ -46,6 +49,10 @@ const COLS = [
   { k: 'report', w: 70 }, { k: 'remarks', w: FULL - 656 },
 ] as const;
 const X = COLS.reduce<number[]>((xs, c, i) => [...xs, i === 0 ? M : xs[i - 1]! + COLS[i - 1]!.w], []);
+
+/** The Remarks cell: the step's own remarks, then each signer's, as "A (PM): …" (ADR-065). */
+export const remarksOf = (s: Pick<QcpPrintStep, 'remarks' | 'signOffRemarks'>) =>
+  [s.remarks ?? '', ...(s.signOffRemarks ?? []).map((r) => `${r.party} (${r.initials}): ${r.remark}`)].filter(Boolean).join('\n');
 
 export function printQcp(p: QcpPrint): Promise<Buffer> {
   return new Promise<Buffer>((resolve, reject) => {
@@ -137,18 +144,18 @@ export function printQcp(p: QcpPrint): Promise<Buffer> {
         row([String(stage.stageNo), stage.name, '', '', '', '', '', '', '', '', '', ''], { bold: true });
         for (const s of stage.steps) {
           const i = s.initials ?? {};
-          row([s.number, s.description, s.verificationDocument ?? '', s.dataBook ? 'X' : '', s.workshopCheck ?? '', s.qualityCheck ?? '', s.clientCheck ?? '', i.A ?? '', i.B ?? '', i.C ?? '', '', s.remarks ?? '']);
+          row([s.number, s.description, s.verificationDocument ?? '', s.dataBook ? 'X' : '', s.workshopCheck ?? '', s.qualityCheck ?? '', s.clientCheck ?? '', i.A ?? '', i.B ?? '', i.C ?? '', '', remarksOf(s)]);
         }
       }
 
-      // Who signed for each party, from the system: their names, "Approved", the date of their last clearance and telephones.
+      // Who signed for each party, from the system: their names, "Signed off in system", the date of their last clearance and telephones.
       const sw = [26, 190, 160, 170, 110, FULL - 656];
       const sx = sw.reduce<number[]>((xs, _w, i) => [...xs, i === 0 ? M : xs[i - 1]! + sw[i - 1]!], []);
       const signed = (party: 'A' | 'B' | 'C', name: string): string[] => {
         const who = p.signers?.[party];
         const names = who?.names.join(', ') ?? '';
         const shown = party === 'C' && p.client ? (names ? `${names}, ${p.client}` : p.client) : names;
-        return [party, name, shown, who?.names.length ? 'Approved' : '', who?.lastAt ? paperDate(who.lastAt) : '', who?.phones.join(', ') ?? ''];
+        return [party, name, shown, who?.names.length ? 'Signed off in system' : '', who?.lastAt ? paperDate(who.lastAt) : '', who?.phones.join(', ') ?? ''];
       };
       const signRows: string[][] = [
         ['', '', 'NAME', 'SIGNATURE', 'DATE', 'TELEPHONE'],
@@ -156,12 +163,19 @@ export function printQcp(p: QcpPrint): Promise<Buffer> {
         signed('B', 'AFRINOV QUALITY ENGINEER'),
         signed('C', 'CLIENT'),
       ];
+      const anySigned = (['A', 'B', 'C'] as const).some((k) => p.signers?.[k]?.names.length);
       if (y + 6 + signRows.length * 15 > bottom) { doc.addPage({ size: 'A4', layout: 'landscape', margin: M }); y = header(); }
       y += 6;
       signRows.forEach((r, i) => {
         r.forEach((c, j) => cell(sx[j]!, y, sw[j]!, 15, c, { bold: i === 0 || j < 2, align: i === 0 || j === 0 ? 'center' : 'left' }));
         y += 15;
       });
+      // As on the data pack index (ADR-070): it was signed off in the system, in place of signatures and a stamp.
+      // Only where it fits: it never takes the signatures onto a page of their own.
+      if (anySigned && y + 4 + 8 <= H - M) {
+        doc.font('Helvetica').fontSize(7).fillColor('#475569')
+          .text('Signed off in the Afrinov Operations Management System: each step cleared by the party of its column. This print stands in for the signed and stamped paper.', M, y + 4, { lineBreak: false });
+      }
 
       // "Page x of y" in each header, once the pages are known.
       const total = doc.bufferedPageRange().count;

@@ -322,10 +322,13 @@ Use these forms; the older spellings still work but are deprecated or removed.
   of the plan in force is cleared in `quality_plan_sign_offs`: A by the
   `WORKSHOP_MANAGER` role, B by `QUALITY_ENGINEER`, C by a `CLIENT` given the
   project, each only where the column has a check (`quality/quality-sign-offs.ts`:
-  `partiesOf`, `progressOf`); taken back only by whoever gave it. Hold
+  `partiesOf`, `progressOf`); taken back only by whoever gave it. A signer may
+  add an optional remark of their own (ADR-065, `remark`, migration 95), shown
+  and printed under the step's remarks as "A (PM): …"; the step's own remarks
+  stay fixed at approval. Hold
   points aren't enforced by the plan alone: columns B and C wait only while a
   request for inspection of the step is open (ADR-062). The print (`quality/qcp-pdf.ts`) shows each signer's
-  initials and, at the foot, names, "Approved", the date and `users.phone`.
+  initials and, at the foot, names, "Signed off in system", the date and `users.phone`.
   A project is completed only with no plan still a draft and every clearance
   on the plan in force signed. On a revision's approval the step's records
   follow it (`pairSteps`: same stage and description, in order). There is
@@ -335,7 +338,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   held by a CHECK; its form's fields are JSON checked by kind in the service.
   A concession is approved on screen row by row (ADR-061,
   `concession-approvals.ts`): Quality and Engineering by two different Quality
-  Engineers, the requester (whoever raised it), then released by the Workshop
+  Engineers, the requester (whoever raised it: only a Quality Engineer raises a
+  concession, ADR-068), then released by the Workshop
   Manager; Quality, Engineering or the release may reject it with reasons. It
   takes no signed copy and isn't edited once anyone approves it. There is no
   Engineer role (no migration 79). An NCR closes only when the action is
@@ -347,19 +351,25 @@ Use these forms; the older spellings still work but are deprecated or removed.
   reviewed by a Quality Engineer and approved by the Workshop Manager, an
   external one is done on submission; it takes no signed copy and isn't
   edited once submitted unless sent back. A Request for Inspection (ADR-062) is raised by the
-  Workshop Manager with 48 hours' notice; the Quality Engineer prepares the
+  Workshop Manager or a Quality Engineer (ADR-069, `requestedAs`, printed beside
+  the name) with 48 hours' notice; the Quality Engineer prepares the
   inspection report from it (`inspection_request_id`), its parts the
   request's items, fixed; closing the report closes the request. A request ticking
-  Pressure test also takes a Hydraulic Cylinder Test (ADR-064, `cylinder-test.ts`,
-  mirrored in `lib/cylinderTest.ts`): entered by the Quality Engineer, any
-  pressure drop fails a cylinder and raises its NCR, and the Workshop
-  supervisor's release, signed on the printed sheet, closes it on upload; a
+  Pressure test also takes a pressure test (ADR-064, `cylinder-test.ts`,
+  mirrored in `lib/cylinderTest.ts`): entered by the Quality Engineer, each item
+  on the sheet of the test picked for it (ADR-066, `testType`: single acting,
+  double acting or mechanical seal, only its sections kept), any pressure drop
+  failing a cylinder and any leak a seal, raising its NCR; each submission is
+  an attempt (ADR-071, `fields.attempts`, `attemptsOf`/`forRetest`/`cylinderPages`):
+  a failed item is retested alone, a failure again added to its NCR, and the
+  Workshop supervisor's release, signed on the printed sheet once every item
+  has passed (every attempt printed), closes it on upload; a
   request closes once every report it asks for (`reportsAskedFor`) is closed. Requests stay
   out of the data pack (`NOT_IN_PACK`). A project is completed only with no NCR open. Files are PDF, JPEG or PNG up to
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 91). Rollbacks run newest first: 94, 92, 91, 89, 87, 86, 85, 84,
+  triggers (migration 87; a report's request, migration 91). Rollbacks run newest first: 95, 94, 92, 91, 89, 87, 86, 85, 84,
   82, 81, 80, 77; 93, 90, 88 and 83 have none (enum values) (80's drops its enum value), so it is run again
   straight after 80 is put back.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
@@ -370,8 +380,12 @@ Use these forms; the older spellings still work but are deprecated or removed.
   still to sign are a gap (ADR-060).
 - **The data pack holds what its index lists (ADR-053).** A project's index is
   copied from the built-in default (migration 82, not edited in the app,
-  ADR-057), edited, printed and signed by uploading
-  the stamped scan; a change after signing is a revision. Records go under an
+  ADR-057), edited, and signed off in the system (ADR-070): Afrinov Quality by
+  a Quality Engineer (locks the draft), then Afrinov Workshop by the Workshop
+  Manager or Director, two different people, each with a SHA-256 of the items
+  (`data_pack_index_sign_offs`); the Workshop may send it back. Uploading a
+  stamped scan still signs it for a client who asks. A change after signing is
+  a revision. Records go under an
   item by `index_item_key`, else by the item whose default section or kind
   matches (`itemOf` in `data-pack-index.service.ts`); a pack is approved only
   from the signed index.

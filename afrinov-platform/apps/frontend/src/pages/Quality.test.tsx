@@ -303,17 +303,23 @@ describe('The plan in force, signed in the system', () => {
     auth.id = 'u-wm';
     auth.roles = ['WORKSHOP_MANAGER'];
     plans = { approved: approved({ stages: [
-      { stageNo: 1, name: 'Document Review', steps: [step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', { signOffs: { A: { by: { id: 'u-wm', name: 'D. Mokoena' }, initials: 'DM', at: '2026-11-27T08:00:00.000Z' } } })] },
+      { stageNo: 1, name: 'Document Review', steps: [step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', { signOffs: { A: { by: { id: 'u-wm', name: 'D. Mokoena' }, initials: 'DM', at: '2026-11-27T08:00:00.000Z', remark: 'Order acknowledged on 26 Nov' } } })] },
       { stageNo: 3, name: 'Workshop Fabrication', steps: [step('s-3', '3.1', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W' })] },
     ] }), draft: null, revisions: [] };
     renderProject();
     const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
     expect(within(table).getByText('DM')).toBeInTheDocument();
+    // ADR-065: their remark, with their initials, in the Remarks column.
+    expect(within(table).getByText('A (DM):')).toBeInTheDocument();
+    expect(within(table).getByText('Order acknowledged on 26 Nov')).toBeInTheDocument();
     // Column A only: not B, nor the client's C.
-    expect(within(table).queryByRole('button', { name: 'Sign 3.1 column B' })).not.toBeInTheDocument();
-    expect(within(table).queryByRole('button', { name: 'Sign 3.1 column C' })).not.toBeInTheDocument();
-    fireEvent.click(within(table).getByRole('button', { name: 'Sign 3.1 column A' }));
-    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-3/sign-offs', { party: 'A' }));
+    expect(within(table).queryByRole('button', { name: 'Sign-off 3.1 column B' })).not.toBeInTheDocument();
+    expect(within(table).queryByRole('button', { name: 'Sign-off 3.1 column C' })).not.toBeInTheDocument();
+    fireEvent.click(within(table).getByRole('button', { name: 'Sign-off 3.1 column A' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign-off 3.1 Dye Pen Test, column A?' });
+    fireEvent.change(within(dialog).getByLabelText('Remark (optional)'), { target: { value: '  Two welds re-tested  ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign-off' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-3/sign-offs', { party: 'A', remark: 'Two welds re-tested' }));
     fireEvent.click(within(table).getByRole('button', { name: 'Take back 1.1 column A' }));
     await waitFor(() => expect(mockDel).toHaveBeenCalledWith('/quality-plan-steps/s-1/sign-offs/A'));
   });
@@ -326,9 +332,11 @@ describe('The plan in force, signed in the system', () => {
     expect(screen.queryByRole('tab', { name: 'Records' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Data pack' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New revision' })).not.toBeInTheDocument();
-    fireEvent.click(within(table).getByRole('button', { name: 'Sign 3.1 column C' }));
-    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-3/sign-offs', { party: 'C' }));
-    expect(within(table).queryByRole('button', { name: 'Sign 1.1 column A' })).not.toBeInTheDocument();
+    fireEvent.click(within(table).getByRole('button', { name: 'Sign-off 3.1 column C' }));
+    // The remark is optional: signed without one.
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sign-off' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-3/sign-offs', { party: 'C', remark: null }));
+    expect(within(table).queryByRole('button', { name: 'Sign-off 1.1 column A' })).not.toBeInTheDocument();
   });
 
   it('prints only the plan in force, not a draft', async () => {

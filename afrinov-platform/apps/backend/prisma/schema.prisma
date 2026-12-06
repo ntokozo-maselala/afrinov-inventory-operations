@@ -127,6 +127,8 @@ model User {
   approvedDataPacks       DataPack[]                  @relation("DataPackApprovedBy")
   dataPackIndexesCreated  DataPackIndex[]             @relation("DataPackIndexCreatedBy")
   dataPackIndexesSigned   DataPackIndex[]             @relation("DataPackIndexSignedBy")
+  dataPackIndexesSentBack DataPackIndex[]             @relation("DataPackIndexSentBackBy")
+  dataPackIndexSignOffs   DataPackIndexSignOff[]      @relation("DataPackIndexSignOffBy")
   indexTemplateItems      DataPackIndexTemplateItem[]
   resolvedDataExceptions  DataException[]             @relation("DataExceptionResolvedBy")
 
@@ -526,6 +528,8 @@ model QualityPlanSignOff {
   party      QualityParty
   signedById String       @map("signed_by_id")
   signedAt   DateTime     @default(now()) @map("signed_at")
+  // ADR-065: the signer's own remark, optional, given as they sign.
+  remark     String?
 
   step     QualityPlanStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
   signedBy User            @relation("QualitySignOffBy", fields: [signedById], references: [id], onDelete: Restrict)
@@ -2217,12 +2221,43 @@ model DataPackIndex {
   signedData         Bytes?              @map("signed_data")
   signedUploadedById String?             @map("signed_uploaded_by_id")
   signedUploadedAt   DateTime?           @map("signed_uploaded_at")
+  // ADR-070: the latest send-back by the Workshop Manager or the Director, what to change.
+  sentBackNote       String?             @map("sent_back_note")
+  sentBackById       String?             @map("sent_back_by_id")
+  sentBackAt         DateTime?           @map("sent_back_at")
 
-  project          Project    @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
-  createdBy        User       @relation("DataPackIndexCreatedBy", fields: [createdById], references: [id])
-  signedUploadedBy User?      @relation("DataPackIndexSignedBy", fields: [signedUploadedById], references: [id], onDelete: Restrict)
+  project          Project                @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  createdBy        User                   @relation("DataPackIndexCreatedBy", fields: [createdById], references: [id])
+  signedUploadedBy User?                  @relation("DataPackIndexSignedBy", fields: [signedUploadedById], references: [id], onDelete: Restrict)
+  sentBackBy       User?                  @relation("DataPackIndexSentBackBy", fields: [sentBackById], references: [id])
   packs            DataPack[]
+  signOffs         DataPackIndexSignOff[]
 
   @@unique([projectNumber, revision])
   @@map("data_pack_indexes")
+}
+
+// ADR-070: a sign-off of a data pack index in the system: QUALITY by a Quality
+// Engineer first, then WORKSHOP by the Workshop Manager or the Director, two
+// different people. The name and role are kept as they were when signed, with
+// a SHA-256 of the items signed off.
+model DataPackIndexSignOff {
+  id         String   @id @default(uuid())
+  indexId    String   @map("index_id")
+  // QUALITY or WORKSHOP (checked in the database).
+  party      String
+  signedById String   @map("signed_by_id")
+  signerName String   @map("signer_name")
+  // QUALITY_ENGINEER for QUALITY; WORKSHOP_MANAGER or DIRECTOR for WORKSHOP.
+  signerRole String   @map("signer_role")
+  remark     String?
+  itemsHash  String   @map("items_hash")
+  signedAt   DateTime @default(now()) @map("signed_at")
+
+  index    DataPackIndex @relation(fields: [indexId], references: [id], onDelete: Cascade)
+  signedBy User          @relation("DataPackIndexSignOffBy", fields: [signedById], references: [id], onDelete: Restrict)
+
+  @@unique([indexId, party])
+  @@index([signedById])
+  @@map("data_pack_index_sign_offs")
 }

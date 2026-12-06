@@ -42,7 +42,7 @@ import { formatDateTime } from '../lib/format';
 import {
   CHECKS, CHECK_LABEL, PARTIES, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, canApproveQualityPlan, canSeeQualityPlan,
   partiesSignedBy, progressLabel, revisionLabel, silentSteps, stagesInput,
-  type PlanProgress, type ProjectQualityPlans, type QualityCheck, type QualityParty, type QualityPlan, type QualityPlanListRow, type QualityPlanStatus, type WaitingPlan,
+  type PlanProgress, type ProjectQualityPlans, type QualityCheck, type QualityParty, type QualityPlan, type QualityPlanListRow, type QualityPlanStatus, type WaitingPlan, type WaitingIndex,
 } from '../lib/quality';
 
 interface ProjectOpt { projectNumber: string; name?: string | null; status?: string; client?: string | null; managerId?: string | null; active?: boolean }
@@ -212,6 +212,8 @@ export function ProjectQuality() {
   const [editRequested, setEditing] = useState(() => params.get('edit') === '1');
   const [creating, setCreating] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  // ADR-065: the step and column being signed, asked for an optional remark first.
+  const [toSign, setToSign] = useState<{ stepId: string; party: QualityParty } | null>(null);
   const [tab, setTab] = useState<'plan' | 'records' | 'pack'>(() => (params.get('tab') === 'records' ? 'records' : params.get('tab') === 'pack' ? 'pack' : 'plan'));
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -248,12 +250,13 @@ export function ProjectQuality() {
     }
   }
 
-  /** Clears a column of a step, or takes back one's own clearance (ADR-060). */
-  async function sign(stepId: string, party: QualityParty, takeBack = false) {
+  /** Clears a column of a step, with an optional remark (ADR-065), or takes back one's own clearance (ADR-060). */
+  async function sign(stepId: string, party: QualityParty, takeBack = false, remark: string | null = null) {
     setBusy(true);
     try {
       if (takeBack) await api.del(`/quality-plan-steps/${stepId}/sign-offs/${party}`);
-      else await api.post(`/quality-plan-steps/${stepId}/sign-offs`, { party });
+      else await api.post(`/quality-plan-steps/${stepId}/sign-offs`, { party, remark });
+      setToSign(null);
       plans.reload();
     } catch (err) {
       const t = errorToast(err);
@@ -365,9 +368,18 @@ export function ProjectQuality() {
       {shown && !editing && (tab === 'plan' || client) && (
         <PlanView
           plan={shown}
-          signing={shown.status === 'APPROVED' && !closed ? { parties: signs, userId: user?.id ?? '', busy, onSign: (id, party) => void sign(id, party), onTakeBack: (id, party) => void sign(id, party, true) } : undefined}
+          signing={shown.status === 'APPROVED' && !closed ? { parties: signs, userId: user?.id ?? '', busy, onSign: (id, party) => setToSign({ stepId: id, party }), onTakeBack: (id, party) => void sign(id, party, true) } : undefined}
         />
       )}
+      {shown && toSign && (() => {
+        const step = shown.stages.flatMap((st) => st.steps).find((x) => x.id === toSign.stepId);
+        return step ? (
+          <SignDialog
+            stepLabel={`${step.number} ${step.description}`} party={toSign.party} busy={busy}
+            onClose={() => setToSign(null)} onSign={(remark) => void sign(toSign.stepId, toSign.party, false, remark)}
+          />
+        ) : null;
+      })()}
       {shown && editing && (
         <PlanEditor plan={shown} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); plans.reload(); toast.success('Plan saved'); }} />
       )}
@@ -455,6 +467,28 @@ function SendBackDialog({ plan, onClose, onSent }: { plan: QualityPlan; onClose:
 }
 
 /** The plan as the QCP prints it: header, legend and the steps by stage. The plan in force is signed on paper (ADR-056). */
+/** Signing a step's column (ADR-060), with a remark of one's own if wanted (ADR-065). */
+function SignDialog({ stepLabel, party, busy, onClose, onSign }: { stepLabel: string; party: QualityParty; busy: boolean; onClose: () => void; onSign: (remark: string | null) => void }) {
+  const [remark, setRemark] = useState('');
+  const label = PARTIES.find((p) => p.column === party)?.label ?? party;
+  return (
+    <Modal
+      open onClose={onClose} title={`Sign-off ${stepLabel}, column ${party}?`}
+      description={`You clear it as ${label}, with today's date. A remark is optional; it is shown with your initials and printed in the plan's Remarks column.`}
+      footer={(
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => onSign(remark.trim() || null)}>Sign-off</Button>
+        </>
+      )}
+    >
+      <Field label="Remark (optional)" htmlFor="qcp-sign-remark">
+        <Textarea id="qcp-sign-remark" rows={3} maxLength={500} value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="e.g. Witnessed with the client's representative, see DIR-1450-003" />
+      </Field>
+    </Modal>
+  );
+}
+
 /** Signing the plan in force (ADR-060): the columns this person clears, and what to do on a click. */
 interface Signing { parties: QualityParty[]; userId: string; busy: boolean; onSign: (stepId: string, party: QualityParty) => void; onTakeBack: (stepId: string, party: QualityParty) => void }
 
@@ -505,7 +539,7 @@ function PlanView({ plan, signing }: { plan: QualityPlan; signing?: Signing }) {
               <th className="p-2">Verification document</th>
               <th className="p-2 text-center" title="The record goes in the data pack">Data book</th>
               {PARTIES.map((party) => <th key={party.key} className="p-2 text-center w-14" title={party.label}>{party.column}</th>)}
-              {plan.status === 'APPROVED' && PARTIES.map((party) => <th key={`sign-${party.key}`} className="p-2 text-center w-20" title={`Cleared by ${party.label}`}>Signed {party.column}</th>)}
+              {plan.status === 'APPROVED' && PARTIES.map((party) => <th key={`sign-${party.key}`} className="p-2 text-center w-20" title={`Cleared by ${party.label}`}>Sign-off {party.column}</th>)}
               <th className="p-2">Remarks</th>
             </tr>
           </thead>
@@ -550,12 +584,22 @@ function StageRows({ stage, signed, signing }: { stage: QualityPlan['stages'][nu
                     )}
                   </span>
                 ) : asked && mine && signing ? (
-                  <Button size="sm" variant="secondary" disabled={signing.busy} aria-label={`Sign ${s.number} column ${col}`} onClick={() => signing.onSign(s.id, col)}>Sign</Button>
+                  <Button size="sm" variant="secondary" disabled={signing.busy} aria-label={`Sign-off ${s.number} column ${col}`} onClick={() => signing.onSign(s.id, col)}>Sign-off</Button>
                 ) : asked ? <span className="text-surface-400" aria-label="Not signed yet">…</span> : ''}
               </td>
             );
           })}
-          <td className="p-2 text-surface-700">{s.remarks ?? ''}</td>
+          <td className="p-2 text-surface-700">
+            {s.remarks ?? ''}
+            {PARTIES.map((party) => {
+              const off = s.signOffs?.[party.column as QualityParty];
+              return off?.remark ? (
+                <p key={party.key} className="text-xs mt-1" title={`${off.by.name}, ${formatDateTime(off.at)}`}>
+                  <span className="font-semibold text-brand-700">{party.column} ({off.initials}):</span> {off.remark}
+                </p>
+              ) : null;
+            })}
+          </td>
         </tr>
       ))}
     </>
@@ -771,7 +815,7 @@ function ReviseDialog({ plan, onClose, onSaved }: { plan: QualityPlan; onClose: 
 
 /**
  * Approvals (/quality/waiting): plans to approve for the Workshop Manager and the Director, plans sent back for
- * those who draft (ADR-055), and records waiting for a decision. Plans are signed on paper (ADR-056).
+ * those who draft (ADR-055), data pack indexes to sign off or sent back (ADR-070), and records waiting for a decision.
  */
 export function QualityWaiting() {
   const { hasPermission } = usePermissions();
@@ -785,17 +829,22 @@ export function QualityWaiting() {
   const approves = canApproveQualityPlan(user);
   const toApprove = (plansWaiting.data ?? []).filter((p) => p.waitingFor === 'APPROVAL');
   const sentBack = (plansWaiting.data ?? []).filter((p) => p.waitingFor === 'CHANGES');
+  // ADR-070: indexes Quality has signed off, for the Workshop; indexes sent back, for Quality.
+  const indexesWaiting = useApi<WaitingIndex[]>(canWait ? '/data-pack-indexes/waiting' : null);
+  const indexesToSign = (indexesWaiting.data ?? []).filter((x) => x.waitingFor === 'SIGN_OFF');
+  const indexesBack = (indexesWaiting.data ?? []).filter((x) => x.waitingFor === 'CHANGES');
   const [openRecord, setOpenRecord] = useState<string | null>(null);
   // Bumped when a record is decided, so the list of records waiting is read again and the decided one leaves it.
   const [decided, setDecided] = useState(0);
   const navigate = useNavigate();
   if (!canWait) return <NoAccess title="Approvals" action="approve quality plans or decide quality records" section={{ label: 'Quality Control', to: '/quality' }} />;
-  const nothing = !plansWaiting.loading && !plansWaiting.error && !approves && !seesRecords && sentBack.length === 0;
+  const nothing = !plansWaiting.loading && !plansWaiting.error && !approves && !seesRecords && sentBack.length === 0 && indexesBack.length === 0;
+  const toPack = (x: WaitingIndex) => navigate(`/quality/${encodeURIComponent(x.projectNumber)}?tab=pack`);
   return (
     <div>
       <PageHeader
         title="Approvals"
-        description="Plans to approve or change, and the records waiting for your decision."
+        description="Plans to approve or change, indexes to sign off, and the records waiting for your decision."
         breadcrumb={[{ label: 'Quality Control', to: '/quality' }, { label: 'Approvals' }]}
       />
       {plansWaiting.error && !plansWaiting.stale && <ErrorState error={plansWaiting.error} onRetry={plansWaiting.reload} />}
@@ -825,6 +874,34 @@ export function QualityWaiting() {
               { key: 'note', header: 'What to change', render: (p) => <span className="text-sm">{p.sentBack?.note}<span className="block text-xs text-surface-500">{p.sentBack?.by?.name}{p.sentBack ? `, ${formatDateTime(p.sentBack.at)}` : ''}</span></span> },
             ]}
             onRowClick={(p) => navigate(`/quality/${encodeURIComponent(p.projectNumber)}`)}
+          />
+        </section>
+      )}
+      {approves && (
+        <section className="mb-8" aria-label="Indexes to sign off">
+          <h2 className="text-h3 text-surface-900 mb-2">Indexes to sign off</h2>
+          <DataTable
+            ariaLabel="Indexes to sign off" isLoading={indexesWaiting.loading} rowKey={(x) => x.id} rows={indexesToSign}
+            columns={[
+              { key: 'project', header: 'Project', render: (x) => <span><span className="font-medium">{x.projectNumber}</span>{x.projectName && <span className="text-surface-500"> · {x.projectName}</span>}</span> },
+              { key: 'index', header: 'Index', width: '16rem', render: (x) => <span className="text-sm">{x.number} Rev {x.revision}</span> },
+              { key: 'quality', header: 'Afrinov Quality', width: '14rem', render: (x) => <span className="text-sm">{x.signOffs.QUALITY?.by.name}<span className="block text-xs text-surface-500">{x.signOffs.QUALITY ? formatDateTime(x.signOffs.QUALITY.at) : ''}</span></span> },
+            ]}
+            onRowClick={toPack}
+            emptyState={<EmptyState title="No indexes to sign off" description="An index appears here once Afrinov Quality has signed it off." />}
+          />
+        </section>
+      )}
+      {indexesBack.length > 0 && (
+        <section className="mb-8" aria-label="Indexes sent back">
+          <h2 className="text-h3 text-surface-900 mb-2">Indexes sent back</h2>
+          <DataTable
+            ariaLabel="Indexes sent back" rowKey={(x) => x.id} rows={indexesBack}
+            columns={[
+              { key: 'project', header: 'Project', render: (x) => <span><span className="font-medium">{x.projectNumber}</span><span className="block text-xs text-surface-500">{x.number} Rev {x.revision}</span></span> },
+              { key: 'note', header: 'What to change', render: (x) => <span className="text-sm">{x.sentBack?.note}<span className="block text-xs text-surface-500">{x.sentBack?.by?.name}{x.sentBack ? `, ${formatDateTime(x.sentBack.at)}` : ''}</span></span> },
+            ]}
+            onRowClick={toPack}
           />
         </section>
       )}

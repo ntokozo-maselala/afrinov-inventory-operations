@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-019</b></td>
 <td align="center"><b><i>Afrinov OMS: Quality Control Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=55e35f0a9f0f -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=e4d48a4b03ae -->
 
 # Afrinov OMS: Quality Control Roadmap
 
@@ -46,8 +46,9 @@ Agreed on 26 Nov 2026. The data pack forms Afrinov fills on paper are printed fr
 Before and after 5b and 5c:
 
 - **The logo:** done. The backend holds its own copy (ADR-054), on the forms, the pack cover and the index form.
-- **Paper or on-screen approval, per form:** the Index and the COC are signed on paper and their signed copies uploaded; the Dimensional Inspection Report is measured and signed on screen (ADR-063); the Hydraulic Cylinder Test is entered on screen and its release signed on paper (ADR-064); the QCP (ADR-060) and the concession (ADR-061) are approved in the system, and a Request for Inspection (ADR-062) is raised in the system ahead of each inspection report. The NCR and technical query stay approved on screen.
+- **Paper or on-screen approval, per form:** the Index and the COC are signed on paper and their signed copies uploaded; the Dimensional Inspection Report is measured and signed on screen (ADR-063); the Hydraulic Cylinder Test is entered on screen and its release signed on paper (ADR-064); whoever clears a step may add a remark of their own (ADR-065); the pressure test takes the test picked for each item, single acting, double acting or mechanical seal, each on its own sheet (ADR-066); a Certificate of Conformance is dated, may name the part and says what it certifies, one per scope (ADR-067); a concession request is raised by the Quality Engineer (ADR-068), and a request for inspection by either the Workshop Manager or a Quality Engineer (ADR-069); the data pack index is signed off in the system, Quality then the Workshop, with paper kept for a client who asks (ADR-070); the QCP (ADR-060) and the concession (ADR-061) are approved in the system, and a Request for Inspection (ADR-062) is raised in the system ahead of each inspection report. The NCR and technical query stay approved on screen.
 - Other forms in AFRI-1404's folder that could follow: the hydraulic cylinder test record sheets, WPS and PQR.
+- A failed pressure test is retested until it passes, every attempt kept and printed for the client (ADR-071).
 
 ## How to run phases 1 to 5
 

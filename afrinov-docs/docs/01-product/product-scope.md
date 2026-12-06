@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-005</b></td>
 <td align="center"><b><i>Product Scope</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=9841be2147ea -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=df87d8887a7c -->
 
 # Product Scope
 
@@ -50,7 +50,7 @@
   folders. The plan, concessions, requests for inspection and inspection
   reports are signed in the system; the COC, the data pack index and a
   hydraulic cylinder test's release are signed on paper and their scans
-  uploaded. *Built (ADR-049 to ADR-064, `04-processes/quality-control.md`);
+  uploaded. *Built (ADR-049 to ADR-071, `04-processes/quality-control.md`);
   the pilot on live projects has not started.*
 - **Sales pricing** — Sales RFQs that price a job for a client from the
   Procurement RFQ quotes and the labour rates, and the quotation PDF. *Built,

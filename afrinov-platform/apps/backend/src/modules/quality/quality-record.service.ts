@@ -37,7 +37,7 @@ import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
 import { stepNumber } from './quality-steps.js';
 import { printCoc, printConcession, printCylinderTest, printInspectionReport, printInspectionRequest, type InspectionPart } from './forms-pdf.js';
-import { FINAL_CHECKS, MAX_CYCLES, judge, type CylinderSheet, type CylinderSignatures } from './cylinder-test.js';
+import { MAX_CYCLES, TEST_TYPES, TEST_TYPE_LABEL, attemptsOf, checksOf, cylinderPages, forRetest, judge, testTypeOf, type CylinderSignatures, type TestAttempt, type TestSheet, type TestType } from './cylinder-test.js';
 import { ROW_LABEL, approvalsOf, rejectionOf, whyNot, whyNotReject, type Approvals, type ConcessionRow } from './concession-approvals.js';
 import { saToday } from '../../shared/dates.js';
 import { failed, resultOf, signaturesOf, type Signatures } from './inspection-readings.js';
@@ -69,7 +69,7 @@ export function reportsAskedFor(fields: unknown): QualityRecordKind[] {
   const types = ((fields as Record<string, unknown> | null)?.inspectionTypes as string[] | undefined) ?? [];
   return [...(types.some((t) => t !== 'PRESSURE_TEST') ? ['INSPECTION_REPORT' as const] : []), ...(types.includes('PRESSURE_TEST') ? ['CYLINDER_TEST' as const] : [])];
 }
-const REPORT_NAME: Partial<Record<QualityRecordKind, string>> = { INSPECTION_REPORT: 'dimensional inspection report', CYLINDER_TEST: 'hydraulic cylinder test' };
+const REPORT_NAME: Partial<Record<QualityRecordKind, string>> = { INSPECTION_REPORT: 'dimensional inspection report', CYLINDER_TEST: 'pressure test' };
 /** Forms that are their own page in the data pack, printed or signed, not a list of fields: an inspection report measured and signed on screen (ADR-063), a concession approved on screen. */
 export const FORM_PAGES: QualityRecordKind[] = [...SIGNED_FORMS, 'INSPECTION_REPORT', 'CONCESSION'];
 /** Kept with the project's records, never in its data pack (ADR-062). */
@@ -205,12 +205,34 @@ function partsFromRequest(items: RequestItem[], given: unknown): unknown[] {
   });
 }
 
-/** A cylinder's sheet as entered (ADR-064): its serial number and description are the request's item; the rest as given. */
-function checkedSheet(value: unknown, item: RequestItem): CylinderSheet {
+/**
+ * An item's sheet as entered (ADR-064, ADR-066): its serial number and description are the request's item; the test it
+ * takes as picked, and only that test's sections kept; the rest as given.
+ */
+function checkedSheet(value: unknown, item: RequestItem): TestSheet {
   const o = (typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
   const n = item.itemNo;
   const yn = (v: unknown) => (v === true || v === false ? v : null);
   const num = (v: unknown, what: string) => text(v, 20, `${n}: ${what}`) ?? '';
+  if (o.testType !== undefined && o.testType !== null && !(TEST_TYPES as unknown[]).includes(o.testType)) {
+    throw Errors.validation(`${n}: the test is SINGLE_ACTING, DOUBLE_ACTING or MECHANICAL_SEAL`);
+  }
+  const testType = testTypeOf({ testType: o.testType as TestType | undefined, cylinderType: o.cylinderType === 'DOUBLE_ACTING' ? 'DOUBLE_ACTING' : undefined });
+  const ck = (o.checks && typeof o.checks === 'object' ? o.checks : {}) as Record<string, Record<string, unknown> | undefined>;
+  const checks = Object.fromEntries(checksOf(testType).map(([key]) => [key, { ok: yn(ck[key]?.ok), remarks: text(ck[key]?.remarks, 200, `${n}: a check's remarks`) ?? '' }]));
+  const ncrRef = text(o.ncrRef, 100, `${n}: the NCR`);
+  const common = { serialNo: n, description: item.description, testType, testPressure: num(o.testPressure, 'the test pressure') };
+  if (testType === 'MECHANICAL_SEAL') {
+    const w = (o.waterTest && typeof o.waterTest === 'object' ? o.waterTest : {}) as Record<string, unknown>;
+    return {
+      ...common,
+      sealType: text(o.sealType, 100, `${n}: the seal type`) ?? '',
+      testMedium: text(o.testMedium, 100, `${n}: the test medium`) ?? '',
+      waterTest: { testPressure: num(w.testPressure, 'the water test pressure'), holdTime: num(w.holdTime, 'the hold time'), leakage: yn(w.leakage), remarks: text(w.remarks, 200, `${n}: the water test's remarks`) ?? '' },
+      checks,
+      ...(ncrRef ? { ncrRef } : {}),
+    };
+  }
   const cyclesIn = Array.isArray(o.cycles) ? o.cycles : [];
   if (cyclesIn.length > MAX_CYCLES) throw Errors.validation(`${n}: at most ${MAX_CYCLES} stroke cycles`);
   const cycles = Array.from({ length: MAX_CYCLES }, (_, i) => {
@@ -218,13 +240,10 @@ function checkedSheet(value: unknown, item: RequestItem): CylinderSheet {
     return { extendPressure: num(c.extendPressure, `cycle ${i + 1}'s extend pressure`), strokeAchieved: num(c.strokeAchieved, `cycle ${i + 1}'s stroke`), leakage: yn(c.leakage), retracted: yn(c.retracted), remarks: text(c.remarks, 200, `${n}: cycle ${i + 1}'s remarks`) ?? '' };
   });
   const st = (o.staticTest && typeof o.staticTest === 'object' ? o.staticTest : {}) as Record<string, unknown>;
-  const ck = (o.checks && typeof o.checks === 'object' ? o.checks : {}) as Record<string, Record<string, unknown> | undefined>;
-  const ncrRef = text(o.ncrRef, 100, `${n}: the NCR`);
   return {
-    serialNo: n, description: item.description,
-    cylinderType: o.cylinderType === 'DOUBLE_ACTING' ? 'DOUBLE_ACTING' : 'SINGLE_ACTING',
+    ...common,
     bore: num(o.bore, 'the bore'), rod: num(o.rod, 'the rod'), stroke: num(o.stroke, 'the stroke length'),
-    operatingPressure: num(o.operatingPressure, 'the operating pressure'), testPressure: num(o.testPressure, 'the test pressure'),
+    operatingPressure: num(o.operatingPressure, 'the operating pressure'),
     hydraulicFluid: text(o.hydraulicFluid, 100, `${n}: the hydraulic fluid`) ?? '',
     cycles,
     staticTest: {
@@ -232,16 +251,23 @@ function checkedSheet(value: unknown, item: RequestItem): CylinderSheet {
       pressureDrop: num(st.pressureDrop, 'the pressure drop'), leakage: yn(st.leakage),
       rodMovement: st.rodMovement === 'SMOOTH' || st.rodMovement === 'NOT_SMOOTH' ? st.rodMovement : null,
     },
-    checks: Object.fromEntries(FINAL_CHECKS.map(([key]) => [key, { ok: yn(ck[key]?.ok), remarks: text(ck[key]?.remarks, 200, `${n}: a check's remarks`) ?? '' }])),
+    checks,
     ...(ncrRef ? { ncrRef } : {}),
   };
 }
+
+/** The role a request for inspection was raised in (ADR-069); one raised before was the Workshop Manager's, the only one who could. */
+type RequestRole = 'WORKSHOP_MANAGER' | 'QUALITY_ENGINEER';
+const REQUEST_ROLE_LABEL: Record<RequestRole, string> = { WORKSHOP_MANAGER: 'Workshop Manager', QUALITY_ENGINEER: 'Quality Engineer' };
+const requestRoleOf = (f: Record<string, unknown>): RequestRole => (f.requestedAs === 'QUALITY_ENGINEER' ? 'QUALITY_ENGINEER' : 'WORKSHOP_MANAGER');
 
 /** The form's fields as kept, and its title, checked by kind. */
 function checkedFields(kind: QualityRecordKind, input: CreateRecordInput, defaults: {
   orderNumber: string | null; item: string; drawingNumber: string | null; quantity: string | null; client: string | null; actorName?: string | null;
   /** A request: whoever raises it's telephone, and the step's operation and check point, fixed when it is raised. */
   phone?: string | null; operation?: string | null; point?: string | null;
+  /** A request: the role it is raised in (ADR-069), printed beside the name. */
+  requestedAs?: RequestRole;
   /** A report prepared from a request: the request's items, its parts. */
   requestItems?: RequestItem[] | null;
 }) {
@@ -301,18 +327,26 @@ function checkedFields(kind: QualityRecordKind, input: CreateRecordInput, defaul
         },
       };
     }
-    case 'COC':
+    case 'COC': {
+      // ADR-067: a certificate may be one of several on the job, each for its own scope, as Afrinov issues them.
+      const remarks = text(f.remarks, 300, 'The remarks');
+      const issueDate = text(f.issueDate, 10, 'The date') ?? saToday();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate)) throw Errors.validation('The date is YYYY-MM-DD');
       return {
-        title: 'Certificate of Conformance',
+        title: `Certificate of Conformance${remarks ? `, ${remarks}` : ''}`.slice(0, 200),
         fields: {
+          issueDate,
           orderNumber: text(f.orderNumber, 100, 'The order number') ?? defaults.orderNumber,
           itemDescription: text(f.itemDescription, 300, 'The item description') ?? defaults.item,
+          partNumber: text(f.partNumber, 100, 'The part number'),
           deliveryAddress: text(f.deliveryAddress, 500, 'The delivery address') ?? defaults.client,
           drawingNumber: text(f.drawingNumber, 100, 'The drawing number') ?? defaults.drawingNumber,
           quantity: text(f.quantity, 50, 'The quantity') ?? defaults.quantity,
+          remarks,
           statement: text(f.statement, 1000, 'The statement') ?? 'This document certifies that the item(s) submitted and mentioned above were manufactured according to the approved drawing.',
         },
       };
+    }
     case 'INSPECTION_REPORT': {
       const variant = f.variant === 'EXTERNAL' ? 'EXTERNAL' : 'INTERNAL';
       const drawingNumber = text(f.drawingNumber, 100, 'The drawing number') ?? defaults.drawingNumber;
@@ -352,18 +386,19 @@ function checkedFields(kind: QualityRecordKind, input: CreateRecordInput, defaul
           contactPerson: text(f.contactPerson, 200, 'The contact person') ?? defaults.actorName ?? null,
           contactNumber: text(f.contactNumber, 30, 'The contact number') ?? defaults.phone ?? null,
           physicalAddress: text(f.physicalAddress, 500, 'The physical address') ?? WORKSHOP_ADDRESS,
+          requestedAs: defaults.requestedAs ?? 'WORKSHOP_MANAGER',
         },
       };
     }
     case 'CYLINDER_TEST': {
-      // ADR-064: one sheet per cylinder, the request's items.
+      // ADR-064, ADR-066: one sheet per item of the request, each with the test picked for it.
       const items = defaults.requestItems ?? [];
       const given = Array.isArray(f.sheets) ? f.sheets : [];
       return {
-        title: `Hydraulic cylinder test, ${items.map((i) => i.itemNo).join(', ')}`.slice(0, 200),
+        title: `Pressure test, ${items.map((i) => i.itemNo).join(', ')}`.slice(0, 200),
         fields: {
           sheets: items.map((it, i) => checkedSheet(given[i], it)),
-          technician: text(f.technician, 200, 'The hydraulic technician'),
+          technician: text(f.technician, 200, 'The technician'),
           testDate: text(f.testDate, 10, 'The date of the test'),
         },
       };
@@ -469,27 +504,37 @@ async function raiseNcr(tx: Prisma.TransactionClient, r: { id: string; number: s
   return ncr.number;
 }
 
-/** Enters, submits or sends back a hydraulic cylinder test (ADR-064). The release is signed on paper: its upload closes the test. */
+/**
+ * Enters, submits or sends back a pressure test (ADR-064, ADR-066). Each submission is an attempt (ADR-071): one with a
+ * failed item stays open for that item's retest, the items that passed keeping their result; one where everything has
+ * passed waits for the release, signed on paper, whose upload closes the test.
+ */
 async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input: ActionInput, actorId: string, roles: string[]) {
   const fields = r.fields as Record<string, unknown>;
   const note = text(input.note, 2000, 'The note');
   const d = input.data ?? {};
-  if (!has(roles, 'QUALITY_ENGINEER')) throw Errors.forbidden('A cylinder test is entered and submitted by the Quality Engineer.');
+  if (!has(roles, 'QUALITY_ENGINEER')) throw Errors.forbidden('A pressure test is entered and submitted by the Quality Engineer.');
   const refuse = (what: string) => { throw Errors.invalidState(`${r.number} is ${r.status === 'PENDING' ? 'submitted' : r.status.toLowerCase()}: it can't be ${what}.`, { status: r.status }); };
   const items = async () => {
     const q = await tx.qualityRecord.findUniqueOrThrow({ where: { id: r.inspectionRequestId! }, select: { fields: true } });
     return ((q.fields as Record<string, unknown>).items as RequestItem[] | undefined) ?? [];
   };
-  /** The sheets as given, or as kept; the technician and date as given, or as kept. */
+  const kept = (fields.sheets as TestSheet[] | undefined) ?? [];
+  /** The sheets as given, or as kept, an item passed in an earlier attempt kept as it passed (ADR-071); the technician and date as given, or as kept. */
   const entered = async () => {
     const its = await items();
-    const sheets = d.sheets === undefined ? (fields.sheets as CylinderSheet[]) : (() => {
-      if (!Array.isArray(d.sheets) || d.sheets.length !== its.length) throw Errors.validation('Give the sheet of every cylinder of the test');
+    const sheets = d.sheets === undefined ? kept : (() => {
+      if (!Array.isArray(d.sheets) || d.sheets.length !== its.length) throw Errors.validation('Give the sheet of every item of the test');
       return d.sheets;
     })();
     return {
-      sheets: its.map((it, i) => checkedSheet(sheets[i], it)),
-      technician: d.technician === undefined ? (fields.technician as string | null) : text(d.technician, 200, 'The hydraulic technician'),
+      // An item's NCR is the one raised for it, whatever is given.
+      sheets: its.map((it, i) => {
+        if (kept[i]?.result === 'PASS') return kept[i]!;
+        const sheet = checkedSheet(sheets[i], it);
+        return kept[i]?.ncrRef ? { ...sheet, ncrRef: kept[i]!.ncrRef } : sheet;
+      }),
+      technician: d.technician === undefined ? (fields.technician as string | null) : text(d.technician, 200, 'The technician'),
       testDate: d.testDate === undefined ? (fields.testDate as string | null) : text(d.testDate, 10, 'The date of the test'),
     };
   };
@@ -506,31 +551,57 @@ async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input:
     case 'SUBMIT': {
       if (r.status !== 'OPEN') refuse('submitted');
       const e = await entered();
-      if (!e.technician) throw Errors.validation('Give the name of the hydraulic technician who did the test');
-      const judged = e.sheets.map((sh) => ({ sh, ...judge(sh) }));
+      if (!e.technician) throw Errors.validation('Give the name of the technician who did the test');
+      // ADR-071: an attempt tests the items not passed yet.
+      const attempts = attemptsOf(fields);
+      const number = attempts.length + 1;
+      const judged = e.sheets.map((sh) => ({ sh, ...(sh.result === 'PASS' ? { missing: [], failures: [] } : judge(sh)), tested: sh.result !== 'PASS' }));
       const missing = judged.flatMap((j) => j.missing);
       if (missing.length > 0) throw Errors.validation(`Still to fill in: ${missing.slice(0, 4).join('; ')}${missing.length > 4 ? `; and ${missing.length - 4} more` : ''}`);
-      const sheets: CylinderSheet[] = [];
+      const testDate = e.testDate ?? saToday();
+      const sheets: TestSheet[] = [];
       for (const j of judged) {
+        if (!j.tested) { sheets.push(j.sh); continue; }
         const failed = j.failures.length > 0;
         let ncrRef = j.sh.ncrRef ?? null;
+        const test = TEST_TYPE_LABEL[testTypeOf(j.sh)].toLowerCase();
         if (failed && !ncrRef) {
-          ncrRef = await raiseNcr(tx, r, actorId, `${j.sh.serialNo} failed its hydraulic test`, `${j.sh.serialNo} ${j.sh.description} failed its hydraulic test on ${r.number}: ${j.failures.join('; ')}`, j.sh.serialNo);
+          ncrRef = await raiseNcr(tx, r, actorId, `${j.sh.serialNo} failed its ${test}`, `${j.sh.serialNo} ${j.sh.description} failed its ${test} on ${r.number}: ${j.failures.join('; ')}`, j.sh.serialNo);
+        } else if (failed && ncrRef) {
+          // A retest failed again: it goes on the item's NCR, not a new one.
+          const ncr = await tx.qualityRecord.findFirst({ where: { projectNumber: r.projectNumber, kind: 'NCR', number: ncrRef }, select: { id: true } });
+          if (ncr) await event(tx, ncr.id, actorId, 'RETEST_FAILED', `${j.sh.serialNo} failed its ${test} again, attempt ${number} on ${testDate}: ${j.failures.join('; ')}`.slice(0, 2000), { from: r.number, attempt: number });
         }
-        sheets.push({ ...j.sh, result: failed ? 'FAIL' : 'PASS', failures: j.failures, ...(ncrRef ? { ncrRef } : {}) });
+        sheets.push({ ...j.sh, result: failed ? 'FAIL' : 'PASS', failures: j.failures, attempt: number, ...(ncrRef ? { ncrRef } : {}) });
       }
       const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
-      const testDate = e.testDate ?? saToday();
-      const signatures: CylinderSignatures = { technician: { name: e.technician, on: testDate }, verified: { byId: actorId, by: actor.name, at: new Date().toISOString() } };
-      await save({ status: 'PENDING', fields: { ...fields, sheets, technician: e.technician, testDate, signatures, result: sheets.some((x) => x.result === 'FAIL') ? 'FAIL' : 'PASS' } as unknown as Prisma.InputJsonValue }, 'SUBMIT');
+      const verified = { byId: actorId, by: actor.name, at: new Date().toISOString() };
+      const attempt: TestAttempt = { number, technician: e.technician, testDate, verified, sheets: sheets.filter((_, i) => judged[i]!.tested) };
+      const all = [...attempts, attempt];
+      if (attempt.sheets.some((x) => x.result === 'FAIL')) {
+        // Open for the retest of what failed; what passed keeps its result. Nothing is released yet.
+        const rest: Record<string, unknown> = { ...fields, attempts: all, sheets: sheets.map((x) => (x.result === 'FAIL' ? forRetest(x) : x)), technician: e.technician, testDate: null };
+        delete rest.signatures;
+        delete rest.result;
+        await save({ fields: rest as unknown as Prisma.InputJsonValue }, 'SUBMIT');
+        return;
+      }
+      const signatures: CylinderSignatures = { technician: { name: e.technician, on: testDate }, verified };
+      await save({ status: 'PENDING', fields: { ...fields, attempts: all, sheets, technician: e.technician, testDate, signatures, result: 'PASS' } as unknown as Prisma.InputJsonValue }, 'SUBMIT');
       return;
     }
     case 'SEND_BACK': {
       if (r.status !== 'PENDING') refuse('sent back');
       if (!note) throw Errors.validation('Say what is to be tested again or corrected');
-      // Back to be entered again: the figures and NCRs stay; the results and the verification go.
-      const sheets = ((fields.sheets as CylinderSheet[] | undefined) ?? []).map((x) => { const kept = { ...x }; delete kept.result; delete kept.failures; return kept; });
-      const rest: Record<string, unknown> = { ...fields, sheets };
+      // Back to be entered again: the last attempt is undone, its figures and NCRs kept, its results and verification
+      // gone; items passed in an earlier attempt keep their result (ADR-071).
+      const attempts = attemptsOf(fields);
+      const last = attempts.at(-1)?.number ?? 1;
+      const sheets = kept.map((x) => {
+        if (x.result === 'PASS' && (x.attempt ?? last) < last) return x;
+        const again = { ...x }; delete again.result; delete again.failures; delete again.attempt; return again;
+      });
+      const rest: Record<string, unknown> = { ...fields, sheets, attempts: attempts.slice(0, -1) };
       delete rest.signatures;
       delete rest.result;
       await save({ status: 'OPEN', fields: rest as unknown as Prisma.InputJsonValue }, 'SEND_BACK');
@@ -696,20 +767,20 @@ export const QualityRecordService = {
   },
 
   /**
-   * Raises a record. NCRs, concessions, queries and documents by Quality or the workshop; a COC, and an inspection
-   * report prepared from a Request for Inspection, by the Quality Engineer; the request by the Workshop Manager (ADR-062).
+   * Raises a record. NCRs, queries, documents and Requests for Inspection (ADR-062, ADR-069) by Quality or the workshop;
+   * a concession request (ADR-068), a COC, and an inspection report prepared from a request, by the Quality Engineer.
    * @throws {ApiError} FORBIDDEN; NOT_FOUND; INVALID_STATE for a closed project, a COC or request without an approved
    * plan, or a request already inspected or with its report prepared.
    */
   async create(projectNumber: string, input: CreateRecordInput, actorId: string, within?: Prisma.TransactionClient) {
     return inTx(within, async (tx) => {
       const roles = await rolesOf(actorId, tx);
-      const byQe = input.kind === 'COC' || input.kind === 'INSPECTION_REPORT' || input.kind === 'CYLINDER_TEST';
-      if (byQe ? !has(roles, 'QUALITY_ENGINEER') : input.kind === 'INSPECTION_REQUEST' ? !has(roles, 'WORKSHOP_MANAGER') : !has(roles, 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER')) {
+      const byQe = input.kind === 'COC' || input.kind === 'INSPECTION_REPORT' || input.kind === 'CYLINDER_TEST' || input.kind === 'CONCESSION';
+      if (byQe ? !has(roles, 'QUALITY_ENGINEER') : !has(roles, 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER')) {
         throw Errors.forbidden(input.kind === 'COC' ? 'A Certificate of Conformance is issued by the Quality Engineer.'
-          : input.kind === 'INSPECTION_REPORT' || input.kind === 'CYLINDER_TEST' ? `A ${REPORT_NAME[input.kind]} is prepared by the Quality Engineer, from the Workshop Manager's request for inspection.`
-            : input.kind === 'INSPECTION_REQUEST' ? 'An inspection is requested by the Workshop Manager.'
-              : 'Quality records are raised by the Quality Engineer or the Workshop Manager.');
+          : input.kind === 'CONCESSION' ? 'A concession request is raised by the Quality Engineer.'
+          : input.kind === 'INSPECTION_REPORT' || input.kind === 'CYLINDER_TEST' ? `A ${REPORT_NAME[input.kind]} is prepared by the Quality Engineer, from a request for inspection.`
+            : 'Quality records are raised by the Quality Engineer or the Workshop Manager.');
       }
       const project = await lockProject(projectNumber, tx);
       if (!project.active) throw Errors.invalidState(`Project ${projectNumber} is ${project.status.toLowerCase()}: no more records are raised for it.`);
@@ -737,13 +808,13 @@ export const QualityRecordService = {
       // ADR-062: a report is prepared from an open request of this project, one at a time; its parts are the request's items.
       let request: { id: string; stepId: string | null; items: RequestItem[] } | null = null;
       if (REPORT_KINDS.includes(input.kind)) {
-        if (!input.inspectionRequestId) throw Errors.validation('Prepare the report from the Workshop Manager\'s request for inspection');
+        if (!input.inspectionRequestId) throw Errors.validation('Prepare the report from a request for inspection');
         const q = await tx.qualityRecord.findUnique({ where: { id: input.inspectionRequestId }, select: { id: true, number: true, projectNumber: true, kind: true, status: true, stepId: true, fields: true } });
         if (!q || q.projectNumber !== projectNumber || q.kind !== 'INSPECTION_REQUEST') throw Errors.validation('That is not a request for inspection on this project');
         if (q.status !== 'OPEN') throw Errors.invalidState(`${q.number} is ${q.status.toLowerCase()}: no report is prepared from it.`, { status: q.status });
         // ADR-064: a request asks for a cylinder test by ticking Pressure test, and for the dimensional report by ticking anything else.
         if (!reportsAskedFor(q.fields).includes(input.kind)) {
-          throw Errors.validation(input.kind === 'CYLINDER_TEST' ? `${q.number} doesn't ask for a pressure test` : `${q.number} asks only for a pressure test: prepare a hydraulic cylinder test from it`);
+          throw Errors.validation(input.kind === 'CYLINDER_TEST' ? `${q.number} doesn't ask for a pressure test` : `${q.number} asks only for a pressure test: prepare the pressure test from it`);
         }
         const live = await tx.qualityRecord.findFirst({ where: { inspectionRequestId: q.id, kind: input.kind, status: { not: 'WITHDRAWN' } }, select: { number: true } });
         if (live) throw Errors.conflict(`${live.number} is already prepared from ${q.number}: withdraw it to prepare another.`);
@@ -754,6 +825,8 @@ export const QualityRecordService = {
       const checked = checkedFields(input.kind, input, {
         orderNumber: plan?.clientOrderNumber ?? null, item: plan?.item ?? '', drawingNumber: plan?.drawingNumber ?? null, quantity: plan?.quantity ?? null, client: project.client,
         actorName: actor?.name ?? null, phone: actor?.phone ?? null, operation, point, requestItems: request?.items ?? null,
+        // ADR-069: a request is the Workshop Manager's when they hold the role, else the Quality Engineer's.
+        requestedAs: has(roles, 'WORKSHOP_MANAGER') ? 'WORKSHOP_MANAGER' : 'QUALITY_ENGINEER',
       });
       const created = await tx.qualityRecord.create({
         data: {
@@ -988,11 +1061,15 @@ export const QualityRecordService = {
         if (!SIGNED_FORMS.includes(r.kind)) {
           throw Errors.validation(r.kind === 'CONCESSION' ? 'A concession is approved on screen: it takes no signed copy'
             : r.kind === 'INSPECTION_REPORT' ? 'An inspection report is measured and signed on screen: it takes no signed copy'
-              : 'A signed copy is uploaded for a Certificate of Conformance or a hydraulic cylinder test printed from the system');
+              : 'A signed copy is uploaded for a Certificate of Conformance or a pressure test printed from the system');
         }
-        // ADR-064: a cylinder test's sheet is printed for the Workshop supervisor's release once its results are submitted.
+        // ADR-064: a pressure test's sheets are printed for the Workshop supervisor's release once its results are submitted.
         if (r.kind === 'CYLINDER_TEST' && r.status !== 'PENDING') {
-          throw Errors.invalidState(r.status === 'OPEN' ? `Submit ${r.number}'s results first: the release is signed on the sheet printed then.` : `${r.number} is closed: its signed copy is kept.`, { status: r.status });
+          throw Errors.invalidState(r.status === 'OPEN' ? `Submit ${r.number}'s results first: the release is signed on the sheet printed once every item has passed.` : `${r.number} is closed: its signed copy is kept.`, { status: r.status });
+        }
+        // ADR-071: a failed item is tested again, never released (a test submitted failed before ADR-071 is sent back to retest).
+        if (r.kind === 'CYLINDER_TEST' && (r.fields as Record<string, unknown>).result === 'FAIL') {
+          throw Errors.invalidState(`${r.number} has a failed item: send it back to test it again. It is released once every item has passed.`, { status: r.status });
         }
       }
       const created = await tx.qualityFile.create({ data: { recordId: id, fileName, contentType, size: file.data.length, data: new Uint8Array(file.data), uploadedById: actorId, signedCopy } });
@@ -1017,6 +1094,7 @@ export const QualityRecordService = {
       const pdf = await printCoc({
         certificateNumber: r.number, orderNumber: s(f.orderNumber), itemDescription: s(f.itemDescription), deliveryAddress: s(f.deliveryAddress),
         drawingNumber: s(f.drawingNumber), quantity: s(f.quantity), qualityRepresentative: r.createdBy.name, statement: s(f.statement) ?? '',
+        issueDate: s(f.issueDate), partNumber: s(f.partNumber), remarks: s(f.remarks),
       });
       return { pdf, fileName: `${r.number} Certificate of Conformance.pdf`, projectNumber: r.projectNumber };
     }
@@ -1046,16 +1124,16 @@ export const QualityRecordService = {
         poNumber: s(f.poNumber) ?? '', operation: s(f.operation) ?? '', point: s(f.point), items: (f.items as RequestItem[] | undefined) ?? [],
         inspectionTypes: list(f.inspectionTypes), otherType: s(f.otherType), additionalParties: s(f.additionalParties) ?? '', partiesPoint: s(f.partiesPoint),
         inspectionRequired: s(f.inspectionRequired) ?? '', proposedDate: s(f.proposedDate) ?? '', contactPerson: s(f.contactPerson) ?? '',
-        contactNumber: s(f.contactNumber) ?? '', physicalAddress: s(f.physicalAddress) ?? '', requestedBy: r.createdBy.name,
+        contactNumber: s(f.contactNumber) ?? '', physicalAddress: s(f.physicalAddress) ?? '', requestedBy: `${r.createdBy.name}, ${REQUEST_ROLE_LABEL[requestRoleOf(f)]}`,
       });
       return { pdf, fileName: `${r.number} Request for Inspection.pdf`, projectNumber: r.projectNumber };
     }
     if (r.kind === 'CYLINDER_TEST') {
-      const sig = (f.signatures ?? {}) as CylinderSignatures;
-      const pdf = await printCylinderTest({ number: r.number, sheets: (f.sheets as CylinderSheet[] | undefined) ?? [], technician: s(f.technician), testDate: s(f.testDate), verified: sig.verified ? { by: sig.verified.by, at: sig.verified.at } : null });
-      return { pdf, fileName: `${r.number} Hydraulic Cylinder Test Report.pdf`, projectNumber: r.projectNumber };
+      // ADR-071: every attempt, the failed ones included.
+      const pdf = await printCylinderTest({ number: r.number, pages: cylinderPages(f, r.status === 'OPEN') });
+      return { pdf, fileName: `${r.number} Pressure Test Report.pdf`, projectNumber: r.projectNumber };
     }
-    throw Errors.validation('Only a Certificate of Conformance, an inspection report, a cylinder test, a concession or a request for inspection is printed');
+    throw Errors.validation('Only a Certificate of Conformance, an inspection report, a pressure test, a concession or a request for inspection is printed');
   },
 
   /** The project a file's record belongs to, read without the file. */
@@ -1110,7 +1188,7 @@ export const QualityRecordService = {
             { kind: 'NCR' as const, status: 'CORRECTED' as const }, { kind: 'TECHNICAL_QUERY' as const, status: { in: ['OPEN' as const, 'ANSWERED' as const] } },
             // ADR-062: a request whose report isn't prepared yet.
             { kind: 'INSPECTION_REQUEST' as const, status: 'OPEN' as const },
-            // ADR-064: a cylinder test to enter, or one waiting for its signed release.
+            // ADR-064: a pressure test to enter, or one waiting for its signed release.
             { kind: 'CYLINDER_TEST' as const, status: { in: ['OPEN' as const, 'PENDING' as const] } },
             // ADR-063: a report to measure, or one submitted to review.
             { kind: 'INSPECTION_REPORT' as const, status: { in: ['OPEN' as const, 'PENDING' as const] } },
@@ -1133,9 +1211,12 @@ export const QualityRecordService = {
         const missing = reportsAskedFor(r.fields).filter((k) => !r.inspectionReports.some((x) => x.kind === k));
         if (missing.length === 0) return [];
         const by = (r.fields as Record<string, unknown>).proposedDate ?? 'the date proposed';
-        waitingFor = `${missing.map((k) => (k === 'CYLINDER_TEST' ? 'A hydraulic cylinder test' : 'An inspection report')).join(' and ')}, by ${by}`;
+        waitingFor = `${missing.map((k) => (k === 'CYLINDER_TEST' ? 'A pressure test' : 'An inspection report')).join(' and ')}, by ${by}`;
       } else if (r.kind === 'CYLINDER_TEST') {
-        waitingFor = r.status === 'OPEN' ? 'Results' : "The Workshop supervisor's signed release";
+        // ADR-071: after a failed attempt, the retest of what failed.
+        const f = r.fields as Record<string, unknown>;
+        const retest = r.status === 'OPEN' && attemptsOf(f).length > 0 ? ((f.sheets as TestSheet[] | undefined) ?? []).filter((x) => x.result !== 'PASS').map((x) => x.serialNo) : [];
+        waitingFor = retest.length > 0 ? `Retest of ${retest.join(', ')} (attempt ${attemptsOf(f).length + 1})` : r.status === 'OPEN' ? 'Results' : "The Workshop supervisor's signed release";
       } else if (r.kind === 'INSPECTION_REPORT') {
         const sig = signaturesOf(r.fields);
         if (r.status === 'OPEN') { if (!qe) return []; waitingFor = 'Readings'; }

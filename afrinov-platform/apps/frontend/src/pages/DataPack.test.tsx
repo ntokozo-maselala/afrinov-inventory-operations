@@ -4,12 +4,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
-const { mockGet, mockPost, mockPatch, mockDownload, mockDownloadFrom, mockUploadSigned, auth } = vi.hoisted(() => ({
-  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDownload: vi.fn(), mockDownloadFrom: vi.fn(), mockUploadSigned: vi.fn(),
+const { mockGet, mockPost, mockPatch, mockDel, mockDownload, mockDownloadFrom, mockUploadSigned, auth } = vi.hoisted(() => ({
+  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(), mockDownload: vi.fn(), mockDownloadFrom: vi.fn(), mockUploadSigned: vi.fn(),
   auth: { id: 'u-qe', roles: ['QUALITY_ENGINEER'] as string[] },
 }));
 vi.mock('../api/client', () => ({
-  api: { get: mockGet, post: mockPost, patch: mockPatch },
+  api: { get: mockGet, post: mockPost, patch: mockPatch, del: mockDel },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
 vi.mock('../api/qualityFile', () => ({ downloadDataPack: mockDownload, downloadFrom: mockDownloadFrom, uploadSignedIndex: mockUploadSigned }));
@@ -25,6 +25,7 @@ const indexRev = (status: 'DRAFT' | 'SIGNED', extra: Record<string, unknown> = {
   id: `ix-${status}`, number: 'AFRI-02A-1404-06-05-01', revision: status === 'SIGNED' ? 0 : 1, status, createdBy: { id: 'u-qe', name: 'M. Khoza' },
   items: [item('k-i', 'Index', { fixed: 'INDEX' }), item('k-q', 'QCP – Quality Control Plan', { fixed: 'QCP' }), item('k-d', 'Drawings', { defaultSection: 'DRAWING' }), item('k-p', 'Pickle and passivate')],
   signedCopy: status === 'SIGNED' ? { fileName: 'Index signed.pdf', contentType: 'application/pdf', size: 2048, uploadedBy: { name: 'M. Khoza' }, uploadedAt: '2026-09-22T10:00:00.000Z' } : null,
+  signOffs: {}, signedIn: status === 'SIGNED' ? 'PAPER' : null, sentBack: null,
   ...extra,
 });
 const pack = (version: number, extra: Record<string, unknown> = {}) => ({
@@ -49,7 +50,7 @@ function renderPanel() {
 }
 
 beforeEach(() => {
-  auth.roles = ['QUALITY_ENGINEER'];
+  auth.id = 'u-qe'; auth.roles = ['QUALITY_ENGINEER'];
   indexes = { number: 'AFRI-02A-1404-06-05-01', signed: indexRev('SIGNED'), draft: null, revisions: [] };
   overview = {
     projectNumber: 'AFRI-1404', number: 'AFRI-02A-1404-06-05-14', hasPlan: true,
@@ -67,9 +68,87 @@ beforeEach(() => {
   mockGet.mockReset().mockImplementation(async (path: string) => (path.endsWith('/data-pack-index') ? indexes : overview));
   mockPost.mockReset().mockResolvedValue({});
   mockPatch.mockReset().mockResolvedValue({});
+  mockDel.mockReset().mockResolvedValue({});
   mockDownload.mockReset().mockResolvedValue(undefined);
   mockDownloadFrom.mockReset().mockResolvedValue(undefined);
   mockUploadSigned.mockReset().mockResolvedValue({});
+});
+
+// ADR-070: signed off in the system, Afrinov Quality then Afrinov Workshop.
+const signOff = (id: string, name: string, role = 'QUALITY_ENGINEER', remark: string | null = null) => ({
+  by: { id, name }, role, roleLabel: role === 'QUALITY_ENGINEER' ? 'Quality Engineer' : 'Workshop Manager', initialAndSurname: name, at: '2026-11-28T09:00:00.000Z', remark,
+});
+
+describe('Data pack index signed off in the system (ADR-070)', () => {
+  it('is signed off first by the Quality Engineer, saying what it means', async () => {
+    indexes = { ...indexes, draft: indexRev('DRAFT') };
+    renderPanel();
+    const approval = await screen.findByRole('table', { name: 'Approval' });
+    expect(within(approval).queryByRole('button', { name: 'Sign-off as Afrinov Workshop' })).not.toBeInTheDocument();
+    fireEvent.click(within(approval).getByRole('button', { name: 'Sign-off as Afrinov Quality' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign-off index Rev 1 as Afrinov Quality?' });
+    expect(within(dialog).getByText(/You confirm, as Afrinov Quality, that Rev 1 lists what the data pack for AFRI-1404 will hold/)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText('Remark (optional)'), { target: { value: 'Agreed with the client' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign-off' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/data-pack-indexes/ix-DRAFT/sign-offs', { party: 'QUALITY', remark: 'Agreed with the client' }));
+  });
+
+  it('locks the draft once Quality has signed off, and lets its signer take it back', async () => {
+    indexes = { ...indexes, draft: indexRev('DRAFT', { signOffs: { QUALITY: signOff('u-qe', 'M. Khoza', 'QUALITY_ENGINEER', 'Agreed') } }) };
+    renderPanel();
+    const index = await screen.findByRole('region', { name: 'Index' });
+    expect(within(index).getByText('Awaiting Workshop sign-off')).toBeInTheDocument();
+    expect(within(index).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(within(index).getByText('Agreed')).toBeInTheDocument();
+    fireEvent.click(within(index).getByRole('button', { name: 'Take back' }));
+    await waitFor(() => expect(mockDel).toHaveBeenCalledWith('/data-pack-indexes/ix-DRAFT/sign-offs/QUALITY'));
+  });
+
+  it('is signed off by the Workshop Manager, or sent back with what to change', async () => {
+    auth.id = 'u-wm'; auth.roles = ['WORKSHOP_MANAGER'];
+    indexes = { ...indexes, draft: indexRev('DRAFT', { signOffs: { QUALITY: signOff('u-qe', 'M. Khoza') } }) };
+    renderPanel();
+    const approval = await screen.findByRole('table', { name: 'Approval' });
+    expect(within(approval).queryByRole('button', { name: 'Take back' })).not.toBeInTheDocument();
+    fireEvent.click(within(approval).getByRole('button', { name: 'Sign-off as Afrinov Workshop' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign-off index Rev 1 as Afrinov Workshop?' });
+    expect(within(dialog).getByText(/The index is signed and replaces Rev 0/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign-off' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/data-pack-indexes/ix-DRAFT/sign-offs', { party: 'WORKSHOP', remark: null }));
+
+    fireEvent.click(within(approval).getByRole('button', { name: 'Send back' }));
+    const back = await screen.findByRole('dialog', { name: 'Send the index back?' });
+    expect(within(back).getByRole('button', { name: 'Send back' })).toBeDisabled();
+    fireEvent.change(within(back).getByLabelText(/What should change/), { target: { value: 'Make Welder Qualifications applicable' } });
+    fireEvent.click(within(back).getByRole('button', { name: 'Send back' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/data-pack-indexes/ix-DRAFT/send-back', { note: 'Make Welder Qualifications applicable' }));
+    auth.id = 'u-qe';
+  });
+
+  it("never lets Quality's signer sign off for the Workshop too", async () => {
+    auth.id = 'u-both'; auth.roles = ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'];
+    indexes = { ...indexes, draft: indexRev('DRAFT', { signOffs: { QUALITY: signOff('u-both', 'T. Ndlovu') } }) };
+    renderPanel();
+    const approval = await screen.findByRole('table', { name: 'Approval' });
+    expect(within(approval).queryByRole('button', { name: 'Sign-off as Afrinov Workshop' })).not.toBeInTheDocument();
+    expect(within(approval).getByText('Signed off by someone else')).toBeInTheDocument();
+    auth.id = 'u-qe';
+  });
+
+  it('shows what to change when sent back, and prints one signed off in the system', async () => {
+    indexes = { ...indexes, draft: indexRev('DRAFT', { sentBack: { note: 'Make Welder Qualifications applicable', by: { id: 'u-wm', name: 'P. Mahlangu' }, at: '2026-11-28T09:00:00.000Z' } }) };
+    renderPanel();
+    expect(await screen.findByText('Make Welder Qualifications applicable')).toBeInTheDocument();
+    expect(screen.getByText(/Sent back by P. Mahlangu/)).toBeInTheDocument();
+    cleanup();
+    indexes = { ...indexes, draft: null, signed: indexRev('SIGNED', { signedCopy: null, signedIn: 'SYSTEM', signOffs: { QUALITY: signOff('u-qe', 'M. Khoza'), WORKSHOP: signOff('u-wm', 'P. Mahlangu', 'WORKSHOP_MANAGER') } }) };
+    renderPanel();
+    const index = await screen.findByRole('region', { name: 'Index' });
+    expect(within(index).getAllByText('Signed off in system')).toHaveLength(2);
+    expect(within(index).queryByRole('button', { name: 'Signed copy' })).not.toBeInTheDocument();
+    fireEvent.click(within(index).getByRole('button', { name: 'Print' }));
+    expect(mockDownloadFrom).toHaveBeenCalledWith('/data-pack-indexes/ix-SIGNED/print', 'AFRI-02A-1404-06-05-01 Index Rev 0.pdf');
+  });
 });
 
 describe('Data pack index', () => {

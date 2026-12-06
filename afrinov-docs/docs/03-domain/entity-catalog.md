@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=e42733d2bad6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=8990882c8709 -->
 
 # Entity Catalog
 
@@ -213,7 +213,7 @@ reconciliation runs.
   book, check for A, B and C: H, W, R, V, S or C, remarks; in
   `quality_plan_steps`), revision note, who approved it and when, the
   send-back note, by whom and when; each step's clearances in
-  `quality_plan_sign_offs` (A, B, C; ADR-060).
+  `quality_plan_sign_offs` (A, B, C; ADR-060), each with its signer's optional remark (ADR-065).
 - **Lifecycle:** drafted from the template (`quality/qcp-template.ts`) by the
   Quality Engineer or the Workshop Manager; approved, or sent back with a
   note, by the Workshop Manager or the Director standing in (ADR-055); signed in

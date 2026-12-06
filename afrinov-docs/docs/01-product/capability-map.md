@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-001</b></td>
 <td align="center"><b><i>Business Capability Map</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-001 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=1e32317d6e27 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-001 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=7d00bb3631f6 -->
 
 # Business Capability Map
 
@@ -53,7 +53,7 @@
 | Project consumption reference | Supporting | Yes | Implemented (projects are a full master) |
 | User/role administration | Supporting | Yes | Implemented (roles fixed in code) |
 | Workbook import and its data checks | Supporting | Yes | Implemented: dry run, mapping refresh, opening balances; item codes, location aliases, packs and Data to check (ADR-048) |
-| Quality control (plan, records, data pack) | Core (workshop) | Yes | Implemented (ADR-049 to ADR-064, `04-processes/quality-control.md`); pilot not started |
+| Quality control (plan, records, data pack) | Core (workshop) | Yes | Implemented (ADR-049 to ADR-071, `04-processes/quality-control.md`); pilot not started |
 | Sales pricing (Sales RFQs, labour rates, quotations) | Supporting | Yes | Implemented, with procurement on |
 | Document management | Supporting | Future | Not built (quality files and RFQ quote files are kept by their own modules) |
 | Fixed asset / office equipment register | Strategic (adjacent) | Future | Not built |

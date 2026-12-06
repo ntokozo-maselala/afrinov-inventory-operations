@@ -68,17 +68,17 @@ export interface WaitingRecord {
 
 export const KIND_LABEL: Record<RecordKind, string> = {
   NCR: 'Non-conformance report', CONCESSION: 'Concession request', TECHNICAL_QUERY: 'Technical query', COC: 'Certificate of Conformance', DOCUMENT: 'Document',
-  INSPECTION_REPORT: 'Dimensional inspection report', INSPECTION_REQUEST: 'Request for inspection', CYLINDER_TEST: 'Hydraulic cylinder test',
+  INSPECTION_REPORT: 'Dimensional inspection report', INSPECTION_REQUEST: 'Request for inspection', CYLINDER_TEST: 'Pressure test',
 };
 /** The kind, as the list of kinds names it. */
 export const KIND_PLURAL = (k: RecordKind) => (k === 'INSPECTION_REQUEST' ? 'Requests for inspection' : `${KIND_LABEL[k]}s`);
-export const KIND_SHORT: Record<RecordKind, string> = { NCR: 'NCR', CONCESSION: 'Concession', TECHNICAL_QUERY: 'TQ', COC: 'COC', DOCUMENT: 'Document', INSPECTION_REPORT: 'Inspection', INSPECTION_REQUEST: 'RFI', CYLINDER_TEST: 'Cylinder test' };
+export const KIND_SHORT: Record<RecordKind, string> = { NCR: 'NCR', CONCESSION: 'Concession', TECHNICAL_QUERY: 'TQ', COC: 'COC', DOCUMENT: 'Document', INSPECTION_REPORT: 'Inspection', INSPECTION_REQUEST: 'RFI', CYLINDER_TEST: 'Pressure test' };
 /** Printed from the system, signed and stamped on paper, the signed copy uploaded (ADR-054). A concession (ADR-061) and an inspection report (ADR-063) are signed on screen. */
 export const SIGNED_FORMS: RecordKind[] = ['COC', 'CYLINDER_TEST'];
 /** The reports prepared from a request (ADR-062, ADR-064). */
 export const REPORT_KINDS: RecordKind[] = ['INSPECTION_REPORT', 'CYLINDER_TEST'];
 /** What the button on a request says for each report it asks for. */
-export const PREPARE_LABEL: Partial<Record<RecordKind, string>> = { INSPECTION_REPORT: 'Prepare inspection report', CYLINDER_TEST: 'Prepare cylinder test' };
+export const PREPARE_LABEL: Partial<Record<RecordKind, string>> = { INSPECTION_REPORT: 'Prepare inspection report', CYLINDER_TEST: 'Prepare pressure test' };
 /** Printed from the system: the signed forms, a concession with its approvals, and a request for inspection. */
 export const PRINTED_FORMS: RecordKind[] = [...SIGNED_FORMS, 'INSPECTION_REPORT', 'CONCESSION', 'INSPECTION_REQUEST'];
 
@@ -197,7 +197,7 @@ export function recordActions(record: QualityRecord, user: User) {
   const open = ['OPEN', 'CORRECTED', 'PENDING', 'ANSWERED'].includes(record.status);
   // ADR-062: a request's report, once prepared (and not withdrawn), holds the request as it stands.
   const reportLive = (record.inspectionReports ?? []).some((x) => x.status !== 'WITHDRAWN');
-  // ADR-064: the reports a request asks for that aren't prepared yet; a cylinder test entered and submitted on screen.
+  // ADR-064: the reports a request asks for that aren't prepared yet; a pressure test entered and submitted on screen.
   const live = (record.inspectionReports ?? []).filter((x) => x.status !== 'WITHDRAWN').map((x) => x.kind ?? 'INSPECTION_REPORT');
   const cylinder = record.kind === 'CYLINDER_TEST';
   // ADR-063: a report measured and signed on screen; one signed on paper before keeps its scan and its old close.
@@ -231,11 +231,12 @@ export function recordActions(record: QualityRecord, user: User) {
   };
 }
 
-/** Who raises which kind: a COC and an inspection report the Quality Engineer, a request for inspection the Workshop Manager (ADR-062), the rest either. */
+/** Who raises which kind: a concession, a COC and the reports the Quality Engineer (ADR-068), the rest either, a request for inspection included (ADR-069). */
 export function kindsRaisedBy(user: User): RecordKind[] {
   const roles = rolesOf(user);
   const qe = roles.includes('QUALITY_ENGINEER');
   const wm = roles.includes('WORKSHOP_MANAGER');
   if (!qe && !wm) return [];
-  return ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'DOCUMENT', ...(wm ? ['INSPECTION_REQUEST' as const] : []), ...(qe ? ['INSPECTION_REPORT' as const, 'CYLINDER_TEST' as const, 'COC' as const] : [])];
+  // ADR-068: a concession request is the Quality Engineer's to raise.
+  return ['NCR', ...(qe ? ['CONCESSION' as const] : []), 'TECHNICAL_QUERY', 'DOCUMENT', 'INSPECTION_REQUEST', ...(qe ? ['INSPECTION_REPORT' as const, 'CYLINDER_TEST' as const, 'COC' as const] : [])];
 }

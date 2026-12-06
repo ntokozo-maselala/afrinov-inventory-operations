@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-002</b></td>
 <td align="center"><b><i>Product Charter</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=4e887b435b9e -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=bbcdd3b4280a -->
 
 # Product Charter
 
@@ -81,6 +81,6 @@ onto Inventory.
 
 *Since then:* the platform is called Afrinov OMS on screen, and beyond
 Inventory and Procurement it has added job tracking (ADR-032), Sales pricing
-(Sales RFQs and labour rates) and Quality Control (ADR-049 to ADR-064). Sales
+(Sales RFQs and labour rates) and Quality Control (ADR-049 to ADR-071). Sales
 and Quality are modules of their own; job tracking sits in the Operations
 context, in `operations/` (`03-domain/bounded-contexts.md`).

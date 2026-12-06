@@ -140,7 +140,21 @@ async function requireSeesProject(req: FastifyRequest, projectNumber: string): P
   throw Errors.forbidden("Only Quality, the workshop, management, the project's manager and its client can see its quality plan.");
 }
 
-export const signOffSchema = z.object({ party: z.enum(['A', 'B', 'C']) });
+// ADR-065: an optional remark of the signer's own; blank means none.
+export const signOffSchema = z.object({
+  party: z.enum(['A', 'B', 'C']),
+  remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
+});
+// ADR-070: the index's approval rows, Afrinov Quality then Afrinov Workshop, with an optional remark.
+export const indexSignOffSchema = z.object({
+  party: z.enum(['QUALITY', 'WORKSHOP']),
+  remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
+});
+const indexPartyOf = (req: { params: unknown }) => {
+  const party = (req.params as { party: string }).party;
+  if (party !== 'QUALITY' && party !== 'WORKSHOP') throw Errors.validation('The row is QUALITY or WORKSHOP');
+  return party;
+};
 const partyOf = (req: { params: unknown }) => {
   const party = (req.params as { party: string }).party;
   if (party !== 'A' && party !== 'B' && party !== 'C') throw Errors.validation('The column is A, B or C');
@@ -270,8 +284,8 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
 
   // Clearing a step's column on the plan in force (ADR-060): the service checks the role, and for column C the project.
   app.post('/quality-plan-steps/:id/sign-offs', { preHandler: [app.authenticate] }, async (req, reply) => {
-    const { party } = parse(signOffSchema, req.body ?? {}, 'sign-off');
-    return reply.code(201).send(await QualityPlanService.signOff(idOf(req), party, actorId(req)));
+    const { party, remark } = parse(signOffSchema, req.body ?? {}, 'sign-off');
+    return reply.code(201).send(await QualityPlanService.signOff(idOf(req), party, actorId(req), remark));
   });
 
   // Taking back a clearance given by mistake: only whoever gave it.
@@ -362,6 +376,21 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
     const { pdf, fileName } = await DataPackIndexService.print(idOf(req));
     return reply.type('application/pdf').header('x-content-type-options', 'nosniff')
       .header('content-disposition', `attachment; filename="${fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"`).send(pdf);
+  });
+
+  // ADR-070: signed off in the system, Afrinov Quality then Afrinov Workshop; the service checks the roles.
+  app.get('/data-pack-indexes/waiting', { preHandler: [app.authenticate] }, async (req) => DataPackIndexService.waiting(actorId(req)));
+
+  app.post('/data-pack-indexes/:id/sign-offs', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const { party, remark } = parse(indexSignOffSchema, req.body ?? {}, 'sign-off');
+    return reply.code(201).send(await DataPackIndexService.signOff(idOf(req), party, actorId(req), remark));
+  });
+
+  app.delete('/data-pack-indexes/:id/sign-offs/:party', { preHandler: [app.authenticate] }, async (req) => DataPackIndexService.takeBack(idOf(req), indexPartyOf(req), actorId(req)));
+
+  app.post('/data-pack-indexes/:id/send-back', { preHandler: [app.authenticate] }, async (req) => {
+    const { note } = parse(reviseQualityPlanSchema, req.body ?? {}, 'send-back');
+    return DataPackIndexService.sendBack(idOf(req), note, actorId(req));
   });
 
   app.get('/data-pack-indexes/:id/signed-copy', { preHandler: [app.authenticate] }, async (req, reply) => {

@@ -24,12 +24,12 @@ import { printQcp } from './qcp-pdf.js';
 import { qcpPrintFor } from './quality-plan.service.js';
 import { progressOf } from './quality-sign-offs.js';
 import { buildDataPackPdf, type PackFile, type PackRecord } from './data-pack-pdf.js';
-import { indexNumber, itemOf, type IndexItem } from './data-pack-index.service.js';
+import { DataPackIndexService, indexNumber, itemOf, type IndexItem } from './data-pack-index.service.js';
 import { FORM_PAGES, SIGNED_FORMS } from './quality-record.service.js';
 import { signaturesOf } from './inspection-readings.js';
 import { approvalsOf, rejectionOf } from './concession-approvals.js';
 import { printCoc, printConcession, printCylinderTest, printInspectionReport, type InspectionPart } from './forms-pdf.js';
-import type { CylinderSheet, CylinderSignatures } from './cylinder-test.js';
+import { cylinderPages } from './cylinder-test.js';
 
 /** The pack's number: AFRI-02A-<job>-06-05-14, the folder of the paper pack. */
 export const packNumber = (projectNumber: string) => qcpNumber(projectNumber).replace(/-02$/, '-14');
@@ -70,7 +70,7 @@ async function gather(projectNumber: string, db: Prisma.TransactionClient | type
   });
   const indexes = await db.dataPackIndex.findMany({
     where: { projectNumber, status: { in: ['DRAFT', 'SIGNED'] } },
-    select: { id: true, revision: true, status: true, items: true },
+    select: { id: true, revision: true, status: true, items: true, signOffs: { select: { party: true } } },
     orderBy: { revision: 'desc' },
   });
   const index = indexes.find((i) => i.status === 'DRAFT') ?? indexes.find((i) => i.status === 'SIGNED') ?? null;
@@ -98,7 +98,12 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
   const gaps: string[] = [];
   if (!g.plan) return ['There is no approved quality plan.'];
   if (!g.index) return ['There is no data pack index yet: draft it from the template.'];
-  if (g.index.status !== 'SIGNED') gaps.push(`Index Rev ${g.index.revision} is not signed yet: print it, have it signed by the Workshop and Quality, and upload the signed copy.`);
+  // ADR-070: signed off in the system, Quality then the Workshop; or, for a client who asks, on paper.
+  if (g.index.status !== 'SIGNED') {
+    gaps.push(g.index.signOffs.some((o) => o.party === 'QUALITY')
+      ? `Index Rev ${g.index.revision} awaits the Afrinov Workshop sign-off.`
+      : `Index Rev ${g.index.revision} is not signed off yet: Afrinov Quality signs it off, then Afrinov Workshop.`);
+  }
   // ADR-060: the plan is signed in the system, every column a step asks for.
   const { cleared, required } = progressOf(g.plan.steps);
   if (cleared < required) gaps.push(`Quality plan Rev ${g.plan.revision}: ${required - cleared} of ${required} clearances still to sign.`);
@@ -200,11 +205,11 @@ export const DataPackService = {
         const s = (v: unknown) => (typeof v === 'string' ? v : null);
         const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
         const data = r.kind === 'CYLINDER_TEST'
-          ? await printCylinderTest({ number: r.number, sheets: (f.sheets as CylinderSheet[] | undefined) ?? [], technician: s(f.technician), testDate: s(f.testDate), verified: ((f.signatures ?? {}) as CylinderSignatures).verified ?? null })
+          ? await printCylinderTest({ number: r.number, pages: cylinderPages(f, r.status === 'OPEN') })
           : r.kind === 'CONCESSION'
           ? await printConcession({ number: r.number, customer: g.project.client ?? '', supplier: s(f.supplier) ?? 'Afrinov (Pty) Ltd', orderNumber: s(f.orderNumber), drawingNumber: s(f.drawingNumber), description: s(f.description) ?? '', changes: list(f.changes), deviation: s(f.deviation) ?? '', reason: s(f.reason) ?? '', effect: s(f.effect) ?? 'None', affects: list(f.affects), requester: r.createdBy.name, approvals: approvalsOf(f), rejection: rejectionOf(f), status: r.status })
           : r.kind === 'COC'
-          ? await printCoc({ certificateNumber: r.number, orderNumber: s(f.orderNumber), itemDescription: s(f.itemDescription), deliveryAddress: s(f.deliveryAddress), drawingNumber: s(f.drawingNumber), quantity: s(f.quantity), qualityRepresentative: r.createdBy.name, statement: s(f.statement) ?? '' })
+          ? await printCoc({ certificateNumber: r.number, orderNumber: s(f.orderNumber), itemDescription: s(f.itemDescription), deliveryAddress: s(f.deliveryAddress), drawingNumber: s(f.drawingNumber), quantity: s(f.quantity), qualityRepresentative: r.createdBy.name, statement: s(f.statement) ?? '', issueDate: s(f.issueDate), partNumber: s(f.partNumber), remarks: s(f.remarks) })
           : await printInspectionReport({ documentNumber: r.number, revision: r.documentRevision ?? '0', projectNumber, date: s(f.inspectionDate) ?? '', variant: f.variant === 'EXTERNAL' ? 'EXTERNAL' : 'INTERNAL', drawingNumber: s(f.drawingNumber) ?? '', description: s(f.description) ?? '', qualityEngineer: s(f.qualityEngineer) ?? '', parts: (f.parts as InspectionPart[] | undefined) ?? [], signatures: signaturesOf(f), closedOn: r.status === 'CLOSED' ? s(f.closedOn) : null });
         return { fileName: `${r.number}.pdf`, contentType: 'application/pdf', data };
       };
@@ -238,7 +243,10 @@ export const DataPackService = {
         project: { number: projectNumber, name: g.project.name, client: g.project.client },
         index: {
           number: indexNumber(projectNumber), revision: g.index.revision,
-          signedCopy: signedIndex?.signedData ? { fileName: signedIndex.signedFileName ?? 'signed index', contentType: signedIndex.signedContentType ?? 'application/pdf', data: Buffer.from(signedIndex.signedData) } satisfies PackFile : null,
+          signedCopy: signedIndex?.signedData ? { fileName: signedIndex.signedFileName ?? 'signed index', contentType: signedIndex.signedContentType ?? 'application/pdf', data: Buffer.from(signedIndex.signedData) } satisfies PackFile
+            // ADR-070: signed off in the system, the index as printed with the sign-offs.
+            : g.index.status === 'SIGNED' ? { fileName: `${indexNumber(projectNumber)}.pdf`, contentType: 'application/pdf', data: (await DataPackIndexService.print(g.index.id, tx)).pdf } satisfies PackFile
+            : null,
         },
         plan: {
           number: qcpNumber(projectNumber), revision: plan.revision, item: plan.item, quantity: plan.quantity, clientOrderNumber: plan.clientOrderNumber,

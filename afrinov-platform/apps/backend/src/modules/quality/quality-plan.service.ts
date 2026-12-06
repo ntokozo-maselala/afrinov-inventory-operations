@@ -12,7 +12,7 @@
 // column (ADR-060, superseding ADR-056's paper): A by the Workshop Manager, B
 // by the Quality Engineer, C by the client's person, each only where that
 // column has a check (quality-sign-offs.ts). The printed plan shows each
-// signer's initials, and their name, "Approved", the date and telephone at the
+// signer's initials, and their name, "Signed off in system", the date and telephone at the
 // foot; the progress figure counts the clearances given against those asked for.
 //
 // Approving asks for the role itself, so Admin approves only by holding it (as
@@ -69,7 +69,7 @@ export interface PlanUpdateInput extends PlanHeaderInput {
 
 /** Who signed a step's column, and when (ADR-060). */
 const signOffSelect = {
-  party: true, signedAt: true, signedBy: { select: { id: true, name: true, phone: true } },
+  party: true, signedAt: true, remark: true, signedBy: { select: { id: true, name: true, phone: true } },
 } satisfies Prisma.QualityPlanSignOffSelect;
 
 const withDetail = {
@@ -146,7 +146,7 @@ function stepView(s: PlanWithDetail['steps'][number]) {
     // Records on the step (ADR-051).
     records: s.records,
     // Who cleared each column, and when (ADR-060); the phone stays on the server, for the print.
-    signOffs: Object.fromEntries(s.signOffs.map((o) => [o.party, { by: { id: o.signedBy.id, name: o.signedBy.name }, initials: initialsOf(o.signedBy.name), at: o.signedAt.toISOString() }])) as Partial<Record<QualityParty, { by: { id: string; name: string }; initials: string; at: string }>>,
+    signOffs: Object.fromEntries(s.signOffs.map((o) => [o.party, { by: { id: o.signedBy.id, name: o.signedBy.name }, initials: initialsOf(o.signedBy.name), at: o.signedAt.toISOString(), remark: o.remark }])) as Partial<Record<QualityParty, { by: { id: string; name: string }; initials: string; at: string; remark: string | null }>>,
   };
 }
 
@@ -240,6 +240,8 @@ export function qcpPrintOf(p: PlanWithDetail) {
         number: stepNumber(s), description: s.description, verificationDocument: s.verificationDocument, dataBook: s.dataBook,
         workshopCheck: s.workshopCheck, qualityCheck: s.qualityCheck, clientCheck: s.clientCheck, remarks: s.remarks,
         initials: Object.fromEntries(s.signOffs.map((o) => [o.party, initialsOf(o.signedBy.name)])) as Partial<Record<QualityParty, string>>,
+        // ADR-065: each signer's remark, in column order, under the step's own.
+        signOffRemarks: [...s.signOffs].filter((o) => o.remark).sort((a, b) => a.party.localeCompare(b.party)).map((o) => ({ party: o.party, initials: initialsOf(o.signedBy.name), remark: o.remark! })),
       })),
     })),
     signers: { A: signers('A'), B: signers('B'), C: signers('C') },
@@ -473,7 +475,7 @@ export const QualityPlanService = {
       }
       const before = await tx.qualityPlan.findFirst({
         where: { projectNumber: plan.projectNumber, status: QualityPlanStatus.APPROVED },
-        select: { id: true, steps: { select: { id: true, stageName: true, description: true, signOffs: { select: { party: true, signedById: true, signedAt: true } } }, orderBy: [{ stageNo: 'asc' }, { position: 'asc' }] } },
+        select: { id: true, steps: { select: { id: true, stageName: true, description: true, signOffs: { select: { party: true, signedById: true, signedAt: true, remark: true } } }, orderBy: [{ stageNo: 'asc' }, { position: 'asc' }] } },
       });
       const superseded = await tx.qualityPlan.updateMany({
         where: { projectNumber: plan.projectNumber, status: QualityPlanStatus.APPROVED },
@@ -492,7 +494,7 @@ export const QualityPlanService = {
         const copies = pairs.flatMap((pr) => {
           const from = before.steps.find((s) => s.id === pr.from)!;
           const to = ordered.find((s) => s.id === pr.to)!;
-          return from.signOffs.filter((o) => to[PARTY_COLUMN[o.party]] !== null).map((o) => ({ stepId: to.id, party: o.party, signedById: o.signedById, signedAt: o.signedAt }));
+          return from.signOffs.filter((o) => to[PARTY_COLUMN[o.party]] !== null).map((o) => ({ stepId: to.id, party: o.party, signedById: o.signedById, signedAt: o.signedAt, remark: o.remark }));
         });
         if (copies.length) await tx.qualityPlanSignOff.createMany({ data: copies });
       }
@@ -618,7 +620,7 @@ export const QualityPlanService = {
 
   /**
    * The plan on Afrinov's paper form (ADR-060): each column cleared shows its signer's initials, and the foot each
-   * party's name, "Approved", the date and telephone. Only the plan in force is printed: a draft isn't agreed yet,
+   * party's name, "Signed off in system", the date and telephone. Only the plan in force is printed: a draft isn't agreed yet,
    * and a superseded revision isn't worked to.
    * @throws {ApiError} NOT_FOUND; INVALID_STATE unless approved.
    */
@@ -636,11 +638,11 @@ export const QualityPlanService = {
   /**
    * Clears a step's column on the plan in force (ADR-060): A by the Workshop Manager, B by the Quality Engineer, C by
    * a client's person given the project; only a column with a check, once; B and C only once any request for
-   * inspection of the step is inspected (ADR-062). Audited on the plan.
+   * inspection of the step is inspected (ADR-062). The signer may add a remark of their own (ADR-065). Audited on the plan.
    * @throws {ApiError} FORBIDDEN without the role (or, for a client, the project); VALIDATION_ERROR for a column with
    * no check; INVALID_STATE unless the plan in force of an open project, or while the step's inspection waits; CONFLICT when already cleared.
    */
-  async signOff(stepId: string, party: QualityParty, actorId: string) {
+  async signOff(stepId: string, party: QualityParty, actorId: string, remark: string | null = null) {
     return prisma.$transaction(async (tx) => {
       const found = await tx.qualityPlanStep.findUnique({ where: { id: stepId }, select: { planId: true } });
       if (!found) throw Errors.notFound('Plan step');
@@ -656,8 +658,8 @@ export const QualityPlanService = {
       }
       const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { signedBy: { select: { name: true } } } });
       if (existing) throw Errors.conflict(`Step ${stepNumber(step)} is already signed in column ${party}, by ${existing.signedBy.name}.`);
-      await tx.qualityPlanSignOff.create({ data: { stepId, party, signedById: actorId } });
-      await tx.auditLogEntry.create({ data: { actorId, action: 'SIGN', entityType: 'QualityPlan', entityId: plan.id, after: { step: stepNumber(step), party } } });
+      await tx.qualityPlanSignOff.create({ data: { stepId, party, signedById: actorId, remark } });
+      await tx.auditLogEntry.create({ data: { actorId, action: 'SIGN', entityType: 'QualityPlan', entityId: plan.id, after: { step: stepNumber(step), party, ...(remark ? { remark } : {}) } } });
       return shape(await load(plan.id, tx));
     });
   },
@@ -670,11 +672,11 @@ export const QualityPlanService = {
       const { plan, project } = await lockPlan(found.planId, tx);
       refuseUnlessInForce(plan, project);
       const step = plan.steps.find((s) => s.id === stepId)!;
-      const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { id: true, signedById: true } });
+      const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { id: true, signedById: true, remark: true } });
       if (!existing) throw Errors.notFound('Sign-off');
       if (existing.signedById !== actorId) throw Errors.forbidden('A clearance is taken back only by whoever gave it.');
       await tx.qualityPlanSignOff.delete({ where: { id: existing.id } });
-      await tx.auditLogEntry.create({ data: { actorId, action: 'UNSIGN', entityType: 'QualityPlan', entityId: plan.id, before: { step: stepNumber(step), party } } });
+      await tx.auditLogEntry.create({ data: { actorId, action: 'UNSIGN', entityType: 'QualityPlan', entityId: plan.id, before: { step: stepNumber(step), party, ...(existing.remark ? { remark: existing.remark } : {}) } } });
       return shape(await load(plan.id, tx));
     });
   },

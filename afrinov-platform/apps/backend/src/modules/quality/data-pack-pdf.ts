@@ -8,7 +8,7 @@
 // read is replaced by a page saying so, and named in `problems`.
 import PDFDocument from 'pdfkit';
 import { PDFDocument as PdfLibDocument, StandardFonts, rgb } from 'pdf-lib';
-import { logo } from './forms-pdf.js';
+import { logo, watermark } from './forms-pdf.js';
 
 const A4 = { w: 595.28, h: 841.89 };
 const M = 48;
@@ -64,21 +64,6 @@ function draw(body: (doc: PDFKit.PDFDocument) => void, layout: 'portrait' | 'lan
  * Drawn from apps/frontend/src/assets/icon/afrinov-mark.svg (a 64-unit box, the mark
  * centred on (32, 30.5)), `height` points tall, centred on (cx, cy).
  */
-function watermark(doc: PDFKit.PDFDocument, cx: number, cy: number, height: number) {
-  const k = height / 55;
-  doc.save();
-  doc.translate(cx - 32 * k, cy - 30.5 * k).scale(k);
-  doc.fillOpacity(0.32);
-  doc.path('M32 24A17 17 0 0 0 32 58Z').fill('#21BB00');
-  doc.path('M32 3C34 14 49 25 49 41A17 17 0 0 1 32 58Z').fill('#B60012');
-  doc.fillOpacity(1).strokeOpacity(1).strokeColor('#FFFFFF');
-  for (let y = 8; y < 58; y += 1.6) doc.moveTo(32.5, y).lineTo(50, y).lineWidth(0.22).stroke();
-  doc.lineCap('round');
-  doc.moveTo(32, 0).lineTo(32, 61).lineWidth(2).stroke();
-  doc.path('M24.6 31.5C21.4 40 23.6 50 31 57').lineWidth(2.2).stroke();
-  doc.path('M32 49L40.5 40.5M32 41.5L38.2 35.3').lineWidth(2).stroke();
-  doc.restore();
-}
 
 /** The paper pack's foot of page: "Afrinov (Pty) Ltd" on a rule, the small logo at its end. */
 function foot(doc: PDFKit.PDFDocument) {
@@ -172,10 +157,14 @@ function valueText(v: unknown): string {
 
 /** A form filled in the system, drawn from its fields. */
 function form(doc: PDFKit.PDFDocument, r: PackRecord, p: PackInput) {
-  doc.fillColor(MUTED).font('Helvetica').fontSize(9).text('Afrinov (Pty) Ltd', M, M);
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(14).text(KIND_TITLE[r.kind] ?? r.kind, M, M + 14);
-  doc.font('Helvetica').fontSize(10).fillColor(INK).text(`${r.number} | ${r.title}`, M, M + 34);
-  doc.fillColor(MUTED).fontSize(9).text(`Customer: ${p.project.client ?? '—'} | Project ${p.project.number} | Status: ${r.status.toLowerCase()}`, M, M + 50);
+  // The Afrinov logo at the top right, as on Afrinov's other forms; the heading keeps clear of it.
+  const LOGO_H = 46;
+  logo(doc, A4.w - M - LOGO_H * 1.12, M - 8, LOGO_H);
+  const headW = A4.w - 2 * M - LOGO_H * 1.12 - 14;
+  doc.fillColor(MUTED).font('Helvetica').fontSize(9).text('Afrinov (Pty) Ltd', M, M, { width: headW });
+  doc.fillColor(INK).font('Helvetica-Bold').fontSize(14).text(KIND_TITLE[r.kind] ?? r.kind, M, M + 14, { width: headW });
+  doc.font('Helvetica').fontSize(10).fillColor(INK).text(`${r.number} | ${r.title}`, M, M + 34, { width: headW, height: 14, ellipsis: true });
+  doc.fillColor(MUTED).fontSize(9).text(`Customer: ${p.project.client ?? '—'} | Project ${p.project.number} | Status: ${r.status.toLowerCase()}`, M, M + 50, { width: headW, height: 12, ellipsis: true });
   let y = M + 76;
   const rows = Object.entries(r.fields).map(([k, v]) => [LABEL[k] ?? (k === 'correction' ? 'Corrective / preventive action' : k === 'closing' ? 'Closing' : k), valueText(v)] as const).filter(([, v]) => v);
   rows.push(['Raised', `${r.raisedBy}, ${day(r.raisedAt)}`]);

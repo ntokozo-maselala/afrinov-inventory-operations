@@ -3,7 +3,8 @@
 // "Approved" and the date.
 // - QUALITY: a Quality Engineer.
 // - ENGINEERING: a second Quality Engineer, never the one who gave QUALITY.
-// - REQUESTER: whoever raised the concession inside Afrinov, always.
+// - REQUESTER: whoever raised the concession inside Afrinov, always: a Quality
+//   Engineer (ADR-068; one raised by the Workshop Manager before keeps theirs).
 // - RELEASE (the form's "Afrinov" row): the Workshop Manager, once the three
 //   rows above are given; it approves the concession.
 // Quality, Engineering or the release may instead reject it, with reasons,

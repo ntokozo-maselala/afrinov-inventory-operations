@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { today } from '../lib/dates';
 
 const { mockGet, mockPost, mockPatch, mockDel, mockUpload, mockSigned, mockDownload, auth } = vi.hoisted(() => ({
   mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(), mockUpload: vi.fn(), mockSigned: vi.fn(), mockDownload: vi.fn(),
@@ -95,6 +96,12 @@ describe('who may do what with a record', () => {
     expect(recordActions(three, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] }).approveRows).toEqual(['RELEASE']);
     expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).not.toContain('COC');
     expect(kindsRaisedBy({ roles: ['QUALITY_ENGINEER'] })).toContain('COC');
+    // ADR-068: a concession request is raised by the Quality Engineer, not the Workshop Manager.
+    expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).not.toContain('CONCESSION');
+    expect(kindsRaisedBy({ roles: ['QUALITY_ENGINEER'] })).toContain('CONCESSION');
+    // ADR-069: either requests an inspection.
+    expect(kindsRaisedBy({ roles: ['QUALITY_ENGINEER'] })).toContain('INSPECTION_REQUEST');
+    expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).toContain('INSPECTION_REQUEST');
     expect(kindsRaisedBy({ roles: ['DIRECTOR'] })).toEqual([]);
   });
 
@@ -105,7 +112,6 @@ describe('who may do what with a record', () => {
     expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).toContain('INSPECTION_REQUEST');
     expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).not.toContain('INSPECTION_REPORT');
     expect(kindsRaisedBy({ roles: ['QUALITY_ENGINEER'] })).toContain('INSPECTION_REPORT');
-    expect(kindsRaisedBy({ roles: ['QUALITY_ENGINEER'] })).not.toContain('INSPECTION_REQUEST');
     expect(recordActions(report, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ print: true, uploadSigned: false, measure: true, closeReport: false });
     expect(recordActions(report, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ measure: false });
     expect(recordActions(signed, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ closeReport: true, measure: false });
@@ -256,10 +262,10 @@ describe("A project's records", () => {
     expect(within(dialog).queryByText(/Not signed yet/)).not.toBeInTheDocument();
   });
 
-  it('prepares a hydraulic cylinder test only from a request asking for a pressure test, a sheet per cylinder (ADR-064)', async () => {
+  it('prepares a pressure test only from a request asking for one, a sheet per item with the test picked for it (ADR-064, ADR-066)', async () => {
     const asksTest = { id: 'q-3', kind: 'INSPECTION_REQUEST', number: 'RFI-1404-003', status: 'OPEN', title: 'Request for inspection, 3.1 Release to Client', section: null, documentRevision: null, step: null, stepId: 's-3', files: 0, createdAt: '', updatedAt: '', reportPrepared: false, reportsAsked: ['CYLINDER_TEST'], reportsPrepared: [] };
     const dimensionalOnly = { ...asksTest, id: 'q-4', number: 'RFI-1404-004', reportsAsked: ['INSPECTION_REPORT'] };
-    current = record({ id: 'q-3', kind: 'INSPECTION_REQUEST', number: 'RFI-1404-003', status: 'OPEN', fields: { items: [{ itemNo: 'AFRI-1420 i', description: 'Cylinder' }, { itemNo: 'AFRI-1420 ii', description: 'Cylinder' }] } });
+    current = record({ id: 'q-3', kind: 'INSPECTION_REQUEST', number: 'RFI-1404-003', status: 'OPEN', fields: { items: [{ itemNo: 'AFRI-1420 i', description: 'Cylinder' }, { itemNo: 'AFRI-1420 ii', description: 'Mechanical seal' }] } });
     const base = mockGet.getMockImplementation()!;
     mockGet.mockImplementation(async (path: string) => (path === '/projects/AFRI-1404/quality-records?kind=INSPECTION_REQUEST' ? [asksTest, dimensionalOnly] : base(path)));
     mockPost.mockResolvedValue({ id: 'h-1', number: 'HCT-1404-001', kind: 'CYLINDER_TEST' });
@@ -269,19 +275,28 @@ describe("A project's records", () => {
     await waitFor(() => expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose…', 'RFI-1404-003 · Request for inspection, 3.1 Release to Client']));
     fireEvent.change(select, { target: { value: 'q-3' } });
     expect(await within(form).findByTestId('cylinder-2-serial')).toHaveTextContent('AFRI-1420 ii');
-    const first = within(form).getByRole('group', { name: 'Cylinder AFRI-1420 i' });
+    const first = within(form).getByRole('group', { name: 'Item AFRI-1420 i' });
+    expect(within(first).getByLabelText('Test')).toHaveValue('SINGLE_ACTING');
+    fireEvent.change(within(first).getByLabelText('Test'), { target: { value: 'DOUBLE_ACTING' } });
     fireEvent.change(within(first).getByLabelText('Stroke length (mm)'), { target: { value: '230' } });
     fireEvent.change(within(first).getByLabelText('Test pressure (bar)'), { target: { value: '10' } });
     fireEvent.change(within(first).getByLabelText('Hydraulic fluid'), { target: { value: 'ISO VG 46' } });
+    // The seal takes the mechanical seal test: its own details, no cylinder's.
+    const second = within(form).getByRole('group', { name: 'Item AFRI-1420 ii' });
+    fireEvent.change(within(second).getByLabelText('Test'), { target: { value: 'MECHANICAL_SEAL' } });
+    expect(within(second).queryByLabelText('Stroke length (mm)')).not.toBeInTheDocument();
+    fireEvent.change(within(second).getByLabelText('Seal type'), { target: { value: 'Mechanical seal 3AG-01' } });
+    fireEvent.change(within(second).getByLabelText('Test medium'), { target: { value: 'Water' } });
     expect(within(form).queryByLabelText(/^Files/)).not.toBeInTheDocument();
     fireEvent.click(within(form).getByRole('button', { name: 'Prepare test' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/projects/AFRI-1404/quality-records', expect.objectContaining({
       kind: 'CYLINDER_TEST', inspectionRequestId: 'q-3', stepId: null,
-      fields: expect.objectContaining({ sheets: [expect.objectContaining({ serialNo: 'AFRI-1420 i', stroke: '230', testPressure: '10', hydraulicFluid: 'ISO VG 46' }), expect.objectContaining({ serialNo: 'AFRI-1420 ii' })] }),
+      fields: expect.objectContaining({ sheets: [expect.objectContaining({ serialNo: 'AFRI-1420 i', testType: 'DOUBLE_ACTING', stroke: '230', testPressure: '10', hydraulicFluid: 'ISO VG 46' }), expect.objectContaining({ serialNo: 'AFRI-1420 ii', testType: 'MECHANICAL_SEAL', sealType: 'Mechanical seal 3AG-01', testMedium: 'Water' })] }),
     }), { idempotencyKey: expect.any(String) }));
   });
 
   it('enters a cylinder test, shows it pass or fail as entered, and submits it after confirming (ADR-064)', async () => {
+    // As kept before ADR-066: the cylinder's type instead of the test; it opens as a single acting cylinder test.
     const sheet = {
       serialNo: 'AFRI-1420 i', description: 'Cylinder', cylinderType: 'SINGLE_ACTING', bore: '82', rod: '80', stroke: '230', operatingPressure: '4', testPressure: '10', hydraulicFluid: 'ISO VG 46',
       cycles: Array.from({ length: 5 }, () => ({ extendPressure: '', strokeAchieved: '', leakage: null, retracted: null, remarks: '' })),
@@ -291,7 +306,8 @@ describe("A project's records", () => {
     current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'OPEN', title: 'Hydraulic cylinder test, AFRI-1420 i', fields: { sheets: [sheet], technician: null, testDate: null } });
     renderDialog();
     const dialog = await screen.findByRole('dialog', { name: /HCT-1404-001/ });
-    const test = within(dialog).getByRole('region', { name: 'Cylinder test' });
+    const test = within(dialog).getByRole('region', { name: 'Pressure test' });
+    expect(within(test).getByLabelText('Test')).toHaveValue('SINGLE_ACTING');
     fireEvent.change(within(test).getByLabelText(/Tested by/), { target: { value: 'S. Phiri' } });
     fireEvent.change(within(test).getByLabelText('AFRI-1420 i cycle 1 extend pressure'), { target: { value: '10' } });
     fireEvent.change(within(test).getByLabelText('AFRI-1420 i cycle 1 stroke achieved'), { target: { value: '230' } });
@@ -313,6 +329,54 @@ describe("A project's records", () => {
     expect(within(confirm).getByText(/AFRI-1420 i: pass/)).toBeInTheDocument();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-records/r-1/actions', { action: 'SUBMIT', data: expect.objectContaining({ technician: 'S. Phiri', sheets: [expect.objectContaining({ staticTest: expect.objectContaining({ pressureDrop: '0' }) })] }) }));
+  });
+
+  it('enters a mechanical seal test on its own sheet, and fails it on a leak (ADR-066)', async () => {
+    const sheet = { serialNo: 'AFRI-1437', description: 'Mechanical seal', testType: 'MECHANICAL_SEAL', testPressure: '5', sealType: 'Mechanical seal 3AG-01', testMedium: 'Water', waterTest: { testPressure: '', holdTime: '', leakage: null, remarks: '' }, checks: {} };
+    current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1437-001', status: 'OPEN', title: 'Pressure test, AFRI-1437', fields: { sheets: [sheet], technician: null, testDate: null } });
+    renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: /HCT-1437-001/ });
+    const test = within(dialog).getByRole('region', { name: 'Pressure test' });
+    expect(within(test).getByRole('region', { name: 'Water pressure test of AFRI-1437' })).toBeInTheDocument();
+    expect(within(test).queryByRole('region', { name: 'Stroke test of AFRI-1437' })).not.toBeInTheDocument();
+    expect(within(test).queryByLabelText('AFRI-1437 Full stroke achieved')).not.toBeInTheDocument();
+    fireEvent.change(within(test).getByLabelText('Test pressure (bar)', { selector: '#cyl-AFRI-1437-wt-tp' }), { target: { value: '5' } });
+    fireEvent.change(within(test).getByLabelText('Hold time (min)'), { target: { value: '10' } });
+    fireEvent.change(within(test).getByLabelText('AFRI-1437 water test leakage'), { target: { value: 'no' } });
+    for (const label of ['Seal faces clean, no scoring/cracks/chips', 'Seal face condition acceptable', 'Test pressure held for full duration', 'No leakage at seal faces', 'No leakage at static joints', 'Test completed successfully']) {
+      fireEvent.change(within(test).getByLabelText(`AFRI-1437 ${label}`), { target: { value: 'yes' } });
+    }
+    expect(within(test).getByText('Pass')).toBeInTheDocument();
+    fireEvent.change(within(test).getByLabelText('AFRI-1437 water test leakage'), { target: { value: 'yes' } });
+    expect(within(test).getByText('Fail: an NCR is raised on submitting')).toBeInTheDocument();
+    expect(within(test).getByText(/the seal leaked in the water pressure test/)).toBeInTheDocument();
+  });
+
+  it('retests only the failed cylinder, the one that passed kept as it passed, with every attempt listed (ADR-071)', async () => {
+    const checks = Object.fromEntries(['FULL_STROKE', 'ROD_CONDITION', 'NO_ROD_DAMAGE', 'SEALS', 'SMOOTH_OPERATION', 'NO_LEAKAGE', 'NO_STRUCTURAL_FAILURE', 'TEST_COMPLETED', 'APPROVED_FOR_SERVICE'].map((k) => [k, { ok: true, remarks: '' }]));
+    const base = { description: 'Cylinder', testType: 'SINGLE_ACTING', bore: '82', rod: '80', stroke: '230', operatingPressure: '4', testPressure: '10', hydraulicFluid: 'ISO VG 46' };
+    const passed = { ...base, serialNo: 'AFRI-1420 i', cycles: [{ extendPressure: '10', strokeAchieved: '230', leakage: false, remarks: '' }], staticTest: { testPressure: '10', holdTime: '20 min', pressureDrop: '0', leakage: false, rodMovement: 'SMOOTH' }, checks, result: 'PASS', failures: [], attempt: 1 };
+    const waiting = { ...base, serialNo: 'AFRI-1420 ii', cycles: [], staticTest: { testPressure: '', holdTime: '', pressureDrop: '', leakage: null, rodMovement: null }, checks: {}, ncrRef: 'NCR-1404-001' };
+    const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheets: [
+      { serialNo: 'AFRI-1420 i', description: 'Cylinder', result: 'PASS', failures: [] },
+      { serialNo: 'AFRI-1420 ii', description: 'Cylinder', result: 'FAIL', failures: ['the pressure dropped 0.5 bar in the static test'], ncrRef: 'NCR-1404-001' },
+    ] }];
+    current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'OPEN', title: 'Pressure test, AFRI-1420 i, AFRI-1420 ii', fields: { sheets: [passed, waiting], attempts, technician: 'S. Phiri', testDate: null } });
+    renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: /HCT-1404-001/ });
+    const test = within(dialog).getByRole('region', { name: 'Pressure test' });
+    expect(within(test).getByText('Pressure test, attempt 2')).toBeInTheDocument();
+    expect(within(test).getByRole('alert')).toHaveTextContent('Retest of AFRI-1420 ii');
+    // The cylinder that passed is kept as it passed, not entered again.
+    expect(within(test).getByText('Pass · attempt 1')).toBeInTheDocument();
+    expect(within(test).getByLabelText('AFRI-1420 i cycle 1 extend pressure')).toBeDisabled();
+    expect(within(test).getByLabelText('AFRI-1420 ii cycle 1 extend pressure')).toBeEnabled();
+    const listed = within(test).getByRole('region', { name: 'Attempts' });
+    expect(within(listed).getByText(/AFRI-1420 ii: fail, NCR-1404-001/)).toBeInTheDocument();
+    expect(within(listed).getByText('AFRI-1420 i: pass')).toBeInTheDocument();
+    // Only the retested cylinder counts towards what is still to fill in.
+    expect(within(test).getByText(/Still to fill in: AFRI-1420 ii: /)).toBeInTheDocument();
+    expect(within(test).queryByText(/Still to fill in: AFRI-1420 i: /)).not.toBeInTheDocument();
   });
 
   it('prints a submitted cylinder test for the Workshop supervisor and takes the signed release (ADR-064)', async () => {
@@ -381,10 +445,14 @@ describe("A project's records", () => {
     expect(within(form).getByLabelText(/^Afrinov Quality Representative/)).toHaveValue('M. Khoza');
     fireEvent.change(within(form).getByLabelText(/^Drawing number/), { target: { value: 'As Per Sample' } });
     fireEvent.change(within(form).getByLabelText(/^Quantity/), { target: { value: '30' } });
+    // ADR-067: dated today unless changed; the part and what it certifies, as Afrinov issues one per scope.
+    expect(within(form).getByLabelText(/^Date/)).toHaveValue(today());
+    fireEvent.change(within(form).getByLabelText(/^Part number/), { target: { value: 'CH9753 Rev E' } });
+    fireEvent.change(within(form).getByLabelText(/^Remarks/), { target: { value: 'Seals inspected as per the BOM' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Issue certificate' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/projects/AFRI-1404/quality-records', expect.objectContaining({
       kind: 'COC',
-      fields: expect.objectContaining({ orderNumber: '4500606170', itemDescription: 'Hot Air Distribution Outlet Manifold', deliveryAddress: 'Northam Platinum', drawingNumber: 'As Per Sample', quantity: '30', statement: expect.stringContaining('certifies') }),
+      fields: expect.objectContaining({ orderNumber: '4500606170', itemDescription: 'Hot Air Distribution Outlet Manifold', deliveryAddress: 'Northam Platinum', drawingNumber: 'As Per Sample', quantity: '30', statement: expect.stringContaining('certifies'), issueDate: today(), partNumber: 'CH9753 Rev E', remarks: 'Seals inspected as per the BOM' }),
     }), { idempotencyKey: expect.any(String) }));
   });
 

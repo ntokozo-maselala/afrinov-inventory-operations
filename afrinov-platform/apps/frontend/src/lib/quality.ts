@@ -26,7 +26,8 @@ export interface QualityStep {
 export type QualityParty = 'A' | 'B' | 'C';
 
 /** A clearance given in the system (ADR-060). */
-export interface SignOff { by: { id: string; name: string }; initials: string; at: string }
+/** A column cleared (ADR-060), with the signer's own remark if they gave one (ADR-065). */
+export interface SignOff { by: { id: string; name: string }; initials: string; at: string; remark?: string | null }
 
 /** Clearances given against those asked for (ADR-060). */
 export interface PlanProgress { cleared: number; required: number }
@@ -163,6 +164,13 @@ export interface WaitingPlan {
   id: string; projectNumber: string; projectName: string | null; client: string | null; number: string; revision: number; item: string;
   waitingFor: 'APPROVAL' | 'CHANGES'; createdBy: { id: string; name: string }; updatedAt: string;
   sentBack: { note: string; by: { id: string; name: string } | null; at: string } | null;
+}
+
+/** GET /data-pack-indexes/waiting (ADR-070): an index Quality has signed off, for the Workshop; one sent back, for Quality. */
+export interface WaitingIndex {
+  id: string; projectNumber: string; projectName: string | null; number: string; revision: number; waitingFor: 'SIGN_OFF' | 'CHANGES';
+  signOffs: Partial<Record<'QUALITY' | 'WORKSHOP', { by: { id: string; name: string }; at: string; remark: string | null }>>;
+  sentBack: { note: string; by: { id: string; name: string } | null; at: string } | null; updatedAt: string;
 }
 
 /** A plan's stages as PATCH /quality-plans/:id takes them. */

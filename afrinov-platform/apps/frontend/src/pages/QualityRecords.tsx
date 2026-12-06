@@ -26,7 +26,7 @@ import { api } from '../api/client';
 import { downloadFrom, downloadQualityFile, uploadQualityFile, uploadRecordSignedCopy } from '../api/qualityFile';
 import { presentError } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
-import { formatDateTime } from '../lib/format';
+import { formatDate, formatDateTime } from '../lib/format';
 import { formatSize } from '../lib/backups';
 import {
   CONCESSION_AFFECTS, CONCESSION_CHANGES, CONCESSION_ROWS, ROW_ACTION, ROW_TITLE, approvalsOf, rejectionOf, type ConcessionRow, INSPECTION_INSTRUMENTS, KIND_FORM, KIND_LABEL, KIND_PLURAL, KIND_SHORT, NCR_SOURCES, SECTIONS, SECTION_LABEL, STARTING_ROWS, STATUS_LABEL, STATUS_TONE,
@@ -37,7 +37,7 @@ import { today } from '../lib/dates';
 import type { ReadingPart } from '../lib/inspection';
 import { ReadingsPanel, ReportSignatures } from './InspectionReadings';
 import { CylinderDetails, CylinderPanel } from './CylinderTest';
-import { blankSheet, type CylinderSheet } from '../lib/cylinderTest';
+import { TEST_TYPE_LABEL, blankSheet, sheetOf, type TestAttempt, type TestSheet } from '../lib/cylinderTest';
 
 /** The earliest day an inspection may be proposed for: the form's 48 hours' notice (ADR-062). */
 export function earliestInspection(from: string = today()): string {
@@ -261,12 +261,12 @@ export function newRecordPath(projectNumber: string, initial: NewRecordInitial =
 const KIND_DESCRIPTION = (kind: RecordKind): string => (kind === 'CONCESSION'
   ? 'As FORM-AFRI-QAS-003, approved here: Quality and Engineering by two Quality Engineers, you as the requester, then released by the Workshop Manager.'
   : kind === 'INSPECTION_REQUEST'
-  ? 'As FORM-AFRI-QAS-008: asks Quality to inspect a step of the approved plan, with 48 hours\' notice. The Quality Engineer prepares the inspection report from it, and the step\'s Quality and client clearances wait until that report is closed.'
+  ? 'As FORM-AFRI-QAS-008: asks for a step of the approved plan to be inspected, with 48 hours\' notice, raised by the Workshop Manager or a Quality Engineer and printed with your name and role. The Quality Engineer prepares the inspection report from it, and the step\'s Quality and client clearances wait until that report is closed.'
   : KIND_FORM[kind]
   ? `As ${KIND_FORM[kind]}.`
-  : kind === 'COC' ? 'Filled from the plan in force: order, item, drawing and quantity. Print it, have it signed and stamped, and upload the signed copy.'
-    : kind === 'CYLINDER_TEST' ? 'Prepared from a request for inspection that asks for a pressure test: one sheet per cylinder, as the Hydraulic Cylinder Test Report Sheet. Enter each cylinder\'s details here; the tests are then entered on screen and submitted, and the sheet printed for the Workshop supervisor\'s release, whose scan closes the test.'
-    : kind === 'INSPECTION_REPORT' ? 'Prepared from the Workshop Manager\'s request for inspection: its items are the parts. Add what to measure on each; the readings are then entered on screen, submitted, reviewed by a Quality Engineer and approved by the Workshop Manager.'
+  : kind === 'COC' ? 'Filled from the plan in force: order, item, drawing and quantity. Add the part number and, in Remarks, what it certifies; a job may have a certificate for each scope. Print it, have it signed and stamped, and upload the signed copy.'
+    : kind === 'CYLINDER_TEST' ? 'Prepared from a request for inspection that asks for a pressure test: one sheet per item. Pick the test each item takes: a single or double acting cylinder test, on the Hydraulic Cylinder Test Report Sheet, or a mechanical seal test, on the Mechanical Seal Test Report Sheet; and enter its details here. The tests are then entered on screen and submitted, and the sheets printed for the Workshop supervisor\'s release, whose scan closes the test.'
+    : kind === 'INSPECTION_REPORT' ? 'Prepared from a request for inspection: its items are the parts. Add what to measure on each; the readings are then entered on screen, submitted, reviewed by a Quality Engineer and approved by the Workshop Manager.'
       : 'A certificate, procedure, report, photo or the client\'s signed copy, with its files.');
 
 /** /quality/:projectNumber/records/new: a record raised on a page of its own, with room for the longer forms. */
@@ -349,7 +349,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
   const requests = useApi<RecordRow[]>(REPORT_KINDS.includes(kind) ? `/projects/${encodeURIComponent(projectNumber)}/quality-records?kind=INSPECTION_REQUEST` : null);
   // ADR-064: a request offered for a report it asks for and hasn't had prepared yet.
   const openRequests = (requests.data ?? []).filter((q) => q.status === 'OPEN' && (q.reportsAsked ?? ['INSPECTION_REPORT']).includes(kind) && !(q.reportsPrepared ?? []).includes(kind));
-  const [sheets, setSheets] = useState<CylinderSheet[]>([]);
+  const [sheets, setSheets] = useState<TestSheet[]>([]);
   const requestSteps = planInForce ? planInForce.stages.flatMap((st) => st.steps) : [];
   const requestBlocked = kind === 'INSPECTION_REQUEST' && !planInForce;
   const indexItems = useIndexItems(projectNumber);
@@ -371,7 +371,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
   // A certificate is filled from the plan in force, shown so it can be checked and changed before it is issued.
   const cocDefaults: Record<string, string> = {
     orderNumber: planInForce?.clientOrderNumber ?? '', itemDescription: planInForce?.item ?? '', deliveryAddress: planInForce?.client ?? '',
-    drawingNumber: planInForce?.drawingNumber ?? '', quantity: planInForce?.quantity ?? '', statement: COC_STATEMENT,
+    drawingNumber: planInForce?.drawingNumber ?? '', quantity: planInForce?.quantity ?? '', statement: COC_STATEMENT, issueDate: today(),
   };
   const prefilled: Record<string, string> = kind === 'COC' ? cocDefaults : {};
   /** A certificate field as shown: what was typed, else the plan's figure. */
@@ -560,14 +560,14 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
         )}
 
         {kind === 'CYLINDER_TEST' && (
-          <fieldset className="space-y-4" aria-label="Hydraulic cylinder test">
+          <fieldset className="space-y-4" aria-label="Pressure test">
             <div className="border border-surface-300 rounded text-center py-2">
-              <p className="font-semibold tracking-wide">HYDRAULIC CYLINDER TEST REPORT SHEET</p>
-              <p className="text-xs text-surface-600">Stroke Test &amp; Static Pressure Test Recording Sheet</p>
+              <p className="font-semibold tracking-wide">PRESSURE TEST</p>
+              <p className="text-xs text-surface-600">A sheet per item, for the test it takes: single or double acting cylinder, or mechanical seal</p>
             </div>
             {requestId
               ? sheets.map((sh, i) => (
-                <fieldset key={sh.serialNo} className="border border-surface-300 rounded" aria-label={`Cylinder ${sh.serialNo}`}>
+                <fieldset key={sh.serialNo} className="border border-surface-300 rounded" aria-label={`Item ${sh.serialNo}`}>
                   <div className="flex flex-wrap items-center gap-2 border-b border-surface-300 bg-surface-50 p-2 text-sm">
                     <span className="font-semibold" data-testid={`cylinder-${i + 1}-serial`}>{sh.serialNo}</span><span className="text-surface-400" aria-hidden="true">|</span><span>{sh.description}</span>
                     <span className="sm:ml-auto text-xs text-surface-500">From the request</span>
@@ -575,7 +575,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
                   <div className="p-2"><CylinderDetails sheet={sh} onChange={(x) => setSheets((all) => all.map((y, j) => (j === i ? x : y)))} /></div>
                 </fieldset>
               ))
-              : <p className="text-sm text-surface-500">Choose the request for inspection: its items are the cylinders tested.</p>}
+              : <p className="text-sm text-surface-500">Choose the request for inspection: its items are the cylinders and seals tested.</p>}
           </fieldset>
         )}
 
@@ -615,12 +615,17 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Order number" htmlFor="rec-coc-order" help="The plan's client order, unless another."><Input id="rec-coc-order" maxLength={100} value={cv('orderNumber')} onChange={set('orderNumber')} /></Field>
               <Field label="Certificate number" htmlFor="rec-coc-number" help="Given when it is issued."><Input id="rec-coc-number" value={cocNumber} readOnly disabled /></Field>
+              <Field label="Date" htmlFor="rec-coc-date" help="Printed on the certificate: today, unless another."><Input id="rec-coc-date" type="date" value={cv('issueDate')} onChange={set('issueDate')} /></Field>
+              <Field label="Part number" htmlFor="rec-coc-part" help="Optional, with its revision, e.g. CH9753 Rev E."><Input id="rec-coc-part" maxLength={100} value={cv('partNumber')} onChange={set('partNumber')} /></Field>
               <Field label="Item description" htmlFor="rec-coc-item" className="sm:col-span-2"><Input id="rec-coc-item" maxLength={300} value={cv('itemDescription')} onChange={set('itemDescription')} /></Field>
               <Field label="Delivery address" htmlFor="rec-addr" help="The project's client, unless another." className="sm:col-span-2"><Input id="rec-addr" maxLength={500} value={cv('deliveryAddress')} onChange={set('deliveryAddress')} /></Field>
               <Field label="Drawing number" htmlFor="rec-coc-drw" help="The plan's drawing, or e.g. As Per Sample."><Input id="rec-coc-drw" maxLength={100} value={cv('drawingNumber')} onChange={set('drawingNumber')} /></Field>
               <Field label="Quantity" htmlFor="rec-coc-qty" help="The plan's quantity, unless a part delivery."><Input id="rec-coc-qty" maxLength={50} value={cv('quantity')} onChange={set('quantity')} /></Field>
               <Field label="Afrinov Quality Representative" htmlFor="rec-coc-rep" help="Whoever issues it." className="sm:col-span-2"><Input id="rec-coc-rep" value={user?.name ?? ''} readOnly disabled /></Field>
             </div>
+            <Field label="Remarks" htmlFor="rec-coc-remarks" help="Optional: what this certificate covers, e.g. Seals inspected as per the BOM, dimensionally and visually found OK. A job may have a certificate for each.">
+              <Textarea id="rec-coc-remarks" rows={2} maxLength={300} value={cv('remarks')} onChange={set('remarks')} />
+            </Field>
             <Field label="Statement" htmlFor="rec-coc-statement"><Textarea id="rec-coc-statement" rows={2} maxLength={1000} value={cv('statement')} onChange={set('statement')} /></Field>
           </fieldset>
         )}
@@ -683,7 +688,7 @@ function FieldList({ record }: { record: QualityRecord }) {
           ['Documents affected', f.documentsAffected], ['Action required', f.actionRequired], ['Response needed by', f.responseRequestedBy], ['Response', f.response], ['Closed', f.closedOn],
         ];
       case 'COC':
-        return [['Order', f.orderNumber], ['Item', f.itemDescription], ['Delivery address', f.deliveryAddress], ['Drawing', f.drawingNumber], ['Quantity', f.quantity], ['Statement', f.statement]];
+        return [['Date', typeof f.issueDate === 'string' ? formatDate(f.issueDate) : null], ['Order', f.orderNumber], ['Item', f.itemDescription], ['Part number', f.partNumber], ['Delivery address', f.deliveryAddress], ['Drawing', f.drawingNumber], ['Quantity', f.quantity], ['Remarks', f.remarks], ['Statement', f.statement]];
       case 'DOCUMENT':
         return [['Section', record.section ? SECTION_LABEL[record.section] : null], ['Revision', record.documentRevision], ['Description', f.description]];
       case 'INSPECTION_REQUEST': {
@@ -692,6 +697,7 @@ function FieldList({ record }: { record: QualityRecord }) {
           ? (f.inspectionTypes as string[]).map((t) => (t === 'OTHER' && f.otherType ? `Other: ${String(f.otherType)}` : INSPECTION_TYPES.find((x) => x.value === t)?.label ?? word(t))).join(', ')
           : null;
         return [
+          ['Requested by', `${record.createdBy.name}, ${f.requestedAs === 'QUALITY_ENGINEER' ? 'Quality Engineer' : 'Workshop Manager'}`],
           ['Operation (as per QCP)', f.operation ? `${String(f.operation)}${point(f.point)}` : null], ['Proposed date', f.proposedDate],
           ['To', f.to], ['Attention', f.attention], ['Company', f.company], ['PO number', f.poNumber],
           ['Items', Array.isArray(f.items) ? (f.items as RequestItem[]).map((x) => `${x.itemNo}  ${x.description}`).join('\n') : null],
@@ -701,8 +707,11 @@ function FieldList({ record }: { record: QualityRecord }) {
       }
       case 'CYLINDER_TEST':
         return [
-          ['Request for inspection', record.inspectionRequest?.number ?? null], ['Result', f.result === 'PASS' ? 'Pass' : f.result === 'FAIL' ? 'Fail' : null],
-          ['Cylinders', Array.isArray(f.sheets) ? (f.sheets as CylinderSheet[]).map((x) => `${x.serialNo} ${x.description}${x.result ? `: ${x.result === 'PASS' ? 'pass' : `fail${x.ncrRef ? `, ${x.ncrRef}` : ''}`}` : ''}`).join('\n') : null],
+          ['Request for inspection', record.inspectionRequest?.number ?? null],
+          ['Result', f.result === 'PASS' ? 'Pass' : f.result === 'FAIL' ? 'Fail' : Array.isArray(f.attempts) && f.attempts.length > 0 ? `Being retested: attempt ${f.attempts.length} failed` : null],
+          // ADR-071: every attempt, the failed ones included.
+          ['Attempts', Array.isArray(f.attempts) && f.attempts.length > 0 ? (f.attempts as TestAttempt[]).map((a) => `Attempt ${a.number}, ${a.testDate}: ${a.sheets.map((s) => `${s.serialNo} ${s.result === 'PASS' ? 'pass' : `fail${s.ncrRef ? ` (${s.ncrRef})` : ''}`}`).join(', ')}`).join('\n') : null],
+          ['Items tested', Array.isArray(f.sheets) ? (f.sheets as Array<Parameters<typeof sheetOf>[0]>).map(sheetOf).map((x) => `${x.serialNo} ${x.description}, ${TEST_TYPE_LABEL[x.testType].toLowerCase()}${x.result ? `: ${x.result === 'PASS' ? 'pass' : `fail${x.ncrRef ? `, ${x.ncrRef}` : ''}`}` : ''}`).join('\n') : null],
         ];
       case 'INSPECTION_REPORT':
         return [
@@ -914,11 +923,11 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
           )}
 
           {r.kind === 'CYLINDER_TEST' && (
-            // ADR-064: entered and verified on screen; released on the printed sheet.
+            // ADR-064, ADR-066: entered and verified on screen; released on the printed sheets.
             <CylinderPanel
               key={r.updatedAt} fields={r.fields} editable={can.enterCylinder} busy={busy}
               onSave={(data) => void send({ action: 'MEASURE', data }, 'Results saved')}
-              onSubmit={(data) => void send({ action: 'SUBMIT', data }, `${r.number} submitted: print it for the Workshop supervisor's release`)}
+              onSubmit={(data) => void send({ action: 'SUBMIT', data }, `${r.number} submitted: anything failed is tested again; once every item has passed, print it for the Workshop supervisor's release`)}
             />
           )}
 

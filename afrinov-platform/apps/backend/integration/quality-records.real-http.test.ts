@@ -18,6 +18,7 @@ const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000080_quali
 const ROLLBACK_82 = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
 const MIGRATION_82 = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
 const ROLLBACK_87 = resolve(process.cwd(), 'prisma/rollbacks/20260101000087_quality_integrity.sql');
+const ROLLBACK_96 = resolve(process.cwd(), 'prisma/rollbacks/20260101000096_index_sign_offs.sql');
 const MIGRATION_87 = resolve(process.cwd(), 'prisma/migrations/20260101000087_quality_integrity/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
@@ -157,16 +158,21 @@ describe('Quality records over real HTTP', () => {
   });
 
   it('approves a concession on screen, row by row: Quality, a second Quality Engineer, the requester, then the release (ADR-061)', async () => {
-    const res = await record(workshop, { kind: 'CONCESSION', fields: { changes: ['DESIGN', 'MANUFACTURING_PROCESS'], deviation: 'Hole distance from top changed from 8 mm to 7 mm', reason: 'To align the manifold and nozzles' } });
+    // ADR-068: raised by the Quality Engineer, never the Workshop Manager.
+    const byWorkshop = await record(workshop, { kind: 'CONCESSION', fields: { deviation: 'x', reason: 'y' } });
+    expect(byWorkshop.status).toBe(403);
+    expect(byWorkshop.body.error.message).toContain('raised by the Quality Engineer');
+    const res = await record(quality, { kind: 'CONCESSION', fields: { changes: ['DESIGN', 'MANUFACTURING_PROCESS'], deviation: 'Hole distance from top changed from 8 mm to 7 mm', reason: 'To align the manifold and nozzles' } });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ number: `CR-${job}-001`, status: 'PENDING' });
     expect(res.body.fields).toMatchObject({ effect: 'None', drawingNumber: 'AFRI-05CB-032-D002', supplier: 'Afrinov (Pty) Ltd', description: 'Hot Air Distribution Outlet Manifold' });
     const cr = res.body;
     const approve = (api: ReturnType<typeof client>, as: string) => act(api, cr.id, { action: 'APPROVE', data: { as } });
-    // Each waits on its own people: the Quality Engineers, the requester (the Workshop Manager raised it).
+    // Each waits on its own people: the Quality Engineers, the requester being the one who raised it.
     const waitingOf = async (api: ReturnType<typeof client>) => (await api<Array<{ number: string; waitingFor: string }>>('GET', '/quality-records/waiting')).body.find((w) => w.number === cr.number)?.waitingFor;
-    expect(await waitingOf(quality)).toBe('Approval by Afrinov (Quality) or Afrinov (Engineering)');
-    expect(await waitingOf(workshop)).toBe('Approval by the requester');
+    expect(await waitingOf(quality)).toBe('Approval by Afrinov (Quality) or Afrinov (Engineering) or the requester');
+    expect(await waitingOf(engineer)).toBe('Approval by Afrinov (Quality) or Afrinov (Engineering)');
+    expect(await waitingOf(workshop)).toBeUndefined();
     // No signed copy any more: it is approved on screen.
     const signed = await fetch(`http://127.0.0.1:${server.port}/api/v1/quality-records/${cr.id}/signed-copy`, {
       method: 'POST', headers: { authorization: `Bearer ${workshopToken}`, 'content-type': 'application/octet-stream', 'x-file-name': 'CR signed.pdf' }, body: new Uint8Array(PDF),
@@ -175,13 +181,14 @@ describe('Quality records over real HTTP', () => {
 
     expect((await approve(quality, 'RELEASE')).status).toBe(403);
     expect((await approve(workshop, 'QUALITY')).status).toBe(403);
-    expect((await approve(quality, 'REQUESTER')).status).toBe(403);
+    expect((await approve(engineer, 'REQUESTER')).status).toBe(403);
+    expect((await approve(workshop, 'REQUESTER')).status).toBe(403);
     expect((await act(quality, cr.id, { action: 'APPROVE', data: { as: 'NOPE' } })).status).toBe(400);
     const q = await approve(quality, 'QUALITY');
     expect(q.status).toBe(200);
     expect((q.body.fields.approvals as Record<string, { by: string }>).QUALITY?.by).toBe(`quality ${run}`);
     // Approved by someone: the form no longer changes.
-    expect((await workshop('PATCH', `/quality-records/${cr.id}`, { fields: { reason: 'Other' } })).status).toBe(409);
+    expect((await quality('PATCH', `/quality-records/${cr.id}`, { fields: { reason: 'Other' } })).status).toBe(409);
     // Engineering is a second Quality Engineer, never the one who approved Quality.
     const same = await approve(quality, 'ENGINEERING');
     expect(same.status).toBe(403);
@@ -191,7 +198,7 @@ describe('Quality records over real HTTP', () => {
     expect(early.status).toBe(409);
     expect(early.body.error.message).toContain('once Quality, Engineering and the requester');
     expect((await approve(engineer, 'ENGINEERING')).status).toBe(200);
-    expect((await approve(workshop, 'REQUESTER')).status).toBe(200);
+    expect((await approve(quality, 'REQUESTER')).status).toBe(200);
     expect(await waitingOf(workshop)).toBe('Approval by the Workshop Manager (release)');
     expect(await waitingOf(quality)).toBeUndefined();
     const released = await approve(workshop, 'RELEASE');
@@ -228,8 +235,15 @@ describe('Quality records over real HTTP', () => {
     const coc = await record(quality, { kind: 'COC', stepId: step('3.1').id });
     expect(coc.status).toBe(201);
     expect(coc.body).toMatchObject({ number: `AFRI-COC-${job}`, status: 'ISSUED', title: 'Certificate of Conformance' });
-    expect(coc.body.fields).toMatchObject({ orderNumber: '4500606170', itemDescription: 'Hot Air Distribution Outlet Manifold', quantity: '90', deliveryAddress: 'Northam Platinum' });
-    expect((await record(quality, { kind: 'COC' })).body.number).toBe(`AFRI-COC-${job}-2`);
+    expect(coc.body.fields).toMatchObject({ orderNumber: '4500606170', itemDescription: 'Hot Air Distribution Outlet Manifold', quantity: '90', deliveryAddress: 'Northam Platinum', partNumber: null, remarks: null });
+    // ADR-067: dated the day it is issued, unless another date is given.
+    expect(coc.body.fields.issueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect((await record(quality, { kind: 'COC', fields: { issueDate: '01-07-2016' } })).status).toBe(400);
+    // A second certificate for its own scope, with the part and its revision: the scope names it.
+    const seals = await record(quality, { kind: 'COC', fields: { issueDate: '2026-12-04', partNumber: 'CH9753 Rev E', remarks: 'Seals inspected as per the BOM, dimensionally and visually found OK' } });
+    expect(seals.body.number).toBe(`AFRI-COC-${job}-2`);
+    expect(seals.body.title).toBe('Certificate of Conformance, Seals inspected as per the BOM, dimensionally and visually found OK');
+    expect(seals.body.fields).toMatchObject({ issueDate: '2026-12-04', partNumber: 'CH9753 Rev E', remarks: 'Seals inspected as per the BOM, dimensionally and visually found OK' });
     expect((await quality('PATCH', `/quality-records/${coc.body.id}`, { title: 'x' })).status).toBe(409);
   });
 
@@ -272,6 +286,7 @@ describe('Quality records over real HTTP', () => {
     const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('quality_records', 'quality_record_events', 'quality_files')`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
+      for (const s of statements(ROLLBACK_96)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_87)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_82)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);

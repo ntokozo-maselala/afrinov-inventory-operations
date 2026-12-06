@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-004</b></td>
 <td align="center"><b><i>Product Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=8cc4b2651448 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=de35d6312e06 -->
 
 # Product Roadmap
 
@@ -79,7 +79,7 @@ the orders. Phase 5, moving off ClickUp, not started. See
 
 ## Quality control
 Each project's quality file in the platform: the Quality Control Plan, its
-records and the data pack the client receives (ADR-049 to ADR-064).
+records and the data pack the client receives (ADR-049 to ADR-071).
 *Status:* phases 1 to 5 built and merged; the plan is signed in the system
 column by column (ADR-060), concessions are approved on screen (ADR-061), and
 inspections are requested and their reports and hydraulic cylinder tests

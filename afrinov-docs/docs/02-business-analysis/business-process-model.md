@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-002</b></td>
 <td align="center"><b><i>Business Process Model (Overview)</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-002 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=acc7fee599f4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-002 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=7ec44d5be800 -->
 
 # Business Process Model (Overview)
 
@@ -44,7 +44,7 @@ SUPPLIER                 STORES                    PROJECT / WORKSHOP
 8. Purchase Order Lifecycle (`04-processes/purchase-order-lifecycle.md`)
 9. Reporting & Controls (`04-processes/reporting-and-controls.md`)
 10. Quality Control of a project (`04-processes/quality-control.md`): the
-    plan, its records and the data pack; moves no stock (ADR-049 to ADR-064)
+    plan, its records and the data pack; moves no stock (ADR-049 to ADR-071)
 
 ## Implemented sub-processes not in the original map
 - Stock count by location, posting differences as adjustments

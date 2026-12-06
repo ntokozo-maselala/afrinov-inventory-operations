@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-007</b></td>
 <td align="center"><b><i>Gap Analysis: AS-IS vs TO-BE</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-007 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=ee15919b30e9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-007 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=2d516f8f1e0b -->
 
 # Gap Analysis: AS-IS vs TO-BE
 
@@ -27,7 +27,7 @@
 | Dashboard manually refreshed via dropdown selectors | Point-in-time snapshot, not live; requires opening the file | Live reporting views computed from the ledger | Implemented (dashboard, reports, month-end) |
 | Items bought in tins and bags counted as whole units; workbook Product IDs only in free text | Half a tin refused or read as half a litre; nobody can find an item by its old code | Measured units with packs; earlier codes kept per item | Implemented (ADR-048) |
 | Assumptions made while loading the workbook (negative stock as 0, the price chosen when two conflict, no place) | Silent defaults become the record | Each kept as a data exception until a person confirms or fixes it | Implemented: Data to check (ADR-048) |
-| Quality file kept as loose files in OneDrive, data pack assembled by hand | No view of what is still missing before the client's pack; open NCRs don't stop a job closing | Plan, records and a generated data pack in the system | Implemented (ADR-049 to ADR-064); pilot not started |
+| Quality file kept as loose files in OneDrive, data pack assembled by hand | No view of what is still missing before the client's pack; open NCRs don't stop a job closing | Plan, records and a generated data pack in the system | Implemented (ADR-049 to ADR-071); pilot not started |
 | Office equipment (`Office Device List`) mixed into the same workbook family conceptually, but structurally different (no IN/OUT) | Blurs inventory (consumed) with fixed assets (owned, assigned, insured) | Explicitly out of scope for v1; candidate separate Asset Management module | Out of scope (not built) |
 
 *Unverified:* the AS-IS column describes the July workbook, which is not in

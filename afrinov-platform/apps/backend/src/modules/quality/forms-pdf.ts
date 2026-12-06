@@ -6,7 +6,7 @@
 import PDFDocument from 'pdfkit';
 import { AFRINOV_LOGO_PNG, AFRINOV_LOGO_RATIO } from './afrinov-logo.js';
 import { saDayOf } from '../../shared/dates.js';
-import { FINAL_CHECKS, MAX_CYCLES, type CylinderSheet } from './cylinder-test.js';
+import { MAX_CYCLES, checksOf, testTypeOf, usedCycle, type CylinderPage } from './cylinder-test.js';
 
 /** A time as the paper writes the day, 02/12/2026, in South African time. */
 const dayOf = (iso: string) => { const d = saDayOf(new Date(iso)); return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`; };
@@ -40,6 +40,23 @@ export function logo(doc: PDFKit.PDFDocument, x: number, y: number, height: numb
   doc.image(AFRINOV_LOGO_PNG, x, y, { height, width: height * AFRINOV_LOGO_RATIO });
 }
 
+/** The Afrinov mark, large and faint behind a page: the pack's cover, and the COC as Afrinov's paper has it. */
+export function watermark(doc: PDFKit.PDFDocument, cx: number, cy: number, height: number, opacity = 0.32) {
+  const k = height / 55;
+  doc.save();
+  doc.translate(cx - 32 * k, cy - 30.5 * k).scale(k);
+  doc.fillOpacity(opacity);
+  doc.path('M32 24A17 17 0 0 0 32 58Z').fill('#21BB00');
+  doc.path('M32 3C34 14 49 25 49 41A17 17 0 0 1 32 58Z').fill('#B60012');
+  doc.fillOpacity(1).strokeOpacity(1).strokeColor('#FFFFFF');
+  for (let y = 8; y < 58; y += 1.6) doc.moveTo(32.5, y).lineTo(50, y).lineWidth(0.22).stroke();
+  doc.lineCap('round');
+  doc.moveTo(32, 0).lineTo(32, 61).lineWidth(2).stroke();
+  doc.path('M24.6 31.5C21.4 40 23.6 50 31 57').lineWidth(2.2).stroke();
+  doc.path('M32 49L40.5 40.5M32 41.5L38.2 35.3').lineWidth(2).stroke();
+  doc.restore();
+}
+
 /** A table of label and value rows, boxed. Returns the y below it. */
 function pairs(doc: PDFKit.PDFDocument, x: number, y: number, widths: [number, number], rows: Array<[string, string]>, size = 10): number {
   let yy = y;
@@ -57,37 +74,62 @@ function pairs(doc: PDFKit.PDFDocument, x: number, y: number, widths: [number, n
 export interface CocForm {
   certificateNumber: string; orderNumber: string | null; itemDescription: string | null; deliveryAddress: string | null;
   drawingNumber: string | null; quantity: string | null; qualityRepresentative: string | null; statement: string;
+  /** ADR-067: the date it is issued, the part and its revision, and what it certifies (its scope). Older certificates have none. */
+  issueDate?: string | null; partNumber?: string | null; remarks?: string | null;
 }
 
 /** The Certificate of Conformance, to be signed by Afrinov's Quality Representative and stamped. */
+/** The COC's table as the paper's: label and value in two equal halves, ruled, plain text. Returns the y below it. */
+function cocTable(doc: PDFKit.PDFDocument, x: number, y: number, rows: Array<[string, string]>): number {
+  const w = FULL / 2;
+  let yy = y;
+  doc.font('Helvetica').fontSize(11);
+  for (const [a, b] of rows) {
+    const h = Math.max(doc.heightOfString(b || ' ', { width: w - 12 }), doc.heightOfString(a, { width: w - 12 }), 13) + 13;
+    doc.lineWidth(0.8).rect(x, yy, w, h).stroke(INK).rect(x + w, yy, w, h).stroke(INK);
+    doc.fillColor(INK).text(a, x + 6, yy + 5, { width: w - 12 });
+    doc.text(b, x + w + 6, yy + 7, { width: w - 12 });
+    yy += h;
+  }
+  return yy;
+}
+
 export function printCoc(c: CocForm): Promise<Buffer> {
   return draw((doc) => {
     // Text that runs on keeps clear of the footer, on this page and any after it.
     const clearFooter = () => { doc.page.margins.bottom = M + 36; };
     clearFooter();
     doc.on('pageAdded', clearFooter);
-    logo(doc, M, M, 70);
-    doc.fillColor(INK).font('Helvetica-Bold').fontSize(20).text('CERTIFICATE OF CONFORMANCE', M, 170, { width: FULL, align: 'center' });
-    let y = pairs(doc, M, 220, [190, FULL - 190], [
+    // As Afrinov's paper certificate: the mark faint behind the page, the logo at the top right, the title in a ruled
+    // box, the table in two halves, the statement, and dotted lines to sign and date by hand.
+    watermark(doc, M + FULL / 2, 560, 470, 0.2);
+    logo(doc, M + FULL - 86 * 1.12, M - 14, 86);
+    doc.lineWidth(0.9).rect(M, 128, FULL, 36).stroke(INK);
+    doc.fillColor(INK).font('Helvetica-Bold').fontSize(20).text('CERTIFICATE OF CONFORMANCE', M, 136, { width: FULL, align: 'center' });
+    let y = cocTable(doc, M, 172, [
       ['Order Number', c.orderNumber ?? ''],
       ['Certificate Number', c.certificateNumber],
+      ...(c.issueDate ? [['Date', paperDate(c.issueDate)] as [string, string]] : []),
       ['Item Description', (c.itemDescription ?? '').toUpperCase()],
+      ...(c.partNumber ? [['Part Number', c.partNumber] as [string, string]] : []),
       ['Delivery Address', c.deliveryAddress ?? ''],
       ['Drawing Number', c.drawingNumber ?? ''],
       ['Quantity', c.quantity ?? ''],
+      ...(c.remarks ? [['Remarks', c.remarks] as [string, string]] : []),
       ['Afrinov Pty Ltd Quality Representative', c.qualityRepresentative ?? ''],
-    ], 11);
-    y += 36;
-    doc.font('Helvetica').fontSize(11).fillColor(INK).text(c.statement, M, y, { width: FULL });
-    y = doc.y + 90;
+    ]);
+    y += 40;
+    doc.font('Helvetica').fontSize(11).fillColor(INK).text(c.statement, M + 20, y, { width: FULL - 40 });
+    y = doc.y + 80;
     // Long fields push the signature down: it goes over to a page of its own rather than off the foot of this one.
     if (y + 40 > H - M - 30) {
       doc.addPage();
       doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(`${c.certificateNumber} Certificate of Conformance (continued)`, M, M, { width: FULL });
       y = M + 110;
     }
-    doc.lineWidth(0.6).moveTo(M, y).lineTo(M + 260, y).stroke(INK).moveTo(M + 330, y).lineTo(M + FULL, y).stroke(INK);
-    doc.fontSize(10).text('Afrinov (Pty) Ltd Quality Representative', M, y + 6, { width: 260 }).text('Date', M + 330, y + 6, { width: FULL - 330 });
+    // Dotted, as the paper: the representative signs on the left and dates on the right.
+    doc.lineWidth(0.8).dash(1, { space: 2 }).moveTo(M + 20, y).lineTo(M + 270, y).stroke(INK).moveTo(M + 330, y).lineTo(M + 450, y).stroke(INK).undash();
+    doc.font('Helvetica').fontSize(11).fillColor(INK).text('Afrinov (Pty) Ltd Quality Representative', M + 20, y + 8, { width: 260 }).text('Date', M + 330, y + 8, { width: 120 });
     doc.off('pageAdded', clearFooter);
     const pages = doc.bufferedPageRange();
     for (let i = 0; i < pages.count; i++) {
@@ -122,7 +164,7 @@ const paperDate = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 
 /**
  * The Dimensional Inspection Report sheet, as the paper: what to measure on each part, and (ADR-063) the readings
  * entered on screen, an OUT or FAIL in red; each part's disposition, NCR, Quality Engineer and date; the internal
- * sheet's Created, Reviewed and Approved rows with names, "Approved" and dates; and, done, "Inspected in Afrinov OMS"
+ * sheet's Created, Reviewed and Approved rows with names, "Signed off in system" and dates; and, done, "Inspected in Afrinov OMS"
  * where the stamp was. Rows not yet measured print blank; the footer carries the number and "Page 1 of 1".
  */
 export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
@@ -220,7 +262,7 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
       srow(['', 'Name', 'Signature', 'Date'], true);
       for (const [key, who] of [['CREATED', 'Created by'], ['REVIEWED', 'Reviewed by'], ['APPROVED', 'Approved by']] as const) {
         const s = r.signatures?.[key];
-        srow([who, s ? s.by : '', s ? 'Approved' : '', s ? dayOf(s.at) : ''], false);
+        srow([who, s ? s.by : '', s ? 'Signed off in system' : '', s ? dayOf(s.at) : ''], false);
       }
     }
     // Where the stamp was: the system's mark that the inspection is done (ADR-063).
@@ -250,17 +292,18 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
 
 export interface CylinderTestForm {
   number: string;
-  sheets: CylinderSheet[];
-  technician: string | null; testDate: string | null;
-  /** Verified by Quality on screen (ADR-064); the release is signed on the printed sheet. */
-  verified: { by: string; at: string } | null;
+  /** A page per item per attempt (ADR-071), each with its attempt's approval: verified by Quality on screen (ADR-064); the release is signed on the printed sheet. */
+  pages: CylinderPage[];
 }
 
 /**
- * The Hydraulic Cylinder Test Report Sheet (ADR-064), one page per cylinder, laid out as Afrinov's: the cylinder's
- * details, the stroke test (a Retracted column for a double acting cylinder), the static pressure test with its
- * result, the final checks, and the approval: the technician's name as typed, Quality's verification as given on
- * screen, and the Workshop supervisor's release left to sign on paper.
+ * The pressure test (ADR-064, ADR-066), one page per item, each laid out as Afrinov's sheet for the test picked for it.
+ * A cylinder test is the Hydraulic Cylinder Test Report Sheet: the cylinder's details, the stroke test (a Retracted
+ * column for a double acting cylinder), the static pressure test with its result, and the final checks. A mechanical
+ * seal test is the Mechanical Seal Test Report Sheet: the seal's details, the water pressure test and its final
+ * checks. Each ends with the approval: the technician's name as typed, Quality's verification as given on screen, and
+ * the Workshop supervisor's release left to sign on paper. A test tested more than once prints every attempt (ADR-071),
+ * each page marked with its attempt; a failed attempt's page is marked not released.
  */
 export function printCylinderTest(t: CylinderTestForm): Promise<Buffer> {
   return draw((doc) => {
@@ -277,64 +320,82 @@ export function printCylinderTest(t: CylinderTestForm): Promise<Buffer> {
     const value = (s: string, x: number, y: number, w: number, bad = false) => fit(s, x, y, w, bad ? 'Helvetica-Bold' : 'Helvetica', bad ? '#b91c1c' : BLUE, 9);
     const yesNo = (v: boolean | null | undefined, yes = 'YES', no = 'NO') => (v === true ? yes : v === false ? no : '');
     const RH = 15;
-    t.sheets.forEach((s, page) => {
+    t.pages.forEach((pg, page) => {
+      const s = pg.sheet;
       if (page > 0) doc.addPage();
-      const double = s.cylinderType === 'DOUBLE_ACTING';
+      const type = testTypeOf(s);
+      const seal = type === 'MECHANICAL_SEAL';
+      const double = type === 'DOUBLE_ACTING';
       const kind = double ? 'DOUBLE ACTING CYLINDER' : 'SINGLE ACTING CYLINDER';
       // The heading: logo, title, and the line under it.
       cell(X, M, 120, 62); cell(X + 120, M, FULL - 120, 62);
       logo(doc, X + 34, M + 6, 50);
-      doc.font('Helvetica-Bold').fontSize(15).fillColor(INK).text('HYDRAULIC CYLINDER TEST REPORT SHEET', X + 130, M + 24, { width: FULL - 140 });
-      doc.font('Helvetica').fontSize(8).text('Stroke Test & Static Pressure Test Recording Sheet', X, M + 66, { lineBreak: false });
+      doc.font('Helvetica-Bold').fontSize(15).fillColor(INK).text(seal ? 'MECHANICAL SEAL TEST REPORT SHEET' : 'HYDRAULIC CYLINDER TEST REPORT SHEET', X + 130, M + 24, { width: FULL - 140 });
+      doc.font('Helvetica').fontSize(8).text(seal ? 'Water Leak Test Recording Sheet (Low Pressure)' : 'Stroke Test & Static Pressure Test Recording Sheet', X, M + 66, { lineBreak: false });
+      if (pg.attempt !== null && pg.attempts > 1) {
+        const a = `Attempt ${pg.attempt} of ${pg.attempts}`;
+        doc.font('Helvetica-Bold').fontSize(9).text(a, X + FULL - doc.widthOfString(a), M + 66, { lineBreak: false });
+      }
       let y = M + 86;
       const section = (title: string) => { doc.font('Helvetica-Bold').fontSize(10).fillColor(INK).text(title, X, y, { lineBreak: false }); y += 14; };
-      section('1. CYLINDER DETAILS');
+      /** A table row of cells, the heading row in bold; a cell marked bad in red. */
+      const tableRow = (widths: number[], cells: string[], bold: boolean, bad: boolean[] = []) => {
+        let x = X;
+        cells.forEach((c, i) => { cell(x, y, widths[i]!, RH); if (bold) label(c, x + 4, y + 3, widths[i]! - 8, true); else value(c, x + 4, y + 3, widths[i]! - 8, bad[i]); x += widths[i]!; });
+        y += RH;
+      };
       const half = FULL * 0.6;
-      for (const [k, v] of [
-        ['Cylinder Type', double ? 'Double Acting Cylinder' : 'Single Acting Cylinder'], ['Cylinder Serial No.', s.serialNo], ['Bore Diameter', s.bore ? `${s.bore} mm` : ''],
-        ['Rod Diameter', s.rod ? `${s.rod} mm` : ''], ['Stroke Length', s.stroke ? `${s.stroke} mm` : ''], ['Operating Pressure', s.operatingPressure ? `${s.operatingPressure} Bar` : ''],
-        ['Test Pressure', s.testPressure ? `${s.testPressure} Bar` : ''], ['Hydraulic Fluid', s.hydraulicFluid],
-      ] as Array<[string, string]>) {
-        cell(X, y, half, RH); cell(X + half, y, FULL - half, RH);
-        label(k, X + 4, y + 3, half - 8); value(v, X + half + 4, y + 3, FULL - half - 8);
-        y += RH;
-      }
-      y += 10;
-      section(`2. STROKE TEST – ${kind}`);
-      const heads = double ? ['Cycle', 'Extend Pressure (Bar)', 'Stroke Achieved (mm)', 'Leakage', 'Retracted', 'Remarks'] : ['Cycle', 'Extend Pressure (Bar)', 'Stroke Achieved (mm)', 'Leakage', 'Remarks'];
-      const widths = double ? [40, 105, 105, 65, 65, FULL - 380] : [45, 120, 120, 75, FULL - 360];
-      const row = (cells: string[], bold: boolean, bad: boolean[] = []) => {
-        let x = X;
-        cells.forEach((c, i) => { cell(x, y, widths[i]!, RH); (bold ? label : (v: string, a: number, b: number, w: number) => value(v, a, b, w, bad[i]))(c, x + 4, y + 3, widths[i]! - 8, bold); x += widths[i]!; });
-        y += RH;
+      const details = (rows: Array<[string, string]>) => {
+        for (const [k, v] of rows) {
+          cell(X, y, half, RH); cell(X + half, y, FULL - half, RH);
+          label(k, X + 4, y + 3, half - 8); value(v, X + half + 4, y + 3, FULL - half - 8);
+          y += RH;
+        }
+        y += 10;
       };
-      row(heads, true);
-      const stroke = Number(String(s.stroke).replace(',', '.'));
-      for (let i = 0; i < MAX_CYCLES; i++) {
-        const c = s.cycles[i];
-        const used = c && (c.extendPressure || c.strokeAchieved || c.leakage !== null || c.remarks);
-        if (!used) { row(double ? ['', '', '', '', '', ''] : ['', '', '', '', ''], false); continue; }
-        const short = Number(String(c.strokeAchieved).replace(',', '.')) < stroke;
-        const cells = [String(i + 1), c.extendPressure, c.strokeAchieved, yesNo(c.leakage, 'Yes', 'No'), ...(double ? [yesNo(c.retracted, 'Yes', 'No')] : []), c.remarks || 'N/A'];
-        row(cells, false, [false, false, short, c.leakage === true, ...(double ? [c.retracted === false] : []), false]);
+      const bar = (v: string | undefined) => (v ? `${v} Bar` : '');
+      if (seal) {
+        section('1. SEAL DETAILS');
+        details([['Seal Type', s.sealType ?? ''], ['Seal Serial No.', s.serialNo], ['Test Pressure', bar(s.testPressure)], ['Test Medium', s.testMedium ?? '']]);
+        section('2. WATER PRESSURE TEST – MECHANICAL SEAL');
+        const w = s.waterTest ?? { testPressure: '', holdTime: '', leakage: null, remarks: '' };
+        const ww = [125, 110, 110, FULL - 345];
+        tableRow(ww, ['Test Pressure (Bar)', 'Hold Time (min)', 'Leakage', 'Remarks'], true);
+        const done = !!w.testPressure || !!w.holdTime || w.leakage !== null;
+        tableRow(ww, [w.testPressure, w.holdTime, yesNo(w.leakage, 'Yes', 'No'), w.remarks || (done ? 'N/A' : '')], false, [false, false, w.leakage === true, false]);
+        y += 10;
+      } else {
+        section('1. CYLINDER DETAILS');
+        details([
+          ['Cylinder Type', double ? 'Double Acting Cylinder' : 'Single Acting Cylinder'], ['Cylinder Serial No.', s.serialNo], ['Bore Diameter', s.bore ? `${s.bore} mm` : ''],
+          ['Rod Diameter', s.rod ? `${s.rod} mm` : ''], ['Stroke Length', s.stroke ? `${s.stroke} mm` : ''], ['Operating Pressure', bar(s.operatingPressure)],
+          ['Test Pressure', bar(s.testPressure)], ['Hydraulic Fluid', s.hydraulicFluid ?? ''],
+        ]);
+        section(`2. STROKE TEST – ${kind}`);
+        const heads = double ? ['Cycle', 'Extend Pressure (Bar)', 'Stroke Achieved (mm)', 'Leakage', 'Retracted', 'Remarks'] : ['Cycle', 'Extend Pressure (Bar)', 'Stroke Achieved (mm)', 'Leakage', 'Remarks'];
+        const widths = double ? [40, 105, 105, 65, 65, FULL - 380] : [45, 120, 120, 75, FULL - 360];
+        tableRow(widths, heads, true);
+        const stroke = Number(String(s.stroke ?? '').replace(',', '.'));
+        for (let i = 0; i < MAX_CYCLES; i++) {
+          const c = s.cycles?.[i];
+          if (!c || !usedCycle(c)) { tableRow(widths, heads.map(() => ''), false); continue; }
+          const short = Number(String(c.strokeAchieved).replace(',', '.')) < stroke;
+          const cells = [String(i + 1), c.extendPressure, c.strokeAchieved, yesNo(c.leakage, 'Yes', 'No'), ...(double ? [yesNo(c.retracted, 'Yes', 'No')] : []), c.remarks || 'N/A'];
+          tableRow(widths, cells, false, [false, false, short, c.leakage === true, ...(double ? [c.retracted === false] : []), false]);
+        }
+        y += 10;
+        section(`3. STATIC PRESSURE TEST - ${kind}`);
+        const st = s.staticTest ?? { testPressure: '', holdTime: '', pressureDrop: '', leakage: null, rodMovement: null };
+        const sw = [95, 75, 90, 65, 95, FULL - 420];
+        tableRow(sw, ['Test Pressure (Bar)', 'Hold Time', 'Pressure Drop', 'Leakage', 'Rod Movement', 'Result'], true);
+        const dropped = st.pressureDrop !== '' && Number(String(st.pressureDrop).replace(',', '.')) !== 0;
+        const staticFail = dropped || st.leakage === true || st.rodMovement === 'NOT_SMOOTH';
+        const staticDone = !!st.testPressure && st.pressureDrop !== '' && st.leakage !== null && !!st.rodMovement;
+        tableRow(sw, [st.testPressure, st.holdTime, st.pressureDrop === '' ? '' : `${st.pressureDrop} Bar`, yesNo(st.leakage, 'Yes', 'No'), st.rodMovement === 'SMOOTH' ? 'Smooth' : st.rodMovement === 'NOT_SMOOTH' ? 'Not smooth' : '', staticDone ? (staticFail ? 'FAIL' : 'PASS') : ''],
+          false, [false, false, dropped, st.leakage === true, st.rodMovement === 'NOT_SMOOTH', staticFail]);
+        y += 10;
       }
-      y += 10;
-      section(`3. STATIC PRESSURE TEST - ${kind}`);
-      const st = s.staticTest;
-      const sw = [95, 75, 90, 65, 95, FULL - 420];
-      const srow = (cells: string[], bold: boolean, bad: boolean[] = []) => {
-        let x = X;
-        cells.forEach((c, i) => { cell(x, y, sw[i]!, RH); if (bold) label(c, x + 4, y + 3, sw[i]! - 8, true); else value(c, x + 4, y + 3, sw[i]! - 8, bad[i]); x += sw[i]!; });
-        y += RH;
-      };
-      srow(['Test Pressure (Bar)', 'Hold Time', 'Pressure Drop', 'Leakage', 'Rod Movement', 'Result'], true);
-      const dropped = st.pressureDrop !== '' && Number(String(st.pressureDrop).replace(',', '.')) !== 0;
-      const staticFail = dropped || st.leakage === true || st.rodMovement === 'NOT_SMOOTH';
-      const staticDone = !!st.testPressure && st.pressureDrop !== '' && st.leakage !== null && !!st.rodMovement;
-      srow([st.testPressure, st.holdTime, st.pressureDrop === '' ? '' : `${st.pressureDrop} Bar`, yesNo(st.leakage, 'Yes', 'No'), st.rodMovement === 'SMOOTH' ? 'Smooth' : st.rodMovement === 'NOT_SMOOTH' ? 'Not smooth' : '', staticDone ? (staticFail ? 'FAIL' : 'PASS') : ''],
-        false, [false, false, dropped, st.leakage === true, st.rodMovement === 'NOT_SMOOTH', staticFail]);
-      y += 10;
-      section('4. FINAL TEST INSPECTION');
+      section(`${seal ? 3 : 4}. FINAL TEST INSPECTION`);
       const fw = [190, 120, FULL - 310];
       const frow = (cells: string[], bold: boolean, bad = false) => {
         let x = X;
@@ -342,7 +403,7 @@ export function printCylinderTest(t: CylinderTestForm): Promise<Buffer> {
         y += RH;
       };
       frow(['Final Check', 'Result (YES/NO)', 'Remarks'], true);
-      for (const [key, text] of FINAL_CHECKS) { const c = s.checks[key]; frow([text, yesNo(c?.ok), c ? c.remarks || (c.ok !== null ? 'N/A' : '') : ''], false, c?.ok === false); }
+      for (const [key, text] of checksOf(type)) { const c = s.checks[key]; frow([text, yesNo(c?.ok), c ? c.remarks || (c.ok !== null ? 'N/A' : '') : ''], false, c?.ok === false); }
       if (s.result) {
         y += 6;
         const ok = s.result === 'PASS';
@@ -353,7 +414,7 @@ export function printCylinderTest(t: CylinderTestForm): Promise<Buffer> {
         y += 16;
       }
       y += 8;
-      section('5. TEST APPROVAL');
+      section(`${seal ? 4 : 5}. TEST APPROVAL`);
       const aw = [220, 120, 100, FULL - 440];
       const arow = (cells: string[], bold: boolean, h = RH + 3) => {
         let x = X;
@@ -362,17 +423,18 @@ export function printCylinderTest(t: CylinderTestForm): Promise<Buffer> {
       };
       arow(['', 'Name', 'Signature', 'Date'], true);
       const day = (d: string | null) => (d ? paperDate(d) : '');
-      arow(['Tested by _Hydraulic Technician', t.technician ?? '', t.technician ? 'Recorded in Afrinov OMS' : '', day(t.testDate)], false);
-      arow(['Verified by _Quality', t.verified?.by ?? '', t.verified ? 'Approved' : '', t.verified ? dayOf(t.verified.at) : ''], false);
-      // The Workshop supervisor has no account: the release is signed here, on paper, and the scan uploaded.
-      arow(['Approved for release _ Workshop supervisor', '', '', ''], false, 30);
+      arow([seal ? 'Tested by _ Technician' : 'Tested by _Hydraulic Technician', pg.technician ?? '', pg.technician && pg.verified ? 'Recorded in Afrinov OMS' : '', day(pg.verified ? pg.testDate : null)], false);
+      arow(['Verified by _Quality', pg.verified?.by ?? '', pg.verified ? 'Signed off in system' : '', pg.verified ? dayOf(pg.verified.at) : ''], false);
+      // The Workshop supervisor has no account: the release is signed here, on paper, and the scan uploaded. A failed
+      // attempt is not released: the item is tested again (ADR-071).
+      arow(['Approved for release _ Workshop supervisor', pg.releasable ? '' : 'Not released: retested', '', ''], false, 30);
       const fy = H - M - 12;
       doc.lineWidth(0.6).moveTo(X, fy).lineTo(X + FULL, fy).stroke(INK);
-      doc.font('Helvetica').fontSize(8).fillColor(INK).text(`${t.number} · ${s.serialNo}`, X, fy + 4, { lineBreak: false });
-      const p = `Page ${page + 1} of ${t.sheets.length}`;
+      doc.font('Helvetica').fontSize(8).fillColor(INK).text(`${t.number} · ${s.serialNo}${pg.attempt !== null && pg.attempts > 1 ? ` · attempt ${pg.attempt}` : ''}`, X, fy + 4, { lineBreak: false });
+      const p = `Page ${page + 1} of ${t.pages.length}`;
       doc.text(p, X + FULL - doc.widthOfString(p), fy + 4, { lineBreak: false });
     });
-  }, `${t.number} Hydraulic Cylinder Test Report`);
+  }, `${t.number} Pressure Test Report`);
 }
 
 export interface InspectionRequestForm {
@@ -490,7 +552,7 @@ export function printInspectionRequest(q: InspectionRequestForm): Promise<Buffer
     pair('Physical Address:', q.physicalAddress);
     // Where it was signed: the system's mark (ADR-062).
     {
-      const nw = 150; const sl = 60;
+      const nw = 190; const sl = 60;
       cell(X, y, lw, RH); cell(X + lw, y, nw, RH); cell(X + lw + nw, y, sl, RH); cell(X + lw + nw + sl, y, Wd - lw - nw - sl, RH);
       label('Requested by:', X + 5, y + 7, lw - 10); value(q.requestedBy, X + lw + 5, y + 7, nw - 10);
       label('Signature:', X + lw + nw + 5, y + 7, sl - 10); value(`Requested in Afrinov OMS, ${dayOf(q.date)}`, X + lw + nw + sl + 5, y + 7, Wd - lw - nw - sl - 10);
@@ -526,7 +588,7 @@ export interface ConcessionForm {
 
 /**
  * The Concession Request, FORM-AFRI-QAS-003 Rev 0 (ADR-061), filled in from the record: the kinds of change and what it
- * affects ticked, the deviation and its reason written in; each approval given on screen as the name, "Approved" and
+ * affects ticked, the deviation and its reason written in; each approval given on screen as the name, "Signed off in system" and
  * the date (Afrinov (Quality) and (Engineering) by two Quality Engineers, the requester, and the Workshop Manager's
  * release in the "Afrinov" row); a rejection's reasons; and, approved, "Approved in Afrinov OMS" where the stamp was.
  */
@@ -629,7 +691,7 @@ export function printConcession(c: ConcessionForm): Promise<Buffer> {
         const who = given?.by ?? name ?? '';
         if (who) value(who, X + c1 + 6, yy + 10, cw - 12, 14, title.replace(/\s+/g, ' '));
         if (given) {
-          value('Approved', X + c1 + cw + 6, yy + 10, cw - 12, 14, 'Signature');
+          value('Signed off in system', X + c1 + cw + 6, yy + 10, cw - 12, 14, 'Signature');
           value(dayOf(given.at), X + c1 + 2 * cw + 6, yy + 10, cw - 12, 14, 'Date');
         }
       });
