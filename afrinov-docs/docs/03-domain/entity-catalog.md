@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-007</b></td>
 <td align="center"><b><i>Entity Catalog</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=8990882c8709 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=fbfd8fd95c41 -->
 
 # Entity Catalog
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Supplier, order lines and the entities added on 2026-12-02 against 6bcf296
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Supplier, order lines and the entities added on 2026-12-02 against 6bcf296; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 For every entity: purpose, owner (domain), key attributes, lifecycle,
 source in the AS-IS system, mutability, and auditability. Column-level

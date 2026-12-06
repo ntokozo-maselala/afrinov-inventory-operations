@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-005</b></td>
 <td align="center"><b><i>Glossary</i></b><br><i>Governance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=4fc4d2fa38ec -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=bbe746a16d24 -->
 
 # Glossary
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; terms added 2026-12-02 against 6bcf296
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; terms added 2026-12-02 against 6bcf296; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 Terms are defined the way they are used **in this documentation and target
 system**. Where the current spreadsheet uses a different word for the same
@@ -59,10 +59,10 @@ idea, that's noted — this becomes the AS-IS → TO-BE terminology bridge.
 | Quality Control Plan (QCP) | A project's list of stages and steps, each with its verification document and how the Workshop (A), Quality (B) and client (C) take part: H (Hold), W (Witness), R (Review), V (Verify), S (Surveillance), C (Certificate). Approved by the Workshop Manager; the plan in force signed in the system step by step, column by column (ADR-049, ADR-055, ADR-060) | `AFRI-02A-<job>-06-05-02-QCP.xlsx` |
 | NCR | Non-conformance report (FORM-NCR-001): raised OPEN, its corrective action recorded (CORRECTED), CLOSED by the Quality Engineer once effective and the originator satisfied (ADR-051) | Paper NCR |
 | Concession | Permission to accept work outside its specification (FORM-AFRI-QAS-003), approved on screen row by row (Quality and Engineering by two Quality Engineers, the requester, the Workshop Manager's release) or rejected with reasons (ADR-061) | Paper concession request |
-| Request for inspection (RFI) | A request, by the Workshop Manager or a Quality Engineer (ADR-069), for a step of the plan in force to be inspected (FORM-AFRI-QAS-008), with its items and 48 hours' notice; it takes a dimensional inspection report, and a hydraulic cylinder test if it ticks Pressure test, and holds the step's Quality and client clearances until they are closed (ADR-062, ADR-064) | Paper request for inspection |
+| Request for inspection (RFI) | A request, by the Workshop Manager or a Quality Engineer (ADR-069), for a step of the plan in force to be inspected (FORM-AFRI-QAS-008), with its items and 48 hours' notice; it is raised and tracked in the system, with no sign-off of its own. Any type but Pressure test takes a dimensional inspection report, Pressure test takes a hydraulic cylinder test, and the step's Quality and client clearances wait until those are closed, when the request closes too (ADR-062, ADR-064) | Paper request for inspection |
 | Technical query (TQ) | A question to engineering or the client (FORM-AFRI-PRJ-009), answered and closed by the Quality Engineer (ADR-051) | Paper TQ |
 | Certificate of Conformance (COC), certificate of compliance | The certificate to the client that an item conforms, issued against the approved plan, dated, with the part and what it certifies (its scope; one per scope, ADR-067), printed on its paper layout, signed, stamped and its scan uploaded (ADR-051, ADR-054) | `AFRI-02A-<job>-06-05-11` |
-| Dimensional Inspection Report | The parts (a request's items) and features to measure; the readings entered on screen, each In or Out against its tolerance, a rejected part raising an NCR; reviewed by a Quality Engineer and approved by the Workshop Manager (ADR-059, ADR-063) | `AFRI-02A-<job>-06-05-07-NN` |
+| Dimensional Inspection Report | The parts (a request's items) and features to measure; the readings entered on screen, each In or Out against its tolerance, or marked PASS or FAIL where there is none; a rejected part raising an NCR. An internal report is reviewed by a Quality Engineer and approved by the Workshop Manager; an external one closes when it is submitted (ADR-059, ADR-063) | `AFRI-02A-<job>-06-05-07-NN` |
 | Pressure test (hydraulic cylinder test) | A sheet per item of a request, for the test the Quality Engineer picks for it (ADR-066): a single or double acting cylinder test on Afrinov's Hydraulic Cylinder Test Report Sheet (stroke test, static pressure test with no pressure drop allowed, final checks), or a mechanical seal test on the Mechanical Seal Test Report Sheet (a low pressure water leak test, no leakage allowed, final checks); entered on screen; a failed item tested again until it passes, every attempt kept and printed (ADR-071); the Workshop supervisor's release signed on the printed sheets once every item has passed (ADR-064) | The paper test sheets |
 | Data pack | The PDF the client receives at the end of a job: cover, the signed index, the signed plan, dividers and every record filed under the index, generated by the system in versions and approved by the Quality Engineer (ADR-052) | The paper data book in OneDrive's `05 - Quality` |
 | Data pack index | A project's list of what its data pack holds, drafted from the built-in default and signed off in the system by Afrinov Quality, then Afrinov Workshop; printed with the sign-offs, it is the pack's index page. For a client who asks, signed and stamped on paper and the scan uploaded (ADR-053, ADR-057, ADR-070) | `AFRI-02A-<job>-06-05-01` |

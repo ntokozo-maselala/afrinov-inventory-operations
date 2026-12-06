@@ -880,7 +880,9 @@ export function QualityWaiting() {
       {approves && (
         <section className="mb-8" aria-label="Indexes to sign off">
           <h2 className="text-h3 text-surface-900 mb-2">Indexes to sign off</h2>
-          <DataTable
+          {indexesWaiting.error && !indexesWaiting.stale && <ErrorState error={indexesWaiting.error} onRetry={indexesWaiting.reload} />}
+          {indexesWaiting.stale && <StaleDataNotice error={indexesWaiting.error} onRetry={indexesWaiting.reload} />}
+          {!(indexesWaiting.error && !indexesWaiting.stale) && <DataTable
             ariaLabel="Indexes to sign off" isLoading={indexesWaiting.loading} rowKey={(x) => x.id} rows={indexesToSign}
             columns={[
               { key: 'project', header: 'Project', render: (x) => <span><span className="font-medium">{x.projectNumber}</span>{x.projectName && <span className="text-surface-500"> · {x.projectName}</span>}</span> },
@@ -889,7 +891,7 @@ export function QualityWaiting() {
             ]}
             onRowClick={toPack}
             emptyState={<EmptyState title="No indexes to sign off" description="An index appears here once Afrinov Quality has signed it off." />}
-          />
+          />}
         </section>
       )}
       {indexesBack.length > 0 && (

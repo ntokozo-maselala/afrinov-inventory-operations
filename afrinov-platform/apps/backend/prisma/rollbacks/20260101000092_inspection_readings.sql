@@ -19,7 +19,8 @@
 -- The constraint triggers of migrations 87 and 91 are checked as the rows change, not at commit:
 -- the table can't be altered with their checks still waiting.
 SET CONSTRAINTS ALL IMMEDIATE;
-UPDATE "quality_records" SET "status" = 'OPEN' WHERE "kind"::text = 'INSPECTION_REPORT' AND "status"::text = 'PENDING';
+-- Touched as it changes, so a data pack generated before shows as out of date.
+UPDATE "quality_records" SET "status" = 'OPEN', "updated_at" = CURRENT_TIMESTAMP WHERE "kind"::text = 'INSPECTION_REPORT' AND "status"::text = 'PENDING';
 ALTER TABLE "quality_records" DROP CONSTRAINT IF EXISTS "quality_records_status_check";
 ALTER TABLE "quality_records" ADD CONSTRAINT "quality_records_status_check" CHECK ("status" = 'WITHDRAWN'
   OR ("kind" = 'NCR' AND "status" IN ('OPEN', 'CORRECTED', 'CLOSED'))

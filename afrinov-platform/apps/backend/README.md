@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DEV-002</b></td>
 <td align="center"><b><i>@afrinov/backend</i></b><br><i>Developer Guide</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DEV-002 updated=2026-12-02 by="Ntokozo Maselala" body=c23554d48e67 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DEV-002 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=5b2c8a2788f7 -->
 
 # @afrinov/backend
 
@@ -303,7 +303,7 @@ needs an `Authorization: Bearer <token>` header, using the token returned by
 | Procurement | `/suppliers`; `/rfqs`, `/purchase-orders` and `/goods-receipts` unless `PROCUREMENT_ENABLED=false` |
 | Sales | `/sales-rfqs`, `/labour-rates`, unless `PROCUREMENT_ENABLED=false` |
 | Projects and recipients | `/projects` (with `/:projectNumber/schedules` and `/leftovers`), `/project-schedules`, `/project-steps`, `/project-board`, `/my-project-steps`, `/recipients` |
-| Quality | `/quality-plans` (with `/waiting`, `/template`, `/:id`, `/:id/approve`, `/:id/send-back`, `/:id/revisions`, `/:id/print`, `/:id/signed-copy`); `/projects/:projectNumber/quality-plans`; `/projects/:projectNumber/quality-records`; `/quality-records/waiting`, `/quality-records/:id` (with `/actions`, `/files`, `/signed-copy`, `/print`, `/index-item`); `/quality-files/:id`; `GET`/`POST /projects/:projectNumber/data-pack-index`; `/data-pack-indexes/:id` (with `/revisions`, `/print`, `/signed-copy`); `GET /projects/:projectNumber/data-pack`, `POST /projects/:projectNumber/data-packs`; `/data-packs/:id/approve`, `/data-packs/:id/pdf` |
+| Quality | `/quality-plans` (with `/waiting`, `/template`, `/:id`, `/:id/approve`, `/:id/send-back`, `/:id/revisions`, `/:id/print`); `/projects/:projectNumber/quality-plans`; `/quality-plan-steps/:id/sign-offs` (and `DELETE …/sign-offs/:party`); `/projects/:projectNumber/quality-records`; `/quality-records/waiting`, `/quality-records/:id` (with `/actions`, `/files`, `/signed-copy`, `/print`, `/index-item`); `/quality-files/:id`; `GET`/`POST /projects/:projectNumber/data-pack-index`; `/data-pack-indexes/waiting`, `/data-pack-indexes/:id` (with `/revisions`, `/print`, `/signed-copy`, `/sign-offs`, `DELETE /sign-offs/:party`, `/send-back`); `GET /projects/:projectNumber/data-pack`, `POST /projects/:projectNumber/data-packs`; `/data-packs/:id/approve`, `/data-packs/:id/pdf` |
 | Data to check | `/data-exceptions` (with `/summary`) |
 | Month close, backups | `/month-closes`, `/backups/status` |
 | Reports | `/reports/current-stock`, `/reports/movement-history`, `/reports/stock-status`, `/reports/stock-value`, `/reports/low-stock`, `/reports/reorder-list/export`, `/reports/project-consumption/:projectNumber`, `/reports/consumption` (+ `/export`), `/reports/month-end` (+ `/export`), `/reports/inventory` (+ `/export`) |

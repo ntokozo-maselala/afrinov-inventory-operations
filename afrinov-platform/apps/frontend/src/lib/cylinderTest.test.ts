@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { FINAL_CHECKS, SEAL_CHECKS, blankSheet, judge, sheetOf, type TestSheet } from './cylinderTest';
 
 const passing = (): TestSheet => ({
-  ...blankSheet('AFRI-1420 i', 'Cylinder'), stroke: '210', testPressure: '10', hydraulicFluid: 'ISO VG 46',
+  ...blankSheet('AFRI-1420 i', 'Cylinder'), stroke: '210', bore: '80', rod: '45', operatingPressure: '8', testPressure: '10', hydraulicFluid: 'ISO VG 46',
   cycles: [{ extendPressure: '10', strokeAchieved: '210', leakage: false, retracted: null, remarks: '' }, ...blankSheet('x', '').cycles.slice(1)],
   staticTest: { testPressure: '10', holdTime: '20 min', pressureDrop: '0', leakage: false, rodMovement: 'SMOOTH' },
   checks: Object.fromEntries(FINAL_CHECKS.map(([k]) => [k, { ok: true, remarks: '' }])),
@@ -30,6 +30,23 @@ describe('a hydraulic cylinder test on screen', () => {
     expect(s.testType).toBe('SINGLE_ACTING');
     expect(s.cycles).toHaveLength(5);
     expect(judge(s).missing).toContain('AFRI-1420 i: the hydraulic fluid');
+  });
+
+  it('needs the bore, rod and operating pressure, and takes no negative figure', () => {
+    expect(judge({ ...passing(), bore: '', rod: '', operatingPressure: '' }).missing).toEqual([
+      'AFRI-1420 i: the bore diameter', 'AFRI-1420 i: the rod diameter', 'AFRI-1420 i: the operating pressure',
+    ]);
+    expect(judge({ ...passing(), testPressure: '-10' }).missing).toContain('AFRI-1420 i: the test pressure');
+    expect(judge({ ...passing(), staticTest: { ...passing().staticTest, pressureDrop: '-1' } }).missing).toContain('AFRI-1420 i: the pressure drop (0 if none)');
+  });
+
+  it('counts a cycle where only the retraction is entered', () => {
+    const cycles = passing().cycles.map((c, i) => (i === 1 ? { ...c, retracted: true } : c));
+    expect(judge({ ...passing(), testType: 'DOUBLE_ACTING', cycles }).missing).toContain("AFRI-1420 i: cycle 2's extend pressure");
+  });
+
+  it('needs the static test hold time', () => {
+    expect(judge({ ...passing(), staticTest: { ...passing().staticTest, holdTime: '' } }).missing).toEqual(['AFRI-1420 i: the hold time']);
   });
 });
 

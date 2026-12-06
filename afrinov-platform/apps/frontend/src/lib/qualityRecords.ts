@@ -71,7 +71,11 @@ export const KIND_LABEL: Record<RecordKind, string> = {
   INSPECTION_REPORT: 'Dimensional inspection report', INSPECTION_REQUEST: 'Request for inspection', CYLINDER_TEST: 'Pressure test',
 };
 /** The kind, as the list of kinds names it. */
-export const KIND_PLURAL = (k: RecordKind) => (k === 'INSPECTION_REQUEST' ? 'Requests for inspection' : `${KIND_LABEL[k]}s`);
+const PLURAL: Record<RecordKind, string> = {
+  NCR: 'Non-conformance reports', CONCESSION: 'Concession requests', TECHNICAL_QUERY: 'Technical queries', COC: 'Certificates of Conformance', DOCUMENT: 'Documents',
+  INSPECTION_REPORT: 'Dimensional inspection reports', INSPECTION_REQUEST: 'Requests for inspection', CYLINDER_TEST: 'Pressure tests',
+};
+export const KIND_PLURAL = (k: RecordKind) => PLURAL[k];
 export const KIND_SHORT: Record<RecordKind, string> = { NCR: 'NCR', CONCESSION: 'Concession', TECHNICAL_QUERY: 'TQ', COC: 'COC', DOCUMENT: 'Document', INSPECTION_REPORT: 'Inspection', INSPECTION_REQUEST: 'RFI', CYLINDER_TEST: 'Pressure test' };
 /** Printed from the system, signed and stamped on paper, the signed copy uploaded (ADR-054). A concession (ADR-061) and an inspection report (ADR-063) are signed on screen. */
 export const SIGNED_FORMS: RecordKind[] = ['COC', 'CYLINDER_TEST'];
@@ -181,9 +185,10 @@ export function concessionRejectRow(record: QualityRecord, user: User): Concessi
   if (record.kind !== 'CONCESSION' || record.status !== 'PENDING') return null;
   const roles = rolesOf(user);
   const given = approvalsOf(record);
+  // As the server allows: any row not yet approved, whoever approved the other.
   if (roles.includes('QUALITY_ENGINEER')) {
-    if (!given.QUALITY && given.ENGINEERING?.byId !== user?.id) return 'QUALITY';
-    if (!given.ENGINEERING && given.QUALITY?.byId !== user?.id) return 'ENGINEERING';
+    if (!given.QUALITY) return 'QUALITY';
+    if (!given.ENGINEERING) return 'ENGINEERING';
   }
   return roles.includes('WORKSHOP_MANAGER') && !given.RELEASE ? 'RELEASE' : null;
 }

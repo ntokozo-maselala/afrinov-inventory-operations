@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-002</b></td>
 <td align="center"><b><i>Business Process Model (Overview)</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-002 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=7ec44d5be800 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-002 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=72579e8bccb7 -->
 
 # Business Process Model (Overview)
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; process list against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; process list against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 Detailed versions of each process live in `04-processes/`. This is the map.
 

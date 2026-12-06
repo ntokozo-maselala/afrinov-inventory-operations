@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=71b9b6a7486d -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=a2aa8e58ece7 -->
 
 # Process: Quality Control of a Project
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 Each project's quality file, kept in the platform instead of OneDrive's
 `05 - Quality` folders: the Quality Control Plan (QCP) that says what is
@@ -218,6 +218,6 @@ log. No movement in the ledger.
 - `afrinov-platform/apps/backend/src/modules/quality/quality-plan.service.ts`, `qcp-template.ts`, `qcp-pdf.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/quality-record.service.ts`, `forms-pdf.ts`, `concession-approvals.ts`, `inspection-readings.ts`, `cylinder-test.ts`, `quality-sign-offs.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/data-pack-index.service.ts`, `data-pack.service.ts`, `data-pack-pdf.ts`
-- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000095_sign_off_remarks/` (no 78 or 79)
+- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000096_index_sign_offs/` (no 78 or 79)
 - `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `QualityRecords.tsx`, `DataPack.tsx`, `DataPackIndex.tsx`
 - `afrinov-platform/apps/backend/integration/quality-plans.real-http.test.ts`, `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`, `inspection-requests.real-http.test.ts`, `inspection-readings.real-http.test.ts`, `cylinder-tests.real-http.test.ts`, `data-pack-index.real-http.test.ts`, `data-packs.real-http.test.ts`

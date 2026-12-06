@@ -63,5 +63,6 @@ export interface ReadingPart { partNo: string; name: string; features: ReadingRo
 export function dispositionOf(part: ReadingPart): 'ACCEPTED' | 'REJECTED' | null {
   const rows = part.features.filter((f) => f.feature || f.measured);
   if (rows.some((f) => failed(resultOf(f)))) return 'REJECTED';
-  return rows.length > 0 && rows.every((f) => resultOf(f) !== null) ? 'ACCEPTED' : null;
+  // Accepted only as the server would accept it: every row kept says what it measures.
+  return rows.length > 0 && rows.every((f) => !!f.feature && resultOf(f) !== null) ? 'ACCEPTED' : null;
 }

@@ -5,6 +5,7 @@
 // `general.defaultLandingPage` is a server-side setting; the supported
 // values are mirrored here. Unknown values fall back to the dashboard.
 import { PROCUREMENT_ENABLED } from '../config/features';
+import { isClientOnly } from '../lib/clientRole';
 
 const LANDING_PATHS: Record<string, string> = {
   dashboard: '/',
@@ -34,7 +35,7 @@ const PROJECT_SIGNERS = ['DIRECTOR', 'CEO'];
  */
 export function landingPathFor(key: string, roles: readonly string[] = []): string {
   // A client's person starts on, and sees only, the quality plans of their projects (ADR-060), whatever the setting.
-  if (roles.length > 0 && roles.every((r) => r.toUpperCase() === 'CLIENT')) return '/quality';
+  if (isClientOnly(roles)) return '/quality';
   if (key === 'by-role') {
     const upper = roles.map((r) => r.toUpperCase());
     if (PROCUREMENT_ENABLED && upper.length > 0 && upper.every((r) => r === 'APPROVER' || PROJECT_SIGNERS.includes(r))) return '/purchase-orders?status=mine';

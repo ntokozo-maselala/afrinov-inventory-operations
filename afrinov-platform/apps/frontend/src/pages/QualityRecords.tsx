@@ -388,7 +388,8 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
   const dirty = !saved && (!!title.trim() || !!revision.trim() || !!indexItemKey || files.length > 0
     || kind !== (initial?.kind ?? kinds[0] ?? 'NCR') || stepId !== (initial?.stepId ?? '') || section !== (initial?.section ?? '')
     || Object.entries(f).some(([k, v]) => v.trim() && v !== (prefilled[k] ?? '')) || Object.values(lists).some((v) => v.length > 0)
-    || parts.some((p) => p.partNo || p.name || p.features.some((x) => Object.values(x).some(Boolean)))
+    // A report's parts are its request's items: only what is entered on them counts.
+    || parts.some((p) => p.features.some((x) => Object.values(x).some(Boolean)))
     || items.some((x) => x.itemNo.trim() || x.description.trim()) || requestId !== (initial?.requestId ?? ''));
   useLeaveGuard(dirty, setLeavingTo);
   const cancel = () => (dirty ? setDiscarding(true) : onCancel());
@@ -444,7 +445,10 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
           </Field>
           {REPORT_KINDS.includes(kind) ? (
             <Field label="Request for inspection" htmlFor="rec-request" required help={requests.data && openRequests.length === 0 ? (kind === 'CYLINDER_TEST' ? 'No request asking for a pressure test is waiting: the Workshop Manager raises one first, ticking Pressure test.' : 'No request is waiting for its report: the Workshop Manager raises one first.') : 'Its items are the report\'s parts; the report is on its step.'}>
-              <Select id="rec-request" value={requestId} onChange={(e) => setRequestId(e.target.value)}>
+              <Select id="rec-request" value={requestId} onChange={(e) => {
+                // Nothing to type into until the new request's items are in: what was entered for another request isn't kept.
+                setRequestId(e.target.value); setParts([]); setSheets([]);
+              }}>
                 <option value="">Choose…</option>
                 {openRequests.map((q) => <option key={q.id} value={q.id}>{q.number} · {q.title}</option>)}
               </Select>

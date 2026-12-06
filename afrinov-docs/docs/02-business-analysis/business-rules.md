@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-004</b></td>
 <td align="center"><b><i>Business Rules</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=0ff21ce1af12 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=57114fb15ec1 -->
 
 # Business Rules
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rules added 2026-12-02 against 6bcf296
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rules added 2026-12-02 against 6bcf296; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 Rules inferred from the spreadsheet's structure and formulas, to be
 confirmed with the business owner (see assumptions register). The last
@@ -39,7 +39,7 @@ column says how the platform implements each rule today.
 | (new, no ID) | Every default the workbook import takes that someone must check is checked by a person | ADR-048 | A data exception per default of the kinds ADR-048 keeps (not Required Stock left blank), closed once as confirmed or fixed on Data to check |
 | (new, no ID) | A quality plan is approved by the Workshop Manager, signed in the system column by column, and never changed once approved except by an approved revision | Quality's paper QCP (ADR-055, ADR-060) | Approval by role; each clearance by role, a client's person only for their projects; one draft and one approved plan per project |
 | (new, no ID) | A step's Quality and client clearances wait for its requested inspection; an out-of-tolerance reading or any pressure drop in a cylinder test raises an NCR | Quality's paper forms (ADR-062 to ADR-064) | Refused while a request on the step is open; NCRs raised on submission |
-| (new, no ID) | A project is not completed with its quality file open | ADR-051, ADR-056 | Refused while a plan is a draft, an NCR is open, or a clearance on the plan in force is still to sign |
+| (new, no ID) | A project is not completed with its quality file open | ADR-051, ADR-060 | Refused while a plan is a draft, an NCR is open, or a clearance on the plan in force is still to sign |
 | (new, no ID) | The client's data pack is released only when complete | ADR-052, ADR-053 | Approved only from the signed index, as the latest version, with no gaps and nothing changed since |
 
 *Unverified:* the "Source" column describes the July workbook, which is not

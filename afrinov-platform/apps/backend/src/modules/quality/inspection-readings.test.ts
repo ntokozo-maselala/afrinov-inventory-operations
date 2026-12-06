@@ -38,6 +38,7 @@ describe('a reading against its limits', () => {
   it('takes the Quality Engineer\'s PASS or FAIL where it can\'t work it out', () => {
     expect(resultOf({ nominal: 'M12', tolerance: 'Go / No-go', measured: 'OK' })).toBeNull();
     expect(resultOf({ nominal: 'M12', tolerance: 'Go / No-go', measured: 'OK', judged: 'PASS' })).toBe('PASS');
+    expect(resultOf({ nominal: 'M12', tolerance: 'Go / No-go', measured: 'Tight', judged: 'FAIL' })).toBe('FAIL');
     // Worked out, a judgement given doesn't change it.
     expect(resultOf({ nominal: '7', tolerance: '±0.5', measured: '9', judged: 'PASS' })).toBe('OUT');
     expect(resultOf({ nominal: '7', tolerance: '±0.5', measured: '' })).toBeNull();

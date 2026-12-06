@@ -186,6 +186,10 @@ describe('Data pack index over real HTTP', () => {
     const sign = (api: ReturnType<typeof client>, party: string, remark?: string) => api<Index & ApiErrorBody>('POST', `/data-pack-indexes/${rev.id}/sign-offs`, { party, remark });
     const waitingOf = async (api: ReturnType<typeof client>) => (await api<Array<{ id: string; waitingFor: string }>>('GET', '/data-pack-indexes/waiting')).body.find((w) => w.id === rev.id)?.waitingFor;
 
+    // Nothing is before the Workshop, so nothing to send back, until Quality signs it off.
+    const unsent = await workshop<ApiErrorBody>('POST', `/data-pack-indexes/${rev.id}/send-back`, { note: 'Too early' });
+    expect(unsent.status).toBe(409);
+    expect(unsent.body.error.message).toContain('nothing to send back');
     // Quality first, by a Quality Engineer.
     const early = await sign(workshop, 'WORKSHOP');
     expect(early.status).toBe(409);
@@ -259,6 +263,12 @@ describe('Data pack index over real HTTP', () => {
     expect(paper.status).toBe(200);
     expect(await paper.json()).toMatchObject({ revision: 3, status: 'SIGNED', signedIn: 'PAPER', signOffs: {} });
     expect(await prisma.dataPackIndexSignOff.count({ where: { indexId: rev.id } })).toBe(0);
+    // The sign-off it replaced is kept in the audit log: who, as what, and when.
+    const sign = await prisma.auditLogEntry.findFirst({ where: { entityType: 'DataPackIndex', entityId: rev.id, action: 'SIGN' }, select: { after: true } });
+    const replaced = (sign!.after as { signOffsReplaced: Array<{ party: string; signerName: string; signerRole: string; signedAt: string }> }).signOffsReplaced;
+    expect(replaced).toHaveLength(1);
+    expect(replaced[0]).toMatchObject({ party: 'QUALITY', signerName: `quality ${run}`, signerRole: 'QUALITY_ENGINEER' });
+    expect(Number.isNaN(Date.parse(replaced[0]!.signedAt))).toBe(false);
   });
 
   it('rolls migration 96 back and forward again, inside a transaction it then undoes', async () => {

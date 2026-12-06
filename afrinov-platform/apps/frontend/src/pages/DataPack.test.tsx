@@ -89,8 +89,17 @@ describe('Data pack index signed off in the system (ADR-070)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Sign-off index Rev 1 as Afrinov Quality?' });
     expect(within(dialog).getByText(/You confirm, as Afrinov Quality, that Rev 1 lists what the data pack for AFRI-1404 will hold/)).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText('Remark (optional)'), { target: { value: 'Agreed with the client' } });
+    // The server signs it off; the index shown is then the one it returns.
+    mockPost.mockImplementationOnce(async () => {
+      indexes = { ...indexes, draft: indexRev('DRAFT', { signOffs: { QUALITY: signOff('u-qe', 'M. Khoza', 'QUALITY_ENGINEER', 'Agreed with the client') } }) };
+      return indexes.draft;
+    });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Sign-off' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/data-pack-indexes/ix-DRAFT/sign-offs', { party: 'QUALITY', remark: 'Agreed with the client' }));
+    const index = screen.getByRole('region', { name: 'Index' });
+    expect(await within(index).findByText('Awaiting Workshop sign-off')).toBeInTheDocument();
+    expect(within(index).getByText('Agreed with the client')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Sign-off index Rev 1/ })).not.toBeInTheDocument();
   });
 
   it('locks the draft once Quality has signed off, and lets its signer take it back', async () => {

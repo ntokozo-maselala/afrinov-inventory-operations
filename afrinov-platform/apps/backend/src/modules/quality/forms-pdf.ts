@@ -223,9 +223,11 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
         row([letter(n), f.feature, f.nominal, f.tolerance, f.instrument, f.instrumentId, ''], false);
         if (f.measured) {
           // The reading, in the Measured Size cell: blue as written in, red when out of tolerance or failed.
-          const bad = f.result === 'OUT' || f.result === 'FAIL';
+          // The result worked out on submitting, else the Quality Engineer's PASS or FAIL where the limits can't be read.
+          const res = f.result ?? f.judged;
+          const bad = res === 'OUT' || res === 'FAIL';
           const x = M + cols.slice(0, 6).reduce((a, b) => a + b, 0);
-          const mark = f.result === 'PASS' || f.result === 'FAIL' ? `${f.measured}  (${f.result === 'PASS' ? 'pass' : 'fail'})` : bad ? `${f.measured}  (out)` : f.measured;
+          const mark = res === 'PASS' || res === 'FAIL' ? `${f.measured}  (${res === 'PASS' ? 'pass' : 'fail'})` : bad ? `${f.measured}  (out)` : f.measured;
           doc.font(bad ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).fillColor(bad ? '#b91c1c' : '#1d4ed8').text(mark, x + 3, y - ROW + (ROW - 9) / 2, { width: cols[6]! - 6, align: 'center', lineBreak: false, ellipsis: true });
           doc.fillColor(INK);
         }
@@ -390,7 +392,7 @@ export function printCylinderTest(t: CylinderTestForm): Promise<Buffer> {
         tableRow(sw, ['Test Pressure (Bar)', 'Hold Time', 'Pressure Drop', 'Leakage', 'Rod Movement', 'Result'], true);
         const dropped = st.pressureDrop !== '' && Number(String(st.pressureDrop).replace(',', '.')) !== 0;
         const staticFail = dropped || st.leakage === true || st.rodMovement === 'NOT_SMOOTH';
-        const staticDone = !!st.testPressure && st.pressureDrop !== '' && st.leakage !== null && !!st.rodMovement;
+        const staticDone = !!st.testPressure && !!st.holdTime?.trim() && st.pressureDrop !== '' && st.leakage !== null && !!st.rodMovement;
         tableRow(sw, [st.testPressure, st.holdTime, st.pressureDrop === '' ? '' : `${st.pressureDrop} Bar`, yesNo(st.leakage, 'Yes', 'No'), st.rodMovement === 'SMOOTH' ? 'Smooth' : st.rodMovement === 'NOT_SMOOTH' ? 'Not smooth' : '', staticDone ? (staticFail ? 'FAIL' : 'PASS') : ''],
           false, [false, false, dropped, st.leakage === true, st.rodMovement === 'NOT_SMOOTH', staticFail]);
         y += 10;
@@ -506,13 +508,18 @@ export function printInspectionRequest(q: InspectionRequestForm): Promise<Buffer
     label('Item(s) description', X + iw + 5, y + 8, Wd - iw - 10, true);
     y += RH + 4;
     const rows = Math.max(4, q.items.length);
+    // What follows the items: the types, parties, dates, contact, signature and notes (10 rows and the notes), kept clear
+    // of the footer's addresses.
+    const REST = RH * 10 + 6 + 54;
+    const limit = H - M - 46;
     for (let i = 0; i < rows; i++) {
-      if (y + RH > H - M - 230 && i < rows - 1 && i >= 4) { doc.addPage(); y = M; }
+      if (y + RH > limit - REST && i < rows - 1 && i >= 4) { doc.addPage(); y = M; }
       cell(X, y, iw, RH); cell(X + iw, y, Wd - iw, RH);
       const it = q.items[i];
       if (it) { value(it.itemNo, X + 5, y + 7, iw - 10); value(it.description, X + iw + 5, y + 7, Wd - iw - 10); }
       y += RH;
     }
+    if (y + REST > limit) { doc.addPage(); y = M; }
     cell(X, y, Wd, RH); label('Type of inspection: (tick where applicable)', X + 5, y + 7, Wd - 10, true); y += RH;
     const types: Array<[string, string]> = [
       ['MATERIAL_IDENTIFICATION', 'Material identification'], ['VISUAL', 'Visual inspection'], ['DIMENSIONAL', 'Dimensional inspection'],

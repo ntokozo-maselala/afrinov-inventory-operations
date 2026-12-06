@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../../shared/db.js', () => ({ prisma: {} }));
+const { pdfText } = await import('../../test-support/pdf-text.js');
 const { checkedItems, itemOf, indexNumber, printIndex, itemsHashOf, initialAndSurname } = await import('./data-pack-index.service.js');
 
 const base = [
@@ -71,6 +72,9 @@ describe('signed off in the system (ADR-070)', () => {
     });
     const { PDFDocument } = await import('pdf-lib');
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+    // Each signer and date, in the block.
+    const text = pdfText(pdf);
+    for (const s of ['P. Mahlangu', '28/11/2026', 'S. Dlamini', '27/11/2026']) expect(text).toContain(s);
   });
 });
 

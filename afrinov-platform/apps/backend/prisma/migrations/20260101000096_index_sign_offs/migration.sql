@@ -23,6 +23,8 @@ ALTER TABLE "data_pack_indexes" ADD COLUMN "sent_back_note" TEXT;
 ALTER TABLE "data_pack_indexes" ADD COLUMN "sent_back_by_id" TEXT;
 ALTER TABLE "data_pack_indexes" ADD COLUMN "sent_back_at" TIMESTAMP(3);
 ALTER TABLE "data_pack_indexes" ADD CONSTRAINT "data_pack_indexes_sent_back_note_check" CHECK ("sent_back_note" IS NULL OR char_length(btrim("sent_back_note")) BETWEEN 1 AND 1000);
+-- Sent back with what to change and when, both or neither.
+ALTER TABLE "data_pack_indexes" ADD CONSTRAINT "data_pack_indexes_sent_back_pair_check" CHECK (("sent_back_note" IS NULL) = ("sent_back_at" IS NULL));
 ALTER TABLE "data_pack_indexes" ADD CONSTRAINT "data_pack_indexes_sent_back_by_id_fkey" FOREIGN KEY ("sent_back_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- CreateTable

@@ -130,7 +130,7 @@ export function ReportSignatures({ fields, internal }: { fields: Record<string, 
           return (
             <li key={row} className="flex flex-wrap justify-between gap-2 px-3 py-2">
               <span className="text-surface-700">{internal ? SIGNATURE_LABEL[row] : 'Quality Engineer'}{row === 'REVIEWED' ? ' (a Quality Engineer)' : row === 'APPROVED' ? ' (the Workshop Manager)' : ''}</span>
-              {s ? <span><span className="font-medium">{s.by}</span> <span className="text-success-700">Approved</span> <span className="text-surface-500">{formatDateTime(s.at)}</span></span>
+              {s ? <span><span className="font-medium">{s.by}</span> <span className="text-success-700">Signed off in system</span> <span className="text-surface-500">{formatDateTime(s.at)}</span></span>
                 : <span className="text-surface-500">Waiting</span>}
             </li>
           );

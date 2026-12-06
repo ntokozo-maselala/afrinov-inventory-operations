@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-002</b></td>
 <td align="center"><b><i>Afrinov Inventory &amp; Operations Platform — Documentation</i></b><br><i>Index</i></td>
-<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-002 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=a6e7353d95eb -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-002 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=26c1f30913fd -->
 
 # Afrinov Inventory & Operations Platform — Documentation
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 This is the full documentation set for moving Afrinov from a family of
 `.xlsm` spreadsheets to a proper multi-user inventory & operations system,

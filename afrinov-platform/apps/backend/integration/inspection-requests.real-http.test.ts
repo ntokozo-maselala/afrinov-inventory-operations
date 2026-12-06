@@ -11,6 +11,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
+import { pdfText } from '../src/test-support/pdf-text.js';
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000091_inspection_requests.sql');
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000091_inspection_requests/migration.sql');
@@ -185,6 +186,7 @@ describe('Requests for inspection over real HTTP', () => {
     expect(res.body.fields).toMatchObject({ contactPerson: `quality ${run}`, requestedAs: 'QUALITY_ENGINEER' });
     const pdf = await fetch(`http://127.0.0.1:${server.port}/api/v1/quality-records/${res.body.id}/print`, { headers: { authorization: `Bearer ${qualityToken}` } });
     expect(pdf.status).toBe(200);
+    expect(pdfText(Buffer.from(await pdf.arrayBuffer()))).toContain(`quality ${run}, Quality Engineer`);
     // Its report is prepared from it as from any request.
     expect((await record(quality, { kind: 'INSPECTION_REPORT', inspectionRequestId: res.body.id, fields: { variant: 'EXTERNAL' } })).status).toBe(201);
   });

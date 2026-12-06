@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-006</b></td>
 <td align="center"><b><i>Domain Overview</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-006 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=cba5a775e5bd -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-006 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=212d65b1a759 -->
 
 # Domain Overview
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; domains table against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; domains table against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 ## Domains identified
 | Domain | Responsibility | Backend module | Status |
@@ -20,7 +20,7 @@
 | Inventory | Materials (with units, packs and earlier codes), locations (racks are locations), ledger, balances, counts, tools, write-off and issue approvals, slip confirmations, the daily stock check | `inventory/` | Implemented |
 | Operations | Projects, their schedules of steps (job tracking), and recipients ("Issued To") | `operations/` | Implemented: projects are a full master record, not reference-only |
 | Sales | Sales RFQs that price a job for a client, and the labour rates they use | `sales/` | Implemented; on unless `PROCUREMENT_ENABLED=false` |
-| Quality | Each project's Quality Control Plan, its records (NCR, concession, technical query, COC, documents, inspection reports) and the data pack | `quality/` | Implemented (ADR-049 to ADR-071); pilot not started |
+| Quality | Each project's Quality Control Plan, its records (NCR, concession, technical query, COC, documents, requests for inspection, inspection reports, hydraulic cylinder tests) and the data pack | `quality/` | Implemented (ADR-049 to ADR-071); pilot not started |
 | Reporting | Read-only reports and Excel/PDF exports; closed months | `reporting/` | Implemented |
 | Identity & Access | Users, roles, permissions, sign-ins; audit log | `identity/`, `audit/` | Implemented |
 | Workbook import | One-off import of the stock workbook, and what it couldn't know (Data to check) | `migration/`, `data-exceptions/` | Implemented (ADR-015, ADR-048) |

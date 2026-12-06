@@ -27,6 +27,10 @@ describe('a hydraulic cylinder test (ADR-064)', () => {
     expect(f).toEqual(['cycle 1 reached 205 mm of the 210 mm stroke', 'cycle 1 leaked', 'the rod did not move smoothly', 'final check "Seals inspected and acceptable" is NO']);
   });
 
+  it('fails a leak in the static test', () => {
+    expect(judge(sheet({ staticTest: { testPressure: '10', holdTime: '20 min', pressureDrop: '0', leakage: true, rodMovement: 'SMOOTH' } })).failures).toEqual(['the static test leaked']);
+  });
+
   it('asks a double acting cylinder whether each cycle retracted', () => {
     expect(judge(sheet({ testType: 'DOUBLE_ACTING' })).missing).toEqual(['AFRI-1420 i: whether cycle 1 retracted']);
     expect(judge(sheet({ testType: 'DOUBLE_ACTING', cycles: [{ extendPressure: '10', strokeAchieved: '210', leakage: false, retracted: false, remarks: '' }] })).failures).toEqual(['cycle 1 did not retract as it should']);
@@ -36,6 +40,17 @@ describe('a hydraulic cylinder test (ADR-064)', () => {
     const m = judge(sheet({ hydraulicFluid: '', cycles: [{ extendPressure: '10', strokeAchieved: '', leakage: null, remarks: 'x' }], staticTest: { testPressure: '10', holdTime: '20 min', pressureDrop: '', leakage: false, rodMovement: 'SMOOTH' }, checks: {} })).missing;
     expect(m.slice(0, 4)).toEqual(['AFRI-1420 i: the hydraulic fluid', "AFRI-1420 i: cycle 1's stroke achieved", 'AFRI-1420 i: whether cycle 1 leaked', 'AFRI-1420 i: the pressure drop (0 if none)']);
     expect(m).toContain('AFRI-1420 i: final check "Full stroke achieved"');
+  });
+
+  it('needs the bore, rod and operating pressure, takes no negative figure, and needs the hold time', () => {
+    expect(judge(sheet({ bore: '', rod: '', operatingPressure: '' })).missing).toEqual(['AFRI-1420 i: the bore diameter', 'AFRI-1420 i: the rod diameter', 'AFRI-1420 i: the operating pressure']);
+    expect(judge(sheet({ testPressure: '-10' })).missing).toContain('AFRI-1420 i: the test pressure');
+    expect(judge(sheet({ staticTest: { testPressure: '10', holdTime: '', pressureDrop: '-1', leakage: false, rodMovement: 'SMOOTH' } })).missing).toEqual(['AFRI-1420 i: the hold time', 'AFRI-1420 i: the pressure drop (0 if none)']);
+  });
+
+  it('counts a cycle where only the retraction is entered', () => {
+    const m = judge(sheet({ testType: 'DOUBLE_ACTING', cycles: [{ extendPressure: '10', strokeAchieved: '210', leakage: false, retracted: true, remarks: '' }, { extendPressure: '', strokeAchieved: '', leakage: null, retracted: true, remarks: '' }] })).missing;
+    expect(m).toContain("AFRI-1420 i: cycle 2's extend pressure");
   });
 
   it('reads a sheet entered before ADR-066 by its cylinder type', () => {

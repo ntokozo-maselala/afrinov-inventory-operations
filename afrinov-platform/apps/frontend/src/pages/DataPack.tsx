@@ -94,17 +94,20 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
   const quality = signOffs.QUALITY;
   const reload = () => { overview.reload(); indexes.reload(); };
 
-  async function act(fn: () => Promise<unknown>, done: string, key?: ReturnType<typeof useIdempotencyKey>) {
+  /** Runs an action; true once it succeeded, so a dialog stays open, with what was typed, when it fails. */
+  async function act(fn: () => Promise<unknown>, done: string, key?: ReturnType<typeof useIdempotencyKey>): Promise<boolean> {
     setBusy(true);
     try {
       await fn();
       key?.confirm();
       toast.success(done);
       reload();
+      return true;
     } catch (err) {
       key?.resolve(err);
       const t = errorToast(err);
       toast.error(t.title, t.description);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -117,8 +120,7 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
 
   async function signOff(party: IndexParty, remark: string | null) {
     if (!current) return;
-    await act(() => api.post(`/data-pack-indexes/${current.id}/sign-offs`, { party, remark }), party === 'QUALITY' ? `Signed off as Afrinov Quality: Rev ${current.revision} is locked` : `Index Rev ${current.revision} signed`);
-    setSigning(null);
+    if (await act(() => api.post(`/data-pack-indexes/${current.id}/sign-offs`, { party, remark }), party === 'QUALITY' ? `Signed off as Afrinov Quality: Rev ${current.revision} is locked` : `Index Rev ${current.revision} signed`)) setSigning(null);
   }
 
   if (overview.error && !overview.stale) return <ErrorState error={overview.error} onRetry={overview.reload} />;
@@ -229,6 +231,8 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
                   const s = signOffs[party];
                   const draft = current.status === 'DRAFT';
                   const mineToSign = draft && !s && (party === 'QUALITY' ? canManage : signsWorkshop && !!quality && quality.by.id !== user?.id);
+                  // Sending back needs no second person: whoever signs for the Workshop may send it back, even one who signed for Quality.
+                  const mayReturn = draft && !s && party === 'WORKSHOP' && signsWorkshop && !!quality;
                   return (
                     <tr key={party} className="border-t border-surface-200">
                       <th scope="row" className="p-2 text-left font-normal">{PARTY_LABEL[party]}</th>
@@ -237,7 +241,7 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
                       <td className="p-2">{s ? formatDateTime(s.at) : '—'}</td>
                       <td className="p-2 text-right whitespace-nowrap">
                         {mineToSign && <Button size="sm" variant="primary" disabled={busy} aria-label={`Sign-off as ${PARTY_LABEL[party]}`} onClick={() => setSigning(party)}>Sign-off</Button>}
-                        {mineToSign && party === 'WORKSHOP' && <Button size="sm" variant="ghost" disabled={busy} className="ml-1" onClick={() => setSendingBack(true)}>Send back</Button>}
+                        {mayReturn && <Button size="sm" variant="ghost" disabled={busy} className="ml-1" onClick={() => setSendingBack(true)}>Send back</Button>}
                         {draft && s && s.by.id === user?.id && !closed && <Button size="sm" variant="ghost" loading={busy} onClick={() => void act(() => api.del(`/data-pack-indexes/${current.id}/sign-offs/${party}`), 'Sign-off taken back')}>Take back</Button>}
                         {draft && !s && party === 'WORKSHOP' && signsWorkshop && quality?.by.id === user?.id && <span className="text-xs text-surface-500">Signed off by someone else</span>}
                       </td>
@@ -288,7 +292,7 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
       {sendingBack && current && (
         <IndexSendBackDialog
           busy={busy} onClose={() => setSendingBack(false)}
-          onSend={(note) => void act(() => api.post(`/data-pack-indexes/${current.id}/send-back`, { note }), `Rev ${current.revision} sent back to Quality`).then(() => setSendingBack(false))}
+          onSend={(note) => void act(() => api.post(`/data-pack-indexes/${current.id}/send-back`, { note }), `Rev ${current.revision} sent back to Quality`).then((ok) => { if (ok) setSendingBack(false); })}
         />
       )}
       {approving && (

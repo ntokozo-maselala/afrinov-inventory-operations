@@ -153,9 +153,11 @@ export interface UpdateUserInput {
  * A client's person holds the CLIENT role alone (the client fence keys on it), and only they are given projects
  * (ADR-060). The projects must exist. Returns the phone as kept, trimmed or null.
  */
-async function checkClientAndPhone(roleNames: string[], clientProjects: string[] | undefined, phone: string | null | undefined, db: Prisma.TransactionClient | typeof prisma) {
+async function checkClientAndPhone(roleNames: string[], clientProjects: string[] | undefined, phone: string | null | undefined, db: Prisma.TransactionClient | typeof prisma, projectsHeld = 0) {
   const client = roleNames.includes('CLIENT');
   if (client && roleNames.length > 1) throw Errors.validation('A client account holds the Client role alone.');
+  // A client's person signs in only for the projects given: one with none could do nothing.
+  if (client && (clientProjects !== undefined ? clientProjects.length === 0 : projectsHeld === 0)) throw Errors.validation('Give a client account at least one project.');
   if (!client && clientProjects && clientProjects.length > 0) throw Errors.validation('Only a client account is given projects.');
   if (clientProjects && clientProjects.length > 0) {
     const found = await db.project.count({ where: { projectNumber: { in: clientProjects } } });
@@ -240,7 +242,7 @@ export const UserService = {
           action: 'CREATE',
           entityType: 'User',
           entityId: user.id,
-          after: { email: user.email, name: user.name, roles: input.roleNames, mustChangePassword: input.mustChangePassword !== false, phone: phone ?? null, clientProjects: input.clientProjects ?? [] } as Prisma.InputJsonValue,
+          after: { email: user.email, name: user.name, roles: input.roleNames, mustChangePassword: input.mustChangePassword !== false, phone: phone ?? null, clientProjects: [...new Set(input.clientProjects ?? [])] } as Prisma.InputJsonValue,
         },
       });
       return user;
@@ -266,7 +268,7 @@ export const UserService = {
     if (input.name !== undefined) data.name = input.name;
     if (input.active !== undefined) data.active = input.active;
     const rolesAfter = input.roleNames ?? before.roles.map((r) => r.role.name as string);
-    const phone = await checkClientAndPhone(rolesAfter, input.clientProjects, input.phone, prisma);
+    const phone = await checkClientAndPhone(rolesAfter, input.clientProjects, input.phone, prisma, (before.clientProjects ?? []).length);
     if (phone !== undefined) data.phone = phone;
     // No longer a client's person: the projects they were given go too. Untouched when no client is involved.
     const hadProjects = (before.clientProjects ?? []).length > 0;
@@ -295,9 +297,10 @@ export const UserService = {
       }
       if (projectsAfter !== undefined) {
         await tx.clientProjectAccess.deleteMany({ where: { userId: input.id, projectNumber: { notIn: projectsAfter } } });
-        const had = new Set((before.clientProjects ?? []).map((c) => c.projectNumber));
+        // Read under the lock: another Admin may have saved the same projects meanwhile.
+        const had = new Set((await tx.clientProjectAccess.findMany({ where: { userId: input.id }, select: { projectNumber: true } })).map((c) => c.projectNumber));
         const added = [...new Set(projectsAfter)].filter((p) => !had.has(p));
-        if (added.length) await tx.clientProjectAccess.createMany({ data: added.map((projectNumber) => ({ userId: input.id, projectNumber, grantedById: actorId })) });
+        if (added.length) await tx.clientProjectAccess.createMany({ data: added.map((projectNumber) => ({ userId: input.id, projectNumber, grantedById: actorId })), skipDuplicates: true });
       }
       // Someone must always be able to manage users and settings (system audit
       // F2), and once two can, two stay: one resets the other's forgotten

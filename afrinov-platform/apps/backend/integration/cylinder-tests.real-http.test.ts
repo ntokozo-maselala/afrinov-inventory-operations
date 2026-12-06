@@ -244,6 +244,21 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect((await PDFDocument.load(await pdf.arrayBuffer())).getPageCount()).toBe(3);
   });
 
+  it("isn't edited by PATCH, and withdrawn once released it reopens its request for another", async () => {
+    expect((await get(both.id)).status).toBe('CLOSED');
+    const withdrawn = await act(quality, testRec.id, { action: 'WITHDRAW', note: 'Release signed against the wrong job' });
+    expect(withdrawn.status).toBe(200);
+    const req = await get(both.id);
+    expect(req.status).toBe('OPEN');
+    expect(req.events.at(-1)).toMatchObject({ action: 'REOPENED', data: { report: testRec.number } });
+    const again = await record(quality, { kind: 'CYLINDER_TEST', inspectionRequestId: both.id });
+    expect(again.status).toBe(201);
+    // Its results are entered through the test itself, never patched in, even while it is open.
+    const patched = await quality<ApiErrorBody>('PATCH', `/quality-records/${again.body.id}`, { fields: { sheets: [] } });
+    expect(patched.status).toBe(400);
+    expect(patched.body.error.message).toContain('on the test itself');
+  });
+
   it('rolls migration 94 back and forward again, inside a transaction it then undoes', async () => {
     const tests = async (db: Pick<typeof prisma, '$queryRaw'>) => (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM quality_records WHERE kind::text = 'CYLINDER_TEST'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {

@@ -1,15 +1,7 @@
 import { useAuth } from '../auth';
+export { isClientOnly } from '../lib/clientRole';
 
 export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'CLIENT';
-
-/**
- * A client's person (ADR-060): their only role is CLIENT. The server keeps them to the quality plans of the projects
- * an Admin gave them (the client fence); the app shows them only Quality Control.
- */
-export function isClientOnly(roles: readonly string[] | undefined): boolean {
-  const upper = (roles ?? []).map((r) => r.toUpperCase());
-  return upper.length > 0 && upper.every((r) => r === 'CLIENT');
-}
 
 export function useHasRole(requiredRoles: RoleName | RoleName[]): boolean {
   const { user } = useAuth();

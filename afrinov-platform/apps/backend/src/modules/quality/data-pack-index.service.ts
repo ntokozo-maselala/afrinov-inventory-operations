@@ -299,14 +299,15 @@ export const DataPackIndexService = {
       const idx = await lockIndex(id, tx);
       if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is already ${idx.status.toLowerCase()}.`);
       // ADR-070: signed on paper instead; a sign-off begun in the system gives way to it, and stays in the audit log.
-      const replaced = await tx.dataPackIndexSignOff.deleteMany({ where: { indexId: id } });
+      const replaced = await tx.dataPackIndexSignOff.findMany({ where: { indexId: id }, select: { party: true, signedById: true, signerName: true, signerRole: true, remark: true, itemsHash: true, signedAt: true } });
+      await tx.dataPackIndexSignOff.deleteMany({ where: { indexId: id } });
       await tx.dataPackIndex.updateMany({ where: { projectNumber: idx.projectNumber, status: 'SIGNED' }, data: { status: 'SUPERSEDED' } });
       const signed = await tx.dataPackIndex.update({
         where: { id },
         data: { status: 'SIGNED', signedFileName: fileName, signedContentType: contentType, signedSize: file.data.length, signedData: new Uint8Array(file.data), signedUploadedById: actorId, signedUploadedAt: new Date() },
         select,
       });
-      await audit(tx, actorId, 'SIGN', id, { revision: idx.revision, fileName, size: file.data.length, ...(replaced.count ? { signOffsReplaced: replaced.count } : {}) });
+      await audit(tx, actorId, 'SIGN', id, { revision: idx.revision, fileName, size: file.data.length, ...(replaced.length ? { signOffsReplaced: replaced.map((o) => ({ ...o, signedAt: o.signedAt.toISOString() })) } : {}) });
       return view(signed);
     });
   },
@@ -332,7 +333,9 @@ export const DataPackIndexService = {
     const workshop = x.signOffs.find((o) => o.party === 'WORKSHOP');
     if (x.status === 'SUPERSEDED') throw Errors.invalidState(`Rev ${x.revision} has been superseded.`);
     if (x.status === 'SIGNED' && (x.signedUploadedAt || !workshop)) throw Errors.invalidState(`Rev ${x.revision} was signed on paper: download its signed copy.`);
-    const plan = await db.qualityPlan.findFirst({ where: { projectNumber: x.projectNumber, status: { in: ['APPROVED', 'DRAFT'] } }, orderBy: { revision: 'desc' }, select: { item: true, clientOrderNumber: true } });
+    // The plan in force, as the pack is made from it; a draft only while there is none.
+    const plan = (await db.qualityPlan.findFirst({ where: { projectNumber: x.projectNumber, status: 'APPROVED' }, select: { item: true, clientOrderNumber: true } }))
+      ?? (await db.qualityPlan.findFirst({ where: { projectNumber: x.projectNumber, status: 'DRAFT' }, orderBy: { revision: 'desc' }, select: { item: true, clientOrderNumber: true } }));
     const row = (party: IndexParty) => {
       const o = x.signOffs.find((s) => s.party === party);
       return o ? { name: initialAndSurname(o.signerName), date: paperDate(o.signedAt) } : undefined;
@@ -417,6 +420,10 @@ export const DataPackIndexService = {
       if (!WORKSHOP_SIGNERS.some((r) => roles.includes(r))) throw Errors.forbidden('An index is sent back by the Workshop Manager, or the Director standing in.');
       const idx = await lockIndex(id, tx);
       if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is already ${idx.status.toLowerCase()}.`);
+      // Sent back is what Afrinov Quality put forward: a draft Quality hasn't signed off isn't before the Workshop yet.
+      if (!(await tx.dataPackIndexSignOff.findUnique({ where: { indexId_party: { indexId: id, party: 'QUALITY' } }, select: { id: true } }))) {
+        throw Errors.invalidState(`Rev ${idx.revision} isn't signed off by Afrinov Quality yet: there is nothing to send back.`);
+      }
       const taken = await tx.dataPackIndexSignOff.deleteMany({ where: { indexId: id } });
       await tx.dataPackIndex.update({ where: { id }, data: { sentBackNote, sentBackById: actorId, sentBackAt: new Date() } });
       await audit(tx, actorId, 'SEND_BACK', id, { revision: idx.revision, note: sentBackNote, signOffsTakenBack: taken.count });

@@ -7,6 +7,7 @@
 
 DROP TABLE IF EXISTS "data_pack_index_sign_offs";
 ALTER TABLE "data_pack_indexes" DROP CONSTRAINT IF EXISTS "data_pack_indexes_sent_back_by_id_fkey";
+ALTER TABLE "data_pack_indexes" DROP CONSTRAINT IF EXISTS "data_pack_indexes_sent_back_pair_check";
 ALTER TABLE "data_pack_indexes" DROP CONSTRAINT IF EXISTS "data_pack_indexes_sent_back_note_check";
 ALTER TABLE "data_pack_indexes" DROP COLUMN IF EXISTS "sent_back_at";
 ALTER TABLE "data_pack_indexes" DROP COLUMN IF EXISTS "sent_back_by_id";

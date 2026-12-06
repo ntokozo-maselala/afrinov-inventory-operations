@@ -164,11 +164,14 @@ export function printQcp(p: QcpPrint): Promise<Buffer> {
         signed('C', 'CLIENT'),
       ];
       const anySigned = (['A', 'B', 'C'] as const).some((k) => p.signers?.[k]?.names.length);
-      if (y + 6 + signRows.length * 15 > bottom) { doc.addPage({ size: 'A4', layout: 'landscape', margin: M }); y = header(); }
+      // A row grows to show every signer and telephone, never cutting a name short.
+      doc.font('Helvetica').fontSize(7);
+      const heights = signRows.map((r) => Math.max(15, ...r.map((c, j) => (c ? doc.heightOfString(c, { width: sw[j]! - 6 }) + 6 : 0))));
+      if (y + 6 + heights.reduce((a, b) => a + b, 0) > bottom) { doc.addPage({ size: 'A4', layout: 'landscape', margin: M }); y = header(); }
       y += 6;
       signRows.forEach((r, i) => {
-        r.forEach((c, j) => cell(sx[j]!, y, sw[j]!, 15, c, { bold: i === 0 || j < 2, align: i === 0 || j === 0 ? 'center' : 'left' }));
-        y += 15;
+        r.forEach((c, j) => cell(sx[j]!, y, sw[j]!, heights[i]!, c, { bold: i === 0 || j < 2, align: i === 0 || j === 0 ? 'center' : 'left' }));
+        y += heights[i]!;
       });
       // As on the data pack index (ADR-070): it was signed off in the system, in place of signatures and a stamp.
       // Only where it fits: it never takes the signatures onto a page of their own.

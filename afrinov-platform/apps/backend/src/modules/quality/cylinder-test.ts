@@ -97,8 +97,14 @@ export function numberOf(value: unknown): number | null {
   return /^[-+]?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
 }
 
-/** A cycle with anything entered in it. */
-export const usedCycle = (c: StrokeCycle | undefined) => !!c && !!(c.extendPressure || c.strokeAchieved || (c.leakage !== null && c.leakage !== undefined) || c.remarks);
+/** A number not below zero, as a pressure, length or time is; null otherwise. */
+export function amountOf(value: unknown): number | null {
+  const n = numberOf(value);
+  return n !== null && n >= 0 ? n : null;
+}
+
+/** A cycle with anything entered in it, a retraction included. */
+export const usedCycle = (c: StrokeCycle | undefined) => !!c && !!(c.extendPressure || c.strokeAchieved || (c.leakage !== null && c.leakage !== undefined) || (c.retracted !== null && c.retracted !== undefined) || c.remarks);
 
 function judgeChecks(sheet: TestSheet, missing: string[], failures: string[]) {
   for (const [key, label] of checksOf(testTypeOf(sheet))) {
@@ -117,28 +123,33 @@ export function judge(sheet: TestSheet): { missing: string[]; failures: string[]
   const failures: string[] = [];
   const name = sheet.serialNo;
   const type = testTypeOf(sheet);
-  if (numberOf(sheet.testPressure) === null) missing.push(`${name}: the test pressure`);
+  // A pressure, length or time is never negative: one entered so is still to be filled in.
+  if (amountOf(sheet.testPressure) === null) missing.push(`${name}: the test pressure`);
   if (type === 'MECHANICAL_SEAL') {
     // ADR-066: a seal passes with no leakage and every final check YES.
     if (!sheet.sealType?.trim()) missing.push(`${name}: the seal type`);
     if (!sheet.testMedium?.trim()) missing.push(`${name}: the test medium`);
     const w = sheet.waterTest ?? { testPressure: '', holdTime: '', leakage: null, remarks: '' };
-    if (numberOf(w.testPressure) === null) missing.push(`${name}: the water test pressure`);
-    if (numberOf(w.holdTime) === null) missing.push(`${name}: the hold time in minutes`);
+    if (amountOf(w.testPressure) === null) missing.push(`${name}: the water test pressure`);
+    if (amountOf(w.holdTime) === null) missing.push(`${name}: the hold time in minutes`);
     if (w.leakage === null || w.leakage === undefined) missing.push(`${name}: whether the seal leaked`);
     if (w.leakage === true) failures.push('the seal leaked in the water pressure test');
     judgeChecks(sheet, missing, failures);
     return { missing, failures };
   }
-  const stroke = numberOf(sheet.stroke);
+  const stroke = amountOf(sheet.stroke);
   if (stroke === null) missing.push(`${name}: the stroke length`);
+  // The cylinder's details, as the sheet asks for them.
+  if (amountOf(sheet.bore) === null) missing.push(`${name}: the bore diameter`);
+  if (amountOf(sheet.rod) === null) missing.push(`${name}: the rod diameter`);
+  if (amountOf(sheet.operatingPressure) === null) missing.push(`${name}: the operating pressure`);
   if (!sheet.hydraulicFluid?.trim()) missing.push(`${name}: the hydraulic fluid`);
   const cycles = (sheet.cycles ?? []).filter(usedCycle);
   if (cycles.length === 0) missing.push(`${name}: at least one stroke cycle`);
   cycles.forEach((c, i) => {
     const n = i + 1;
-    const achieved = numberOf(c.strokeAchieved);
-    if (numberOf(c.extendPressure) === null) missing.push(`${name}: cycle ${n}'s extend pressure`);
+    const achieved = amountOf(c.strokeAchieved);
+    if (amountOf(c.extendPressure) === null) missing.push(`${name}: cycle ${n}'s extend pressure`);
     if (achieved === null) missing.push(`${name}: cycle ${n}'s stroke achieved`);
     if (c.leakage === null || c.leakage === undefined) missing.push(`${name}: whether cycle ${n} leaked`);
     if (stroke !== null && achieved !== null && achieved < stroke) failures.push(`cycle ${n} reached ${achieved} mm of the ${stroke} mm stroke`);
@@ -149,9 +160,9 @@ export function judge(sheet: TestSheet): { missing: string[]; failures: string[]
     }
   });
   const s = sheet.staticTest ?? { testPressure: '', holdTime: '', pressureDrop: '', leakage: null, rodMovement: null };
-  if (numberOf(s.testPressure) === null) missing.push(`${name}: the static test pressure`);
+  if (amountOf(s.testPressure) === null) missing.push(`${name}: the static test pressure`);
   if (!s.holdTime?.trim()) missing.push(`${name}: the hold time`);
-  const drop = numberOf(s.pressureDrop);
+  const drop = amountOf(s.pressureDrop);
   if (drop === null) missing.push(`${name}: the pressure drop (0 if none)`);
   if (s.leakage === null || s.leakage === undefined) missing.push(`${name}: whether the static test leaked`);
   if (!s.rodMovement) missing.push(`${name}: the rod movement`);

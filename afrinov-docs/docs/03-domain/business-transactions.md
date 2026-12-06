@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-003</b></td>
 <td align="center"><b><i>Business Transaction Catalogue</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=e3301ec68aba -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=3c97d5b87556 -->
 
 # Business Transaction Catalogue
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows changed or added on 2026-12-02 against 6bcf296
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows changed or added on 2026-12-02 against 6bcf296; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 Each transaction lists the API operation that implements it, or **Planned**
 when no code path exists. Purchase-order and goods-receipt operations are
@@ -87,10 +87,10 @@ registered unless `PROCUREMENT_ENABLED=false`.
 | Approve a plan, or send it back with a note (Workshop Manager, Director) | `POST /quality-plans/:id/approve`, `POST /quality-plans/:id/send-back` |
 | Revise an approved plan, with a reason | `POST /quality-plans/:id/revisions` |
 | Sign a step's column of the plan in force, take a clearance back; print the plan | `POST /quality-plan-steps/:id/sign-offs`, `DELETE /quality-plan-steps/:id/sign-offs/:party`, `GET /quality-plans/:id/print` |
-| Raise a record (NCR, concession, technical query, COC, document, request for inspection, inspection report, hydraulic cylinder test), edit it, file it under an index item | `POST /projects/:projectNumber/quality-records`, `PATCH /quality-records/:id`, `PATCH /quality-records/:id/index-item` |
-| Move a record on (correct, close, approve, reject, answer, withdraw; measure, submit, review and send back a report or test) | `POST /quality-records/:id/actions` |
+| Raise a record (NCR, concession, technical query, COC, document, request for inspection, inspection report, hydraulic cylinder test), edit it, file it under an index item (all but a request for inspection, which isn't in the data pack) | `POST /projects/:projectNumber/quality-records`, `PATCH /quality-records/:id`, `PATCH /quality-records/:id/index-item` |
+| Move a record on (correct, close, approve, reject, answer, withdraw; measure, submit, review, approve and send back an inspection report; measure, submit and send back a cylinder test, with retests) | `POST /quality-records/:id/actions` |
 | Add or remove a record's file; upload a COC's signed copy or a cylinder test's signed release | `POST /quality-records/:id/files`, `DELETE /quality-files/:id`, `POST /quality-records/:id/signed-copy` |
-| Draft, edit, print, sign and revise the data pack index | `POST /projects/:projectNumber/data-pack-index`, `PATCH /data-pack-indexes/:id`, `GET /data-pack-indexes/:id/print`, `POST /data-pack-indexes/:id/signed-copy`, `POST /data-pack-indexes/:id/revisions` |
+| Draft, edit, print and revise the data pack index; sign it off in the system (Quality, then the Workshop), take a sign-off back, send it back, or upload a copy signed on paper | `POST /projects/:projectNumber/data-pack-index`, `PATCH /data-pack-indexes/:id`, `GET /data-pack-indexes/:id/print`, `POST /data-pack-indexes/:id/sign-offs`, `DELETE /data-pack-indexes/:id/sign-offs/:party`, `POST /data-pack-indexes/:id/send-back`, `POST /data-pack-indexes/:id/signed-copy`, `POST /data-pack-indexes/:id/revisions` |
 | Generate a data pack version, approve it | `POST /projects/:projectNumber/data-packs`, `POST /data-packs/:id/approve` |
 
 ## Reporting

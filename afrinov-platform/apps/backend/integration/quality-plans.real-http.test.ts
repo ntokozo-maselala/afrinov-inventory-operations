@@ -12,6 +12,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer, clientPerson, signWholePlan } from './helpers.js';
+import { pdfText } from '../src/test-support/pdf-text.js';
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000077_quality_plans.sql');
 // Rollbacks run newest first: signed copies (86), records (80) and packs (81, 82) hang on the plans.
@@ -353,6 +354,13 @@ describe('Quality Control Plans over real HTTP', () => {
     // A client account holds the Client role alone, and only it is given projects.
     expect((await admin('POST', '/users', { email: `it-mixed-${run}@example.test`, name: 'Mixed', password: `It-${run}-mixed`, roleNames: ['CLIENT', 'VIEWER'], mustChangePassword: false })).status).toBe(400);
     expect((await admin('POST', '/users', { email: `it-given-${run}@example.test`, name: 'Given', password: `It-${run}-given`, roleNames: ['VIEWER'], clientProjects: [projectNumber], mustChangePassword: false })).status).toBe(400);
+    // A client account is given at least one project, made or changed: with none it could sign in to nothing.
+    const bare = await admin<ApiErrorBody>('POST', '/users', { email: `it-bare-${run}@example.test`, name: 'Bare', password: `It-${run}-bare`, roleNames: ['CLIENT'], phone: '011 555 0101', clientProjects: [], mustChangePassword: false });
+    expect(bare.status).toBe(400);
+    expect(bare.body.error.message).toContain('at least one project');
+    expect((await admin('PATCH', `/users/${customer.id}`, { clientProjects: [] })).status).toBe(400);
+    // The same project twice is given once.
+    expect((await admin('PATCH', `/users/${customer.id}`, { clientProjects: [projectNumber, projectNumber] })).status).toBe(200);
     const shown = await admin<{ phone: string | null; clientProjects: Array<{ projectNumber: string }> }>('GET', `/users/${customer.id}`);
     expect(shown.body).toMatchObject({ phone: '011 555 0100', clientProjects: [{ projectNumber }] });
   });
@@ -413,6 +421,8 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(logged?.after).toMatchObject({ party: 'A', remark: 'Order acknowledged, PO 4500606170' });
     const pdf = await get(qualityToken, `/quality-plans/${rev1.id}/print`);
     expect(pdf.status).toBe(200);
+    // In the narrow Remarks column it wraps over lines: read the print as one line.
+    expect(pdfText(Buffer.from(await pdf.arrayBuffer())).replace(/\s+/g, ' ')).toContain('Order acknowledged, PO 4500606170');
     // Taken back, its remark goes with it; signed again blank, there is none.
     expect((await workshop('DELETE', `${url}/A`)).status).toBe(200);
     const again = await workshop<Plan>('POST', url, { party: 'A', remark: '   ' });
@@ -491,12 +501,18 @@ describe('Quality Control Plans over real HTTP', () => {
   it('rolls migration 89 back and forward again, inside a transaction it then undoes', async () => {
     const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('quality_plan_sign_offs', 'client_project_access')`)[0]!.n;
+    const remark = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'quality_plan_sign_offs' AND column_name = 'remark'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
+      // Newest first: 95 (the remarks) before 89, and forward again 89 then 95, so the schema is the one in use.
+      for (const statement of statements(ROLLBACK_95)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_89)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(0);
       for (const statement of statements(ROLLBACK_89)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_89)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_95)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(2);
+      expect(await remark(tx)).toBe(1);
       throw new LookedOnly();
     }, { timeout: 30_000 });
     await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
@@ -508,6 +524,7 @@ describe('Quality Control Plans over real HTTP', () => {
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename = 'quality_plan_signed_copies'`)[0]!.n;
     // 89 dropped the table again (ADR-060): its rollback puts it back, and 86's takes it away.
     const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_95)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_89)) await tx.$executeRawUnsafe(statement);
       expect(await table(tx)).toBe(1);
       for (const statement of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(statement);
@@ -516,6 +533,7 @@ describe('Quality Control Plans over real HTTP', () => {
       for (const statement of statements(MIGRATION_86)) await tx.$executeRawUnsafe(statement);
       expect(await table(tx)).toBe(1);
       for (const statement of statements(MIGRATION_89)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_95)) await tx.$executeRawUnsafe(statement);
       expect(await table(tx)).toBe(0);
       throw new LookedOnly();
     }, { timeout: 30_000 });

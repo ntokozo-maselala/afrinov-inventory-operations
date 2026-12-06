@@ -14,6 +14,7 @@ import { Skeleton } from '../components/Skeleton';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
+import { ErrorState } from '../components/EmptyState';
 import { Input, Select, Field } from '../components/Field';
 import { Drawer } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -682,7 +683,13 @@ function UserForm({ initial, onCancel, onSaved, onError }: UserFormProps) {
       </Field>
       {isClient && (
         <Field label="Projects" htmlFor="usr-projects" required help="The client sees the quality plans of these projects, signs their column C, and nothing else." error={fieldErrors.clientProjects}>
-          <div id="usr-projects" className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto">
+          <div id="usr-projects" role="group" aria-label="Projects" className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto">
+            {projectList.error && (
+              // A failed list isn't an empty one: say so, keep any rows already shown, and offer to try again.
+              <div className="sm:col-span-2">
+                <ErrorState title="Couldn't load the projects" error={projectList.error} onRetry={projectList.reload} />
+              </div>
+            )}
             {(projectList.data ?? []).map((p) => (
               <label key={p.projectNumber} className="flex items-center gap-2 p-2 rounded border border-surface-200 cursor-pointer hover:bg-surface-50">
                 <input type="checkbox" className="h-4 w-4" checked={projects.includes(p.projectNumber)} onChange={() => toggleProject(p.projectNumber)} aria-label={`Project ${p.projectNumber}`} />

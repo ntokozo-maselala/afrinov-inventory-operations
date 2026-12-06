@@ -369,9 +369,9 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 91). Rollbacks run newest first: 95, 94, 92, 91, 89, 87, 86, 85, 84,
-  82, 81, 80, 77; 93, 90, 88 and 83 have none (enum values) (80's drops its enum value), so it is run again
-  straight after 80 is put back.
+  triggers (migration 87; a report's request, migration 91). Rollbacks run newest first: 96, 95, 94, 92, 91, 89, 87, 86, 85, 84,
+  82, 81, 80, 77; 93, 90, 88 and 83 have none (enum values). 80's rollback drops the
+  `QualityRecordKind` type, so after 80 is put back run 83, 90 and 93 again for its later values.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
   builds each version from the plan in force and the records (`data-pack-pdf.ts`:
   pdfkit for the pages the system draws, `pdf-lib` to merge filed PDFs and

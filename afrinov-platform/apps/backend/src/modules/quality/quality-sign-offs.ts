@@ -37,7 +37,8 @@ export function progressOf(steps: Array<Checks & { signOffs: Array<{ party: Qual
 
 /** "Precious Mahlangu" → "PM", "M. Khoza" → "MK": as the paper plan's clearance columns are initialled. */
 export function initialsOf(name: string): string {
-  const words = name.replace(/[^\p{L}\s'-]/gu, ' ').split(/\s+/).filter(Boolean);
+  // A hyphenated name is initialled in full: "Mary-Jane Khoza" → "MJK".
+  const words = name.replace(/[^\p{L}\s'-]/gu, ' ').split(/[\s-]+/).filter(Boolean);
   if (words.length === 0) return '';
   return words.map((w) => w[0]!.toUpperCase()).join('').slice(0, 4);
 }

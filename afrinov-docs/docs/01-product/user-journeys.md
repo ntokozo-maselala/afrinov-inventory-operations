@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-008</b></td>
 <td align="center"><b><i>Key User Journeys</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=8ecfc19f3744 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=d3e931530806 -->
 
 # Key User Journeys
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 ## 1. Technician draws material for a job
 1. George needs 20x M16 bolts for project `AFRI-1325`.
@@ -92,10 +92,11 @@ month; the Stock used page filters by date range, project and recipient.
    a note).
 2. The plan in force is signed in the system, step by step and column by
    column, by the Workshop Manager, the Quality Engineer and the client's
-   person as the work goes. Before an inspection, the Workshop Manager
-   requests it; the Quality Engineer enters the inspection report's readings
-   (and a cylinder's hydraulic test) on screen, and the step is signed once
-   they are closed. NCRs and concessions are raised against its steps; the COC
+   person as the work goes. Before an inspection, the Workshop Manager or a
+   Quality Engineer requests it; the Quality Engineer enters the inspection
+   report's readings (and a cylinder's hydraulic test, retested until it
+   passes) on screen. The Workshop column may be cleared meanwhile; the
+   step's Quality and client columns wait until those are closed. NCRs and concessions are raised against its steps; the COC
    is printed, signed and its scan uploaded.
 3. The Data pack tab lists what is missing. The Quality Engineer may
    generate a version at any time, gaps and all, as a draft to check; once

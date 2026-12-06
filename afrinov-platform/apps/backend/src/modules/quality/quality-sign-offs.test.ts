@@ -15,12 +15,15 @@ describe('signing the plan in the system (ADR-060)', () => {
   it('counts the clearances given against those asked for, ignoring one given where none is asked', () => {
     expect(progressOf([step('H', 'H', 'W', ['A']), step('S', 'V', null, ['A', 'B', 'C'])])).toEqual({ cleared: 3, required: 5 });
     expect(progressOf([])).toEqual({ cleared: 0, required: 0 });
+    // A and B asked, A and C given: C counts for nothing, so one of two, not two.
+    expect(progressOf([step('H', 'H', null, ['A', 'C'])])).toEqual({ cleared: 1, required: 2 });
   });
 
   it('initials a name as the paper plan is initialled', () => {
     expect(initialsOf('Precious Mahlangu')).toBe('PM');
     expect(initialsOf('M. Khoza')).toBe('MK');
     expect(initialsOf('  sipho   dlamini ')).toBe('SD');
+    expect(initialsOf('Mary-Jane Smith')).toBe('MJS');
     expect(initialsOf('')).toBe('');
   });
 });

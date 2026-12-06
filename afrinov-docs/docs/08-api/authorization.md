@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-08-006</b></td>
 <td align="center"><b><i>Authorization</i></b><br><i>API Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=8834c0ac3613 -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=5e0ab4ce5cba -->
 
 # Authorization
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; `manage:data_exceptions` against PR #230, 2026-12-01
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; `manage:data_exceptions` against PR #230, 2026-12-01; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 Role-based, checked server-side. Each mutating route (and some sensitive
 reads) calls `requirePermission(req, <code>)`; the user's permissions are

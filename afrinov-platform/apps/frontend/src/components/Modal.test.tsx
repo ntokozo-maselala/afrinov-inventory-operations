@@ -31,8 +31,9 @@ describe('components/Modal.tsx', () => {
       render(<><Modal open onClose={() => {}} title="Record">Under</Modal><Modal open onClose={() => {}} title="Confirm">Over</Modal></>);
       expect(screen.getByRole('dialog', { name: 'Record' })).toHaveTextContent('Under');
       expect(screen.getByRole('dialog', { name: 'Confirm' })).toHaveTextContent('Over');
+      // Both closed, the page scrolls again: the one beneath doesn't leave it locked.
       cleanup();
-      document.body.style.overflow = '';
+      expect(document.body.style.overflow).toBe('');
     });
 
     it('renders description when provided', () => {
@@ -97,6 +98,8 @@ describe('components/Modal.tsx', () => {
       const dialog = screen.getByRole('dialog');
       expect(dialog).toHaveAttribute('aria-modal', 'true');
       expect(screen.getByRole('dialog', { name: 'Title' })).toBe(dialog);
+      // Named through aria-labelledby, by its own title.
+      expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)).toHaveTextContent('Title');
     });
 
     it('renders close button with aria-label', () => {

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>04/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-04 by="Sbonakaliso Ngcobo" body=ee2de4f707b6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=f909290eea8f -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -2674,7 +2674,7 @@ request needn't go in the data pack.
 
 **Decision:**
 - **A record of its own** (`INSPECTION_REQUEST`, migration 90; numbered
-  RFI-<job>-001): raised only by the Workshop Manager role, on a step of the
+  RFI-[job]-001): raised only by the Workshop Manager role, on a step of the
   plan in force, with the form's fields (to, attention, company, PO number,
   items, types of inspection, additional parties, inspection required,
   proposed date, contact, address). The operation and its Quality check point
@@ -2762,7 +2762,7 @@ retracts as it should once the setup is changed to return it.
 
 **Decision:**
 - **A record of its own** (`CYLINDER_TEST`, migration 93; numbered
-  HCT-<job>-001), prepared only by the Quality Engineer role from an open
+  HCT-[job]-001), prepared only by the Quality Engineer role from an open
   request that ticks Pressure test, one sheet per cylinder: the request's
   items, their serial number and description fixed (migration 94). A request
   now takes one report of each kind it asks for: the cylinder test for
@@ -2882,7 +2882,7 @@ Conformance, issued to the client.
   ("Certificate of Conformance, Seals inspected as per the BOM…") so a job's
   certificates are told apart in its records and its data pack.
 - **One per scope**: a job may already have more than one certificate
-  (AFRI-COC-<job>, AFRI-COC-<job>-2, …); each is printed, signed, stamped and
+  (AFRI-COC-[job], AFRI-COC-[job]-2, …); each is printed, signed, stamped and
   its scan uploaded as before. No new kind of record.
 - Certificates issued before print as they did, without the rows they lack.
 

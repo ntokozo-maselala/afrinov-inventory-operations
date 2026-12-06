@@ -134,8 +134,9 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
 /** The last time anything the pack is made of changed: a record, a file, the plan's approval or a clearance on it, the index. */
 async function lastChange(projectNumber: string, planId: string, db: Prisma.TransactionClient | typeof prisma): Promise<Date | null> {
   const [rec, ev, plan, signed, idx] = await Promise.all([
-    db.qualityRecord.aggregate({ where: { projectNumber }, _max: { updatedAt: true } }),
-    db.qualityRecordEvent.aggregate({ where: { record: { projectNumber } }, _max: { at: true } }),
+    // A request for inspection isn't in the pack (ADR-062): its changes don't make a version stale.
+    db.qualityRecord.aggregate({ where: { projectNumber, kind: { not: 'INSPECTION_REQUEST' } }, _max: { updatedAt: true } }),
+    db.qualityRecordEvent.aggregate({ where: { record: { projectNumber, kind: { not: 'INSPECTION_REQUEST' } } }, _max: { at: true } }),
     db.qualityPlan.findUnique({ where: { id: planId }, select: { approvedAt: true } }),
     db.qualityPlanSignOff.aggregate({ where: { step: { planId } }, _max: { signedAt: true } }),
     db.dataPackIndex.aggregate({ where: { projectNumber }, _max: { updatedAt: true } }),

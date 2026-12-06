@@ -235,7 +235,7 @@ export function CylinderPanel({ fields, editable, busy, onSave, onSubmit }: {
         <h4 className="text-xs font-semibold uppercase text-surface-600 mb-1">Test approval</h4>
         <ul className="text-sm divide-y divide-surface-100 surface-card">
           <li className="flex flex-wrap justify-between gap-2 px-3 py-2"><span className="text-surface-700">Tested by (technician)</span><span>{sig.technician ? <><span className="font-medium">{sig.technician.name}</span> <span className="text-surface-500">{sig.technician.on}</span></> : <span className="text-surface-500">On submitting</span>}</span></li>
-          <li className="flex flex-wrap justify-between gap-2 px-3 py-2"><span className="text-surface-700">Verified by (Quality)</span><span>{sig.verified ? <><span className="font-medium">{sig.verified.by}</span> <span className="text-success-700">Approved</span> <span className="text-surface-500">{formatDateTime(sig.verified.at)}</span></> : <span className="text-surface-500">On submitting</span>}</span></li>
+          <li className="flex flex-wrap justify-between gap-2 px-3 py-2"><span className="text-surface-700">Verified by (Quality)</span><span>{sig.verified ? <><span className="font-medium">{sig.verified.by}</span> <span className="text-success-700">Signed off in system</span> <span className="text-surface-500">{formatDateTime(sig.verified.at)}</span></> : <span className="text-surface-500">On submitting</span>}</span></li>
           <li className="flex flex-wrap justify-between gap-2 px-3 py-2"><span className="text-surface-700">Approved for release (Workshop supervisor)</span><span className="text-surface-500">Signed on the printed sheets; their upload closes the test</span></li>
         </ul>
       </section>

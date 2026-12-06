@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-008</b></td>
 <td align="center"><b><i>State Machines</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-03 by="Sbonakaliso Ngcobo" body=d75d55f2d1a3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=f7f8d19d043f -->
 
 # State Machines
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
 
 ## Purchase Order
 Seven states (ADR-007; migration `20260101000004` mapped the old ones):
@@ -150,8 +150,9 @@ Technical query   OPEN -> ANSWERED -> CLOSED
 COC               ISSUED
 Document          FILED
 Request           OPEN -> CLOSED                   (once every report it asks for is closed)
-Inspection report OPEN -> PENDING -> CLOSED        (readings submitted; reviewed and approved; external closes on submission)
-Cylinder test     OPEN -> PENDING -> CLOSED        (results submitted; closed by its signed release)
+Inspection report, internal  OPEN -> PENDING -> CLOSED   (readings submitted; reviewed and approved; PENDING -> OPEN when sent back)
+Inspection report, external  OPEN -> CLOSED              (closed when its readings are submitted)
+Cylinder test     OPEN -> PENDING -> CLOSED        (every item passed; closed by its signed release; a failed item keeps it OPEN for a retest, ADR-071)
 any               -> WITHDRAWN                     (with a reason: by whoever raised it while open, by the Quality Engineer at any time)
 ```
 Each kind's statuses are held by a CHECK. Every step is a row of

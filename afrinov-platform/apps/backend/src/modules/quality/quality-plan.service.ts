@@ -228,7 +228,9 @@ export function qcpPrintOf(p: PlanWithDetail) {
     const offs = p.steps.flatMap((s) => s.signOffs.filter((o) => o.party === party));
     const people = [...new Map(offs.map((o) => [o.signedBy.id, o.signedBy])).values()];
     const last = offs.reduce<Date | null>((d, o) => (!d || o.signedAt > d ? o.signedAt : d), null);
-    return { names: people.map((x) => x.name), phones: people.map((x) => x.phone).filter((x): x is string => !!x), lastAt: last };
+    // One telephone per signer, in the order of their names; a dash for one without, so each stays beside its name.
+    const phones = people.some((x) => x.phone) ? people.map((x) => x.phone || '–') : [];
+    return { names: people.map((x) => x.name), phones, lastAt: last };
   };
   const stageNos = [...new Set(p.steps.map((s) => s.stageNo))];
   return {
@@ -675,6 +677,9 @@ export const QualityPlanService = {
       const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { id: true, signedById: true, remark: true } });
       if (!existing) throw Errors.notFound('Sign-off');
       if (existing.signedById !== actorId) throw Errors.forbidden('A clearance is taken back only by whoever gave it.');
+      // Only while they may still sign the column: a client's person no longer given the project, or anyone whose role
+      // changed, can't take it back.
+      await refuseUnlessSigner(party, actorId, plan.projectNumber, tx);
       await tx.qualityPlanSignOff.delete({ where: { id: existing.id } });
       await tx.auditLogEntry.create({ data: { actorId, action: 'UNSIGN', entityType: 'QualityPlan', entityId: plan.id, before: { step: stepNumber(step), party, ...(existing.remark ? { remark: existing.remark } : {}) } } });
       return shape(await load(plan.id, tx));

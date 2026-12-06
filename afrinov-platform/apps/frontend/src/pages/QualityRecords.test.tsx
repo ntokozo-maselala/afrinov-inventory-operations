@@ -212,6 +212,12 @@ describe("A project's records", () => {
     }), { idempotencyKey: expect.any(String) }));
   });
 
+  it("counts 48 hours' notice as two calendar days from today, across a month and a year (ADR-062)", () => {
+    expect(earliestInspection('2026-12-04')).toBe('2026-12-06');
+    expect(earliestInspection('2026-02-27')).toBe('2026-03-01');
+    expect(earliestInspection('2026-12-31')).toBe('2027-01-02');
+  });
+
   it('requests an inspection of a step of the approved plan, with 48 hours\' notice (ADR-062)', async () => {
     auth.id = 'u-wm';
     auth.roles = ['WORKSHOP_MANAGER'];
@@ -281,6 +287,12 @@ describe("A project's records", () => {
     fireEvent.change(within(first).getByLabelText('Stroke length (mm)'), { target: { value: '230' } });
     fireEvent.change(within(first).getByLabelText('Test pressure (bar)'), { target: { value: '10' } });
     fireEvent.change(within(first).getByLabelText('Hydraulic fluid'), { target: { value: 'ISO VG 46' } });
+    // Changed to a seal test and back, the cylinder's figures are still there.
+    fireEvent.change(within(first).getByLabelText('Test'), { target: { value: 'MECHANICAL_SEAL' } });
+    expect(within(first).queryByLabelText('Stroke length (mm)')).not.toBeInTheDocument();
+    fireEvent.change(within(first).getByLabelText('Test'), { target: { value: 'DOUBLE_ACTING' } });
+    expect(within(first).getByLabelText('Stroke length (mm)')).toHaveValue('230');
+    expect(within(first).getByLabelText('Hydraulic fluid')).toHaveValue('ISO VG 46');
     // The seal takes the mechanical seal test: its own details, no cylinder's.
     const second = within(form).getByRole('group', { name: 'Item AFRI-1420 ii' });
     fireEvent.change(within(second).getByLabelText('Test'), { target: { value: 'MECHANICAL_SEAL' } });
@@ -350,6 +362,14 @@ describe("A project's records", () => {
     fireEvent.change(within(test).getByLabelText('AFRI-1437 water test leakage'), { target: { value: 'yes' } });
     expect(within(test).getByText('Fail: an NCR is raised on submitting')).toBeInTheDocument();
     expect(within(test).getByText(/the seal leaked in the water pressure test/)).toBeInTheDocument();
+    // A failed seal is submitted like any test, its water test with it, for the NCR and its retest.
+    fireEvent.change(within(test).getByLabelText(/Tested by/), { target: { value: 'S. Phiri' } });
+    fireEvent.click(within(test).getByRole('button', { name: 'Submit' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Submit the test?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-records/r-1/actions', { action: 'SUBMIT', data: expect.objectContaining({
+      technician: 'S. Phiri', sheets: [expect.objectContaining({ testType: 'MECHANICAL_SEAL', waterTest: expect.objectContaining({ testPressure: '5', holdTime: '10', leakage: true }) })],
+    }) }));
   });
 
   it('retests only the failed cylinder, the one that passed kept as it passed, with every attempt listed (ADR-071)', async () => {
@@ -387,8 +407,11 @@ describe("A project's records", () => {
     expect(within(dialog).getByText('M. Khoza')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Print to sign' }));
     expect(mockDownload).toHaveBeenCalledWith('/quality-records/r-1/print', 'HCT-1404-001.pdf');
-    expect(within(dialog).getByLabelText('Upload signed copy')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Send back' })).toBeInTheDocument();
+    // The release, signed on paper, uploaded as the test's signed copy.
+    const scan = new File(['%PDF-1.4'], 'release.pdf', { type: 'application/pdf' });
+    fireEvent.change(within(dialog).getByLabelText('Upload signed copy'), { target: { files: [scan] } });
+    await waitFor(() => expect(mockSigned).toHaveBeenCalledWith('r-1', scan));
   });
 
   it('offers each report a request asks for that is not prepared yet (ADR-064)', () => {

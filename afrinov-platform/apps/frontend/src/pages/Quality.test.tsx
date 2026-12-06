@@ -282,8 +282,16 @@ describe("A project's quality plan", () => {
 
 // ADR-060: the plan in force is signed in the system, column by column, and printed with the signers' initials.
 describe('The plan in force, signed in the system', () => {
+  // As the server counts it: 1.1 and 2.1 ask A and B, 3.1 A, B and C, seven in all; 1.1's A is given.
+  const signedA = { A: { by: { id: 'u-wm', name: 'D. Mokoena' }, initials: 'DM', at: '2026-11-27T08:00:00.000Z', remark: null } };
   const approved = (extra: Record<string, unknown> = {}) => plan({
-    status: 'APPROVED', approvedAt: '2026-11-26T09:00:00.000Z', approvedBy: { id: 'u-wm', name: 'D. Mokoena' }, progress: { cleared: 1, required: 7 }, ...extra,
+    status: 'APPROVED', approvedAt: '2026-11-26T09:00:00.000Z', approvedBy: { id: 'u-wm', name: 'D. Mokoena' }, progress: { cleared: 1, required: 7 },
+    stages: [
+      { stageNo: 1, name: 'Document Review', steps: [step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', { signOffs: signedA })] },
+      { stageNo: 2, name: 'Material Control', steps: [step('s-2', '2.1', 'Traceability', 'S', 'H', { verificationDocument: 'Material Certificates', dataBook: true })] },
+      { stageNo: 3, name: 'Workshop Fabrication', steps: [step('s-3', '3.1', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W' })] },
+    ],
+    ...extra,
   });
 
   beforeEach(() => {
@@ -305,7 +313,7 @@ describe('The plan in force, signed in the system', () => {
     plans = { approved: approved({ stages: [
       { stageNo: 1, name: 'Document Review', steps: [step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', { signOffs: { A: { by: { id: 'u-wm', name: 'D. Mokoena' }, initials: 'DM', at: '2026-11-27T08:00:00.000Z', remark: 'Order acknowledged on 26 Nov' } } })] },
       { stageNo: 3, name: 'Workshop Fabrication', steps: [step('s-3', '3.1', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W' })] },
-    ] }), draft: null, revisions: [] };
+    ], progress: { cleared: 1, required: 5 } }), draft: null, revisions: [] };
     renderProject();
     const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
     expect(within(table).getByText('DM')).toBeInTheDocument();

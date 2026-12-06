@@ -93,9 +93,16 @@ const MAX_REQUEST_ITEMS = 20;
 const daysAfter = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** A request's proposed date, at least 48 hours' notice from today. */
+/** A YYYY-MM-DD date that is on the calendar: 2026-02-31 isn't. */
+export function isCalendarDate(day: unknown): day is string {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const d = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day;
+}
+
 function checkNotice(day: unknown) {
   const earliest = daysAfter(saToday(), INSPECTION_NOTICE_DAYS);
-  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw Errors.validation('Give the proposed date of the inspection');
+  if (!isCalendarDate(day)) throw Errors.validation('Give the proposed date of the inspection, a date on the calendar');
   if (day < earliest) throw Errors.validation(`An inspection is requested with 48 hours' notice: propose ${earliest} or later`);
 }
 
@@ -220,7 +227,7 @@ function checkedSheet(value: unknown, item: RequestItem): TestSheet {
   const testType = testTypeOf({ testType: o.testType as TestType | undefined, cylinderType: o.cylinderType === 'DOUBLE_ACTING' ? 'DOUBLE_ACTING' : undefined });
   const ck = (o.checks && typeof o.checks === 'object' ? o.checks : {}) as Record<string, Record<string, unknown> | undefined>;
   const checks = Object.fromEntries(checksOf(testType).map(([key]) => [key, { ok: yn(ck[key]?.ok), remarks: text(ck[key]?.remarks, 200, `${n}: a check's remarks`) ?? '' }]));
-  const ncrRef = text(o.ncrRef, 100, `${n}: the NCR`);
+  // An item's NCR is never taken from what is given: the server raises it, and keeps it (see the pressure test's entry).
   const common = { serialNo: n, description: item.description, testType, testPressure: num(o.testPressure, 'the test pressure') };
   if (testType === 'MECHANICAL_SEAL') {
     const w = (o.waterTest && typeof o.waterTest === 'object' ? o.waterTest : {}) as Record<string, unknown>;
@@ -230,7 +237,6 @@ function checkedSheet(value: unknown, item: RequestItem): TestSheet {
       testMedium: text(o.testMedium, 100, `${n}: the test medium`) ?? '',
       waterTest: { testPressure: num(w.testPressure, 'the water test pressure'), holdTime: num(w.holdTime, 'the hold time'), leakage: yn(w.leakage), remarks: text(w.remarks, 200, `${n}: the water test's remarks`) ?? '' },
       checks,
-      ...(ncrRef ? { ncrRef } : {}),
     };
   }
   const cyclesIn = Array.isArray(o.cycles) ? o.cycles : [];
@@ -252,7 +258,6 @@ function checkedSheet(value: unknown, item: RequestItem): TestSheet {
       rodMovement: st.rodMovement === 'SMOOTH' || st.rodMovement === 'NOT_SMOOTH' ? st.rodMovement : null,
     },
     checks,
-    ...(ncrRef ? { ncrRef } : {}),
   };
 }
 
@@ -331,7 +336,7 @@ function checkedFields(kind: QualityRecordKind, input: CreateRecordInput, defaul
       // ADR-067: a certificate may be one of several on the job, each for its own scope, as Afrinov issues them.
       const remarks = text(f.remarks, 300, 'The remarks');
       const issueDate = text(f.issueDate, 10, 'The date') ?? saToday();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate)) throw Errors.validation('The date is YYYY-MM-DD');
+      if (!isCalendarDate(issueDate)) throw Errors.validation('The date is YYYY-MM-DD, a date on the calendar');
       return {
         title: `Certificate of Conformance${remarks ? `, ${remarks}` : ''}`.slice(0, 200),
         fields: {
@@ -528,7 +533,7 @@ async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input:
       return d.sheets;
     })();
     return {
-      // An item's NCR is the one raised for it, whatever is given.
+      // An item's NCR is the one the server raised for it, never one given.
       sheets: its.map((it, i) => {
         if (kept[i]?.result === 'PASS') return kept[i]!;
         const sheet = checkedSheet(sheets[i], it);
@@ -624,7 +629,18 @@ function readingsFrom(r: ReportRow, given: unknown): InspectionPart[] {
     const g = given[i] as { features?: unknown } | null;
     const rows = g && Array.isArray(g.features) ? (g.features as Array<Record<string, unknown>>) : null;
     if (!rows) throw Errors.validation(`Give the rows of ${p.partNo}`);
-    return { partNo: p.partNo, name: p.name, ncrRef: p.ncrRef ?? null, features: rows.map((x, n) => ({ ...x, addedOnFloor: n >= p.features.length || p.features[n]?.addedOnFloor === true })) };
+    return {
+      partNo: p.partNo, name: p.name, ncrRef: p.ncrRef ?? null,
+      features: rows.map((x, n) => {
+        const prepared = p.features[n];
+        const addedOnFloor = n >= p.features.length || prepared?.addedOnFloor === true;
+        // A prepared row with its feature named is fixed, as the screen shows it: only its reading and judgement change.
+        if (prepared && !addedOnFloor && prepared.feature) {
+          return { ...x, feature: prepared.feature, nominal: prepared.nominal, tolerance: prepared.tolerance, instrument: prepared.instrument, instrumentId: prepared.instrumentId, addedOnFloor };
+        }
+        return { ...x, addedOnFloor };
+      }),
+    };
   }));
 }
 
@@ -712,7 +728,7 @@ async function reportAction(tx: Prisma.TransactionClient, r: ReportRow, input: A
     case 'SEND_BACK': {
       if (r.status !== 'PENDING') refuse('sent back');
       if (signatures.REVIEWED ? !has(roles, 'WORKSHOP_MANAGER') : !qe && !has(roles, 'WORKSHOP_MANAGER')) {
-        throw Errors.forbidden('A report is sent back by whoever would sign it next: a Quality Engineer reviewing it, or the Workshop Manager approving it.');
+        throw Errors.forbidden('A report is sent back by a Quality Engineer or the Workshop Manager before it is reviewed, and by the Workshop Manager after.');
       }
       if (!note) throw Errors.validation('Say what is to be measured again or corrected');
       // Back to be measured again: the readings stay, the signatures and dispositions go; NCRs raised stay with their parts.
@@ -857,6 +873,8 @@ export const QualityRecordService = {
       // A report submitted (PENDING) is what is being reviewed: it changes only once sent back (ADR-063).
       const editable = r.kind === 'DOCUMENT' ? r.status === 'FILED' : REPORT_KINDS.includes(r.kind) ? r.status === 'OPEN' : (r.status === 'OPEN' || r.status === 'PENDING');
       if (!editable || r.kind === 'COC') throw Errors.invalidState(`${r.number} is ${r.status.toLowerCase()} and can no longer be changed.`);
+      // A pressure test is entered through its results (MEASURE, SUBMIT), which keep its attempts and NCRs (ADR-071).
+      if (r.kind === 'CYLINDER_TEST' && input.fields !== undefined) throw Errors.validation(`Enter ${r.number}'s results on the test itself: its fields aren't edited.`);
       // ADR-061: once anyone has approved a concession, it is what they approved.
       const given = r.kind === 'CONCESSION' ? Object.values(approvalsOf(r.fields)) : [];
       if (given.length > 0) throw Errors.invalidState(`${r.number} has been approved by ${given.map((a) => a!.by).join(', ')}: withdraw it and raise another to change it.`);
@@ -883,7 +901,15 @@ export const QualityRecordService = {
       const checked = checkedFields(r.kind, { kind: r.kind, title: input.title ?? r.title, section: r.section, fields: merged }, {
         orderNumber: plan?.clientOrderNumber ?? null, item: plan?.item ?? '', drawingNumber: plan?.drawingNumber ?? null, quantity: plan?.quantity ?? null, client: null,
         operation: typeof old.operation === 'string' ? old.operation : null, point: typeof old.point === 'string' ? old.point : null, requestItems,
+        // A request keeps the role it was raised in (ADR-069).
+        requestedAs: old.requestedAs === 'QUALITY_ENGINEER' ? 'QUALITY_ENGINEER' : 'WORKSHOP_MANAGER',
       });
+      // A report's parts keep the NCRs already raised for them (ADR-063).
+      if (r.kind === 'INSPECTION_REPORT') {
+        const before = (old.parts as InspectionPart[] | undefined) ?? [];
+        const parts = (checked.fields as { parts?: InspectionPart[] }).parts;
+        if (parts) (checked.fields as { parts: InspectionPart[] }).parts = parts.map((p, i) => (before[i]?.ncrRef && before[i]!.partNo === p.partNo ? { ...p, ncrRef: before[i]!.ncrRef } : p));
+      }
       await tx.qualityRecord.update({
         where: { id },
         data: { title: checked.title, fields: checked.fields as Prisma.InputJsonValue, ...(r.kind === 'DOCUMENT' && input.documentRevision !== undefined ? { documentRevision: text(input.documentRevision, 20, 'The revision') } : {}) },
@@ -944,6 +970,11 @@ export const QualityRecordService = {
           if (r.kind === 'INSPECTION_REQUEST') {
             const live = await tx.qualityRecord.findFirst({ where: { inspectionRequestId: id, status: { not: 'WITHDRAWN' } }, select: { number: true } });
             if (live) throw Errors.invalidState(`${live.number} is prepared from ${r.number}: withdraw the report first.`);
+          }
+          // A report withdrawn after its request closed reopens the request, so another is prepared from it.
+          if (REPORT_KINDS.includes(r.kind) && r.inspectionRequestId) {
+            const reopened = await tx.qualityRecord.updateMany({ where: { id: r.inspectionRequestId, status: 'CLOSED' }, data: { status: 'OPEN' } });
+            if (reopened.count > 0) await event(tx, r.inspectionRequestId, actorId, 'REOPENED', note, { report: r.number });
           }
           data = { status: 'WITHDRAWN' };
           break;
