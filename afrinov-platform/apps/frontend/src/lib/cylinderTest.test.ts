@@ -1,4 +1,4 @@
-// ADR-064, ADR-066: the screen judges a pressure test as the server does (cylinder-test.ts).
+// ADR-065, ADR-067: the screen judges a pressure test as the server does (cylinder-test.ts).
 import { describe, it, expect } from 'vitest';
 import { FINAL_CHECKS, SEAL_CHECKS, blankSheet, judge, sheetOf, type TestSheet } from './cylinderTest';
 
@@ -50,7 +50,7 @@ describe('a hydraulic cylinder test on screen', () => {
   });
 });
 
-describe('a mechanical seal test on screen (ADR-066)', () => {
+describe('a mechanical seal test on screen (ADR-067)', () => {
   it('passes a dry seal with every check YES, whatever the cylinder sections hold', () => {
     expect(judge(sealPassing())).toEqual({ missing: [], failures: [] });
   });
@@ -68,7 +68,7 @@ describe('a mechanical seal test on screen (ADR-066)', () => {
 });
 
 describe('a sheet as the server keeps it', () => {
-  it('is made whole, and one entered before ADR-066 reads its cylinder type', () => {
+  it('is made whole, and one entered before ADR-067 reads its cylinder type', () => {
     const old = sheetOf({ serialNo: 'AFRI-1420 i', description: 'Cylinder', cylinderType: 'DOUBLE_ACTING', stroke: '210', checks: {} });
     expect(old.testType).toBe('DOUBLE_ACTING');
     expect(old.cycles).toHaveLength(5);

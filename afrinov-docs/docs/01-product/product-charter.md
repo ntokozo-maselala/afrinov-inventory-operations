@@ -11,7 +11,7 @@
 
 # Product Charter
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; "Since then" under Future direction against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; "Since then" under Future direction against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 ## Product name
 Afrinov Inventory & Operations Platform (working name — module 1: Inventory & Procurement)
@@ -81,6 +81,6 @@ onto Inventory.
 
 *Since then:* the platform is called Afrinov OMS on screen, and beyond
 Inventory and Procurement it has added job tracking (ADR-032), Sales pricing
-(Sales RFQs and labour rates) and Quality Control (ADR-049 to ADR-071). Sales
+(Sales RFQs and labour rates) and Quality Control (ADR-049 to ADR-059 and ADR-061 to ADR-072). Sales
 and Quality are modules of their own; job tracking sits in the Operations
 context, in `operations/` (`03-domain/bounded-contexts.md`).

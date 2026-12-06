@@ -39,7 +39,7 @@ import { ReadingsPanel, ReportSignatures } from './InspectionReadings';
 import { CylinderDetails, CylinderPanel } from './CylinderTest';
 import { TEST_TYPE_LABEL, blankSheet, sheetOf, type TestAttempt, type TestSheet } from '../lib/cylinderTest';
 
-/** The earliest day an inspection may be proposed for: the form's 48 hours' notice (ADR-062). */
+/** The earliest day an inspection may be proposed for: the form's 48 hours' notice (ADR-063). */
 export function earliestInspection(from: string = today()): string {
   return new Date(Date.parse(`${from}T12:00:00Z`) + INSPECTION_NOTICE_DAYS * 86_400_000).toISOString().slice(0, 10);
 }
@@ -159,7 +159,7 @@ function PartsEditor({ parts, onChange, fixed = false }: { parts: PartRow[]; onC
       {parts.map((p, i) => (
         <fieldset key={i} className="border border-surface-300 rounded" aria-label={`Part ${i + 1}`}>
           {fixed ? (
-            // ADR-062: the request's item, its number and description, not changed here.
+            // ADR-063: the request's item, its number and description, not changed here.
             <div className="flex flex-wrap items-center gap-2 border-b border-surface-300 bg-surface-50 p-2 text-sm">
               <span className="font-semibold" data-testid={`part-${i + 1}-number`}>{p.partNo}</span>
               <span className="text-surface-400" aria-hidden="true">|</span>
@@ -343,11 +343,11 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
   const [files, setFiles] = useState<File[]>([]);
   const [indexItemKey, setIndexItemKey] = useState('');
   const [parts, setParts] = useState<PartRow[]>(() => [blankPart()]);
-  // ADR-062: a request's items; a report's request, whose items are its parts.
+  // ADR-063: a request's items; a report's request, whose items are its parts.
   const [items, setItems] = useState<RequestItem[]>([{ itemNo: '', description: '' }]);
   const [requestId, setRequestId] = useState(initial?.requestId ?? '');
   const requests = useApi<RecordRow[]>(REPORT_KINDS.includes(kind) ? `/projects/${encodeURIComponent(projectNumber)}/quality-records?kind=INSPECTION_REQUEST` : null);
-  // ADR-064: a request offered for a report it asks for and hasn't had prepared yet.
+  // ADR-065: a request offered for a report it asks for and hasn't had prepared yet.
   const openRequests = (requests.data ?? []).filter((q) => q.status === 'OPEN' && (q.reportsAsked ?? ['INSPECTION_REPORT']).includes(kind) && !(q.reportsPrepared ?? []).includes(kind));
   const [sheets, setSheets] = useState<TestSheet[]>([]);
   const requestSteps = planInForce ? planInForce.stages.flatMap((st) => st.steps) : [];
@@ -715,7 +715,7 @@ function FieldList({ record }: { record: QualityRecord }) {
         return [
           ['Request for inspection', record.inspectionRequest?.number ?? null],
           ['Result', f.result === 'PASS' ? 'Pass' : f.result === 'FAIL' ? 'Fail' : Array.isArray(f.attempts) && f.attempts.length > 0 ? `Being retested: attempt ${f.attempts.length} failed` : null],
-          // ADR-071: every attempt, the failed ones included.
+          // ADR-072: every attempt, the failed ones included.
           ['Attempts', Array.isArray(f.attempts) && f.attempts.length > 0 ? (f.attempts as TestAttempt[]).map((a) => `Attempt ${a.number}, ${a.testDate}: ${a.sheets.map((s) => `${s.serialNo} ${s.result === 'PASS' ? 'pass' : `fail${s.ncrRef ? ` (${s.ncrRef})` : ''}`}`).join(', ')}`).join('\n') : null],
           ['Items tested', Array.isArray(f.sheets) ? (f.sheets as Array<Parameters<typeof sheetOf>[0]>).map(sheetOf).map((x) => `${x.serialNo} ${x.description}, ${TEST_TYPE_LABEL[x.testType].toLowerCase()}${x.result ? `: ${x.result === 'PASS' ? 'pass' : `fail${x.ncrRef ? `, ${x.ncrRef}` : ''}`}` : ''}`).join('\n') : null],
         ];
@@ -757,9 +757,9 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
   const [dispositions, setDispositions] = useState<Array<{ disposition: string; ncrRef: string }>>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A concession row about to be approved, waiting for the confirmation (ADR-061).
+  // A concession row about to be approved, waiting for the confirmation (ADR-062).
   const [confirming, setConfirming] = useState<ConcessionRow | null>(null);
-  // An inspection report's review or approval, waiting for the confirmation (ADR-063).
+  // An inspection report's review or approval, waiting for the confirmation (ADR-064).
   const [signing, setSigning] = useState<null | 'REVIEW' | 'APPROVE'>(null);
   const r = rec.data;
   const can = r ? recordActions(r, user) : null;
@@ -929,7 +929,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
           )}
 
           {r.kind === 'CYLINDER_TEST' && (
-            // ADR-064, ADR-066: entered and verified on screen; released on the printed sheets.
+            // ADR-065, ADR-067: entered and verified on screen; released on the printed sheets.
             <CylinderPanel
               key={r.updatedAt} fields={r.fields} editable={can.enterCylinder} busy={busy}
               onSave={(data) => void send({ action: 'MEASURE', data }, 'Results saved')}
@@ -938,7 +938,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
           )}
 
           {r.kind === 'INSPECTION_REPORT' && !r.files.some((x) => x.signedCopy) && (
-            // ADR-063: measured and signed on screen.
+            // ADR-064: measured and signed on screen.
             <>
               <ReadingsPanel
                 key={r.updatedAt} parts={(r.fields.parts as ReadingPart[] | undefined) ?? []} editable={can.measure} busy={busy}
@@ -950,7 +950,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
           )}
 
           {r.kind === 'INSPECTION_REQUEST' && (
-            // ADR-062: the report prepared from it; the step's Quality and client clearances wait until it is closed.
+            // ADR-063: the report prepared from it; the step's Quality and client clearances wait until it is closed.
             <section aria-label="Inspection report">
               <h3 className="text-sm font-semibold text-surface-900 mb-1">Reports</h3>
               <p className="text-xs text-surface-500 mb-1">It asks for: {(r.reportsAsked ?? ['INSPECTION_REPORT']).map((k) => KIND_LABEL[k].toLowerCase()).join(' and ')}.</p>
@@ -966,7 +966,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
           )}
 
           {r.kind === 'CONCESSION' && (
-            // ADR-061: each row of the form, approved on screen.
+            // ADR-062: each row of the form, approved on screen.
             <section aria-label="Approvals">
               <h3 className="text-sm font-semibold text-surface-900 mb-1">Approvals</h3>
               <ul className="text-sm divide-y divide-surface-100 surface-card">

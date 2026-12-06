@@ -1,10 +1,10 @@
-// A concession approved on screen (ADR-061, superseding ADR-058's paper): the
+// A concession approved on screen (ADR-062, superseding ADR-058's paper): the
 // rows of FORM-AFRI-QAS-003, each given by a click and printed as the name,
 // "Approved" and the date.
 // - QUALITY: a Quality Engineer.
 // - ENGINEERING: a second Quality Engineer, never the one who gave QUALITY.
 // - REQUESTER: whoever raised the concession inside Afrinov, always: a Quality
-//   Engineer (ADR-068; one raised by the Workshop Manager before keeps theirs).
+//   Engineer (ADR-069; one raised by the Workshop Manager before keeps theirs).
 // - RELEASE (the form's "Afrinov" row): the Workshop Manager, once the three
 //   rows above are given; it approves the concession.
 // Quality, Engineering or the release may instead reject it, with reasons,

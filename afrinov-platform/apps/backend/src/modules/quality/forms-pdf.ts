@@ -74,7 +74,7 @@ function pairs(doc: PDFKit.PDFDocument, x: number, y: number, widths: [number, n
 export interface CocForm {
   certificateNumber: string; orderNumber: string | null; itemDescription: string | null; deliveryAddress: string | null;
   drawingNumber: string | null; quantity: string | null; qualityRepresentative: string | null; statement: string;
-  /** ADR-067: the date it is issued, the part and its revision, and what it certifies (its scope). Older certificates have none. */
+  /** ADR-068: the date it is issued, the part and its revision, and what it certifies (its scope). Older certificates have none. */
   issueDate?: string | null; partNumber?: string | null; remarks?: string | null;
 }
 
@@ -144,15 +144,15 @@ export function printCoc(c: CocForm): Promise<Buffer> {
 
 export interface InspectionFeature {
   feature: string; nominal: string; tolerance: string; instrument: string; instrumentId: string;
-  /** ADR-063: the reading entered on screen; the Quality Engineer's PASS or FAIL where the limits can't be read; the result once submitted; a row added while measuring. */
+  /** ADR-064: the reading entered on screen; the Quality Engineer's PASS or FAIL where the limits can't be read; the result once submitted; a row added while measuring. */
   measured?: string; judged?: 'PASS' | 'FAIL'; result?: 'IN' | 'OUT' | 'PASS' | 'FAIL'; addedOnFloor?: boolean;
 }
-/** A part, and once the report is submitted its disposition and NCR (ADR-059, ADR-063). */
+/** A part, and once the report is submitted its disposition and NCR (ADR-059, ADR-064). */
 export interface InspectionPart { partNo: string; name: string; features: InspectionFeature[]; disposition?: 'ACCEPTED' | 'REJECTED'; ncrRef?: string | null }
 export interface InspectionForm {
   documentNumber: string; revision: string; projectNumber: string; date: string; variant: 'INTERNAL' | 'EXTERNAL';
   drawingNumber: string; description: string; qualityEngineer: string; parts: InspectionPart[];
-  /** ADR-063: signed on screen. Created by (the Quality Engineer who measured), Reviewed by, Approved by; and once done, the date for the mark. */
+  /** ADR-064: signed on screen. Created by (the Quality Engineer who measured), Reviewed by, Approved by; and once done, the date for the mark. */
   signatures?: Partial<Record<'CREATED' | 'REVIEWED' | 'APPROVED', { by: string; at: string }>>;
   closedOn?: string | null;
 }
@@ -162,7 +162,7 @@ const letter = (n: number) => String.fromCharCode(65 + n);
 const paperDate = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
 
 /**
- * The Dimensional Inspection Report sheet, as the paper: what to measure on each part, and (ADR-063) the readings
+ * The Dimensional Inspection Report sheet, as the paper: what to measure on each part, and (ADR-064) the readings
  * entered on screen, an OUT or FAIL in red; each part's disposition, NCR, Quality Engineer and date; the internal
  * sheet's Created, Reviewed and Approved rows with names, "Signed off in system" and dates; and, done, "Inspected in Afrinov OMS"
  * where the stamp was. Rows not yet measured print blank; the footer carries the number and "Page 1 of 1".
@@ -267,7 +267,7 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
         srow([who, s ? s.by : '', s ? 'Signed off in system' : '', s ? dayOf(s.at) : ''], false);
       }
     }
-    // Where the stamp was: the system's mark that the inspection is done (ADR-063).
+    // Where the stamp was: the system's mark that the inspection is done (ADR-064).
     if (r.closedOn && r.signatures?.CREATED) {
       if (y + 40 > H - M - 20) { footer(); doc.addPage(); y = M; }
       const mark = `Inspected in Afrinov OMS, ${paperDate(r.closedOn)}`;
@@ -294,17 +294,17 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
 
 export interface CylinderTestForm {
   number: string;
-  /** A page per item per attempt (ADR-071), each with its attempt's approval: verified by Quality on screen (ADR-064); the release is signed on the printed sheet. */
+  /** A page per item per attempt (ADR-072), each with its attempt's approval: verified by Quality on screen (ADR-065); the release is signed on the printed sheet. */
   pages: CylinderPage[];
 }
 
 /**
- * The pressure test (ADR-064, ADR-066), one page per item, each laid out as Afrinov's sheet for the test picked for it.
+ * The pressure test (ADR-065, ADR-067), one page per item, each laid out as Afrinov's sheet for the test picked for it.
  * A cylinder test is the Hydraulic Cylinder Test Report Sheet: the cylinder's details, the stroke test (a Retracted
  * column for a double acting cylinder), the static pressure test with its result, and the final checks. A mechanical
  * seal test is the Mechanical Seal Test Report Sheet: the seal's details, the water pressure test and its final
  * checks. Each ends with the approval: the technician's name as typed, Quality's verification as given on screen, and
- * the Workshop supervisor's release left to sign on paper. A test tested more than once prints every attempt (ADR-071),
+ * the Workshop supervisor's release left to sign on paper. A test tested more than once prints every attempt (ADR-072),
  * each page marked with its attempt; a failed attempt's page is marked not released.
  */
 export function printCylinderTest(t: CylinderTestForm): Promise<Buffer> {
@@ -428,7 +428,7 @@ export function printCylinderTest(t: CylinderTestForm): Promise<Buffer> {
       arow([seal ? 'Tested by _ Technician' : 'Tested by _Hydraulic Technician', pg.technician ?? '', pg.technician && pg.verified ? 'Recorded in Afrinov OMS' : '', day(pg.verified ? pg.testDate : null)], false);
       arow(['Verified by _Quality', pg.verified?.by ?? '', pg.verified ? 'Signed off in system' : '', pg.verified ? dayOf(pg.verified.at) : ''], false);
       // The Workshop supervisor has no account: the release is signed here, on paper, and the scan uploaded. A failed
-      // attempt is not released: the item is tested again (ADR-071).
+      // attempt is not released: the item is tested again (ADR-072).
       arow(['Approved for release _ Workshop supervisor', pg.releasable ? '' : 'Not released: retested', '', ''], false, 30);
       const fy = H - M - 12;
       doc.lineWidth(0.6).moveTo(X, fy).lineTo(X + FULL, fy).stroke(INK);
@@ -450,7 +450,7 @@ export interface InspectionRequestForm {
 }
 
 /**
- * The Request for Inspection, FORM-AFRI-QAS-008 (ADR-062), laid out as Afrinov's paper form and filled in from the
+ * The Request for Inspection, FORM-AFRI-QAS-008 (ADR-063), laid out as Afrinov's paper form and filled in from the
  * record: the operation as per the plan with its check point ticked, the items, the kinds of inspection ticked, and
  * "Requested in Afrinov OMS" with the date where it was signed.
  */
@@ -557,7 +557,7 @@ export function printInspectionRequest(q: InspectionRequestForm): Promise<Buffer
     pair('Proposed date:', paperDate(q.proposedDate));
     pair('Contact person:', q.contactPerson, 'Contact number:', q.contactNumber);
     pair('Physical Address:', q.physicalAddress);
-    // Where it was signed: the system's mark (ADR-062).
+    // Where it was signed: the system's mark (ADR-063).
     {
       const nw = 190; const sl = 60;
       cell(X, y, lw, RH); cell(X + lw, y, nw, RH); cell(X + lw + nw, y, sl, RH); cell(X + lw + nw + sl, y, Wd - lw - nw - sl, RH);
@@ -587,14 +587,14 @@ export function printInspectionRequest(q: InspectionRequestForm): Promise<Buffer
 export interface ConcessionForm {
   number: string; customer: string; supplier: string; orderNumber: string | null; drawingNumber: string | null; description: string;
   changes: string[]; deviation: string; reason: string; effect: string; affects: string[]; requester: string | null;
-  /** Given on screen (ADR-061): each row's name and when. */
+  /** Given on screen (ADR-062): each row's name and when. */
   approvals?: Partial<Record<'QUALITY' | 'ENGINEERING' | 'REQUESTER' | 'RELEASE', { by: string; at: string }>>;
   rejection?: { as: string; by: string; at: string; reasons: string } | null;
   status?: string;
 }
 
 /**
- * The Concession Request, FORM-AFRI-QAS-003 Rev 0 (ADR-061), filled in from the record: the kinds of change and what it
+ * The Concession Request, FORM-AFRI-QAS-003 Rev 0 (ADR-062), filled in from the record: the kinds of change and what it
  * affects ticked, the deviation and its reason written in; each approval given on screen as the name, "Signed off in system" and
  * the date (Afrinov (Quality) and (Engineering) by two Quality Engineers, the requester, and the Workshop Manager's
  * release in the "Afrinov" row); a rejection's reasons; and, approved, "Approved in Afrinov OMS" where the stamp was.
@@ -720,7 +720,7 @@ export function printConcession(c: ConcessionForm): Promise<Buffer> {
       label('(Give Reasons)', X + 4, yy + 4, 70);
       if (rej) value(rej.reasons, X + 80, yy + 3, W - 86, 11, 'Reasons for rejecting');
     });
-    // Where the stamp was: the system's mark of the outcome (ADR-061).
+    // Where the stamp was: the system's mark of the outcome (ADR-062).
     line(22, (yy) => {
       const mark = c.status === 'APPROVED' && a.RELEASE ? `Approved in Afrinov OMS, ${dayOf(a.RELEASE.at)}` : rej ? `Rejected in Afrinov OMS, ${dayOf(rej.at)}` : '';
       if (!mark) return;

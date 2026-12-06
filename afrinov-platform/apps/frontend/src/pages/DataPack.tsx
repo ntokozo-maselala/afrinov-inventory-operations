@@ -1,6 +1,6 @@
 // A project's data pack (ADR-052) and its index (ADR-053). The index says what
 // the pack holds: drafted from the default, edited for the job, and signed off
-// in the system (ADR-070): Afrinov Quality by a Quality Engineer, which locks
+// in the system (ADR-071): Afrinov Quality by a Quality Engineer, which locks
 // it, then Afrinov Workshop by the Workshop Manager or the Director, someone
 // else, which signs it. The Workshop may send it back with what to change. For
 // a client who asks, it is still printed, signed and stamped, and the scan
@@ -76,7 +76,7 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
   // Drafting, signing, generating and approving: the Quality Engineer's role, as the server asks.
   const isQe = (user?.roles ?? []).some((r) => r.toUpperCase() === 'QUALITY_ENGINEER');
   const canManage = isQe && hasPermission('quality:manage') && !closed;
-  // ADR-070: Afrinov Workshop is signed off by the Workshop Manager, or the Director standing in.
+  // ADR-071: Afrinov Workshop is signed off by the Workshop Manager, or the Director standing in.
   const signsWorkshop = (user?.roles ?? []).some((r) => ['WORKSHOP_MANAGER', 'DIRECTOR'].includes(r.toUpperCase())) && !closed;
   const [signing, setSigning] = useState<IndexParty | null>(null);
   const [sendingBack, setSendingBack] = useState(false);
@@ -310,7 +310,7 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
   );
 }
 
-/** Signing off the index (ADR-070): what the sign-off means, and a remark if wanted. */
+/** Signing off the index (ADR-071): what the sign-off means, and a remark if wanted. */
 function IndexSignOffDialog({ party, revision, projectNumber, replaces, busy, onClose, onSign }: {
   party: IndexParty; revision: number; projectNumber: string; replaces: number | null; busy: boolean; onClose: () => void; onSign: (remark: string | null) => void;
 }) {
@@ -335,7 +335,7 @@ function IndexSignOffDialog({ party, revision, projectNumber, replaces, busy, on
   );
 }
 
-/** Sending the index back to Quality with what to change (ADR-070), which takes back Quality's sign-off. */
+/** Sending the index back to Quality with what to change (ADR-071), which takes back Quality's sign-off. */
 function IndexSendBackDialog({ busy, onClose, onSend }: { busy: boolean; onClose: () => void; onSend: (note: string) => void }) {
   const [note, setNote] = useState('');
   return (

@@ -226,7 +226,7 @@ export async function issueToProject(
   return approver('POST', `/issue-requests/${asked.body.requestId}/approve`, {});
 }
 
-/** A client's person (ADR-060): the CLIENT role alone, given these projects, signed in. */
+/** A client's person (ADR-061): the CLIENT role alone, given these projects, signed in. */
 export async function clientPerson(port: number, api: ReturnType<typeof client>, label: string, projectNumbers: string[]): Promise<{ api: ReturnType<typeof client>; id: string; token: string }> {
   const email = `it-client-${label}@example.test`;
   const password = `It-${label}-client`;
@@ -239,7 +239,7 @@ export async function clientPerson(port: number, api: ReturnType<typeof client>,
 type PlanToSign = { stages: Array<{ steps: Array<{ id: string; workshopCheck: string | null; qualityCheck: string | null; clientCheck: string | null; signOffs?: Partial<Record<'A' | 'B' | 'C', unknown>> }> }> };
 
 /**
- * Clears every column the plan in force asks for and isn't cleared yet (ADR-060): A by the Workshop Manager, B by
+ * Clears every column the plan in force asks for and isn't cleared yet (ADR-061): A by the Workshop Manager, B by
  * the Quality Engineer, C by the client's person. Returns the plan as the last sign-off answered.
  */
 export async function signWholePlan<T>(plan: PlanToSign, signers: Record<'A' | 'B' | 'C', ReturnType<typeof client>>): Promise<T> {

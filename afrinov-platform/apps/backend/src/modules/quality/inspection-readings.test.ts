@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { autoResult, limitsOf, numberOf, resultOf } from './inspection-readings.js';
 
-describe('reading a tolerance into limits (ADR-063)', () => {
+describe('reading a tolerance into limits (ADR-064)', () => {
   it('reads ± around the nominal', () => {
     expect(limitsOf('1038', '±2')).toEqual({ lower: 1036, upper: 1040 });
     expect(limitsOf('7', '± 0.5')).toEqual({ lower: 6.5, upper: 7.5 });

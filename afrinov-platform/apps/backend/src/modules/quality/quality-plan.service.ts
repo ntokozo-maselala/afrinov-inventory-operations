@@ -9,7 +9,7 @@
 // (entity type QualityPlan).
 //
 // The plan in force is signed in the system, step by step and column by
-// column (ADR-060, superseding ADR-056's paper): A by the Workshop Manager, B
+// column (ADR-061, superseding ADR-056's paper): A by the Workshop Manager, B
 // by the Quality Engineer, C by the client's person, each only where that
 // column has a check (quality-sign-offs.ts). The printed plan shows each
 // signer's initials, and their name, "Signed off in system", the date and telephone at the
@@ -67,7 +67,7 @@ export interface PlanUpdateInput extends PlanHeaderInput {
   stages?: StageInput[];
 }
 
-/** Who signed a step's column, and when (ADR-060). */
+/** Who signed a step's column, and when (ADR-061). */
 const signOffSelect = {
   party: true, signedAt: true, remark: true, signedBy: { select: { id: true, name: true, phone: true } },
 } satisfies Prisma.QualityPlanSignOffSelect;
@@ -127,7 +127,7 @@ function shape(p: PlanWithDetail) {
       ? { note: p.sentBackNote ?? '', by: p.sentBackBy, at: p.sentBackAt.toISOString(), changedSince: p.updatedAt > p.sentBackAt }
       : null,
     stages,
-    // Clearances given against those asked for, on the plan's steps (ADR-060).
+    // Clearances given against those asked for, on the plan's steps (ADR-061).
     progress: progressOf(p.steps),
   };
 }
@@ -145,7 +145,7 @@ function stepView(s: PlanWithDetail['steps'][number]) {
     remarks: s.remarks,
     // Records on the step (ADR-051).
     records: s.records,
-    // Who cleared each column, and when (ADR-060); the phone stays on the server, for the print.
+    // Who cleared each column, and when (ADR-061); the phone stays on the server, for the print.
     signOffs: Object.fromEntries(s.signOffs.map((o) => [o.party, { by: { id: o.signedBy.id, name: o.signedBy.name }, initials: initialsOf(o.signedBy.name), at: o.signedAt.toISOString(), remark: o.remark }])) as Partial<Record<QualityParty, { by: { id: string; name: string }; initials: string; at: string; remark: string | null }>>,
   };
 }
@@ -197,7 +197,7 @@ async function lockPlan(id: string, tx: Prisma.TransactionClient) {
   return { plan, project };
 }
 
-/** The plan in force of an open project: the only plan signed (ADR-060). */
+/** The plan in force of an open project: the only plan signed (ADR-061). */
 function refuseUnlessInForce(plan: { status: QualityPlanStatus; revision: number }, project: { projectNumber: string; active: boolean; status: string }) {
   refuseClosedProject(project);
   if (plan.status !== QualityPlanStatus.APPROVED) {
@@ -222,7 +222,7 @@ export async function qcpPrintFor(id: string, db: Prisma.TransactionClient | typ
   return qcpPrintOf(await load(id, db));
 }
 
-/** The plan as printed: each column's initials, and at the foot who signed for each party (ADR-060). */
+/** The plan as printed: each column's initials, and at the foot who signed for each party (ADR-061). */
 export function qcpPrintOf(p: PlanWithDetail) {
   const signers = (party: QualityParty) => {
     const offs = p.steps.flatMap((s) => s.signOffs.filter((o) => o.party === party));
@@ -242,7 +242,7 @@ export function qcpPrintOf(p: PlanWithDetail) {
         number: stepNumber(s), description: s.description, verificationDocument: s.verificationDocument, dataBook: s.dataBook,
         workshopCheck: s.workshopCheck, qualityCheck: s.qualityCheck, clientCheck: s.clientCheck, remarks: s.remarks,
         initials: Object.fromEntries(s.signOffs.map((o) => [o.party, initialsOf(o.signedBy.name)])) as Partial<Record<QualityParty, string>>,
-        // ADR-065: each signer's remark, in column order, under the step's own.
+        // ADR-066: each signer's remark, in column order, under the step's own.
         signOffRemarks: [...s.signOffs].filter((o) => o.remark).sort((a, b) => a.party.localeCompare(b.party)).map((o) => ({ party: o.party, initials: initialsOf(o.signedBy.name), remark: o.remark! })),
       })),
     })),
@@ -303,7 +303,7 @@ export const QualityPlanService = {
       where: {
         ...(filter.status ? { status: filter.status } : { status: { not: QualityPlanStatus.SUPERSEDED } }),
         ...(filter.projectNumber ? { projectNumber: filter.projectNumber } : {}),
-        // A client's person: only the projects they have been given (ADR-060).
+        // A client's person: only the projects they have been given (ADR-061).
         ...(filter.projectNumbers ? { projectNumber: { in: filter.projectNumber ? filter.projectNumbers.filter((n) => n === filter.projectNumber) : filter.projectNumbers } } : {}),
       },
       include: {
@@ -328,7 +328,7 @@ export const QualityPlanService = {
       status: p.status,
       item: p.item,
       steps: p.steps.length,
-      // Clearances given against those asked for (ADR-060).
+      // Clearances given against those asked for (ADR-061).
       progress: progressOf(p.steps),
       approvedBy: p.approvedBy,
       approvedAt: p.approvedAt?.toISOString() ?? null,
@@ -492,7 +492,7 @@ export const QualityPlanService = {
         const ordered = [...plan.steps].sort((a, b) => a.stageNo - b.stageNo || a.position - b.position);
         const pairs = pairSteps(before.steps, ordered);
         await QualityRecordService.moveToRevision(pairs, tx);
-        // Clearances follow their steps too (ADR-060), where the step still asks for them.
+        // Clearances follow their steps too (ADR-061), where the step still asks for them.
         const copies = pairs.flatMap((pr) => {
           const from = before.steps.find((s) => s.id === pr.from)!;
           const to = ordered.find((s) => s.id === pr.to)!;
@@ -621,7 +621,7 @@ export const QualityPlanService = {
   },
 
   /**
-   * The plan on Afrinov's paper form (ADR-060): each column cleared shows its signer's initials, and the foot each
+   * The plan on Afrinov's paper form (ADR-061): each column cleared shows its signer's initials, and the foot each
    * party's name, "Signed off in system", the date and telephone. Only the plan in force is printed: a draft isn't agreed yet,
    * and a superseded revision isn't worked to.
    * @throws {ApiError} NOT_FOUND; INVALID_STATE unless approved.
@@ -638,9 +638,9 @@ export const QualityPlanService = {
   },
 
   /**
-   * Clears a step's column on the plan in force (ADR-060): A by the Workshop Manager, B by the Quality Engineer, C by
+   * Clears a step's column on the plan in force (ADR-061): A by the Workshop Manager, B by the Quality Engineer, C by
    * a client's person given the project; only a column with a check, once; B and C only once any request for
-   * inspection of the step is inspected (ADR-062). The signer may add a remark of their own (ADR-065). Audited on the plan.
+   * inspection of the step is inspected (ADR-063). The signer may add a remark of their own (ADR-066). Audited on the plan.
    * @throws {ApiError} FORBIDDEN without the role (or, for a client, the project); VALIDATION_ERROR for a column with
    * no check; INVALID_STATE unless the plan in force of an open project, or while the step's inspection waits; CONFLICT when already cleared.
    */
@@ -653,7 +653,7 @@ export const QualityPlanService = {
       refuseUnlessInForce(plan, project);
       const step = plan.steps.find((s) => s.id === stepId)!;
       if (step[PARTY_COLUMN[party]] === null) throw Errors.validation(`Step ${stepNumber(step)} asks nothing of ${PARTY_LABEL[party]}: there is nothing to sign in column ${party}.`);
-      // ADR-062: Quality and the client clear a step only once its requested inspection is done (its report closed).
+      // ADR-063: Quality and the client clear a step only once its requested inspection is done (its report closed).
       if (party !== 'A') {
         const waiting = await QualityRecordService.openRequestOn(stepId, tx);
         if (waiting) throw Errors.invalidState(`Step ${stepNumber(step)} waits on ${waiting.number}: column ${party} is signed once its inspection report is closed.`);
@@ -688,7 +688,7 @@ export const QualityPlanService = {
 
   /**
    * What stops the project being completed on its quality plan, or null: a plan still a draft (approve or discard
-   * it), or the plan in force with clearances still to sign (ADR-060). A project with no plan at all isn't held up.
+   * it), or the plan in force with clearances still to sign (ADR-061). A project with no plan at all isn't held up.
    */
   async completionBlocker(projectNumber: string, db: Prisma.TransactionClient): Promise<string | null> {
     const plans = await db.qualityPlan.findMany({

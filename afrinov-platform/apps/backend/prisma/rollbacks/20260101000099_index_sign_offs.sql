@@ -1,4 +1,4 @@
--- Rollback of 20260101000096_index_sign_offs (ADR-070).
+-- Rollback of 20260101000099_index_sign_offs (ADR-071).
 --
 -- Drops the sign-offs given in the system and the send-back notes. An index
 -- signed in the system stays SIGNED but loses who signed it: print each one

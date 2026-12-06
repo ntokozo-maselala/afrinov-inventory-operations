@@ -1,20 +1,20 @@
--- Rollback of 20260101000089_quality_sign_offs (ADR-060).
+-- Rollback of 20260101000092_quality_sign_offs (ADR-061).
 --
 -- Drops the plans' sign-offs and the client project access, the users'
 -- telephones and the CLIENT role's row (its users keep signing in with no
 -- role); puts back migration 86's empty table for signed copies. Sign-offs
 -- given since are lost: print the plans first. The "RoleName" value CLIENT
--- (migration 88) stays, as Postgres can't remove an enum value. No stock data
+-- (migration 91) stays, as Postgres can't remove an enum value. No stock data
 -- is touched. Roll this back first, before 87, 86, 85, 84, 82, 81, 80 and 77.
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
 --
---   npx prisma db execute --file prisma/rollbacks/20260101000089_quality_sign_offs.sql
+--   npx prisma db execute --file prisma/rollbacks/20260101000092_quality_sign_offs.sql
 --
 -- Prisma still lists the migration as applied afterwards, so put it back with
 -- its own script before running a version that has it:
 --
---   npx prisma db execute --file prisma/migrations/20260101000089_quality_sign_offs/migration.sql
+--   npx prisma db execute --file prisma/migrations/20260101000092_quality_sign_offs/migration.sql
 --
 -- Safe to run twice. integration/quality-plans.real-http.test.ts runs it
 -- inside a transaction it then undoes.

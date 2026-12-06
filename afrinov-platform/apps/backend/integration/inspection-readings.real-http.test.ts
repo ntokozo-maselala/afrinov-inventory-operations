@@ -1,10 +1,10 @@
 // Real-HTTP + real-database tests for a Dimensional Inspection Report measured
-// and signed on screen (ADR-063): the Quality Engineer saves and submits the
+// and signed on screen (ADR-064): the Quality Engineer saves and submits the
 // readings; a reading out of tolerance rejects its part and raises an NCR; an
 // internal report is reviewed by a Quality Engineer and approved by the
 // Workshop Manager, an external one is done once submitted; either may be sent
 // back; it takes no signed copy; approving it closes its request; and migration
-// 91 rolls back.
+// 94 rolls back.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -13,8 +13,8 @@ import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
-const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000092_inspection_readings.sql');
-const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000092_inspection_readings/migration.sql');
+const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000095_inspection_readings.sql');
+const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000095_inspection_readings/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -176,20 +176,19 @@ describe('Inspection readings over real HTTP', () => {
     expect((await act(quality, report.id, { action: 'REVIEW' })).status).toBe(400);
   });
 
-  it('never takes an NCR reference sent in: a rejected part still raises its own NCR', async () => {
-    const { report } = await reportOn('1.2', 'EXTERNAL');
-    const ncrsBefore = (await quality<unknown[]>('GET', `/projects/${projectNumber}/quality-records?kind=NCR`)).body.length;
-    const edited = await quality<Rec>('PATCH', `/quality-records/${report.id}`, { fields: { variant: 'EXTERNAL', parts: [{ ...readings('', '')[0]!, ncrRef: 'NCR-MADE-UP' }] } });
-    expect(edited.status).toBe(200);
-    expect(edited.body.fields.parts![0]!.ncrRef).toBeUndefined();
+  it('keeps the NCR the server raised, whatever reference an edit sends in', async () => {
+    // A report whose rejected part has raised its NCR, sent back: the edit can't swap that NCR for another.
+    const { report } = await reportOn('1.2', 'INTERNAL');
     const res = await act(quality, report.id, { action: 'SUBMIT', data: { parts: readings('1038', '9') } });
-    expect(res.body.fields.parts![0]!.disposition).toBe('REJECTED');
-    expect(res.body.fields.parts![0]!.ncrRef).toMatch(/^NCR-/);
-    expect(res.body.fields.parts![0]!.ncrRef).not.toBe('NCR-MADE-UP');
-    expect((await quality<unknown[]>('GET', `/projects/${projectNumber}/quality-records?kind=NCR`)).body).toHaveLength(ncrsBefore + 1);
+    const raised = res.body.fields.parts![0]!.ncrRef!;
+    expect(raised).toMatch(/^NCR-/);
+    expect((await act(quality2, report.id, { action: 'SEND_BACK', note: 'Measure B again' })).body.status).toBe('OPEN');
+    const edited = await quality<Rec>('PATCH', `/quality-records/${report.id}`, { fields: { variant: 'INTERNAL', parts: [{ ...readings('1038', '9')[0]!, ncrRef: 'NCR-MADE-UP' }] } });
+    expect(edited.status).toBe(200);
+    expect(edited.body.fields.parts![0]!.ncrRef).toBe(raised);
   });
 
-  it('rolls migration 92 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 95 back and forward again, inside a transaction it then undoes', async () => {
     const pending = (await reportOn('1.1', 'INTERNAL')).report;
     expect((await act(quality, pending.id, { action: 'SUBMIT', data: { parts: readings('1038', '7') } })).body.status).toBe('PENDING');
     const statusOf = async (db: Pick<typeof prisma, '$queryRaw'>) => (await db.$queryRaw<Array<{ s: string }>>`SELECT status::text AS s FROM quality_records WHERE id = ${pending.id}`)[0]!.s;

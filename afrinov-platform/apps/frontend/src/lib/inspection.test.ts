@@ -1,4 +1,4 @@
-// ADR-063: the screen reads tolerances as the server does (inspection-readings.ts).
+// ADR-064: the screen reads tolerances as the server does (inspection-readings.ts).
 import { describe, it, expect } from 'vitest';
 import { autoResult, dispositionOf, limitsOf, resultOf } from './inspection';
 

@@ -11,7 +11,7 @@
 
 # State Machines
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 ## Purchase Order
 Seven states (ADR-007; migration `20260101000004` mapped the old ones):
@@ -117,7 +117,7 @@ what both outcomes share: no open order, open RFQ, tool on loan, write-off of
 its stock waiting for approval, or issue of its material waiting for the
 Workshop Manager (ADR-038, ADR-043). Completing it also needs every schedule
 done or cancelled (ADR-032) and, for Quality, no plan still a draft, no NCR
-open and every clearance on the plan in force signed (ADR-051, ADR-060);
+open and every clearance on the plan in force signed (ADR-051, ADR-061);
 cancelling doesn't. Closing it needs close:project or being its
 manager (ADR-039). `GET /projects/:projectNumber/closing-check` lists what stands in the way
 (`closingBlockers` in `project.service.ts`).
@@ -126,7 +126,7 @@ manager (ADR-039). `GET /projects/:projectNumber/closing-check` lists what stand
 Retired: a rack is a Location of type Rack and follows the location's
 active/inactive status.
 
-## Quality Control Plan (ADR-049, ADR-055, ADR-060)
+## Quality Control Plan (ADR-049, ADR-055, ADR-061)
 ```
 (drafted) DRAFT -> APPROVED -> SUPERSEDED   (when a revision is approved)
           DRAFT -> (discarded)
@@ -142,7 +142,7 @@ force is signed in the system column by column (A, B, C); that is not a
 state, but a project can't be completed until every clearance is given, and
 a step's B and C wait while a request for inspection of it is open.
 
-## Quality record (ADR-051, ADR-054, ADR-059, ADR-061 to ADR-064)
+## Quality record (ADR-051, ADR-054, ADR-059, ADR-062 to ADR-065)
 ```
 NCR               OPEN -> CORRECTED -> CLOSED      (CLOSE with "not effective" or "not satisfied" goes back to OPEN)
 Concession        PENDING -> APPROVED | REJECTED   (approved row by row on screen, released by the Workshop Manager)
@@ -152,8 +152,8 @@ Document          FILED
 Request           OPEN -> CLOSED                   (once every report it asks for is closed)
 Inspection report, internal  OPEN -> PENDING -> CLOSED   (readings submitted; reviewed and approved; PENDING -> OPEN when sent back)
 Inspection report, external  OPEN -> CLOSED              (closed when its readings are submitted)
-Inspection report, on paper  OPEN -> CLOSED              (one signed on paper before ADR-063: closed with each part's disposition from its scan, ADR-058)
-Cylinder test     OPEN -> PENDING -> CLOSED        (every item passed; closed by its signed release; a failed item keeps it OPEN for a retest, ADR-071)
+Inspection report, on paper  OPEN -> CLOSED              (one signed on paper before ADR-064: closed with each part's disposition from its scan, ADR-054, ADR-059)
+Cylinder test     OPEN -> PENDING -> CLOSED        (every item passed; closed by its signed release; a failed item keeps it OPEN for a retest, ADR-072)
 any               -> WITHDRAWN                     (with a reason: by whoever raised it while open, by the Quality Engineer at any time)
 ```
 Each kind's statuses are held by a CHECK. Every step is a row of

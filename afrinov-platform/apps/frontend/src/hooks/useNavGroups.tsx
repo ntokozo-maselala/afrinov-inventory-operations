@@ -34,7 +34,7 @@ export interface NavGroup {
 
 export function useNavGroups(): NavGroup[] {
   const { hasPermission } = usePermissions();
-  // A client's person sees only the plans of their projects (ADR-060): Quality Control, nothing else.
+  // A client's person sees only the plans of their projects (ADR-061): Quality Control, nothing else.
   const clientOnly = isClientOnly(useAuth().user?.roles);
 
   // In the order the work happens: the store counter first, then reports,

@@ -18,7 +18,7 @@ const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000080_quali
 const ROLLBACK_82 = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
 const MIGRATION_82 = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
 const ROLLBACK_87 = resolve(process.cwd(), 'prisma/rollbacks/20260101000087_quality_integrity.sql');
-const ROLLBACK_96 = resolve(process.cwd(), 'prisma/rollbacks/20260101000096_index_sign_offs.sql');
+const ROLLBACK_99 = resolve(process.cwd(), 'prisma/rollbacks/20260101000099_index_sign_offs.sql');
 const MIGRATION_87 = resolve(process.cwd(), 'prisma/migrations/20260101000087_quality_integrity/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
@@ -70,7 +70,7 @@ describe('Quality records over real HTTP', () => {
     ({ api: quality, token: qualityToken } = await user('quality', ['QUALITY_ENGINEER']));
     ({ api: workshop, token: workshopToken } = await user('workshop', ['WORKSHOP_MANAGER']));
     ({ api: storeman, token: storemanToken } = await user('storeman', ['STORE_CONTROLLER']));
-    // A second Quality Engineer, for a concession's Engineering approval (ADR-061).
+    // A second Quality Engineer, for a concession's Engineering approval (ADR-062).
     ({ api: engineer } = await user('engineer', ['QUALITY_ENGINEER']));
     expect((await admin('POST', '/projects', { projectNumber, name: `Manifold ${run}`, client: 'Northam Platinum', status: 'ACTIVE' })).status).toBe(201);
     const made = await quality<Plan>('POST', `/projects/${projectNumber}/quality-plans`, { item: 'Hot Air Distribution Outlet Manifold', quantity: '90', clientOrderNumber: '4500606170', drawingNumber: 'AFRI-05CB-032-D002' });
@@ -157,8 +157,8 @@ describe('Quality records over real HTTP', () => {
     expect(closed.body.events.map((e) => e.action)).toEqual(['RAISE', 'CORRECT', 'NOT_EFFECTIVE', 'CORRECT', 'NOT_SATISFIED', 'CORRECT', 'CLOSE']);
   });
 
-  it('approves a concession on screen, row by row: Quality, a second Quality Engineer, the requester, then the release (ADR-061)', async () => {
-    // ADR-068: raised by the Quality Engineer, never the Workshop Manager.
+  it('approves a concession on screen, row by row: Quality, a second Quality Engineer, the requester, then the release (ADR-062)', async () => {
+    // ADR-069: raised by the Quality Engineer, never the Workshop Manager.
     const byWorkshop = await record(workshop, { kind: 'CONCESSION', fields: { deviation: 'x', reason: 'y' } });
     expect(byWorkshop.status).toBe(403);
     expect(byWorkshop.body.error.message).toContain('raised by the Quality Engineer');
@@ -236,7 +236,7 @@ describe('Quality records over real HTTP', () => {
     expect(coc.status).toBe(201);
     expect(coc.body).toMatchObject({ number: `AFRI-COC-${job}`, status: 'ISSUED', title: 'Certificate of Conformance' });
     expect(coc.body.fields).toMatchObject({ orderNumber: '4500606170', itemDescription: 'Hot Air Distribution Outlet Manifold', quantity: '90', deliveryAddress: 'Northam Platinum', partNumber: null, remarks: null });
-    // ADR-067: dated the day it is issued, unless another date is given.
+    // ADR-068: dated the day it is issued, unless another date is given.
     expect(coc.body.fields.issueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect((await record(quality, { kind: 'COC', fields: { issueDate: '01-07-2016' } })).status).toBe(400);
     // A second certificate for its own scope, with the part and its revision: the scope names it.
@@ -286,7 +286,7 @@ describe('Quality records over real HTTP', () => {
     const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('quality_records', 'quality_record_events', 'quality_files')`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
-      for (const s of statements(ROLLBACK_96)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_87)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_82)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);

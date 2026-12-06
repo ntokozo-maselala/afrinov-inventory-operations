@@ -9,7 +9,7 @@
 // from it. A signed index changes only by a new revision, drafted beside it,
 // which supersedes it once its own signed copy is uploaded.
 //
-// ADR-070: the index is signed off in the system instead. A Quality Engineer
+// ADR-071: the index is signed off in the system instead. A Quality Engineer
 // signs off as Afrinov Quality, which locks the draft; then the Workshop
 // Manager, or the Director standing in, signs off as Afrinov Workshop, which
 // signs it. Two different people. Each sign-off keeps the signer's name and
@@ -63,7 +63,7 @@ async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof pr
   return (user?.roles ?? []).map((r) => r.role.name);
 }
 
-/** The two rows of the index's approval block (ADR-070): Afrinov Quality signs off first, then Afrinov Workshop. */
+/** The two rows of the index's approval block (ADR-071): Afrinov Quality signs off first, then Afrinov Workshop. */
 export type IndexParty = 'QUALITY' | 'WORKSHOP';
 export const INDEX_PARTIES: IndexParty[] = ['QUALITY', 'WORKSHOP'];
 export const INDEX_PARTY_LABEL: Record<IndexParty, string> = { QUALITY: 'Afrinov Quality', WORKSHOP: 'Afrinov Workshop' };
@@ -81,7 +81,7 @@ function canonical(v: unknown): string {
   return JSON.stringify(v ?? null);
 }
 
-/** The SHA-256 of an index's items, kept with each sign-off (ADR-070): what was signed off. */
+/** The SHA-256 of an index's items, kept with each sign-off (ADR-071): what was signed off. */
 export const itemsHashOf = (items: unknown) => createHash('sha256').update(canonical(items)).digest('hex');
 
 /** "P. Mahlangu": the initial and surname, as the paper's approval block has them. */
@@ -143,7 +143,7 @@ export function itemOf(items: IndexItem[], r: { kind: string; section: string | 
   const byKind = items.find((i) => !i.fixed && i.defaultKinds.includes(r.kind));
   // An inspection report goes with the visual and dimensional reports on an index made before it was a kind (ADR-054).
   if (!byKind && r.kind === 'INSPECTION_REPORT') return items.find((i) => !i.fixed && i.defaultSection === 'INSPECTION') ?? null;
-  // A cylinder test goes with the test reports on an index made before it was a kind (ADR-064).
+  // A cylinder test goes with the test reports on an index made before it was a kind (ADR-065).
   if (!byKind && r.kind === 'CYLINDER_TEST') return items.find((i) => !i.fixed && i.defaultSection === 'TEST') ?? null;
   return byKind ?? null;
 }
@@ -165,7 +165,7 @@ const view = (x: {
     id: x.id, number: indexNumber(x.projectNumber), projectNumber: x.projectNumber, revision: x.revision, status: x.status,
     items: x.items as IndexItem[], createdBy: x.createdBy, createdAt: x.createdAt.toISOString(), updatedAt: x.updatedAt.toISOString(),
     signedCopy: x.signedUploadedAt ? { fileName: x.signedFileName, contentType: x.signedContentType, size: x.signedSize, uploadedBy: x.signedUploadedBy, uploadedAt: x.signedUploadedAt.toISOString() } : null,
-    // ADR-070: signed off in the system, or signed on paper and its scan uploaded.
+    // ADR-071: signed off in the system, or signed on paper and its scan uploaded.
     signOffs,
     signedIn: x.status === 'DRAFT' ? null : x.signedUploadedAt ? 'PAPER' as const : signOffs.WORKSHOP ? 'SYSTEM' as const : null,
     // The latest send-back, shown on the draft until Quality signs it off again.
@@ -247,7 +247,7 @@ export const DataPackIndexService = {
       await requireQualityEngineer(actorId, tx, 'The data pack index is changed');
       const idx = await lockIndex(id, tx);
       if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is ${idx.status.toLowerCase()}: start a new revision to change it.`);
-      // ADR-070: Quality's sign-off locks the draft; what was signed off isn't changed under it.
+      // ADR-071: Quality's sign-off locks the draft; what was signed off isn't changed under it.
       if (await tx.dataPackIndexSignOff.count({ where: { indexId: id } })) throw Errors.invalidState(`Afrinov Quality has signed off Rev ${idx.revision}: take the sign-off back to change it.`);
       const before = new Map((idx.items as unknown as IndexItem[]).map((i) => [i.key, i]));
       const given = items.map((i) => {
@@ -298,7 +298,7 @@ export const DataPackIndexService = {
       await requireQualityEngineer(actorId, tx, 'The signed index is uploaded');
       const idx = await lockIndex(id, tx);
       if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is already ${idx.status.toLowerCase()}.`);
-      // ADR-070: signed on paper instead; a sign-off begun in the system gives way to it, and stays in the audit log.
+      // ADR-071: signed on paper instead; a sign-off begun in the system gives way to it, and stays in the audit log.
       const replaced = await tx.dataPackIndexSignOff.findMany({ where: { indexId: id }, select: { party: true, signedById: true, signerName: true, signerRole: true, remark: true, itemsHash: true, signedAt: true } });
       await tx.dataPackIndexSignOff.deleteMany({ where: { indexId: id } });
       await tx.dataPackIndex.updateMany({ where: { projectNumber: idx.projectNumber, status: 'SIGNED' }, data: { status: 'SUPERSEDED' } });
@@ -321,7 +321,7 @@ export const DataPackIndexService = {
 
   /**
    * The index on Afrinov's form. A draft prints with the approval block empty, to sign on paper; an index signed off in
-   * the system prints with the names, "Signed off in Afrinov OMS" and the dates (ADR-070). One signed on paper is
+   * the system prints with the names, "Signed off in Afrinov OMS" and the dates (ADR-071). One signed on paper is
    * its scan, and a superseded one isn't printed again as if new.
    */
   async print(id: string, db: Prisma.TransactionClient | typeof prisma = prisma) {
@@ -350,7 +350,7 @@ export const DataPackIndexService = {
   },
 
   /**
-   * Signs off a draft in the system (ADR-070): QUALITY by a Quality Engineer, which locks it; then WORKSHOP by the
+   * Signs off a draft in the system (ADR-071): QUALITY by a Quality Engineer, which locks it; then WORKSHOP by the
    * Workshop Manager or the Director, someone other than Quality's signer, which signs it and supersedes the index
    * signed before. Each keeps the signer's name and role, the remark, and the SHA-256 of the items signed off.
    * @throws {ApiError} FORBIDDEN without the role, or Workshop by Quality's signer; INVALID_STATE unless a draft, or out of order; CONFLICT if signed off already.
@@ -388,7 +388,7 @@ export const DataPackIndexService = {
   },
 
   /**
-   * Takes back one's own sign-off while the index is a draft (ADR-070), which unlocks it. Once the Workshop has
+   * Takes back one's own sign-off while the index is a draft (ADR-071), which unlocks it. Once the Workshop has
    * signed off the index is signed, and changes only by a new revision.
    * @throws {ApiError} FORBIDDEN if someone else's; INVALID_STATE unless a draft signed off by that party.
    */
@@ -407,7 +407,7 @@ export const DataPackIndexService = {
   },
 
   /**
-   * Sends a draft back to the Quality Engineer with what to change (ADR-070): the Workshop Manager or the Director.
+   * Sends a draft back to the Quality Engineer with what to change (ADR-071): the Workshop Manager or the Director.
    * Quality's sign-off is taken back, so the draft can be edited; the note shows until Quality signs off again.
    * @throws {ApiError} FORBIDDEN without the role; VALIDATION_ERROR without a note; INVALID_STATE unless a draft.
    */
@@ -432,7 +432,7 @@ export const DataPackIndexService = {
   },
 
   /**
-   * Indexes waiting on this person (ADR-070): for the Workshop Manager and the Director, drafts Quality has signed
+   * Indexes waiting on this person (ADR-071): for the Workshop Manager and the Director, drafts Quality has signed
    * off, unless they signed it off themselves; for Quality Engineers, drafts sent back by someone else.
    */
   async waiting(actorId: string) {
@@ -458,7 +458,7 @@ export const DataPackIndexService = {
 
 /**
  * The index form, as AFRI-02A-0000-06-05-01 Index: the project, the items with Applicable, and the approval block,
- * left to sign, or with the sign-offs given in the system (ADR-070).
+ * left to sign, or with the sign-offs given in the system (ADR-071).
  */
 export function printIndex(p: {
   number: string; revision: number; projectNumber: string; description: string; orderNumber: string | null; items: IndexItem[];

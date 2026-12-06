@@ -11,7 +11,7 @@
 
 # Product Roadmap
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; milestones 4 and 7, Job tracking, Quality control and Sales against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; milestones 4 and 7, Job tracking, Quality control and Sales against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 This sequencing follows the document dependency chain in
 `13-project-management/development-workflow.md`: understand the business
@@ -79,12 +79,12 @@ the orders. Phase 5, moving off ClickUp, not started. See
 
 ## Quality control
 Each project's quality file in the platform: the Quality Control Plan, its
-records and the data pack the client receives (ADR-049 to ADR-071).
+records and the data pack the client receives (ADR-049 to ADR-059 and ADR-061 to ADR-072).
 *Status:* phases 1 to 5 built and merged; the plan is signed in the system
-column by column (ADR-060), concessions are approved on screen (ADR-061), and
+column by column (ADR-061), concessions are approved on screen (ADR-062), and
 inspections are requested and their reports and hydraulic cylinder tests
-entered on screen (ADR-062 to ADR-064), and the data pack index is signed off
-in the system (ADR-070); the COC and a cylinder test's release are still signed
+entered on screen (ADR-063 to ADR-065), and the data pack index is signed off
+in the system (ADR-071); the COC and a cylinder test's release are still signed
 on paper. Phase 0's open questions and the phase 6 pilot are with the
 business; go-live proposed for 10 May 2027. See
 `13-project-management/roadmaps/quality-control-roadmap.md` and

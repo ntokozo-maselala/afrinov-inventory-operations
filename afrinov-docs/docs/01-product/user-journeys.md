@@ -11,7 +11,7 @@
 
 # Key User Journeys
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 ## 1. Technician draws material for a job
 1. George needs 20x M16 bolts for project `AFRI-1325`.

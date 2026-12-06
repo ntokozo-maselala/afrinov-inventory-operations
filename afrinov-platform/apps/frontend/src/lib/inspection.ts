@@ -1,4 +1,4 @@
-// A Dimensional Inspection Report's readings, entered on screen (ADR-063): the
+// A Dimensional Inspection Report's readings, entered on screen (ADR-064): the
 // same rules as the server (backend src/modules/quality/inspection-readings.ts),
 // so the screen shows IN or OUT as the server will decide it.
 

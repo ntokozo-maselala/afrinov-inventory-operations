@@ -1,4 +1,4 @@
--- ADR-065: a remark with a clearance. Whoever clears a step's column on the
+-- ADR-066: a remark with a clearance. Whoever clears a step's column on the
 -- plan in force (A the Workshop Manager, B the Quality Engineer, C the
 -- client's person) may add a remark of their own as they sign, optional, up to
 -- 500 characters; it goes with the clearance, is taken back with it, and is

@@ -11,7 +11,7 @@
 
 # Aggregate Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 Aggregates define transactional consistency boundaries — what must be
 saved together, atomically. In the code each boundary is one Prisma
@@ -43,12 +43,12 @@ Project (aggregate root)        Recipient (aggregate root)
 
 QualityPlan (aggregate root)    -- every change takes the project's row FOR UPDATE first
    |-- QualityPlanStep[]           (replaced together when a draft is saved; records keep their step)
-   |     |-- QualityPlanSignOff[]  (one per column A, B, C; ADR-060)
+   |     |-- QualityPlanSignOff[]  (one per column A, B, C; ADR-061)
 QualityRecord (aggregate root)
    |-- QualityRecordEvent[]        (added to only)
    |-- QualityFile[]
    (QualityPlanStep referenced by id; held to the same project by a constraint trigger;
-    a report's request for inspection likewise, ADR-062)
+    a report's request for inspection likewise, ADR-063)
 DataPackIndex (aggregate root)  DataPack (aggregate root; plan and index referenced by id)
 DataException (single-entity aggregate; added by the import, closed once)
 ```

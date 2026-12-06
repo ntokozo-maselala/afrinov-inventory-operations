@@ -11,7 +11,7 @@
 
 # Afrinov Inventory & Operations Platform — Documentation
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 This is the full documentation set for moving Afrinov from a family of
 `.xlsm` spreadsheets to a proper multi-user inventory & operations system,
@@ -37,7 +37,7 @@ for the product, business, domain, and technical reference set below.
    through ADR-059; ADR-009 to ADR-017 were inferred from the code and await
    confirmation) and why they were made. The latest: what the platform keeps
    of the stock workbook and Data to check (ADR-048), and Quality Control
-   (ADR-049 to ADR-071).
+   (ADR-049 to ADR-059 and ADR-061 to ADR-072).
 7. `00-governance/assumptions-register.md` — everything that still needs
    confirmation from the business owner before this goes further.
 

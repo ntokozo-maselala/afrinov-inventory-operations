@@ -11,7 +11,7 @@
 
 # Bounded Contexts
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality, Sales and job tracking added against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality, Sales and job tracking added against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 ```
 +----------------------------+
@@ -89,7 +89,7 @@ runs), `health/`.
 - Quality moves no stock. It reads the project and its users' roles, and a
   project's close reads Quality back: a project is completed only with no
   draft plan, no open NCR and every clearance on the plan in force signed
-  (ADR-051, ADR-060).
+  (ADR-051, ADR-061).
 - Sales prices a job from the project's Procurement RFQ quotes and the
   labour rates, and writes nothing in Procurement.
 

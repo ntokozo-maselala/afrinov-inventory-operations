@@ -118,7 +118,7 @@ describe('Quality page', () => {
     }, { idempotencyKey: expect.any(String) }));
   });
 
-  it('shows how far each plan in force is signed (ADR-060)', async () => {
+  it('shows how far each plan in force is signed (ADR-061)', async () => {
     const row = (id: string, progress: unknown) => ({ id, number: 'AFRI-02A-1404-06-05-02', projectNumber: id === 'a' ? 'AFRI-1404' : 'AFRI-1402', projectName: null, projectStatus: 'ACTIVE', client: null, revision: 0, status: 'APPROVED', item: `Item ${id}`, steps: 3, approvedBy: null, approvedAt: '2026-11-26T08:00:00.000Z', updatedAt: '2026-11-26T08:00:00.000Z', progress });
     mockGet.mockImplementation(async () => [row('a', { cleared: 3, required: 7 }), row('b', { cleared: 7, required: 7 })]);
     render(<MemoryRouter><ToastProvider><QualityPlans /></ToastProvider></MemoryRouter>);
@@ -280,7 +280,7 @@ describe("A project's quality plan", () => {
   });
 });
 
-// ADR-060: the plan in force is signed in the system, column by column, and printed with the signers' initials.
+// ADR-061: the plan in force is signed in the system, column by column, and printed with the signers' initials.
 describe('The plan in force, signed in the system', () => {
   // As the server counts it: 1.1 and 2.1 ask A and B, 3.1 A, B and C, seven in all; 1.1's A is given.
   const signedA = { A: { by: { id: 'u-wm', name: 'D. Mokoena' }, initials: 'DM', at: '2026-11-27T08:00:00.000Z', remark: null } };
@@ -317,7 +317,7 @@ describe('The plan in force, signed in the system', () => {
     renderProject();
     const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
     expect(within(table).getByText('DM')).toBeInTheDocument();
-    // ADR-065: their remark, with their initials, in the Remarks column.
+    // ADR-066: their remark, with their initials, in the Remarks column.
     expect(within(table).getByText('A (DM):')).toBeInTheDocument();
     expect(within(table).getByText('Order acknowledged on 26 Nov')).toBeInTheDocument();
     // Column A only: not B, nor the client's C.

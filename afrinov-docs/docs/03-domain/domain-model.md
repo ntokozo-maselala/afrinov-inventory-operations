@@ -11,7 +11,7 @@
 
 # Domain Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Rack, PurchaseOrder and the quality and import concepts against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Rack, PurchaseOrder and the quality and import concepts against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 ## Core concepts and relationships
 ```
@@ -66,7 +66,7 @@ Project 1----* DataPackIndex; Project 1----* DataPack *----1 QualityPlan, *----0
   and discount), VAT, notes, expected delivery date, created-by, signatures
   and lifecycle timestamps/actors.
 - **QualityPlan, QualityRecord, DataPackIndex, DataPack**: a project's quality
-  file (ADR-049 to ADR-071); see `entity-catalog.md`.
+  file (ADR-049 to ADR-059 and ADR-061 to ADR-072); see `entity-catalog.md`.
 - **GoodsReceipt**: id, number `GR-YYYY-NNNN`, optional PO, supplier,
   delivery/invoice reference, status, lines (material, location, quantity,
   optional PO line), received-by, received-at.

@@ -1,11 +1,11 @@
 // Real-HTTP + real-database tests for the Hydraulic Cylinder Test Report Sheet
-// (ADR-064): prepared by the Quality Engineer from a request asking for a
+// (ADR-065): prepared by the Quality Engineer from a request asking for a
 // pressure test, one sheet per cylinder; entered and submitted on screen, a
 // failed cylinder (any pressure drop among the reasons) raising its NCR;
 // released by the Workshop supervisor on the printed sheet, whose scan closes
 // it; a request asking for both reports closes once both are closed; each
 // item takes the test picked for it, a mechanical seal on its own sheet
-// (ADR-066); and migration 94 rolls back.
+// (ADR-067); and migration 97 rolls back.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -14,8 +14,8 @@ import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
-const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000094_cylinder_tests.sql');
-const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000094_cylinder_tests/migration.sql');
+const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000097_cylinder_tests.sql');
+const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000097_cylinder_tests/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -116,7 +116,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect(listed.reportPrepared).toBe(true);
   });
 
-  it('is submitted only complete; any pressure drop fails a cylinder, raises its NCR and keeps the test open for its retest (ADR-071)', async () => {
+  it('is submitted only complete; any pressure drop fails a cylinder, raises its NCR and keeps the test open for its retest (ADR-072)', async () => {
     expect((await signedRelease(testRec.id)).status).toBe(409);
     expect((await act(workshop, testRec.id, { action: 'MEASURE', data: { sheets: [tested('0'), tested('0')] } })).status).toBe(403);
     expect((await act(quality, testRec.id, { action: 'MEASURE', data: { sheets: [tested('0'), tested('0.5')] } })).status).toBe(200);
@@ -125,7 +125,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect(incomplete.body.error.message).toContain('AFRI-1420 ii: the hydraulic fluid');
     const res = await act(quality, testRec.id, { action: 'SUBMIT', data: { technician: 'S. Phiri', testDate: '2026-10-28', sheets: [tested('0'), tested('0.5')] } });
     expect(res.status).toBe(200);
-    // ADR-071: a failed cylinder isn't released: the test stays open for its retest.
+    // ADR-072: a failed cylinder isn't released: the test stays open for its retest.
     expect(res.body.status).toBe('OPEN');
     const f = res.body.fields as unknown as { sheets: Sheet[]; attempts: Array<{ number: number; technician: string; testDate: string; verified: { by: string }; sheets: Sheet[] }>; testDate: string | null; signatures?: unknown };
     expect(f.attempts).toHaveLength(1);
@@ -148,7 +148,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect(waiting?.waitingFor).toBe('Retest of AFRI-1420 ii (attempt 2)');
   });
 
-  it('retests only the failed cylinder, each failure again on its NCR, until it passes; send back undoes only the last attempt (ADR-071)', async () => {
+  it('retests only the failed cylinder, each failure again on its NCR, until it passes; send back undoes only the last attempt (ADR-072)', async () => {
     // Attempt 2 fails again: no second NCR, the failure goes on the first. What is given for the passed cylinder is ignored.
     const again = await act(quality, testRec.id, { action: 'SUBMIT', data: { technician: 'S. Phiri', testDate: '2026-10-30', sheets: [tested('9'), tested('0.2')] } });
     expect(again.body.status).toBe('OPEN');
@@ -184,7 +184,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
   it('prints for the Workshop supervisor, and closes on the signed release; its request waits for the dimensional report too', async () => {
     const pdf = await fetch(`http://127.0.0.1:${server.port}/api/v1/quality-records/${testRec.id}/print`, { headers: { authorization: `Bearer ${qualityToken}` } });
     expect(pdf.status).toBe(200);
-    // Every attempt (ADR-071): both cylinders in attempt 1, then the second in attempts 2 and 3.
+    // Every attempt (ADR-072): both cylinders in attempt 1, then the second in attempts 2 and 3.
     expect((await PDFDocument.load(await pdf.arrayBuffer())).getPageCount()).toBe(4);
     expect((await signedRelease(testRec.id)).status).toBe(201);
     expect((await get(testRec.id)).status).toBe('CLOSED');
@@ -207,7 +207,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect(over.body.items.find((i) => i.key === testItem.key)!.records.map((r) => r.number)).toContain(testRec.number);
   });
 
-  it('takes the test picked for each item: a double acting cylinder and a mechanical seal on one record, the seal failed on a leak (ADR-066)', async () => {
+  it('takes the test picked for each item: a double acting cylinder and a mechanical seal on one record, the seal failed on a leak (ADR-067)', async () => {
     const mixed = (await request(['PRESSURE_TEST'], [{ itemNo: 'AFRI-1437 i', description: 'Pump cylinder' }, { itemNo: 'AFRI-1437 ii', description: 'Mechanical seal' }])).body;
     const doubleOk = { ...tested('0'), cylinderType: undefined, testType: 'DOUBLE_ACTING', cycles: [{ extendPressure: '10', strokeAchieved: '230', leakage: false, retracted: true, remarks: '' }] };
     const seal = (leakage: boolean, holdTime = '10') => ({
@@ -237,7 +237,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     const ncr = (await quality<Array<{ number: string; title: string }>>('GET', `/projects/${projectNumber}/quality-records?kind=NCR`)).body.find((n) => n.number === sl!.ncrRef)!;
     expect(ncr.title).toBe('AFRI-1437 ii failed its mechanical seal test');
     expect(res.body.status).toBe('OPEN');
-    // Printed a page per item, each on its own sheet: attempt 1's two, then the seal waiting for its retest (ADR-071).
+    // Printed a page per item, each on its own sheet: attempt 1's two, then the seal waiting for its retest (ADR-072).
     const pdf = await fetch(`http://127.0.0.1:${server.port}/api/v1/quality-records/${rec.id}/print`, { headers: { authorization: `Bearer ${qualityToken}` } });
     expect(pdf.status).toBe(200);
     expect(pdf.headers.get('content-disposition')).toContain(`${rec.number} Pressure Test Report.pdf`);
@@ -259,7 +259,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect(patched.body.error.message).toContain('on the test itself');
   });
 
-  it('rolls migration 94 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 97 back and forward again, inside a transaction it then undoes', async () => {
     const tests = async (db: Pick<typeof prisma, '$queryRaw'>) => (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM quality_records WHERE kind::text = 'CYLINDER_TEST'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);

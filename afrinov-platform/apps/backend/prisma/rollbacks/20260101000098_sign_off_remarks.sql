@@ -1,4 +1,4 @@
--- Rollback of 20260101000095_sign_off_remarks (ADR-065).
+-- Rollback of 20260101000098_sign_off_remarks (ADR-066).
 --
 -- Drops the remarks given with clearances; the clearances themselves stay. No
 -- stock data is touched. Print the plans first to keep the remarks on paper.

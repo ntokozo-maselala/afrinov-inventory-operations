@@ -1,4 +1,4 @@
-// The pressure test (ADR-064, ADR-066): one sheet per item of the request for
+// The pressure test (ADR-065, ADR-067): one sheet per item of the request for
 // inspection, entered on screen by the Quality Engineer, who types the
 // technician's name. For each item the Quality Engineer picks the test it
 // takes, each on Afrinov's own sheet:
@@ -17,7 +17,7 @@
 // in the frontend (src/lib/cylinderTest.ts), so the screen shows what the
 // server will decide.
 //
-// A failed item is tested again until it passes (ADR-071). Each submission is an
+// A failed item is tested again until it passes (ADR-072). Each submission is an
 // attempt, kept as entered: its date, technician, Quality's verification and the
 // sheets tested in it. A retest takes only the items that failed; an item that
 // passed keeps its result and its date. The test is released once, after every
@@ -40,7 +40,7 @@ export const FINAL_CHECKS = [
   ['APPROVED_FOR_SERVICE', 'Cylinder approved for service'],
 ] as const;
 
-/** Section 3 of the mechanical seal sheet, in its order (ADR-066). */
+/** Section 3 of the mechanical seal sheet, in its order (ADR-067). */
 export const SEAL_CHECKS = [
   ['FACES_CLEAN', 'Seal faces clean, no scoring/cracks/chips'],
   ['FACE_CONDITION', 'Seal face condition acceptable'],
@@ -60,7 +60,7 @@ export const MAX_CYCLES = 5;
 
 export interface StrokeCycle { extendPressure: string; strokeAchieved: string; leakage: boolean | null; retracted?: boolean | null; remarks: string }
 export interface StaticTest { testPressure: string; holdTime: string; pressureDrop: string; leakage: boolean | null; rodMovement: 'SMOOTH' | 'NOT_SMOOTH' | null }
-/** The mechanical seal's water pressure test (ADR-066): the hold time in minutes. */
+/** The mechanical seal's water pressure test (ADR-067): the hold time in minutes. */
 export interface WaterTest { testPressure: string; holdTime: string; leakage: boolean | null; remarks: string }
 
 /**
@@ -79,13 +79,13 @@ export interface TestSheet {
   checks: Partial<Record<FinalCheck, { ok: boolean | null; remarks: string }>>;
   /** Once submitted: PASS or FAIL, why it failed, and its NCR. */
   result?: 'PASS' | 'FAIL'; failures?: string[]; ncrRef?: string | null;
-  /** The attempt it was last tested in (ADR-071). */
+  /** The attempt it was last tested in (ADR-072). */
   attempt?: number;
-  /** A sheet entered before ADR-066 gave the type of cylinder instead of the test. */
+  /** A sheet entered before ADR-067 gave the type of cylinder instead of the test. */
   cylinderType?: 'SINGLE_ACTING' | 'DOUBLE_ACTING';
 }
 
-/** The test a sheet is for; a sheet entered before ADR-066 is a cylinder test of its cylinder's type. */
+/** The test a sheet is for; a sheet entered before ADR-067 is a cylinder test of its cylinder's type. */
 export const testTypeOf = (s: { testType?: TestType | null; cylinderType?: TestSheet['cylinderType'] }): TestType =>
   s.testType && TEST_TYPES.includes(s.testType) ? s.testType : s.cylinderType === 'DOUBLE_ACTING' ? 'DOUBLE_ACTING' : 'SINGLE_ACTING';
 
@@ -126,7 +126,7 @@ export function judge(sheet: TestSheet): { missing: string[]; failures: string[]
   // A pressure, length or time is never negative: one entered so is still to be filled in.
   if (amountOf(sheet.testPressure) === null) missing.push(`${name}: the test pressure`);
   if (type === 'MECHANICAL_SEAL') {
-    // ADR-066: a seal passes with no leakage and every final check YES.
+    // ADR-067: a seal passes with no leakage and every final check YES.
     if (!sheet.sealType?.trim()) missing.push(`${name}: the seal type`);
     if (!sheet.testMedium?.trim()) missing.push(`${name}: the test medium`);
     const w = sheet.waterTest ?? { testPressure: '', holdTime: '', leakage: null, remarks: '' };
@@ -166,7 +166,7 @@ export function judge(sheet: TestSheet): { missing: string[]; failures: string[]
   if (drop === null) missing.push(`${name}: the pressure drop (0 if none)`);
   if (s.leakage === null || s.leakage === undefined) missing.push(`${name}: whether the static test leaked`);
   if (!s.rodMovement) missing.push(`${name}: the rod movement`);
-  // ADR-064: the pressure must not drop at all.
+  // ADR-065: the pressure must not drop at all.
   if (drop !== null && drop !== 0) failures.push(`the pressure dropped ${drop} bar in the static test`);
   if (s.leakage === true) failures.push('the static test leaked');
   if (s.rodMovement === 'NOT_SMOOTH') failures.push('the rod did not move smoothly');
@@ -174,14 +174,14 @@ export function judge(sheet: TestSheet): { missing: string[]; failures: string[]
   return { missing, failures };
 }
 
-/** The signatures of the test (ADR-064): the technician's name as typed, Quality's on screen; the release is signed on paper. */
+/** The signatures of the test (ADR-065): the technician's name as typed, Quality's on screen; the release is signed on paper. */
 export interface CylinderSignatures { technician?: { name: string; on: string }; verified?: { byId: string; by: string; at: string } }
 
-/** One attempt at the test (ADR-071): the sheets tested in it as submitted, who tested them and when, and Quality's verification. */
+/** One attempt at the test (ADR-072): the sheets tested in it as submitted, who tested them and when, and Quality's verification. */
 export interface TestAttempt { number: number; technician: string; testDate: string; verified: { byId: string; by: string; at: string }; sheets: TestSheet[] }
 
 /**
- * A test's attempts. A test submitted before ADR-071 kept no attempts: once submitted, it is its one attempt; never
+ * A test's attempts. A test submitted before ADR-072 kept no attempts: once submitted, it is its one attempt; never
  * submitted, it has none.
  */
 export function attemptsOf(fields: Record<string, unknown>): TestAttempt[] {
@@ -214,7 +214,7 @@ export interface CylinderPage {
 }
 
 /**
- * The pages of the printed test (ADR-071): every attempt's sheets in order, the failed ones included, then, while it is
+ * The pages of the printed test (ADR-072): every attempt's sheets in order, the failed ones included, then, while it is
  * open, the sheets still to be tested as they stand.
  */
 export function cylinderPages(fields: Record<string, unknown>, open: boolean): CylinderPage[] {

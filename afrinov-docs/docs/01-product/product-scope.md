@@ -11,7 +11,7 @@
 
 # Product Scope
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; in-scope list against 6bcf296, 2026-12-02 · validate with business owner before architecture sign-off; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; in-scope list against 6bcf296, 2026-12-02 · validate with business owner before architecture sign-off; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 ## In scope (v1)
 - **Material master** — one record per trackable item, with category
@@ -52,7 +52,7 @@
   data pack index are signed off in the system (the index on paper too for a
   client who asks); hydraulic cylinder tests are entered and verified on
   screen; the COC and a cylinder test's release are signed on paper and their
-  scans uploaded. *Built (ADR-049 to ADR-071, `04-processes/quality-control.md`);
+  scans uploaded. *Built (ADR-049 to ADR-059 and ADR-061 to ADR-072, `04-processes/quality-control.md`);
   the pilot on live projects has not started.*
 - **Sales pricing** — Sales RFQs that price a job for a client from the
   Procurement RFQ quotes and the labour rates, and the quotation PDF. *Built,
@@ -75,7 +75,7 @@
 - **CRM / sales order management.** Pricing a job (Sales RFQs) is in scope;
   managing clients, leads and sales orders is not.
 - **Client access beyond the plan.** A client account (the Client role,
-  ADR-060) signs in only to see the quality plans of the projects an Admin
+  ADR-061) signs in only to see the quality plans of the projects an Admin
   gave it and to sign their column C, with each such project's own page (its
   name and client); the client fence refuses it every other route. The plan
   shows the number, kind, status and title of the records on each step, but

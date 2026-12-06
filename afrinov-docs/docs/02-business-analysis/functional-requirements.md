@@ -11,7 +11,7 @@
 
 # Functional Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 
@@ -85,18 +85,18 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   (B) and the client's person (C), each only where the step has a check in that
   column, and print it with the signers' initials; an approved plan changes only by an
   approved revision. *(→ BR-015)*
-  *Status:* Implemented (ADR-049, ADR-055, ADR-060).
+  *Status:* Implemented (ADR-049, ADR-055, ADR-061).
 - **FR-QC-002** The system shall keep a project's quality records (NCRs,
   concessions, technical queries, Certificates of Conformance, documents and
   Dimensional Inspection Reports, requests for inspection and hydraulic
   cylinder tests), each with its paper form's fields, its files and every step
   it went through; concessions approved, inspections requested and readings
   entered on screen. *(→ BR-015)*
-  *Status:* Implemented (ADR-051, ADR-054, ADR-059, ADR-061 to ADR-064, ADR-066 to ADR-069, ADR-071).
+  *Status:* Implemented (ADR-051, ADR-054, ADR-059, ADR-062 to ADR-065, ADR-067 to ADR-070, ADR-072).
 - **FR-QC-003** The system shall generate the client's data pack from the
   signed index, the plan and the records, list what is missing, and allow only
   a complete, current version to be approved. *(→ BR-015)*
-  *Status:* Implemented (ADR-052, ADR-053, ADR-057, ADR-070).
+  *Status:* Implemented (ADR-052, ADR-053, ADR-057, ADR-071).
 - **FR-QC-004** The system shall not let a project be completed while its plan
   is a draft, an NCR is open, or a clearance on the plan in force is still to sign.
   *(→ BR-015)*

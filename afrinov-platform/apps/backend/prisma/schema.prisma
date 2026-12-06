@@ -38,7 +38,7 @@ enum RoleName {
   SALES
   // Owns a project's Quality Control Plan, its records and its data pack (ADR-049).
   QUALITY_ENGINEER
-  // A client's person: signs column C of the plans of the projects they are given, and sees nothing else (ADR-060).
+  // A client's person: signs column C of the plans of the projects they are given, and sees nothing else (ADR-061).
   CLIENT
 }
 
@@ -63,7 +63,7 @@ model User {
   // Signing out (system audit F7): a sign-in that began before this is refused,
   // so the signed-out token, and any copy of it, stops working at once.
   signedOutBefore    DateTime? @map("signed_out_before")
-  // Printed beside their name on the plans they sign (ADR-060).
+  // Printed beside their name on the plans they sign (ADR-061).
   phone              String?
   // No longer read: who signs an order goes by role and the order's value. Kept
   // so older records keep their history.
@@ -512,7 +512,7 @@ model QualityPlan {
   @@map("quality_plans")
 }
 
-// Who cleared a step of the plan in force, and when (ADR-060): column A by the
+// Who cleared a step of the plan in force, and when (ADR-061): column A by the
 // Workshop Manager, B by the Quality Engineer, C by the client's person. A step
 // is cleared in a column only where that column has a check. Only added and,
 // by the signer, taken back; on a revision's approval they follow their steps.
@@ -528,7 +528,7 @@ model QualityPlanSignOff {
   party      QualityParty
   signedById String       @map("signed_by_id")
   signedAt   DateTime     @default(now()) @map("signed_at")
-  // ADR-065: the signer's own remark, optional, given as they sign.
+  // ADR-066: the signer's own remark, optional, given as they sign.
   remark     String?
 
   step     QualityPlanStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
@@ -539,7 +539,7 @@ model QualityPlanSignOff {
   @@map("quality_plan_sign_offs")
 }
 
-// The projects a client's person may see and sign for (ADR-060), given by an Admin.
+// The projects a client's person may see and sign for (ADR-061), given by an Admin.
 model ClientProjectAccess {
   userId        String   @map("user_id")
   projectNumber String   @map("project_number")
@@ -2023,9 +2023,9 @@ enum QualityRecordKind {
   DOCUMENT
   // A Dimensional Inspection Report (ADR-054): the sheet prepared in the system, measured and signed on paper.
   INSPECTION_REPORT
-  // A Request for Inspection (ADR-062): the Workshop Manager asks Quality to inspect a step; its report is prepared from it.
+  // A Request for Inspection (ADR-063): the Workshop Manager asks Quality to inspect a step; its report is prepared from it.
   INSPECTION_REQUEST
-  // A Hydraulic Cylinder Test Report Sheet (ADR-064): stroke and static pressure tests of each cylinder of a request.
+  // A Hydraulic Cylinder Test Report Sheet (ADR-065): stroke and static pressure tests of each cylinder of a request.
   CYLINDER_TEST
 }
 
@@ -2073,7 +2073,7 @@ model QualityRecord {
   documentRevision    String?                 @map("document_revision")
   // The data pack index item it is filed under (ADR-053), by its key; null: by its section or kind.
   indexItemKey        String?                 @map("index_item_key")
-  // An inspection report: the Request for Inspection it was prepared from (ADR-062), its parts the request's items.
+  // An inspection report: the Request for Inspection it was prepared from (ADR-063), its parts the request's items.
   inspectionRequestId String?                 @map("inspection_request_id")
   // The form's fields, by kind (quality-record.service.ts).
   fields              Json                    @default("{}")
@@ -2221,7 +2221,7 @@ model DataPackIndex {
   signedData         Bytes?              @map("signed_data")
   signedUploadedById String?             @map("signed_uploaded_by_id")
   signedUploadedAt   DateTime?           @map("signed_uploaded_at")
-  // ADR-070: the latest send-back by the Workshop Manager or the Director, what to change.
+  // ADR-071: the latest send-back by the Workshop Manager or the Director, what to change.
   sentBackNote       String?             @map("sent_back_note")
   sentBackById       String?             @map("sent_back_by_id")
   sentBackAt         DateTime?           @map("sent_back_at")
@@ -2237,7 +2237,7 @@ model DataPackIndex {
   @@map("data_pack_indexes")
 }
 
-// ADR-070: a sign-off of a data pack index in the system: QUALITY by a Quality
+// ADR-071: a sign-off of a data pack index in the system: QUALITY by a Quality
 // Engineer first, then WORKSHOP by the Workshop Manager or the Director, two
 // different people. The name and role are kept as they were when signed, with
 // a SHA-256 of the items signed off.

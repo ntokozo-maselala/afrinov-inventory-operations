@@ -11,7 +11,7 @@
 
 # Business Transaction Catalogue
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows changed or added on 2026-12-02 against 6bcf296; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows changed or added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 Each transaction lists the API operation that implements it, or **Planned**
 when no code path exists. Purchase-order and goods-receipt operations are

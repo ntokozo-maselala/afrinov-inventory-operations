@@ -67,7 +67,7 @@ export const createQualityRecordSchema = z.object({
   fields: recordFields,
   // The index item it is filed under (ADR-053); left out, by its section or kind.
   indexItemKey: z.string().max(64).nullable().optional(),
-  // An inspection report: the Request for Inspection it is prepared from (ADR-062).
+  // An inspection report: the Request for Inspection it is prepared from (ADR-063).
   inspectionRequestId: z.uuid().nullable().optional(),
 });
 
@@ -130,7 +130,7 @@ async function requireRecordActions(req: FastifyRequest): Promise<void> {
   await requireRecords(req);
 }
 
-/** view:quality, managing this project, or a client's person given it (ADR-060; the client fence keeps them to the plan). */
+/** view:quality, managing this project, or a client's person given it (ADR-061; the client fence keeps them to the plan). */
 async function requireSeesProject(req: FastifyRequest, projectNumber: string): Promise<void> {
   if (await userHasPermission(req, PermissionCode.ViewQuality)) return;
   const project = await prisma.project.findUnique({ where: { projectNumber }, select: { managerId: true } });
@@ -140,12 +140,12 @@ async function requireSeesProject(req: FastifyRequest, projectNumber: string): P
   throw Errors.forbidden("Only Quality, the workshop, management, the project's manager and its client can see its quality plan.");
 }
 
-// ADR-065: an optional remark of the signer's own; blank means none.
+// ADR-066: an optional remark of the signer's own; blank means none.
 export const signOffSchema = z.object({
   party: z.enum(['A', 'B', 'C']),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
 });
-// ADR-070: the index's approval rows, Afrinov Quality then Afrinov Workshop, with an optional remark.
+// ADR-071: the index's approval rows, Afrinov Quality then Afrinov Workshop, with an optional remark.
 export const indexSignOffSchema = z.object({
   party: z.enum(['QUALITY', 'WORKSHOP']),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
@@ -229,7 +229,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   app.get('/quality-plans', { preHandler: [app.authenticate] }, async (req) => {
     const filter = parse(listQualityPlansQuerySchema, req.query ?? {}, 'quality plan filter');
     if (await userHasPermission(req, PermissionCode.ViewQuality)) return QualityPlanService.list(filter);
-    // A client's person sees the plans of the projects they have been given, and no others (ADR-060).
+    // A client's person sees the plans of the projects they have been given, and no others (ADR-061).
     const given = await prisma.clientProjectAccess.findMany({ where: { userId: actorId(req) }, select: { projectNumber: true } });
     if (given.length === 0) await requirePermission(req, PermissionCode.ViewQuality);
     return QualityPlanService.list({ ...filter, projectNumbers: given.map((g) => g.projectNumber) });
@@ -282,7 +282,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
     }));
   });
 
-  // Clearing a step's column on the plan in force (ADR-060): the service checks the role, and for column C the project.
+  // Clearing a step's column on the plan in force (ADR-061): the service checks the role, and for column C the project.
   app.post('/quality-plan-steps/:id/sign-offs', { preHandler: [app.authenticate] }, async (req, reply) => {
     const { party, remark } = parse(signOffSchema, req.body ?? {}, 'sign-off');
     return reply.code(201).send(await QualityPlanService.signOff(idOf(req), party, actorId(req), remark));
@@ -291,7 +291,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   // Taking back a clearance given by mistake: only whoever gave it.
   app.delete('/quality-plan-steps/:id/sign-offs/:party', { preHandler: [app.authenticate] }, async (req) => QualityPlanService.takeBack(idOf(req), partyOf(req), actorId(req)));
 
-  // The plan in force on Afrinov's paper form, with the initials and names of those who cleared it (ADR-060).
+  // The plan in force on Afrinov's paper form, with the initials and names of those who cleared it (ADR-061).
   app.get('/quality-plans/:id/print', { preHandler: [app.authenticate] }, async (req, reply) => {
     await requireSeesProject(req, await QualityPlanService.projectOf(idOf(req)));
     const { pdf, fileName } = await QualityPlanService.print(idOf(req));
@@ -378,7 +378,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       .header('content-disposition', `attachment; filename="${fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"`).send(pdf);
   });
 
-  // ADR-070: signed off in the system, Afrinov Quality then Afrinov Workshop; the service checks the roles.
+  // ADR-071: signed off in the system, Afrinov Quality then Afrinov Workshop; the service checks the roles.
   app.get('/data-pack-indexes/waiting', { preHandler: [app.authenticate] }, async (req) => DataPackIndexService.waiting(actorId(req)));
 
   app.post('/data-pack-indexes/:id/sign-offs', { preHandler: [app.authenticate] }, async (req, reply) => {

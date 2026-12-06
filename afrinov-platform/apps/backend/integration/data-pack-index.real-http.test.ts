@@ -2,7 +2,7 @@
 // built-in default (AFRI-1404's index, not edited in the app), a project's
 // index drafted from it and edited for the job, printed, signed by uploading the stamped scan,
 // revised; records filed under its items; signed off in the system, Quality
-// then the Workshop (ADR-070); and the rollbacks of migrations 82 and 96.
+// then the Workshop (ADR-071); and the rollbacks of migrations 82 and 99.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -12,8 +12,8 @@ import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startS
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
-const ROLLBACK_96 = resolve(process.cwd(), 'prisma/rollbacks/20260101000096_index_sign_offs.sql');
-const MIGRATION_96 = resolve(process.cwd(), 'prisma/migrations/20260101000096_index_sign_offs/migration.sql');
+const ROLLBACK_99 = resolve(process.cwd(), 'prisma/rollbacks/20260101000099_index_sign_offs.sql');
+const MIGRATION_99 = resolve(process.cwd(), 'prisma/migrations/20260101000099_index_sign_offs/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -179,7 +179,7 @@ describe('Data pack index over real HTTP', () => {
     expect((await printOf(index.id)).status).toBe(409);
   });
 
-  it('is signed off in the system: Quality, then the Workshop or the Director, two different people (ADR-070)', async () => {
+  it('is signed off in the system: Quality, then the Workshop or the Director, two different people (ADR-071)', async () => {
     const signed = (await quality<{ signed: Index }>('GET', `/projects/${projectNumber}/data-pack-index`)).body.signed;
     const rev = (await quality<Index>('POST', `/data-pack-indexes/${signed.id}/revisions`, {})).body;
     expect(rev).toMatchObject({ revision: 2, status: 'DRAFT', signOffs: {}, signedIn: null });
@@ -255,7 +255,7 @@ describe('Data pack index over real HTTP', () => {
     expect(actions).toEqual(['REVISE', 'SIGN_OFF', 'SEND_BACK', 'UPDATE', 'SIGN_OFF', 'TAKE_BACK', 'SIGN_OFF', 'SIGN_OFF']);
   });
 
-  it('is still signed on paper for a client who asks, which takes the place of a sign-off begun (ADR-070)', async () => {
+  it('is still signed on paper for a client who asks, which takes the place of a sign-off begun (ADR-071)', async () => {
     const signed = (await quality<{ signed: Index }>('GET', `/projects/${projectNumber}/data-pack-index`)).body.signed;
     const rev = (await quality<Index>('POST', `/data-pack-indexes/${signed.id}/revisions`, {})).body;
     expect((await quality('POST', `/data-pack-indexes/${rev.id}/sign-offs`, { party: 'QUALITY' })).status).toBe(201);
@@ -271,14 +271,14 @@ describe('Data pack index over real HTTP', () => {
     expect(Number.isNaN(Date.parse(replaced[0]!.signedAt))).toBe(false);
   });
 
-  it('rolls migration 96 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 99 back and forward again, inside a transaction it then undoes', async () => {
     const has = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT (SELECT count(*) FROM pg_tables WHERE tablename = 'data_pack_index_sign_offs') + (SELECT count(*) FROM information_schema.columns WHERE table_name = 'data_pack_indexes' AND column_name = 'sent_back_note') AS n`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
-      for (const s of statements(ROLLBACK_96)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(s);
       expect(Number(await has(tx))).toBe(0);
-      for (const s of statements(ROLLBACK_96)) await tx.$executeRawUnsafe(s);
-      for (const s of statements(MIGRATION_96)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(MIGRATION_99)) await tx.$executeRawUnsafe(s);
       expect(Number(await has(tx))).toBe(2);
       throw new LookedOnly();
     }, { timeout: 30_000 });
@@ -290,7 +290,7 @@ describe('Data pack index over real HTTP', () => {
     const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('data_pack_indexes', 'data_pack_index_template_items')`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
-      for (const s of statements(ROLLBACK_96)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       expect(await tables(tx)).toBe(0);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);

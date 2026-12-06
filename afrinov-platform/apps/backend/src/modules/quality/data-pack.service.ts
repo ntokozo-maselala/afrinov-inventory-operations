@@ -2,7 +2,7 @@
 //
 // The pack holds what its index says: the cover, the index page (the signed
 // scan once uploaded), the Quality Control Plan as printed with its clearances
-// signed in the system (ADR-060), then each applicable item of
+// signed in the system (ADR-061), then each applicable item of
 // the index behind its divider, with the records filed under it
 // (data-pack-index.service.ts decides which item a record goes under).
 // Before generating, the gaps are listed: an unsigned index, clearances on the
@@ -44,7 +44,7 @@ const recordInclude = {
 type RecordRow = Prisma.QualityRecordGetPayload<{ include: typeof recordInclude }>;
 
 /** A record is in the pack unless withdrawn, rejected, or a concession still waiting. */
-// ADR-062: a request for inspection is a working record, never in the pack.
+// ADR-063: a request for inspection is a working record, never in the pack.
 const inPack = (r: RecordRow) => r.kind !== 'INSPECTION_REQUEST' && r.status !== 'WITHDRAWN' && r.status !== 'REJECTED' && !(r.kind === 'CONCESSION' && r.status !== 'APPROVED');
 
 async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
@@ -98,13 +98,13 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
   const gaps: string[] = [];
   if (!g.plan) return ['There is no approved quality plan.'];
   if (!g.index) return ['There is no data pack index yet: draft it from the template.'];
-  // ADR-070: signed off in the system, Quality then the Workshop; or, for a client who asks, on paper.
+  // ADR-071: signed off in the system, Quality then the Workshop; or, for a client who asks, on paper.
   if (g.index.status !== 'SIGNED') {
     gaps.push(g.index.signOffs.some((o) => o.party === 'QUALITY')
       ? `Index Rev ${g.index.revision} awaits the Afrinov Workshop sign-off.`
       : `Index Rev ${g.index.revision} is not signed off yet: Afrinov Quality signs it off, then Afrinov Workshop.`);
   }
-  // ADR-060: the plan is signed in the system, every column a step asks for.
+  // ADR-061: the plan is signed in the system, every column a step asks for.
   const { cleared, required } = progressOf(g.plan.steps);
   if (cleared < required) gaps.push(`Quality plan Rev ${g.plan.revision}: ${required - cleared} of ${required} clearances still to sign.`);
   for (const i of items) {
@@ -114,7 +114,7 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
       if (r.kind === 'DOCUMENT' && r.files.length === 0) gaps.push(`${r.number} ${r.title}: no file`);
       // ADR-054: a form printed from the system goes in the pack as signed and stamped.
       if (SIGNED_FORMS.includes(r.kind) && !r.files.some((f) => f.signedCopy)) gaps.push(`${r.number}: signed copy not uploaded`);
-      // ADR-063: measured and signed on screen; a report signed on paper before keeps its scan.
+      // ADR-064: measured and signed on screen; a report signed on paper before keeps its scan.
       if (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN') gaps.push(`${r.number}: readings not submitted`);
       if (r.kind === 'INSPECTION_REPORT' && r.status === 'PENDING') gaps.push(`${r.number}: waiting for review and approval`);
     }
@@ -134,7 +134,7 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
 /** The last time anything the pack is made of changed: a record, a file, the plan's approval or a clearance on it, the index. */
 async function lastChange(projectNumber: string, planId: string, db: Prisma.TransactionClient | typeof prisma): Promise<Date | null> {
   const [rec, ev, plan, signed, idx] = await Promise.all([
-    // A request for inspection isn't in the pack (ADR-062): its changes don't make a version stale.
+    // A request for inspection isn't in the pack (ADR-063): its changes don't make a version stale.
     db.qualityRecord.aggregate({ where: { projectNumber, kind: { not: 'INSPECTION_REQUEST' } }, _max: { updatedAt: true } }),
     db.qualityRecordEvent.aggregate({ where: { record: { projectNumber, kind: { not: 'INSPECTION_REQUEST' } } }, _max: { at: true } }),
     db.qualityPlan.findUnique({ where: { id: planId }, select: { approvedAt: true } }),
@@ -216,7 +216,7 @@ export const DataPackService = {
       };
       const packFiles = async (r: RecordRow): Promise<PackFile[]> => {
         const all = r.files.map((f) => ({ fileName: f.fileName, contentType: f.contentType, data: fileData.get(f.id) ?? Buffer.alloc(0), signedCopy: f.signedCopy }));
-        // A concession approved on screen (ADR-061) prints with its approvals; one signed on paper before keeps its scan.
+        // A concession approved on screen (ADR-062) prints with its approvals; one signed on paper before keeps its scan.
         if (!FORM_PAGES.includes(r.kind)) return all;
         const signed = all.filter((f) => f.signedCopy);
         // The latest signed copy in place of the printed form, then the other files.
@@ -235,7 +235,7 @@ export const DataPackService = {
         replaceForm: FORM_PAGES.includes(r.kind),
       });
       const plan = g.plan;
-      // The plan's page: as printed, with the initials and names of those who cleared it in the system (ADR-060).
+      // The plan's page: as printed, with the initials and names of those who cleared it in the system (ADR-061).
       const planPage: PackFile = { fileName: `${qcpNumber(projectNumber)}.pdf`, contentType: 'application/pdf', data: await printQcp(await qcpPrintFor(plan.id, tx)) };
       const planSigned = (() => { const pr = progressOf(plan.steps); return pr.required > 0 && pr.cleared === pr.required; })();
       const generatedAt = new Date();
@@ -245,7 +245,7 @@ export const DataPackService = {
         index: {
           number: indexNumber(projectNumber), revision: g.index.revision,
           signedCopy: signedIndex?.signedData ? { fileName: signedIndex.signedFileName ?? 'signed index', contentType: signedIndex.signedContentType ?? 'application/pdf', data: Buffer.from(signedIndex.signedData) } satisfies PackFile
-            // ADR-070: signed off in the system, the index as printed with the sign-offs.
+            // ADR-071: signed off in the system, the index as printed with the sign-offs.
             : g.index.status === 'SIGNED' ? { fileName: `${indexNumber(projectNumber)}.pdf`, contentType: 'application/pdf', data: (await DataPackIndexService.print(g.index.id, tx)).pdf } satisfies PackFile
             : null,
         },

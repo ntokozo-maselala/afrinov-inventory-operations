@@ -1,4 +1,4 @@
-// The pressure test (ADR-064, ADR-066): the same rules as the server (backend
+// The pressure test (ADR-065, ADR-067): the same rules as the server (backend
 // src/modules/quality/cylinder-test.ts), so the screen shows what the server
 // will decide. The Quality Engineer picks each item's test:
 // - a single or double acting cylinder test passes only with every cycle at
@@ -52,10 +52,10 @@ export interface TestSheet {
   waterTest: WaterTest;
   checks: Partial<Record<FinalCheck, { ok: boolean | null; remarks: string }>>;
   result?: 'PASS' | 'FAIL'; failures?: string[]; ncrRef?: string | null;
-  /** The attempt it was last tested in (ADR-071). */
+  /** The attempt it was last tested in (ADR-072). */
   attempt?: number;
 }
-/** One attempt at the test (ADR-071): the sheets tested in it as submitted, who tested them and when, and Quality's verification. */
+/** One attempt at the test (ADR-072): the sheets tested in it as submitted, who tested them and when, and Quality's verification. */
 export interface TestAttempt {
   number: number; technician: string; testDate: string; verified: { by: string; at: string };
   sheets: Array<{ serialNo: string; description: string; result?: 'PASS' | 'FAIL'; failures?: string[]; ncrRef?: string | null }>;
@@ -73,7 +73,7 @@ export const blankSheet = (serialNo: string, description: string): TestSheet => 
   checks: Object.fromEntries([...FINAL_CHECKS, ...SEAL_CHECKS].map(([k]) => [k, { ok: null, remarks: '' }])),
 });
 
-/** A sheet as the server keeps it, made whole for the screen; one entered before ADR-066 is a cylinder test of its type. */
+/** A sheet as the server keeps it, made whole for the screen; one entered before ADR-067 is a cylinder test of its type. */
 export function sheetOf(stored: Partial<TestSheet> & { cylinderType?: string; serialNo: string; description: string }): TestSheet {
   const blank = blankSheet(stored.serialNo, stored.description);
   const testType = stored.testType && TEST_TYPES.includes(stored.testType) ? stored.testType : stored.cylinderType === 'DOUBLE_ACTING' ? 'DOUBLE_ACTING' : 'SINGLE_ACTING';

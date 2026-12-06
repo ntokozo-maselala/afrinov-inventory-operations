@@ -1,4 +1,4 @@
--- ADR-060 (supersedes ADR-056): the Quality Control Plan in force is signed in
+-- ADR-061 (supersedes ADR-056): the Quality Control Plan in force is signed in
 -- the system, step by step and column by column: A by the Workshop Manager, B
 -- by the Quality Engineer, C by the client's person, each only where that
 -- column has a check. The printed plan shows each signer's initials in the
@@ -16,7 +16,7 @@ CREATE TYPE "QualityParty" AS ENUM ('A', 'B', 'C');
 ALTER TABLE "users" ADD COLUMN "phone" TEXT;
 ALTER TABLE "users" ADD CONSTRAINT "users_phone_check" CHECK ("phone" IS NULL OR char_length("phone") BETWEEN 1 AND 30);
 
--- The role's row (migration 88 added its name).
+-- The role's row (migration 91 added its name).
 INSERT INTO "roles" ("id", "name", "description")
 SELECT gen_random_uuid()::text, 'CLIENT'::"RoleName", 'CLIENT role'
 WHERE NOT EXISTS (SELECT 1 FROM "roles" r WHERE r."name"::text = 'CLIENT');

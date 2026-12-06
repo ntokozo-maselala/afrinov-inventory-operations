@@ -127,9 +127,9 @@ export interface CreateUserInput {
   name: string;
   password: string;
   roleNames: string[];
-  /** Printed beside their name on the plans they sign (ADR-060). */
+  /** Printed beside their name on the plans they sign (ADR-061). */
   phone?: string | null;
-  /** For a client's person: the projects whose plans they see and sign (ADR-060). */
+  /** For a client's person: the projects whose plans they see and sign (ADR-061). */
   clientProjects?: string[];
   /**
    * The password is a starting one, chosen by the Admin: the person chooses
@@ -143,15 +143,15 @@ export interface UpdateUserInput {
   name?: string;
   active?: boolean;
   roleNames?: string[];
-  /** Printed beside their name on the plans they sign (ADR-060); null clears it. */
+  /** Printed beside their name on the plans they sign (ADR-061); null clears it. */
   phone?: string | null;
-  /** For a client's person: the projects whose plans they see and sign (ADR-060). */
+  /** For a client's person: the projects whose plans they see and sign (ADR-061). */
   clientProjects?: string[];
 }
 
 /**
  * A client's person holds the CLIENT role alone (the client fence keys on it), and only they are given projects
- * (ADR-060). The projects must exist. Returns the phone as kept, trimmed or null.
+ * (ADR-061). The projects must exist. Returns the phone as kept, trimmed or null.
  */
 async function checkClientAndPhone(roleNames: string[], clientProjects: string[] | undefined, phone: string | null | undefined, db: Prisma.TransactionClient | typeof prisma, projectsHeld = 0) {
   const client = roleNames.includes('CLIENT');

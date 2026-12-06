@@ -1,9 +1,9 @@
 // Real-HTTP + real-database tests for the Request for Inspection
-// (FORM-AFRI-QAS-008, ADR-062): raised by the Workshop Manager on a step of the
+// (FORM-AFRI-QAS-008, ADR-063): raised by the Workshop Manager on a step of the
 // plan in force with 48 hours' notice; the Quality Engineer prepares the
 // Dimensional Inspection Report from it, its parts the request's items; the
 // step's Quality clearance waits until that report is closed, which closes the
-// request; the request prints, stays out of the data pack, and migration 91
+// request; the request prints, stays out of the data pack, and migration 94
 // rolls back.
 //
 // Run with: npm run test:integration
@@ -13,8 +13,8 @@ import { resolve } from 'node:path';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 import { pdfText } from '../src/test-support/pdf-text.js';
 
-const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000091_inspection_requests.sql');
-const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000091_inspection_requests/migration.sql');
+const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000094_inspection_requests.sql');
+const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000094_inspection_requests/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -83,7 +83,7 @@ describe('Requests for inspection over real HTTP', () => {
   let request: Rec;
 
   it('is raised by the Workshop Manager on a step of the plan in force, with items, a type and 48 hours\' notice', async () => {
-    // ADR-069: a Quality Engineer may raise one too, with the same 48 hours' notice.
+    // ADR-070: a Quality Engineer may raise one too, with the same 48 hours' notice.
     const qeEarly = await record(quality, requestBody({ fields: { items, inspectionTypes: ['VISUAL'], proposedDate: inDays(0) } }));
     expect(qeEarly.status).toBe(400);
     expect(qeEarly.body.error.message).toContain("48 hours' notice");
@@ -151,7 +151,7 @@ describe('Requests for inspection over real HTTP', () => {
   });
 
   it('is closed when its report is, and the step\'s Quality clearance may then be given', async () => {
-    // ADR-063: measured and signed on screen; an internal report closes on the Workshop Manager's approval.
+    // ADR-064: measured and signed on screen; an internal report closes on the Workshop Manager's approval.
     const submitted = await quality<Rec>('POST', `/quality-records/${report.id}/actions`, { action: 'SUBMIT', data: { parts: [
       { features: [{ feature: 'Hole Distance', measured: 'Correct', judged: 'PASS' }] },
       { features: [{ feature: 'Overall length', nominal: '90', tolerance: '±1', measured: '90.4' }] },
@@ -180,7 +180,7 @@ describe('Requests for inspection over real HTTP', () => {
     expect(numbers).not.toContain(request.number);
   });
 
-  it('is raised by a Quality Engineer too, kept and printed as theirs (ADR-069)', async () => {
+  it('is raised by a Quality Engineer too, kept and printed as theirs (ADR-070)', async () => {
     const res = await record(quality, requestBody({ stepId: step('1.2').id }));
     expect(res.status).toBe(201);
     expect(res.body.fields).toMatchObject({ contactPerson: `quality ${run}`, requestedAs: 'QUALITY_ENGINEER' });
@@ -191,7 +191,7 @@ describe('Requests for inspection over real HTTP', () => {
     expect((await record(quality, { kind: 'INSPECTION_REPORT', inspectionRequestId: res.body.id, fields: { variant: 'EXTERNAL' } })).status).toBe(201);
   });
 
-  it('rolls migration 91 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 94 back and forward again, inside a transaction it then undoes', async () => {
     const column = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'quality_records' AND column_name = 'inspection_request_id'`)[0]!.n;
     const requests = async (db: Pick<typeof prisma, '$queryRaw'>) =>

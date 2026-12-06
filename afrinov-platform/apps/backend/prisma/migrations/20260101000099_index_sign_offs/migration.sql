@@ -1,4 +1,4 @@
--- ADR-070: the data pack index signed off in the system. The Quality Engineer
+-- ADR-071: the data pack index signed off in the system. The Quality Engineer
 -- signs off as Afrinov Quality, which locks the draft; then the Workshop
 -- Manager, or the Director standing in, signs off as Afrinov Workshop, which
 -- signs it. Two different people. Each sign-off keeps the signer's name and

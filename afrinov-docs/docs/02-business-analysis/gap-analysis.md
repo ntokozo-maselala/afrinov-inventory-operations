@@ -11,7 +11,7 @@
 
 # Gap Analysis: AS-IS vs TO-BE
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows added 2026-12-02 against 6bcf296; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 | Current (AS-IS) | Problem | Target (TO-BE) | Status in platform |
 |---|---|---|---|
@@ -27,7 +27,7 @@
 | Dashboard manually refreshed via dropdown selectors | Point-in-time snapshot, not live; requires opening the file | Live reporting views computed from the ledger | Implemented (dashboard, reports, month-end) |
 | Items bought in tins and bags counted as whole units; workbook Product IDs only in free text | Half a tin refused or read as half a litre; nobody can find an item by its old code | Measured units with packs; earlier codes kept per item | Implemented (ADR-048) |
 | Assumptions made while loading the workbook (negative stock as 0, the price chosen when two conflict, no place) | Silent defaults become the record | Each kept as a data exception until a person confirms or fixes it | Implemented: Data to check (ADR-048) |
-| Quality file kept as loose files in OneDrive, data pack assembled by hand | No view of what is still missing before the client's pack; open NCRs don't stop a job closing | Plan, records and a generated data pack in the system | Implemented (ADR-049 to ADR-071); pilot not started |
+| Quality file kept as loose files in OneDrive, data pack assembled by hand | No view of what is still missing before the client's pack; open NCRs don't stop a job closing | Plan, records and a generated data pack in the system | Implemented (ADR-049 to ADR-059 and ADR-061 to ADR-072); pilot not started |
 | Office equipment (`Office Device List`) mixed into the same workbook family conceptually, but structurally different (no IN/OUT) | Blurs inventory (consumed) with fixed assets (owned, assigned, insured) | Explicitly out of scope for v1; candidate separate Asset Management module | Out of scope (not built) |
 
 *Unverified:* the AS-IS column describes the July workbook, which is not in

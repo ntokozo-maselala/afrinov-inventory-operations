@@ -16,7 +16,7 @@ export interface AccountState {
   passwordChangedAt: Date | null;
   /** Sign-ins that began before this were signed out (system audit F7). */
   signedOutBefore: Date | null;
-  /** Their only role is CLIENT: a client's person, kept to their plans by the client fence (ADR-060). */
+  /** Their only role is CLIENT: a client's person, kept to their plans by the client fence (ADR-061). */
   clientOnly: boolean;
 }
 

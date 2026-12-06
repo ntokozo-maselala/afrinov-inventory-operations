@@ -18,18 +18,18 @@ export interface QualityStep {
   remarks: string | null;
   /** Records on the step (ADR-051). */
   records?: Array<{ id: string; kind: string; number: string; status: string; title: string }>;
-  /** Who cleared each column in the system, and when (ADR-060). */
+  /** Who cleared each column in the system, and when (ADR-061). */
   signOffs?: Partial<Record<QualityParty, SignOff>>;
 }
 
 /** A plan's columns: A Afrinov Workshop, B Afrinov Quality Engineer, C Client. */
 export type QualityParty = 'A' | 'B' | 'C';
 
-/** A clearance given in the system (ADR-060). */
-/** A column cleared (ADR-060), with the signer's own remark if they gave one (ADR-065). */
+/** A clearance given in the system (ADR-061). */
+/** A column cleared (ADR-061), with the signer's own remark if they gave one (ADR-066). */
 export interface SignOff { by: { id: string; name: string }; initials: string; at: string; remark?: string | null }
 
-/** Clearances given against those asked for (ADR-060). */
+/** Clearances given against those asked for (ADR-061). */
 export interface PlanProgress { cleared: number; required: number }
 
 export interface QualityStage {
@@ -63,7 +63,7 @@ export interface QualityPlan {
   /** The latest send-back of a draft by its approver, and whether it has changed since (ADR-055). */
   sentBack?: { note: string; by: { id: string; name: string } | null; at: string; changedSince: boolean } | null;
   stages: QualityStage[];
-  /** Clearances given against those asked for, on the plan's steps (ADR-060). */
+  /** Clearances given against those asked for, on the plan's steps (ADR-061). */
   progress?: PlanProgress;
 }
 
@@ -94,7 +94,7 @@ export interface QualityPlanListRow {
   approvedBy: { id: string; name: string } | null;
   approvedAt: string | null;
   updatedAt: string;
-  /** Clearances given against those asked for (ADR-060). */
+  /** Clearances given against those asked for (ADR-061). */
   progress?: PlanProgress;
 }
 
@@ -130,13 +130,13 @@ type User = { id?: string; roles?: string[]; permissions?: string[] } | null | u
 
 const rolesOf = (user: User) => (user?.roles ?? []).map((r) => r.toUpperCase());
 
-/** view:quality (a client's person holds it for the projects they were given, ADR-060), or the project's own manager, as the server allows. */
+/** view:quality (a client's person holds it for the projects they were given, ADR-061), or the project's own manager, as the server allows. */
 export function canSeeQualityPlan(user: User, managerId: string | null | undefined, hasViewPermission: boolean): boolean {
   if (hasViewPermission) return true;
   return !!user?.id && !!managerId && user.id === managerId;
 }
 
-/** The column each role clears on the plan in force (ADR-060): Admin only by holding the role. */
+/** The column each role clears on the plan in force (ADR-061): Admin only by holding the role. */
 export const PARTY_ROLE: Record<QualityParty, string> = { A: 'WORKSHOP_MANAGER', B: 'QUALITY_ENGINEER', C: 'CLIENT' };
 export const PARTY_COLUMN = { A: 'workshopCheck', B: 'qualityCheck', C: 'clientCheck' } as const satisfies Record<QualityParty, keyof QualityStep>;
 export const PARTY_LABEL: Record<QualityParty, string> = { A: 'Afrinov Workshop', B: 'Afrinov Quality Engineer', C: 'Client' };
@@ -166,7 +166,7 @@ export interface WaitingPlan {
   sentBack: { note: string; by: { id: string; name: string } | null; at: string } | null;
 }
 
-/** GET /data-pack-indexes/waiting (ADR-070): an index Quality has signed off, for the Workshop; one sent back, for Quality. */
+/** GET /data-pack-indexes/waiting (ADR-071): an index Quality has signed off, for the Workshop; one sent back, for Quality. */
 export interface WaitingIndex {
   id: string; projectNumber: string; projectName: string | null; number: string; revision: number; waitingFor: 'SIGN_OFF' | 'CHANGES';
   signOffs: Partial<Record<'QUALITY' | 'WORKSHOP', { by: { id: string; name: string }; at: string; remark: string | null }>>;

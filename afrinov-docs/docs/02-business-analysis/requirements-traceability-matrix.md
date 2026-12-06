@@ -11,7 +11,7 @@
 
 # Requirements Traceability Matrix
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 Paths in the Code column are under `afrinov-platform/apps/backend/src/`.
 Tests are listed in `11-testing/test-traceability.md`.
@@ -32,7 +32,7 @@ Tests are listed in `11-testing/test-traceability.md`.
 | BR-012 (audit trail) | FR-SEC-001, FR-SEC-003 | Identity & Access | `07-data/audit-model.md` | `/audit` | services' audit writes, `modules/audit/audit.routes.ts` | Partly (TD-006, TD-008) |
 | BR-013 (supplier master) | FR-PROC-001 | Procurement | `04-processes/supplier-management.md` | `/suppliers`, `PATCH /suppliers/:id` | `modules/procurement/procurement.service.ts` | Implemented (TD-013 resolved) |
 | BR-014 (PO lifecycle) | FR-PROC-002, FR-PROC-003 | Procurement | `04-processes/purchase-order-lifecycle.md` | `/purchase-orders` | `modules/procurement/procurement.service.ts` | Implemented, on by default (ADR-019) |
-| BR-015 (project quality file) | FR-QC-001 to FR-QC-004 | Quality | `04-processes/quality-control.md` | `/quality-plans`, `/projects/:projectNumber/quality-records`, `/quality-records`, `/data-pack-indexes`, `/data-packs` | `modules/quality/` | Implemented (ADR-049 to ADR-071); pilot not started |
+| BR-015 (project quality file) | FR-QC-001 to FR-QC-004 | Quality | `04-processes/quality-control.md` | `/quality-plans`, `/projects/:projectNumber/quality-records`, `/quality-records`, `/data-pack-indexes`, `/data-packs` | `modules/quality/` | Implemented (ADR-049 to ADR-059 and ADR-061 to ADR-072); pilot not started |
 | BR-016 (what the workbook knew) | FR-MIG-001, FR-MIG-002 | Inventory / workbook import | `07-data/migration-strategy.md` | `/materials` (pack), `/data-exceptions` | `modules/migration/`, `modules/data-exceptions/` | Implemented (ADR-048) |
 | BR-017 (job tracking) | FR-OPS-001 | Operations | `13-project-management/roadmaps/project-tracking-roadmap.md` | `/projects/:projectNumber/schedules`, `/project-schedules`, `/project-board` | `modules/operations/project-schedule.service.ts` | Implemented (ADR-032); ClickUp not yet retired |
 
@@ -42,6 +42,6 @@ and automated tests (`11-testing/test-traceability.md`).
 
 ## Evidence
 - The files and routes named in the table, at commit 4e6d76f; the rows for
-  BR-013 and BR-015 to BR-017 at 6bcf296; BR-015's status through ADR-071 at
+  BR-013 and BR-015 to BR-017 at 6bcf296; BR-015's status through ADR-072 at
   PR #233 (2026-12-06), against `afrinov-platform/apps/backend/src/modules/quality/`
   and the tests listed for BR-015 in `11-testing/test-traceability.md`.

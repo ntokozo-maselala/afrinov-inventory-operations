@@ -11,13 +11,13 @@
 
 # System Context
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; context diagram against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; context diagram against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 ```
           AFRINOV USERS (Store Controller, Technicians, Procurement, Sales,
            Project managers, Workshop Manager, Quality Engineers, Management)
           CLIENT'S PERSON (Client role: their projects' quality plans only,
-           column C; every other route refused by the client fence, ADR-060)
+           column C; every other route refused by the client fence, ADR-061)
                               |
                        browser (React SPA)
                               |  HTTPS/JSON  /api/v1
@@ -46,7 +46,7 @@ live integration exists (suppliers are contacted outside the system; no
 accounting system integration). The workbook enters once, through the
 command-line import; reports leave as downloaded Excel or PDF files. A
 client's person signs in only to see and sign column C of their projects'
-quality plans (ADR-060); the data pack reaches them as a downloaded PDF
+quality plans (ADR-061); the data pack reaches them as a downloaded PDF
 (ADR-052).
 
 ## Future integration points

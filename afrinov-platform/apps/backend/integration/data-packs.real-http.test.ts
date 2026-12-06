@@ -1,7 +1,7 @@
 // Real-HTTP + real-database tests for a project's data pack (ADR-052, built
 // from its index, ADR-053): the items and their gaps, generating versions as
 // one PDF with the signed index, the plan (as printed, its clearances
-// signed in the system, ADR-060) and the filed documents in it, approving
+// signed in the system, ADR-061) and the filed documents in it, approving
 // only from a signed index and plan with no gaps and nothing changed since, and
 // the rollback of migration 81.
 //
@@ -16,7 +16,7 @@ const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000081_data_pa
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000081_data_packs/migration.sql');
 // Rollbacks run newest first: the index (82) is named by packs.
 const ROLLBACK_82 = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
-const ROLLBACK_96 = resolve(process.cwd(), 'prisma/rollbacks/20260101000096_index_sign_offs.sql');
+const ROLLBACK_99 = resolve(process.cwd(), 'prisma/rollbacks/20260101000099_index_sign_offs.sql');
 const MIGRATION_82 = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
@@ -58,7 +58,7 @@ describe('Data packs over real HTTP', () => {
   const generate = () => quality<Pack & ApiErrorBody>('POST', `/projects/${projectNumber}/data-packs`, {});
   /** The index's items with some made applicable or not, by name. */
   const withApplicable = (items: Item[], set: Record<string, boolean>) => items.map((i) => ({ ...i, applicable: set[i.name] ?? i.applicable }));
-  /** Saves the draft's items, then signs it: with an uploaded scan, or signed off in the system (ADR-070). */
+  /** Saves the draft's items, then signs it: with an uploaded scan, or signed off in the system (ADR-071). */
   async function saveAndSign(draft: Index, items: Item[], inSystem = false) {
     expect((await quality('PATCH', `/data-pack-indexes/${draft.id}`, { items })).status).toBe(200);
     if (inSystem) {
@@ -159,10 +159,10 @@ describe('Data packs over real HTTP', () => {
 
   it('approves only the latest version, from the signed index, with no gaps and nothing changed since', async () => {
     const draft = (await quality<{ draft: Index }>('GET', `/projects/${projectNumber}/data-pack-index`)).body.draft!;
-    // Signed off in the system (ADR-070): the pack's index page is the index printed with the sign-offs.
+    // Signed off in the system (ADR-071): the pack's index page is the index printed with the sign-offs.
     await saveAndSign(draft, withApplicable(draft.items, { 'Dye Penetrant Test': false }), true);
     expect(index).toMatchObject({ revision: 1, status: 'SIGNED' });
-    // Every column the plan asks for signed in the system (ADR-060): no client column on this plan.
+    // Every column the plan asks for signed in the system (ADR-061): no client column on this plan.
     await signWholePlan(plan as unknown as Parameters<typeof signWholePlan>[0], { A: workshop, B: quality, C: quality });
     const v2 = (await generate()).body;
     expect(v2).toMatchObject({ version: 2, gaps: [], index: { revision: 1, signed: true } });
@@ -205,7 +205,7 @@ describe('Data packs over real HTTP', () => {
     const table = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename = 'data_packs'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
-      for (const s of statements(ROLLBACK_96)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_82)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       expect(await table(tx)).toBe(0);

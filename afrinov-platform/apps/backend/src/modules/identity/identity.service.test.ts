@@ -35,7 +35,7 @@ function makePrisma(): unknown {
             if (key === 'roles') {
               picked.roles = [...db.userRoles.values()].filter((ur) => ur.userId === u.id).map((ur) => ({ role: { ...db.roles.get(ur.roleId)!, permissions: [] } }));
             } else if (key === 'clientProjects') {
-              // No client accounts here: the projects a client's person is given (ADR-060).
+              // No client accounts here: the projects a client's person is given (ADR-061).
               picked.clientProjects = [];
             } else if (on === true) {
               picked[key] = (u as Record<string, unknown>)[key];

@@ -1,22 +1,22 @@
--- Rollback of 20260101000092_inspection_readings (ADR-063).
+-- Rollback of 20260101000095_inspection_readings (ADR-064).
 --
 -- Sends every inspection report waiting for review or approval (PENDING) back
 -- to OPEN, its readings kept in its fields, and puts back the status check as
--- migration 91 left it. No stock data is touched.
+-- migration 94 left it. No stock data is touched.
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
 --
---   npx prisma db execute --file prisma/rollbacks/20260101000092_inspection_readings.sql
+--   npx prisma db execute --file prisma/rollbacks/20260101000095_inspection_readings.sql
 --
--- Roll this back first, before 91, 89, 87, 86, 85, 84, 82, 81, 80 and 77.
+-- Roll this back first, before 94, 92, 87, 86, 85, 84, 82, 81, 80 and 77.
 -- Prisma still lists the migration as applied afterwards, so put it back with
 -- its own script before running a version that has it:
 --
---   npx prisma db execute --file prisma/migrations/20260101000092_inspection_readings/migration.sql
+--   npx prisma db execute --file prisma/migrations/20260101000095_inspection_readings/migration.sql
 --
 -- Safe to run twice. integration/inspection-readings.real-http.test.ts runs it
 -- inside a transaction it then undoes.
--- The constraint triggers of migrations 87 and 91 are checked as the rows change, not at commit:
+-- The constraint triggers of migrations 87 and 94 are checked as the rows change, not at commit:
 -- the table can't be altered with their checks still waiting.
 SET CONSTRAINTS ALL IMMEDIATE;
 -- Touched as it changes, so a data pack generated before shows as out of date.

@@ -19,7 +19,7 @@ function importPage(
 const Login = importPage(() => import('./pages/Login').then(m => ({ default: m.Login })));
 const Dashboard = importPage(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
 
-/** The Dashboard, except for a client's person, whose home is the quality plans of their projects (ADR-060). */
+/** The Dashboard, except for a client's person, whose home is the quality plans of their projects (ADR-061). */
 function Home() {
   const { user } = useAuth();
   return isClientOnly(user?.roles) ? <Navigate to="/quality" replace /> : <Dashboard />;

@@ -19,21 +19,21 @@ const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000077_quality
 const ROLLBACK_87 = resolve(process.cwd(), 'prisma/rollbacks/20260101000087_quality_integrity.sql');
 const MIGRATION_87 = resolve(process.cwd(), 'prisma/migrations/20260101000087_quality_integrity/migration.sql');
 const MIGRATION_83 = resolve(process.cwd(), 'prisma/migrations/20260101000083_inspection_report_kind/migration.sql');
-const ROLLBACK_89 = resolve(process.cwd(), 'prisma/rollbacks/20260101000089_quality_sign_offs.sql');
-const MIGRATION_89 = resolve(process.cwd(), 'prisma/migrations/20260101000089_quality_sign_offs/migration.sql');
+const ROLLBACK_92 = resolve(process.cwd(), 'prisma/rollbacks/20260101000092_quality_sign_offs.sql');
+const MIGRATION_92 = resolve(process.cwd(), 'prisma/migrations/20260101000092_quality_sign_offs/migration.sql');
 const ROLLBACK_86 = resolve(process.cwd(), 'prisma/rollbacks/20260101000086_quality_plan_signed_copy.sql');
 const MIGRATION_86 = resolve(process.cwd(), 'prisma/migrations/20260101000086_quality_plan_signed_copy/migration.sql');
 const ROLLBACK_80 = resolve(process.cwd(), 'prisma/rollbacks/20260101000080_quality_records.sql');
 const ROLLBACK_81 = resolve(process.cwd(), 'prisma/rollbacks/20260101000081_data_packs.sql');
 const ROLLBACK_82 = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
-const ROLLBACK_96 = resolve(process.cwd(), 'prisma/rollbacks/20260101000096_index_sign_offs.sql');
-const MIGRATION_96 = resolve(process.cwd(), 'prisma/migrations/20260101000096_index_sign_offs/migration.sql');
+const ROLLBACK_99 = resolve(process.cwd(), 'prisma/rollbacks/20260101000099_index_sign_offs.sql');
+const MIGRATION_99 = resolve(process.cwd(), 'prisma/migrations/20260101000099_index_sign_offs/migration.sql');
 const MIGRATION_82 = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
 const MIGRATION_81 = resolve(process.cwd(), 'prisma/migrations/20260101000081_data_packs/migration.sql');
 const MIGRATION_80 = resolve(process.cwd(), 'prisma/migrations/20260101000080_quality_records/migration.sql');
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000077_quality_plans/migration.sql');
-const ROLLBACK_95 = resolve(process.cwd(), 'prisma/rollbacks/20260101000095_sign_off_remarks.sql');
-const MIGRATION_95 = resolve(process.cwd(), 'prisma/migrations/20260101000095_sign_off_remarks/migration.sql');
+const ROLLBACK_98 = resolve(process.cwd(), 'prisma/rollbacks/20260101000098_sign_off_remarks.sql');
+const MIGRATION_98 = resolve(process.cwd(), 'prisma/migrations/20260101000098_sign_off_remarks/migration.sql');
 const ROLLBACK_85 = resolve(process.cwd(), 'prisma/rollbacks/20260101000085_quality_plan_send_back.sql');
 const MIGRATION_85 = resolve(process.cwd(), 'prisma/migrations/20260101000085_quality_plan_send_back/migration.sql');
 class LookedOnly extends Error {}
@@ -332,7 +332,7 @@ describe('Quality Control Plans over real HTTP', () => {
 
   let customer: { api: ReturnType<typeof client>; id: string; token: string };
 
-  it('keeps a client account to the plans of its own projects (ADR-060)', async () => {
+  it('keeps a client account to the plans of its own projects (ADR-061)', async () => {
     customer = await clientPerson(server.port, admin, `${run}-own`, [projectNumber]);
     const listed = await customer.api<Array<{ projectNumber: string }>>('GET', '/quality-plans');
     expect(listed.status).toBe(200);
@@ -365,7 +365,7 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(shown.body).toMatchObject({ phone: '011 555 0100', clientProjects: [{ projectNumber }] });
   });
 
-  it('signs each column by its role, only where the column has a check, once, and lets the signer take it back (ADR-060)', async () => {
+  it('signs each column by its role, only where the column has a check, once, and lets the signer take it back (ADR-061)', async () => {
     const steps = rev1.stages.flatMap((st) => st.steps);
     const first = steps[0]!;
     const witnessed = steps.find((st) => st.clientCheck !== null)!;
@@ -408,7 +408,7 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(listed.body.find((p) => p.id === rev1.id)?.progress.cleared).toBe(2);
   });
 
-  it("takes an optional remark of the signer's own with a clearance, printed with the plan, and gone when it is taken back (ADR-065)", async () => {
+  it("takes an optional remark of the signer's own with a clearance, printed with the plan, and gone when it is taken back (ADR-066)", async () => {
     const first = rev1.stages.flatMap((st) => st.steps)[0]!;
     const url = `/quality-plan-steps/${first.id}/sign-offs`;
     expect((await workshop<ApiErrorBody>('POST', url, { party: 'A', remark: 'x'.repeat(501) })).status).toBe(400);
@@ -479,18 +479,18 @@ describe('Quality Control Plans over real HTTP', () => {
     expect((await workshop('DELETE', `/quality-plan-steps/${step.id}/sign-offs/A`)).status).toBe(409);
   });
 
-  it('rolls migration 95 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 98 back and forward again, inside a transaction it then undoes', async () => {
     const column = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'quality_plan_sign_offs' AND column_name = 'remark'`)[0]!.n;
     const signOffs = async (db: Pick<typeof prisma, '$queryRaw'>) => (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM quality_plan_sign_offs`)[0]!.n;
     const kept = await signOffs(prisma);
     const attempt = prisma.$transaction(async (tx) => {
-      for (const statement of statements(ROLLBACK_95)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_98)) await tx.$executeRawUnsafe(statement);
       expect(await column(tx)).toBe(0);
       // The clearances stay; only their remarks go.
       expect(await signOffs(tx)).toBe(kept);
-      for (const statement of statements(ROLLBACK_95)) await tx.$executeRawUnsafe(statement);
-      for (const statement of statements(MIGRATION_95)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_98)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_98)) await tx.$executeRawUnsafe(statement);
       expect(await column(tx)).toBe(1);
       throw new LookedOnly();
     }, { timeout: 30_000 });
@@ -498,19 +498,19 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(await column(prisma)).toBe(1);
   });
 
-  it('rolls migration 89 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 92 back and forward again, inside a transaction it then undoes', async () => {
     const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('quality_plan_sign_offs', 'client_project_access')`)[0]!.n;
     const remark = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'quality_plan_sign_offs' AND column_name = 'remark'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
-      // Newest first: 95 (the remarks) before 89, and forward again 89 then 95, so the schema is the one in use.
-      for (const statement of statements(ROLLBACK_95)) await tx.$executeRawUnsafe(statement);
-      for (const statement of statements(ROLLBACK_89)) await tx.$executeRawUnsafe(statement);
+      // Newest first: 98 (the remarks) before 92, and forward again 92 then 98, so the schema is the one in use.
+      for (const statement of statements(ROLLBACK_98)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_92)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(0);
-      for (const statement of statements(ROLLBACK_89)) await tx.$executeRawUnsafe(statement);
-      for (const statement of statements(MIGRATION_89)) await tx.$executeRawUnsafe(statement);
-      for (const statement of statements(MIGRATION_95)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_92)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_92)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_98)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(2);
       expect(await remark(tx)).toBe(1);
       throw new LookedOnly();
@@ -522,18 +522,18 @@ describe('Quality Control Plans over real HTTP', () => {
   it('rolls migration 86 back and forward again, inside a transaction it then undoes', async () => {
     const table = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename = 'quality_plan_signed_copies'`)[0]!.n;
-    // 89 dropped the table again (ADR-060): its rollback puts it back, and 86's takes it away.
+    // 92 dropped the table again (ADR-061): its rollback puts it back, and 86's takes it away.
     const attempt = prisma.$transaction(async (tx) => {
-      for (const statement of statements(ROLLBACK_95)) await tx.$executeRawUnsafe(statement);
-      for (const statement of statements(ROLLBACK_89)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_98)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_92)) await tx.$executeRawUnsafe(statement);
       expect(await table(tx)).toBe(1);
       for (const statement of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(statement);
       expect(await table(tx)).toBe(0);
       for (const statement of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_86)) await tx.$executeRawUnsafe(statement);
       expect(await table(tx)).toBe(1);
-      for (const statement of statements(MIGRATION_89)) await tx.$executeRawUnsafe(statement);
-      for (const statement of statements(MIGRATION_95)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_92)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_98)) await tx.$executeRawUnsafe(statement);
       expect(await table(tx)).toBe(0);
       throw new LookedOnly();
     }, { timeout: 30_000 });
@@ -563,8 +563,8 @@ describe('Quality Control Plans over real HTTP', () => {
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE p.code IN ('view:quality', 'manage:quality')`)[0]!.n;
     const before = await grants(prisma);
     const attempt = prisma.$transaction(async (tx) => {
-      for (const statement of statements(ROLLBACK_96)) await tx.$executeRawUnsafe(statement);
-      for (const statement of statements(ROLLBACK_89)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_92)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_87)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_86)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_82)) await tx.$executeRawUnsafe(statement);
@@ -582,8 +582,8 @@ describe('Quality Control Plans over real HTTP', () => {
       for (const statement of statements(MIGRATION_82)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_86)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_87)) await tx.$executeRawUnsafe(statement);
-      for (const statement of statements(MIGRATION_89)) await tx.$executeRawUnsafe(statement);
-      for (const statement of statements(MIGRATION_96)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_92)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_99)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(2);
       expect(await grants(tx)).toBeGreaterThanOrEqual(6);
       throw new LookedOnly();

@@ -11,7 +11,7 @@
 
 # Entity Catalog
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Supplier, order lines and the entities added on 2026-12-02 against 6bcf296; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Supplier, order lines and the entities added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 For every entity: purpose, owner (domain), key attributes, lifecycle,
 source in the AS-IS system, mutability, and auditability. Column-level
@@ -213,12 +213,12 @@ reconciliation runs.
   book, check for A, B and C: H, W, R, V, S or C, remarks; in
   `quality_plan_steps`), revision note, who approved it and when, the
   send-back note, by whom and when; each step's clearances in
-  `quality_plan_sign_offs` (A, B, C; ADR-060), each with its signer's optional remark (ADR-065).
+  `quality_plan_sign_offs` (A, B, C; ADR-061), each with its signer's optional remark (ADR-066).
 - **Lifecycle:** drafted from the template (`quality/qcp-template.ts`) by the
   Quality Engineer or the Workshop Manager; approved, or sent back with a
   note, by the Workshop Manager or the Director standing in (ADR-055); signed in
   the system step by step: A by the Workshop Manager, B by the Quality
-  Engineer, C by the client's person (ADR-060). Never edited once approved: a revision, with a
+  Engineer, C by the client's person (ADR-061). Never edited once approved: a revision, with a
   reason, supersedes it when approved. One draft and one approved per
   project.
 - **Auditable:** yes.
@@ -226,7 +226,7 @@ reconciliation runs.
 ## QualityRecord
 - **Purpose:** what proves a step: an NCR, concession, technical query,
   Certificate of Conformance, document, request for inspection, Dimensional
-  Inspection Report or hydraulic cylinder test (ADR-051, ADR-054, ADR-062 to ADR-064).
+  Inspection Report or hydraulic cylinder test (ADR-051, ADR-054, ADR-063 to ADR-065).
 - **Attributes:** project, kind, number within the project (NCR-1438-001,
   CR-, TQ-, DOC-, RFI-, HCT-; AFRI-COC-1438; an inspection report
   AFRI-02A-1438-06-05-07-01), status, title, step of the plan, section (for a document), document
@@ -234,13 +234,13 @@ reconciliation runs.
   files (`quality_files`: PDF, JPEG or PNG up to 10 MB, one may be its signed
   copy) and its events (`quality_record_events`, added to only).
 - **Lifecycle:** NCR: OPEN → CORRECTED → CLOSED (back to OPEN if not
-  effective). Concession: PENDING → APPROVED or REJECTED on screen (ADR-061).
+  effective). Concession: PENDING → APPROVED or REJECTED on screen (ADR-062).
   Technical query: OPEN → ANSWERED → CLOSED. COC: ISSUED. Document: FILED.
   Request for inspection: OPEN → CLOSED once every report it asks for is
-  closed (ADR-062, ADR-064). Inspection report: OPEN → PENDING (submitted) →
-  CLOSED (approved; external: on submission) (ADR-063). Hydraulic cylinder
+  closed (ADR-063, ADR-065). Inspection report: OPEN → PENDING (submitted) →
+  CLOSED (approved; external: on submission) (ADR-064). Hydraulic cylinder
   test: OPEN → PENDING (submitted) → CLOSED (its signed release uploaded)
-  (ADR-064). Any may be WITHDRAWN with a reason.
+  (ADR-065). Any may be WITHDRAWN with a reason.
 - **Auditable:** yes, every step.
 
 ## DataPackIndex

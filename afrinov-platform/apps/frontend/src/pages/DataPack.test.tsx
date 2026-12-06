@@ -74,12 +74,12 @@ beforeEach(() => {
   mockUploadSigned.mockReset().mockResolvedValue({});
 });
 
-// ADR-070: signed off in the system, Afrinov Quality then Afrinov Workshop.
+// ADR-071: signed off in the system, Afrinov Quality then Afrinov Workshop.
 const signOff = (id: string, name: string, role = 'QUALITY_ENGINEER', remark: string | null = null) => ({
   by: { id, name }, role, roleLabel: role === 'QUALITY_ENGINEER' ? 'Quality Engineer' : 'Workshop Manager', initialAndSurname: name, at: '2026-11-28T09:00:00.000Z', remark,
 });
 
-describe('Data pack index signed off in the system (ADR-070)', () => {
+describe('Data pack index signed off in the system (ADR-071)', () => {
   it('is signed off first by the Quality Engineer, saying what it means', async () => {
     indexes = { ...indexes, draft: indexRev('DRAFT') };
     renderPanel();

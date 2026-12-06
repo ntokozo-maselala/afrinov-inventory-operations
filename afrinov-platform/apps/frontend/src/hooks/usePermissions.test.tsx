@@ -205,9 +205,9 @@ describe('usePermissions — the role check sheet', () => {
     CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view', 'quality:view'],
     // The Workshop Manager keeps the labour rates.
     WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:draft', 'quality:waiting'],
-    // Owns each project's Quality Control Plan (ADR-049), the records and the data pack; signs column B (ADR-060).
+    // Owns each project's Quality Control Plan (ADR-049), the records and the data pack; signs column B (ADR-061).
     QUALITY_ENGINEER: ['quality:view', 'quality:manage', 'quality:draft', 'quality:waiting'],
-    // A client's person sees the quality plans of their projects, and signs column C (ADR-060).
+    // A client's person sees the quality plans of their projects, and signs column C (ADR-061).
     CLIENT: ['quality:view'],
     // Technicians have no quality permissions.
     TECHNICIAN: ['inventory:issue', 'inventory:return', 'tools:lend', 'issues:view'],

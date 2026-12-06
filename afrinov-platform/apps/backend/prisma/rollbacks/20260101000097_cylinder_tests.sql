@@ -1,23 +1,23 @@
--- Rollback of 20260101000094_cylinder_tests (ADR-064).
+-- Rollback of 20260101000097_cylinder_tests (ADR-065).
 --
 -- Deletes the hydraulic cylinder tests (with their files and history), takes
 -- them out of the default index, and puts back the checks and the one report
--- per request as migration 92 left them. A request with both a dimensional
+-- per request as migration 95 left them. A request with both a dimensional
 -- report and a cylinder test keeps its dimensional report. No stock data is
 -- touched. Print the tests first.
 --
--- The CYLINDER_TEST value of "QualityRecordKind" (migration 93) stays, as
+-- The CYLINDER_TEST value of "QualityRecordKind" (migration 96) stays, as
 -- Postgres can't remove an enum value.
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
 --
---   npx prisma db execute --file prisma/rollbacks/20260101000094_cylinder_tests.sql
+--   npx prisma db execute --file prisma/rollbacks/20260101000097_cylinder_tests.sql
 --
--- Roll this back first, before 92, 91, 89, 87, 86, 85, 84, 82, 81, 80 and 77.
+-- Roll this back first, before 95, 94, 92, 87, 86, 85, 84, 82, 81, 80 and 77.
 -- Prisma still lists the migration as applied afterwards, so put it back with
 -- its own script before running a version that has it:
 --
---   npx prisma db execute --file prisma/migrations/20260101000094_cylinder_tests/migration.sql
+--   npx prisma db execute --file prisma/migrations/20260101000097_cylinder_tests/migration.sql
 --
 -- Safe to run twice. integration/cylinder-tests.real-http.test.ts runs it
 -- inside a transaction it then undoes.

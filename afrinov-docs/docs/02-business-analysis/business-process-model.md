@@ -11,7 +11,7 @@
 
 # Business Process Model (Overview)
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; process list against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; process list against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 Detailed versions of each process live in `04-processes/`. This is the map.
 
@@ -44,7 +44,7 @@ SUPPLIER                 STORES                    PROJECT / WORKSHOP
 8. Purchase Order Lifecycle (`04-processes/purchase-order-lifecycle.md`)
 9. Reporting & Controls (`04-processes/reporting-and-controls.md`)
 10. Quality Control of a project (`04-processes/quality-control.md`): the
-    plan, its records and the data pack; moves no stock (ADR-049 to ADR-071)
+    plan, its records and the data pack; moves no stock (ADR-049 to ADR-059 and ADR-061 to ADR-072)
 
 ## Implemented sub-processes not in the original map
 - Stock count by location, posting differences as adjustments

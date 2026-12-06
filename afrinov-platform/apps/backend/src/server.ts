@@ -206,7 +206,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     if (account.mustChangePassword && !PASSWORD_CHANGE_PATHS.has(pathnameOf(req.url))) {
       return reply.code(403).send(toErrorEnvelope(Errors.forbidden('Choose a new password before carrying on.'), req.id));
     }
-    // A client's person reaches only their plans (ADR-060): every other route is refused here, whatever it checks.
+    // A client's person reaches only their plans (ADR-061): every other route is refused here, whatever it checks.
     if (account.clientOnly && !(await clientMayCall(payload.sub, req.method, pathnameOf(req.url)))) {
       return reply.code(403).send(toErrorEnvelope(Errors.forbidden('A client account sees only the quality plans of its projects.'), req.id));
     }

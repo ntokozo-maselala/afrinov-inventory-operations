@@ -1,4 +1,4 @@
--- ADR-063: a Dimensional Inspection Report is measured and signed on screen.
+-- ADR-064: a Dimensional Inspection Report is measured and signed on screen.
 -- The Quality Engineer enters each reading; submitted, an internal report is
 -- PENDING until a Quality Engineer reviews it and the Workshop Manager
 -- approves it, which CLOSES it; an external report closes on submission. The

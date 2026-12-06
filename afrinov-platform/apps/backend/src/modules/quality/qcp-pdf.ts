@@ -1,4 +1,4 @@
-// The Quality Control Plan as printed (ADR-060), laid out as Afrinov's paper
+// The Quality Control Plan as printed (ADR-061), laid out as Afrinov's paper
 // plan (AFRI-02A-1404-06-05-02-QCP): the header with the logo, the job, the
 // item and the code key; each step with its check activity in columns A, B and
 // C; the Operation/Event Clearance Signature columns with the initials of
@@ -22,9 +22,9 @@ const ROW = 12;
 export interface QcpPrintStep {
   number: string; description: string; verificationDocument: string | null; dataBook: boolean;
   workshopCheck: string | null; qualityCheck: string | null; clientCheck: string | null; remarks: string | null;
-  /** The initials of whoever cleared each column in the system (ADR-060). */
+  /** The initials of whoever cleared each column in the system (ADR-061). */
   initials?: Partial<Record<'A' | 'B' | 'C', string>>;
-  /** Each signer's own remark (ADR-065), printed under the step's remarks. */
+  /** Each signer's own remark (ADR-066), printed under the step's remarks. */
   signOffRemarks?: Array<{ party: 'A' | 'B' | 'C'; initials: string; remark: string }>;
 }
 
@@ -50,7 +50,7 @@ const COLS = [
 ] as const;
 const X = COLS.reduce<number[]>((xs, c, i) => [...xs, i === 0 ? M : xs[i - 1]! + COLS[i - 1]!.w], []);
 
-/** The Remarks cell: the step's own remarks, then each signer's, as "A (PM): …" (ADR-065). */
+/** The Remarks cell: the step's own remarks, then each signer's, as "A (PM): …" (ADR-066). */
 export const remarksOf = (s: Pick<QcpPrintStep, 'remarks' | 'signOffRemarks'>) =>
   [s.remarks ?? '', ...(s.signOffRemarks ?? []).map((r) => `${r.party} (${r.initials}): ${r.remark}`)].filter(Boolean).join('\n');
 
@@ -173,7 +173,7 @@ export function printQcp(p: QcpPrint): Promise<Buffer> {
         r.forEach((c, j) => cell(sx[j]!, y, sw[j]!, heights[i]!, c, { bold: i === 0 || j < 2, align: i === 0 || j === 0 ? 'center' : 'left' }));
         y += heights[i]!;
       });
-      // As on the data pack index (ADR-070): it was signed off in the system, in place of signatures and a stamp.
+      // As on the data pack index (ADR-071): it was signed off in the system, in place of signatures and a stamp.
       // Only where it fits: it never takes the signatures onto a page of their own.
       if (anySigned && y + 4 + 8 <= H - M) {
         doc.font('Helvetica').fontSize(7).fillColor('#475569')

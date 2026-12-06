@@ -9,7 +9,7 @@ const sheet = (over: Partial<TestSheet> = {}): TestSheet => ({
   checks: allYes, ...over,
 });
 
-describe('a hydraulic cylinder test (ADR-064)', () => {
+describe('a hydraulic cylinder test (ADR-065)', () => {
   it('passes a cylinder that held its pressure, reached its stroke and passed every check', () => {
     expect(judge(sheet())).toEqual({ missing: [], failures: [] });
   });
@@ -65,7 +65,7 @@ describe('a hydraulic cylinder test (ADR-064)', () => {
     expect(m).toContain("AFRI-1420 i: cycle 2's extend pressure");
   });
 
-  it('reads a sheet entered before ADR-066 by its cylinder type', () => {
+  it('reads a sheet entered before ADR-067 by its cylinder type', () => {
     expect(testTypeOf({ cylinderType: 'DOUBLE_ACTING' })).toBe('DOUBLE_ACTING');
     expect(testTypeOf({})).toBe('SINGLE_ACTING');
     const legacy = { ...sheet(), testType: undefined as unknown as TestSheet['testType'], cylinderType: 'DOUBLE_ACTING' as const };
@@ -73,7 +73,7 @@ describe('a hydraulic cylinder test (ADR-064)', () => {
   });
 });
 
-describe('a mechanical seal test (ADR-066)', () => {
+describe('a mechanical seal test (ADR-067)', () => {
   // As the seal of AFRI-1437 was tested: 5 bar of water held 10 minutes, no leakage, every check YES.
   const sealYes = Object.fromEntries(SEAL_CHECKS.map(([k]) => [k, { ok: true, remarks: '' }]));
   const seal = (over: Partial<TestSheet> = {}): TestSheet => ({
@@ -102,12 +102,12 @@ describe('a mechanical seal test (ADR-066)', () => {
   });
 });
 
-describe('retests (ADR-071)', () => {
+describe('retests (ADR-072)', () => {
   const verified = { byId: 'u-1', by: 'M. Khoza', at: '2026-12-01T10:00:00.000Z' };
   const passed = { ...sheet({ serialNo: 'i' }), result: 'PASS' as const, failures: [], attempt: 1 };
   const failed = { ...sheet({ serialNo: 'ii' }), result: 'FAIL' as const, failures: ['cycle 1 leaked'], ncrRef: 'NCR-1420-001', attempt: 1 };
 
-  it('reads a test submitted before ADR-071 as its one attempt, and one never submitted as none', () => {
+  it('reads a test submitted before ADR-072 as its one attempt, and one never submitted as none', () => {
     expect(attemptsOf({ sheets: [sheet()] })).toEqual([]);
     expect(attemptsOf({ sheets: [passed], technician: 'S. Phiri', testDate: '2026-10-28', signatures: { technician: { name: 'S. Phiri', on: '2026-10-28' }, verified } }))
       .toEqual([{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified, sheets: [passed] }]);

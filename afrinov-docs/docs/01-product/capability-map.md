@@ -11,7 +11,7 @@
 
 # Business Capability Map
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; map and statuses against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; map and statuses against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 ```
                               AFRINOV OPERATIONS
@@ -53,7 +53,7 @@
 | Project consumption reference | Supporting | Yes | Implemented (projects are a full master) |
 | User/role administration | Supporting | Yes | Implemented (roles fixed in code) |
 | Workbook import and its data checks | Supporting | Yes | Implemented: dry run, mapping refresh, opening balances; item codes, location aliases, packs and Data to check (ADR-048) |
-| Quality control (plan, records, data pack) | Core (workshop) | Yes | Implemented (ADR-049 to ADR-071, `04-processes/quality-control.md`); pilot not started |
+| Quality control (plan, records, data pack) | Core (workshop) | Yes | Implemented (ADR-049 to ADR-059 and ADR-061 to ADR-072, `04-processes/quality-control.md`); pilot not started |
 | Sales pricing (Sales RFQs, labour rates, quotations) | Supporting | Yes | Implemented, with procurement on |
 | Document management | Supporting | Future | Not built (quality files and RFQ quote files are kept by their own modules) |
 | Fixed asset / office equipment register | Strategic (adjacent) | Future | Not built |

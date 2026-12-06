@@ -1,4 +1,4 @@
-// ADR-060: a client's person signs column C of their projects' quality plans
+// ADR-061: a client's person signs column C of their projects' quality plans
 // and sees nothing else, so the menu shows them Quality Control alone.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
@@ -9,7 +9,7 @@ const { useNavGroups } = await import('./useNavGroups');
 const { landingPathFor } = await import('../api/landingPath');
 const useLabels = () => useNavGroups().flatMap((g) => g.items.map((i) => i.label));
 
-describe("a client's person's menu (ADR-060)", () => {
+describe("a client's person's menu (ADR-061)", () => {
   afterEach(() => { signedIn.roles = ['CLIENT']; });
 
   it('shows Quality Control and nothing else, not even the Dashboard, Approvals or Settings', () => {

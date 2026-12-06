@@ -68,7 +68,7 @@ export function QualityPlans() {
     { key: 'number', header: 'QCP', render: (p) => <span className="font-mono text-xs">{p.number} · {revisionLabel(p)}</span> },
     { key: 'status', header: 'Status', width: '8rem', render: (p) => <Badge tone={PLAN_STATUS_TONE[p.status]} dot>{PLAN_STATUS_LABEL[p.status]}</Badge> },
     {
-      // ADR-060: the plan in force is signed in the system; how far, against what it asks for.
+      // ADR-061: the plan in force is signed in the system; how far, against what it asks for.
       key: 'signed', header: 'Signed', width: '13rem',
       render: (p) => (p.status !== 'APPROVED' ? <span className="text-surface-500">—</span> : <ProgressFigure progress={p.progress} compact />),
     },
@@ -212,12 +212,12 @@ export function ProjectQuality() {
   const [editRequested, setEditing] = useState(() => params.get('edit') === '1');
   const [creating, setCreating] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  // ADR-065: the step and column being signed, asked for an optional remark first.
+  // ADR-066: the step and column being signed, asked for an optional remark first.
   const [toSign, setToSign] = useState<{ stepId: string; party: QualityParty } | null>(null);
   const [tab, setTab] = useState<'plan' | 'records' | 'pack'>(() => (params.get('tab') === 'records' ? 'records' : params.get('tab') === 'pack' ? 'pack' : 'plan'));
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  // The columns this person signs on the plan in force (ADR-060); a client's person sees the plan alone.
+  // The columns this person signs on the plan in force (ADR-061); a client's person sees the plan alone.
   const signs = partiesSignedBy(user);
   const client = isClientOnly(user?.roles);
 
@@ -250,7 +250,7 @@ export function ProjectQuality() {
     }
   }
 
-  /** Clears a column of a step, with an optional remark (ADR-065), or takes back one's own clearance (ADR-060). */
+  /** Clears a column of a step, with an optional remark (ADR-066), or takes back one's own clearance (ADR-061). */
   async function sign(stepId: string, party: QualityParty, takeBack = false, remark: string | null = null) {
     setBusy(true);
     try {
@@ -467,7 +467,7 @@ function SendBackDialog({ plan, onClose, onSent }: { plan: QualityPlan; onClose:
 }
 
 /** The plan as the QCP prints it: header, legend and the steps by stage. The plan in force is signed on paper (ADR-056). */
-/** Signing a step's column (ADR-060), with a remark of one's own if wanted (ADR-065). */
+/** Signing a step's column (ADR-061), with a remark of one's own if wanted (ADR-066). */
 function SignDialog({ stepLabel, party, busy, onClose, onSign }: { stepLabel: string; party: QualityParty; busy: boolean; onClose: () => void; onSign: (remark: string | null) => void }) {
   const [remark, setRemark] = useState('');
   const label = PARTIES.find((p) => p.column === party)?.label ?? party;
@@ -489,10 +489,10 @@ function SignDialog({ stepLabel, party, busy, onClose, onSign }: { stepLabel: st
   );
 }
 
-/** Signing the plan in force (ADR-060): the columns this person clears, and what to do on a click. */
+/** Signing the plan in force (ADR-061): the columns this person clears, and what to do on a click. */
 interface Signing { parties: QualityParty[]; userId: string; busy: boolean; onSign: (stepId: string, party: QualityParty) => void; onTakeBack: (stepId: string, party: QualityParty) => void }
 
-/** How far the plan in force is signed: the clearances given against those asked for (ADR-060). */
+/** How far the plan in force is signed: the clearances given against those asked for (ADR-061). */
 function ProgressFigure({ progress, compact = false }: { progress: PlanProgress | undefined; compact?: boolean }) {
   const pct = progress && progress.required > 0 ? Math.round((progress.cleared / progress.required) * 100) : 0;
   const done = !!progress && progress.required > 0 && progress.cleared === progress.required;
@@ -815,7 +815,7 @@ function ReviseDialog({ plan, onClose, onSaved }: { plan: QualityPlan; onClose: 
 
 /**
  * Approvals (/quality/waiting): plans to approve for the Workshop Manager and the Director, plans sent back for
- * those who draft (ADR-055), data pack indexes to sign off or sent back (ADR-070), and records waiting for a decision.
+ * those who draft (ADR-055), data pack indexes to sign off or sent back (ADR-071), and records waiting for a decision.
  */
 export function QualityWaiting() {
   const { hasPermission } = usePermissions();
@@ -823,13 +823,13 @@ export function QualityWaiting() {
   const { user } = useAuth();
   const roles = (user?.roles ?? []).map((r) => r.toUpperCase());
   // Concessions, queries and NCRs wait on the Quality Engineer, not on the workshop.
-  // Records waiting: the Quality Engineer's, and concessions waiting for the Workshop Manager, as requester or at release (ADR-061).
+  // Records waiting: the Quality Engineer's, and concessions waiting for the Workshop Manager, as requester or at release (ADR-062).
   const seesRecords = roles.includes('QUALITY_ENGINEER') || roles.includes('WORKSHOP_MANAGER');
   const plansWaiting = useApi<WaitingPlan[]>(canWait ? '/quality-plans/waiting' : null);
   const approves = canApproveQualityPlan(user);
   const toApprove = (plansWaiting.data ?? []).filter((p) => p.waitingFor === 'APPROVAL');
   const sentBack = (plansWaiting.data ?? []).filter((p) => p.waitingFor === 'CHANGES');
-  // ADR-070: indexes Quality has signed off, for the Workshop; indexes sent back, for Quality.
+  // ADR-071: indexes Quality has signed off, for the Workshop; indexes sent back, for Quality.
   const indexesWaiting = useApi<WaitingIndex[]>(canWait ? '/data-pack-indexes/waiting' : null);
   const indexesToSign = (indexesWaiting.data ?? []).filter((x) => x.waitingFor === 'SIGN_OFF');
   const indexesBack = (indexesWaiting.data ?? []).filter((x) => x.waitingFor === 'CHANGES');

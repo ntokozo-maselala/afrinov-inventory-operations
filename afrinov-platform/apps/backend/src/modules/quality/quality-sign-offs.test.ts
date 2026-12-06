@@ -5,7 +5,7 @@ import { remarksOf } from './qcp-pdf.js';
 const step = (a: 'H' | 'S' | null, b: 'H' | 'V' | null, c: 'W' | null, signed: Array<'A' | 'B' | 'C'> = []) =>
   ({ workshopCheck: a, qualityCheck: b, clientCheck: c, signOffs: signed.map((party) => ({ party })) });
 
-describe('signing the plan in the system (ADR-060)', () => {
+describe('signing the plan in the system (ADR-061)', () => {
   it('asks for a clearance only in a column with a check', () => {
     expect(partiesOf(step('H', 'H', null))).toEqual(['A', 'B']);
     expect(partiesOf(step(null, 'V', 'W'))).toEqual(['B', 'C']);
@@ -28,7 +28,7 @@ describe('signing the plan in the system (ADR-060)', () => {
   });
 });
 
-describe("a signer's remark on the printed plan (ADR-065)", () => {
+describe("a signer's remark on the printed plan (ADR-066)", () => {
   it("prints the step's own remarks, then each signer's under them with their column and initials", () => {
     expect(remarksOf({ remarks: 'Per drawing rev 0', signOffRemarks: [{ party: 'A', initials: 'PM', remark: 'Two welds re-tested' }, { party: 'C', initials: 'JB', remark: 'Witnessed' }] }))
       .toBe('Per drawing rev 0\nA (PM): Two welds re-tested\nC (JB): Witnessed');

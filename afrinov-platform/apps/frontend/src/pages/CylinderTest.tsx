@@ -1,4 +1,4 @@
-// A pressure test entered on screen (ADR-064, ADR-066): one sheet per item of
+// A pressure test entered on screen (ADR-065, ADR-067): one sheet per item of
 // the request, and for each the Quality Engineer picks the test it takes, on
 // Afrinov's sheet for it: a single or double acting cylinder test (the
 // Hydraulic Cylinder Test Report Sheet: the cylinder's details, the stroke test,
@@ -7,7 +7,7 @@
 // and its final checks). The Quality Engineer enters it and types the
 // technician's name; each sheet shows Pass or Fail as the figures are entered,
 // as the server will decide it. Submitting signs it as verified by Quality and
-// raises an NCR for a failed item. Each submission is an attempt (ADR-071): a
+// raises an NCR for a failed item. Each submission is an attempt (ADR-072): a
 // failed item is tested again, alone, the items that passed keeping their
 // result, until every item has passed. Only then is the Workshop supervisor's
 // release signed on the printed sheets, every attempt on them, and its upload
@@ -119,7 +119,7 @@ function CylinderSections({ sheet, onChange, d }: { sheet: TestSheet; onChange: 
   );
 }
 
-/** A seal's water pressure test: section 2 of the Mechanical Seal Test Report Sheet (ADR-066). */
+/** A seal's water pressure test: section 2 of the Mechanical Seal Test Report Sheet (ADR-067). */
 function SealSection({ sheet, onChange, d }: { sheet: TestSheet; onChange: (s: TestSheet) => void; d: boolean }) {
   const n = sheet.serialNo;
   const setWater = (change: Partial<WaterTest>) => onChange({ ...sheet, waterTest: { ...sheet.waterTest, ...change } });
@@ -192,7 +192,7 @@ export function CylinderPanel({ fields, editable, busy, onSave, onSubmit }: {
   const sig = (fields.signatures ?? {}) as CylinderSignatures;
   const attempts = (fields.attempts as TestAttempt[] | undefined) ?? [];
   const data = () => ({ sheets, technician: technician.trim() || null, testDate: testDate || null });
-  // ADR-071: while open, an item that passed in an earlier attempt is kept as it passed; the rest are tested in this one.
+  // ADR-072: while open, an item that passed in an earlier attempt is kept as it passed; the rest are tested in this one.
   const testing = sheets.filter((s) => s.result !== 'PASS');
   const judged = testing.map((s) => ({ s, ...judge(s) }));
   const missing = judged.flatMap((j) => j.missing);

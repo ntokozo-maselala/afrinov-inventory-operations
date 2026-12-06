@@ -50,7 +50,7 @@ describe('itemOf', () => {
   });
 });
 
-describe('signed off in the system (ADR-070)', () => {
+describe('signed off in the system (ADR-071)', () => {
   it('keeps a SHA-256 of the items, the same however their keys are ordered', () => {
     const items = checkedItems(base);
     const reordered = items.map((i) => Object.fromEntries(Object.entries(i).reverse()));

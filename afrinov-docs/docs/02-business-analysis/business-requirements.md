@@ -11,7 +11,7 @@
 
 # Business Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-004, BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02; quality control (ADR-060 to ADR-071, migrations to 96) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-004, BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 Written in business language, independent of implementation.
 
@@ -76,7 +76,7 @@ creation through to receipt.
 what is checked at each step of the job, the evidence that each check was
 done, the non-conformances and how they were closed, and the data pack the
 client receives.
-*Status:* Implemented (ADR-049 to ADR-071): the Quality Control Plan, quality
+*Status:* Implemented (ADR-049 to ADR-059 and ADR-061 to ADR-072): the Quality Control Plan, quality
 records and the generated data pack (`04-processes/quality-control.md`); the
 pilot on live projects has not started.
 
