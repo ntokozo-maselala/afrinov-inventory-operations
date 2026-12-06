@@ -41,6 +41,7 @@ import { lineMoney } from '../procurement/po-pricing.js';
 import { ProjectScheduleService } from '../operations/project-schedule.service.js';
 import { QualityPlanService } from '../quality/quality-plan.service.js';
 import { QualityRecordService } from '../quality/quality-record.service.js';
+import { progressOf } from '../quality/quality-sign-offs.js';
 import { SalesRfqService } from '../sales/sales-rfq.service.js';
 import { ProjectBudgetService, budgetView, labourByRole } from './budget.service.js';
 import { EMPTY_SPLIT, addSplits, overtimeMinutesOf, type TimeSplit } from './time-rules.js';
@@ -316,17 +317,17 @@ export const ControlService = {
       }
     }
 
-    // Quality, for those who see quality plans (ADR-049, ADR-056, ADR-051).
+    // Quality, for those who see quality plans (ADR-049, ADR-051): the plan in force with its clearances (ADR-061).
     let quality = null;
     if (viewer.seesQuality) {
       const [blocker, ncrs, plan] = await Promise.all([
         QualityPlanService.completionBlocker(projectNumber, prisma as unknown as Prisma.TransactionClient),
         QualityRecordService.openNcrs(projectNumber, prisma as unknown as Prisma.TransactionClient),
-        prisma.qualityPlan.findFirst({ where: { projectNumber, status: 'APPROVED' }, select: { id: true, revision: true, signedCopy: { select: { uploadedAt: true } } } }),
+        prisma.qualityPlan.findFirst({ where: { projectNumber, status: 'APPROVED' }, select: { id: true, revision: true, steps: { select: { workshopCheck: true, qualityCheck: true, clientCheck: true, signOffs: { select: { party: true } } } } } }),
       ]);
       const packs = await prisma.dataPack.findFirst({ where: { projectNumber }, orderBy: { version: 'desc' }, select: { version: true, status: true } });
       quality = {
-        planInForce: plan ? { id: plan.id, revision: plan.revision, signedCopy: plan.signedCopy !== null } : null,
+        planInForce: plan ? { id: plan.id, revision: plan.revision, ...progressOf(plan.steps) } : null,
         openNcrs: ncrs,
         completionBlocker: blocker,
         latestDataPack: packs,

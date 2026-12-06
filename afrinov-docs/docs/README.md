@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-002</b></td>
 <td align="center"><b><i>Afrinov Inventory &amp; Operations Platform — Documentation</i></b><br><i>Index</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-002 updated=2026-12-03 by="Ntokozo Maselala" body=1a27bedc9a4a -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-002 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=0e45cee390ad -->
 
 # Afrinov Inventory & Operations Platform — Documentation
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 This is the full documentation set for moving Afrinov from a family of
 `.xlsm` spreadsheets to a proper multi-user inventory & operations system,
@@ -37,7 +37,7 @@ for the product, business, domain, and technical reference set below.
    through ADR-060; ADR-009 to ADR-017 were inferred from the code and await
    confirmation) and why they were made. The latest: what the platform keeps
    of the stock workbook and Data to check (ADR-048), Quality Control
-   (ADR-049 to ADR-059) and Project Control (ADR-060).
+   (ADR-049 to ADR-059 and ADR-061 to ADR-072) and Project Control (ADR-060).
 7. `00-governance/assumptions-register.md` — everything that still needs
    confirmation from the business owner before this goes further.
 

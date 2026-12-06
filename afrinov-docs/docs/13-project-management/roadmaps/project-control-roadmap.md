@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-020</b></td>
 <td align="center"><b><i>Project Control Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-020 updated=2026-12-03 by="Ntokozo Maselala" body=11b648259e98 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-020 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=f42a5d81006a -->
 
 # Project Control Roadmap
 
@@ -78,7 +78,7 @@ Verification: **IT** `integration/project-control.real-http.test.ts` (real HTTP,
 | PC-RPT-05 | At-risk flag with a reason, on the board and report | Meeting | `setAtRisk` | IT "flags a job at risk…"; FE "marks a schedule at risk only with the reason" |
 | PC-RPT-06 | Every open job at a glance | Directive §5.7 | `GET /project-control/overview` | R |
 | PC-RPT-08 | Hours and budget columns on the board, the budget only for those who may see it | Page P5 | `ProjectBoard.tsx`, from the overview | FE `ProjectBoard.test.tsx` (money column hidden when the server sends none) |
-| PC-RPT-07 | Quality on the report: plan in force, signed copy, open NCRs, data pack | Recheck, 2 Dec | `ControlService.project` | IT (`quality` for the manager, not the store) |
+| PC-RPT-07 | Quality on the report: plan in force with its clearances signed off (ADR-061; was its signed copy), open NCRs, data pack | Recheck, 2 Dec | `ControlService.project` | IT (`quality` for the manager, not the store) |
 | PC-GOV-01 | A project isn't closed while its time waits; a step with hours isn't removed | Page | `closingBlockers`, `removeStep` | UT `project.service.test.ts`; IT "won't remove a step with hours…" |
 | PC-GOV-02 | The migration rolls back | AGENTS.md | `prisma/rollbacks/20260101000089_project_control.sql` | IT "rolls migration 89 back and forward again…" |
 

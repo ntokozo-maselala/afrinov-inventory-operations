@@ -102,7 +102,7 @@ export interface ControlFigures {
     items: Array<{ materialId: string; sku: string; name: string; unit: string; received: string; issued: string; returned: string; used: string; adjusted: string; heldNow: string }>;
     byRecipient: Array<{ recipientId: string | null; name: string; issued: string; returned: string; used: string }>;
   };
-  quality: { planInForce: { id: string; revision: number; signedCopy: boolean } | null; openNcrs: number; completionBlocker: string | null; latestDataPack: { version: number; status: string } | null } | null;
+  quality: { planInForce: { id: string; revision: number; cleared: number; required: number } | null; openNcrs: number; completionBlocker: string | null; latestDataPack: { version: number; status: string } | null } | null;
   signals: Signal[];
   gaps: string[];
 }

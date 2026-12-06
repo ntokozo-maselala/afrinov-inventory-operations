@@ -5,6 +5,11 @@
 // system knows and the measured sizes, disposition and signatures left blank.
 import PDFDocument from 'pdfkit';
 import { AFRINOV_LOGO_PNG, AFRINOV_LOGO_RATIO } from './afrinov-logo.js';
+import { saDayOf } from '../../shared/dates.js';
+import { MAX_CYCLES, checksOf, testTypeOf, usedCycle, type CylinderPage } from './cylinder-test.js';
+
+/** A time as the paper writes the day, 02/12/2026, in South African time. */
+const dayOf = (iso: string) => { const d = saDayOf(new Date(iso)); return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`; };
 
 const W = 595.28;
 const H = 841.89;
@@ -35,6 +40,23 @@ export function logo(doc: PDFKit.PDFDocument, x: number, y: number, height: numb
   doc.image(AFRINOV_LOGO_PNG, x, y, { height, width: height * AFRINOV_LOGO_RATIO });
 }
 
+/** The Afrinov mark, large and faint behind a page: the pack's cover, and the COC as Afrinov's paper has it. */
+export function watermark(doc: PDFKit.PDFDocument, cx: number, cy: number, height: number, opacity = 0.32) {
+  const k = height / 55;
+  doc.save();
+  doc.translate(cx - 32 * k, cy - 30.5 * k).scale(k);
+  doc.fillOpacity(opacity);
+  doc.path('M32 24A17 17 0 0 0 32 58Z').fill('#21BB00');
+  doc.path('M32 3C34 14 49 25 49 41A17 17 0 0 1 32 58Z').fill('#B60012');
+  doc.fillOpacity(1).strokeOpacity(1).strokeColor('#FFFFFF');
+  for (let y = 8; y < 58; y += 1.6) doc.moveTo(32.5, y).lineTo(50, y).lineWidth(0.22).stroke();
+  doc.lineCap('round');
+  doc.moveTo(32, 0).lineTo(32, 61).lineWidth(2).stroke();
+  doc.path('M24.6 31.5C21.4 40 23.6 50 31 57').lineWidth(2.2).stroke();
+  doc.path('M32 49L40.5 40.5M32 41.5L38.2 35.3').lineWidth(2).stroke();
+  doc.restore();
+}
+
 /** A table of label and value rows, boxed. Returns the y below it. */
 function pairs(doc: PDFKit.PDFDocument, x: number, y: number, widths: [number, number], rows: Array<[string, string]>, size = 10): number {
   let yy = y;
@@ -52,37 +74,62 @@ function pairs(doc: PDFKit.PDFDocument, x: number, y: number, widths: [number, n
 export interface CocForm {
   certificateNumber: string; orderNumber: string | null; itemDescription: string | null; deliveryAddress: string | null;
   drawingNumber: string | null; quantity: string | null; qualityRepresentative: string | null; statement: string;
+  /** ADR-068: the date it is issued, the part and its revision, and what it certifies (its scope). Older certificates have none. */
+  issueDate?: string | null; partNumber?: string | null; remarks?: string | null;
 }
 
 /** The Certificate of Conformance, to be signed by Afrinov's Quality Representative and stamped. */
+/** The COC's table as the paper's: label and value in two equal halves, ruled, plain text. Returns the y below it. */
+function cocTable(doc: PDFKit.PDFDocument, x: number, y: number, rows: Array<[string, string]>): number {
+  const w = FULL / 2;
+  let yy = y;
+  doc.font('Helvetica').fontSize(11);
+  for (const [a, b] of rows) {
+    const h = Math.max(doc.heightOfString(b || ' ', { width: w - 12 }), doc.heightOfString(a, { width: w - 12 }), 13) + 13;
+    doc.lineWidth(0.8).rect(x, yy, w, h).stroke(INK).rect(x + w, yy, w, h).stroke(INK);
+    doc.fillColor(INK).text(a, x + 6, yy + 5, { width: w - 12 });
+    doc.text(b, x + w + 6, yy + 7, { width: w - 12 });
+    yy += h;
+  }
+  return yy;
+}
+
 export function printCoc(c: CocForm): Promise<Buffer> {
   return draw((doc) => {
     // Text that runs on keeps clear of the footer, on this page and any after it.
     const clearFooter = () => { doc.page.margins.bottom = M + 36; };
     clearFooter();
     doc.on('pageAdded', clearFooter);
-    logo(doc, M, M, 70);
-    doc.fillColor(INK).font('Helvetica-Bold').fontSize(20).text('CERTIFICATE OF CONFORMANCE', M, 170, { width: FULL, align: 'center' });
-    let y = pairs(doc, M, 220, [190, FULL - 190], [
+    // As Afrinov's paper certificate: the mark faint behind the page, the logo at the top right, the title in a ruled
+    // box, the table in two halves, the statement, and dotted lines to sign and date by hand.
+    watermark(doc, M + FULL / 2, 560, 470, 0.2);
+    logo(doc, M + FULL - 86 * 1.12, M - 14, 86);
+    doc.lineWidth(0.9).rect(M, 128, FULL, 36).stroke(INK);
+    doc.fillColor(INK).font('Helvetica-Bold').fontSize(20).text('CERTIFICATE OF CONFORMANCE', M, 136, { width: FULL, align: 'center' });
+    let y = cocTable(doc, M, 172, [
       ['Order Number', c.orderNumber ?? ''],
       ['Certificate Number', c.certificateNumber],
+      ...(c.issueDate ? [['Date', paperDate(c.issueDate)] as [string, string]] : []),
       ['Item Description', (c.itemDescription ?? '').toUpperCase()],
+      ...(c.partNumber ? [['Part Number', c.partNumber] as [string, string]] : []),
       ['Delivery Address', c.deliveryAddress ?? ''],
       ['Drawing Number', c.drawingNumber ?? ''],
       ['Quantity', c.quantity ?? ''],
+      ...(c.remarks ? [['Remarks', c.remarks] as [string, string]] : []),
       ['Afrinov Pty Ltd Quality Representative', c.qualityRepresentative ?? ''],
-    ], 11);
-    y += 36;
-    doc.font('Helvetica').fontSize(11).fillColor(INK).text(c.statement, M, y, { width: FULL });
-    y = doc.y + 90;
+    ]);
+    y += 40;
+    doc.font('Helvetica').fontSize(11).fillColor(INK).text(c.statement, M + 20, y, { width: FULL - 40 });
+    y = doc.y + 80;
     // Long fields push the signature down: it goes over to a page of its own rather than off the foot of this one.
     if (y + 40 > H - M - 30) {
       doc.addPage();
       doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(`${c.certificateNumber} Certificate of Conformance (continued)`, M, M, { width: FULL });
       y = M + 110;
     }
-    doc.lineWidth(0.6).moveTo(M, y).lineTo(M + 260, y).stroke(INK).moveTo(M + 330, y).lineTo(M + FULL, y).stroke(INK);
-    doc.fontSize(10).text('Afrinov (Pty) Ltd Quality Representative', M, y + 6, { width: 260 }).text('Date', M + 330, y + 6, { width: FULL - 330 });
+    // Dotted, as the paper: the representative signs on the left and dates on the right.
+    doc.lineWidth(0.8).dash(1, { space: 2 }).moveTo(M + 20, y).lineTo(M + 270, y).stroke(INK).moveTo(M + 330, y).lineTo(M + 450, y).stroke(INK).undash();
+    doc.font('Helvetica').fontSize(11).fillColor(INK).text('Afrinov (Pty) Ltd Quality Representative', M + 20, y + 8, { width: 260 }).text('Date', M + 330, y + 8, { width: 120 });
     doc.off('pageAdded', clearFooter);
     const pages = doc.bufferedPageRange();
     for (let i = 0; i < pages.count; i++) {
@@ -95,12 +142,19 @@ export function printCoc(c: CocForm): Promise<Buffer> {
   }, `${c.certificateNumber} Certificate of Conformance`);
 }
 
-export interface InspectionFeature { feature: string; nominal: string; tolerance: string; instrument: string; instrumentId: string }
-/** A part, and once the report is closed its disposition as written on the signed sheet (ADR-059). */
+export interface InspectionFeature {
+  feature: string; nominal: string; tolerance: string; instrument: string; instrumentId: string;
+  /** ADR-064: the reading entered on screen; the Quality Engineer's PASS or FAIL where the limits can't be read; the result once submitted; a row added while measuring. */
+  measured?: string; judged?: 'PASS' | 'FAIL'; result?: 'IN' | 'OUT' | 'PASS' | 'FAIL'; addedOnFloor?: boolean;
+}
+/** A part, and once the report is submitted its disposition and NCR (ADR-059, ADR-064). */
 export interface InspectionPart { partNo: string; name: string; features: InspectionFeature[]; disposition?: 'ACCEPTED' | 'REJECTED'; ncrRef?: string | null }
 export interface InspectionForm {
   documentNumber: string; revision: string; projectNumber: string; date: string; variant: 'INTERNAL' | 'EXTERNAL';
   drawingNumber: string; description: string; qualityEngineer: string; parts: InspectionPart[];
+  /** ADR-064: signed on screen. Created by (the Quality Engineer who measured), Reviewed by, Approved by; and once done, the date for the mark. */
+  signatures?: Partial<Record<'CREATED' | 'REVIEWED' | 'APPROVED', { by: string; at: string }>>;
+  closedOn?: string | null;
 }
 
 const letter = (n: number) => String.fromCharCode(65 + n);
@@ -108,9 +162,10 @@ const letter = (n: number) => String.fromCharCode(65 + n);
 const paperDate = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
 
 /**
- * The Dimensional Inspection Report sheet: what to measure on each part, the measured size, disposition and signatures
- * left to fill in. Rows left blank in the system print blank, for the floor to add a dimension by hand (ADR-059); the
- * rows are as tall as the paper's, to write in, and the footer carries the number and "Page 1 of 1".
+ * The Dimensional Inspection Report sheet, as the paper: what to measure on each part, and (ADR-064) the readings
+ * entered on screen, an OUT or FAIL in red; each part's disposition, NCR, Quality Engineer and date; the internal
+ * sheet's Created, Reviewed and Approved rows with names, "Signed off in system" and dates; and, done, "Inspected in Afrinov OMS"
+ * where the stamp was. Rows not yet measured print blank; the footer carries the number and "Page 1 of 1".
  */
 export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
   return draw((doc) => {
@@ -166,6 +221,16 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
       part.features.forEach((f, n) => {
         if (y + ROW > H - M - 20) { footer(); doc.addPage(); y = M; row(heads, true, 20); }
         row([letter(n), f.feature, f.nominal, f.tolerance, f.instrument, f.instrumentId, ''], false);
+        if (f.measured) {
+          // The reading, in the Measured Size cell: blue as written in, red when out of tolerance or failed.
+          // The result worked out on submitting, else the Quality Engineer's PASS or FAIL where the limits can't be read.
+          const res = f.result ?? f.judged;
+          const bad = res === 'OUT' || res === 'FAIL';
+          const x = M + cols.slice(0, 6).reduce((a, b) => a + b, 0);
+          const mark = res === 'PASS' || res === 'FAIL' ? `${f.measured}  (${res === 'PASS' ? 'pass' : 'fail'})` : bad ? `${f.measured}  (out)` : f.measured;
+          doc.font(bad ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).fillColor(bad ? '#b91c1c' : '#1d4ed8').text(mark, x + 3, y - ROW + (ROW - 9) / 2, { width: cols[6]! - 6, align: 'center', lineBreak: false, ellipsis: true });
+          doc.fillColor(INK);
+        }
       });
       if (y + 56 > H - M - 20) { footer(); doc.addPage(); y = M; }
       y += 6;
@@ -180,7 +245,8 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
         y += 18;
       };
       drow(['Part No.', 'Disposition', 'If rejected - NCR No.', 'Quality Engineer', 'Date'], true);
-      drow([part.partNo, 'ACCEPT / REJECT', 'NCR Ref:', '', ''], false);
+      const qe = r.signatures?.CREATED;
+      drow([part.partNo, part.disposition === 'ACCEPTED' ? 'ACCEPTED' : part.disposition === 'REJECTED' ? 'REJECTED' : 'ACCEPT / REJECT', part.ncrRef ? `NCR Ref: ${part.ncrRef}` : 'NCR Ref:', part.disposition && qe ? qe.by : '', part.disposition && qe ? dayOf(qe.at) : ''], false);
       y += 14;
     }
     if (r.variant === 'INTERNAL') {
@@ -196,7 +262,21 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
         y += 20;
       };
       srow(['', 'Name', 'Signature', 'Date'], true);
-      for (const who of ['Created by', 'Reviewed by', 'Approved by']) srow([who, '', '', ''], false);
+      for (const [key, who] of [['CREATED', 'Created by'], ['REVIEWED', 'Reviewed by'], ['APPROVED', 'Approved by']] as const) {
+        const s = r.signatures?.[key];
+        srow([who, s ? s.by : '', s ? 'Signed off in system' : '', s ? dayOf(s.at) : ''], false);
+      }
+    }
+    // Where the stamp was: the system's mark that the inspection is done (ADR-064).
+    if (r.closedOn && r.signatures?.CREATED) {
+      if (y + 40 > H - M - 20) { footer(); doc.addPage(); y = M; }
+      const mark = `Inspected in Afrinov OMS, ${paperDate(r.closedOn)}`;
+      doc.font('Helvetica-Bold').fontSize(10);
+      const w = doc.widthOfString(mark) + 16;
+      y += 14;
+      doc.lineWidth(1.2).roundedRect(M + FULL - w, y, w, 20, 3).stroke('#15803d');
+      doc.fillColor('#15803d').text(mark, M + FULL - w + 8, y + 6, { lineBreak: false });
+      doc.fillColor(INK);
     }
     footer();
     // The paper's footer on every page: a rule, the number on the left and "Page 1 of 1" on the right.
@@ -212,15 +292,312 @@ export function printInspectionReport(r: InspectionForm): Promise<Buffer> {
   }, `${r.documentNumber} Dimensional Inspection Report`);
 }
 
-export interface ConcessionForm {
-  number: string; customer: string; supplier: string; orderNumber: string | null; drawingNumber: string | null; description: string;
-  changes: string[]; deviation: string; reason: string; effect: string; affects: string[]; requester: string | null;
+export interface CylinderTestForm {
+  number: string;
+  /** A page per item per attempt (ADR-072), each with its attempt's approval: verified by Quality on screen (ADR-065); the release is signed on the printed sheet. */
+  pages: CylinderPage[];
 }
 
 /**
- * The Concession Request, FORM-AFRI-QAS-003 Rev 0 (ADR-058), filled in from the record: the kinds of change and what it
- * affects ticked, the deviation and its reason written in; the approvals by Afrinov (Quality) and (Engineering), two
- * Quality Engineers, the requester's if any, and a rejection's reasons, left to sign by hand.
+ * The pressure test (ADR-065, ADR-067), one page per item, each laid out as Afrinov's sheet for the test picked for it.
+ * A cylinder test is the Hydraulic Cylinder Test Report Sheet: the cylinder's details, the stroke test (a Retracted
+ * column for a double acting cylinder), the static pressure test with its result, and the final checks. A mechanical
+ * seal test is the Mechanical Seal Test Report Sheet: the seal's details, the water pressure test and its final
+ * checks. Each ends with the approval: the technician's name as typed, Quality's verification as given on screen, and
+ * the Workshop supervisor's release left to sign on paper. A test tested more than once prints every attempt (ADR-072),
+ * each page marked with its attempt; a failed attempt's page is marked not released.
+ */
+export function printCylinderTest(t: CylinderTestForm): Promise<Buffer> {
+  return draw((doc) => {
+    const X = M;
+    const BLUE = '#1d4ed8';
+    const cell = (x: number, y: number, w: number, h: number) => doc.lineWidth(0.6).rect(x, y, w, h).stroke(INK);
+    const fit = (s: string, x: number, y: number, w: number, font: string, colour: string, size: number) => {
+      doc.font(font).fillColor(colour);
+      let pt = size;
+      while (pt > 6.5 && doc.fontSize(pt).widthOfString(s) > w) pt -= 0.5;
+      doc.fontSize(pt).text(s, x, y + (size - pt) / 2, { width: w, height: pt + 2, lineBreak: false, ellipsis: true });
+    };
+    const label = (s: string, x: number, y: number, w: number, bold = false) => fit(s, x, y, w, bold ? 'Helvetica-Bold' : 'Helvetica', INK, 9);
+    const value = (s: string, x: number, y: number, w: number, bad = false) => fit(s, x, y, w, bad ? 'Helvetica-Bold' : 'Helvetica', bad ? '#b91c1c' : BLUE, 9);
+    const yesNo = (v: boolean | null | undefined, yes = 'YES', no = 'NO') => (v === true ? yes : v === false ? no : '');
+    const RH = 15;
+    t.pages.forEach((pg, page) => {
+      const s = pg.sheet;
+      if (page > 0) doc.addPage();
+      const type = testTypeOf(s);
+      const seal = type === 'MECHANICAL_SEAL';
+      const double = type === 'DOUBLE_ACTING';
+      const kind = double ? 'DOUBLE ACTING CYLINDER' : 'SINGLE ACTING CYLINDER';
+      // The heading: logo, title, and the line under it.
+      cell(X, M, 120, 62); cell(X + 120, M, FULL - 120, 62);
+      logo(doc, X + 34, M + 6, 50);
+      doc.font('Helvetica-Bold').fontSize(15).fillColor(INK).text(seal ? 'MECHANICAL SEAL TEST REPORT SHEET' : 'HYDRAULIC CYLINDER TEST REPORT SHEET', X + 130, M + 24, { width: FULL - 140 });
+      doc.font('Helvetica').fontSize(8).text(seal ? 'Water Leak Test Recording Sheet (Low Pressure)' : 'Stroke Test & Static Pressure Test Recording Sheet', X, M + 66, { lineBreak: false });
+      if (pg.attempt !== null && pg.attempts > 1) {
+        const a = `Attempt ${pg.attempt} of ${pg.attempts}`;
+        doc.font('Helvetica-Bold').fontSize(9).text(a, X + FULL - doc.widthOfString(a), M + 66, { lineBreak: false });
+      }
+      let y = M + 86;
+      const section = (title: string) => { doc.font('Helvetica-Bold').fontSize(10).fillColor(INK).text(title, X, y, { lineBreak: false }); y += 14; };
+      /** A table row of cells, the heading row in bold; a cell marked bad in red. */
+      const tableRow = (widths: number[], cells: string[], bold: boolean, bad: boolean[] = []) => {
+        let x = X;
+        cells.forEach((c, i) => { cell(x, y, widths[i]!, RH); if (bold) label(c, x + 4, y + 3, widths[i]! - 8, true); else value(c, x + 4, y + 3, widths[i]! - 8, bad[i]); x += widths[i]!; });
+        y += RH;
+      };
+      const half = FULL * 0.6;
+      const details = (rows: Array<[string, string]>) => {
+        for (const [k, v] of rows) {
+          cell(X, y, half, RH); cell(X + half, y, FULL - half, RH);
+          label(k, X + 4, y + 3, half - 8); value(v, X + half + 4, y + 3, FULL - half - 8);
+          y += RH;
+        }
+        y += 10;
+      };
+      const bar = (v: string | undefined) => (v ? `${v} Bar` : '');
+      if (seal) {
+        section('1. SEAL DETAILS');
+        details([['Seal Type', s.sealType ?? ''], ['Seal Serial No.', s.serialNo], ['Test Pressure', bar(s.testPressure)], ['Test Medium', s.testMedium ?? '']]);
+        section('2. WATER PRESSURE TEST – MECHANICAL SEAL');
+        const w = s.waterTest ?? { testPressure: '', holdTime: '', leakage: null, remarks: '' };
+        const ww = [125, 110, 110, FULL - 345];
+        tableRow(ww, ['Test Pressure (Bar)', 'Hold Time (min)', 'Leakage', 'Remarks'], true);
+        const done = !!w.testPressure || !!w.holdTime || w.leakage !== null;
+        tableRow(ww, [w.testPressure, w.holdTime, yesNo(w.leakage, 'Yes', 'No'), w.remarks || (done ? 'N/A' : '')], false, [false, false, w.leakage === true, false]);
+        y += 10;
+      } else {
+        section('1. CYLINDER DETAILS');
+        details([
+          ['Cylinder Type', double ? 'Double Acting Cylinder' : 'Single Acting Cylinder'], ['Cylinder Serial No.', s.serialNo], ['Bore Diameter', s.bore ? `${s.bore} mm` : ''],
+          ['Rod Diameter', s.rod ? `${s.rod} mm` : ''], ['Stroke Length', s.stroke ? `${s.stroke} mm` : ''], ['Operating Pressure', bar(s.operatingPressure)],
+          ['Test Pressure', bar(s.testPressure)], ['Hydraulic Fluid', s.hydraulicFluid ?? ''],
+        ]);
+        section(`2. STROKE TEST – ${kind}`);
+        const heads = double ? ['Cycle', 'Extend Pressure (Bar)', 'Stroke Achieved (mm)', 'Leakage', 'Retracted', 'Remarks'] : ['Cycle', 'Extend Pressure (Bar)', 'Stroke Achieved (mm)', 'Leakage', 'Remarks'];
+        const widths = double ? [40, 105, 105, 65, 65, FULL - 380] : [45, 120, 120, 75, FULL - 360];
+        tableRow(widths, heads, true);
+        const stroke = Number(String(s.stroke ?? '').replace(',', '.'));
+        for (let i = 0; i < MAX_CYCLES; i++) {
+          const c = s.cycles?.[i];
+          if (!c || !usedCycle(c)) { tableRow(widths, heads.map(() => ''), false); continue; }
+          const short = Number(String(c.strokeAchieved).replace(',', '.')) < stroke;
+          const cells = [String(i + 1), c.extendPressure, c.strokeAchieved, yesNo(c.leakage, 'Yes', 'No'), ...(double ? [yesNo(c.retracted, 'Yes', 'No')] : []), c.remarks || 'N/A'];
+          tableRow(widths, cells, false, [false, false, short, c.leakage === true, ...(double ? [c.retracted === false] : []), false]);
+        }
+        y += 10;
+        section(`3. STATIC PRESSURE TEST - ${kind}`);
+        const st = s.staticTest ?? { testPressure: '', holdTime: '', pressureDrop: '', leakage: null, rodMovement: null };
+        const sw = [95, 75, 90, 65, 95, FULL - 420];
+        tableRow(sw, ['Test Pressure (Bar)', 'Hold Time', 'Pressure Drop', 'Leakage', 'Rod Movement', 'Result'], true);
+        const dropped = st.pressureDrop !== '' && Number(String(st.pressureDrop).replace(',', '.')) !== 0;
+        const staticFail = dropped || st.leakage === true || st.rodMovement === 'NOT_SMOOTH';
+        const staticDone = !!st.testPressure && !!st.holdTime?.trim() && st.pressureDrop !== '' && st.leakage !== null && !!st.rodMovement;
+        tableRow(sw, [st.testPressure, st.holdTime, st.pressureDrop === '' ? '' : `${st.pressureDrop} Bar`, yesNo(st.leakage, 'Yes', 'No'), st.rodMovement === 'SMOOTH' ? 'Smooth' : st.rodMovement === 'NOT_SMOOTH' ? 'Not smooth' : '', staticDone ? (staticFail ? 'FAIL' : 'PASS') : ''],
+          false, [false, false, dropped, st.leakage === true, st.rodMovement === 'NOT_SMOOTH', staticFail]);
+        y += 10;
+      }
+      section(`${seal ? 3 : 4}. FINAL TEST INSPECTION`);
+      const fw = [190, 120, FULL - 310];
+      const frow = (cells: string[], bold: boolean, bad = false) => {
+        let x = X;
+        cells.forEach((c, i) => { cell(x, y, fw[i]!, RH); if (bold || i === 0) label(c, x + 4, y + 3, fw[i]! - 8, bold); else value(c, x + 4, y + 3, fw[i]! - 8, bad && i === 1); x += fw[i]!; });
+        y += RH;
+      };
+      frow(['Final Check', 'Result (YES/NO)', 'Remarks'], true);
+      for (const [key, text] of checksOf(type)) { const c = s.checks[key]; frow([text, yesNo(c?.ok), c ? c.remarks || (c.ok !== null ? 'N/A' : '') : ''], false, c?.ok === false); }
+      if (s.result) {
+        y += 6;
+        const ok = s.result === 'PASS';
+        const mark = ok ? 'PASS' : `FAIL${s.ncrRef ? ` · ${s.ncrRef}` : ''}`;
+        doc.font('Helvetica-Bold').fontSize(10).fillColor(ok ? '#15803d' : '#b91c1c').text(`Result: ${mark}`, X, y, { lineBreak: false });
+        if (!ok && s.failures?.length) { y += 13; doc.font('Helvetica').fontSize(8).text(s.failures.join('; '), X, y, { width: FULL, height: 20, ellipsis: true }); }
+        doc.fillColor(INK);
+        y += 16;
+      }
+      y += 8;
+      section(`${seal ? 4 : 5}. TEST APPROVAL`);
+      const aw = [220, 120, 100, FULL - 440];
+      const arow = (cells: string[], bold: boolean, h = RH + 3) => {
+        let x = X;
+        cells.forEach((c, i) => { cell(x, y, aw[i]!, h); if (bold || i === 0) label(c, x + 4, y + (h - 9) / 2, aw[i]! - 8, bold); else value(c, x + 4, y + (h - 9) / 2, aw[i]! - 8); x += aw[i]!; });
+        y += h;
+      };
+      arow(['', 'Name', 'Signature', 'Date'], true);
+      const day = (d: string | null) => (d ? paperDate(d) : '');
+      arow([seal ? 'Tested by _ Technician' : 'Tested by _Hydraulic Technician', pg.technician ?? '', pg.technician && pg.verified ? 'Recorded in Afrinov OMS' : '', day(pg.verified ? pg.testDate : null)], false);
+      arow(['Verified by _Quality', pg.verified?.by ?? '', pg.verified ? 'Signed off in system' : '', pg.verified ? dayOf(pg.verified.at) : ''], false);
+      // The Workshop supervisor has no account: the release is signed here, on paper, and the scan uploaded. A failed
+      // attempt is not released: the item is tested again (ADR-072).
+      arow(['Approved for release _ Workshop supervisor', pg.releasable ? '' : 'Not released: retested', '', ''], false, 30);
+      const fy = H - M - 12;
+      doc.lineWidth(0.6).moveTo(X, fy).lineTo(X + FULL, fy).stroke(INK);
+      doc.font('Helvetica').fontSize(8).fillColor(INK).text(`${t.number} · ${s.serialNo}${pg.attempt !== null && pg.attempts > 1 ? ` · attempt ${pg.attempt}` : ''}`, X, fy + 4, { lineBreak: false });
+      const p = `Page ${page + 1} of ${t.pages.length}`;
+      doc.text(p, X + FULL - doc.widthOfString(p), fy + 4, { lineBreak: false });
+    });
+  }, `${t.number} Pressure Test Report`);
+}
+
+export interface InspectionRequestForm {
+  number: string; to: string; attention: string; company: string; from: string; date: string; poNumber: string;
+  /** The step of the plan, and its Quality check point: HOLD, WITNESS, VERIFY or REVIEW. */
+  operation: string; point: string | null;
+  items: Array<{ itemNo: string; description: string }>;
+  inspectionTypes: string[]; otherType: string | null; additionalParties: string; partiesPoint: string | null;
+  inspectionRequired: string; proposedDate: string; contactPerson: string; contactNumber: string; physicalAddress: string;
+  requestedBy: string;
+}
+
+/**
+ * The Request for Inspection, FORM-AFRI-QAS-008 (ADR-063), laid out as Afrinov's paper form and filled in from the
+ * record: the operation as per the plan with its check point ticked, the items, the kinds of inspection ticked, and
+ * "Requested in Afrinov OMS" with the date where it was signed.
+ */
+export function printInspectionRequest(q: InspectionRequestForm): Promise<Buffer> {
+  return draw((doc) => {
+    const X = M;
+    const Wd = FULL;
+    const BLUE = '#1d4ed8';
+    /** One line in its cell: smaller type until it fits (down to 6.5 pt), else cut short. */
+    const fit = (t: string, x: number, y: number, w: number, font: string, colour: string, size: number) => {
+      doc.font(font).fillColor(colour);
+      let pt = size;
+      while (pt > 6.5 && doc.fontSize(pt).widthOfString(t) > w) pt -= 0.5;
+      doc.fontSize(pt).text(t, x, y + (size - pt) / 2, { width: w, height: pt + 2, lineBreak: false, ellipsis: true });
+    };
+    const label = (t: string, x: number, y: number, w: number, bold = false, size = 9.5) => fit(t, x, y, w, bold ? 'Helvetica-Bold' : 'Helvetica', INK, size);
+    const value = (t: string, x: number, y: number, w: number) => fit(t, x, y, w, 'Helvetica', BLUE, 9.5);
+    const cell = (x: number, y: number, w: number, h: number) => doc.lineWidth(0.6).rect(x, y, w, h).stroke(INK);
+    const tick = (cx: number, cy: number, size = 10) =>
+      doc.lineWidth(1.6).moveTo(cx - size / 2, cy).lineTo(cx - size / 6, cy + size / 2.5).lineTo(cx + size / 2, cy - size / 2.5).stroke(BLUE);
+
+    logo(doc, X + Wd - 90, M - 14, 76);
+    doc.font('Helvetica-Bold').fontSize(15).fillColor(INK).text('REQUEST FOR INSPECTION: FORM-AFRI-QAS-008', X, M + 82, { width: Wd, align: 'center' });
+    let y = M + 112;
+    const RH = 22;
+    // To / From, Attention / Date, Company / PO number.
+    const c1 = 70; const c2 = 200; const c3 = 80;
+    for (const [a, av, b, bv] of [['To', q.to, 'From', q.from], ['Attention', q.attention, 'Date', dayOf(q.date)], ['Company', q.company, 'PO number', q.poNumber]] as const) {
+      cell(X, y, c1, RH); cell(X + c1, y, c2, RH); cell(X + c1 + c2, y, c3, RH); cell(X + c1 + c2 + c3, y, Wd - c1 - c2 - c3, RH);
+      label(a, X + 5, y + 7, c1 - 10); value(av, X + c1 + 5, y + 7, c2 - 10);
+      label(b, X + c1 + c2 + 5, y + 7, c3 - 10); value(bv, X + c1 + c2 + c3 + 5, y + 7, Wd - c1 - c2 - c3 - 10);
+      y += RH;
+    }
+    // A row with Hold / Witness / Verify / Review boxes on the right, the one given ticked.
+    const points = ['HOLD', 'WITNESS', 'VERIFY', 'REVIEW'];
+    const pw = 54;
+    const left = Wd - 4 * pw;
+    const pointRow = (title: string, text: string, given: string | null, h = RH) => {
+      cell(X, y, left, h);
+      label(title, X + 5, y + 7, 140);
+      if (text) value(text, X + 145, y + 7, left - 150);
+      points.forEach((p, i) => {
+        const x = X + left + i * pw;
+        cell(x, y, pw, h);
+        label(p.charAt(0) + p.slice(1).toLowerCase(), x + 4, y + 7, pw - 22);
+        if (given === p) tick(x + pw - 10, y + h / 2, 9);
+      });
+      y += h;
+    };
+    pointRow('Operation (as per QCP):', q.operation, q.point);
+    // The items, at least the paper's four rows.
+    const iw = 140;
+    cell(X, y, iw, RH + 4); cell(X + iw, y, Wd - iw, RH + 4);
+    label('Item no', X + 5, y + 4, iw - 10, true); doc.font('Helvetica-Bold').fontSize(6.5).text('(as per order)', X + 5, y + 15, { width: iw - 10, lineBreak: false });
+    label('Item(s) description', X + iw + 5, y + 8, Wd - iw - 10, true);
+    y += RH + 4;
+    const rows = Math.max(4, q.items.length);
+    // What follows the items: the types, parties, dates, contact, signature and notes (10 rows and the notes), kept clear
+    // of the footer's addresses.
+    const REST = RH * 10 + 6 + 54;
+    const limit = H - M - 46;
+    for (let i = 0; i < rows; i++) {
+      if (y + RH > limit - REST && i < rows - 1 && i >= 4) { doc.addPage(); y = M; }
+      cell(X, y, iw, RH); cell(X + iw, y, Wd - iw, RH);
+      const it = q.items[i];
+      if (it) { value(it.itemNo, X + 5, y + 7, iw - 10); value(it.description, X + iw + 5, y + 7, Wd - iw - 10); }
+      y += RH;
+    }
+    if (y + REST > limit) { doc.addPage(); y = M; }
+    cell(X, y, Wd, RH); label('Type of inspection: (tick where applicable)', X + 5, y + 7, Wd - 10, true); y += RH;
+    const types: Array<[string, string]> = [
+      ['MATERIAL_IDENTIFICATION', 'Material identification'], ['VISUAL', 'Visual inspection'], ['DIMENSIONAL', 'Dimensional inspection'],
+      ['PRESSURE_TEST', 'Pressure test'], ['CORROSION_PROTECTION', 'Corrosion Protection Inspection'], ['DATA_PACKAGE_REVIEW', 'Review of data package'],
+      ['FINAL_RELEASE', 'Final release'], ['PARTIAL_RELEASE', 'Partial Release'], ['OTHER', q.otherType ? `Other: ${q.otherType}` : 'Other (specify)'],
+    ];
+    const tw = Wd / 3;
+    const box = 24;
+    for (let r0 = 0; r0 < 3; r0++) {
+      for (let c = 0; c < 3; c++) {
+        const [key, text] = types[r0 * 3 + c]!;
+        const x = X + c * tw;
+        cell(x, y, tw - box, RH); cell(x + tw - box, y, box, RH);
+        label(text, x + 5, y + 7, tw - box - 10);
+        if (q.inspectionTypes.includes(key)) tick(x + tw - box / 2, y + RH / 2, 10);
+      }
+      y += RH;
+    }
+    pointRow('Additional parties involved:', '', q.partiesPoint);
+    cell(X, y, Wd, RH + 6); value(q.additionalParties, X + 5, y + 9, Wd - 10); y += RH + 6;
+    cell(X, y, Wd, RH); label('Inspection required:', X + 5, y + 7, 120, true);
+    if (q.inspectionRequired) value(q.inspectionRequired, X + 125, y + 7, Wd - 130);
+    y += RH;
+    const lw = 130;
+    const pair = (a: string, av: string, b?: string, bv?: string) => {
+      if (b === undefined) { cell(X, y, lw, RH); cell(X + lw, y, Wd - lw, RH); label(a, X + 5, y + 7, lw - 10); value(av, X + lw + 5, y + 7, Wd - lw - 10); }
+      else {
+        const half = (Wd - lw) / 2;
+        cell(X, y, lw, RH); cell(X + lw, y, half, RH); cell(X + lw + half, y, 95, RH); cell(X + lw + half + 95, y, half - 95, RH);
+        label(a, X + 5, y + 7, lw - 10); value(av, X + lw + 5, y + 7, half - 10);
+        label(b, X + lw + half + 5, y + 7, 85); value(bv ?? '', X + lw + half + 100, y + 7, half - 105);
+      }
+      y += RH;
+    };
+    pair('Proposed date:', paperDate(q.proposedDate));
+    pair('Contact person:', q.contactPerson, 'Contact number:', q.contactNumber);
+    pair('Physical Address:', q.physicalAddress);
+    // Where it was signed: the system's mark (ADR-063).
+    {
+      const nw = 190; const sl = 60;
+      cell(X, y, lw, RH); cell(X + lw, y, nw, RH); cell(X + lw + nw, y, sl, RH); cell(X + lw + nw + sl, y, Wd - lw - nw - sl, RH);
+      label('Requested by:', X + 5, y + 7, lw - 10); value(q.requestedBy, X + lw + 5, y + 7, nw - 10);
+      label('Signature:', X + lw + nw + 5, y + 7, sl - 10); value(`Requested in Afrinov OMS, ${dayOf(q.date)}`, X + lw + nw + sl + 5, y + 7, Wd - lw - nw - sl - 10);
+      y += RH;
+    }
+    y += 18;
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor(INK).text('Please note – that all inspection request must be accompanied by the suppliers 1st line inspection report.', X + 15, y, { width: Wd - 30 });
+    doc.font('Helvetica-BoldOblique').fillColor('#dc2626').text('Inspection Request 48 Hours’ Notice - Required', X + 15, doc.y + 6, { width: Wd - 30 });
+
+    const fy = H - M - 40;
+    const lines = (texts: string[], x: number) => texts.forEach((t, i) => doc.font('Helvetica-Bold').fontSize(6.5).fillColor(INK).text(t, x, fy + i * 7.5, { lineBreak: false }));
+    const pages = doc.bufferedPageRange();
+    for (let i = 0; i < pages.count; i++) {
+      doc.switchToPage(pages.start + i);
+      doc.page.margins.bottom = 0;
+      lines(['Afrinov (Pty) Ltd', 'Unit 9 & 11,', '546 Constantia Office Park,', '16th Road, Randjespark,', 'Midrand 1685, South Africa', 'T +27 11 077 8670'], X);
+      lines(['Postal address:', 'Unit 9 & 11,', '546 Constantia Office Park,', '16th Road, Randjespark,', 'Midrand, 1685, South Africa', 'Registration no: 2017/009478/07', 'VAT Registration No: 4010288142'], X + 200);
+      const p = pages.count > 1 ? `Page ${i + 1} of ${pages.count}` : 'Page 1';
+      doc.text(p, X + Wd - doc.widthOfString(p), fy + 22, { lineBreak: false });
+      doc.font('Helvetica').fontSize(7).text(q.number, X + Wd - doc.widthOfString(q.number), fy + 32, { lineBreak: false });
+    }
+  }, `${q.number} Request for Inspection`);
+}
+
+export interface ConcessionForm {
+  number: string; customer: string; supplier: string; orderNumber: string | null; drawingNumber: string | null; description: string;
+  changes: string[]; deviation: string; reason: string; effect: string; affects: string[]; requester: string | null;
+  /** Given on screen (ADR-062): each row's name and when. */
+  approvals?: Partial<Record<'QUALITY' | 'ENGINEERING' | 'REQUESTER' | 'RELEASE', { by: string; at: string }>>;
+  rejection?: { as: string; by: string; at: string; reasons: string } | null;
+  status?: string;
+}
+
+/**
+ * The Concession Request, FORM-AFRI-QAS-003 Rev 0 (ADR-062), filled in from the record: the kinds of change and what it
+ * affects ticked, the deviation and its reason written in; each approval given on screen as the name, "Signed off in system" and
+ * the date (Afrinov (Quality) and (Engineering) by two Quality Engineers, the requester, and the Workshop Manager's
+ * release in the "Afrinov" row); a rejection's reasons; and, approved, "Approved in Afrinov OMS" where the stamp was.
  */
 export function printConcession(c: ConcessionForm): Promise<Buffer> {
   return draw((doc) => {
@@ -312,26 +689,48 @@ export function printConcession(c: ConcessionForm): Promise<Buffer> {
       });
     }
     // The approvals, signed by hand: Quality and Engineering (two Quality Engineers), and the requester if any.
-    const approval = (title: string, name: string) => {
+    const approval = (title: string, given?: { by: string; at: string }, name?: string | null) => {
       const c1 = 130;
       const cw = (W - c1) / 3;
       line(30, (yy) => {
         label(title, X + 4, yy + 4, c1 - 8);
         for (let i = 0; i < 3; i++) doc.lineWidth(0.6).moveTo(X + c1 + i * cw, yy).lineTo(X + c1 + i * cw, yy + 30).stroke(INK);
-        if (name) value(name, X + c1 + 6, yy + 10, cw - 12, 14, title.replace(/\s+/g, ' '));
+        const who = given?.by ?? name ?? '';
+        if (who) value(who, X + c1 + 6, yy + 10, cw - 12, 14, title.replace(/\s+/g, ' '));
+        if (given) {
+          value('Signed off in system', X + c1 + cw + 6, yy + 10, cw - 12, 14, 'Signature');
+          value(dayOf(given.at), X + c1 + 2 * cw + 6, yy + 10, cw - 12, 14, 'Date');
+        }
       });
       line(16, (yy) => {
         for (let i = 0; i < 3; i++) doc.lineWidth(0.6).moveTo(X + c1 + i * cw, yy).lineTo(X + c1 + i * cw, yy + 16).stroke(INK);
         ['Name (Print)', 'Signature', 'Date'].forEach((t, i) => label(t, X + c1 + i * cw + 6, yy + 4, cw - 10));
       });
     };
-    approval('Approved by Afrinov\n(Quality)', '');
-    approval('Approved by Afrinov\n(Engineering)', '');
-    approval('Approved by REQUESTER (if\napplicable)', c.requester ?? '');
-    line(16, (yy) => label('Rejected', X + 4, yy + 4, W - 8));
-    line(16, (yy) => label('(Give Reasons)', X + 4, yy + 4, W - 8));
-    line(22, () => undefined);
-    approval('Afrinov', '');
+    const a = c.approvals ?? {};
+    approval('Approved by Afrinov\n(Quality)', a.QUALITY);
+    approval('Approved by Afrinov\n(Engineering)', a.ENGINEERING);
+    approval('Approved by REQUESTER (if\napplicable)', a.REQUESTER, c.requester);
+    const rej = c.rejection;
+    line(16, (yy) => {
+      label('Rejected', X + 4, yy + 4, 60);
+      if (rej) value(`by ${rej.by}, ${dayOf(rej.at)}`, X + 70, yy + 3, W - 76, 11, 'Rejected by');
+    });
+    line(16, (yy) => {
+      label('(Give Reasons)', X + 4, yy + 4, 70);
+      if (rej) value(rej.reasons, X + 80, yy + 3, W - 86, 11, 'Reasons for rejecting');
+    });
+    // Where the stamp was: the system's mark of the outcome (ADR-062).
+    line(22, (yy) => {
+      const mark = c.status === 'APPROVED' && a.RELEASE ? `Approved in Afrinov OMS, ${dayOf(a.RELEASE.at)}` : rej ? `Rejected in Afrinov OMS, ${dayOf(rej.at)}` : '';
+      if (!mark) return;
+      doc.font('Helvetica-Bold').fontSize(9);
+      const w = doc.widthOfString(mark) + 14;
+      const colour = rej ? '#b91c1c' : '#15803d';
+      doc.lineWidth(1.2).roundedRect(X + W - w - 6, yy + 3, w, 16, 3).stroke(colour);
+      doc.fillColor(colour).text(mark, X + W - w + 1, yy + 7, { lineBreak: false });
+    });
+    approval('Afrinov', a.RELEASE);
     doc.lineWidth(1.4).rect(X, start, W, y - start).stroke(INK);
 
     // The company footer, as the form has it: line by line and without wrapping, so nothing starts a new page.

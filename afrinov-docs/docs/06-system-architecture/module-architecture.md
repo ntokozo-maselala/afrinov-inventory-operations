@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-007</b></td>
 <td align="center"><b><i>Module Architecture</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-03 by="Ntokozo Maselala" body=d1f01c37aef2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=fd5cd5427cd5 -->
 
 # Module Architecture
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02; project-control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; project-control against 03de161, 2026-12-03
 
 ```
 afrinov-platform/apps/backend/
@@ -57,8 +57,8 @@ their own, so no other route starts accepting them.
 
 `quality/` depends on `operations` data (the project and its manager) and on
 users' roles; a project's close in `operations` reads `quality_plans` and
-`quality_records` (a draft plan, an open NCR or a missing signed copy stop
-it). `project-control/` reads `sales` (an approved Sales RFQ becomes a
+`quality_records` (a draft plan, an open NCR or a clearance still to sign
+stop it). `project-control/` reads `sales` (an approved Sales RFQ becomes a
 budget), `operations` (schedules, steps and crews, recipients and their
 trades), `procurement` (orders for spend), the ledger (material
 quantities), `quality` (a plan's completion blocker, open NCRs, the plan in

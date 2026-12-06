@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-005</b></td>
 <td align="center"><b><i>Domain Model</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-03 by="Ntokozo Maselala" body=d9455d7218e4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=f51dba0f03b9 -->
 
 # Domain Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Rack, PurchaseOrder and the quality and import concepts against 6bcf296, 2026-12-02; the Project Control concepts against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Rack, PurchaseOrder and the quality and import concepts against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control concepts against 03de161, 2026-12-03
 
 ## Core concepts and relationships
 ```
@@ -71,7 +71,7 @@ Timesheet 1----* TimesheetEvent
   and discount), VAT, notes, expected delivery date, created-by, signatures
   and lifecycle timestamps/actors.
 - **QualityPlan, QualityRecord, DataPackIndex, DataPack**: a project's quality
-  file (ADR-049 to ADR-059); see `entity-catalog.md`.
+  file (ADR-049 to ADR-059 and ADR-061 to ADR-072); see `entity-catalog.md`.
 - **ProjectBudget, ProjectStepCrew, Timesheet, TimeEntry, WorkActivity**: a
   job's budget, crews and working days (ADR-060); see `entity-catalog.md`.
   A recipient who is a worker or contractor may have a trade

@@ -244,7 +244,7 @@ export function ProjectControlPanel({ figures: f, printing = false }: { figures:
         <section aria-label="Quality">
           <h3 className="text-sm font-semibold text-surface-800 mb-2">Quality</h3>
           <ul className="text-sm space-y-1">
-            <li>Plan in force: {f.quality.planInForce ? `Rev ${f.quality.planInForce.revision}, signed copy ${f.quality.planInForce.signedCopy ? 'uploaded' : 'not uploaded yet'}` : 'none approved yet'}.</li>
+            <li>Plan in force: {f.quality.planInForce ? `Rev ${f.quality.planInForce.revision}, ${f.quality.planInForce.cleared} of ${f.quality.planInForce.required} clearances signed off` : 'none approved yet'}.</li>
             <li>Open NCRs: {f.quality.openNcrs}.</li>
             <li>Data pack: {f.quality.latestDataPack ? `version ${f.quality.latestDataPack.version}, ${f.quality.latestDataPack.status.toLowerCase().replace('_', ' ')}` : 'not generated yet'}.</li>
             {f.quality.completionBlocker && <li className="text-warning-700">Before it can be completed: {f.quality.completionBlocker}</li>}

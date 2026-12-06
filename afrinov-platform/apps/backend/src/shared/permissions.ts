@@ -166,8 +166,11 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
   WORKSHOP_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ManageLabourRates, PermissionCode.ViewQuality, PermissionCode.ContributeQuality, PermissionCode.ViewReports,
     // Records the crew's days, and approves those a timekeeper recorded (ADR-060).
     PermissionCode.RecordTime, PermissionCode.ApproveTime, PermissionCode.ViewTime],
-  // Owns each project's Quality Control Plan (ADR-049): drafts it, and uploads it signed on paper (ADR-056).
+  // Owns each project's Quality Control Plan (ADR-049): drafts it, and signs its column B (ADR-061).
   QUALITY_ENGINEER: [PermissionCode.ViewQuality, PermissionCode.ManageQuality, PermissionCode.ViewReports],
+  // A client's person (ADR-061): no permissions. They see the plans of the projects an Admin gives them and sign
+  // column C; the client fence (client-fence.ts) refuses them every other route.
+  CLIENT: [],
   // Sales prices jobs for clients, so the project has to exist first. No
   // suppliers, purchase orders or Procurement RFQs.
   SALES: [

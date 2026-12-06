@@ -18,6 +18,7 @@ import {
 } from './shared/config.js';
 import { prisma } from './shared/db.js';
 import { accountInDb } from './shared/authorization.js';
+import { clientMayCall } from './shared/client-fence.js';
 import { pruneIdempotencyKeys } from './shared/idempotency.js';
 import { pruneReceiptImages } from './modules/inventory/receipt-check.js';
 import { pruneSignIns } from './modules/identity/sign-in-log.js';
@@ -204,6 +205,10 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     // With an Admin's temporary password, choosing a new one is all a person can do.
     if (account.mustChangePassword && !PASSWORD_CHANGE_PATHS.has(pathnameOf(req.url))) {
       return reply.code(403).send(toErrorEnvelope(Errors.forbidden('Choose a new password before carrying on.'), req.id));
+    }
+    // A client's person reaches only their plans (ADR-061): every other route is refused here, whatever it checks.
+    if (account.clientOnly && !(await clientMayCall(payload.sub, req.method, pathnameOf(req.url)))) {
+      return reply.code(403).send(toErrorEnvelope(Errors.forbidden('A client account sees only the quality plans of its projects.'), req.id));
     }
     (req as unknown as { user: typeof payload & { id: string; active: boolean; mustChangePassword: boolean } }).user = {
       ...payload,

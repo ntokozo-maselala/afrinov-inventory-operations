@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-001</b></td>
 <td align="center"><b><i>Aggregate Model</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-03 by="Ntokozo Maselala" body=b71b0cb51b17 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=aeea3b57e3a5 -->
 
 # Aggregate Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296; Project Control's on 2026-12-03 against 03de161
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control's on 2026-12-03 against 03de161
 
 Aggregates define transactional consistency boundaries — what must be
 saved together, atomically. In the code each boundary is one Prisma
@@ -43,11 +43,12 @@ Project (aggregate root)        Recipient (aggregate root)
 
 QualityPlan (aggregate root)    -- every change takes the project's row FOR UPDATE first
    |-- QualityPlanStep[]           (replaced together when a draft is saved; records keep their step)
-   |-- signed copy
+   |     |-- QualityPlanSignOff[]  (one per column A, B, C; ADR-061)
 QualityRecord (aggregate root)
    |-- QualityRecordEvent[]        (added to only)
    |-- QualityFile[]
-   (QualityPlanStep referenced by id; held to the same project by a constraint trigger)
+   (QualityPlanStep referenced by id; held to the same project by a constraint trigger;
+    a report's request for inspection likewise, ADR-063)
 DataPackIndex (aggregate root)  DataPack (aggregate root; plan and index referenced by id)
 DataException (single-entity aggregate; added by the import, closed once)
 ProjectBudget (aggregate root)  -- one current per project (partial unique index); its figures never edited,

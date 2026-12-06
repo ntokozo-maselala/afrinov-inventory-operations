@@ -17,7 +17,7 @@ import { DataPackPanel } from './DataPack';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { useAuth } from '../auth';
-import { usePermissions } from '../hooks/usePermissions';
+import { isClientOnly, usePermissions } from '../hooks/usePermissions';
 import { PageHeader } from '../components/PageHeader';
 import { Toolbar } from '../components/Toolbar';
 import { Button } from '../components/Button';
@@ -35,14 +35,14 @@ import { NoAccess } from '../components/NoAccess';
 import { StaleDataNotice } from '../components/StaleDataNotice';
 import { useToast } from '../components/Toast';
 import { api } from '../api/client';
-import { downloadFrom, uploadPlanSignedCopy } from '../api/qualityFile';
+import { downloadFrom } from '../api/qualityFile';
 import { errorToast, presentError } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDateTime } from '../lib/format';
 import {
   CHECKS, CHECK_LABEL, PARTIES, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, canApproveQualityPlan, canSeeQualityPlan,
-  revisionLabel, silentSteps, stagesInput,
-  type ProjectQualityPlans, type QualityCheck, type QualityPlan, type QualityPlanListRow, type QualityPlanStatus, type WaitingPlan,
+  partiesSignedBy, progressLabel, revisionLabel, silentSteps, stagesInput,
+  type PlanProgress, type ProjectQualityPlans, type QualityCheck, type QualityParty, type QualityPlan, type QualityPlanListRow, type QualityPlanStatus, type WaitingPlan, type WaitingIndex,
 } from '../lib/quality';
 
 interface ProjectOpt { projectNumber: string; name?: string | null; status?: string; client?: string | null; managerId?: string | null; active?: boolean }
@@ -68,12 +68,9 @@ export function QualityPlans() {
     { key: 'number', header: 'QCP', render: (p) => <span className="font-mono text-xs">{p.number} · {revisionLabel(p)}</span> },
     { key: 'status', header: 'Status', width: '8rem', render: (p) => <Badge tone={PLAN_STATUS_TONE[p.status]} dot>{PLAN_STATUS_LABEL[p.status]}</Badge> },
     {
-      // ADR-056: the plan in force is signed on paper; the system knows only whether its scan is in.
-      key: 'signed', header: 'Signed copy', width: '13rem',
-      render: (p) => (p.status !== 'APPROVED' ? <span className="text-surface-500">—</span>
-        : p.signedCopy
-          ? <span className="text-sm">Uploaded {formatDateTime(p.signedCopy.uploadedAt)}{p.signedCopy.uploadedBy && <span className="block text-xs text-surface-500">{p.signedCopy.uploadedBy.name}</span>}</span>
-          : <span className="text-sm text-warning-700">Waiting for signed copy</span>),
+      // ADR-061: the plan in force is signed in the system; how far, against what it asks for.
+      key: 'signed', header: 'Signed', width: '13rem',
+      render: (p) => (p.status !== 'APPROVED' ? <span className="text-surface-500">—</span> : <ProgressFigure progress={p.progress} compact />),
     },
     { key: 'approved', header: 'Approved', width: '12rem', render: (p) => (p.approvedAt ? <span className="text-sm">{formatDateTime(p.approvedAt)}<span className="block text-xs text-surface-500">{p.approvedBy?.name}</span></span> : '—') },
   ];
@@ -82,7 +79,7 @@ export function QualityPlans() {
     <div>
       <PageHeader
         title="Quality"
-        description="Each project's Quality Control Plan: the steps it is made in and who checks each one. The approved plan is printed, signed on paper and its signed copy uploaded."
+        description="Each project's Quality Control Plan: the steps it is made in and who checks each one. Once approved, each step is signed here by the workshop, Quality and the client."
         actions={canDraft ? <Button variant="primary" leadingIcon={<Icon.Plus size={14} />} onClick={() => setCreating(true)}>New plan</Button> : undefined}
       />
       <Toolbar
@@ -120,7 +117,10 @@ export function QualityPlans() {
 function NewPlanDialog({ projectNumber: fixedProject, onClose, onCreated }: { projectNumber?: string; onClose: () => void; onCreated: (plan: QualityPlan) => void }) {
   const toast = useToast();
   const projects = useApi<ProjectOpt[]>(fixedProject ? null : '/projects?active=true');
+  // Opened from a project's page: that project, read for its client.
+  const fixed = useApi<ProjectOpt>(fixedProject ? `/projects/${encodeURIComponent(fixedProject)}` : null);
   const [projectNumber, setProjectNumber] = useState(fixedProject ?? '');
+  const chosen = fixedProject ? fixed.data : (projects.data ?? []).find((p) => p.projectNumber === projectNumber);
   const [item, setItem] = useState('');
   const [quantity, setQuantity] = useState('');
   const [clientOrderNumber, setClientOrderNumber] = useState('');
@@ -168,6 +168,14 @@ function NewPlanDialog({ projectNumber: fixedProject, onClose, onCreated }: { pr
             <SearchSelect id="qcp-project" value={projectNumber} onChange={setProjectNumber} options={options} placeholder={projects.loading ? 'Loading projects…' : 'Type a project number or name…'} />
           </Field>
         )}
+        {/* The paper header's job, supplier and client, from the project chosen: shown to check, not typed. */}
+        {chosen && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Field label="Job number" htmlFor="qcp-job"><Input id="qcp-job" value={chosen.projectNumber} readOnly disabled /></Field>
+            <Field label="Supplier" htmlFor="qcp-supplier" help="Afrinov makes the item"><Input id="qcp-supplier" value="Afrinov (Pty) Ltd" readOnly disabled /></Field>
+            <Field label="Client" htmlFor="qcp-client" help={chosen.client ? 'From the project' : 'Not set on the project'}><Input id="qcp-client" value={chosen.client ?? ''} readOnly disabled /></Field>
+          </div>
+        )}
         <Field label="Item, equipment or service" htmlFor="qcp-item" required>
           <Input id="qcp-item" maxLength={300} value={item} onChange={(e) => setItem(e.target.value)} placeholder="e.g. Hot Air Distribution Outlet Manifold" />
         </Field>
@@ -204,11 +212,14 @@ export function ProjectQuality() {
   const [editRequested, setEditing] = useState(() => params.get('edit') === '1');
   const [creating, setCreating] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  // ADR-066: the step and column being signed, asked for an optional remark first.
+  const [toSign, setToSign] = useState<{ stepId: string; party: QualityParty } | null>(null);
   const [tab, setTab] = useState<'plan' | 'records' | 'pack'>(() => (params.get('tab') === 'records' ? 'records' : params.get('tab') === 'pack' ? 'pack' : 'plan'));
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  // The plan in force is signed on paper; the Quality Engineer uploads the scan (ADR-056), as the server asks.
-  const uploadsSigned = (user?.roles ?? []).some((r) => r.toUpperCase() === 'QUALITY_ENGINEER') && hasPermission('quality:manage');
+  // The columns this person signs on the plan in force (ADR-061); a client's person sees the plan alone.
+  const signs = partiesSignedBy(user);
+  const client = isClientOnly(user?.roles);
 
   if (project.data && !canView) return <NoAccess title="Quality plan" action="see this project's quality plan" section={{ label: 'Projects', to: `/projects/${enc}` }} />;
 
@@ -239,12 +250,13 @@ export function ProjectQuality() {
     }
   }
 
-  async function uploadSigned(file: File | undefined) {
-    if (!file || !shown) return;
+  /** Clears a column of a step, with an optional remark (ADR-066), or takes back one's own clearance (ADR-061). */
+  async function sign(stepId: string, party: QualityParty, takeBack = false, remark: string | null = null) {
     setBusy(true);
     try {
-      await uploadPlanSignedCopy(shown.id, file);
-      toast.success(shown.signedCopy ? 'Signed copy replaced' : 'Signed copy uploaded', 'It is the plan’s page in the data pack.');
+      if (takeBack) await api.del(`/quality-plan-steps/${stepId}/sign-offs/${party}`);
+      else await api.post(`/quality-plan-steps/${stepId}/sign-offs`, { party, remark });
+      setToSign(null);
       plans.reload();
     } catch (err) {
       const t = errorToast(err);
@@ -280,23 +292,7 @@ export function ProjectQuality() {
               <Button
                 size="sm" variant="secondary"
                 onClick={() => void downloadFrom(`/quality-plans/${shown.id}/print`, `${shown.number} QCP Rev ${shown.revision}.pdf`).catch((e: Error) => toast.error('Print failed', e.message))}
-              >Print for signing</Button>
-            )}
-            {shown.status === 'APPROVED' && uploadsSigned && !closed && (
-              <label className="inline-flex items-center">
-                <span className={`${shown.signedCopy ? 'btn-secondary' : 'btn-primary'} btn-sm cursor-pointer`}>{shown.signedCopy ? 'Replace signed copy' : 'Upload signed copy'}</span>
-                <input
-                  type="file" accept="application/pdf,image/jpeg,image/png" className="sr-only" disabled={busy}
-                  aria-label={shown.signedCopy ? 'Replace signed copy' : 'Upload signed copy'}
-                  onChange={(e) => { void uploadSigned(e.target.files?.[0]); e.target.value = ''; }}
-                />
-              </label>
-            )}
-            {shown.signedCopy && (
-              <Button
-                size="sm" variant="ghost"
-                onClick={() => void downloadFrom(`/quality-plans/${shown.id}/signed-copy`, shown.signedCopy!.fileName).catch((e: Error) => toast.error('Download failed', e.message))}
-              >Signed copy</Button>
+              >Print</Button>
             )}
             {canDraft && !closed && shown.status === 'APPROVED' && !data?.draft && (
               <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: 'revise' })}>New revision</Button>
@@ -346,29 +342,44 @@ export function ProjectQuality() {
           {shown.sentBack.note}
         </Alert>
       )}
-      {shown && shown.status === 'APPROVED' && !shown.signedCopy && !editing && (
-        <Alert tone="info" title="Signed on paper" className="mb-4">
-          Print the plan for signing. The Workshop supervisor, the Quality Engineer and the client sign each step as the work is done; once every step is signed and the plan stamped, {uploadsSigned ? 'upload' : 'the Quality Engineer uploads'} the signed copy. The project is completed only once it is in.
+      {shown && shown.status === 'APPROVED' && !editing && shown.progress && shown.progress.cleared < shown.progress.required && (
+        <Alert tone="info" title="Signed here, step by step" className="mb-4">
+          Each step is signed as the work is done, in the columns it asks for: A by the Workshop Manager, B by the Quality Engineer, C by the client.
+          {signs.length > 0 && !closed ? ` You sign column ${signs.join(' and ')}.` : ''} The project is completed once every step is signed.
         </Alert>
       )}
       {shown && shown.revisionNote && !editing && (
         <Alert tone="info" title={`Why Rev ${shown.revision}`} className="mb-4">{shown.revisionNote}</Alert>
       )}
 
-      {shown && !editing && (
+      {shown && !editing && !client && (
         <div className="flex gap-2 mb-4" role="tablist" aria-label="Quality file">
           <Button size="sm" role="tab" aria-selected={tab === 'plan'} variant={tab === 'plan' ? 'primary' : 'secondary'} onClick={() => setTab('plan')}>Plan</Button>
           <Button size="sm" role="tab" aria-selected={tab === 'records'} variant={tab === 'records' ? 'primary' : 'secondary'} onClick={() => setTab('records')}>Records</Button>
           <Button size="sm" role="tab" aria-selected={tab === 'pack'} variant={tab === 'pack' ? 'primary' : 'secondary'} onClick={() => setTab('pack')}>Data pack</Button>
         </div>
       )}
-      {shown && !editing && tab === 'pack' && <DataPackPanel projectNumber={projectNumber} closed={closed} />}
-      {shown && !editing && tab === 'records' && (
+      {shown && !editing && !client && tab === 'pack' && <DataPackPanel projectNumber={projectNumber} closed={closed} />}
+      {shown && !editing && !client && tab === 'records' && (
         <RecordsPanel
           projectNumber={projectNumber} closed={closed} onChanged={plans.reload} initialOpen={params.get('record') ?? undefined}
         />
       )}
-      {shown && !editing && tab === 'plan' && <PlanView plan={shown} />}
+      {shown && !editing && (tab === 'plan' || client) && (
+        <PlanView
+          plan={shown}
+          signing={shown.status === 'APPROVED' && !closed ? { parties: signs, userId: user?.id ?? '', busy, onSign: (id, party) => setToSign({ stepId: id, party }), onTakeBack: (id, party) => void sign(id, party, true) } : undefined}
+        />
+      )}
+      {shown && toSign && (() => {
+        const step = shown.stages.flatMap((st) => st.steps).find((x) => x.id === toSign.stepId);
+        return step ? (
+          <SignDialog
+            stepLabel={`${step.number} ${step.description}`} party={toSign.party} busy={busy}
+            onClose={() => setToSign(null)} onSign={(remark) => void sign(toSign.stepId, toSign.party, false, remark)}
+          />
+        ) : null;
+      })()}
       {shown && editing && (
         <PlanEditor plan={shown} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); plans.reload(); toast.success('Plan saved'); }} />
       )}
@@ -456,11 +467,55 @@ function SendBackDialog({ plan, onClose, onSent }: { plan: QualityPlan; onClose:
 }
 
 /** The plan as the QCP prints it: header, legend and the steps by stage. The plan in force is signed on paper (ADR-056). */
-function PlanView({ plan }: { plan: QualityPlan }) {
+/** Signing a step's column (ADR-061), with a remark of one's own if wanted (ADR-066). */
+function SignDialog({ stepLabel, party, busy, onClose, onSign }: { stepLabel: string; party: QualityParty; busy: boolean; onClose: () => void; onSign: (remark: string | null) => void }) {
+  const [remark, setRemark] = useState('');
+  const label = PARTIES.find((p) => p.column === party)?.label ?? party;
+  return (
+    <Modal
+      open onClose={onClose} title={`Sign-off ${stepLabel}, column ${party}?`}
+      description={`You clear it as ${label}, with today's date. A remark is optional; it is shown with your initials and printed in the plan's Remarks column.`}
+      footer={(
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => onSign(remark.trim() || null)}>Sign-off</Button>
+        </>
+      )}
+    >
+      <Field label="Remark (optional)" htmlFor="qcp-sign-remark">
+        <Textarea id="qcp-sign-remark" rows={3} maxLength={500} value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="e.g. Witnessed with the client's representative, see DIR-1450-003" />
+      </Field>
+    </Modal>
+  );
+}
+
+/** Signing the plan in force (ADR-061): the columns this person clears, and what to do on a click. */
+interface Signing { parties: QualityParty[]; userId: string; busy: boolean; onSign: (stepId: string, party: QualityParty) => void; onTakeBack: (stepId: string, party: QualityParty) => void }
+
+/** How far the plan in force is signed: the clearances given against those asked for (ADR-061). */
+function ProgressFigure({ progress, compact = false }: { progress: PlanProgress | undefined; compact?: boolean }) {
+  const pct = progress && progress.required > 0 ? Math.round((progress.cleared / progress.required) * 100) : 0;
+  const done = !!progress && progress.required > 0 && progress.cleared === progress.required;
+  return (
+    <span className={`inline-flex flex-col gap-1 ${compact ? 'w-40' : 'w-56'}`}>
+      <span className={`text-sm ${done ? 'text-success-700' : ''}`}>{progressLabel(progress)}{progress && progress.required > 0 ? ` (${pct}%)` : ''}</span>
+      <span className="h-1.5 rounded bg-surface-200 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Signed">
+        <span className={`block h-full ${done ? 'bg-success-600' : 'bg-brand-600'}`} style={{ width: `${pct}%` }} />
+      </span>
+    </span>
+  );
+}
+
+function PlanView({ plan, signing }: { plan: QualityPlan; signing?: Signing }) {
   return (
     <>
       <section className="surface-card p-4 mb-4">
         <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-sm">
+          {/* As the paper header: the job and plan numbers, the supplier (Afrinov, which makes the item), and the client. */}
+          <div><dt className="text-surface-500">Job number</dt><dd className="font-medium">{plan.projectNumber}</dd></div>
+          <div><dt className="text-surface-500">QCP No</dt><dd className="font-medium">{plan.qcpNo}</dd></div>
+          <div className="col-span-2"><dt className="text-surface-500">Supplier</dt><dd>Afrinov (Pty) Ltd</dd></div>
+          <div className="col-span-2"><dt className="text-surface-500">Client</dt><dd>{plan.client ?? '—'}</dd></div>
           <div className="col-span-2"><dt className="text-surface-500">Item / equipment / service</dt><dd className="font-medium">{plan.item}</dd></div>
           <div><dt className="text-surface-500">Quantity</dt><dd>{plan.quantity ?? '—'}</dd></div>
           <div><dt className="text-surface-500">Client order</dt><dd>{plan.clientOrderNumber ?? '—'}</dd></div>
@@ -468,8 +523,8 @@ function PlanView({ plan }: { plan: QualityPlan }) {
           <div><dt className="text-surface-500">{plan.approvedAt ? 'Approved' : 'Drafted by'}</dt><dd>{plan.approvedAt ? `${formatDateTime(plan.approvedAt)}, ${plan.approvedBy?.name ?? ''}` : plan.createdBy.name}</dd></div>
           {plan.status === 'APPROVED' && (
             <div className="col-span-2">
-              <dt className="text-surface-500">Signed copy</dt>
-              <dd>{plan.signedCopy ? `Uploaded ${formatDateTime(plan.signedCopy.uploadedAt)}${plan.signedCopy.uploadedBy ? `, ${plan.signedCopy.uploadedBy.name}` : ''}` : <span className="text-warning-700">Not uploaded yet</span>}</dd>
+              <dt className="text-surface-500">Signed</dt>
+              <dd><ProgressFigure progress={plan.progress} /></dd>
             </div>
           )}
         </dl>
@@ -484,11 +539,12 @@ function PlanView({ plan }: { plan: QualityPlan }) {
               <th className="p-2">Verification document</th>
               <th className="p-2 text-center" title="The record goes in the data pack">Data book</th>
               {PARTIES.map((party) => <th key={party.key} className="p-2 text-center w-14" title={party.label}>{party.column}</th>)}
+              {plan.status === 'APPROVED' && PARTIES.map((party) => <th key={`sign-${party.key}`} className="p-2 text-center w-20" title={`Cleared by ${party.label}`}>Sign-off {party.column}</th>)}
               <th className="p-2">Remarks</th>
             </tr>
           </thead>
           <tbody>
-            {plan.stages.map((stage) => <StageRows key={stage.stageNo} stage={stage} />)}
+            {plan.stages.map((stage) => <StageRows key={stage.stageNo} stage={stage} signed={plan.status === 'APPROVED'} signing={signing} />)}
           </tbody>
         </table>
       </div>
@@ -496,12 +552,12 @@ function PlanView({ plan }: { plan: QualityPlan }) {
   );
 }
 
-function StageRows({ stage }: { stage: QualityPlan['stages'][number] }) {
+function StageRows({ stage, signed, signing }: { stage: QualityPlan['stages'][number]; signed: boolean; signing?: Signing }) {
   return (
     <>
       <tr className="bg-surface-100/60 border-t border-surface-200">
         <td className="p-2 font-semibold">{stage.stageNo}</td>
-        <td className="p-2 font-semibold" colSpan={7}>{stage.name}</td>
+        <td className="p-2 font-semibold" colSpan={signed ? 10 : 7}>{stage.name}</td>
       </tr>
       {stage.steps.map((s) => (
         <tr key={s.id} className="border-t border-surface-100 align-top">
@@ -513,7 +569,37 @@ function StageRows({ stage }: { stage: QualityPlan['stages'][number] }) {
             const c = s[party.key];
             return <td key={party.key} className="p-2 text-center font-mono font-semibold" title={c ? `${party.label}: ${CHECK_LABEL[c]}` : undefined}>{c ?? ''}</td>;
           })}
-          <td className="p-2 text-surface-700">{s.remarks ?? ''}</td>
+          {signed && PARTIES.map((party) => {
+            const col = party.column as QualityParty;
+            const off = s.signOffs?.[col];
+            const asked = s[party.key] !== null;
+            const mine = !!signing?.parties.includes(col);
+            return (
+              <td key={`sign-${party.key}`} className="p-2 text-center">
+                {off ? (
+                  <span className="inline-flex items-center gap-1" title={`${off.by.name}, ${formatDateTime(off.at)}`}>
+                    <span className="font-semibold italic text-brand-700">{off.initials}</span>
+                    {signing && off.by.id === signing.userId && (
+                      <button type="button" className="text-surface-400 hover:text-danger-600" aria-label={`Take back ${s.number} column ${col}`} disabled={signing.busy} onClick={() => signing.onTakeBack(s.id, col)}>×</button>
+                    )}
+                  </span>
+                ) : asked && mine && signing ? (
+                  <Button size="sm" variant="secondary" disabled={signing.busy} aria-label={`Sign-off ${s.number} column ${col}`} onClick={() => signing.onSign(s.id, col)}>Sign-off</Button>
+                ) : asked ? <span className="text-surface-400" aria-label="Not signed yet">…</span> : ''}
+              </td>
+            );
+          })}
+          <td className="p-2 text-surface-700">
+            {s.remarks ?? ''}
+            {PARTIES.map((party) => {
+              const off = s.signOffs?.[party.column as QualityParty];
+              return off?.remark ? (
+                <p key={party.key} className="text-xs mt-1" title={`${off.by.name}, ${formatDateTime(off.at)}`}>
+                  <span className="font-semibold text-brand-700">{party.column} ({off.initials}):</span> {off.remark}
+                </p>
+              ) : null;
+            })}
+          </td>
         </tr>
       ))}
     </>
@@ -616,6 +702,11 @@ function PlanEditor({ plan, onCancel, onSaved }: { plan: QualityPlan; onCancel: 
     <div className="space-y-4">
       <section className="surface-card p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          {/* The paper header's job, plan number, supplier and client: from the project and the system, not edited here. */}
+          <Field label="Job number" htmlFor="ed-job"><Input id="ed-job" value={plan.projectNumber} readOnly disabled /></Field>
+          <Field label="QCP No" htmlFor="ed-qcp-no"><Input id="ed-qcp-no" value={plan.qcpNo} readOnly disabled /></Field>
+          <Field label="Supplier" htmlFor="ed-supplier" className="lg:col-span-2"><Input id="ed-supplier" value="Afrinov (Pty) Ltd" readOnly disabled /></Field>
+          <Field label="Client" htmlFor="ed-client" className="lg:col-span-2"><Input id="ed-client" value={plan.client ?? ''} readOnly disabled /></Field>
           <Field label="Item, equipment or service" htmlFor="ed-item" required className="sm:col-span-2 lg:col-span-3"><Input id="ed-item" maxLength={300} value={item} onChange={(e) => setItem(e.target.value)} /></Field>
           <Field label="Quantity" htmlFor="ed-qty"><Input id="ed-qty" maxLength={50} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
           <Field label="Client order number" htmlFor="ed-order" className="lg:col-span-2"><Input id="ed-order" maxLength={100} value={clientOrderNumber} onChange={(e) => setClientOrderNumber(e.target.value)} /></Field>
@@ -724,7 +815,7 @@ function ReviseDialog({ plan, onClose, onSaved }: { plan: QualityPlan; onClose: 
 
 /**
  * Approvals (/quality/waiting): plans to approve for the Workshop Manager and the Director, plans sent back for
- * those who draft (ADR-055), and records waiting for a decision. Plans are signed on paper (ADR-056).
+ * those who draft (ADR-055), data pack indexes to sign off or sent back (ADR-071), and records waiting for a decision.
  */
 export function QualityWaiting() {
   const { hasPermission } = usePermissions();
@@ -732,22 +823,28 @@ export function QualityWaiting() {
   const { user } = useAuth();
   const roles = (user?.roles ?? []).map((r) => r.toUpperCase());
   // Concessions, queries and NCRs wait on the Quality Engineer, not on the workshop.
-  const seesRecords = roles.includes('QUALITY_ENGINEER');
+  // Records waiting: the Quality Engineer's, and concessions waiting for the Workshop Manager, as requester or at release (ADR-062).
+  const seesRecords = roles.includes('QUALITY_ENGINEER') || roles.includes('WORKSHOP_MANAGER');
   const plansWaiting = useApi<WaitingPlan[]>(canWait ? '/quality-plans/waiting' : null);
   const approves = canApproveQualityPlan(user);
   const toApprove = (plansWaiting.data ?? []).filter((p) => p.waitingFor === 'APPROVAL');
   const sentBack = (plansWaiting.data ?? []).filter((p) => p.waitingFor === 'CHANGES');
+  // ADR-071: indexes Quality has signed off, for the Workshop; indexes sent back, for Quality.
+  const indexesWaiting = useApi<WaitingIndex[]>(canWait ? '/data-pack-indexes/waiting' : null);
+  const indexesToSign = (indexesWaiting.data ?? []).filter((x) => x.waitingFor === 'SIGN_OFF');
+  const indexesBack = (indexesWaiting.data ?? []).filter((x) => x.waitingFor === 'CHANGES');
   const [openRecord, setOpenRecord] = useState<string | null>(null);
   // Bumped when a record is decided, so the list of records waiting is read again and the decided one leaves it.
   const [decided, setDecided] = useState(0);
   const navigate = useNavigate();
   if (!canWait) return <NoAccess title="Approvals" action="approve quality plans or decide quality records" section={{ label: 'Quality Control', to: '/quality' }} />;
-  const nothing = !plansWaiting.loading && !plansWaiting.error && !approves && !seesRecords && sentBack.length === 0;
+  const nothing = !plansWaiting.loading && !plansWaiting.error && !approves && !seesRecords && sentBack.length === 0 && indexesBack.length === 0;
+  const toPack = (x: WaitingIndex) => navigate(`/quality/${encodeURIComponent(x.projectNumber)}?tab=pack`);
   return (
     <div>
       <PageHeader
         title="Approvals"
-        description="Plans to approve or change, and the records waiting for your decision."
+        description="Plans to approve or change, indexes to sign off, and the records waiting for your decision."
         breadcrumb={[{ label: 'Quality Control', to: '/quality' }, { label: 'Approvals' }]}
       />
       {plansWaiting.error && !plansWaiting.stale && <ErrorState error={plansWaiting.error} onRetry={plansWaiting.reload} />}
@@ -777,6 +874,36 @@ export function QualityWaiting() {
               { key: 'note', header: 'What to change', render: (p) => <span className="text-sm">{p.sentBack?.note}<span className="block text-xs text-surface-500">{p.sentBack?.by?.name}{p.sentBack ? `, ${formatDateTime(p.sentBack.at)}` : ''}</span></span> },
             ]}
             onRowClick={(p) => navigate(`/quality/${encodeURIComponent(p.projectNumber)}`)}
+          />
+        </section>
+      )}
+      {approves && (
+        <section className="mb-8" aria-label="Indexes to sign off">
+          <h2 className="text-h3 text-surface-900 mb-2">Indexes to sign off</h2>
+          {indexesWaiting.error && !indexesWaiting.stale && <ErrorState error={indexesWaiting.error} onRetry={indexesWaiting.reload} />}
+          {indexesWaiting.stale && <StaleDataNotice error={indexesWaiting.error} onRetry={indexesWaiting.reload} />}
+          {!(indexesWaiting.error && !indexesWaiting.stale) && <DataTable
+            ariaLabel="Indexes to sign off" isLoading={indexesWaiting.loading} rowKey={(x) => x.id} rows={indexesToSign}
+            columns={[
+              { key: 'project', header: 'Project', render: (x) => <span><span className="font-medium">{x.projectNumber}</span>{x.projectName && <span className="text-surface-500"> · {x.projectName}</span>}</span> },
+              { key: 'index', header: 'Index', width: '16rem', render: (x) => <span className="text-sm">{x.number} Rev {x.revision}</span> },
+              { key: 'quality', header: 'Afrinov Quality', width: '14rem', render: (x) => <span className="text-sm">{x.signOffs.QUALITY?.by.name}<span className="block text-xs text-surface-500">{x.signOffs.QUALITY ? formatDateTime(x.signOffs.QUALITY.at) : ''}</span></span> },
+            ]}
+            onRowClick={toPack}
+            emptyState={<EmptyState title="No indexes to sign off" description="An index appears here once Afrinov Quality has signed it off." />}
+          />}
+        </section>
+      )}
+      {indexesBack.length > 0 && (
+        <section className="mb-8" aria-label="Indexes sent back">
+          <h2 className="text-h3 text-surface-900 mb-2">Indexes sent back</h2>
+          <DataTable
+            ariaLabel="Indexes sent back" rowKey={(x) => x.id} rows={indexesBack}
+            columns={[
+              { key: 'project', header: 'Project', render: (x) => <span><span className="font-medium">{x.projectNumber}</span><span className="block text-xs text-surface-500">{x.number} Rev {x.revision}</span></span> },
+              { key: 'note', header: 'What to change', render: (x) => <span className="text-sm">{x.sentBack?.note}<span className="block text-xs text-surface-500">{x.sentBack?.by?.name}{x.sentBack ? `, ${formatDateTime(x.sentBack.at)}` : ''}</span></span> },
+            ]}
+            onRowClick={toPack}
           />
         </section>
       )}

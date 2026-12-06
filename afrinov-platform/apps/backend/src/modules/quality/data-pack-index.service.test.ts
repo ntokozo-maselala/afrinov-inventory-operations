@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../../shared/db.js', () => ({ prisma: {} }));
-const { checkedItems, itemOf, indexNumber, printIndex } = await import('./data-pack-index.service.js');
+const { pdfText } = await import('../../test-support/pdf-text.js');
+const { checkedItems, itemOf, indexNumber, printIndex, itemsHashOf, initialAndSurname } = await import('./data-pack-index.service.js');
 
 const base = [
   { name: 'Index', fixed: 'INDEX' as const },
@@ -46,6 +47,34 @@ describe('itemOf', () => {
     expect(itemOf(items, { kind: 'DOCUMENT', section: 'PICTURE', indexItemKey: null })).toBeNull();
     expect(itemOf(items, { kind: 'COC', section: null, indexItemKey: null })).toBeNull();
     expect(itemOf(items, { kind: 'DOCUMENT', section: 'DRAWING', indexItemKey: items[0]!.key })?.name).toBe('Drawings');
+  });
+});
+
+describe('signed off in the system (ADR-071)', () => {
+  it('keeps a SHA-256 of the items, the same however their keys are ordered', () => {
+    const items = checkedItems(base);
+    const reordered = items.map((i) => Object.fromEntries(Object.entries(i).reverse()));
+    expect(itemsHashOf(items)).toMatch(/^[0-9a-f]{64}$/);
+    expect(itemsHashOf(reordered)).toBe(itemsHashOf(items));
+    expect(itemsHashOf(items.map((i, n) => (n === 3 ? { ...i, applicable: false } : i)))).not.toBe(itemsHashOf(items));
+  });
+
+  it('prints each signer as the paper has them, initial and surname', () => {
+    expect(initialAndSurname('Peter Mahlangu')).toBe('P. Mahlangu');
+    expect(initialAndSurname('  sizwe   thabo Dlamini ')).toBe('S. Dlamini');
+    expect(initialAndSurname('Admin')).toBe('Admin');
+  });
+
+  it('prints the sign-offs in the approval block, still on one page', async () => {
+    const pdf = await printIndex({
+      number: 'AFRI-02A-1404-06-05-01', revision: 1, projectNumber: 'AFRI-1404', description: 'Hot Air Distribution Outlet Manifold', orderNumber: '4500606170', items: checkedItems(base),
+      approvals: { WORKSHOP: { name: 'P. Mahlangu', date: '28/11/2026' }, QUALITY: { name: 'S. Dlamini', date: '27/11/2026' } },
+    });
+    const { PDFDocument } = await import('pdf-lib');
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+    // Each signer and date, in the block.
+    const text = pdfText(pdf);
+    for (const s of ['P. Mahlangu', '28/11/2026', 'S. Dlamini', '27/11/2026']) expect(text).toContain(s);
   });
 });
 

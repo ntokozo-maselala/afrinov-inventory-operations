@@ -225,3 +225,33 @@ export async function issueToProject(
   if (asked.status !== 202) return asked as unknown as ApiResponse<{ issueId: string; transactionIds: string[]; error?: { code: string; message: string } }>;
   return approver('POST', `/issue-requests/${asked.body.requestId}/approve`, {});
 }
+
+/** A client's person (ADR-061): the CLIENT role alone, given these projects, signed in. */
+export async function clientPerson(port: number, api: ReturnType<typeof client>, label: string, projectNumbers: string[]): Promise<{ api: ReturnType<typeof client>; id: string; token: string }> {
+  const email = `it-client-${label}@example.test`;
+  const password = `It-${label}-client`;
+  const made = await api<{ id: string }>('POST', '/users', { email, name: `Client ${label}`, password, roleNames: ['CLIENT'], clientProjects: projectNumbers, phone: '011 555 0100', mustChangePassword: false });
+  if (made.status !== 201) throw new Error(`Creating the client's person failed with ${made.status}: ${JSON.stringify(made.body)}`);
+  const token = await login(port, email, password);
+  return { api: client(port, token), id: made.body.id, token };
+}
+
+type PlanToSign = { stages: Array<{ steps: Array<{ id: string; workshopCheck: string | null; qualityCheck: string | null; clientCheck: string | null; signOffs?: Partial<Record<'A' | 'B' | 'C', unknown>> }> }> };
+
+/**
+ * Clears every column the plan in force asks for and isn't cleared yet (ADR-061): A by the Workshop Manager, B by
+ * the Quality Engineer, C by the client's person. Returns the plan as the last sign-off answered.
+ */
+export async function signWholePlan<T>(plan: PlanToSign, signers: Record<'A' | 'B' | 'C', ReturnType<typeof client>>): Promise<T> {
+  let last: unknown = plan;
+  const column = { A: 'workshopCheck', B: 'qualityCheck', C: 'clientCheck' } as const;
+  for (const step of plan.stages.flatMap((s) => s.steps)) {
+    for (const party of ['A', 'B', 'C'] as const) {
+      if (step[column[party]] === null || step.signOffs?.[party]) continue;
+      const res = await signers[party]('POST', `/quality-plan-steps/${step.id}/sign-offs`, { party });
+      if (res.status !== 201) throw new Error(`Signing step ${step.id} column ${party} failed with ${res.status}: ${JSON.stringify(res.body)}`);
+      last = res.body;
+    }
+  }
+  return last as T;
+}

@@ -4,19 +4,21 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-010</b></td>
 <td align="center"><b><i>System Context</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-03 by="Ntokozo Maselala" body=2c63d5717afb -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=89ea59b1b1cb -->
 
 # System Context
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; context diagram against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; context diagram against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control against 03de161, 2026-12-03
 
 ```
           AFRINOV USERS (Store Controller, Technicians, Procurement, Sales,
            Project managers, Workshop Manager, Quality Engineers, Timekeeper,
            Management)
+          CLIENT'S PERSON (Client role: their projects' quality plans only,
+           column C; every other route refused by the client fence, ADR-061)
                               |
                        browser (React SPA)
                               |  HTTPS/JSON  /api/v1
@@ -39,7 +41,7 @@ Procurement  Sales      Inventory  Operations   Quality    Reporting
                         PostgreSQL 16 (also holds uploaded files)
 
   Stock workbook (.xlsm) --> import:workbook CLI (one-off, see 07-data)
-  Paper forms (QCP, index, COC, concession, inspection report):
+  Paper forms (COC, a cylinder test's release; the index for a client who asks):
       printed from Quality --> signed on paper --> scan uploaded
 ```
 
@@ -47,10 +49,10 @@ Procurement  Sales      Inventory  Operations   Quality    Reporting
 None. This platform is self-contained, replacing the stock workbook. No
 live integration exists (suppliers are contacted outside the system; no
 accounting system integration). The workbook enters once, through the
-command-line import; reports leave as downloaded Excel or PDF files. Clients
-never sign in: the forms they sign (the quality plan's column C) are printed
-from the system and their signed scans uploaded by Quality, and the data
-pack reaches them as a downloaded PDF (ADR-052, ADR-056).
+command-line import; reports leave as downloaded Excel or PDF files. A
+client's person signs in only to see and sign column C of their projects'
+quality plans (ADR-061); the data pack reaches them as a downloaded PDF
+(ADR-052).
 
 ## Future integration points
 Finance (stock valuation / GL posting), a document store for scanned

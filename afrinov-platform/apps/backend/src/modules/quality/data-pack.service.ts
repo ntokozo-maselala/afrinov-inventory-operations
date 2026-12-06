@@ -1,12 +1,12 @@
 // A project's data pack (ADR-052, its index ADR-053).
 //
 // The pack holds what its index says: the cover, the index page (the signed
-// scan once uploaded), the Quality Control Plan (its signed scan once uploaded,
-// ADR-056, else the plan as printed for signing), then each applicable item of
+// scan once uploaded), the Quality Control Plan as printed with its clearances
+// signed in the system (ADR-061), then each applicable item of
 // the index behind its divider, with the records filed under it
 // (data-pack-index.service.ts decides which item a record goes under).
-// Before generating, the gaps are listed: an unsigned index, the plan's signed
-// copy not uploaded, an applicable item with nothing filed, a document with no
+// Before generating, the gaps are listed: an unsigned index, clearances on the
+// plan still to sign, an applicable item with nothing filed, a document with no
 // file, a data book step with no record, an NCR still open, a concession still
 // waiting, a record filed under an item the index no longer has as applicable. A pack can be generated with gaps, as a draft to check; each
 // generation is a new version, kept with the index it used. The Quality
@@ -21,10 +21,15 @@ import { Errors } from '../../shared/errors.js';
 import { qcpNumber } from './qcp-template.js';
 import { stepNumber } from './quality-steps.js';
 import { printQcp } from './qcp-pdf.js';
+import { qcpPrintFor } from './quality-plan.service.js';
+import { progressOf } from './quality-sign-offs.js';
 import { buildDataPackPdf, type PackFile, type PackRecord } from './data-pack-pdf.js';
-import { indexNumber, itemOf, type IndexItem } from './data-pack-index.service.js';
-import { SIGNED_FORMS } from './quality-record.service.js';
-import { printCoc, printConcession, printInspectionReport, type InspectionPart } from './forms-pdf.js';
+import { DataPackIndexService, indexNumber, itemOf, type IndexItem } from './data-pack-index.service.js';
+import { FORM_PAGES, SIGNED_FORMS } from './quality-record.service.js';
+import { signaturesOf } from './inspection-readings.js';
+import { approvalsOf, rejectionOf } from './concession-approvals.js';
+import { printCoc, printConcession, printCylinderTest, printInspectionReport, type InspectionPart } from './forms-pdf.js';
+import { cylinderPages } from './cylinder-test.js';
 
 /** The pack's number: AFRI-02A-<job>-06-05-14, the folder of the paper pack. */
 export const packNumber = (projectNumber: string) => qcpNumber(projectNumber).replace(/-02$/, '-14');
@@ -39,7 +44,8 @@ const recordInclude = {
 type RecordRow = Prisma.QualityRecordGetPayload<{ include: typeof recordInclude }>;
 
 /** A record is in the pack unless withdrawn, rejected, or a concession still waiting. */
-const inPack = (r: RecordRow) => r.status !== 'WITHDRAWN' && r.status !== 'REJECTED' && !(r.kind === 'CONCESSION' && r.status !== 'APPROVED');
+// ADR-063: a request for inspection is a working record, never in the pack.
+const inPack = (r: RecordRow) => r.kind !== 'INSPECTION_REQUEST' && r.status !== 'WITHDRAWN' && r.status !== 'REJECTED' && !(r.kind === 'CONCESSION' && r.status !== 'APPROVED');
 
 async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
   const user = await db.user.findUnique({ where: { id: actorId }, select: { roles: { select: { role: { select: { name: true } } } } } });
@@ -53,18 +59,18 @@ async function gather(projectNumber: string, db: Prisma.TransactionClient | type
   const plan = await db.qualityPlan.findFirst({
     where: { projectNumber, status: QualityPlanStatus.APPROVED },
     include: {
-      signedCopy: { select: { uploadedAt: true } },
       steps: {
         orderBy: [{ stageNo: 'asc' }, { position: 'asc' }],
         include: {
-          records: { where: { status: { notIn: ['WITHDRAWN', 'REJECTED'] } }, select: { id: true } },
+          records: { where: { status: { notIn: ['WITHDRAWN', 'REJECTED'] }, kind: { not: 'INSPECTION_REQUEST' } }, select: { id: true } },
+          signOffs: { select: { party: true } },
         },
       },
     },
   });
   const indexes = await db.dataPackIndex.findMany({
     where: { projectNumber, status: { in: ['DRAFT', 'SIGNED'] } },
-    select: { id: true, revision: true, status: true, items: true },
+    select: { id: true, revision: true, status: true, items: true, signOffs: { select: { party: true } } },
     orderBy: { revision: 'desc' },
   });
   const index = indexes.find((i) => i.status === 'DRAFT') ?? indexes.find((i) => i.status === 'SIGNED') ?? null;
@@ -92,9 +98,15 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
   const gaps: string[] = [];
   if (!g.plan) return ['There is no approved quality plan.'];
   if (!g.index) return ['There is no data pack index yet: draft it from the template.'];
-  if (g.index.status !== 'SIGNED') gaps.push(`Index Rev ${g.index.revision} is not signed yet: print it, have it signed by the Workshop and Quality, and upload the signed copy.`);
-  // ADR-056: the plan is signed on paper; the pack holds the signed, stamped copy.
-  if (!g.plan.signedCopy) gaps.push(`Quality plan Rev ${g.plan.revision} is not uploaded signed yet: once every step is signed and the plan stamped, upload the signed copy.`);
+  // ADR-071: signed off in the system, Quality then the Workshop; or, for a client who asks, on paper.
+  if (g.index.status !== 'SIGNED') {
+    gaps.push(g.index.signOffs.some((o) => o.party === 'QUALITY')
+      ? `Index Rev ${g.index.revision} awaits the Afrinov Workshop sign-off.`
+      : `Index Rev ${g.index.revision} is not signed off yet: Afrinov Quality signs it off, then Afrinov Workshop.`);
+  }
+  // ADR-061: the plan is signed in the system, every column a step asks for.
+  const { cleared, required } = progressOf(g.plan.steps);
+  if (cleared < required) gaps.push(`Quality plan Rev ${g.plan.revision}: ${required - cleared} of ${required} clearances still to sign.`);
   for (const i of items) {
     if (i.fixed || !i.applicable) continue;
     if (i.records.length === 0) gaps.push(`${i.name}: nothing filed`);
@@ -102,7 +114,9 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
       if (r.kind === 'DOCUMENT' && r.files.length === 0) gaps.push(`${r.number} ${r.title}: no file`);
       // ADR-054: a form printed from the system goes in the pack as signed and stamped.
       if (SIGNED_FORMS.includes(r.kind) && !r.files.some((f) => f.signedCopy)) gaps.push(`${r.number}: signed copy not uploaded`);
-      if (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN') gaps.push(`${r.number}: not closed with its disposition`);
+      // ADR-064: measured and signed on screen; a report signed on paper before keeps its scan.
+      if (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN') gaps.push(`${r.number}: readings not submitted`);
+      if (r.kind === 'INSPECTION_REPORT' && r.status === 'PENDING') gaps.push(`${r.number}: waiting for review and approval`);
     }
   }
   // Filed under an item this index doesn't have, or marks not applicable (a revision took it out): it would be left out.
@@ -117,15 +131,17 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
   return gaps;
 }
 
-/** The last time anything the pack is made of changed: a record, a file, the plan's approval or signed copy, the index. */
+/** The last time anything the pack is made of changed: a record, a file, the plan's approval or a clearance on it, the index. */
 async function lastChange(projectNumber: string, planId: string, db: Prisma.TransactionClient | typeof prisma): Promise<Date | null> {
-  const [rec, ev, plan, idx] = await Promise.all([
-    db.qualityRecord.aggregate({ where: { projectNumber }, _max: { updatedAt: true } }),
-    db.qualityRecordEvent.aggregate({ where: { record: { projectNumber } }, _max: { at: true } }),
-    db.qualityPlan.findUnique({ where: { id: planId }, select: { approvedAt: true, signedCopy: { select: { uploadedAt: true } } } }),
+  const [rec, ev, plan, signed, idx] = await Promise.all([
+    // A request for inspection isn't in the pack (ADR-063): its changes don't make a version stale.
+    db.qualityRecord.aggregate({ where: { projectNumber, kind: { not: 'INSPECTION_REQUEST' } }, _max: { updatedAt: true } }),
+    db.qualityRecordEvent.aggregate({ where: { record: { projectNumber, kind: { not: 'INSPECTION_REQUEST' } } }, _max: { at: true } }),
+    db.qualityPlan.findUnique({ where: { id: planId }, select: { approvedAt: true } }),
+    db.qualityPlanSignOff.aggregate({ where: { step: { planId } }, _max: { signedAt: true } }),
     db.dataPackIndex.aggregate({ where: { projectNumber }, _max: { updatedAt: true } }),
   ]);
-  const dates = [rec._max.updatedAt, ev._max.at, plan?.approvedAt, plan?.signedCopy?.uploadedAt, idx._max.updatedAt].filter((d): d is Date => !!d);
+  const dates = [rec._max.updatedAt, ev._max.at, plan?.approvedAt, signed._max.signedAt, idx._max.updatedAt].filter((d): d is Date => !!d);
   return dates.length ? new Date(Math.max(...dates.map((d) => d.getTime()))) : null;
 }
 
@@ -189,16 +205,19 @@ export const DataPackService = {
         const f = r.fields as Record<string, unknown>;
         const s = (v: unknown) => (typeof v === 'string' ? v : null);
         const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-        const data = r.kind === 'CONCESSION'
-          ? await printConcession({ number: r.number, customer: g.project.client ?? '', supplier: s(f.supplier) ?? 'Afrinov (Pty) Ltd', orderNumber: s(f.orderNumber), drawingNumber: s(f.drawingNumber), description: s(f.description) ?? '', changes: list(f.changes), deviation: s(f.deviation) ?? '', reason: s(f.reason) ?? '', effect: s(f.effect) ?? 'None', affects: list(f.affects), requester: s(f.requester) })
+        const data = r.kind === 'CYLINDER_TEST'
+          ? await printCylinderTest({ number: r.number, pages: cylinderPages(f, r.status === 'OPEN') })
+          : r.kind === 'CONCESSION'
+          ? await printConcession({ number: r.number, customer: g.project.client ?? '', supplier: s(f.supplier) ?? 'Afrinov (Pty) Ltd', orderNumber: s(f.orderNumber), drawingNumber: s(f.drawingNumber), description: s(f.description) ?? '', changes: list(f.changes), deviation: s(f.deviation) ?? '', reason: s(f.reason) ?? '', effect: s(f.effect) ?? 'None', affects: list(f.affects), requester: r.createdBy.name, approvals: approvalsOf(f), rejection: rejectionOf(f), status: r.status })
           : r.kind === 'COC'
-          ? await printCoc({ certificateNumber: r.number, orderNumber: s(f.orderNumber), itemDescription: s(f.itemDescription), deliveryAddress: s(f.deliveryAddress), drawingNumber: s(f.drawingNumber), quantity: s(f.quantity), qualityRepresentative: r.createdBy.name, statement: s(f.statement) ?? '' })
-          : await printInspectionReport({ documentNumber: r.number, revision: r.documentRevision ?? '0', projectNumber, date: s(f.inspectionDate) ?? '', variant: f.variant === 'EXTERNAL' ? 'EXTERNAL' : 'INTERNAL', drawingNumber: s(f.drawingNumber) ?? '', description: s(f.description) ?? '', qualityEngineer: s(f.qualityEngineer) ?? '', parts: (f.parts as InspectionPart[] | undefined) ?? [] });
+          ? await printCoc({ certificateNumber: r.number, orderNumber: s(f.orderNumber), itemDescription: s(f.itemDescription), deliveryAddress: s(f.deliveryAddress), drawingNumber: s(f.drawingNumber), quantity: s(f.quantity), qualityRepresentative: r.createdBy.name, statement: s(f.statement) ?? '', issueDate: s(f.issueDate), partNumber: s(f.partNumber), remarks: s(f.remarks) })
+          : await printInspectionReport({ documentNumber: r.number, revision: r.documentRevision ?? '0', projectNumber, date: s(f.inspectionDate) ?? '', variant: f.variant === 'EXTERNAL' ? 'EXTERNAL' : 'INTERNAL', drawingNumber: s(f.drawingNumber) ?? '', description: s(f.description) ?? '', qualityEngineer: s(f.qualityEngineer) ?? '', parts: (f.parts as InspectionPart[] | undefined) ?? [], signatures: signaturesOf(f), closedOn: r.status === 'CLOSED' ? s(f.closedOn) : null });
         return { fileName: `${r.number}.pdf`, contentType: 'application/pdf', data };
       };
       const packFiles = async (r: RecordRow): Promise<PackFile[]> => {
         const all = r.files.map((f) => ({ fileName: f.fileName, contentType: f.contentType, data: fileData.get(f.id) ?? Buffer.alloc(0), signedCopy: f.signedCopy }));
-        if (!SIGNED_FORMS.includes(r.kind)) return all;
+        // A concession approved on screen (ADR-062) prints with its approvals; one signed on paper before keeps its scan.
+        if (!FORM_PAGES.includes(r.kind)) return all;
         const signed = all.filter((f) => f.signedCopy);
         // The latest signed copy in place of the printed form, then the other files.
         return [...(signed.length ? [signed.at(-1)!] : [await printed(r)]), ...all.filter((f) => !f.signedCopy)];
@@ -213,40 +232,26 @@ export const DataPackService = {
         ],
         files: filesOf.get(r.id) ?? [],
         // The COC, inspection report and concession are their own pages, printed or signed, not a list of fields.
-        replaceForm: SIGNED_FORMS.includes(r.kind),
+        replaceForm: FORM_PAGES.includes(r.kind),
       });
       const plan = g.plan;
-      // The plan's page: the signed, stamped scan once uploaded, else the plan as printed for signing.
-      const signedPlan = plan.signedCopy
-        ? await tx.qualityPlanSignedCopy.findUniqueOrThrow({ where: { planId: plan.id }, select: { fileName: true, contentType: true, data: true } })
-        : null;
-      const planPage: PackFile = signedPlan
-        ? { fileName: signedPlan.fileName, contentType: signedPlan.contentType, data: Buffer.from(signedPlan.data) }
-        : {
-          fileName: `${qcpNumber(projectNumber)}.pdf`, contentType: 'application/pdf',
-          data: await printQcp({
-            number: qcpNumber(projectNumber), revision: plan.revision, projectNumber, client: g.project.client, clientOrderNumber: plan.clientOrderNumber,
-            item: plan.item, quantity: plan.quantity, drawingNumber: plan.drawingNumber, drawingRevision: plan.drawingRevision,
-            stages: [...new Set(plan.steps.map((s) => s.stageNo))].map((n) => ({
-              stageNo: n, name: plan.steps.find((s) => s.stageNo === n)!.stageName,
-              steps: plan.steps.filter((s) => s.stageNo === n).map((s) => ({
-                number: stepNumber(s), description: s.description, verificationDocument: s.verificationDocument, dataBook: s.dataBook,
-                workshopCheck: s.workshopCheck, qualityCheck: s.qualityCheck, clientCheck: s.clientCheck, remarks: s.remarks,
-              })),
-            })),
-          }),
-        };
+      // The plan's page: as printed, with the initials and names of those who cleared it in the system (ADR-061).
+      const planPage: PackFile = { fileName: `${qcpNumber(projectNumber)}.pdf`, contentType: 'application/pdf', data: await printQcp(await qcpPrintFor(plan.id, tx)) };
+      const planSigned = (() => { const pr = progressOf(plan.steps); return pr.required > 0 && pr.cleared === pr.required; })();
       const generatedAt = new Date();
       const built = await buildDataPackPdf({
         packNumber: packNumber(projectNumber), version, generatedAt, generatedBy: actor.name,
         project: { number: projectNumber, name: g.project.name, client: g.project.client },
         index: {
           number: indexNumber(projectNumber), revision: g.index.revision,
-          signedCopy: signedIndex?.signedData ? { fileName: signedIndex.signedFileName ?? 'signed index', contentType: signedIndex.signedContentType ?? 'application/pdf', data: Buffer.from(signedIndex.signedData) } satisfies PackFile : null,
+          signedCopy: signedIndex?.signedData ? { fileName: signedIndex.signedFileName ?? 'signed index', contentType: signedIndex.signedContentType ?? 'application/pdf', data: Buffer.from(signedIndex.signedData) } satisfies PackFile
+            // ADR-071: signed off in the system, the index as printed with the sign-offs.
+            : g.index.status === 'SIGNED' ? { fileName: `${indexNumber(projectNumber)}.pdf`, contentType: 'application/pdf', data: (await DataPackIndexService.print(g.index.id, tx)).pdf } satisfies PackFile
+            : null,
         },
         plan: {
           number: qcpNumber(projectNumber), revision: plan.revision, item: plan.item, quantity: plan.quantity, clientOrderNumber: plan.clientOrderNumber,
-          drawingNumber: plan.drawingNumber, drawingRevision: plan.drawingRevision, page: planPage, signed: !!signedPlan,
+          drawingNumber: plan.drawingNumber, drawingRevision: plan.drawingRevision, page: planPage, signed: planSigned,
         },
         sections: items.map((i) => ({ key: i.key, label: i.name, fixed: i.fixed, applicable: i.applicable, records: i.records.map(toPack) })),
       });

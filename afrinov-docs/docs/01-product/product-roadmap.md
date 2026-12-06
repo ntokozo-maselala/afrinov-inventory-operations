@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-004</b></td>
 <td align="center"><b><i>Product Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-03 by="Ntokozo Maselala" body=2aef710b125e -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=351b652aafe3 -->
 
 # Product Roadmap
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; milestones 4 and 7, Job tracking, Quality control and Sales against 6bcf296, 2026-12-02; Project control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; milestones 4 and 7, Job tracking, Quality control and Sales against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project control against 03de161, 2026-12-03
 
 This sequencing follows the document dependency chain in
 `13-project-management/development-workflow.md`: understand the business
@@ -79,10 +79,13 @@ the orders. Phase 5, moving off ClickUp, not started. See
 
 ## Quality control
 Each project's quality file in the platform: the Quality Control Plan, its
-records and the data pack the client receives (ADR-049 to ADR-059).
-*Status:* phases 1, 2, 4 and 5 built, with the forms printed for signing on
-paper (5a to 5c); phase 3's on-screen sign-offs replaced by the plan signed on
-paper (ADR-056). Phase 0's open questions and the phase 6 pilot are with the
+records and the data pack the client receives (ADR-049 to ADR-059 and ADR-061 to ADR-072).
+*Status:* phases 1 to 5 built and merged; the plan is signed in the system
+column by column (ADR-061), concessions are approved on screen (ADR-062), and
+inspections are requested and their reports and hydraulic cylinder tests
+entered on screen (ADR-063 to ADR-065), and the data pack index is signed off
+in the system (ADR-071); the COC and a cylinder test's release are still signed
+on paper. Phase 0's open questions and the phase 6 pilot are with the
 business; go-live proposed for 10 May 2027. See
 `13-project-management/roadmaps/quality-control-roadmap.md` and
 `04-processes/quality-control.md`.
@@ -107,6 +110,5 @@ labour rates, with the quotation PDF.
 Document management, fixed-asset register (Office Device List), scrap
 tracking, finance/GL integration, payroll, the rest of full project
 management (step dependencies, milestones, resource levelling; budgets came
-with Project Control), CRM. For Quality: measured sizes typed in
-on screen (5d) and an incoming check at Receive stock with material
-certificates (5e).
+with Project Control), CRM. For Quality: an incoming check at Receive stock with material
+certificates (5e), and instrument IDs linked to Tools for calibration.

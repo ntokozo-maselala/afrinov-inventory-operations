@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-002</b></td>
 <td align="center"><b><i>Product Charter</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-12-03 by="Ntokozo Maselala" body=944e22abfff8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=b60c770901de -->
 
 # Product Charter
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; "Since then" under Future direction against 6bcf296, 2026-12-02, and Project Control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; "Since then" under Future direction against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; "Since then" under Future direction against 6bcf296, 2026-12-02, and Project Control against 03de161, 2026-12-03
 
 ## Product name
 Afrinov Inventory & Operations Platform (working name — module 1: Inventory & Procurement)
@@ -81,7 +81,7 @@ onto Inventory.
 
 *Since then:* the platform is called Afrinov OMS on screen, and beyond
 Inventory and Procurement it has added job tracking (ADR-032), Sales pricing
-(Sales RFQs and labour rates), Quality Control (ADR-049 to ADR-059) and
+(Sales RFQs and labour rates), Quality Control (ADR-049 to ADR-059 and ADR-061 to ADR-072) and
 Project Control (ADR-060). Project Control takes each job's budget from the
 Sales quotation the client ordered, plans a crew on each step, records each
 person's timesheet with its overtime, and sets the job's planned and booked

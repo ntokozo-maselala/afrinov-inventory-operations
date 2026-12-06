@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-03 by="Ntokozo Maselala" body=4d38ecf77737 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=1df9ac7c4f3c -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; ADR-060 against migration 20260101000090, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -2435,7 +2435,7 @@ approver as recorded. A draft has no "submitted" step: it waits on the
 approver once every step names how Workshop or Quality takes part.
 
 ### ADR-056 — A quality plan is signed on paper, and its signed copy uploaded
-**Date:** 2026-11-27 · **Status:** Accepted · Supersedes ADR-050 · Amends ADR-051, ADR-052 and ADR-054
+**Date:** 2026-11-27 · **Status:** Superseded by ADR-061 · Supersedes ADR-050 · Amends ADR-051, ADR-052 and ADR-054
 
 **Context:** ADR-050 had each step of a plan in force signed in the system,
 column by column, with hold points enforced and progress shown. The owner
@@ -2511,7 +2511,7 @@ Settings.
 boxes are seen only when a project's own index is edited.
 
 ### ADR-058 — A concession is signed on paper by two Quality Engineers; the Engineer role goes
-**Date:** 2026-11-30 · **Status:** Accepted · Amends ADR-051
+**Date:** 2026-11-30 · **Status:** Superseded by ADR-062 (the Engineer role stays gone) · Amends ADR-051
 
 **Context:** ADR-051 approved a concession on screen, once by Quality (the
 Quality Engineer) and once by Engineering (a separate Engineer role). The
@@ -2654,3 +2654,457 @@ must be listed in Settings.
 **Evidence:** `afrinov-docs/docs/04-processes/project-control.md`,
 `13-project-management/roadmaps/project-control-roadmap.md`,
 `integration/project-control.real-http.test.ts`, `time-rules.test.ts`.
+### ADR-061 — The quality plan is signed in the system; a client's person signs column C
+**Date:** 2026-12-01 · **Status:** Accepted · Supersedes ADR-056 · Amends ADR-052
+
+**Context:** ADR-056 had the plan in force printed, signed on paper step by
+step and its scan uploaded. On 1 Dec 2026 the owner asked for the signing to
+be done in the system: the clearance columns still showing the initials of
+whoever cleared each step, and the names and dates at the foot written by the
+system, with "Approved" where the signature was. The answers given: the client
+signs with a login of their own; column A is signed by the Workshop Manager
+for now; clients accept a plan signed this way; a progress figure is wanted;
+and each user gets a telephone number, printed beside their name.
+
+**Decision:**
+- **Signing.** Each step of the plan in force is cleared column by column, A
+  by the Workshop Manager, B by the Quality Engineer, C by a client's person
+  given the project, by role (an Admin signs only by holding one), and only in
+  a column that has a check (`quality-sign-offs.ts`). A clearance is given
+  once (`quality_plan_sign_offs`, unique by step and column) and taken back
+  only by whoever gave it, while the plan is in force and the project open.
+  Each is audited on the plan (`SIGN`, `UNSIGN`). Steps are not held in
+  order: hold points are not enforced.
+- **Progress.** The plan, and each row of the Quality list, carries the
+  clearances given against those asked for.
+- **The print.** The clearance columns show each signer's initials, from
+  their name; the foot shows for each party the names of those who signed,
+  "Approved", the date of their last clearance and their telephones
+  (`users.phone`). It is the plan's page in the data pack (amends ADR-052);
+  clearances still to sign are a gap there.
+- **Revisions.** On a revision's approval, clearances follow their steps as
+  records do (same stage and description, in order), where the step still
+  asks for that column.
+- **Completing a project** waits for every clearance on the plan in force,
+  as it waited for the signed copy.
+- **A client's person** holds the CLIENT role alone, and an Admin gives them
+  projects (`client_project_access`). They see the plans of those projects,
+  print them and sign column C; everything else is refused by the client fence
+  (`client-fence.ts`) in the authentication hook, because many routes answer
+  any signed-in person. In the app they see Quality Control only.
+- The upload of a plan signed on paper goes, with its table (migration 92).
+
+**Consequences:** No scan to chase: the plan's signatures are in the record as
+the work is done, and the data pack prints them. The client needs a login and
+must be given their project; a client who would rather sign on paper can't be
+recorded until they have one. Migrations 91 (the role) and 92; the role's
+enum value can't be removed, so 91's rollback leaves it.
+
+### ADR-062 — A concession is approved on screen, row by row, and released by the Workshop Manager
+**Date:** 2026-12-02 · **Status:** Accepted · Supersedes ADR-058 · Amends ADR-051 and ADR-054
+
+**Context:** Under ADR-058 the Concession Request (FORM-AFRI-QAS-003) was
+printed, signed by hand by two Quality Engineers and stamped, and its scan
+uploaded before the outcome was recorded. With the quality plan signed in the
+system (ADR-061), the owner asked on 2 Dec 2026 for the concession to be fully
+digital too, with nothing handwritten. The answers given: the Engineering row
+is still a second Quality Engineer; the requester is the person inside
+Afrinov who asked for the concession, always; the form's bottom "Afrinov" row
+records a final release by the Workshop Manager; a click with a confirmation
+is enough; and the stamp is replaced by a printed mark such as "Approved in
+Afrinov OMS, 02/12/2026".
+
+**Decision:**
+- **Rows** (`concession-approvals.ts`): Quality by a Quality Engineer;
+  Engineering by a second, different Quality Engineer; the requester by
+  whoever raised the concession; the release by the Workshop Manager, only
+  once the other three are given, which makes the concession APPROVED. Each
+  is a click with a confirmation, by role (Admin only by holding it), kept on
+  the record (`fields.approvals`) and as an event of it. No migration.
+- **Rejection**: Quality, Engineering or the release may reject it with
+  reasons, which ends it (REJECTED, `fields.rejection`); the requester
+  withdraws rather than rejects.
+- **No more changes** once anyone has approved it: withdraw and raise another.
+- **The print** fills each row with the name, "Approved" and the date, the
+  rejection's reasons, and "Approved in Afrinov OMS, <date>" (or "Rejected in
+  Afrinov OMS") where the stamp was. It is the concession's page in the data
+  pack; a concession signed on paper before keeps its scan.
+- **No signed copy** is uploaded for a concession any more (amends ADR-054);
+  the requester's name is the raiser's, no longer typed.
+- **Approvals page**: a concession waits on whoever may give its next row,
+  the Workshop Manager among them.
+
+**Consequences:** A concession is decided where it is raised, with who
+approved each row and when on record; nothing is chased on paper. Every
+requester must be someone with an account who raises the concession.
+
+### ADR-063 — A Request for Inspection precedes the inspection report, and holds its step
+**Date:** 2026-12-02 · **Status:** Accepted · Amends ADR-051, ADR-054 and ADR-061
+
+**Context:** Afrinov's Request for Inspection (FORM-AFRI-QAS-008) asks for an
+inspection of an operation of the QCP, with 48 hours' notice. The owner asked
+on 2 Dec 2026 for it in the system, ahead of the Dimensional Inspection
+Report. The answers given: the inspection is done inside Afrinov; the Workshop
+Manager raises the request and the Quality Engineer works on the report; the
+report's items (part number and description) come from the request and aren't
+edited in the report; the step's sign-off waits for the inspection; and the
+request needn't go in the data pack.
+
+**Decision:**
+- **A record of its own** (`INSPECTION_REQUEST`, migration 93; numbered
+  RFI-[job]-001): raised only by the Workshop Manager role, on a step of the
+  plan in force, with the form's fields (to, attention, company, PO number,
+  items, types of inspection, additional parties, inspection required,
+  proposed date, contact, address). The operation and its Quality check point
+  (Hold, Witness, Verify, Review) are the step's, fixed when it is raised.
+- **48 hours' notice**: the proposed date is at least two days after today
+  (South African).
+- **The report comes from the request**: an inspection report is prepared
+  only by the Quality Engineer role, from an open request of the project
+  (`inspection_request_id`, migration 94), one at a time (a withdrawn report
+  doesn't count); its parts are the request's items, their number and name
+  fixed, and it is on the request's step. The request isn't changed or
+  withdrawn while its report stands.
+- **The step waits**: the step's columns B and C (Quality and the client)
+  aren't signed while a request on it is open; column A (the workshop) is.
+  Closing the report closes the request.
+- **Printed** on FORM-AFRI-QAS-008 as the paper, with "Requested in Afrinov
+  OMS" and the date where it was signed. **Not in the data pack.**
+- The Approvals page shows the Quality Engineer each request whose report
+  isn't prepared.
+
+**Consequences:** A report now always starts from a request: an inspection
+report can't be prepared on its own any more (those prepared before keep
+working). The Workshop Manager no longer prepares reports. A hold point on
+the plan is still not enforced by the plan alone: a step waits only once an
+inspection of it is requested.
+
+### ADR-064 — A Dimensional Inspection Report is measured and signed on screen
+**Date:** 2026-12-02 · **Status:** Accepted · Amends ADR-054 and ADR-059
+
+**Context:** Under ADR-054 and ADR-059 the report was printed, the floor wrote
+the measured sizes and the disposition by hand, the Quality Engineer signed it,
+QC stamped it, and the scan was uploaded before the report was closed. The
+owner asked on 2 Dec 2026 for this to be fully digital, as the concession is
+(ADR-062). The answers given: only the Quality Engineer enters readings; the
+internal sheet's Created by is whoever measured, Reviewed by a Quality
+Engineer, Approved by the Workshop Manager, and the external sheet keeps the
+Quality Engineer only; a reading out of tolerance rejects its part and raises
+an NCR; and no paper fallback.
+
+**Decision:**
+- **Readings on screen** (`inspection-readings.ts`, the same rules in the
+  frontend's `lib/inspection.ts`): the Quality Engineer role saves each row's
+  reading (MEASURE) and may add rows while measuring. A tolerance is read into
+  limits where it can be (±2, +0.5/-0, 1036-1040, min, max) and the reading
+  marked IN or OUT; otherwise the Quality Engineer judges it PASS or FAIL.
+- **Submitting** (SUBMIT, the Quality Engineer): blank rows are dropped, every
+  other row needs its reading and a result; a part with a row OUT or FAIL is
+  rejected and an NCR raised for it (sources Quality, the out-of-tolerance
+  rows in its description, the report as its document reference), its number
+  on the report; the submitter signs Created by.
+- **Signing**: an internal report is PENDING (migration 95) until REVIEW by a
+  Quality Engineer and APPROVE by the Workshop Manager role, which closes it
+  and its request; an external report closes on submission. A submitted
+  report is sent back (SEND_BACK, with a reason) by whoever would sign next:
+  its readings and NCRs stay, its signatures and dispositions go.
+- **Printed** with the readings (out of tolerance in red), each part's
+  disposition, NCR, Quality Engineer and date, the three signature rows filled
+  with names, "Approved" and dates, and "Inspected in Afrinov OMS" where the
+  stamp was. **No signed copy** is uploaded; the generated page is its page in
+  the data pack, and a report not yet approved is a gap.
+- A report signed on paper before keeps its scan and its close from the sheet.
+
+**Consequences:** The floor's measurements are data, checked against the
+tolerance as they are entered, with who entered and signed what on record.
+Every reading is entered by a Quality Engineer, on a device on the floor or
+afterwards. An instrument register with calibration dates is left for later.
+
+### ADR-065 — A hydraulic cylinder test is entered on screen; its release is signed on paper
+**Date:** 2026-12-03 · **Status:** Accepted · Amends ADR-063
+
+**Context:** Afrinov tests hydraulic cylinders on some jobs and records it on
+its Hydraulic Cylinder Test Report Sheet (a stroke test, a static pressure
+test, nine final checks, and the approval of the technician, Quality and the
+Workshop supervisor; job 1420's two sheets were the example). The request for
+inspection could tick "Pressure test", but nothing followed from it. The owner
+asked on 3 Dec 2026 for the test in the system. The answers given: the test is
+internal and Quality checks it; a pressure test step is added to a job's plan
+only where the job needs one; the pressure drop must be zero, any drop fails
+the test; the Quality Engineer enters the results and types the hydraulic
+technician's name; the Workshop supervisor, who has no account, signs the
+release on the printed sheet; a request asking for both a dimensional
+inspection and a pressure test closes once both reports are closed; and a
+double acting cylinder is tested at one pressure, checking only that it
+retracts as it should once the setup is changed to return it.
+
+**Decision:**
+- **A record of its own** (`CYLINDER_TEST`, migration 96; numbered
+  HCT-[job]-001), prepared only by the Quality Engineer role from an open
+  request that ticks Pressure test, one sheet per cylinder: the request's
+  items, their serial number and description fixed (migration 97). A request
+  now takes one report of each kind it asks for: the cylinder test for
+  Pressure test, the dimensional inspection report for anything else
+  (`reportsAskedFor`); it closes once each is closed, and its step's Quality
+  and client clearances wait until then.
+- **Entered on screen** (`cylinder-test.ts`, mirrored in the frontend's
+  `lib/cylinderTest.ts`): each cylinder's details (single or double acting,
+  bore, rod, stroke, operating and test pressure, hydraulic fluid), up to five
+  stroke cycles (extend pressure, stroke achieved, leakage, remarks, and for a
+  double acting cylinder whether it retracted), the static pressure test (test
+  pressure, hold time, pressure drop, leakage, rod movement) and the nine
+  final checks.
+- **Judged by the system**: a cylinder fails on a stroke short of its length,
+  any leak, a failed retract, **any pressure drop at all**, rough rod
+  movement, or a final check answered NO; an NCR is raised for it on
+  submission (sources Quality, the failures in its description).
+- **Signed**: submitting (the Quality Engineer, with the technician's name)
+  signs it as tested by the technician and verified by Quality, and makes it
+  PENDING; it prints on Afrinov's sheet with the Workshop supervisor's release
+  left blank, is signed on paper, and the scan's upload (`signed_copy`) closes
+  it. Sent back with a reason before then, it is entered again, its NCRs kept.
+- **In the data pack** under the index's test reports item (the template's
+  TEST item takes CYLINDER_TEST), its signed scan in place of the printed sheet,
+  a gap until it is uploaded.
+
+**Consequences:** A cylinder's test is data, judged as it is entered, with the
+technician, Quality and the date on record; only the supervisor's release is
+on paper. A pressure test step goes on a job's plan by hand where it needs
+one; the template is unchanged.
+
+### ADR-066 — A signer's remark with a clearance on the plan
+**Date:** 2026-12-03 · **Status:** Accepted · Amends ADR-061
+
+**Context:** Each step of a Quality Control Plan has one Remarks box, written
+by whoever drafts the plan and fixed with it at approval. The Workshop
+Manager, the Quality Engineer and the client's person clear their columns in
+the system (ADR-061) but could say nothing as they did, while on the paper
+plan people write in the Remarks column as the job goes ("witnessed with the
+client's representative", "two welds re-tested"). The owner asked on 3 Dec
+2026 for the parties to be able to add their remarks, and for them to be
+optional.
+
+**Decision:**
+- **A remark goes with a clearance** (`quality_plan_sign_offs.remark`,
+  migration 98): whoever signs a step's column may add one of their own, up
+  to 500 characters, never required. It is theirs alone: no one edits
+  another's, and taking the clearance back takes its remark too.
+- **The plan's own remarks are unchanged**: written by those who draft it and
+  fixed at approval, as the rest of the approved plan.
+- **Shown and printed under the step's remarks**, each as "A (PM): …" with
+  its column and the signer's initials; on screen with their name and date.
+- **Kept across revisions**: a clearance carried to a new revision
+  (ADR-061) carries its remark. Audited with the clearance.
+
+**Consequences:** What happened at a step is recorded by the person who
+cleared it, on the plan, instead of in emails or on a paper copy. Remarks
+can't be required at a Witness or Hold point; that is left to the parties.
+
+### ADR-067 — The pressure test picked per item: single acting, double acting or mechanical seal
+**Date:** 2026-12-04 · **Status:** Accepted · Amends ADR-065
+
+**Context:** ADR-065 put Afrinov's Hydraulic Cylinder Test Report Sheet on
+screen, one sheet per cylinder, the cylinder's type among its details. The
+owner pointed out on 4 Dec 2026 that a pressure test is one of three, each with
+its own record sheet: the Single Acting Cylinder Test, the Double Acting
+Cylinder Test and the Mechanical Seal Test, and that the Quality Engineer picks
+the test an item takes. The mechanical seal sheet (a low pressure water leak
+test) had no place in the system. The double acting form in use (AFRI-1420)
+is the single acting one with "DOUBLE ACTING CYLINDER" in its section
+headings; the seal sheet of AFRI-1437 shows a seal passed with no leakage and
+every final check YES, and carries no number of its own.
+
+**Decision:**
+- **The test is picked for each item** (`testType` on each sheet:
+  SINGLE_ACTING, DOUBLE_ACTING or MECHANICAL_SEAL), first among its details;
+  the sheet that follows is that test's. Only the picked test's sections are
+  kept.
+- **A cylinder test is as before** (ADR-065): the cylinder's details, the
+  stroke test (with a Retracted column for a double acting cylinder, which the
+  paper form lacks), the static pressure test with no drop allowed, and the
+  nine final checks, its headings naming the single or double acting cylinder.
+- **A mechanical seal test is its own sheet**: seal type, serial number (the
+  request's item), test pressure and test medium; the water pressure test
+  (test pressure, hold time in minutes, leakage, remarks); and its six final
+  checks. **It passes only with no leakage and every final check YES**;
+  anything else fails it and raises its NCR, as a cylinder's does.
+- **One record holds both**: a request's items may mix cylinders and seals,
+  each printed on its own sheet. The record keeps its number (HCT-…), as the
+  paper sheets carry none; on screen it is now the "Pressure test".
+- **Sheets entered before** this keep their cylinder type, read as the test.
+
+**Consequences:** A seal is tested and released on the same record as the
+cylinders of its request, on Afrinov's own sheet, with no new kind, status or
+migration. The number's prefix still says HCT for a record of seals only.
+
+### ADR-068 — A Certificate of Conformance dated, with its part and its scope
+**Date:** 2026-12-04 · **Status:** Accepted · Amends ADR-054
+
+**Context:** The Certificate of Conformance (ADR-054) carried the order, item,
+delivery address, drawing and quantity, with a general statement, and was
+dated by hand when signed. Certificates of compliance issued to clients, as
+the owner showed on 4 Dec 2026, are dated when issued, name the part and its
+revision, and say in a Remarks line what each certifies. One part may have
+several, each for its own scope: trial assembly as per the drawing, seals as
+per the bill of materials, fasteners as per the bill of materials. A
+certificate of compliance is the same document as Afrinov's Certificate of
+Conformance, issued to the client.
+
+**Decision:**
+- **Dated when issued** (`issueDate`): today unless another date is given,
+  printed under the certificate number. The signature keeps its own date.
+- **The part and its revision** (`partNumber`, optional), e.g. CH9753 Rev E,
+  printed under the item.
+- **What it certifies** (`remarks`, optional, up to 300 characters), printed
+  in a Remarks row above the Quality Representative; it names the record
+  ("Certificate of Conformance, Seals inspected as per the BOM…") so a job's
+  certificates are told apart in its records and its data pack.
+- **One per scope**: a job may already have more than one certificate
+  (AFRI-COC-[job], AFRI-COC-[job]-2, …); each is printed, signed, stamped and
+  its scan uploaded as before. No new kind of record.
+- Certificates issued before print as they did, without the rows they lack.
+
+**Consequences:** A certificate for each scope of a delivery is issued in the
+system, as the client receives them, with no migration.
+
+### ADR-069 — A concession request is raised by the Quality Engineer
+**Date:** 2026-12-04 · **Status:** Accepted · Amends ADR-051, ADR-062
+
+**Context:** A concession request (FORM-AFRI-QAS-003) could be raised by the
+Quality Engineer or the Workshop Manager (ADR-051), whoever raised it giving
+the requester's approval (ADR-062). The owner decided on 4 Dec 2026 that the
+request comes from the Quality Engineer, not the Workshop Manager.
+
+**Decision:**
+- **Only a Quality Engineer raises a concession request.** The Workshop
+  Manager is refused, and New record no longer offers it to them; they still
+  raise NCRs, queries and documents, and an NCR may say a concession is
+  needed.
+- **The rows are unchanged:** Quality and Engineering by two different
+  Quality Engineers, the requester's approval by whoever raised it (now a
+  Quality Engineer, who may also give one of the other two), and the release
+  by the Workshop Manager once the other three are given.
+- **Concessions raised by the Workshop Manager before** keep them as their
+  requester.
+
+**Consequences:** A deviation is put to the client by Quality; the workshop's
+say is the release.
+
+### ADR-070 — A Request for Inspection raised by the Quality Engineer too
+**Date:** 2026-12-04 · **Status:** Accepted · Amends ADR-063
+
+**Context:** A Request for Inspection (FORM-AFRI-QAS-008, ADR-063) could be
+raised only by the Workshop Manager, so the Quality Engineer could prepare no
+inspection report or pressure test until the workshop had asked. NCRs and
+technical queries could already be raised, and finished, by the Quality
+Engineer. The owner decided on 4 Dec 2026 that the Quality Engineer need not
+wait for the Workshop Manager: either may raise a request, and the form shows
+who did.
+
+**Decision:**
+- **Either the Workshop Manager or a Quality Engineer raises a request**, on
+  a step of the plan in force, with its items, its types and **48 hours'
+  notice for everyone**. Everything after is unchanged: the Quality Engineer
+  prepares its reports, the step's Quality and client clearances wait on it,
+  and it closes with them.
+- **It shows who raised it, in what role** (`requestedAs`: WORKSHOP_MANAGER
+  or QUALITY_ENGINEER, kept when it is raised; the Workshop Manager's when the
+  person holds that role). The form prints "Requested by" as their name and
+  role, e.g. "M. Khoza, Quality Engineer"; the contact person and number are
+  theirs unless changed. Requests raised before read as the Workshop
+  Manager's, the only one who could raise them.
+- NCRs and technical queries are unchanged: either raises them.
+
+**Consequences:** Quality can call an inspection itself; the same Quality
+Engineer may raise a request and prepare its report.
+
+### ADR-071 — The data pack index signed off in the system
+**Date:** 2026-12-04 · **Status:** Accepted · Amends ADR-053
+
+**Context:** The data pack index (ADR-053) was printed, signed by hand in its
+approval block (Afrinov Workshop and Afrinov Quality), stamped, and its scan
+uploaded. The system knew who uploaded the scan, not who signed or when. Both
+rows are Afrinov's own people; no client signs the index. The owner decided on
+4 Dec 2026 to sign it off in the system, as the plan, the concession and the
+inspection report already are (ADR-061, ADR-062, ADR-064): Quality first, then
+the Workshop; the Director may stand in for the Workshop Manager; and the
+paper way stays for a client who asks for it.
+
+**Decision:**
+- **Afrinov Quality signs off first**, by a Quality Engineer, confirming the
+  items. This **locks the draft**: it isn't edited until the sign-off is taken
+  back.
+- **Then Afrinov Workshop**, by the Workshop Manager or the Director standing
+  in, as for approving a plan (ADR-055). This **signs the index** and
+  supersedes the one signed before, as uploading its scan did.
+- **Two different people.** Whoever signed off as Quality can't sign off as
+  the Workshop, even holding both roles.
+- **Each sign-off keeps** the signer, their name and role as they were, the
+  time, an optional remark (up to 500 characters), and a **SHA-256 of the
+  items** signed off (`data_pack_index_sign_offs`, migration 99). The
+  Workshop is refused if the items differ from those Quality signed off. A
+  confirmation says what the sign-off means.
+- **Take back:** each signer may take back their own sign-off while the index
+  is a draft; once signed, it changes only by a new revision.
+- **Send back:** the Workshop Manager or the Director may send the draft back
+  with what to change. Quality's sign-off is taken back and the note shows on
+  the draft until Quality signs off again. Indexes to sign off and those sent
+  back are on Approvals (`GET /data-pack-indexes/waiting`).
+- **Printed**, an index signed off in the system shows each row's initial and
+  surname, "Signed off in system" and the date, and a line that it was signed
+  off in the Afrinov Operations Management System in place of the stamp; no
+  stamp is drawn. It is the pack's index page.
+- **Paper stays for a client who asks:** a draft still prints blank and an
+  uploaded signed copy still signs it; a sign-off begun in the system gives
+  way to the scan (kept in the audit log). Indexes signed on paper before keep
+  their scans.
+- Every sign-off, take-back and send-back is audited.
+- **The database rule on a signed index** (migration 87) now allows a signed
+  or superseded index either its whole signed copy or, signed off in the
+  system, none at all; its sign-offs are the record. The rollback restores the
+  old rule NOT VALID, so indexes already signed off don't stop it.
+
+**Consequences:** The index's authorization is recorded in the system against
+each person, like the other quality sign-offs. Its strength rests on each
+person keeping their own login. A client's contract asking for wet signatures
+still decides for that client.
+
+### ADR-072 — A failed pressure test is tested again until it passes, every attempt kept
+**Date:** 2026-12-04 · **Status:** Accepted · Amends ADR-065, ADR-067
+
+**Context:** A pressure test (ADR-065) was submitted once: a failed item raised
+its NCR, but the test still went for the Workshop supervisor's release, and a
+retest meant sending it back and entering it again over the failed figures.
+The owner said on 4 Dec 2026 that a project usually takes one type of test,
+two cylinders being tested at the same time, never two types on one item; and
+that a test that fails is done again and again, the item stripped or changed
+as needed, until it passes, while one that passes the first time is not
+repeated. The owner chose to show the client every attempt, the failed ones
+included.
+
+**Decision:**
+- **Each submission is an attempt** (`fields.attempts`): its number, date,
+  technician, Quality's verification and the sheets tested in it, kept as
+  submitted. A test submitted before has its one attempt read from its fields.
+- **A failed item is retested alone.** A submission with a failure keeps the
+  test open: the items that passed keep their result and date; a failed item
+  waits for its retest, its details and NCR kept, its readings and checks
+  cleared. The next attempt takes only what is still to pass.
+- **One NCR per item.** A first failure raises it; a failure again is added to
+  it (`RETEST_FAILED`), with the attempt and date; whatever NCR is given for
+  the item, the one raised stays.
+- **The release is signed once, after every item has passed.** A test with a
+  failed item can't be released; one submitted failed before this is sent back
+  to be retested.
+- **Send back undoes the last attempt only**, its figures kept for correction;
+  what passed in an earlier attempt keeps its result.
+- **The print shows every attempt**, a page per item per attempt, marked
+  "Attempt N of M", a failed attempt's page marked not released; while open,
+  the items waiting for their retest follow. The data pack takes the same pages,
+  and the signed release is a scan of them.
+- **No limit on attempts**, and no rule of one test type per pressure test: the
+  owner said "usually", so a mixed test stays possible (ADR-067).
+
+**Consequences:** The test record shows how the item came to pass, beside its
+NCR. The client sees the failures; the cylinders that passed first time are not
+re-dated by another's retest.

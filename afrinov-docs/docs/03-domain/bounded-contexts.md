@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-002</b></td>
 <td align="center"><b><i>Bounded Contexts</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-03 by="Ntokozo Maselala" body=71b9613faa95 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=2d300cbf9905 -->
 
 # Bounded Contexts
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality, Sales and job tracking added against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality, Sales and job tracking added against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control against 03de161, 2026-12-03
 
 ```
 +----------------------------+
@@ -50,7 +50,7 @@
 | Quality Context            |      | Sales Context              |
 | (module quality/, ADR-049) |      | (module sales/)            |
 | QualityPlan (+steps,       |      | SalesRfq (+lines)          |
-|  signed copy)              |      | LabourRate                 |
+|  sign-offs)                |      | LabourRate                 |
 | QualityRecord (+events,    |      | reads Procurement RFQ      |
 |  files)                    |      |  quotes for a project      |
 | DataPackIndex, DataPack    |      +-------------+--------------+
@@ -101,8 +101,8 @@ runs), `health/`.
   report and unit costs (ADR-041).
 - Quality moves no stock. It reads the project and its users' roles, and a
   project's close reads Quality back: a project is completed only with no
-  draft plan, no open NCR and, once a plan is approved, its signed copy
-  uploaded (ADR-051, ADR-056).
+  draft plan, no open NCR and every clearance on the plan in force signed
+  (ADR-051, ADR-061).
 - Sales prices a job from the project's Procurement RFQ quotes and the
   labour rates, and writes nothing in Procurement.
 - Project Control moves no stock and writes nothing in Sales, Procurement or

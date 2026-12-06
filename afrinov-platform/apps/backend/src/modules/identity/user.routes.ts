@@ -7,7 +7,11 @@ import { newPasswordSchema } from './auth.routes.js';
 import { listSignIns, SIGN_IN_OUTCOMES } from './sign-in-log.js';
 import { Errors } from '../../shared/errors.js';
 
-const ROLE_NAMES = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER'] as const;
+const ROLE_NAMES = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER', 'CLIENT'] as const;
+// A telephone, printed beside the person's name on the plans they sign (ADR-061).
+const phoneSchema = z.string().trim().max(30).nullable().optional();
+// For a client's person: the projects whose quality plans they see and sign (ADR-061).
+const clientProjectsSchema = z.array(z.string().trim().min(1).max(50)).max(200).optional();
 
 export const createUserSchema = z.object({
   email: z.email(),
@@ -16,12 +20,16 @@ export const createUserSchema = z.object({
   roleNames: z.array(z.enum(ROLE_NAMES)).min(1),
   // A starting password unless false: chosen again by the person at first sign-in (ADR-036).
   mustChangePassword: z.boolean().optional(),
+  phone: phoneSchema,
+  clientProjects: clientProjectsSchema,
 });
 
 export const updateUserSchema = z.object({
   name: z.string().min(1).optional(),
   active: z.boolean().optional(),
   roleNames: z.array(z.enum(ROLE_NAMES)).min(1).optional(),
+  phone: phoneSchema,
+  clientProjects: clientProjectsSchema,
 });
 
 /** Filters for the sign-in log (system audit F3). Dates are days (YYYY-MM-DD) in South Africa; `to` takes in the whole day. */

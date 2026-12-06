@@ -1,6 +1,7 @@
 import { useAuth } from '../auth';
+export { isClientOnly } from '../lib/clientRole';
 
-export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER';
+export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER' | 'CLIENT';
 
 export function useHasRole(requiredRoles: RoleName | RoleName[]): boolean {
   const { user } = useAuth();
@@ -87,11 +88,11 @@ export const PERMISSION_ROLES = {
   'labourRates:manage': ['WORKSHOP_MANAGER'], // manage:labour_rates
   'labourRates:view': ['WORKSHOP_MANAGER', 'SALES', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO'], // manage:labour_rates or view:sales_rfq
   // ADR-049: a project's Quality Control Plan. A project's own manager sees its plan too (canSeeQualityPlan).
-  'quality:view': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO'], // view:quality
+  'quality:view': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'CLIENT'], // view:quality; a client's person sees only their projects' plans (ADR-061)
   'quality:manage': ['QUALITY_ENGINEER'], // manage:quality (the data pack and its index; a plan is drafted with quality:draft and approved by role: canApproveQualityPlan)
   // ADR-055: the Quality Engineer drafts a plan, and the Workshop Manager may too.
   'quality:draft': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'], // manage:quality or contribute:quality
-  'quality:waiting': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR'], // the Approvals page: plans to approve (the Director standing in, ADR-055), plans sent back, and records; plans are signed on paper (ADR-056)
+  'quality:waiting': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR'], // the Approvals page: plans to approve (the Director standing in, ADR-055), plans sent back, and records; plans are signed on the plan's page (ADR-061)
   'users:manage': [], // manage:users (ADMIN only)
   'dataChecks:manage': ['STORE_CONTROLLER'], // manage:data_exceptions (the Data to check page, ADR-048)
   // Project Control (ADR-060). A project's own manager sees its budget and spend too (canSeeProjectMoney).

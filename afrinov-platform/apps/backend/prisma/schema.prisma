@@ -40,6 +40,8 @@ enum RoleName {
   QUALITY_ENGINEER
   // Records each worker's day for the Workshop Manager to approve (ADR-060).
   TIMEKEEPER
+  // A client's person: signs column C of the plans of the projects they are given, and sees nothing else (ADR-061).
+  CLIENT
 }
 
 // The signatures an order can need, in the order they are signed.
@@ -63,6 +65,8 @@ model User {
   // Signing out (system audit F7): a sign-in that began before this is refused,
   // so the signed-out token, and any copy of it, stops working at once.
   signedOutBefore    DateTime? @map("signed_out_before")
+  // Printed beside their name on the plans they sign (ADR-061).
+  phone              String?
   // No longer read: who signs an order goes by role and the order's value. Kept
   // so older records keep their history.
   approvalLimit      Decimal?  @map("approval_limit") @db.Decimal(18, 2)
@@ -115,7 +119,9 @@ model User {
   createdQualityPlans     QualityPlan[]               @relation("QualityPlanCreatedBy")
   approvedQualityPlans    QualityPlan[]               @relation("QualityPlanApprovedBy")
   sentBackQualityPlans    QualityPlan[]               @relation("QualityPlanSentBackBy")
-  qualityPlanSignedCopies QualityPlanSignedCopy[]
+  qualitySignOffs         QualityPlanSignOff[]        @relation("QualitySignOffBy")
+  clientProjects          ClientProjectAccess[]       @relation("ClientProjectUser")
+  clientProjectsGranted   ClientProjectAccess[]       @relation("ClientProjectGrantedBy")
   createdQualityRecords   QualityRecord[]             @relation("QualityRecordCreatedBy")
   qualityRecordEvents     QualityRecordEvent[]        @relation("QualityRecordEventActor")
   uploadedQualityFiles    QualityFile[]               @relation("QualityFileUploadedBy")
@@ -123,6 +129,8 @@ model User {
   approvedDataPacks       DataPack[]                  @relation("DataPackApprovedBy")
   dataPackIndexesCreated  DataPackIndex[]             @relation("DataPackIndexCreatedBy")
   dataPackIndexesSigned   DataPackIndex[]             @relation("DataPackIndexSignedBy")
+  dataPackIndexesSentBack DataPackIndex[]             @relation("DataPackIndexSentBackBy")
+  dataPackIndexSignOffs   DataPackIndexSignOff[]      @relation("DataPackIndexSignOffBy")
   indexTemplateItems      DataPackIndexTemplateItem[]
   // Project Control (ADR-060).
   acceptedBudgets         ProjectBudget[]             @relation("ProjectBudgetAcceptedBy")
@@ -381,6 +389,7 @@ model Project {
   qualityRecords        QualityRecord[]
   dataPackIndexes       DataPackIndex[]
   dataPacks             DataPack[]
+  clientAccess          ClientProjectAccess[]
   budgets               ProjectBudget[]
 
   @@index([status])
@@ -712,35 +721,59 @@ model QualityPlan {
   sentBackById      String?           @map("sent_back_by_id")
   sentBackAt        DateTime?         @map("sent_back_at")
 
-  project    Project                @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
-  createdBy  User                   @relation("QualityPlanCreatedBy", fields: [createdById], references: [id])
-  approvedBy User?                  @relation("QualityPlanApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
-  sentBackBy User?                  @relation("QualityPlanSentBackBy", fields: [sentBackById], references: [id])
+  project    Project           @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  createdBy  User              @relation("QualityPlanCreatedBy", fields: [createdById], references: [id])
+  approvedBy User?             @relation("QualityPlanApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  sentBackBy User?             @relation("QualityPlanSentBackBy", fields: [sentBackById], references: [id])
   steps      QualityPlanStep[]
   dataPacks  DataPack[]
-  signedCopy QualityPlanSignedCopy?
 
   @@unique([projectNumber, revision])
   @@index([status])
   @@map("quality_plans")
 }
 
-// The plan signed on paper by the Workshop supervisor, the Quality Engineer and
-// the client, stamped and scanned once every step is signed (ADR-056). A table
-// of its own, so the file is never read with the plan; a wrong scan is replaced.
-model QualityPlanSignedCopy {
-  planId       String   @id @map("plan_id")
-  fileName     String   @map("file_name")
-  contentType  String   @map("content_type")
-  size         Int
-  data         Bytes
-  uploadedById String   @map("uploaded_by_id")
-  uploadedAt   DateTime @default(now()) @map("uploaded_at")
+// Who cleared a step of the plan in force, and when (ADR-061): column A by the
+// Workshop Manager, B by the Quality Engineer, C by the client's person. A step
+// is cleared in a column only where that column has a check. Only added and,
+// by the signer, taken back; on a revision's approval they follow their steps.
+enum QualityParty {
+  A
+  B
+  C
+}
 
-  plan       QualityPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
-  uploadedBy User        @relation(fields: [uploadedById], references: [id])
+model QualityPlanSignOff {
+  id         String       @id @default(uuid())
+  stepId     String       @map("step_id")
+  party      QualityParty
+  signedById String       @map("signed_by_id")
+  signedAt   DateTime     @default(now()) @map("signed_at")
+  // ADR-066: the signer's own remark, optional, given as they sign.
+  remark     String?
 
-  @@map("quality_plan_signed_copies")
+  step     QualityPlanStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  signedBy User            @relation("QualitySignOffBy", fields: [signedById], references: [id], onDelete: Restrict)
+
+  @@unique([stepId, party])
+  @@index([signedById])
+  @@map("quality_plan_sign_offs")
+}
+
+// The projects a client's person may see and sign for (ADR-061), given by an Admin.
+model ClientProjectAccess {
+  userId        String   @map("user_id")
+  projectNumber String   @map("project_number")
+  grantedById   String?  @map("granted_by_id")
+  grantedAt     DateTime @default(now()) @map("granted_at")
+
+  user      User    @relation("ClientProjectUser", fields: [userId], references: [id], onDelete: Cascade)
+  project   Project @relation(fields: [projectNumber], references: [projectNumber], onDelete: Cascade)
+  grantedBy User?   @relation("ClientProjectGrantedBy", fields: [grantedById], references: [id])
+
+  @@id([userId, projectNumber])
+  @@index([projectNumber])
+  @@map("client_project_access")
 }
 
 model QualityPlanStep {
@@ -761,8 +794,9 @@ model QualityPlanStep {
   clientCheck          QualityCheck? @map("client_check")
   remarks              String?
 
-  plan    QualityPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
-  records QualityRecord[]
+  plan     QualityPlan          @relation(fields: [planId], references: [id], onDelete: Cascade)
+  records  QualityRecord[]
+  signOffs QualityPlanSignOff[]
 
   @@unique([planId, stageNo, position])
   @@map("quality_plan_steps")
@@ -2220,6 +2254,10 @@ enum QualityRecordKind {
   DOCUMENT
   // A Dimensional Inspection Report (ADR-054): the sheet prepared in the system, measured and signed on paper.
   INSPECTION_REPORT
+  // A Request for Inspection (ADR-063): the Workshop Manager asks Quality to inspect a step; its report is prepared from it.
+  INSPECTION_REQUEST
+  // A Hydraulic Cylinder Test Report Sheet (ADR-065): stroke and static pressure tests of each cylinder of a request.
+  CYLINDER_TEST
 }
 
 // NCR: OPEN, CORRECTED, CLOSED. Concession: PENDING, APPROVED, REJECTED.
@@ -2253,32 +2291,37 @@ enum QualityDocumentSection {
 }
 
 model QualityRecord {
-  id               String                  @id @default(uuid())
-  projectNumber    String                  @map("project_number")
-  kind             QualityRecordKind
+  id                  String                  @id @default(uuid())
+  projectNumber       String                  @map("project_number")
+  kind                QualityRecordKind
   // NCR-1404-001, CR-1404-001, TQ-1404-001, AFRI-COC-1404, DOC-1404-001.
-  number           String                  @unique
-  status           QualityRecordStatus
-  title            String
+  number              String                  @unique
+  status              QualityRecordStatus
+  title               String
   // The step of the plan it belongs to, if any; moved to the same step of a revision.
-  stepId           String?                 @map("step_id")
-  section          QualityDocumentSection?
-  documentRevision String?                 @map("document_revision")
+  stepId              String?                 @map("step_id")
+  section             QualityDocumentSection?
+  documentRevision    String?                 @map("document_revision")
   // The data pack index item it is filed under (ADR-053), by its key; null: by its section or kind.
-  indexItemKey     String?                 @map("index_item_key")
+  indexItemKey        String?                 @map("index_item_key")
+  // An inspection report: the Request for Inspection it was prepared from (ADR-063), its parts the request's items.
+  inspectionRequestId String?                 @map("inspection_request_id")
   // The form's fields, by kind (quality-record.service.ts).
-  fields           Json                    @default("{}")
-  createdById      String                  @map("created_by_id")
-  createdAt        DateTime                @default(now()) @map("created_at")
-  updatedAt        DateTime                @updatedAt @map("updated_at")
+  fields              Json                    @default("{}")
+  createdById         String                  @map("created_by_id")
+  createdAt           DateTime                @default(now()) @map("created_at")
+  updatedAt           DateTime                @updatedAt @map("updated_at")
 
-  project   Project              @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
-  step      QualityPlanStep?     @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  createdBy User                 @relation("QualityRecordCreatedBy", fields: [createdById], references: [id])
-  events    QualityRecordEvent[]
-  files     QualityFile[]
+  project           Project              @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  step              QualityPlanStep?     @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  createdBy         User                 @relation("QualityRecordCreatedBy", fields: [createdById], references: [id])
+  events            QualityRecordEvent[]
+  files             QualityFile[]
+  inspectionRequest QualityRecord?       @relation("InspectionReportRequest", fields: [inspectionRequestId], references: [id], onDelete: Restrict)
+  inspectionReports QualityRecord[]      @relation("InspectionReportRequest")
 
   @@index([projectNumber, kind])
+  @@index([inspectionRequestId])
   @@index([stepId])
   @@index([status])
   @@map("quality_records")
@@ -2409,12 +2452,43 @@ model DataPackIndex {
   signedData         Bytes?              @map("signed_data")
   signedUploadedById String?             @map("signed_uploaded_by_id")
   signedUploadedAt   DateTime?           @map("signed_uploaded_at")
+  // ADR-071: the latest send-back by the Workshop Manager or the Director, what to change.
+  sentBackNote       String?             @map("sent_back_note")
+  sentBackById       String?             @map("sent_back_by_id")
+  sentBackAt         DateTime?           @map("sent_back_at")
 
-  project          Project    @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
-  createdBy        User       @relation("DataPackIndexCreatedBy", fields: [createdById], references: [id])
-  signedUploadedBy User?      @relation("DataPackIndexSignedBy", fields: [signedUploadedById], references: [id], onDelete: Restrict)
+  project          Project                @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  createdBy        User                   @relation("DataPackIndexCreatedBy", fields: [createdById], references: [id])
+  signedUploadedBy User?                  @relation("DataPackIndexSignedBy", fields: [signedUploadedById], references: [id], onDelete: Restrict)
+  sentBackBy       User?                  @relation("DataPackIndexSentBackBy", fields: [sentBackById], references: [id])
   packs            DataPack[]
+  signOffs         DataPackIndexSignOff[]
 
   @@unique([projectNumber, revision])
   @@map("data_pack_indexes")
+}
+
+// ADR-071: a sign-off of a data pack index in the system: QUALITY by a Quality
+// Engineer first, then WORKSHOP by the Workshop Manager or the Director, two
+// different people. The name and role are kept as they were when signed, with
+// a SHA-256 of the items signed off.
+model DataPackIndexSignOff {
+  id         String   @id @default(uuid())
+  indexId    String   @map("index_id")
+  // QUALITY or WORKSHOP (checked in the database).
+  party      String
+  signedById String   @map("signed_by_id")
+  signerName String   @map("signer_name")
+  // QUALITY_ENGINEER for QUALITY; WORKSHOP_MANAGER or DIRECTOR for WORKSHOP.
+  signerRole String   @map("signer_role")
+  remark     String?
+  itemsHash  String   @map("items_hash")
+  signedAt   DateTime @default(now()) @map("signed_at")
+
+  index    DataPackIndex @relation(fields: [indexId], references: [id], onDelete: Cascade)
+  signedBy User          @relation("DataPackIndexSignOffBy", fields: [signedById], references: [id], onDelete: Restrict)
+
+  @@unique([indexId, party])
+  @@index([signedById])
+  @@map("data_pack_index_sign_offs")
 }

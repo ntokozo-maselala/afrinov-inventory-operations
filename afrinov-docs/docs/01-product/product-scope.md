@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-005</b></td>
 <td align="center"><b><i>Product Scope</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-03 by="Ntokozo Maselala" body=493d96eb14cf -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=e470240489c7 -->
 
 # Product Scope
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; in-scope list against 6bcf296, 2026-12-02 · validate with business owner before architecture sign-off
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; in-scope list against 6bcf296, 2026-12-02 · validate with business owner before architecture sign-off; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
 
 ## In scope (v1)
 - **Material master** — one record per trackable item, with category
@@ -47,8 +47,12 @@
   prove each step (NCRs, concessions, technical queries, Certificates of
   Conformance, documents, Dimensional Inspection Reports) and the data pack
   the client receives, replacing the paper file in OneDrive's `05 - Quality`
-  folders. Forms are printed from the system, signed on paper, and their scans
-  uploaded. *Built (ADR-049 to ADR-059, `04-processes/quality-control.md`);
+  folders. Requests for inspection are raised and tracked in the system, and
+  close with their reports; the plan, concessions, inspection reports and the
+  data pack index are signed off in the system (the index on paper too for a
+  client who asks); hydraulic cylinder tests are entered and verified on
+  screen; the COC and a cylinder test's release are signed on paper and their
+  scans uploaded. *Built (ADR-049 to ADR-059 and ADR-061 to ADR-072, `04-processes/quality-control.md`);
   the pilot on live projects has not started.*
 - **Project Control** — each job measured against what Sales sold it for:
   its budget from the quotation the client ordered, crews and planned hours
@@ -77,8 +81,13 @@
   actor reference, not an HR record.
 - **CRM / sales order management.** Pricing a job (Sales RFQs) is in scope;
   managing clients, leads and sales orders is not.
-- **Client access to quality records.** The client doesn't sign in: Quality
-  uploads the copy the client signed (decision of 25 Nov 2026).
+- **Client access beyond the plan.** A client account (the Client role,
+  ADR-061) signs in only to see the quality plans of the projects an Admin
+  gave it and to sign their column C, with each such project's own page (its
+  name and client); the client fence refuses it every other route. The plan
+  shows the number, kind, status and title of the records on each step, but
+  the records themselves, their files, the data pack and anything else stay
+  out of scope.
 - **Manufacturing execution / production scheduling** — machine loading,
   work orders and shop-floor sequencing. Job tracking (above) records a job's
   steps and dates; it does not schedule the workshop.

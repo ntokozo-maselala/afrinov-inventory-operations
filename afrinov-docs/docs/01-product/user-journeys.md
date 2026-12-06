@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-008</b></td>
 <td align="center"><b><i>Key User Journeys</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-03 by="Ntokozo Maselala" body=0a73a6d40f98 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=3a19b1f47f26 -->
 
 # Key User Journeys
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02; journey 8 against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; journey 8 against 03de161, 2026-12-03
 
 ## 1. Technician draws material for a job
 1. George needs 20x M16 bolts for project `AFRI-1325`.
@@ -90,13 +90,17 @@ month; the Stock used page filters by date range, project and recipient.
 1. A project starts: the Quality Engineer drafts its Quality Control Plan
    from the template; the Workshop Manager approves it (or sends it back with
    a note).
-2. The plan in force is printed and signed on paper, step by step, by the
-   Workshop supervisor, the Quality Engineer and the client as the work goes.
-   NCRs, certificates and inspection reports are raised against its steps;
-   forms are printed, signed and their scans uploaded.
+2. The plan in force is signed in the system, step by step and column by
+   column, by the Workshop Manager, the Quality Engineer and the client's
+   person as the work goes. Before an inspection, the Workshop Manager or a
+   Quality Engineer requests it; the Quality Engineer enters the inspection
+   report's readings (and a cylinder's hydraulic test, retested until it
+   passes) on screen. The Workshop column may be cleared meanwhile; the
+   step's Quality and client columns wait until those are closed. NCRs and concessions are raised against its steps; the COC
+   is printed, signed and its scan uploaded.
 3. The Data pack tab lists what is missing. The Quality Engineer may
    generate a version at any time, gaps and all, as a draft to check; once
-   the index and plan are signed and uploaded and nothing is missing, the
+   the index is signed, every clearance on the plan is given and nothing is missing, the
    latest version is approved, and the PDF goes to the client
    (`04-processes/quality-control.md`).
 

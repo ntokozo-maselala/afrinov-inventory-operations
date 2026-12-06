@@ -7,8 +7,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-const { mockGet, mockPost, mockPatch, mockDel, mockDownloadFrom, mockUploadPlan, auth } = vi.hoisted(() => ({
-  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(), mockDownloadFrom: vi.fn(), mockUploadPlan: vi.fn(),
+const { mockGet, mockPost, mockPatch, mockDel, mockDownloadFrom, auth } = vi.hoisted(() => ({
+  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(), mockDownloadFrom: vi.fn(),
   auth: { id: 'u-qe', roles: ['QUALITY_ENGINEER'] as string[] },
 }));
 vi.mock('../api/client', () => ({
@@ -16,7 +16,7 @@ vi.mock('../api/client', () => ({
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: auth.id, roles: auth.roles } }) }));
-vi.mock('../api/qualityFile', async (original) => ({ ...(await original<typeof import('../api/qualityFile')>()), downloadFrom: mockDownloadFrom, uploadPlanSignedCopy: mockUploadPlan }));
+vi.mock('../api/qualityFile', async (original) => ({ ...(await original<typeof import('../api/qualityFile')>()), downloadFrom: mockDownloadFrom }));
 
 const { QualityPlans, ProjectQuality, QualityWaiting } = await import('./Quality');
 const { ToastProvider } = await import('../components/Toast');
@@ -26,7 +26,7 @@ const step = (id: string, number: string, description: string, a: string | null,
   id, number, description, verificationDocument: null, dataBook: false, workshopCheck: a, qualityCheck: b, clientCheck: null, remarks: null, ...extra,
 });
 const plan = (extra: Record<string, unknown> = {}) => ({
-  id: 'qp-0', number: 'AFRI-02A-1404-06-05-02', projectNumber: 'AFRI-1404', projectName: 'Hot air manifold', client: 'Northam Platinum',
+  id: 'qp-0', number: 'AFRI-02A-1404-06-05-02', qcpNo: 'AFRI-001', projectNumber: 'AFRI-1404', projectName: 'Hot air manifold', client: 'Northam Platinum',
   revision: 0, status: 'DRAFT', clientOrderNumber: '4500606170', item: 'Hot Air Distribution Outlet Manifold', quantity: '90',
   drawingNumber: 'AFRI-05CB-032-D002', drawingRevision: '0', revisionNote: null,
   createdBy: { id: 'u-qe', name: 'M. Khoza' }, createdAt: '2026-11-26T08:00:00.000Z', updatedAt: '2026-11-26T08:00:00.000Z',
@@ -70,7 +70,6 @@ beforeEach(() => {
   mockPatch.mockReset().mockResolvedValue(plan());
   mockDel.mockReset().mockResolvedValue({ id: 'qp-0', discarded: true });
   mockDownloadFrom.mockReset().mockResolvedValue(undefined);
-  mockUploadPlan.mockReset().mockResolvedValue({});
 });
 
 describe('who may see and approve a plan', () => {
@@ -107,6 +106,11 @@ describe('Quality page', () => {
     expect(mockPost).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('combobox'));
     fireEvent.mouseDown(await within(dialog).findByRole('option', { name: /AFRI-1404/ }));
+    // The job, supplier and client come from the project, to check rather than type.
+    expect(within(dialog).getByLabelText('Job number')).toHaveValue('AFRI-1404');
+    expect(within(dialog).getByLabelText('Supplier')).toHaveValue('Afrinov (Pty) Ltd');
+    expect(within(dialog).getByLabelText('Client')).toHaveValue('Northam Platinum');
+    for (const label of ['Job number', 'Supplier', 'Client']) expect(within(dialog).getByLabelText(label)).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText(/Item, equipment or service/), { target: { value: 'Hot Air Distribution Outlet Manifold' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Draft plan' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/projects/AFRI-1404/quality-plans', {
@@ -114,13 +118,13 @@ describe('Quality page', () => {
     }, { idempotencyKey: expect.any(String) }));
   });
 
-  it('shows for each plan in force whether its signed copy is in (ADR-056)', async () => {
-    const row = (id: string, signedCopy: unknown) => ({ id, number: 'AFRI-02A-1404-06-05-02', projectNumber: id === 'a' ? 'AFRI-1404' : 'AFRI-1402', projectName: null, projectStatus: 'ACTIVE', client: null, revision: 0, status: 'APPROVED', item: `Item ${id}`, steps: 3, approvedBy: null, approvedAt: '2026-11-26T08:00:00.000Z', updatedAt: '2026-11-26T08:00:00.000Z', signedCopy });
-    mockGet.mockImplementation(async () => [row('a', null), row('b', { uploadedAt: '2026-11-27T08:00:00.000Z', uploadedBy: { id: 'u-qe', name: 'M. Khoza' } })]);
+  it('shows how far each plan in force is signed (ADR-061)', async () => {
+    const row = (id: string, progress: unknown) => ({ id, number: 'AFRI-02A-1404-06-05-02', projectNumber: id === 'a' ? 'AFRI-1404' : 'AFRI-1402', projectName: null, projectStatus: 'ACTIVE', client: null, revision: 0, status: 'APPROVED', item: `Item ${id}`, steps: 3, approvedBy: null, approvedAt: '2026-11-26T08:00:00.000Z', updatedAt: '2026-11-26T08:00:00.000Z', progress });
+    mockGet.mockImplementation(async () => [row('a', { cleared: 3, required: 7 }), row('b', { cleared: 7, required: 7 })]);
     render(<MemoryRouter><ToastProvider><QualityPlans /></ToastProvider></MemoryRouter>);
     const table = await screen.findByRole('table', { name: 'Quality plans' });
-    expect(within(within(table).getByText('Item a').closest('tr')!).getByText('Waiting for signed copy')).toBeInTheDocument();
-    expect(within(within(table).getByText('Item b').closest('tr')!).getByText(/Uploaded/)).toBeInTheDocument();
+    expect(within(within(table).getByText('Item a').closest('tr')!).getByText('3 of 7 signed (43%)')).toBeInTheDocument();
+    expect(within(within(table).getByText('Item b').closest('tr')!).getByText('All 7 signed (100%)')).toBeInTheDocument();
     expect(screen.queryByText(/Hold at/)).not.toBeInTheDocument();
   });
 
@@ -136,6 +140,12 @@ describe("A project's quality plan", () => {
   it('shows the plan as the QCP prints it, with who takes part in each step', async () => {
     renderProject();
     const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+    // The paper header: job and QCP numbers, Afrinov as the supplier, and the client.
+    const header = (term: string) => screen.getByText(term, { selector: 'dt' }).nextElementSibling;
+    expect(header('Job number')).toHaveTextContent('AFRI-1404');
+    expect(header('QCP No')).toHaveTextContent('AFRI-001');
+    expect(header('Supplier')).toHaveTextContent('Afrinov (Pty) Ltd');
+    expect(header('Client')).toHaveTextContent('Northam Platinum');
     const row = within(table).getByText('Dye Pen Test').closest('tr')!;
     expect(within(row).getAllByText('H')).toHaveLength(2);
     expect(within(row).getByText('W')).toHaveAttribute('title', 'Client: Witness');
@@ -249,10 +259,15 @@ describe("A project's quality plan", () => {
   it('opens a plan just drafted straight in Edit, but never an approved one', async () => {
     renderProject('/quality/AFRI-1404?edit=1');
     expect(await screen.findByRole('button', { name: 'Save plan' })).toBeInTheDocument();
+    // The paper header's job, plan number, supplier and client show in Edit too, not to be changed there.
+    for (const [label, value] of [['Job number', 'AFRI-1404'], ['QCP No', 'AFRI-001'], ['Supplier', 'Afrinov (Pty) Ltd'], ['Client', 'Northam Platinum']] as const) {
+      expect(screen.getByLabelText(label)).toHaveValue(value);
+      expect(screen.getByLabelText(label)).toBeDisabled();
+    }
     cleanup();
     plans = { approved: plan({ status: 'APPROVED', approvedAt: '2026-11-26T09:00:00.000Z' }), draft: null, revisions: [] };
     renderProject('/quality/AFRI-1404?edit=1');
-    expect(await screen.findByRole('button', { name: 'Print for signing' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Print' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save plan' })).not.toBeInTheDocument();
   });
 
@@ -265,50 +280,78 @@ describe("A project's quality plan", () => {
   });
 });
 
-// ADR-056: the plan in force is printed, signed on paper and its scan uploaded by the Quality Engineer.
-describe('The plan in force, signed on paper', () => {
+// ADR-061: the plan in force is signed in the system, column by column, and printed with the signers' initials.
+describe('The plan in force, signed in the system', () => {
+  // As the server counts it: 1.1 and 2.1 ask A and B, 3.1 A, B and C, seven in all; 1.1's A is given.
+  const signedA = { A: { by: { id: 'u-wm', name: 'D. Mokoena' }, initials: 'DM', at: '2026-11-27T08:00:00.000Z', remark: null } };
   const approved = (extra: Record<string, unknown> = {}) => plan({
-    status: 'APPROVED', approvedAt: '2026-11-26T09:00:00.000Z', approvedBy: { id: 'u-wm', name: 'D. Mokoena' }, signedCopy: null, ...extra,
+    status: 'APPROVED', approvedAt: '2026-11-26T09:00:00.000Z', approvedBy: { id: 'u-wm', name: 'D. Mokoena' }, progress: { cleared: 1, required: 7 },
+    stages: [
+      { stageNo: 1, name: 'Document Review', steps: [step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', { signOffs: signedA })] },
+      { stageNo: 2, name: 'Material Control', steps: [step('s-2', '2.1', 'Traceability', 'S', 'H', { verificationDocument: 'Material Certificates', dataBook: true })] },
+      { stageNo: 3, name: 'Workshop Fabrication', steps: [step('s-3', '3.1', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W' })] },
+    ],
+    ...extra,
   });
 
   beforeEach(() => {
     plans = { approved: approved(), draft: null, revisions: [] };
   });
 
-  it('prints the plan for signing, and offers nothing to sign on screen', async () => {
-    auth.roles = ['WORKSHOP_MANAGER'];
+  it('prints the plan in force, and shows how far it is signed', async () => {
     renderProject();
-    fireEvent.click(await screen.findByRole('button', { name: 'Print for signing' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Print' }));
     expect(mockDownloadFrom).toHaveBeenCalledWith('/quality-plans/qp-0/print', 'AFRI-02A-1404-06-05-02 QCP Rev 0.pdf');
-    expect(screen.getByText('Signed on paper')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Sign-off/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/steps cleared/)).not.toBeInTheDocument();
-    // The Quality Engineer uploads the signed copy, not the workshop.
-    expect(screen.queryByLabelText('Upload signed copy')).not.toBeInTheDocument();
+    expect(screen.getByText('Signed here, step by step')).toBeInTheDocument();
+    expect(screen.getByText('1 of 7 signed (14%)')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Upload signed copy/)).not.toBeInTheDocument();
   });
 
-  it('lets the Quality Engineer upload the signed copy once every step is signed', async () => {
+  it('lets each person sign only their own column, where the step asks for it, and take back their own', async () => {
+    auth.id = 'u-wm';
+    auth.roles = ['WORKSHOP_MANAGER'];
+    plans = { approved: approved({ stages: [
+      { stageNo: 1, name: 'Document Review', steps: [step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', { signOffs: { A: { by: { id: 'u-wm', name: 'D. Mokoena' }, initials: 'DM', at: '2026-11-27T08:00:00.000Z', remark: 'Order acknowledged on 26 Nov' } } })] },
+      { stageNo: 3, name: 'Workshop Fabrication', steps: [step('s-3', '3.1', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W' })] },
+    ], progress: { cleared: 1, required: 5 } }), draft: null, revisions: [] };
     renderProject();
-    const file = new File(['%PDF-1.4'], 'QCP signed.pdf', { type: 'application/pdf' });
-    fireEvent.change(await screen.findByLabelText('Upload signed copy'), { target: { files: [file] } });
-    await waitFor(() => expect(mockUploadPlan).toHaveBeenCalledWith('qp-0', file));
+    const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+    expect(within(table).getByText('DM')).toBeInTheDocument();
+    // ADR-066: their remark, with their initials, in the Remarks column.
+    expect(within(table).getByText('A (DM):')).toBeInTheDocument();
+    expect(within(table).getByText('Order acknowledged on 26 Nov')).toBeInTheDocument();
+    // Column A only: not B, nor the client's C.
+    expect(within(table).queryByRole('button', { name: 'Sign-off 3.1 column B' })).not.toBeInTheDocument();
+    expect(within(table).queryByRole('button', { name: 'Sign-off 3.1 column C' })).not.toBeInTheDocument();
+    fireEvent.click(within(table).getByRole('button', { name: 'Sign-off 3.1 column A' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign-off 3.1 Dye Pen Test, column A?' });
+    fireEvent.change(within(dialog).getByLabelText('Remark (optional)'), { target: { value: '  Two welds re-tested  ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign-off' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-3/sign-offs', { party: 'A', remark: 'Two welds re-tested' }));
+    fireEvent.click(within(table).getByRole('button', { name: 'Take back 1.1 column A' }));
+    await waitFor(() => expect(mockDel).toHaveBeenCalledWith('/quality-plan-steps/s-1/sign-offs/A'));
   });
 
-  it('shows the signed copy once uploaded, to download or replace', async () => {
-    plans = { approved: approved({ signedCopy: { fileName: 'QCP signed.pdf', contentType: 'application/pdf', size: 2048, uploadedBy: { id: 'u-qe', name: 'M. Khoza' }, uploadedAt: '2026-11-27T08:00:00.000Z' } }), draft: null, revisions: [] };
+  it("shows a client's person the plan alone, to sign column C", async () => {
+    auth.id = 'u-client';
+    auth.roles = ['CLIENT'];
     renderProject();
-    expect(await screen.findByLabelText('Replace signed copy')).toBeInTheDocument();
-    expect(screen.queryByText('Signed on paper')).not.toBeInTheDocument();
-    expect(screen.getByText(/Uploaded .*M\. Khoza/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Signed copy' }));
-    expect(mockDownloadFrom).toHaveBeenCalledWith('/quality-plans/qp-0/signed-copy', 'QCP signed.pdf');
+    const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+    expect(screen.queryByRole('tab', { name: 'Records' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Data pack' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New revision' })).not.toBeInTheDocument();
+    fireEvent.click(within(table).getByRole('button', { name: 'Sign-off 3.1 column C' }));
+    // The remark is optional: signed without one.
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sign-off' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-3/sign-offs', { party: 'C', remark: null }));
+    expect(within(table).queryByRole('button', { name: 'Sign-off 1.1 column A' })).not.toBeInTheDocument();
   });
 
   it('prints only the plan in force, not a draft', async () => {
     plans = { approved: null, draft: plan(), revisions: [] };
     renderProject();
     await screen.findByRole('table', { name: 'Quality Control Plan steps' });
-    expect(screen.queryByRole('button', { name: 'Print for signing' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Print' })).not.toBeInTheDocument();
   });
 });
 

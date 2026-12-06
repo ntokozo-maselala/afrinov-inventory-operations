@@ -51,9 +51,9 @@ export const updateQualityPlanSchema = z.object({
 
 export const reviseQualityPlanSchema = z.object({ note: z.string().max(1000) });
 
-export const QUALITY_RECORD_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'DOCUMENT', 'INSPECTION_REPORT'] as const;
+export const QUALITY_RECORD_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'DOCUMENT', 'INSPECTION_REPORT', 'INSPECTION_REQUEST', 'CYLINDER_TEST'] as const;
 export const QUALITY_DOCUMENT_SECTIONS = ['DRAWING', 'MATERIAL_CERTIFICATE', 'WELDING', 'NDE', 'INSPECTION', 'STRESS_RELIEF', 'TEST', 'CLIENT_SIGNED', 'PICTURE', 'OTHER'] as const;
-export const QUALITY_RECORD_ACTIONS = ['CORRECT', 'CLOSE', 'APPROVE', 'REJECT', 'ANSWER', 'WITHDRAW'] as const;
+export const QUALITY_RECORD_ACTIONS = ['CORRECT', 'CLOSE', 'APPROVE', 'REJECT', 'ANSWER', 'WITHDRAW', 'MEASURE', 'SUBMIT', 'REVIEW', 'SEND_BACK'] as const;
 
 // The form's fields are checked by kind in the service, with messages naming them.
 const recordFields = z.record(z.string(), z.unknown()).optional();
@@ -67,6 +67,8 @@ export const createQualityRecordSchema = z.object({
   fields: recordFields,
   // The index item it is filed under (ADR-053); left out, by its section or kind.
   indexItemKey: z.string().max(64).nullable().optional(),
+  // An inspection report: the Request for Inspection it is prepared from (ADR-063).
+  inspectionRequestId: z.uuid().nullable().optional(),
 });
 
 export const updateQualityRecordSchema = z.object({ title: optionalText(200), documentRevision: optionalText(20), fields: recordFields });
@@ -128,15 +130,36 @@ async function requireRecordActions(req: FastifyRequest): Promise<void> {
   await requireRecords(req);
 }
 
-/** view:quality, or managing this project. */
+/** view:quality, managing this project, or a client's person given it (ADR-061; the client fence keeps them to the plan). */
 async function requireSeesProject(req: FastifyRequest, projectNumber: string): Promise<void> {
   if (await userHasPermission(req, PermissionCode.ViewQuality)) return;
   const project = await prisma.project.findUnique({ where: { projectNumber }, select: { managerId: true } });
   if (!project) throw Errors.notFound('Project');
-  if (project.managerId !== actorId(req)) {
-    throw Errors.forbidden("Only Quality, the workshop, management and the project's manager can see its quality plan.");
-  }
+  if (project.managerId === actorId(req)) return;
+  if (await prisma.clientProjectAccess.findUnique({ where: { userId_projectNumber: { userId: actorId(req), projectNumber } }, select: { userId: true } })) return;
+  throw Errors.forbidden("Only Quality, the workshop, management, the project's manager and its client can see its quality plan.");
 }
+
+// ADR-066: an optional remark of the signer's own; blank means none.
+export const signOffSchema = z.object({
+  party: z.enum(['A', 'B', 'C']),
+  remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
+});
+// ADR-071: the index's approval rows, Afrinov Quality then Afrinov Workshop, with an optional remark.
+export const indexSignOffSchema = z.object({
+  party: z.enum(['QUALITY', 'WORKSHOP']),
+  remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
+});
+const indexPartyOf = (req: { params: unknown }) => {
+  const party = (req.params as { party: string }).party;
+  if (party !== 'QUALITY' && party !== 'WORKSHOP') throw Errors.validation('The row is QUALITY or WORKSHOP');
+  return party;
+};
+const partyOf = (req: { params: unknown }) => {
+  const party = (req.params as { party: string }).party;
+  if (party !== 'A' && party !== 'B' && party !== 'C') throw Errors.validation('The column is A, B or C');
+  return party;
+};
 
 export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   // A record's file is sent as itself, its name in a header; its type is read
@@ -201,28 +224,15 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(200).send(await DataPackIndexService.uploadSigned(idOf(req), { fileName, data: req.body }, actorId(req)));
     });
 
-    // The plan in force signed on paper and stamped, once every step is signed (ADR-056); a wrong scan is replaced.
-    files.post('/quality-plans/:id/signed-copy', {
-      onRequest: [files.authenticate, async (req) => { await requirePermission(req, PermissionCode.ManageQuality); }],
-      bodyLimit: QUALITY_FILE_LIMIT,
-    }, async (req, reply) => {
-      if (!Buffer.isBuffer(req.body)) {
-        return reply.code(415).send({ error: { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Send the file as application/octet-stream' } });
-      }
-      let fileName = 'signed plan';
-      try {
-        const header = req.headers['x-file-name'];
-        if (typeof header === 'string' && header) fileName = decodeURIComponent(header);
-      } catch {
-        throw Errors.validation('Invalid file name');
-      }
-      return reply.code(200).send(await QualityPlanService.uploadSignedCopy(idOf(req), { fileName, data: req.body }, actorId(req)));
-    });
   });
 
   app.get('/quality-plans', { preHandler: [app.authenticate] }, async (req) => {
-    await requirePermission(req, PermissionCode.ViewQuality);
-    return QualityPlanService.list(parse(listQualityPlansQuerySchema, req.query ?? {}, 'quality plan filter'));
+    const filter = parse(listQualityPlansQuerySchema, req.query ?? {}, 'quality plan filter');
+    if (await userHasPermission(req, PermissionCode.ViewQuality)) return QualityPlanService.list(filter);
+    // A client's person sees the plans of the projects they have been given, and no others (ADR-061).
+    const given = await prisma.clientProjectAccess.findMany({ where: { userId: actorId(req) }, select: { projectNumber: true } });
+    if (given.length === 0) await requirePermission(req, PermissionCode.ViewQuality);
+    return QualityPlanService.list({ ...filter, projectNumbers: given.map((g) => g.projectNumber) });
   });
 
   // Before /quality-plans/:id, as a fixed path. The service decides what waits on whom.
@@ -272,21 +282,21 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
     }));
   });
 
-  // The plan in force on Afrinov's paper form, to sign step by step (ADR-056).
+  // Clearing a step's column on the plan in force (ADR-061): the service checks the role, and for column C the project.
+  app.post('/quality-plan-steps/:id/sign-offs', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const { party, remark } = parse(signOffSchema, req.body ?? {}, 'sign-off');
+    return reply.code(201).send(await QualityPlanService.signOff(idOf(req), party, actorId(req), remark));
+  });
+
+  // Taking back a clearance given by mistake: only whoever gave it.
+  app.delete('/quality-plan-steps/:id/sign-offs/:party', { preHandler: [app.authenticate] }, async (req) => QualityPlanService.takeBack(idOf(req), partyOf(req), actorId(req)));
+
+  // The plan in force on Afrinov's paper form, with the initials and names of those who cleared it (ADR-061).
   app.get('/quality-plans/:id/print', { preHandler: [app.authenticate] }, async (req, reply) => {
     await requireSeesProject(req, await QualityPlanService.projectOf(idOf(req)));
     const { pdf, fileName } = await QualityPlanService.print(idOf(req));
     return reply.type('application/pdf').header('x-content-type-options', 'nosniff')
       .header('content-disposition', `attachment; filename="${fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"`).send(pdf);
-  });
-
-  app.get('/quality-plans/:id/signed-copy', { preHandler: [app.authenticate] }, async (req, reply) => {
-    // Whether they may see the project is decided before the file is read.
-    await requireSeesProject(req, await QualityPlanService.projectOf(idOf(req)));
-    const c = await QualityPlanService.getSignedCopy(idOf(req));
-    return reply.type(c.contentType).header('x-content-type-options', 'nosniff')
-      .header('content-disposition', `attachment; filename="${c.fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(c.fileName)}`)
-      .send(Buffer.from(c.data));
   });
 
   app.get('/projects/:projectNumber/quality-records', { preHandler: [app.authenticate] }, async (req) => {
@@ -366,6 +376,21 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
     const { pdf, fileName } = await DataPackIndexService.print(idOf(req));
     return reply.type('application/pdf').header('x-content-type-options', 'nosniff')
       .header('content-disposition', `attachment; filename="${fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"`).send(pdf);
+  });
+
+  // ADR-071: signed off in the system, Afrinov Quality then Afrinov Workshop; the service checks the roles.
+  app.get('/data-pack-indexes/waiting', { preHandler: [app.authenticate] }, async (req) => DataPackIndexService.waiting(actorId(req)));
+
+  app.post('/data-pack-indexes/:id/sign-offs', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const { party, remark } = parse(indexSignOffSchema, req.body ?? {}, 'sign-off');
+    return reply.code(201).send(await DataPackIndexService.signOff(idOf(req), party, actorId(req), remark));
+  });
+
+  app.delete('/data-pack-indexes/:id/sign-offs/:party', { preHandler: [app.authenticate] }, async (req) => DataPackIndexService.takeBack(idOf(req), indexPartyOf(req), actorId(req)));
+
+  app.post('/data-pack-indexes/:id/send-back', { preHandler: [app.authenticate] }, async (req) => {
+    const { note } = parse(reviseQualityPlanSchema, req.body ?? {}, 'send-back');
+    return DataPackIndexService.sendBack(idOf(req), note, actorId(req));
   });
 
   app.get('/data-pack-indexes/:id/signed-copy', { preHandler: [app.authenticate] }, async (req, reply) => {

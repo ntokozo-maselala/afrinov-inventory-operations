@@ -113,7 +113,7 @@ export function reportFile(f: ControlFigures): ReportFile {
       heading: 'Quality',
       columns: [{ header: 'Item', kind: 'text' }, { header: 'State', kind: 'text' }],
       rows: [
-        ['Plan in force', q.planInForce ? `Rev ${q.planInForce.revision}, signed copy ${q.planInForce.signedCopy ? 'uploaded' : 'not uploaded yet'}` : 'none approved yet'],
+        ['Plan in force', q.planInForce ? `Rev ${q.planInForce.revision}, ${q.planInForce.cleared} of ${q.planInForce.required} clearances signed off` : 'none approved yet'],
         ['Open NCRs', String(q.openNcrs)],
         ['Data pack', q.latestDataPack ? `version ${q.latestDataPack.version}, ${q.latestDataPack.status.toLowerCase().replace('_', ' ')}` : 'not generated yet'],
         ...(q.completionBlocker ? [['Before it can be completed', q.completionBlocker]] : []),
