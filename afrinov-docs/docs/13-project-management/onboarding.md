@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-006</b></td>
 <td align="center"><b><i>Developer Onboarding</i></b><br><i>Project Management</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-006 updated=2026-12-02 by="Ntokozo Maselala" body=c31aa29475d6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-006 updated=2026-12-03 by="Ntokozo Maselala" body=a9f2b9f71ab7 -->
 
 # Developer Onboarding
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Go-live data and Backups against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Go-live data and Backups against 6bcf296, 2026-12-02; Project Control set-up against 03de161, 2026-12-03
 
 How to get the platform running on your machine, check a change, and deploy
 it. For what the system is and why, start with `../README.md`; for the
@@ -247,6 +247,15 @@ The workbook's opening balances are loaded once with
 `--reconcile`). Follow `../07-data/migration-strategy.md`. The import also
 keeps item codes, place spellings and packs, and lists every default it took
 on the **Data to check** page for the store controller (ADR-048).
+
+Project Control (ADR-060) has no data to import: after the recipients are in,
+give each worker and contractor their trade on Recipients, create the
+timekeeper's account, list the public holidays in Settings → Projects (in
+Public holidays and in Closed days), and have Sales accept each running job's
+quotation as its budget (`../04-processes/project-control.md`, "Before the
+first day is recorded"; `../12-operations/deployment.md`, 7.5). In
+integration tests, `integration/project-control.real-http.test.ts` shows how
+a budget, crews and approved days are set up.
 
 ### Backups
 The `backup` service of the Compose stack (`apps/backend/backup`, ADR-037)

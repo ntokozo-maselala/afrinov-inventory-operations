@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-001</b></td>
 <td align="center"><b><i>Architecture Overview</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-001 updated=2026-12-02 by="Ntokozo Maselala" body=65e3fcbb2089 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-001 updated=2026-12-03 by="Ntokozo Maselala" body=64587ecf11dd -->
 
 # Architecture Overview
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02; project-control against 03de161, 2026-12-03
 
 ## Style
 **Modular monolith.** One deployable backend (a Fastify 5 API in
@@ -20,7 +20,8 @@
 backend is organised into modules under `src/modules/` that broadly follow
 the bounded contexts in `03-domain/bounded-contexts.md`: `identity`,
 `inventory`, `procurement`, `sales`, `operations` (projects, their
-schedules, and recipients), `quality` (ADR-049) and `reporting`, plus
+schedules, and recipients), `quality` (ADR-049), `project-control`
+(budgets, crews' time, overtime and the figures, ADR-060) and `reporting`, plus
 `settings`, `audit`, `backups`, `data-exceptions` (Data to check, ADR-048),
 `health` and `migration` (the workbook import). This is the right choice at Afrinov's scale (per
 ADR-001): it avoids the operational overhead of microservices.

@@ -42,6 +42,12 @@ export async function auditRoutes(app: FastifyInstance): Promise<void> {
     if (!seesProjects) conditions.push(Prisma.sql`a.entity_type <> 'Rfq'`);
     // A Sales RFQ's entries hold the prices quoted, which its permission guards.
     if (!(await userHasPermission(req, PermissionCode.ViewSalesRfq))) conditions.push(Prisma.sql`a.entity_type <> 'SalesRfq'`);
+    // A project budget's entries hold its cost and revenue, which view:project_budget guards (ADR-060).
+    if (!(await userHasPermission(req, PermissionCode.ViewProjectBudget))) conditions.push(Prisma.sql`a.entity_type <> 'ProjectBudget'`);
+    // A labour rate's entries hold its hourly selling rate: seen by whoever may read the rates (GET /labour-rates).
+    if (!(await userHasPermission(req, PermissionCode.ManageLabourRates)) && !(await userHasPermission(req, PermissionCode.ViewSalesRfq))) {
+      conditions.push(Prisma.sql`a.entity_type <> 'LabourRate'`);
+    }
     if (!seesStores && !seesProjects) {
       conditions.push(Prisma.sql`a.entity_type <> 'PurchaseOrder'`);
     } else if (!seesStores || !seesProjects) {

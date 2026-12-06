@@ -15,6 +15,7 @@ import { RolePermissions } from '../../shared/permissions.js';
 import { checkUnitOfMeasure } from '../../shared/units.js';
 import { parseClosedDays } from '../../shared/working-days.js';
 import { parseStepTemplates } from '../operations/project-schedule.rules.js';
+import { parseClock } from '../project-control/time-rules.js';
 
 const SETTINGS_CACHE_TTL_MS = 60_000;
 const settingsCache = new Map<string, { value: unknown; expires: number }>();
@@ -154,6 +155,19 @@ const ENUM = <T extends string>(opts: readonly T[]) => (v: unknown) => {
   return opts.includes(v as T) ? null : 'Selected value is not supported.';
 };
 
+/** A number from min to max, fractions allowed (an 8.5-hour day, a 1.5× rate). */
+const RANGE = (min: number, max: number) => (v: unknown) => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 'Must be a number.';
+  return v < min || v > max ? `Must be between ${min} and ${max}.` : null;
+};
+
+/** A time of day as HH:MM, from `from` to `to`; 24:00 is midnight at the end of the day. */
+const CLOCK_BETWEEN = (from: string, to: string) => (v: unknown) => {
+  const minutes = parseClock(v);
+  if (minutes === null) return 'Must be a time as HH:MM, such as 17:00.';
+  return minutes < parseClock(from)! || minutes > parseClock(to)! ? `Must be from ${from} to ${to}.` : null;
+};
+
 const UUID_OR_BLANK = (v: unknown) => {
   if (typeof v !== 'string') return 'Must be text.';
   return v === '' || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? null : 'Choose a location.';
@@ -175,6 +189,22 @@ async function resolveReference(key: string, value: unknown, db: Prisma.Transact
     return (await checkUnitOfMeasure(String(value), db)).code;
   }
   return value;
+}
+
+/**
+ * Weekday overtime runs from projects.overtimeFrom to projects.overtimeUntil
+ * (ADR-060), each checked on its own by CLOCK_BETWEEN; together, the end comes
+ * after the start, or splitTime and dayFlags would disagree. Read in the
+ * transaction after the change, so a save of both at once is judged whole.
+ */
+async function checkOvertimeWindow(tx: Prisma.TransactionClient, keys: readonly string[]): Promise<void> {
+  const WINDOW = ['projects.overtimeFrom', 'projects.overtimeUntil'];
+  if (!keys.some((k) => WINDOW.includes(k))) return;
+  const rows = await tx.setting.findMany({ where: { key: { in: WINDOW } }, select: { key: true, value: true } });
+  const value = new Map(rows.map((r) => [r.key, String(r.value)]));
+  const from = value.get('projects.overtimeFrom') ?? '17:00';
+  const until = value.get('projects.overtimeUntil') ?? '24:00';
+  if (until <= from) throw Errors.validation(`Weekday overtime would run to ${until}, not after it starts at ${from}: set Overtime until later than Overtime from.`);
 }
 
 /** Turns a parser's problems into a setting's error: the first two, and how many more. */
@@ -287,6 +317,18 @@ export const SETTING_CATALOG: readonly SettingDefinition[] = [
   // Last, as the category is last in the schema's SettingCategory, which lists sort by.
   { key: 'projects.stepTemplates', type: 'string', category: 'projects', description: "The step lists a new schedule can start from, one per line: the template's name, a colon, then its steps separated by commas. A schedule's steps can be changed after it starts from one.", default: DEFAULT_STEP_TEMPLATES, validate: parsed(parseStepTemplates) },
   { key: 'projects.closedDays', type: 'string', category: 'projects', description: 'Days the business is closed, such as public holidays and shutdowns, one per line as YYYY-MM-DD with an optional note after it. Weekends are always left out. Durations and lateness are counted in working days.', default: '', validate: parsed(parseClosedDays) },
+  // Project Control (ADR-060): capacity, and the overtime rules the owner set on 2 Dec 2026 (time-rules.ts).
+  { key: 'projects.hoursPerDay', type: 'number', category: 'projects', description: "Hours in an ordinary working day. A person's capacity in a month is its working days (Monday to Friday, less closed days) times this. Planned hours above it show as overload.", default: 8, validate: RANGE(1, 24) },
+  { key: 'projects.ordinaryDayStart', type: 'string', category: 'projects', description: 'When ordinary time starts on a weekday, as HH:MM. Time worked on a weekday before it is overtime.', default: '07:00', validate: CLOCK_BETWEEN('04:00', '12:00') },
+  { key: 'projects.overtimeFrom', type: 'string', category: 'projects', description: 'When weekday overtime starts, as HH:MM. Time worked on a weekday from then on is overtime.', default: '17:00', validate: CLOCK_BETWEEN('12:00', '23:00') },
+  { key: 'projects.overtimeUntil', type: 'string', category: 'projects', description: 'The latest weekday overtime runs to, as HH:MM (24:00 is midnight). A day with time after it, or past midnight, needs a note before it is submitted.', default: '24:00', validate: CLOCK_BETWEEN('17:00', '24:00') },
+  { key: 'projects.weekdayOvertimeRate', type: 'number', category: 'projects', description: "What an hour of weekday overtime costs a project, as a multiple of the trade's hourly rate.", default: 1.5, validate: RANGE(1, 5) },
+  { key: 'projects.saturdayRate', type: 'number', category: 'projects', description: "What an hour on a Saturday costs a project, as a multiple of the trade's hourly rate. Every Saturday hour is overtime.", default: 1.5, validate: RANGE(1, 5) },
+  { key: 'projects.sundayRate', type: 'number', category: 'projects', description: "What an hour on a Sunday costs a project, as a multiple of the trade's hourly rate. Every Sunday hour is overtime.", default: 2, validate: RANGE(1, 5) },
+  { key: 'projects.publicHolidayRate', type: 'number', category: 'projects', description: "What an hour on a public holiday costs a project, as a multiple of the trade's hourly rate. The days are listed in Public holidays.", default: 2, validate: RANGE(1, 5) },
+  { key: 'projects.publicHolidays', type: 'string', category: 'projects', description: 'Public holidays, one per line as YYYY-MM-DD with an optional note after it. Time worked on them is overtime at the public holiday rate. List them in Closed days too, for working-day counts.', default: '', validate: parsed(parseClosedDays) },
+  { key: 'projects.dailyOvertimeLimit', type: 'number', category: 'projects', description: 'Overtime hours in one day above which the day is flagged for whoever approves it. The Basic Conditions of Employment Act allows 3.', default: 3, validate: RANGE(0, 24) },
+  { key: 'projects.weeklyOvertimeLimit', type: 'number', category: 'projects', description: 'Overtime hours in one week, Monday to Sunday, above which the day is flagged for whoever approves it. The Basic Conditions of Employment Act allows 10.', default: 10, validate: RANGE(0, 168) },
 ] as const;
 
 const CATALOG_BY_KEY: Map<string, SettingDefinition> = new Map(SETTING_CATALOG.map((s) => [s.key, s]));
@@ -455,6 +497,7 @@ export const SettingsService = {
           after: { value: setting.value as Prisma.InputJsonValue, ...(why ? { reason: why } : {}) },
         },
       });
+      await checkOvertimeWindow(tx, [key]);
       return setting;
     });
     invalidateSettingsCache();
@@ -489,6 +532,7 @@ export const SettingsService = {
         });
         out.push(rowToValue(updated));
       }
+      await checkOvertimeWindow(tx, Object.keys(updates));
     });
     invalidateSettingsCache();
     return out;

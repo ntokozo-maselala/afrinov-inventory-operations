@@ -2,7 +2,10 @@
 // 3.3). The board lists every schedule being planned or under way, most at risk
 // first, as the server orders them; no job drops off it until it is done or
 // cancelled, unlike the workbook's month sheets. My steps lists what is
-// assigned to the signed-in user, soonest first.
+// assigned to the signed-in user, soonest first. Each job's hours against its
+// allowance, and for those who may see money its forecast cost against its
+// budget, come from the Project control overview (ADR-060): one definition,
+// already cut by the server to what this person may see.
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
@@ -15,6 +18,9 @@ import { Button } from '../components/Button';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { EmptyState, ErrorState } from '../components/EmptyState';
 import { StaleDataNotice } from '../components/StaleDataNotice';
+import { FRONTEND_ONLY } from '../api/client';
+import { formatMoney } from '../lib/poMoney';
+import { hoursText, varianceTone } from '../lib/projectControl';
 import { SCHEDULE_STATUS_LABEL, SCHEDULE_STATUS_TONE, dueOf, formatDay, formatSpan, latenessOf } from '../lib/projectSchedule';
 import type { BoardRow, MyStep } from '../api/types';
 
@@ -49,6 +55,13 @@ export function ProjectBoard() {
   const everyone = useApi<BoardRow[]>(view === 'board' && query.size > 0 ? '/project-board' : null);
   const allRows = query.size > 0 ? everyone.data : board.data;
   const mine = useApi<MyStep[]>(view === 'mine' ? '/my-project-steps' : null);
+  // Hours and, where the server sends them, money per job. Not in the demo build, which has no figures.
+  const overview = useApi<OverviewRow[]>(view === 'board' && !FRONTEND_ONLY ? '/project-control/overview' : null);
+  const columns = useMemo(() => {
+    const byProject = new Map((Array.isArray(overview.data) ? overview.data : []).map((o) => [o.projectNumber, o]));
+    const money = [...byProject.values()].some((o) => o.budgetCost !== null || o.forecastCost !== null);
+    return boardColumns(byProject, money);
+  }, [overview.data]);
 
   const managers = useMemo(() => {
     const seen = new Map<string, string>();
@@ -96,13 +109,17 @@ export function ProjectBoard() {
           </FilterBar>
           {board.error && !board.stale && <ErrorState error={board.error} onRetry={board.reload} />}
           {board.stale && <StaleDataNotice error={board.error} onRetry={board.reload} />}
+          {/* The hours and cost columns come from their own request: say so when it fails, rather than show blanks. */}
+          {overview.error && !board.error && (
+            <StaleDataNotice error={overview.error} onRetry={overview.reload} label={overview.stale ? 'Could not refresh hours and cost' : 'Hours and cost could not be loaded'} />
+          )}
           {(!board.error || board.stale) && (
             <DataTable<BoardRow>
               ariaLabel="Open jobs"
               isLoading={board.loading}
               rowKey={(r) => r.scheduleId}
               rows={board.data ?? []}
-              columns={boardColumns}
+              columns={columns}
               emptyState={<EmptyState title={managerId || onlyMine ? 'No open jobs match' : 'No open jobs'} description={managerId || onlyMine ? 'Try clearing the filters.' : 'Jobs appear here once a schedule is added to a project.'} />}
             />
           )}
@@ -127,7 +144,16 @@ export function ProjectBoard() {
   );
 }
 
-const boardColumns: DataTableColumn<BoardRow>[] = [
+/** A job's figures from GET /project-control/overview: hours, and money only for those who may see it. */
+interface OverviewRow {
+  projectNumber: string;
+  hours: { allowed: string; booked: string; forecast: string };
+  budgetCost: string | null;
+  forecastCost: string | null;
+  variance: string | null;
+}
+
+const boardColumns = (byProject: Map<string, OverviewRow>, money: boolean): DataTableColumn<BoardRow>[] => [
   {
     key: 'project', header: 'Project', render: (r) => (
       <div>
@@ -137,7 +163,13 @@ const boardColumns: DataTableColumn<BoardRow>[] = [
     ),
   },
   { key: 'schedule', header: 'Schedule', render: (r) => (
-    <div className="flex items-center gap-2">{r.name}<Badge tone={SCHEDULE_STATUS_TONE[r.status]} dot>{SCHEDULE_STATUS_LABEL[r.status]}</Badge></div>
+    <div>
+      <div className="flex items-center gap-2">{r.name}<Badge tone={SCHEDULE_STATUS_TONE[r.status]} dot>{SCHEDULE_STATUS_LABEL[r.status]}</Badge>
+        {/* The project manager's own flag, with why (ADR-060). */}
+        {r.atRisk && <Badge tone="danger" title={r.atRisk.reason}>At risk</Badge>}
+      </div>
+      {r.atRisk && <div className="text-xs text-danger-700 truncate max-w-72">{r.atRisk.reason}</div>}
+    </div>
   ) },
   { key: 'manager', header: 'Manager', render: (r) => r.manager?.name ?? <span className="text-surface-300">—</span>, width: '10rem' },
   { key: 'progress', header: 'Progress', width: '9rem', render: (r) => <ProgressBar value={r.totals.progress} label={`${r.totals.progress}% done, ${r.stepsDone} of ${r.steps} steps`} /> },
@@ -158,6 +190,33 @@ const boardColumns: DataTableColumn<BoardRow>[] = [
       </div>
     ) : <span className="text-surface-300">—</span>,
   },
+  {
+    key: 'hours', header: 'Hours', width: '9rem', align: 'right', render: (r) => {
+      const o = byProject.get(r.projectNumber);
+      if (!o) return <span className="text-surface-300">—</span>;
+      const over = Number(o.hours.allowed) > 0 && Number(o.hours.forecast) > Number(o.hours.allowed);
+      return (
+        <div className="text-num" aria-label={`${hoursText(o.hours.booked)} booked of ${Number(o.hours.allowed) > 0 ? `${hoursText(o.hours.allowed)} allowed` : 'no hours allowed'}`}>
+          {hoursText(o.hours.booked)}
+          <div className={`text-xs ${over ? 'text-warning-700' : 'text-surface-500'}`}>
+            {Number(o.hours.allowed) > 0 ? `of ${hoursText(o.hours.allowed)}${over ? `, forecast ${hoursText(o.hours.forecast)}` : ''}` : 'no hours allowed'}
+          </div>
+        </div>
+      );
+    },
+  },
+  ...(money ? [{
+    key: 'budget', header: 'Forecast cost', width: '10rem', align: 'right' as const, render: (r: BoardRow) => {
+      const o = byProject.get(r.projectNumber);
+      if (!o || o.forecastCost === null) return <span className="text-surface-300">—</span>;
+      return (
+        <div className={`text-num ${varianceTone(o.variance) === 'danger' ? 'text-danger-700' : ''}`}>
+          {formatMoney(o.forecastCost)}
+          <div className="text-xs text-surface-500">{o.budgetCost ? `budget ${formatMoney(o.budgetCost)}` : 'no budget'}</div>
+        </div>
+      );
+    },
+  }] : []),
 ];
 
 const myColumns: DataTableColumn<MyStep>[] = [

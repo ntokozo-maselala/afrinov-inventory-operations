@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=d3e931530806 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=3a19b1f47f26 -->
 
 # Key User Journeys
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; journey 8 against 03de161, 2026-12-03
 
 ## 1. Technician draws material for a job
 1. George needs 20x M16 bolts for project `AFRI-1325`.
@@ -104,6 +104,26 @@ month; the Stock used page filters by date range, project and recipient.
    latest version is approved, and the PDF goes to the client
    (`04-processes/quality-control.md`).
 
+## 8. A job is measured against its quotation
+1. The client orders: on Sales RFQs, Sales chooses **Client ordered: accept
+   as budget** on the approved quotation and types the client's order
+   number. The job's cost and each trade's hours freeze as its budget.
+2. The project's manager opens each schedule step's **Crew**, chooses the
+   workers and contractors (each with a trade, set on Recipients) and their
+   planned hours.
+3. Each day, on **Timesheets**, the timekeeper opens the day sheet: everyone
+   with a trade, and what the plan suggests for them. They record each
+   person's clock-in, clock-out and what each stretch went on, and submit it.
+4. The Workshop Manager approves the day on **Waiting for approval**, or sends
+   it back saying what to put right; a day the Workshop Manager recorded goes
+   to the Director, or to another Workshop Manager where there is one. Overtime is split and priced as it is approved.
+5. The manager, the Director and the CEO follow the job on its project page,
+   the board and **Project control**: hours against the allowance, and for
+   those who may see money, spend against the budget. The **Report**
+   downloads as Excel or PDF. Before the next job is quoted, **Capacity**
+   says whether the workshop has room for it
+   (`04-processes/project-control.md`).
+
 *Unverified:* the names (George, Vincent) and the example items come from
 the July workbook and are illustrative.
 
@@ -111,3 +131,4 @@ the July workbook and are illustrative.
 - `afrinov-platform/apps/frontend/src/pages/IssueStock.tsx`, `afrinov-platform/apps/frontend/src/pages/ReceiveStock.tsx`, `afrinov-platform/apps/frontend/src/pages/MonthEnd.tsx`
 - `afrinov-platform/apps/backend/src/modules/inventory/inventory.routes.ts:10-18,35-44`
 - `afrinov-platform/apps/frontend/src/pages/DataToCheck.tsx`, `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `afrinov-platform/apps/frontend/src/pages/DataPack.tsx`
+- `afrinov-platform/apps/frontend/src/pages/Timesheets.tsx`, `afrinov-platform/apps/frontend/src/pages/ProjectControl.tsx`, `afrinov-platform/apps/frontend/src/pages/ProjectReport.tsx`, `afrinov-platform/apps/frontend/src/pages/Capacity.tsx`

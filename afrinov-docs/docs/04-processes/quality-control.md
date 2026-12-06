@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=a2aa8e58ece7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=21f836802814 -->
 
 # Process: Quality Control of a Project
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03
 
 Each project's quality file, kept in the platform instead of OneDrive's
 `05 - Quality` folders: the Quality Control Plan (QCP) that says what is
@@ -46,7 +46,9 @@ drawing. A COC needs an approved plan.
 1. **Draft** (`POST /projects/:projectNumber/quality-plans`, **New plan** on
    Quality Control, or **Draft from template** on a project's Quality plan
    page): the Quality Engineer or
-   the Workshop Manager gives the item, quantity, client order and drawing;
+   the Workshop Manager gives the item, quantity, client order and drawing
+   (left blank, the client order is taken from the project's current budget,
+   where Sales typed it when the client ordered, ADR-060, D11);
    the plan is drafted from the current template (`quality/qcp-template.ts`,
    from AFRI-02A-1438) and opens in Edit.
 2. **Edit the draft** (`PATCH /quality-plans/:id`): the header, the stages and

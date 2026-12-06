@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=1a941285c7c3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=8b3e0fb8cc4c -->
 
 # Audit Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control rows against 03de161, 2026-12-03, and the Labour rates row against bddf4d8 (PR #235), 2026-12-03
 
 Two records answer "who changed what, when":
 
@@ -42,6 +42,11 @@ Two records answer "who changed what, when":
 | Quality plans | CREATE, UPDATE, DISCARD, APPROVE, SEND_BACK, REVISE, SIGN and UNSIGN (a step's column given or taken back) (entity `QualityPlan`, ADR-049, ADR-055, ADR-061) |
 | Quality records | Each step of a record, as its own history row in `quality_record_events` (only added) and an audit entry on `QualityRecord`: RAISE, ISSUE (a COC), FILE (a document), REQUEST (a request for inspection), PREPARE (an inspection report or a cylinder test), EDIT, the actions (CORRECT, CLOSE, APPROVE, REJECT, ANSWER, WITHDRAW; MEASURE, SUBMIT, REVIEW and SEND_BACK of a report or test), FILE_UNDER (an index item), ADD_FILE, ADD_SIGNED_COPY, RELEASED (a cylinder test's signed release) and REMOVE_FILE; an NCR closed as not effective or the originator not satisfied is NOT_EFFECTIVE or NOT_SATISFIED (ADR-051). What one record does to another is on the other: NCR_RAISED on a report or test for each NCR it raises, RETEST_FAILED on an NCR when its item fails a retest (ADR-072), REPORT_PREPARED, REPORT_CLOSED, INSPECTED and REOPENED on a request for inspection (ADR-063, ADR-065) |
 | Data pack index and pack | CREATE, UPDATE, REVISE, SIGN_OFF and TAKE_BACK (a row signed off in the system or taken back), SEND_BACK (with the note), SIGN (its stamped scan uploaded, with any sign-offs it replaced in `signOffsReplaced`, ADR-071) on `DataPackIndex`; GENERATE and APPROVE on `DataPack` (ADR-052, ADR-053) |
+| Project budgets | PROJECT_BUDGET_ACCEPT (its cost by kind, revenue and hours per trade, and the reason when it supersedes one) and PROJECT_BUDGET_ORDER_REF on `ProjectBudget` (ADR-060). `GET /audit` hides these from anyone without `view:project_budget`, as it hides Sales RFQs without `view:sales_rfq` |
+| Crews and at risk | STEP_CREW (the crew before and after), AT_RISK and AT_RISK_CLEARED on the schedule (ADR-060) |
+| Working days | TIMESHEET_DISCARD on `Timesheet` (ADR-060): a draft never submitted, deleted, keeps its last state here, without rates or costs. A day's other steps are not audit actions: they are rows of its own history table, `timesheet_events`, whose kinds are RECORDED, CHANGED, SUBMITTED, RETURNED, APPROVED and REOPENED, each with a snapshot (rates and costs shown only with `view:project_budget`). Those rows are only added, except that discarding a draft deletes them with it (cascade) |
+| Workshop activities | CREATE and UPDATE on `WorkActivity` (ADR-060) |
+| Labour rates | CREATE and UPDATE on `LabourRate`, holding the hourly rate. `GET /audit` hides them from anyone who may not read the rates (`manage:labour_rates` or `view:sales_rfq`) |
 | Settings | SETTING_UPDATE, SETTING_BULK_UPDATE, SETTING_RESET (one section; `after.section`). Switching off a two-person check keeps `after.reason` (ADR-039) |
 
 **Not written to the audit log** (the ledger row still records the actor
@@ -79,4 +84,5 @@ no foreign key to `users`.
 - `afrinov-platform/apps/backend/src/modules/identity/identity.service.ts:87-95,115-149` — audit after the transaction
 - `afrinov-platform/apps/frontend/src/pages/SettingsSections.tsx` — `GET /audit?entityType=Setting&limit=100`
 - `afrinov-platform/apps/backend/prisma/migrations/` — no GRANT or REVOKE statements, and no trigger that protects the audit log or ledger (migration 87's constraint triggers keep quality records on their own project)
+- `afrinov-platform/apps/backend/src/modules/project-control/*.service.ts`, `afrinov-platform/apps/backend/src/modules/audit/audit.routes.ts` (the `ProjectBudget` guard)
 - `afrinov-platform/apps/backend/src/modules/quality/*.service.ts`, `afrinov-platform/apps/backend/src/modules/data-exceptions/data-exception.service.ts`, `afrinov-platform/apps/backend/src/modules/migration/opening-balance.service.ts`

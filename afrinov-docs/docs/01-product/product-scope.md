@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=ae61bdaabe93 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=e470240489c7 -->
 
 # Product Scope
 
@@ -54,6 +54,13 @@
   screen; the COC and a cylinder test's release are signed on paper and their
   scans uploaded. *Built (ADR-049 to ADR-059 and ADR-061 to ADR-072, `04-processes/quality-control.md`);
   the pilot on live projects has not started.*
+- **Project Control** — each job measured against what Sales sold it for:
+  its budget from the quotation the client ordered, crews and planned hours
+  on its steps, working days recorded and approved, overtime by the owner's
+  rules, hours and spend against the budget, capacity and the project
+  report. *Built (ADR-060, `04-processes/project-control.md`,
+  `13-project-management/roadmaps/project-control-roadmap.md`); the ClickUp
+  import waits for a token or export.*
 - **Sales pricing** — Sales RFQs that price a job for a client from the
   Procurement RFQ quotes and the labour rates, and the quotation PDF. *Built,
   with procurement on.*
@@ -84,9 +91,10 @@
 - **Manufacturing execution / production scheduling** — machine loading,
   work orders and shop-floor sequencing. Job tracking (above) records a job's
   steps and dates; it does not schedule the workshop.
-- **Full project management** — budgets, step dependencies and resource
-  levelling stay out; job tracking (ADR-032) covers a job's steps and dates
-  only.
+- **Full project management** — step dependencies, milestones and resource
+  levelling (ADR-060). Project Control (in scope, above) is not payroll:
+  labour is priced at the quotation's rates, and it records no supplier
+  invoices.
 - **Office/fixed-asset register** (`Office Device List`) — different lifecycle
   (insurance, employee assignment, depreciation) from consumable stock;
   candidate for a later Asset Management module, not v1.

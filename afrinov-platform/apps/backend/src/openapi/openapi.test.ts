@@ -53,6 +53,12 @@ describe('OpenAPI document', () => {
     expect(Object.keys(issue?.responses ?? {})).toEqual(expect.arrayContaining(['201', '401', '403', '422']));
   });
 
+  // Found by the API collection run of 2026-12-03: the route refused a non-date with a 400 it didn't document.
+  it('documents the 400 of a route that checks its path, as the day sheet checks its date', () => {
+    const doc = buildOpenApiDocument({ procurementEnabled: false });
+    expect(Object.keys(doc.paths['/timesheets/day/{date}']?.get?.responses ?? {})).toEqual(expect.arrayContaining(['200', '400', '401', '403']));
+  });
+
   it('leaves login public and protects everything else', () => {
     const doc = buildOpenApiDocument({ procurementEnabled: false });
     expect(doc.paths['/auth/login']?.post?.security).toEqual([]);

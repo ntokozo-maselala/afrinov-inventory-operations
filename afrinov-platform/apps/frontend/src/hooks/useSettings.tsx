@@ -78,12 +78,39 @@ function asNumber(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-function validate(def: SettingValue, raw: unknown): string | null {
+// Project Control (ADR-060), as the server's RANGE and CLOCK_BETWEEN allow:
+// the numbers may have decimals (an overtime rate of 1.5), the clocks are HH:MM.
+const PROJECT_NUMBER_RANGES: Record<string, readonly [number, number]> = {
+  'projects.hoursPerDay': [1, 24],
+  'projects.weekdayOvertimeRate': [1, 5],
+  'projects.saturdayRate': [1, 5],
+  'projects.sundayRate': [1, 5],
+  'projects.publicHolidayRate': [1, 5],
+  'projects.dailyOvertimeLimit': [0, 24],
+  'projects.weeklyOvertimeLimit': [0, 168],
+};
+const PROJECT_CLOCK_RANGES: Record<string, readonly [string, string]> = {
+  'projects.ordinaryDayStart': ['04:00', '12:00'],
+  'projects.overtimeFrom': ['12:00', '23:00'],
+  'projects.overtimeUntil': ['17:00', '24:00'],
+};
+// Lists of days and step templates are long text; the server allows 10 000 characters.
+const LONG_TEXT = ['projects.stepTemplates', 'projects.closedDays', 'projects.publicHolidays'];
+
+/** What is wrong with a setting's draft value, or null: the server's checks, so a save isn't refused. */
+export function validateSetting(def: SettingValue, raw: unknown): string | null {
   switch (def.type) {
     case 'string': {
       if (typeof raw !== 'string') return 'Must be text.';
       const v = raw.trim();
-      const max = def.key === 'general.companyName' ? 120 : def.key === 'inventory.defaultUnitOfMeasure' ? 20 : 500;
+      const clock = PROJECT_CLOCK_RANGES[def.key];
+      if (clock) {
+        const m = /^(\d{2}):(\d{2})$/.exec(v);
+        if (!m || Number(m[2]) > 59 || v > '24:00') return 'Must be a time as HH:MM, such as 17:00.';
+        if (v < clock[0] || v > clock[1]) return `Must be from ${clock[0]} to ${clock[1]}.`;
+        return null;
+      }
+      const max = def.key === 'general.companyName' ? 120 : def.key === 'inventory.defaultUnitOfMeasure' ? 20 : LONG_TEXT.includes(def.key) ? 10_000 : 500;
       if (def.key === 'general.companyName' && v.length < 1) return 'Company name is required.';
       if (v.length > max) return `Must be at most ${max} characters.`;
       return null;
@@ -92,6 +119,8 @@ function validate(def: SettingValue, raw: unknown): string | null {
       if (raw === '' || raw === null || raw === undefined) return 'Required.';
       const n = typeof raw === 'number' ? raw : Number(raw);
       if (!Number.isFinite(n)) return 'Must be a number.';
+      const range = PROJECT_NUMBER_RANGES[def.key];
+      if (range) return n < range[0] || n > range[1] ? `Must be between ${range[0]} and ${range[1]}.` : null;
       // An exchange rate has decimals, and the Director's threshold may have cents; as the server's checks allow.
       const decimal = def.key.startsWith('purchaseOrders.exchangeRate') || def.key === 'purchaseOrders.directorApprovalFrom';
       if (!decimal && !Number.isInteger(n)) return 'Must be a whole number.';
@@ -200,7 +229,7 @@ export function SettingsProvider({ children, canEdit }: { children: ReactNode; c
     for (const key of Object.keys(draft)) {
       const def = savedRef.current[key];  
       if (!def) continue; // eslint-disable-line react-hooks/refs
-      const err = validate(def, draft[key]); // eslint-disable-line react-hooks/refs
+      const err = validateSetting(def, draft[key]); // eslint-disable-line react-hooks/refs
       if (err) out[key] = err;
     }
     return out;

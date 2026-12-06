@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=3c97d5b87556 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=20c62cdc3ced -->
 
 # Business Transaction Catalogue
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows changed or added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows changed or added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control on 2026-12-03 against 03de161
 
 Each transaction lists the API operation that implements it, or **Planned**
 when no code path exists. Purchase-order and goods-receipt operations are
@@ -69,6 +69,7 @@ registered unless `PROCUREMENT_ENABLED=false`.
 |---|---|
 | Create / update / archive project | `POST /projects`, `PATCH /projects/:projectNumber`, `DELETE /projects/:projectNumber` |
 | Create / update (incl. deactivate) recipient | `POST /recipients`, `PATCH /recipients/:id` |
+| Set a worker's or contractor's trade (ADR-060) | `PUT /recipients/:id/trade` |
 | Set, reset or unlock a recipient's counter PIN (ADR-034) | `PUT /recipients/:id/pin`, `POST /recipients/:id/pin/reset`, `POST /recipients/:id/pin/unlock` |
 | Plan, start, update and re-plan a project's schedule of steps (ADR-032) | `POST /projects/:projectNumber/schedules`, `PATCH /project-schedules/:id`, `POST /project-schedules/:id/steps`, `…/replan`, `…/next-month`, `PATCH /project-steps/:id` |
 
@@ -92,6 +93,17 @@ registered unless `PROCUREMENT_ENABLED=false`.
 | Add or remove a record's file; upload a COC's signed copy or a cylinder test's signed release | `POST /quality-records/:id/files`, `DELETE /quality-files/:id`, `POST /quality-records/:id/signed-copy` |
 | Draft, edit, print and revise the data pack index; sign it off in the system (Quality, then the Workshop), take a sign-off back, send it back, or upload a copy signed on paper | `POST /projects/:projectNumber/data-pack-index`, `PATCH /data-pack-indexes/:id`, `GET /data-pack-indexes/:id/print`, `POST /data-pack-indexes/:id/sign-offs`, `DELETE /data-pack-indexes/:id/sign-offs/:party`, `POST /data-pack-indexes/:id/send-back`, `POST /data-pack-indexes/:id/signed-copy`, `POST /data-pack-indexes/:id/revisions` |
 | Generate a data pack version, approve it | `POST /projects/:projectNumber/data-packs`, `POST /data-packs/:id/approve` |
+
+## Project Control
+
+| Transaction | API |
+|---|---|
+| Accept an approved Sales RFQ as the project's budget (a revised one supersedes it, with a reason), only while purchasing is on (`PROCUREMENT_ENABLED`), as Sales RFQs are; correct the client's order number | `POST /sales-rfqs/:id/accept-budget`, `PATCH /projects/:projectNumber/budget` |
+| Plan a step's crew and hours (the project's manager, or `manage:project_schedule`: Admin) | `PUT /project-steps/:id/crew` |
+| Mark a schedule at risk, or clear it | `PUT /project-schedules/:id/at-risk` |
+| Record a working day, change it, discard a draft never submitted | `POST /timesheets`, `PUT /timesheets/:id`, `DELETE /timesheets/:id` |
+| Submit a day; approve it, send it back, or reopen an approved one, with a reason | `POST /timesheets/:id/submit`, `…/approve`, `…/return`, `…/reopen` |
+| Keep the workshop activities | `POST /work-activities`, `PATCH /work-activities/:id` |
 
 ## Reporting
 | Transaction | API |

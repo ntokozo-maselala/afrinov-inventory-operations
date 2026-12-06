@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-003</b></td>
 <td align="center"><b><i>Database assurance</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-12-02 by="Ntokozo Maselala" body=a942810068c8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-12-03 by="Ntokozo Maselala" body=cfe2a2b5e6f2 -->
 
 # Database assurance
 
@@ -282,6 +282,28 @@ files and generated packs are stored in the database (`bytea`; an upload is
 capped at 10 MB, while a generated pack has no upper limit beyond a size
 above 0, and holds the files of every record it includes: those under an applicable index item, not withdrawn, rejected or still pending), so they are in every
 backup and grow it.
+
+**Project Control (migrations 88 to 90).** Migration
+`20260101000088_timekeeper_role` adds the `TIMEKEEPER` value to `RoleName`
+on its own (an enum value can't be used in the transaction that adds it); it
+has no rollback, as Postgres can't remove an enum value, and the rollback of 89
+leaves the role row with no permissions. Migration
+`20260101000089_project_control` (ADR-060) adds seven tables
+(`project_budgets`, `project_budget_labour`, `project_step_crew`,
+`work_activities`, `timesheets`, `time_entries`, `timesheet_events`), four
+columns (`recipients.labour_rate_id` and the at-risk columns on
+`project_schedules`), five permissions, eleven `projects.*` settings and five
+workshop activities, with its rules held by the database: a partial unique
+index for one current budget per project, and CHECKs on amounts, a
+superseded budget's fields, planned hours, the at-risk fields, a day's clock
+times and statuses, and an entry's target, minutes and categories. Migration
+`20260101000090_project_control_checks` requires a superseded budget's and a
+sent-back day's reason outright (a NULL passed the CHECKs 89 wrote) and adds
+`work_activities_name_ci_key` on `lower(btrim(name))`, an expression index
+Prisma's schema can't express (so `migrate diff` doesn't see it, and the
+schema names it in a comment). No stock, order or quality row changes.
+Rollbacks run newest first: 90, then 89; both are tested inside an undone
+transaction in `project-control.real-http.test.ts`.
 
 ## Backup, restore and rollback
 

@@ -379,6 +379,17 @@ function labelForKey(key: string): string {
     .replace(/^Tool Max Loan Days$/, 'Longest tool loan (days)')
     .replace(/^Tool Escalate Days$/, 'Tool loan needs a decision after (days late)')
     .replace(/^Tool Overdue Checkout$/, 'Lending to someone with an overdue tool')
+    // Project Control (ADR-060).
+    .replace(/^Hours Per Day$/, 'Hours in a working day')
+    .replace(/^Ordinary Day Start$/, 'Ordinary time starts (weekdays)')
+    .replace(/^Overtime From$/, 'Weekday overtime starts')
+    .replace(/^Overtime Until$/, 'Weekday overtime runs to')
+    .replace(/^Weekday Overtime Rate$/, 'Weekday overtime (× rate)')
+    .replace(/^Saturday Rate$/, 'Saturday (× rate)')
+    .replace(/^Sunday Rate$/, 'Sunday (× rate)')
+    .replace(/^Public Holiday Rate$/, 'Public holiday (× rate)')
+    .replace(/^Daily Overtime Limit$/, 'Overtime flagged above (hours a day)')
+    .replace(/^Weekly Overtime Limit$/, 'Overtime flagged above (hours a week)')
     .trim();
 }
 

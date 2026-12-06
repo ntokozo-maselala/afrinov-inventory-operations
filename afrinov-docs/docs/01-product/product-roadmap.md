@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=93c0f2245a5f -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=351b652aafe3 -->
 
 # Product Roadmap
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; milestones 4 and 7, Job tracking, Quality control and Sales against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; milestones 4 and 7, Job tracking, Quality control and Sales against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project control against 03de161, 2026-12-03
 
 This sequencing follows the document dependency chain in
 `13-project-management/development-workflow.md`: understand the business
@@ -90,6 +90,17 @@ business; go-live proposed for 10 May 2027. See
 `13-project-management/roadmaps/quality-control-roadmap.md` and
 `04-processes/quality-control.md`.
 
+## Project control
+Each job measured against what Sales sold it for: its budget from the
+quotation the client ordered, crews and planned hours on its steps, working
+days recorded by the timekeeper and approved by the Workshop Manager,
+overtime by the owner's rules, hours and spend against the budget, the
+Project control overview, the project report and Capacity (ADR-060).
+*Status:* phases 1 to 5 built (PR #234). Phase 6, the ClickUp import, waits
+for a token or an export. See
+`13-project-management/roadmaps/project-control-roadmap.md` and
+`04-processes/project-control.md`.
+
 ## Sales
 Sales RFQs that price a job for a client, from Procurement's quotes and the
 labour rates, with the quotation PDF.
@@ -97,6 +108,7 @@ labour rates, with the quotation PDF.
 
 ## Future / candidate modules (not scheduled)
 Document management, fixed-asset register (Office Device List), scrap
-tracking, finance/GL integration, full project management (budgets, step
-dependencies, resource levelling), CRM. For Quality: an incoming check at Receive stock with material
+tracking, finance/GL integration, payroll, the rest of full project
+management (step dependencies, milestones, resource levelling; budgets came
+with Project Control), CRM. For Quality: an incoming check at Receive stock with material
 certificates (5e), and instrument IDs linked to Tools for calibration.

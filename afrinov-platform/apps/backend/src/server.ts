@@ -368,6 +368,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     const { stockReconciliationRoutes } = await import('./modules/inventory/stock-reconciliation.routes.js');
     const { dataExceptionRoutes } = await import('./modules/data-exceptions/data-exception.routes.js');
     const { qualityRoutes } = await import('./modules/quality/quality.routes.js');
+    const { projectControlRoutes } = await import('./modules/project-control/project-control.routes.js');
 
     await authRoutes(instance);
     await userRoutes(instance);
@@ -384,6 +385,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
       await salesRfqRoutes(instance);
     }
     await projectRoutes(instance, { procurementEnabled });
+    await projectControlRoutes(instance, { procurementEnabled });
     await recipientRoutes(instance);
     await qualityRoutes(instance);
     await reportingRoutes(instance, { procurementEnabled });

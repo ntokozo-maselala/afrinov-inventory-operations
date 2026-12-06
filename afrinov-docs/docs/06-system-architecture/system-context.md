@@ -7,15 +7,16 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=a59a00747bf2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=89ea59b1b1cb -->
 
 # System Context
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; context diagram against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; context diagram against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control against 03de161, 2026-12-03
 
 ```
           AFRINOV USERS (Store Controller, Technicians, Procurement, Sales,
-           Project managers, Workshop Manager, Quality Engineers, Management)
+           Project managers, Workshop Manager, Quality Engineers, Timekeeper,
+           Management)
           CLIENT'S PERSON (Client role: their projects' quality plans only,
            column C; every other route refused by the client fence, ADR-061)
                               |
@@ -32,6 +33,10 @@ Procurement  Sales      Inventory  Operations   Quality    Reporting
              on)        data,      recipients) data pack)
                         counts)
    +-----------+-----------+--+--------+-----------+-----------+
+                              |
+                       Project Control (budgets, working days, overtime,
+                        hours and spend; reads the others, and sets crews
+                        and the at-risk flag on Operations' schedules)
                               |
                         PostgreSQL 16 (also holds uploaded files)
 

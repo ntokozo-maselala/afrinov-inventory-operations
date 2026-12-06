@@ -94,17 +94,22 @@ export function useNavGroups(): NavGroup[] {
       // The jobs the business wins and works on for its clients.
       title: 'Sales',
       items: [
-        { to: '/projects', label: 'Projects', icon: <Icon.Tag />, excludes: ['/projects/board'] },
+        { to: '/projects', label: 'Projects', icon: <Icon.Tag />, excludes: ['/projects/board', '/projects/control'] },
         // Every open job, most at risk first, and each user's own steps (ADR-032).
         { to: '/projects/board', label: 'Project board', icon: <Icon.Chart /> },
+        // Every open job's hours and, for those who may see them, budget and forecast (ADR-060).
+        { to: '/projects/control', label: 'Project control', icon: <Icon.Activity /> },
         // What a job is priced at gives away its margin, so buyers and the store don't see it.
         ...(PROCUREMENT_ENABLED ? [{ to: '/sales-rfqs', label: 'Sales RFQ', icon: <Icon.Doc />, permissions: ['sales:view'] }] : []),
       ],
     },
     {
-      // The workshop. More pages come later.
+      // The workshop: its people's days, their load, and the rates their hours are priced at.
       title: 'Production',
       items: [
+        // Each person's working day, recorded and approved (ADR-060).
+        { to: '/timesheets', label: 'Timesheets', icon: <Icon.Check />, permissions: ['time:view'] },
+        { to: '/capacity', label: 'Capacity', icon: <Icon.Chart />, permissions: ['capacity:view'] },
         // The hourly selling rates Sales prices labour at; the Workshop Manager keeps them.
         ...(PROCUREMENT_ENABLED ? [{ to: '/labour-rates', label: 'Labour rates', icon: <Icon.Cash />, permissions: ['labourRates:view'] }] : []),
       ],

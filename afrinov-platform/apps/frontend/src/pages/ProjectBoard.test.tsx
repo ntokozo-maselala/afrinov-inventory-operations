@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 const { mockGet } = vi.hoisted(() => ({ mockGet: vi.fn() }));
 vi.mock('../api/client', () => ({
   api: { get: mockGet },
+  FRONTEND_ONLY: false,
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
   isSafeServerMessage: () => true,
 }));
@@ -36,8 +37,18 @@ beforeEach(() => {
       { stepId: 'b', name: 'Packaging', scheduleId: 'sch-1', scheduleName: 'Main', scheduleStatus: 'ACTIVE', projectNumber: 'AFRI-1086', projectName: null, expectedStart: today(), expectedEnd: today(), progress: 0, late: false },
       { stepId: 'c', name: 'Engineering', scheduleId: 'sch-3', scheduleName: 'Frame', scheduleStatus: 'PLANNING', projectNumber: 'AFRI-1119', projectName: null, expectedStart: null, expectedEnd: null, progress: 0, late: false },
     ];
+    if (path === '/project-control/overview') return overview;
     return [];
   });
+  overview = [];
+});
+
+/** GET /project-control/overview: hours always, money only as the server sends it. */
+let overview: unknown[] = [];
+const job = (money: boolean) => ({
+  projectNumber: 'AFRI-1086', name: 'Bellows and dampers', manager: null, progress: 33, daysLate: 2, forecastEnd: null, daysPastDue: null, atRisk: false,
+  hours: { allowed: '96.00', booked: '40.00', forecast: '102.00' },
+  budgetCost: money ? '241500.00' : null, forecastCost: money ? '243370.00' : null, variance: money ? '1870.00' : null, signals: [],
 });
 
 describe('ProjectBoard', () => {
@@ -80,5 +91,22 @@ describe('ProjectBoard', () => {
     expect(within(rows[1]!).getByText('Due this week')).toBeInTheDocument();
     expect(within(rows[2]!).getByText('Being planned')).toBeInTheDocument();
     expect(mockGet).not.toHaveBeenCalledWith(expect.stringMatching(/^\/project-board/));
+  });
+
+  // ADR-060, P5: hours and budget on the board, the budget only for those who may see it.
+  it("shows each job's hours against its allowance, and the forecast cost only when the server sends money", async () => {
+    overview = [job(true)];
+    renderAt('/projects/board');
+    expect(await screen.findByLabelText('40 h booked of 96 h allowed')).toBeInTheDocument();
+    expect(screen.getByText(/forecast 102 h/)).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Forecast cost' })).toBeInTheDocument();
+    expect(screen.getByText(/budget R/)).toBeInTheDocument();
+  });
+
+  it('leaves the money column out for someone the server sends no money', async () => {
+    overview = [job(false)];
+    renderAt('/projects/board');
+    expect(await screen.findByLabelText('40 h booked of 96 h allowed')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Forecast cost' })).not.toBeInTheDocument();
   });
 });

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-007 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=2db6585b4203 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-007 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=2c57b0ba843f -->
 
 # Gap Analysis: AS-IS vs TO-BE
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control row 2026-12-03 against 03de161
 
 | Current (AS-IS) | Problem | Target (TO-BE) | Status in platform |
 |---|---|---|---|
@@ -28,6 +28,7 @@
 | Items bought in tins and bags counted as whole units; workbook Product IDs only in free text | Half a tin refused or read as half a litre; nobody can find an item by its old code | Measured units with packs; earlier codes kept per item | Implemented (ADR-048) |
 | Assumptions made while loading the workbook (negative stock as 0, the price chosen when two conflict, no place) | Silent defaults become the record | Each kept as a data exception until a person confirms or fixes it | Implemented: Data to check (ADR-048) |
 | Quality file kept as loose files in OneDrive, data pack assembled by hand | No view of what is still missing before the client's pack; open NCRs don't stop a job closing | Plan, records and a generated data pack in the system | Implemented (ADR-049 to ADR-059 and ADR-061 to ADR-072); pilot not started |
+| A job's hours and cost against its quotation worked out by hand, if at all; timesheets on paper | Nobody sees a job going over its hours or budget until it is finished; overtime is unchecked | Budget from the quotation, crews, working days approved in the system, overtime by the owner's rules, hours and spend per job | Implemented (ADR-060); the ClickUp import deferred |
 | Office equipment (`Office Device List`) mixed into the same workbook family conceptually, but structurally different (no IN/OUT) | Blurs inventory (consumed) with fixed assets (owned, assigned, insured) | Explicitly out of scope for v1; candidate separate Asset Management module | Out of scope (not built) |
 
 *Unverified:* the AS-IS column describes the July workbook, which is not in

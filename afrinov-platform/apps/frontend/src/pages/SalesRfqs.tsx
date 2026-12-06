@@ -31,6 +31,8 @@ import { formatMoney } from '../lib/poMoney';
 import { formatDay } from '../lib/rfq';
 import { SALES_STATUS_LABEL, allMaterials, isCharged, mayApprove, type SalesEquipmentLine, type SalesLabourLine, type SalesMaterial, type SalesMaterialAllowance, type SalesOtherCost, type SalesRfq, type SalesRfqStatus } from '../lib/salesRfq';
 import { QUOTATION_SETTINGS, downloadQuotation, quotationCompanyFromSettings } from '../lib/salesQuotation';
+import { errorToast } from '../lib/errorPresentation';
+import { useIdempotencyKey } from '../lib/idempotency';
 
 const LIST = { label: 'Sales RFQs', to: '/sales-rfqs' };
 
@@ -159,7 +161,7 @@ interface HistoryEntry {
   createdAt: string;
 }
 
-type Dialog = 'submit' | 'approve' | 'send-back' | 'cancel' | null;
+type Dialog = 'submit' | 'approve' | 'send-back' | 'cancel' | 'budget' | null;
 
 export function SalesRfqDetail() {
   const { id } = useParams<{ id: string }>();
@@ -168,6 +170,8 @@ export function SalesRfqDetail() {
   const { hasPermission } = usePermissions();
   const { user } = useAuth();
   const canManage = hasPermission('sales:manage');
+  // ADR-060: Sales or the Director accepts the quotation the client took as the project's budget.
+  const canAcceptBudget = hasPermission('budget:accept');
   // Procurement RFQs open for those who see project orders.
   const seesRfqs = hasPermission('orders:view');
   const navigate = useNavigate();
@@ -230,7 +234,10 @@ export function SalesRfqDetail() {
                 {r.status === 'APPROVED' ? 'Download quotation' : 'Preview quotation'}
               </Button>
             )}
-            {canManage && r.status !== 'CANCELLED' && <Button variant="ghost" onClick={() => setDialog('cancel')}>Cancel</Button>}
+            {canAcceptBudget && r.status === 'APPROVED' && !r.budget && (
+              <Button variant="secondary" leadingIcon={<Icon.Check size={14} />} onClick={() => setDialog('budget')}>Client ordered: accept as budget</Button>
+            )}
+            {canManage && r.status !== 'CANCELLED' && !(r.budget && !r.budget.supersededAt) && <Button variant="ghost" onClick={() => setDialog('cancel')}>Cancel</Button>}
           </div>
         )}
       />
@@ -252,6 +259,12 @@ export function SalesRfqDetail() {
           {r.status === 'APPROVED' && (
             <Alert tone="success" title={`Approved as quotation ${r.quoteReference ?? ''}`}>
               {r.approvedAt ? `On ${formatDateTime(r.approvedAt)}` : ''}{r.approvedBy ? ` by ${r.approvedBy.name}` : ''}. Download the quotation to send to the client.
+            </Alert>
+          )}
+          {r.budget && (
+            <Alert tone={r.budget.supersededAt ? 'info' : 'success'} title={r.budget.supersededAt ? 'Was the project’s budget' : 'The project’s budget'}>
+              Accepted {formatDateTime(r.budget.acceptedAt)}{r.budget.clientOrderRef ? `, client order ${r.budget.clientOrderRef}` : ''}.
+              {r.budget.supersededAt ? ` Replaced by a later quotation on ${formatDateTime(r.budget.supersededAt)}.` : ' Its cost and hours are what the project is measured against.'}
             </Alert>
           )}
           {r.status === 'CANCELLED' && <Alert tone="danger" title="Cancelled">{r.cancellationReason ?? 'No reason given.'}</Alert>}
@@ -334,6 +347,9 @@ export function SalesRfqDetail() {
           confirm="Send back" placeholder="e.g. Markup too low for this client" onClose={() => setDialog(null)}
           onConfirm={(reason) => act('{n} sent back', () => api.post<SalesRfq>(`/sales-rfqs/${r.id}/send-back`, { reason }))}
         />
+      )}
+      {r && dialog === 'budget' && (
+        <AcceptBudgetDialog r={r} onClose={() => setDialog(null)} onAccepted={() => { setDialog(null); toast.success(`${r.number} is now project ${r.projectNumber}’s budget.`); reload(); }} />
       )}
       {r && dialog === 'cancel' && (
         <ReasonDialog
@@ -564,6 +580,56 @@ function ReasonDialog({ title, description, label, confirm, placeholder, danger,
       <Field label={label} htmlFor="srfq-reason" required>
         <Textarea id="srfq-reason" rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={placeholder} />
       </Field>
+    </Modal>
+  );
+}
+
+/**
+ * The client has ordered (ADR-060): the approved quotation becomes the
+ * project's budget, its cost and hours frozen. The client's order number is
+ * typed once here; the quality plan takes it. Replacing a budget the project
+ * already has needs a reason.
+ */
+function AcceptBudgetDialog({ r, onClose, onAccepted }: { r: SalesRfq; onClose: () => void; onAccepted: () => void }) {
+  const [orderRef, setOrderRef] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const idem = useIdempotencyKey('accept-budget');
+  async function accept() {
+    setError(null);
+    setBusy(true);
+    const body = { clientOrderRef: orderRef.trim() || null, ...(reason.trim() ? { reason: reason.trim() } : {}) };
+    try {
+      await api.post(`/sales-rfqs/${r.id}/accept-budget`, body, { idempotencyKey: idem.keyFor({ id: r.id, ...body }) });
+      idem.confirm();
+      onAccepted();
+    } catch (err) {
+      idem.resolve(err);
+      setError(errorToast(err).description || errorToast(err).title);
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      open onClose={onClose} size="md" title={`Accept ${r.number} as the budget of ${r.projectNumber}?`}
+      description={`Its cost of ${formatMoney(r.totals.cost)} (labour, material and other costs, excl. VAT and markup), its delivery, and the hours each trade is allowed are frozen from now on. The quotation price is the revenue.`}
+      footer={(
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => void accept()}>Accept as budget</Button>
+        </>
+      )}
+    >
+      <div className="space-y-3">
+        <Field label="Client’s order number" htmlFor="budget-order" help="Typed once: the quality plan takes it from here.">
+          <Input id="budget-order" maxLength={100} value={orderRef} onChange={(e) => setOrderRef(e.target.value)} />
+        </Field>
+        <Field label="Why it replaces the current budget" htmlFor="budget-reason" help="Only if the project already has a budget, from an earlier quotation.">
+          <Textarea id="budget-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
+      </div>
     </Modal>
   );
 }

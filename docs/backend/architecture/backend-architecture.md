@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-BE-002</b></td>
 <td align="center"><b><i>Backend architecture</i></b><br><i>Backend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-02 by="Ntokozo Maselala" body=ac9e5e446fb8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-03 by="Ntokozo Maselala" body=4108ff1c7b06 -->
 
 # Backend architecture
 
@@ -36,7 +36,7 @@ than implying a strict layered design.
 | Process bootstrap | Fatal process hooks, fail-fast configuration, start orchestration | `shared/config`, `server` |
 | Fastify application | HTTP listener, parser/hooks, CORS, headers, JWT, rate limiting, error translation, health and API route mounting | Fastify plugins, shared config, singleton Prisma |
 | Identity/security | Login, account records, JWT verification, active-account revalidation, DB-backed permissions | Prisma, bcryptjs, `@fastify/jwt`, shared errors/permissions |
-| Feature modules | Inventory, procurement, sales, operations, quality, reporting, settings, audit, backups, data exceptions | Shared helpers and direct Prisma queries/transactions |
+| Feature modules | Inventory, procurement, sales, operations, quality, project control, reporting, settings, audit, backups, data exceptions | Shared helpers and direct Prisma queries/transactions |
 | Persistence | PostgreSQL schema, foreign keys/unique/index constraints, migration history | Prisma Client and SQL migrations |
 | Operator scripts | Seed, migration, diagnostic, import/transform commands | Prisma Client and environment-provided DB URL |
 | Test harnesses | Mock-backed unit tests and separate real-HTTP/Postgres tests | Vitest, Fastify inject/socket, PostgreSQL for integration |
@@ -94,9 +94,11 @@ not run in this environment.
 ## Module inventory
 
 The module names mounted by `server.ts` are `identity`, `inventory`,
-`procurement`, `sales`, `operations`, `quality`, `reporting`, `settings`,
-`audit`, `backups`, `data-exceptions`, and `health` (re-checked against
-`6bcf296` on 2026-12-02). `migration` contains file/workbook helpers but is
+`procurement`, `sales`, `operations`, `quality`, `project-control`,
+`reporting`, `settings`, `audit`, `backups`, `data-exceptions`, and
+`health` (re-checked against `03de161` on 2026-12-03). Project Control's
+budget acceptance (`/sales-rfqs/:id/accept-budget`) is registered only with
+procurement on, as the Sales RFQs are. `migration` contains file/workbook helpers but is
 not mounted as an HTTP module. Procurement route registration is conditional:
 RFQ, purchase-order, goods-receipt and Sales endpoints are omitted when
 `PROCUREMENT_ENABLED=false`; supplier routes remain registered.
@@ -107,8 +109,9 @@ RFQ, purchase-order, goods-receipt and Sales endpoints are omitted when
 | `inventory` | Materials, locations, stock movement ledger, counts, tools | Shared balances/status helpers; references users, recipients, projects, suppliers and receipts |
 | `procurement` | Suppliers, RFQs, POs, approvals, goods receipts, returns to suppliers | Creates inventory movements when receipt is posted; shared inventory logic and settings |
 | `sales` | Sales RFQs, their quotation PDF, labour rates | Reads the project's Procurement RFQ quotes and the labour rates; writes nothing in procurement |
-| `operations` | Projects, their schedules of steps, recipients and PINs | Inventory movement validation and reporting references; a project's close reads open orders, RFQs, loans, write-offs and issue requests, and, to complete it (not to cancel it), its schedules and quality file |
+| `operations` | Projects, their schedules of steps, recipients and PINs | Inventory movement validation and reporting references; a project's close reads open orders, RFQs, loans, write-offs and issue requests and its timesheets not approved (ADR-060), and, to complete it (not to cancel it), its schedules and quality file |
 | `quality` | Quality plans, records and files, data pack index and data pack, their PDFs | Reads projects and users' roles; moves no stock; files kept in PostgreSQL |
+| `project-control` | Budgets, working days, workshop activities, overtime rules, project figures, capacity, overtime report, overview (ADR-060) | Freezes an approved Sales RFQ; records time on operations' steps; reads orders and the ledger for spend and material; a project's close reads its unapproved days; moves no stock |
 | `reporting` | Current stock, movement, value, consumption, month-end, exports; month close | Queries across inventory, project, procurement, settings and identity tables; month close writes its own records |
 | `settings` | Typed settings, defaults, cache | Used by inventory, procurement and reports |
 | `audit` | Audit and activity reads | Feature writes persist audit rows through Prisma |

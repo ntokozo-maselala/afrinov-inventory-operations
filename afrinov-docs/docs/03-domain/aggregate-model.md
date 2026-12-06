@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=4cbdf13ac855 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=aeea3b57e3a5 -->
 
 # Aggregate Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control's on 2026-12-03 against 03de161
 
 Aggregates define transactional consistency boundaries — what must be
 saved together, atomically. In the code each boundary is one Prisma
@@ -51,6 +51,14 @@ QualityRecord (aggregate root)
     a report's request for inspection likewise, ADR-063)
 DataPackIndex (aggregate root)  DataPack (aggregate root; plan and index referenced by id)
 DataException (single-entity aggregate; added by the import, closed once)
+ProjectBudget (aggregate root)  -- one current per project (partial unique index); its figures never edited,
+                                   superseded instead; only the client's order number is corrected in place
+   |-- ProjectBudgetLabour[]       (hours and cost per trade, frozen with it)
+   (ProjectStep.crew: ProjectStepCrew[] belongs to the Project aggregate, set whole by setCrew)
+Timesheet (aggregate root)      -- one per person per day; changed only as DRAFT or RETURNED
+   |-- TimeEntry[]                 (replaced together on save; each priced and split by minute)
+   |-- TimesheetEvent[]            (added to only; a snapshot per step)
+WorkActivity (single-entity aggregate; made inactive, never deleted)
 ```
 
 Racks were folded into Location (a Location of type Rack) and are no longer an

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-006 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=212d65b1a759 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-006 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=653ff2495a75 -->
 
 # Domain Overview
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; domains table against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; domains table against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control against 03de161, 2026-12-03
 
 ## Domains identified
 | Domain | Responsibility | Backend module | Status |
@@ -21,6 +21,7 @@
 | Operations | Projects, their schedules of steps (job tracking), and recipients ("Issued To") | `operations/` | Implemented: projects are a full master record, not reference-only |
 | Sales | Sales RFQs that price a job for a client, and the labour rates they use | `sales/` | Implemented; on unless `PROCUREMENT_ENABLED=false` |
 | Quality | Each project's Quality Control Plan, its records (NCR, concession, technical query, COC, documents, requests for inspection, inspection reports, hydraulic cylinder tests) and the data pack | `quality/` | Implemented (ADR-049 to ADR-059 and ADR-061 to ADR-072); pilot not started |
+| Project Control | Each job's budget from the quotation the client ordered, crews, working days and overtime, hours and spend against the budget, capacity | `project-control/` | Implemented (ADR-060); not payroll |
 | Reporting | Read-only reports and Excel/PDF exports; closed months | `reporting/` | Implemented |
 | Identity & Access | Users, roles, permissions, sign-ins; audit log | `identity/`, `audit/` | Implemented |
 | Workbook import | One-off import of the stock workbook, and what it couldn't know (Data to check) | `migration/`, `data-exceptions/` | Implemented (ADR-015, ADR-048) |

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-002</b></td>
 <td align="center"><b><i>Backup &amp; Recovery</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>02/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-02 by="Ntokozo Maselala" body=7b563a835e7b -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-03 by="Ntokozo Maselala" body=cfe72e10c8da -->
 
 # Backup & Recovery
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-037), 2026-11-11; table count and files in the database against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-037), 2026-11-11; table count and files in the database against 6bcf296, 2026-12-02; table count after Project Control against 03de161, 2026-12-03
 
 Once the workbook is retired, the database is the only record of stock, so it
 is backed up every evening, copied off the server, and a restore is tested
@@ -196,6 +196,10 @@ backup and signs it off.
   back up separately. Once Quality is in use, expect backups to grow by the
   size of the scans and packs uploaded, rather than the few megabytes a day
   above.
+- Project Control's seven tables (ADR-060, migrations 89 and 90) are in every
+  backup like the rest; the schema now has 73 tables, well above the
+  `BACKUP_MIN_TABLES` floor of 30. Working days add a few rows a person a
+  day, so they don't change the size of a backup noticeably.
 
 ## Evidence
 - `afrinov-platform/apps/backend/backup/` — `backup.sh`, `restore.sh`, `run.sh`, `Dockerfile`, `azure-setup.sh`

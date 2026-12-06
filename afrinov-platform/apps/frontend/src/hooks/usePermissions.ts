@@ -1,7 +1,7 @@
 import { useAuth } from '../auth';
 export { isClientOnly } from '../lib/clientRole';
 
-export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'CLIENT';
+export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER' | 'CLIENT';
 
 export function useHasRole(requiredRoles: RoleName | RoleName[]): boolean {
   const { user } = useAuth();
@@ -95,6 +95,16 @@ export const PERMISSION_ROLES = {
   'quality:waiting': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR'], // the Approvals page: plans to approve (the Director standing in, ADR-055), plans sent back, and records; plans are signed on the plan's page (ADR-061)
   'users:manage': [], // manage:users (ADMIN only)
   'dataChecks:manage': ['STORE_CONTROLLER'], // manage:data_exceptions (the Data to check page, ADR-048)
+  // Project Control (ADR-060). A project's own manager sees its budget and spend too (canSeeProjectMoney).
+  'budget:view': ['DIRECTOR', 'CEO'], // view:project_budget
+  'budget:accept': ['SALES', 'DIRECTOR'], // accept:project_budget
+  'time:record': ['TIMEKEEPER', 'WORKSHOP_MANAGER'], // record:time
+  // The server also asks for the Workshop Manager's or the Director's role, and never someone who recorded or changed the day.
+  'time:approve': ['WORKSHOP_MANAGER', 'DIRECTOR'], // approve:time
+  'time:view': ['TIMEKEEPER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO'], // view:time
+  // Capacity: the workshop, management, Sales and project managers (the server also lets anyone managing an open project in).
+  'capacity:view': ['TIMEKEEPER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'SALES'], // view:time, view:project_budget or accept:project_budget
+  'trade:set': ['STORE_CONTROLLER', 'WORKSHOP_MANAGER'], // manage:recipients or manage:labour_rates
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Permission = keyof typeof PERMISSION_ROLES;
@@ -112,6 +122,10 @@ const SERVER_GRANTS: Partial<Record<Permission, readonly string[]>> = {
   'projects:close': ['close:project'],
   // A role given view:quality in the database sees the Quality Control pages the server lets it read.
   'quality:view': ['view:quality'],
+  'budget:view': ['view:project_budget'],
+  'time:view': ['view:time'],
+  'time:record': ['record:time'],
+  'time:approve': ['approve:time'],
 };
 
 export function usePermissions(): { hasPermission: (permission: Permission | string) => boolean } {

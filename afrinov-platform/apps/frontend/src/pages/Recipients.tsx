@@ -35,6 +35,9 @@ export interface Recipient {
   pinFailedTries?: number;
   /** Unlocks in the last 30 days: each gives more guesses (edge case E6). */
   pinUnlocks30d?: number;
+  /** A worker's or contractor's trade, from Labour rates (ADR-060): prices their hours on a project. */
+  labourRateId?: string | null;
+  labourRate?: { id: string; role: string } | null;
 }
 
 export const RECIPIENT_TYPE_LABEL: Record<RecipientType, string> = {
@@ -226,6 +229,7 @@ function columns({ canManage, canReturn, onEdit, onSetActive, toolsOut, onPin }:
       key: 'return', header: '', width: '8rem',
       render: (r: Recipient) => <Link to={`/stock/return?recipientId=${encodeURIComponent(r.id)}`} className="btn-link text-sm">Return stock</Link>,
     }] : []),
+    { key: 'trade', header: 'Trade', width: '11rem', render: (r) => r.labourRate?.role ?? <span className="text-surface-300">—</span> },
     { key: 'notes', header: 'Notes', render: (r) => r.notes || <span className="text-surface-300">—</span> },
     { key: 'status', header: 'Status', render: (r) => r.active ? <Badge tone="success" dot>Active</Badge> : <Badge tone="neutral" dot>Inactive</Badge>, width: '8rem' },
     ...(canManage ? [{
@@ -251,6 +255,15 @@ function RecipientForm({ initial, onCancel, onSaved }: {
   const [type, setType] = useState<RecipientType>(initial?.type ?? 'WORKER');
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [userId, setUserId] = useState(initial?.userId ?? '');
+  const [trade, setTrade] = useState(initial?.labourRateId ?? '');
+  // The trades in use, by name (ADR-060): the store doesn't see the rates themselves.
+  const trades = useApi<Array<{ id: string; role: string }>>('/trades');
+  // The trades in use, and the one this person has even once its rate is out of use, so the form shows what is saved.
+  const inUse = Array.isArray(trades.data) ? trades.data : [];
+  const tradeOptions = [
+    ...inUse.map((t) => ({ ...t, inUse: true })),
+    ...(initial?.labourRate && !inUse.some((t) => t.id === initial.labourRate!.id) ? [{ ...initial.labourRate, inUse: false }] : []),
+  ];
   // Active accounts, for a worker or contractor who signs in too (system audit F5).
   const accounts = useApi<Array<{ id: string; name: string }>>('/users/lookup');
   const [busy, setBusy] = useState(false);
@@ -267,6 +280,8 @@ function RecipientForm({ initial, onCancel, onSaved }: {
         name: name.trim(), type, notes: notes.trim() || (initial ? null : undefined),
         // Only a person has an account; a machine or site loses its link on the server.
         ...(person ? (initial ? (userId !== (initial.userId ?? '') ? { userId: userId || null } : {}) : (userId ? { userId } : {})) : {}),
+        // A trade, for a worker or contractor; a machine or site loses it on the server.
+        ...(person ? (initial ? (trade !== (initial.labourRateId ?? '') ? { labourRateId: trade || null } : {}) : (trade ? { labourRateId: trade } : {})) : {}),
       };
       if (initial) await api.patch(`/recipients/${initial.id}`, body);
       else await api.post('/recipients', body);
@@ -301,6 +316,14 @@ function RecipientForm({ initial, onCancel, onSaved }: {
           <Select id="rcp-user" value={userId} onChange={(e) => setUserId(e.target.value)}>
             <option value="">No account</option>
             {(Array.isArray(accounts.data) ? accounts.data : []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </Select>
+        </Field>
+      )}
+      {holdsPin(type) && (
+        <Field label="Trade" htmlFor="rcp-trade" help="From Labour rates. It prices this person's hours on a project and decides which allowance they count against. Needed to put them on a crew or record their day." error={trades.error ? "Couldn't load the trades." : null}>
+          <Select id="rcp-trade" value={trade} onChange={(e) => setTrade(e.target.value)}>
+            <option value="">No trade</option>
+            {tradeOptions.map((t) => <option key={t.id} value={t.id}>{t.role}{t.inUse ? '' : ' (no longer in use)'}</option>)}
           </Select>
         </Field>
       )}
