@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=159a6992d116 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=93c0f2245a5f -->
 
 # Product Roadmap
 
@@ -98,6 +98,5 @@ labour rates, with the quotation PDF.
 ## Future / candidate modules (not scheduled)
 Document management, fixed-asset register (Office Device List), scrap
 tracking, finance/GL integration, full project management (budgets, step
-dependencies, resource levelling), CRM. For Quality: measured sizes typed in
-on screen (5d) and an incoming check at Receive stock with material
-certificates (5e).
+dependencies, resource levelling), CRM. For Quality: an incoming check at Receive stock with material
+certificates (5e), and instrument IDs linked to Tools for calibration.

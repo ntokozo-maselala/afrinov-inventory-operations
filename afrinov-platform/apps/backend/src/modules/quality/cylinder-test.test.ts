@@ -48,6 +48,18 @@ describe('a hydraulic cylinder test (ADR-064)', () => {
     expect(judge(sheet({ staticTest: { testPressure: '10', holdTime: '', pressureDrop: '-1', leakage: false, rodMovement: 'SMOOTH' } })).missing).toEqual(['AFRI-1420 i: the hold time', 'AFRI-1420 i: the pressure drop (0 if none)']);
   });
 
+  it('takes no negative figure anywhere on the sheet', () => {
+    const cycle = { extendPressure: '10', strokeAchieved: '210', leakage: false, remarks: '' };
+    const st = { testPressure: '10', holdTime: '20 min', pressureDrop: '0', leakage: false, rodMovement: 'SMOOTH' as const };
+    const cases: Array<[Partial<TestSheet>, string]> = [
+      [{ bore: '-82' }, 'the bore diameter'], [{ rod: '-80' }, 'the rod diameter'], [{ stroke: '-210' }, 'the stroke length'],
+      [{ operatingPressure: '-4' }, 'the operating pressure'], [{ testPressure: '-10' }, 'the test pressure'],
+      [{ cycles: [{ ...cycle, extendPressure: '-10' }] }, "cycle 1's extend pressure"], [{ cycles: [{ ...cycle, strokeAchieved: '-210' }] }, "cycle 1's stroke achieved"],
+      [{ staticTest: { ...st, testPressure: '-10' } }, 'the static test pressure'], [{ staticTest: { ...st, pressureDrop: '-1' } }, 'the pressure drop (0 if none)'],
+    ];
+    for (const [over, what] of cases) expect(judge(sheet(over)).missing, what).toContain(`AFRI-1420 i: ${what}`);
+  });
+
   it('counts a cycle where only the retraction is entered', () => {
     const m = judge(sheet({ testType: 'DOUBLE_ACTING', cycles: [{ extendPressure: '10', strokeAchieved: '210', leakage: false, retracted: true, remarks: '' }, { extendPressure: '', strokeAchieved: '', leakage: null, retracted: true, remarks: '' }] })).missing;
     expect(m).toContain("AFRI-1420 i: cycle 2's extend pressure");

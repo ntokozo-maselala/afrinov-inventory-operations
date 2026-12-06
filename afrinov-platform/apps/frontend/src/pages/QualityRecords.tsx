@@ -388,8 +388,10 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
   const dirty = !saved && (!!title.trim() || !!revision.trim() || !!indexItemKey || files.length > 0
     || kind !== (initial?.kind ?? kinds[0] ?? 'NCR') || stepId !== (initial?.stepId ?? '') || section !== (initial?.section ?? '')
     || Object.entries(f).some(([k, v]) => v.trim() && v !== (prefilled[k] ?? '')) || Object.values(lists).some((v) => v.length > 0)
-    // A report's parts are its request's items: only what is entered on them counts.
-    || parts.some((p) => p.features.some((x) => Object.values(x).some(Boolean)))
+    // A report's parts are its request's items: only what is entered on them counts, rows removed or added included.
+    || parts.some((p) => p.features.length !== STARTING_ROWS || p.features.some((x) => Object.values(x).some(Boolean)))
+    // A pressure test's sheets: anything changed from the blank sheet of its item, the test picked among them.
+    || sheets.some((s) => JSON.stringify(s) !== JSON.stringify(blankSheet(s.serialNo, s.description)))
     || items.some((x) => x.itemNo.trim() || x.description.trim()) || requestId !== (initial?.requestId ?? ''));
   useLeaveGuard(dirty, setLeavingTo);
   const cancel = () => (dirty ? setDiscarding(true) : onCancel());

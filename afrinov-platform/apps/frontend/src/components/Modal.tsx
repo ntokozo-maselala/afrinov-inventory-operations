@@ -19,7 +19,7 @@ const sizes: Record<NonNullable<ModalProps['size']>, string> = {
   xl: 'max-w-5xl',
 };
 
-// The page's scroll, locked while any dialog is open. Counted, not saved per dialog: dialogs close in any order (a
+// The page's scroll, locked while any dialog (a Modal or a Drawer) is open. Counted, not saved per dialog: dialogs close in any order (a
 // record and the confirmation over it unmount together, the one beneath first), and the page scrolls again only once
 // the last is gone, as it was before the first.
 let locks = 0;
@@ -85,7 +85,9 @@ export function Drawer({ open, onClose, title, description, children, footer, wi
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    // A drawer is a dialog too: the page beneath doesn't scroll, and a dialog closed over it doesn't free it.
+    const unlock = lockScroll();
+    return () => { document.removeEventListener('keydown', onKey); unlock(); };
   }, [open, onClose]);
 
   if (!open) return null;

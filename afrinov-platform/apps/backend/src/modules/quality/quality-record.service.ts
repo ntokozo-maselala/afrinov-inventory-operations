@@ -904,11 +904,18 @@ export const QualityRecordService = {
         // A request keeps the role it was raised in (ADR-069).
         requestedAs: old.requestedAs === 'QUALITY_ENGINEER' ? 'QUALITY_ENGINEER' : 'WORKSHOP_MANAGER',
       });
-      // A report's parts keep the NCRs already raised for them (ADR-063).
+      // A report's parts keep the NCRs already raised for them (ADR-063), and only those: a reference sent in is
+      // never taken, or a rejected part could skip raising its NCR.
       if (r.kind === 'INSPECTION_REPORT') {
         const before = (old.parts as InspectionPart[] | undefined) ?? [];
         const parts = (checked.fields as { parts?: InspectionPart[] }).parts;
-        if (parts) (checked.fields as { parts: InspectionPart[] }).parts = parts.map((p, i) => (before[i]?.ncrRef && before[i]!.partNo === p.partNo ? { ...p, ncrRef: before[i]!.ncrRef } : p));
+        if (parts) {
+          (checked.fields as { parts: InspectionPart[] }).parts = parts.map((p, i) => {
+            const given = { ...p };
+            delete given.ncrRef;
+            return before[i]?.ncrRef && before[i]!.partNo === p.partNo ? { ...given, ncrRef: before[i]!.ncrRef } : given;
+          });
+        }
       }
       await tx.qualityRecord.update({
         where: { id },

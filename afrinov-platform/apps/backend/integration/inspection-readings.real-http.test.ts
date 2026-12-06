@@ -176,6 +176,19 @@ describe('Inspection readings over real HTTP', () => {
     expect((await act(quality, report.id, { action: 'REVIEW' })).status).toBe(400);
   });
 
+  it('never takes an NCR reference sent in: a rejected part still raises its own NCR', async () => {
+    const { report } = await reportOn('1.2', 'EXTERNAL');
+    const ncrsBefore = (await quality<unknown[]>('GET', `/projects/${projectNumber}/quality-records?kind=NCR`)).body.length;
+    const edited = await quality<Rec>('PATCH', `/quality-records/${report.id}`, { fields: { variant: 'EXTERNAL', parts: [{ ...readings('', '')[0]!, ncrRef: 'NCR-MADE-UP' }] } });
+    expect(edited.status).toBe(200);
+    expect(edited.body.fields.parts![0]!.ncrRef).toBeUndefined();
+    const res = await act(quality, report.id, { action: 'SUBMIT', data: { parts: readings('1038', '9') } });
+    expect(res.body.fields.parts![0]!.disposition).toBe('REJECTED');
+    expect(res.body.fields.parts![0]!.ncrRef).toMatch(/^NCR-/);
+    expect(res.body.fields.parts![0]!.ncrRef).not.toBe('NCR-MADE-UP');
+    expect((await quality<unknown[]>('GET', `/projects/${projectNumber}/quality-records?kind=NCR`)).body).toHaveLength(ncrsBefore + 1);
+  });
+
   it('rolls migration 92 back and forward again, inside a transaction it then undoes', async () => {
     const pending = (await reportOn('1.1', 'INTERNAL')).report;
     expect((await act(quality, pending.id, { action: 'SUBMIT', data: { parts: readings('1038', '7') } })).body.status).toBe('PENDING');

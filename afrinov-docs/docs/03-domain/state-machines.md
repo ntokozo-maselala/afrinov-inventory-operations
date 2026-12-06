@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=f7f8d19d043f -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=6b64283b96c2 -->
 
 # State Machines
 
@@ -152,6 +152,7 @@ Document          FILED
 Request           OPEN -> CLOSED                   (once every report it asks for is closed)
 Inspection report, internal  OPEN -> PENDING -> CLOSED   (readings submitted; reviewed and approved; PENDING -> OPEN when sent back)
 Inspection report, external  OPEN -> CLOSED              (closed when its readings are submitted)
+Inspection report, on paper  OPEN -> CLOSED              (one signed on paper before ADR-063: closed with each part's disposition from its scan, ADR-058)
 Cylinder test     OPEN -> PENDING -> CLOSED        (every item passed; closed by its signed release; a failed item keeps it OPEN for a retest, ADR-071)
 any               -> WITHDRAWN                     (with a reason: by whoever raised it while open, by the Quality Engineer at any time)
 ```

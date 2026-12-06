@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-009 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=a48562bbc9bc -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-009 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=b5743dd2e9cd -->
 
 # Requirements Traceability Matrix
 
@@ -42,4 +42,6 @@ and automated tests (`11-testing/test-traceability.md`).
 
 ## Evidence
 - The files and routes named in the table, at commit 4e6d76f; the rows for
-  BR-013 and BR-015 to BR-017 at 6bcf296.
+  BR-013 and BR-015 to BR-017 at 6bcf296; BR-015's status through ADR-071 at
+  PR #233 (2026-12-06), against `afrinov-platform/apps/backend/src/modules/quality/`
+  and the tests listed for BR-015 in `11-testing/test-traceability.md`.

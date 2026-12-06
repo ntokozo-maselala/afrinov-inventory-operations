@@ -287,6 +287,9 @@ export const UserService = {
       // Changes to accounts take turns, so two Admins removing each other at
       // once can't both see the other still there.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:admins'))`;
+      // What this change replaces, read under the lock: another Admin's change may have landed since `before`.
+      const replaced = await tx.user.findUnique({ where: { id: input.id }, select: USER_FIELDS });
+      if (!replaced) throw Errors.notFound('User');
       const adminsBefore = await countActiveAdmins(tx);
       await tx.user.update({ where: { id: input.id }, data });
       if (nextRoles !== undefined) {
@@ -326,11 +329,11 @@ export const UserService = {
           entityType: 'User',
           entityId: input.id,
           before: {
-            name: before.name,
-            active: before.active,
-            roles: before.roles.map((r) => r.role.name),
-            phone: before.phone ?? null,
-            clientProjects: (before.clientProjects ?? []).map((c) => c.projectNumber),
+            name: replaced.name,
+            active: replaced.active,
+            roles: replaced.roles.map((r) => r.role.name),
+            phone: replaced.phone ?? null,
+            clientProjects: (replaced.clientProjects ?? []).map((c) => c.projectNumber),
           } as Prisma.InputJsonValue,
           after: {
             name: fresh.name,

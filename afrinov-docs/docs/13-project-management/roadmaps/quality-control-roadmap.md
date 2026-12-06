@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=b5d808bec3a1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=850a6e9f3ebc -->
 
 # Afrinov OMS: Quality Control Roadmap
 
@@ -54,7 +54,7 @@ Before and after 5b and 5c:
 
 ### Before release, on every database
 
-1. Apply migrations 76 to 96 (`npx prisma migrate deploy`; there is no 78 or 79). They add a role, nine tables, columns on records, packs and plans, three permissions (and give the Quality Engineer the existing `view:reports`), checks that keep a record's step and a pack's plan and index on their own project (87), the CLIENT role (88), the plan's sign-offs, client project access and users' telephones (89), requests for inspection (90, 91), inspection reports measured on screen (92), pressure tests (93, 94), remarks with clearances (95) and the data pack index signed in the system (96). They also grant the new permissions to existing roles and seed the default index; no existing stock, project or order record changes. Migration 82 seeds the default data pack index with AFRI-1404's items; it isn't edited in the app (ADR-057).
+1. Apply migrations 76 to 96 (`npx prisma migrate deploy`; there is no 78 or 79). They add a role, eleven tables (twelve created; 89 drops the signed copies table 86 added), columns on records, packs and plans, three permissions (and give the Quality Engineer the existing `view:reports`), checks that keep a record's step and a pack's plan and index on their own project (87), the CLIENT role (88), the plan's sign-offs, client project access and users' telephones (89), requests for inspection (90, 91), inspection reports measured on screen (92), pressure tests (93, 94), remarks with clearances (95) and the data pack index signed in the system (96). They also grant the new permissions to existing roles and seed the default index; no existing stock, project or order record changes. Migration 82 seeds the default data pack index with AFRI-1404's items; it isn't edited in the app (ADR-057).
 2. Under **Settings → Users**, give the Quality Engineers (today M. Khoza and T. Nkhuna) the **Quality Engineer** role, and the Workshop Manager the **Workshop Manager** role; add everyone's telephone. For each client who signs, add an account with the **Client** role alone and give it the client's projects.
 
 ### Rolling back

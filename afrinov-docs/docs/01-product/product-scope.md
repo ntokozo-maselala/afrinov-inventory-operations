@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=fd455e62984a -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=ae61bdaabe93 -->
 
 # Product Scope
 
@@ -76,9 +76,11 @@
   managing clients, leads and sales orders is not.
 - **Client access beyond the plan.** A client account (the Client role,
   ADR-060) signs in only to see the quality plans of the projects an Admin
-  gave it and to sign their column C; the client fence refuses it every other
-  route. Its quality records, files, data pack and anything else stay out of
-  scope.
+  gave it and to sign their column C, with each such project's own page (its
+  name and client); the client fence refuses it every other route. The plan
+  shows the number, kind, status and title of the records on each step, but
+  the records themselves, their files, the data pack and anything else stay
+  out of scope.
 - **Manufacturing execution / production scheduling** — machine loading,
   work orders and shop-floor sequencing. Job tracking (above) records a job's
   steps and dates; it does not schedule the workshop.

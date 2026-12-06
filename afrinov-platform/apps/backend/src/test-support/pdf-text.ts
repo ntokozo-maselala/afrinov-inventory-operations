@@ -26,4 +26,9 @@ export function pdfText(pdf: Uint8Array | Buffer): string {
   return out.join('\n');
 }
 
-const hex = (h: string) => Buffer.from(h, 'hex').toString('latin1');
+// Standard fonts use WinAnsiEncoding: Latin-1 but for 0x80–0x9F, which hold the dashes, quotes, ellipsis and euro.
+const WIN_ANSI: Record<number, string> = {
+  0x80: '€', 0x82: '‚', 0x83: 'ƒ', 0x84: '„', 0x85: '…', 0x86: '†', 0x87: '‡', 0x88: 'ˆ', 0x89: '‰', 0x8a: 'Š', 0x8b: '‹', 0x8c: 'Œ', 0x8e: 'Ž',
+  0x91: '‘', 0x92: '’', 0x93: '“', 0x94: '”', 0x95: '•', 0x96: '–', 0x97: '—', 0x98: '˜', 0x99: '™', 0x9a: 'š', 0x9b: '›', 0x9c: 'œ', 0x9e: 'ž', 0x9f: 'Ÿ',
+};
+const hex = (h: string) => [...Buffer.from(h, 'hex')].map((b) => WIN_ANSI[b] ?? String.fromCharCode(b)).join('');

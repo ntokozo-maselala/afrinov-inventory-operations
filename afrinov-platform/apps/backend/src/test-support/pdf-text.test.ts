@@ -21,4 +21,9 @@ describe('the text of a print', () => {
     expect(text).toContain('Requested by M. Khoza, Quality Engineer');
     expect(text).toContain('AVAWAY kerning');
   });
+
+  it('reads the dashes, quotes and accents the forms print', async () => {
+    const pdf = await render((doc) => { doc.font('Helvetica').text('QCP – Quality Control Plan, the client’s “final” café'); });
+    expect(pdfText(pdf)).toContain('QCP – Quality Control Plan, the client’s “final” café');
+  });
 });

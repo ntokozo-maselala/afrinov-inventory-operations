@@ -36,6 +36,15 @@ describe('components/Modal.tsx', () => {
       expect(document.body.style.overflow).toBe('');
     });
 
+    it('keeps the page locked while a drawer stays open under a dialog that closes', () => {
+      const { rerender } = render(<><Drawer open onClose={() => {}} title="User">Form</Drawer><Modal open onClose={() => {}} title="Confirm">Sure?</Modal></>);
+      expect(document.body.style.overflow).toBe('hidden');
+      rerender(<><Drawer open onClose={() => {}} title="User">Form</Drawer><Modal open={false} onClose={() => {}} title="Confirm">Sure?</Modal></>);
+      expect(document.body.style.overflow).toBe('hidden');
+      cleanup();
+      expect(document.body.style.overflow).toBe('');
+    });
+
     it('renders description when provided', () => {
       render(<Modal open={true} onClose={() => {}} title="Title" description="Description text">Content</Modal>);
       expect(screen.getByText('Description text')).toBeInTheDocument();
