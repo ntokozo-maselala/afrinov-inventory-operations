@@ -41,6 +41,7 @@ import {
   reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, signOffSchema, indexSignOffSchema,
 } from '../modules/quality/quality.routes.js';
 import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema, setTradeSchema } from '../modules/operations/recipient.routes.js';
+import { clockTimesSchema, jobCardReasonSchema, jobCardSaveSchema } from '../modules/project-control/job-card.routes.js';
 import {
   acceptBudgetSchema, activityCreateSchema, activityListQuerySchema, activityUpdateSchema, atRiskSchema, budgetOrderRefSchema, capacityQuerySchema, createDaySchema, crewSchema,
   dayBodySchema, decisionReasonSchema, monthQuerySchema, rangeQuerySchema, timesheetListQuerySchema,
@@ -909,6 +910,70 @@ export const OPERATIONS: Operation[] = [
     method: 'post', path: '/timesheets/:id/reopen', tag: 'Timesheets', summary: 'Reopen an approved day for correction',
     description: 'With what needs correcting. It no longer counts until approved again; its history keeps what was approved. Refused once a project it books time to is closed. Retry-safe with an Idempotency-Key header.',
     permissions: [P.ApproveTime], body: decisionReasonSchema, errors: [403, 404, 409],
+  },
+  {
+    method: 'get', path: '/job-cards/mine', tag: 'Timesheets', summary: "My job cards",
+    description: "The signed-in person's own cards, the ten newest. `person` is null when no recipient is linked to their account; `startsOn` is when job cards start (null while off).",
+  },
+  {
+    method: 'get', path: '/job-cards/day/:date', tag: 'Timesheets', summary: "List a day's job cards",
+    description: "Everyone's cards for a day, with their timesheets. Before they are issued, `preview` is what the plan would put on them.",
+    permissions: [P.ViewTime], errors: [400, 403],
+  },
+  {
+    method: 'get', path: '/job-cards/day/:date/print', tag: 'Timesheets', summary: "Print a day's job cards",
+    description: "One person to a page, with blanks to fill in by hand.",
+    permissions: [P.ViewTime], produces: ['application/pdf'], errors: [400, 403, 404],
+  },
+  {
+    method: 'get', path: '/job-cards/waiting', tag: 'Timesheets', summary: "List timesheets waiting for approval",
+    description: "Oldest first. `holdUp` says why one cannot be approved yet, such as clock times HR has not loaded.",
+    permissions: [P.ViewTime], errors: [403],
+  },
+  {
+    method: 'get', path: '/job-cards/busy/:date', tag: 'Timesheets', summary: "Who is busy on a day",
+    description: "Hours booked and unallocated by person, overtime clocked, and days in a row with nothing booked (flagged at 7).",
+    permissions: [P.ViewTime], errors: [400, 403],
+  },
+  {
+    method: 'get', path: '/job-cards/:id', tag: 'Timesheets', summary: "Get a job card",
+    description: "Your own, or any with view:time.",
+    errors: [404],
+  },
+  {
+    method: 'put', path: '/job-cards/:id', tag: 'Timesheets', summary: "Fill in the timesheet beside a job card",
+    description: "Your own, or anyone's with record:time (captured from paper), until the cut-off: midnight at the end of the next working day. With `send`, every line needs its hours, whether it is finished, and a reason when it did not go as planned. Retry-safe with an Idempotency-Key header.",
+    body: jobCardSaveSchema, errors: [400, 404, 409],
+  },
+  {
+    method: 'post', path: '/job-cards/:id/approve', tag: 'Timesheets', summary: "Approve a timesheet",
+    description: "By the Workshop Manager or the Director, never their own or one they filled in, once HR has loaded the clock times. Posts the hours and moves the plan. Retry-safe with an Idempotency-Key header.",
+    permissions: [P.ApproveTime], errors: [403, 404, 409],
+  },
+  {
+    method: 'post', path: '/job-cards/:id/return', tag: 'Timesheets', summary: "Send a timesheet back",
+    description: "With what to put right. It can be sent again until the next cut-off from today. Retry-safe with an Idempotency-Key header.",
+    permissions: [P.ApproveTime], body: jobCardReasonSchema, errors: [403, 404, 409],
+  },
+  {
+    method: 'post', path: '/job-cards/:id/reopen', tag: 'Timesheets', summary: "Reopen a timesheet approved or closed at zero",
+    description: "Its hours count nowhere until it is approved again. Retry-safe with an Idempotency-Key header.",
+    permissions: [P.ApproveTime], body: jobCardReasonSchema, errors: [403, 404, 409],
+  },
+  {
+    method: 'get', path: '/clock-times/:date', tag: 'Timesheets', summary: "Get a day's clock times",
+    description: "With view:time or load:clock_times.",
+    errors: [400, 403],
+  },
+  {
+    method: 'put', path: '/clock-times/:date', tag: 'Timesheets', summary: "Load a day's clock times",
+    description: "By HR, for the people listed; a null clock-in removes one. A clock-out at or before the clock-in is the next morning's. Refused for a timesheet already approved.",
+    permissions: [P.LoadClockTimes], body: clockTimesSchema, errors: [400, 403, 409],
+  },
+  {
+    method: 'get', path: '/project-schedules/:id/delays', tag: 'Timesheets', summary: "Why a schedule is late",
+    description: "Each step late of its own accord, the reasons given on timesheets, and the steps it pushes.",
+    errors: [404],
   },
   {
     method: 'get', path: '/trades', tag: 'Timesheets', summary: 'List the trades a worker can have',

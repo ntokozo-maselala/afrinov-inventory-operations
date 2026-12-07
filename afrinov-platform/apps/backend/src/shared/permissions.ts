@@ -91,6 +91,8 @@ export const PermissionCode = {
   ApproveTime: 'approve:time',
   // Seeing timesheets, clock times and overtime by person.
   ViewTime: 'view:time',
+  // Loading clock-in and clock-out times from the clocking system: HR (ADR-073).
+  LoadClockTimes: 'load:clock_times',
 } as const;
 
 export type PermissionCodeValue = (typeof PermissionCode)[keyof typeof PermissionCode];
@@ -183,6 +185,8 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
   ],
   // Records each worker's day for the Workshop Manager to approve (ADR-060).
   TIMEKEEPER: [PermissionCode.RecordTime, PermissionCode.ViewTime, PermissionCode.ViewReports],
+  // Loads clock times for the job cards (ADR-073); never the hours worked.
+  HR: [PermissionCode.LoadClockTimes, PermissionCode.ViewTime],
   TECHNICIAN: [
     PermissionCode.IssueInventory,
     PermissionCode.CheckOutTool,

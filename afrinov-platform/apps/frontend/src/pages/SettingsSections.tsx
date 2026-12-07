@@ -477,6 +477,8 @@ export function SettingsProjects() {
   if (items.length === 0) return <PanelSkeleton />;
   const templates = items.find((s) => s.key === 'projects.stepTemplates');
   const closedDays = items.find((s) => s.key === 'projects.closedDays');
+  // Job cards (ADR-073): the day they start; blank keeps them off.
+  const jobCardsFrom = items.find((s) => s.key === 'projects.jobCardsFrom');
   return (
     <SectionPanel title="Projects" description="What a project's schedules start from, and which days don't count as working days. Changes apply to schedules from now on.">
       {templates && (
@@ -489,6 +491,9 @@ export function SettingsProjects() {
       <p className="text-xs text-surface-500 -mt-2">For example: <code>2026-12-25 Christmas Day</code>. Weekends are always left out.</p>
       {/* Project Control (ADR-060): capacity, and the overtime rules the owner set. They price time against a project; payroll is kept outside the platform. */}
       {PROJECT_NUMBER_SETTINGS.slice(0, 1).map((key) => <ProjectNumber key={key} k={key} items={items} draft={draft} setDraft={setDraft} errors={errors} />)}
+      {jobCardsFrom && (
+        <TextField def={jobCardsFrom} value={(draft[jobCardsFrom.key] as string) ?? ''} onChange={(v) => setDraft(jobCardsFrom.key, v)} error={errors[jobCardsFrom.key] ?? null} />
+      )}
       {items.some((s) => s.key === 'projects.ordinaryDayStart') && (
         <h3 className="text-sm font-semibold text-surface-800 pt-2">Working time and overtime</h3>
       )}
@@ -550,8 +555,8 @@ export function SettingsAppearance() {
 }
 
 // ── Users & permissions ───────────────────────────────────────────────
-type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER' | 'CLIENT';
-const ALL_ROLES: RoleName[] = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'CLIENT'];
+type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER' | 'HR' | 'CLIENT';
+const ALL_ROLES: RoleName[] = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER', 'HR', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'CLIENT'];
 const ROLE_LABEL: Record<RoleName, string> = {
   ADMIN: 'Administrator',
   STORE_CONTROLLER: 'Store controller',
@@ -566,6 +571,7 @@ const ROLE_LABEL: Record<RoleName, string> = {
   SALES: 'Sales',
   QUALITY_ENGINEER: 'Quality Engineer',
   TIMEKEEPER: 'Timekeeper',
+  HR: 'HR (loads clock times)',
   CLIENT: "Client (signs its projects' quality plans)",
 };
 

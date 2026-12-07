@@ -84,24 +84,25 @@ describe('useNavGroups', () => {
   });
 
   it.each(['PROCUREMENT', 'APPROVER', 'TECHNICIAN', 'VIEWER'])(
-    'shows %s a Production header after Sales, with nothing under it yet',
+    'shows %s a Production header after Sales, with only their own job card under it',
     (role) => {
       signedIn.roles = [role];
       const groups = useNavGroups();
       const titles = groups.map((g) => g.title);
       expect(titles.indexOf('Production')).toBe(titles.indexOf('Sales') + 1);
-      expect(groups.find((g) => g.title === 'Production')?.items).toEqual([]);
+      expect(groups.find((g) => g.title === 'Production')?.items.map((i) => i.label)).toEqual(['Job cards']);
     },
   );
 
   // Project Control (ADR-060): the workshop's days and its load, then the rates hours are priced at.
   it.each([
-    ['ADMIN', ['Timesheets', 'Capacity', 'Labour rates']],
-    ['WORKSHOP_MANAGER', ['Timesheets', 'Capacity', 'Labour rates']],
-    ['DIRECTOR', ['Timesheets', 'Capacity', 'Labour rates']],
-    ['SALES', ['Capacity', 'Labour rates']],
-    ['TIMEKEEPER', ['Timesheets', 'Capacity']],
-    ['STORE_CONTROLLER', []],
+    ['ADMIN', ['Job cards', 'Timesheets', 'Capacity', 'Labour rates']],
+    ['WORKSHOP_MANAGER', ['Job cards', 'Timesheets', 'Capacity', 'Labour rates']],
+    ['DIRECTOR', ['Job cards', 'Timesheets', 'Capacity', 'Labour rates']],
+    ['SALES', ['Job cards', 'Capacity', 'Labour rates']],
+    ['TIMEKEEPER', ['Job cards', 'Timesheets', 'Capacity']],
+    ['HR', ['Job cards', 'Timesheets', 'Capacity']],
+    ['STORE_CONTROLLER', ['Job cards']],
   ])('shows %s what they may use under Production', (role, expected) => {
     signedIn.roles = [role];
     expect(useLabelsIn('Production')).toEqual(expected);
@@ -110,7 +111,7 @@ describe('useNavGroups', () => {
   it('has no Labour rates with procurement off', () => {
     features.procurement = false;
     signedIn.roles = ['WORKSHOP_MANAGER'];
-    expect(useLabelsIn('Production')).toEqual(['Timesheets', 'Capacity']);
+    expect(useLabelsIn('Production')).toEqual(['Job cards', 'Timesheets', 'Capacity']);
   });
 
   // Sales prices can give away a job's margin (Procurement savings report, step 1).

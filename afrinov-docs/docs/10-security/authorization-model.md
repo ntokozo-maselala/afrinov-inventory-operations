@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-10-004</b></td>
 <td align="center"><b><i>Authorization Model</i></b><br><i>Security</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>07/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-004 updated=2026-12-03 by="Ntokozo Maselala" body=defe28a32aef -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-004 updated=2026-12-07 by="Ntokozo Maselala" body=6fa1cdf84beb -->
 
 # Authorization Model
 
@@ -18,7 +18,8 @@ Permission = (action, resource-type), written `action:resource`, e.g.
 codes are defined, among them `view:quality`, `manage:quality` and
 `contribute:quality` (ADR-049, ADR-056), `manage:data_exceptions`
 (ADR-048), and `view:project_budget`, `accept:project_budget`,
-`record:time`, `approve:time` and `view:time` (ADR-060).
+`record:time`, `approve:time` and `view:time` (ADR-060), and
+`load:clock_times` (ADR-073).
 
 A few decisions also depend on the person, not only on a permission: a
 purchase order's signers by role and value (ADR-030); a project issue

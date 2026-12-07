@@ -87,7 +87,12 @@ export type IdempotencyEndpoint =
   | 'POST /timesheets/:id/submit'
   | 'POST /timesheets/:id/approve'
   | 'POST /timesheets/:id/return'
-  | 'POST /timesheets/:id/reopen';
+  | 'POST /timesheets/:id/reopen'
+  // Job cards (ADR-073).
+  | 'PUT /job-cards/:id'
+  | 'POST /job-cards/:id/approve'
+  | 'POST /job-cards/:id/return'
+  | 'POST /job-cards/:id/reopen';
 
 /**
  * Stable hash of the request, so a reused key with a different payload is

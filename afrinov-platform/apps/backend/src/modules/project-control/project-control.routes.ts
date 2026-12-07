@@ -28,7 +28,7 @@ export const acceptBudgetSchema = z.object({
 });
 export const budgetOrderRefSchema = z.object({ clientOrderRef: z.string().max(100).nullable() });
 export const crewSchema = z.object({
-  crew: z.array(z.object({ recipientId: z.uuid(), plannedHours: z.number().positive().max(9999.99) })).max(30),
+  crew: z.array(z.object({ recipientId: z.uuid(), plannedHours: z.number().positive().max(9999.99), hoursPerDay: z.number().positive().max(24).nullable().optional() })).max(30),
 });
 export const atRiskSchema = z.object({ reason: z.string().min(1).max(500).nullable() });
 const entrySchema = z.object({

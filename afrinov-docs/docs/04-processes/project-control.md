@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-011</b></td>
 <td align="center"><b><i>Process: Project Control</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>07/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-03 by="Ntokozo Maselala" body=ead987afb1cf -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-07 by="Ntokozo Maselala" body=537a0a1f7d77 -->
 
 # Process: Project Control
 
@@ -33,6 +33,7 @@ Schedules, baselines and the board are described in the
 | Project manager (the project's `managerId`) | Plans each step's crew and hours, marks a job at risk; sees that project's budget and spend |
 | Workshop Manager (`record:time`, `approve:time`, `view:time`) | Records days; approves days someone else recorded (a timekeeper, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade |
 | Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`, `view:reports`) | Records each person's day and submits it; views reports |
+| HR (`HR`: `load:clock_times`, `view:time`) | Loads the clock times job cards are measured against (ADR-073) |
 | Store controller (`manage:recipients`) | Keeps the recipients list, a worker's trade among it |
 | Quality Engineer | Sees the plan, crew and hours like everyone; no rand; records no time (D12) |
 | Everyone signed in | Sees schedules, crews, hours and material quantities of any project |
@@ -81,6 +82,29 @@ capacity by month, overtime by person and project, the project report
    the *Report* (on screen, or downloaded as Excel or PDF), the board's hours
    and forecast cost columns, *Project control* (every open job) and
    *Capacity* read what was recorded.
+
+## Job cards (ADR-073)
+
+From the date set in `projects.jobCardsFrom`, the plan gives each worker a job
+card every working morning, and the timesheet beside it replaces recording the
+day by hand.
+
+1. The project manager plans phases, steps, what must finish first, and each
+   person's hours a day.
+2. When the ordinary day starts, everyone active with a trade gets a card. A
+   card with too little work shows the hours not planned; with too much, that
+   it is overbooked.
+3. The worker fills in hours and whether each job is finished, on a phone, or
+   on the printed card for someone with `record:time` to capture. A worker's
+   account is linked to their name on Recipients.
+4. HR (`load:clock_times`) enters or pastes the clock times.
+5. The Workshop Manager or the Director agrees, or sends it back. The hours go
+   to Timesheets, the plan moves, and a late job says why.
+6. A card not sent by midnight at the end of the next working day closes at
+   zero. The Workshop Manager or the Director may reopen one.
+
+"Who is busy" shows each person's booked and unallocated hours, overtime on a
+day with idle hours, and anyone unallocated for seven days.
 
 ## Business rules
 

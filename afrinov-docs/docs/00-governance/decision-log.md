@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>07/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=1df9ac7c4f3c -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-07 by="Ntokozo Maselala" body=9dfca064d8e3 -->
 
 # Architecture & Product Decision Log
 
@@ -3108,3 +3108,39 @@ included.
 **Consequences:** The test record shows how the item came to pass, beside its
 NCR. The client sees the failures; the cylinders that passed first time are not
 re-dated by another's retest.
+
+### ADR-073 — Job cards from the plan, with the timesheet beside them
+**Date:** 2026-12-07 · **Status:** Accepted · Amends ADR-032, ADR-060
+
+**Context:** The Director asked on 7 Dec 2026 that each person start the day
+with a job card taken from the plan, and account for the day on a timesheet
+beside it, so idle time shows and the plan moves with what was done. The owner
+approved a prototype of it the same day. The aim is to start in January 2027,
+with the workshop.
+
+**Decision:**
+- **The plan links its steps.** A step may have a phase, the steps that must
+  finish first (`project_step_links`, a circle refused) and an order it waits
+  for; its dates follow from those before it. A crew member may have hours a
+  day. The plan shows as steps, a chart or blocks joined by arrows.
+- **A card each working morning.** From the day in `projects.jobCardsFrom`
+  (blank is off), everyone active with a trade gets one when the ordinary day
+  starts. Its work is fixed; more than the day holds is allowed and shown as
+  overbooked. It is filled in on a phone or printed and captured.
+- **The person says hours and whether it is finished**: yes, no with the hours
+  still needed, or not started. Percentages are worked out, never typed; a step
+  with a crew takes its progress from approved cards. Unallocated time is the
+  clocked time, less an hour's lunch, less the hours booked.
+- **HR loads clock times only** (`HR` role, `load:clock_times`). No clock-out
+  counts as zero until HR puts it right.
+- **Approval** is by the Workshop Manager or the Director, never of their own
+  or one they captured; it posts the day to Timesheets (ADR-060) and moves the
+  plan. A posted day changes only through its card.
+- **The cut-off** is midnight at the end of the next working day; a card not
+  sent then is closed at zero.
+- **Pay is left out**: overtime still starts at 17:00.
+
+**Consequences:** Migrations 100 (the `HR` role value; no rollback) and 101
+(rollback tested). Work that isn't on the card can't be added that day, and
+leave isn't recorded, so a day off closes at zero. Who approves office staff
+and managers is not decided.

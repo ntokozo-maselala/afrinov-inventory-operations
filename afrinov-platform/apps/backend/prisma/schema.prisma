@@ -40,6 +40,8 @@ enum RoleName {
   QUALITY_ENGINEER
   // Records each worker's day for the Workshop Manager to approve (ADR-060).
   TIMEKEEPER
+  // Loads clock-in and clock-out times from the clocking system (ADR-073).
+  HR
   // A client's person: signs column C of the plans of the projects they are given, and sees nothing else (ADR-061).
   CLIENT
 }
@@ -137,6 +139,10 @@ model User {
   supersededBudgets       ProjectBudget[]             @relation("ProjectBudgetSupersededBy")
   flaggedSchedules        ProjectSchedule[]           @relation("ProjectScheduleAtRiskBy")
   recordedTimesheets      Timesheet[]                 @relation("TimesheetRecordedBy")
+  clockTimesLoaded        ClockTime[]                 @relation("ClockTimeLoadedBy")
+  jobCardsFilled          JobCard[]                   @relation("JobCardFilledBy")
+  jobCardsSubmitted       JobCard[]                   @relation("JobCardSubmittedBy")
+  jobCardsDecided         JobCard[]                   @relation("JobCardDecidedBy")
   submittedTimesheets     Timesheet[]                 @relation("TimesheetSubmittedBy")
   decidedTimesheets       Timesheet[]                 @relation("TimesheetDecidedBy")
   timesheetEvents         TimesheetEvent[]            @relation("TimesheetEventActor")
@@ -446,6 +452,10 @@ model ProjectStep {
   // Order within the schedule, from 1.
   position      Int
   name          String
+  // The part of the job it belongs to (ADR-073), as the planner groups it.
+  phase         String?
+  // A delivery (ADR-073): done once Stores has received this order.
+  orderId       String?   @map("order_id")
   // The plan, locked when the schedule starts; changed only by a re-plan.
   baselineStart DateTime? @map("baseline_start") @db.Date
   baselineEnd   DateTime? @map("baseline_end") @db.Date
@@ -464,11 +474,17 @@ model ProjectStep {
 
   schedule ProjectSchedule   @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
   assignee User?             @relation("ProjectStepAssignee", fields: [assigneeId], references: [id])
+  order    PurchaseOrder?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
   crew     ProjectStepCrew[]
   time     TimeEntry[]
+  // Finish to start: this step begins once these have finished (ADR-073).
+  after    ProjectStepLink[] @relation("StepAfter")
+  before   ProjectStepLink[] @relation("StepBefore")
+  jobLines JobCardLine[]
 
   @@index([scheduleId, position])
   @@index([assigneeId])
+  @@index([orderId])
   @@map("project_steps")
 }
 
@@ -535,6 +551,12 @@ model ProjectStepCrew {
   stepId       String   @map("step_id")
   recipientId  String   @map("recipient_id")
   plannedHours Decimal  @map("planned_hours") @db.Decimal(7, 2)
+  // How many of them a day, for the job card (ADR-073); null spreads what is
+  // left over the step's remaining days.
+  hoursPerDay  Decimal? @map("hours_per_day") @db.Decimal(4, 2)
+  // What this person last said is still needed, once approved; null until
+  // then, and again when their planned hours change: planned less booked.
+  leftMinutes  Int?     @map("left_minutes")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
@@ -602,6 +624,8 @@ model Timesheet {
   decidedBy   User?            @relation("TimesheetDecidedBy", fields: [decidedById], references: [id])
   entries     TimeEntry[]
   events      TimesheetEvent[]
+  // The job card it was posted from (ADR-073): changed only through it.
+  jobCard     JobCard?
 
   @@unique([recipientId, workDate])
   @@index([workDate])
@@ -672,6 +696,110 @@ model TimesheetEvent {
   @@unique([timesheetId, seq])
   @@index([actorId])
   @@map("timesheet_events")
+}
+
+// ── Job cards (ADR-073) ────────────────────────────────────────────────────
+
+// A step that begins once another of its schedule has finished.
+model ProjectStepLink {
+  stepId  String @map("step_id")
+  afterId String @map("after_id")
+
+  step  ProjectStep @relation("StepAfter", fields: [stepId], references: [id], onDelete: Cascade)
+  after ProjectStep @relation("StepBefore", fields: [afterId], references: [id], onDelete: Cascade)
+
+  @@id([stepId, afterId])
+  @@index([afterId])
+  @@map("project_step_links")
+}
+
+// When a person was at work, loaded by HR from the clocking system. A missing
+// clock-out counts the day as zero until HR puts it right.
+model ClockTime {
+  id          String    @id @default(uuid())
+  recipientId String    @map("recipient_id")
+  workDate    DateTime  @map("work_date") @db.Date
+  clockIn     DateTime  @map("clock_in")
+  clockOut    DateTime? @map("clock_out")
+  loadedById  String    @map("loaded_by_id")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  recipient Recipient @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  loadedBy  User      @relation("ClockTimeLoadedBy", fields: [loadedById], references: [id])
+
+  @@unique([recipientId, workDate])
+  @@index([workDate])
+  @@map("clock_times")
+}
+
+// CLOSED: not sent by its cut-off, so it stands at zero.
+enum JobCardStatus {
+  OPEN
+  SUBMITTED
+  RETURNED
+  APPROVED
+  CLOSED
+}
+
+enum JobCardOutcome {
+  FINISHED
+  MORE_NEEDED
+  NOT_STARTED
+}
+
+// One person's work for one day, from the plan that morning and locked, with
+// their timesheet beside it.
+model JobCard {
+  id            String        @id @default(uuid())
+  recipientId   String        @map("recipient_id")
+  workDate      DateTime      @map("work_date") @db.Date
+  status        JobCardStatus @default(OPEN)
+  // The ordinary day it was issued under, in minutes.
+  dayMinutes    Int           @map("day_minutes")
+  issuedAt      DateTime      @default(now()) @map("issued_at")
+  // The instant it closes at zero if it hasn't been sent.
+  dueAt         DateTime      @map("due_at")
+  filledById    String?       @map("filled_by_id")
+  submittedById String?       @map("submitted_by_id")
+  submittedAt   DateTime?     @map("submitted_at")
+  decidedById   String?       @map("decided_by_id")
+  decidedAt     DateTime?     @map("decided_at")
+  returnReason  String?       @map("return_reason")
+  // The working day posted when it was first approved.
+  timesheetId   String?       @unique @map("timesheet_id")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  recipient   Recipient     @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  filledBy    User?         @relation("JobCardFilledBy", fields: [filledById], references: [id])
+  submittedBy User?         @relation("JobCardSubmittedBy", fields: [submittedById], references: [id])
+  decidedBy   User?         @relation("JobCardDecidedBy", fields: [decidedById], references: [id])
+  timesheet   Timesheet?    @relation(fields: [timesheetId], references: [id], onDelete: Restrict)
+  lines       JobCardLine[]
+
+  @@unique([recipientId, workDate])
+  @@index([workDate])
+  @@index([status, dueAt])
+  @@map("job_cards")
+}
+
+// One step on a job card: what was planned, then what happened.
+model JobCardLine {
+  id             String          @id @default(uuid())
+  cardId         String          @map("card_id")
+  position       Int
+  stepId         String          @map("step_id")
+  plannedMinutes Int             @map("planned_minutes")
+  workedMinutes  Int?            @map("worked_minutes")
+  outcome        JobCardOutcome?
+  leftMinutes    Int?            @map("left_minutes")
+  reason         String?
+
+  card JobCard     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  step ProjectStep @relation(fields: [stepId], references: [id], onDelete: Restrict)
+
+  @@unique([cardId, stepId])
+  @@index([stepId])
+  @@map("job_card_lines")
 }
 
 // A project's Quality Control Plan (ADR-049): the inspection and test plan
@@ -840,6 +968,8 @@ model Recipient {
   labourRate     LabourRate?       @relation(fields: [labourRateId], references: [id], onDelete: Restrict)
   crewSteps      ProjectStepCrew[]
   timesheets     Timesheet[]
+  jobCards       JobCard[]
+  clockTimes     ClockTime[]
 
   inventoryTransactions InventoryTransaction[]
   adjustmentRequests    AdjustmentRequest[]
@@ -1006,19 +1136,20 @@ model PurchaseOrder {
   closedById           String?             @map("closed_by_id")
   closeReason          String?             @map("close_reason")
 
-  supplier      Supplier                 @relation(fields: [supplierId], references: [id])
-  project       Project?                 @relation(fields: [projectNumber], references: [projectNumber])
-  createdBy     User                     @relation("PO_CreatedBy", fields: [createdById], references: [id])
-  approvedBy    User?                    @relation("PO_ApprovedBy", fields: [approvedById], references: [id])
-  shippedBy     User?                    @relation("PO_ShippedBy", fields: [shippedById], references: [id])
-  deliveredBy   User?                    @relation("PO_DeliveredBy", fields: [deliveredById], references: [id])
-  cancelledBy   User?                    @relation("PO_CancelledBy", fields: [cancelledById], references: [id])
-  closedBy      User?                    @relation("PO_ClosedBy", fields: [closedById], references: [id])
-  lines         PurchaseOrderLine[]
-  goodsReceipts GoodsReceipt[]
+  supplier       Supplier                 @relation(fields: [supplierId], references: [id])
+  project        Project?                 @relation(fields: [projectNumber], references: [projectNumber])
+  createdBy      User                     @relation("PO_CreatedBy", fields: [createdById], references: [id])
+  approvedBy     User?                    @relation("PO_ApprovedBy", fields: [approvedById], references: [id])
+  shippedBy      User?                    @relation("PO_ShippedBy", fields: [shippedById], references: [id])
+  deliveredBy    User?                    @relation("PO_DeliveredBy", fields: [deliveredById], references: [id])
+  cancelledBy    User?                    @relation("PO_CancelledBy", fields: [cancelledById], references: [id])
+  closedBy       User?                    @relation("PO_ClosedBy", fields: [closedById], references: [id])
+  lines          PurchaseOrderLine[]
+  goodsReceipts  GoodsReceipt[]
+  awaitedBySteps ProjectStep[]
   // The request for quotation this order was awarded from, if any.
-  rfq           Rfq?
-  signatures    PurchaseOrderSignature[]
+  rfq            Rfq?
+  signatures     PurchaseOrderSignature[]
 
   @@index([status])
   @@index([supplierId])

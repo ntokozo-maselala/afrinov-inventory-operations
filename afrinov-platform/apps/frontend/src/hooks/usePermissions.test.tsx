@@ -214,6 +214,8 @@ describe('usePermissions — the role check sheet', () => {
       'time:record', 'time:approve', 'time:view', 'capacity:view', 'trade:set'],
     // Records each worker's day for the Workshop Manager to approve (ADR-060).
     TIMEKEEPER: ['time:record', 'time:view', 'capacity:view'],
+    // Loads the clock times job cards are measured against (ADR-073).
+    HR: ['clock:load', 'time:view', 'capacity:view'],
     // Owns each project's Quality Control Plan (ADR-049), the records and the data pack; signs column B (ADR-061).
     QUALITY_ENGINEER: ['quality:view', 'quality:manage', 'quality:draft', 'quality:waiting'],
     // A client's person sees the quality plans of their projects, and signs column C (ADR-061).

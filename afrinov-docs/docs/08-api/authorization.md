@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-08-006</b></td>
 <td align="center"><b><i>Authorization</i></b><br><i>API Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>07/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=cfef419d07f7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-07 by="Ntokozo Maselala" body=9e3f2fb341d7 -->
 
 # Authorization
 
@@ -33,6 +33,7 @@ role's grants each time it runs.
 | SALES | view and manage Sales RFQs, whose price and margin buyers and the store can't see (`view:sales_rfq`, `manage:sales_rfq`): raise, edit, submit to the Director and cancel, choosing one supplier's quote on each of the project's sent Procurement RFQs (supplier names and quote totals only, with Procurement's recommendation; no line prices, and no Procurement RFQ to open or change) and reading the labour rates; the Procurement savings report, which needs `view:sales_rfq`; manage projects; accept an approved Sales RFQ as its project's budget once the client orders (`accept:project_budget`, ADR-060); view reports. No suppliers, purchase orders or Procurement RFQs |
 | QUALITY_ENGINEER | see every project's Quality Control Plan (`view:quality`), draft, edit, revise and discard plans (`manage:quality`), approval being the Workshop Manager's (ADR-049, ADR-055); sign column B of the plan in force, by role (ADR-061); approve a concession's Quality or Engineering row, never both, or reject it (ADR-062), and answer and close technical queries; prepare inspection reports and hydraulic cylinder tests, only from a request for inspection (ADR-063, ADR-065), enter their readings and submit them, and review an internal report (ADR-064); view reports |
 | TIMEKEEPER | record each worker's day and submit it (`record:time`); see timesheets (`view:time`); view reports (ADR-060) |
+| HR | load the clock times job cards are measured against (`load:clock_times`); see timesheets and job cards (`view:time`, ADR-073) |
 | TECHNICIAN | issue inventory; view reports; view users (lookup); check out/in tool |
 | CLIENT | a client's person: no permissions. Sees, prints and signs column C of the quality plans of the projects an Admin gave them (`client_project_access`), and nothing else: the client fence (`client-fence.ts`) refuses them every other route. Held alone, never with another role (ADR-061) |
 | VIEWER | view reports |

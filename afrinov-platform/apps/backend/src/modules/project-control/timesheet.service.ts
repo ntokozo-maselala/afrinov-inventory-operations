@@ -102,6 +102,7 @@ const DAY_INCLUDE = {
   recordedBy: { select: { id: true, name: true } },
   submittedBy: { select: { id: true, name: true } },
   decidedBy: { select: { id: true, name: true } },
+  jobCard: { select: { id: true } },
   entries: {
     orderBy: { startsAt: 'asc' },
     include: {
@@ -424,6 +425,7 @@ async function heldDay(tx: Tx, id: string, states: TimesheetStatus[], doing: str
   await tx.$queryRaw`SELECT 1 FROM "timesheets" WHERE "id" = ${id} FOR UPDATE`;
   const t = await tx.timesheet.findUnique({ where: { id }, include: DAY_INCLUDE });
   if (!t) throw Errors.notFound('Timesheet');
+  if (t.jobCard) throw Errors.invalidState(`${t.recipient.name}'s day of ${dayKey(t.workDate)} comes from their job card: change it there.`);
   if (!states.includes(t.status)) {
     throw Errors.invalidState(`${t.recipient.name}'s day of ${dayKey(t.workDate)} is ${STATUS_WORDS[t.status]}, so it can't be ${doing}.`, { status: t.status });
   }
@@ -439,7 +441,7 @@ async function holdProjectsOf(tx: Tx, t: DayRow): Promise<void> {
   }
 }
 
-async function rolesOf(tx: Tx | typeof prisma, userId: string): Promise<string[]> {
+export async function rolesOf(tx: Tx | typeof prisma, userId: string): Promise<string[]> {
   const user = await tx.user.findUnique({ where: { id: userId }, select: { roles: { select: { role: { select: { name: true } } } } } });
   return (user?.roles ?? []).map((r) => r.role.name);
 }
@@ -516,6 +518,9 @@ export const TimesheetService = {
     if (!person.active) throw Errors.validation(`${person.name} is inactive, so no new working day is recorded for them.`);
     const existing = await tx.timesheet.findUnique({ where: { recipientId_workDate: { recipientId: input.recipientId, workDate: parseDay(workDate)! } }, select: { id: true } });
     if (existing) throw Errors.conflict(`${person.name}'s day of ${workDate} is already recorded: open it instead.`, { timesheetId: existing.id });
+    if (await tx.jobCard.findUnique({ where: { recipientId_workDate: { recipientId: input.recipientId, workDate: parseDay(workDate)! } }, select: { id: true } })) {
+      throw Errors.conflict(`${person.name} has a job card for ${workDate}: fill in the timesheet beside it.`);
+    }
     const rules = await timeRules(tx);
     const day = await checkDay(tx, input.recipientId, workDate, input, null, new Set());
     let created;
@@ -733,6 +738,11 @@ export const TimesheetService = {
       where: { workDate: { gte: parseDay(from)!, lte: parseDay(last)! } },
       select: { recipientId: true, workDate: true },
     });
+    // A day on a job card is followed up there (ADR-073).
+    recorded.push(...await prisma.jobCard.findMany({
+      where: { workDate: { gte: parseDay(from)!, lte: parseDay(last)! } },
+      select: { recipientId: true, workDate: true },
+    }));
     const has = new Set(recorded.map((r) => `${r.recipientId}:${dayKey(r.workDate)}`));
     const days: string[] = [];
     for (let d = parseDay(from)!.getTime(); d <= parseDay(last)!.getTime(); d += 86_400_000) {
@@ -775,6 +785,46 @@ export const TimesheetService = {
     })));
   },
 };
+
+/**
+ * The working day of an approved job card (ADR-073): posted, or posted again
+ * after a correction, already approved, so it counts as any other. The same
+ * checks apply: projects open and held, no overlap with another day.
+ */
+export async function postJobCardDay(tx: Tx, card: {
+  timesheetId: string | null; recipientId: string; workDate: string; clockIn: Date; clockOut: Date;
+  stretches: Array<{ stepId: string; start: Date; end: Date; note: string | null }>; filledById: string; deciderId: string;
+}): Promise<string> {
+  const person = await personFor(tx, card.recipientId);
+  const rules = await timeRules(tx);
+  const day = await checkDay(tx, card.recipientId, card.workDate, {
+    clockIn: localTimeText(card.clockIn), clockOut: localTimeText(card.clockOut),
+    entries: card.stretches.map((s) => ({ start: localTimeText(s.start), end: localTimeText(s.end), stepId: s.stepId, note: s.note })),
+  }, card.timesheetId, new Set());
+  const data = { clockIn: day.clockIn, clockOut: day.clockOut, submittedById: card.filledById, submittedAt: new Date() };
+  const id = card.timesheetId ?? (await tx.timesheet.create({ data: { ...data, recipientId: card.recipientId, workDate: parseDay(card.workDate)!, recordedById: card.filledById } })).id;
+  const from = card.timesheetId ? 'RETURNED' as const : null;
+  await writeEntries(tx, id, day.entries, person, rules);
+  await tx.timesheet.update({
+    where: { id },
+    data: { ...data, status: 'APPROVED', decidedById: card.deciderId, decidedAt: new Date(), returnReason: null, rules: rulesRecord(rules) as unknown as Prisma.InputJsonValue },
+  });
+  await recordEvent(tx, id, 'APPROVED', card.deciderId, from, null);
+  return id;
+}
+
+/** Takes an approved job card's day back, so it counts nowhere until it is approved again. */
+export async function reopenJobCardDay(tx: Tx, timesheetId: string, reason: string, actorId: string): Promise<void> {
+  const t = await tx.timesheet.findUniqueOrThrow({ where: { id: timesheetId }, include: DAY_INCLUDE });
+  await holdProjectsOf(tx, t);
+  for (const e of t.entries) {
+    if (!e.step) continue;
+    const p = await tx.project.findUniqueOrThrow({ where: { projectNumber: e.step.schedule.projectNumber }, select: { status: true } });
+    if (CLOSED_PROJECT.includes(p.status)) throw Errors.invalidState(`Project ${e.step.schedule.projectNumber} is closed, so its approved time stays as it is.`);
+  }
+  await tx.timesheet.update({ where: { id: timesheetId }, data: { status: 'RETURNED', decidedById: actorId, decidedAt: new Date(), returnReason: reason, rules: Prisma.DbNull } });
+  await recordEvent(tx, timesheetId, 'REOPENED', actorId, t.status, reason);
+}
 
 /** Minutes recorded so far (any status but sent back) per step and person, keyed "stepId:recipientId". */
 export async function bookedMinutes(pairs: Array<{ stepId: string; recipientId: string }>, statuses: TimesheetStatus[] | null): Promise<Map<string, number>> {

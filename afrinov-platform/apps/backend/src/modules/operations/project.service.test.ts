@@ -121,6 +121,7 @@ function makePrisma(): unknown {
       count: async ({ where }: { where: { OR: Array<{ projectNumber?: string; heldForProject?: string }> } }) =>
         db.waiting.get(where.OR[0]!.projectNumber ?? '') ?? 0,
     },
+    jobCard: { count: async () => 0 },
     timesheet: {
       // Counts only with the filter the service must send: every day not approved yet.
       count: async ({ where }: { where: { status?: { not?: string }; entries: { some: { step: { schedule: { projectNumber: string } } } } } }) =>

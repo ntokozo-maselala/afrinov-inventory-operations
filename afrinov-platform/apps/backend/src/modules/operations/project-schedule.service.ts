@@ -27,6 +27,8 @@ import {
   type ScheduleTotals,
   type StepFacts,
 } from './project-schedule.rules.js';
+import { inOrder } from './schedule-plan.rules.js';
+import { jobCardsOn, settlePlan } from './schedule-plan.service.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -60,6 +62,12 @@ export interface AddStepInput {
   baselineEnd?: string | null;
   assigneeId?: string | null;
   notes?: string | null;
+  /** The part of the job it belongs to (ADR-073). */
+  phase?: string | null;
+  /** The steps that finish before it begins. */
+  after?: string[];
+  /** The order it waits for: done once Stores has received it. */
+  orderId?: string | null;
   /** Needed once the schedule has started: adding a step changes its plan. */
   reason?: string;
 }
@@ -76,6 +84,9 @@ export interface UpdateStepInput {
   progress?: number;
   assigneeId?: string | null;
   notes?: string | null;
+  phase?: string | null;
+  after?: string[];
+  orderId?: string | null;
   /** Move the expected dates of the steps after this one by this many working days. */
   shiftLaterBy?: number;
 }
@@ -87,7 +98,7 @@ export interface ReplanInput {
 
 /** A step's whole crew (ADR-060): who works on it, and the hours planned for each. */
 export interface CrewInput {
-  crew: Array<{ recipientId: string; plannedHours: number }>;
+  crew: Array<{ recipientId: string; plannedHours: number; /** How many of them a day, for the job card (ADR-073). */ hoursPerDay?: number | null }>;
 }
 
 export const MAX_CREW = 30;
@@ -102,9 +113,10 @@ const STEP_INCLUDE = {
   assignee: { select: { id: true, name: true } },
   // The crew (ADR-060): people on the step, each with planned hours, by name.
   crew: {
-    select: { recipientId: true, plannedHours: true, recipient: { select: { name: true, type: true, active: true, labourRate: { select: { id: true, role: true } } } } },
+    select: { recipientId: true, plannedHours: true, hoursPerDay: true, recipient: { select: { name: true, type: true, active: true, labourRate: { select: { id: true, role: true } } } } },
     orderBy: { recipient: { name: 'asc' } },
   },
+  after: { select: { afterId: true } },
 } as const;
 const SCHEDULE_INCLUDE = { steps: { orderBy: { position: 'asc' }, include: STEP_INCLUDE } } as const;
 type ScheduleRow = Prisma.ProjectScheduleGetPayload<{ include: typeof SCHEDULE_INCLUDE }>;
@@ -164,12 +176,16 @@ function stepView(s: StepRow) {
     done: s.progress >= 100,
     assignee: s.assignee,
     notes: s.notes,
+    phase: s.phase,
+    after: s.after.map((a) => a.afterId),
+    orderId: s.orderId,
     crew: s.crew.map((c) => ({
       recipientId: c.recipientId,
       name: c.recipient.name,
       active: c.recipient.active,
       trade: c.recipient.labourRate,
       plannedHours: c.plannedHours.toFixed(2),
+      hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null,
     })),
     plannedHours: s.crew.reduce((sum, c) => sum.plus(c.plannedHours), new Prisma.Decimal(0)).toFixed(2),
   };
@@ -422,6 +438,34 @@ async function view(tx: Tx, scheduleId: string): Promise<ScheduleView> {
   return scheduleView(row, todayInSouthAfrica(), await closedDays(tx));
 }
 
+const cleanPhase = (phase: string | null | undefined) => {
+  const text = phase?.trim() || null;
+  if (text && text.length > 60) throw Errors.validation('A phase can be at most 60 characters.');
+  return text;
+};
+
+/** The order a step waits for: one for the project, or a project the schedule covers. */
+async function checkOrder(tx: Tx, schedule: { projectNumber: string; alsoCovers: string[] }, orderId: string | null | undefined): Promise<void> {
+  if (!orderId) return;
+  const order = await tx.purchaseOrder.findUnique({ where: { id: orderId }, select: { projectNumber: true, status: true } });
+  if (!order?.projectNumber || ![schedule.projectNumber, ...schedule.alsoCovers].includes(order.projectNumber)) {
+    throw Errors.validation("A step waits for an order of its own project.");
+  }
+  if (order.status === 'CANCELLED') throw Errors.validation('That order is cancelled.');
+}
+
+/** Sets which steps finish before this one begins (ADR-073): steps of its schedule, never in a circle. */
+async function setLinks(tx: Tx, schedule: ScheduleRow, stepId: string, after: string[] | undefined): Promise<void> {
+  if (after === undefined) return;
+  const ids = [...new Set(after)];
+  if (ids.includes(stepId)) throw Errors.validation("A step can't wait for itself.");
+  if (ids.some((id) => !schedule.steps.some((s) => s.id === id))) throw Errors.validation('A step waits only for steps of its own schedule.');
+  const links = [...schedule.steps.filter((s) => s.id !== stepId).map((s) => ({ id: s.id, after: s.after.map((a) => a.afterId) })), { id: stepId, after: ids }];
+  if (!inOrder(links)) throw Errors.validation('Those steps would wait for one another in a circle.');
+  await tx.projectStepLink.deleteMany({ where: { stepId } });
+  await tx.projectStepLink.createMany({ data: ids.map((afterId) => ({ stepId, afterId })) });
+}
+
 /** The plan of every step, for the audit log. */
 const baselines = (steps: StepRow[]) =>
   steps.map((s) => ({ id: s.id, name: s.name, baselineStart: iso(s.baselineStart), baselineEnd: iso(s.baselineEnd) }));
@@ -561,6 +605,7 @@ export const ProjectScheduleService = {
 
       if (Object.keys(data).length === 0) return view(tx, scheduleId);
       await tx.projectSchedule.update({ where: { id: scheduleId }, data });
+      if (after.status === 'ACTIVE') await settlePlan(tx, scheduleId);
       await audit(tx, actor.id, scheduleId, after.status ? 'STATUS' : 'UPDATE', before, after);
       return view(tx, scheduleId);
     });
@@ -597,16 +642,21 @@ export const ProjectScheduleService = {
             create: source.steps.map((s) => ({
               position: s.position,
               name: s.name,
+              phase: s.phase,
               baselineStart: move(s.baselineStart),
               baselineEnd: move(s.baselineEnd),
               assigneeId: s.assigneeId && activeAssignees.has(s.assigneeId) ? s.assigneeId : null,
               // The same crew and hours (ADR-060), leaving out anyone setCrew would refuse
               // now: no longer active, no longer a worker or contractor, or with no trade.
-              crew: { create: s.crew.filter((c) => c.recipient.active && (CREW_TYPES as readonly string[]).includes(c.recipient.type) && c.recipient.labourRate !== null).map((c) => ({ recipientId: c.recipientId, plannedHours: c.plannedHours })) },
+              crew: { create: s.crew.filter((c) => c.recipient.active && (CREW_TYPES as readonly string[]).includes(c.recipient.type) && c.recipient.labourRate !== null).map((c) => ({ recipientId: c.recipientId, plannedHours: c.plannedHours, hoursPerDay: c.hoursPerDay })) },
             })),
           },
         },
+        include: { steps: { select: { id: true, position: true } } },
       });
+      const copyOf = (id: string) => created.steps.find((c) => c.position === source.steps.find((s) => s.id === id)?.position)!.id;
+      await tx.projectStepLink.createMany({ data: source.steps.flatMap((s) => s.after.map((a) => ({ stepId: copyOf(s.id), afterId: copyOf(a.afterId) }))) });
+      await settlePlan(tx, created.id);
       await audit(tx, actor.id, created.id, 'NEXT_MONTH', null, { from: scheduleId, name });
       return view(tx, created.id);
     });
@@ -632,6 +682,7 @@ export const ProjectScheduleService = {
         if (problem) throw Errors.validation(`${s.name}: ${problem}`);
         await tx.projectStep.update({ where: { id: s.id }, data: { baselineStart: start, baselineEnd: end } });
       }
+      await settlePlan(tx, scheduleId);
       const after = await tx.projectStep.findMany({ where: { scheduleId }, orderBy: { position: 'asc' }, include: STEP_INCLUDE });
       await audit(tx, actor.id, scheduleId, 'REPLAN', { steps: baselines(schedule.steps) }, { reason, steps: baselines(after) });
       return view(tx, scheduleId);
@@ -657,6 +708,7 @@ export const ProjectScheduleService = {
       });
       if (problem) throw Errors.validation(problem);
       await checkAssignee(tx, input.assigneeId);
+      await checkOrder(tx, schedule, input.orderId);
       const position = Math.min(Math.max(1, Math.trunc(input.position ?? schedule.steps.length + 1)), schedule.steps.length + 1);
 
       const created = await tx.projectStep.create({
@@ -670,11 +722,15 @@ export const ProjectScheduleService = {
           forecastEnd: started ? baselineEnd : null,
           assigneeId: input.assigneeId ?? null,
           notes: input.notes?.trim() || null,
+          phase: cleanPhase(input.phase),
+          orderId: input.orderId ?? null,
         },
       });
+      await setLinks(tx, schedule, created.id, input.after);
       const ordered = [...schedule.steps];
-      ordered.splice(position - 1, 0, { ...created, assignee: null } as StepRow);
+      ordered.splice(position - 1, 0, { ...created, assignee: null, crew: [], after: [] } as StepRow);
       await renumber(tx, ordered);
+      await settlePlan(tx, scheduleId);
       await audit(tx, actor.id, scheduleId, 'STEP_ADD', null, {
         stepId: created.id, name: created.name, position, baselineStart: iso(baselineStart), baselineEnd: iso(baselineEnd), reason,
       });
@@ -713,6 +769,11 @@ export const ProjectScheduleService = {
       const problem = stepProblem(next);
       if (problem) throw Errors.validation(problem);
       if (input.assigneeId !== undefined) await checkAssignee(tx, input.assigneeId);
+      if (input.orderId !== undefined && input.orderId !== step.orderId) await checkOrder(tx, schedule, input.orderId);
+      // Worked out from the timesheets, never typed (ADR-073).
+      if (next.progress !== step.progress && step.crew.length > 0 && await jobCardsOn(tx)) {
+        throw Errors.invalidState(`The progress of ${step.name} comes from the timesheets of the people on it.`);
+      }
 
       const shift = input.shiftLaterBy;
       if (shift !== undefined) {
@@ -732,8 +793,11 @@ export const ProjectScheduleService = {
           progress: next.progress,
           ...(input.assigneeId !== undefined ? { assigneeId: input.assigneeId } : {}),
           ...(input.notes !== undefined ? { notes: input.notes?.trim() || null } : {}),
+          ...(input.phase !== undefined ? { phase: cleanPhase(input.phase) } : {}),
+          ...(input.orderId !== undefined ? { orderId: input.orderId } : {}),
         },
       });
+      await setLinks(tx, schedule, stepId, input.after);
 
       const moved: string[] = [];
       if (shift !== undefined) {
@@ -751,6 +815,7 @@ export const ProjectScheduleService = {
         await renumber(tx, ordered);
       }
 
+      await settlePlan(tx, schedule.id);
       await audit(tx, actor.id, schedule.id, 'STEP_UPDATE', { stepId, ...stepView(step) }, {
         stepId, ...input, ...(moved.length ? { movedSteps: moved } : {}),
       });
@@ -767,10 +832,11 @@ export const ProjectScheduleService = {
       const reason = started ? cleanReason(input.reason, 'removing a step from a started schedule changes its plan') : null;
       if (started && schedule.steps.length === 1) throw Errors.invalidState('A started schedule keeps at least one step.');
       // Hours worked on it stay where they were booked (ADR-060).
-      const booked = await tx.timeEntry.count({ where: { stepId } });
-      if (booked > 0) throw Errors.invalidState(`${step.name} has hours recorded against it, so it can't be removed. Mark it done instead.`);
+      const booked = await tx.timeEntry.count({ where: { stepId } }) + await tx.jobCardLine.count({ where: { stepId } });
+      if (booked > 0) throw Errors.invalidState(`${step.name} has hours recorded against it or is on a job card, so it can't be removed. Mark it done instead.`);
       await tx.projectStep.delete({ where: { id: stepId } });
       await renumber(tx, schedule.steps.filter((s) => s.id !== stepId));
+      await settlePlan(tx, schedule.id);
       await audit(tx, actor.id, schedule.id, 'STEP_REMOVE', { stepId, ...stepView(step) }, { reason });
       return view(tx, schedule.id);
     });
@@ -795,6 +861,10 @@ export const ProjectScheduleService = {
         if (!hours.isFinite() || hours.lte(0) || hours.gt(9999.99) || hours.decimalPlaces() > 2) {
           throw Errors.validation('Planned hours are more than 0, up to 9 999.99, to 2 decimal places.');
         }
+        const perDay = c.hoursPerDay;
+        if (perDay !== undefined && perDay !== null && (!(perDay > 0) || perDay > 24 || new Prisma.Decimal(perDay).decimalPlaces() > 2)) {
+          throw Errors.validation('Hours a day are more than 0, up to 24, to 2 decimal places.');
+        }
       }
       const people = await tx.recipient.findMany({
         where: { id: { in: ids } },
@@ -814,10 +884,15 @@ export const ProjectScheduleService = {
       for (const c of input.crew) {
         await tx.projectStepCrew.upsert({
           where: { stepId_recipientId: { stepId, recipientId: c.recipientId } },
-          create: { stepId, recipientId: c.recipientId, plannedHours: c.plannedHours },
-          update: { plannedHours: c.plannedHours },
+          create: { stepId, recipientId: c.recipientId, plannedHours: c.plannedHours, hoursPerDay: c.hoursPerDay ?? null },
+          update: {
+            plannedHours: c.plannedHours, hoursPerDay: c.hoursPerDay ?? null,
+            // A new plan for them replaces what they last said is left.
+            ...(step.crew.some((x) => x.recipientId === c.recipientId && x.plannedHours.equals(c.plannedHours)) ? {} : { leftMinutes: null }),
+          },
         });
       }
+      await settlePlan(tx, schedule.id);
       await audit(tx, actor.id, schedule.id, 'STEP_CREW',
         { stepId, name: step.name, crew: step.crew.map((c) => ({ recipientId: c.recipientId, name: c.recipient.name, plannedHours: c.plannedHours.toFixed(2) })) },
         { stepId, crew: input.crew.map((c) => ({ recipientId: c.recipientId, name: known.get(c.recipientId)!.name, plannedHours: new Prisma.Decimal(c.plannedHours).toFixed(2) })) });

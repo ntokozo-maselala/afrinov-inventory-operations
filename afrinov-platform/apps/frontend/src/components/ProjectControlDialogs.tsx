@@ -21,8 +21,8 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
   onCancel: () => void; onSaved: (schedule: ProjectSchedule, message: string) => void;
 }) {
   const people = useApi<Candidate[]>(`/projects/${encodeURIComponent(projectNumber)}/crew-candidates`);
-  const [rows, setRows] = useState<Array<{ recipientId: string; hours: string }>>(
-    (step.crew ?? []).map((c) => ({ recipientId: c.recipientId, hours: String(Number(c.plannedHours)) })),
+  const [rows, setRows] = useState<Array<{ recipientId: string; hours: string; perDay: string }>>(
+    (step.crew ?? []).map((c) => ({ recipientId: c.recipientId, hours: String(Number(c.plannedHours)), perDay: c.hoursPerDay ? String(Number(c.hoursPerDay)) : '' })),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +39,10 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
     if (rows.some((r) => !r.recipientId && r.hours.trim() !== '')) { setError('Choose a person for each set of hours, or clear the hours.'); return; }
     if (chosen.some((r) => !HOURS.test(r.hours) || Number(r.hours) <= 0)) { setError('Give each person their planned hours: more than 0, to 2 decimal places.'); return; }
     if (new Set(chosen.map((r) => r.recipientId)).size !== chosen.length) { setError('Each person is on the crew once: add their hours together.'); return; }
-    const body = { crew: chosen.map((r) => ({ recipientId: r.recipientId, plannedHours: Number(r.hours) })) };
+    if (chosen.some((r) => r.perDay.trim() && (!HOURS.test(r.perDay) || Number(r.perDay) <= 0 || Number(r.perDay) > 24))) { setError('Hours a day are more than 0 and at most 24, or blank.'); return; }
+    // Hours a day go with every row once anyone has them, so clearing one clears it.
+    const daily = rows.some((r) => r.perDay.trim()) || (step.crew ?? []).some((c) => c.hoursPerDay);
+    const body = { crew: chosen.map((r) => ({ recipientId: r.recipientId, plannedHours: Number(r.hours), ...(daily ? { hoursPerDay: r.perDay.trim() ? Number(r.perDay) : null } : {}) })) };
     setBusy(true);
     try {
       const saved = await api.put<ProjectSchedule>(`/project-steps/${step.id}/crew`, body, { idempotencyKey: idem.keyFor({ stepId: step.id, ...body }) });
@@ -85,11 +88,16 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
                   invalid={r.hours !== '' && !HOURS.test(r.hours)}
                   onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, hours: e.target.value } : x)))} aria-label={`Planned hours for ${person?.name ?? 'this person'}`} />
               </Field>
+              <Field label={i === 0 ? 'Hours a day' : ''} htmlFor={`crew-daily-${i}`} className="w-28">
+                <Input id={`crew-daily-${i}`} inputMode="decimal" className="text-right font-mono" value={r.perDay}
+                  onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, perDay: e.target.value } : x)))} aria-label={`Hours a day for ${person?.name ?? 'this person'}`} />
+              </Field>
               <Button size="sm" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Take ${person?.name ?? 'this person'} off the crew`}><Icon.Trash size={12} /></Button>
             </div>
           );
         })}
-        <Button size="sm" variant="secondary" leadingIcon={<Icon.Plus size={12} />} onClick={() => setRows([...rows, { recipientId: '', hours: '' }])}>Add a person</Button>
+        <Button size="sm" variant="secondary" leadingIcon={<Icon.Plus size={12} />} onClick={() => setRows([...rows, { recipientId: '', hours: '', perDay: '' }])}>Add a person</Button>
+        <p className="text-xs text-surface-500">Hours a day go on the person’s job card. Left blank, their hours are spread evenly to the step’s end.</p>
         <p className="text-xs text-surface-500">Only workers and contractors with a trade can be on a crew: the trade prices their hours and decides which allowance they count against. Set it on Recipients.</p>
         {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
       </div>

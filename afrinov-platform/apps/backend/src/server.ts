@@ -22,6 +22,7 @@ import { clientMayCall } from './shared/client-fence.js';
 import { pruneIdempotencyKeys } from './shared/idempotency.js';
 import { pruneReceiptImages } from './modules/inventory/receipt-check.js';
 import { pruneSignIns } from './modules/identity/sign-in-log.js';
+import { startJobCards } from './modules/project-control/job-card.job.js';
 import { startStockReconciliation } from './modules/inventory/stock-reconciliation.job.js';
 import { currentIdleSeconds, nowSeconds } from './modules/identity/session.js';
 import { authTimeOf, isIdleTooLong, signInPredatesPassword } from './modules/identity/session-policy.js';
@@ -369,6 +370,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     const { dataExceptionRoutes } = await import('./modules/data-exceptions/data-exception.routes.js');
     const { qualityRoutes } = await import('./modules/quality/quality.routes.js');
     const { projectControlRoutes } = await import('./modules/project-control/project-control.routes.js');
+    const { jobCardRoutes } = await import('./modules/project-control/job-card.routes.js');
 
     await authRoutes(instance);
     await userRoutes(instance);
@@ -386,6 +388,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     }
     await projectRoutes(instance, { procurementEnabled });
     await projectControlRoutes(instance, { procurementEnabled });
+    await jobCardRoutes(instance);
     await recipientRoutes(instance);
     await qualityRoutes(instance);
     await reportingRoutes(instance, { procurementEnabled });
@@ -533,6 +536,9 @@ export async function start(): Promise<void> {
   // a day that every balance equals its ledger, and logs `ledger-drift` at
   // error level when one doesn't. Never stops the server.
   startStockReconciliation(app.log);
+
+  // Job cards (ADR-073): issued each working morning, closed at their cut-off.
+  startJobCards(app.log);
 
   // Graceful shutdown: stop accepting connections, drain in-flight requests,
   // close the database pool, then exit.

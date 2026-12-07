@@ -107,6 +107,8 @@ export function useNavGroups(): NavGroup[] {
       // The workshop: its people's days, their load, and the rates their hours are priced at.
       title: 'Production',
       items: [
+        // Everyone's own work for the day, from the plan (ADR-073).
+        { to: '/job-cards', label: 'Job cards', icon: <Icon.Doc /> },
         // Each person's working day, recorded and approved (ADR-060).
         { to: '/timesheets', label: 'Timesheets', icon: <Icon.Check />, permissions: ['time:view'] },
         { to: '/capacity', label: 'Capacity', icon: <Icon.Chart />, permissions: ['capacity:view'] },
