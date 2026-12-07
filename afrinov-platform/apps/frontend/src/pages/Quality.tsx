@@ -342,7 +342,8 @@ export function ProjectQuality() {
           {shown.sentBack.note}
         </Alert>
       )}
-      {shown && shown.status === 'APPROVED' && !editing && shown.progress && shown.progress.cleared < shown.progress.required && (
+      {/* How the plan is signed: shown with the plan, not over the records or the data pack. */}
+      {shown && shown.status === 'APPROVED' && !editing && (tab === 'plan' || client) && shown.progress && shown.progress.cleared < shown.progress.required && (
         <Alert tone="info" title="Signed here, step by step" className="mb-4">
           Each step is signed as the work is done, in the columns it asks for: A by the Workshop Manager, B by the Quality Engineer, C by the client.
           {signs.length > 0 && !closed ? ` You sign column ${signs.join(' and ')}.` : ''} The project is completed once every step is signed.

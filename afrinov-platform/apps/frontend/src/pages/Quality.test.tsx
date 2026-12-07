@@ -305,6 +305,13 @@ describe('The plan in force, signed in the system', () => {
     expect(screen.getByText('Signed here, step by step')).toBeInTheDocument();
     expect(screen.getByText('1 of 7 signed (14%)')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Upload signed copy/)).not.toBeInTheDocument();
+    // Only with the plan: not over the records or the data pack.
+    fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
+    expect(screen.queryByText('Signed here, step by step')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Data pack' }));
+    expect(screen.queryByText('Signed here, step by step')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+    expect(screen.getByText('Signed here, step by step')).toBeInTheDocument();
   });
 
   it('lets each person sign only their own column, where the step asks for it, and take back their own', async () => {
