@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>07/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=e355d79224bb -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-07 by="Sbonakaliso Ngcobo" body=b5be4356f2ed -->
 
 # Document Register
 
@@ -24,7 +24,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | ID | Title | Type | Last updated | By |
 |---|---|---|---|---|
 | AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 06/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 07/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 06/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 06/12/2026 | Sbonakaliso Ngcobo |

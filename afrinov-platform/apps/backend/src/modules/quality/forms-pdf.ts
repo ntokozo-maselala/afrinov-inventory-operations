@@ -102,7 +102,7 @@ export function printCoc(c: CocForm): Promise<Buffer> {
     doc.on('pageAdded', clearFooter);
     // As Afrinov's paper certificate: the mark faint behind the page, the logo at the top right, the title in a ruled
     // box, the table in two halves, the statement, and dotted lines to sign and date by hand.
-    watermark(doc, M + FULL / 2, 560, 470, 0.2);
+    watermark(doc, M + FULL / 2, 490, 600, 0.2);
     logo(doc, M + FULL - 86 * 1.12, M - 14, 86);
     doc.lineWidth(0.9).rect(M, 128, FULL, 36).stroke(INK);
     doc.fillColor(INK).font('Helvetica-Bold').fontSize(20).text('CERTIFICATE OF CONFORMANCE', M, 136, { width: FULL, align: 'center' });
