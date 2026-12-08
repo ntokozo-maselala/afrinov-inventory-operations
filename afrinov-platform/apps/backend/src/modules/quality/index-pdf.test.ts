@@ -1,0 +1,101 @@
+import { describe, it, expect } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
+import { pdfText } from '../../test-support/pdf-text.js';
+import { buildDataPackPdf, type PackInput } from './data-pack-pdf.js';
+import { printIndexPdf } from './index-pdf.js';
+
+async function blank(pages: number) {
+  const d = await PDFDocument.create();
+  for (let i = 0; i < pages; i++) d.addPage([595.28, 841.89]);
+  return Buffer.from(await d.save());
+}
+const doc = async (number: string, pages: number) => ({
+  number, kind: 'DOCUMENT', title: number, status: 'FILED', section: null, documentRevision: null, fields: {}, raisedBy: 'QE', raisedAt: '2026-12-01T08:00:00Z',
+  approvals: [], files: [{ fileName: `${number}.pdf`, contentType: 'application/pdf', data: await blank(pages) }],
+});
+
+async function pack(approvals?: PackInput['index']['approvals']) {
+  return buildDataPackPdf({
+    packNumber: 'AFRI-02A-1402-06-05-14', version: 1, generatedAt: new Date('2026-12-08T09:00:00Z'), generatedBy: 'S. Dlamini',
+    project: { number: 'AFRI-1402', name: 'Manifold', client: 'Northam Platinum' },
+    plan: {
+      number: 'AFRI-02A-1402-06-05-02', revision: 0, item: 'Hot Air Distribution Outlet Manifold', quantity: '1', clientOrderNumber: '5000850857',
+      drawingNumber: null, drawingRevision: null, page: { fileName: 'qcp.pdf', contentType: 'application/pdf', data: await blank(3) }, signed: true,
+    },
+    index: { number: 'AFRI-02A-1402-06-05-01', revision: 0, signedCopy: null, approvals },
+    sections: [
+      { key: 'i', label: 'Index', fixed: 'INDEX', applicable: true, records: [] },
+      { key: 'q', label: 'QCP – Quality Control Plan', fixed: 'QCP', applicable: true, records: [] },
+      { key: 'd', label: 'Drawings', applicable: true, records: [await doc('DRG-1', 2), await doc('DRG-2', 1)] },
+      { key: 'p', label: 'Dye Penetrant Test', applicable: true, records: [] },
+      { key: 'c', label: 'Concession Report', applicable: false, records: [] },
+      { key: 'f', label: 'Final Assembly', applicable: true, records: [await doc('FA-1', 1)] },
+    ],
+  });
+}
+
+// The row of the index as drawn, cell by cell: number, description, applicable, filed, page.
+const row = (text: string, n: number, label: string) => {
+  const lines = text.split('\n');
+  const at = lines.findIndex((l, i) => l === `${n}.` && lines[i + 1] === label);
+  return at < 0 ? null : lines.slice(at, at + 5);
+};
+
+describe('the index in the data pack', () => {
+  it('gives what is filed under each item and the page it starts on', async () => {
+    const built = await pack({ QUALITY: { name: 'S. Dlamini', date: '05/12/2026' } });
+    // Cover 1, the index's divider 2, the index 3, the plan's divider 4 and its 3 pages, Drawings' divider 8 and its
+    // 3 pages, Final Assembly's divider 12 and its page: 13 in all.
+    expect(built.pageCount).toBe(13);
+    const text = pdfText(built.pdf);
+    expect(row(text, 1, 'Index')).toEqual(['1.', 'Index', 'Applicable', '1', '2']);
+    expect(row(text, 2, 'QCP – Quality Control Plan')).toEqual(['2.', 'QCP – Quality Control Plan', 'Applicable', '1', '4']);
+    expect(row(text, 3, 'Drawings')).toEqual(['3.', 'Drawings', 'Applicable', '2', '8']);
+    // Applicable, nothing filed: 0, and no page.
+    expect(row(text, 4, 'Dye Penetrant Test')).toEqual(['4.', 'Dye Penetrant Test', 'Applicable', '0', '—']);
+    expect(row(text, 5, 'Concession Report')).toEqual(['5.', 'Concession Report', 'Not applicable', '—', '—']);
+    expect(row(text, 6, 'Final Assembly')).toEqual(['6.', 'Final Assembly', 'Applicable', '1', '12']);
+  });
+
+  it('says who it still waits for while not signed off, and no longer that a scan replaces it', async () => {
+    const text = pdfText((await pack({ QUALITY: { name: 'S. Dlamini', date: '05/12/2026' } })).pdf);
+    expect(text).toContain('S. Dlamini');
+    expect(text).toContain('Awaiting sign-off');
+    expect(text).toContain('awaiting Afrinov Workshop');
+    expect(text).not.toContain('once it is uploaded');
+  });
+
+  it('prints both sign-offs once signed, with nothing awaited', async () => {
+    const text = pdfText((await pack({ QUALITY: { name: 'S. Dlamini', date: '05/12/2026' }, WORKSHOP: { name: 'P. Mahlangu', date: '06/12/2026' } })).pdf);
+    for (const s of ['S. Dlamini', 'P. Mahlangu', '06/12/2026', 'Signed off in system']) expect(text).toContain(s);
+    expect(text).not.toContain('Awaiting sign-off');
+  });
+});
+
+describe('the index printed on its own', () => {
+  it('keeps the form to sign: no Filed or Page, the approval block empty', async () => {
+    const pdf = await printIndexPdf({
+      number: 'AFRI-02A-1402-06-05-01', revision: 0, projectNumber: 'AFRI-1402', description: 'Manifold', orderNumber: null,
+      rows: [{ name: 'Index', applicable: true }, { name: 'Concession Report', applicable: false }],
+    });
+    const text = pdfText(pdf);
+    expect(text).toContain('APPLICABLE');
+    expect(text).toContain('Not applicable');
+    expect(text).not.toContain('FILED');
+    expect(text).not.toContain('Awaiting sign-off');
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+  });
+
+  it('numbers its pages when the items run onto a second', async () => {
+    const pdf = await printIndexPdf({
+      number: 'AFRI-02A-1402-06-05-01', revision: 0, projectNumber: 'AFRI-1402', description: 'Manifold', orderNumber: null,
+      rows: Array.from({ length: 30 }, (_, i) => ({ name: `Item ${i + 1}`, applicable: true })),
+    });
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(2);
+    const text = pdfText(pdf);
+    expect(text).toContain('Page 1 of 2');
+    expect(text).toContain('Page 2 of 2');
+    // The column heads again at the top of the second page.
+    expect(text.split('\n').filter((l) => l === 'DESCRIPTION')).toHaveLength(2);
+  });
+});

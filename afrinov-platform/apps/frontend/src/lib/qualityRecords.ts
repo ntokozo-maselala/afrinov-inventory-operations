@@ -3,7 +3,7 @@
 
 export type RecordKind = 'NCR' | 'CONCESSION' | 'TECHNICAL_QUERY' | 'COC' | 'DOCUMENT' | 'INSPECTION_REPORT' | 'INSPECTION_REQUEST' | 'CYLINDER_TEST';
 export type RecordStatus = 'OPEN' | 'CORRECTED' | 'CLOSED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'ANSWERED' | 'ISSUED' | 'FILED' | 'WITHDRAWN';
-export type DocumentSection = 'DRAWING' | 'MATERIAL_CERTIFICATE' | 'WELDING' | 'NDE' | 'INSPECTION' | 'STRESS_RELIEF' | 'TEST' | 'CLIENT_SIGNED' | 'PICTURE' | 'OTHER';
+export type DocumentSection = 'DRAWING' | 'MATERIAL_CERTIFICATE' | 'WELDING' | 'NDE' | 'PICKLING' | 'INSPECTION' | 'STRESS_RELIEF' | 'TEST' | 'CLIENT_SIGNED' | 'PICTURE' | 'OTHER';
 
 /** GET /projects/:projectNumber/quality-records */
 export interface RecordRow {
@@ -128,6 +128,7 @@ export const SECTIONS: Array<{ value: DocumentSection; label: string }> = [
   { value: 'MATERIAL_CERTIFICATE', label: 'Material certificates' },
   { value: 'WELDING', label: 'Welder qualifications, WPS and PQR' },
   { value: 'NDE', label: 'NDE reports and procedures' },
+  { value: 'PICKLING', label: 'Pickling and passivation' },
   { value: 'INSPECTION', label: 'Visual and dimensional reports' },
   { value: 'STRESS_RELIEF', label: 'Stress relieve reports' },
   { value: 'TEST', label: 'Trial assembly and test reports' },

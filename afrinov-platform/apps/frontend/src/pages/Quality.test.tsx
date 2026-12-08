@@ -302,16 +302,12 @@ describe('The plan in force, signed in the system', () => {
     renderProject();
     fireEvent.click(await screen.findByRole('button', { name: 'Print' }));
     expect(mockDownloadFrom).toHaveBeenCalledWith('/quality-plans/qp-0/print', 'AFRI-02A-1404-06-05-02 QCP Rev 0.pdf');
-    expect(screen.getByText('Signed here, step by step')).toBeInTheDocument();
+    // No banner on how the plan is signed, on any tab.
+    expect(screen.queryByText('Signed here, step by step')).not.toBeInTheDocument();
     expect(screen.getByText('1 of 7 signed (14%)')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Upload signed copy/)).not.toBeInTheDocument();
-    // Only with the plan: not over the records or the data pack.
     fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
     expect(screen.queryByText('Signed here, step by step')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Data pack' }));
-    expect(screen.queryByText('Signed here, step by step')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
-    expect(screen.getByText('Signed here, step by step')).toBeInTheDocument();
   });
 
   it('lets each person sign only their own column, where the step asks for it, and take back their own', async () => {
@@ -352,6 +348,175 @@ describe('The plan in force, signed in the system', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sign-off' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-3/sign-offs', { party: 'C', remark: null }));
     expect(within(table).queryByRole('button', { name: 'Sign-off 1.1 column A' })).not.toBeInTheDocument();
+  });
+
+  // ADR-073: a step naming its verification document is signed with a record of it, B after A, B not over an open NCR.
+  describe('with the records that show each step was done', () => {
+    const drawing = (extra: Record<string, unknown> = {}) => step('s-2', '1.2', 'Approval of Drawings', 'R', 'H', {
+      verificationDocument: 'Drawing', dataBook: true, needsEvidence: true, records: [], openNcrs: [],
+      waiting: { A: 'Step 1.2 names its verification document (Drawing): it is signed once a record of it, with its file, is on the step.', B: 'Step 1.2 names its verification document (Drawing): it is signed once a record of it, with its file, is on the step.' },
+      ...extra,
+    });
+    const withStep = (s: ReturnType<typeof step>) => approved({ stages: [{ stageNo: 1, name: 'Document Review', steps: [s] }], progress: { cleared: 0, required: 2 } });
+
+    it('holds the sign-off until a record is filed, and leads the workshop to file one on the step', async () => {
+      auth.id = 'u-wm';
+      auth.roles = ['WORKSHOP_MANAGER'];
+      plans = { approved: withStep(drawing()), draft: null, revisions: [] };
+      renderProject();
+      const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      const button = within(table).getByRole('button', { name: 'Sign-off 1.2 column A' });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('title', expect.stringContaining('names its verification document (Drawing)'));
+      expect(within(table).getByText('No record yet: the step is signed once it is filed.')).toBeInTheDocument();
+      expect(within(table).getByRole('link', { name: '+ Add record' })).toHaveAttribute('href', '/quality/AFRI-1404/records/new?kind=DOCUMENT&step=s-2&section=DRAWING');
+      expect(within(table).getByRole('link', { name: 'Raise NCR' })).toHaveAttribute('href', '/quality/AFRI-1404/records/new?kind=NCR&step=s-2');
+    });
+
+    it('lists the records on the step as links to them, an open NCR in red, and opens one on the Records tab', async () => {
+      plans = { approved: withStep(drawing({
+        records: [
+          { id: 'r-1', kind: 'DOCUMENT', number: 'DOC-1404-001', status: 'FILED', title: 'GA drawing', files: 1, evidence: true },
+          { id: 'r-2', kind: 'NCR', number: 'NCR-1404-001', status: 'OPEN', title: 'Wrong revision', files: 0, evidence: false },
+          { id: 'r-3', kind: 'NCR', number: 'NCR-1404-002', status: 'CLOSED', title: 'Old', files: 0, evidence: false },
+        ],
+        openNcrs: ['NCR-1404-001'],
+        signOffs: signedA,
+        waiting: { B: 'Step 1.2 has NCR-1404-001 open: column B is signed once it is closed.' },
+      })), draft: null, revisions: [] };
+      renderProject();
+      const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      expect(within(table).queryByText('No record yet: the step is signed once it is filed.')).not.toBeInTheDocument();
+      expect(within(table).queryByRole('link', { name: '+ Add record' })).not.toBeInTheDocument();
+      expect(within(table).getByRole('button', { name: 'NCR-1404-001 open' }).className).toContain('text-danger-700');
+      expect(within(table).getByRole('button', { name: 'NCR-1404-002' }).className).toContain('text-surface-500');
+      expect(within(table).getByRole('button', { name: 'Sign-off 1.2 column B' })).toBeDisabled();
+      // Why column B waits, on the step itself.
+      expect(within(table).getByText('Step 1.2 has NCR-1404-001 open: column B is signed once it is closed.')).toBeInTheDocument();
+      // The record opens over the Records tab (left loading here).
+      const base = mockGet.getMockImplementation()!;
+      mockGet.mockImplementation((path: string) => (path === '/quality-records/r-1' ? new Promise(() => {}) : base(path)));
+      fireEvent.click(within(table).getByRole('button', { name: '✓ DOC-1404-001' }));
+      await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/quality-records/r-1'));
+      expect(screen.getByRole('tab', { name: 'Records', hidden: true })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('lets the Quality Engineer send a step back to the workshop, only with what to put right', async () => {
+      plans = { approved: withStep(drawing({
+        records: [{ id: 'r-1', kind: 'DOCUMENT', number: 'DOC-1404-001', status: 'FILED', title: 'GA drawing', files: 1, evidence: true }],
+        signOffs: signedA, waiting: {},
+      })), draft: null, revisions: [] };
+      renderProject();
+      const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      expect(within(table).getByRole('button', { name: 'Sign-off 1.2 column B' })).toBeEnabled();
+      fireEvent.click(within(table).getByRole('button', { name: 'Send 1.2 back to the workshop' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Send step 1.2 back to the workshop?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Send back' }));
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('Say what the workshop is to put right.');
+      fireEvent.change(within(dialog).getByLabelText(/What to put right/), { target: { value: ' File the Rev 1 drawing ' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Send back' }));
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-2/send-back', { note: 'File the Rev 1 drawing' }));
+    });
+
+    it('shows on the step what it was sent back for, and keeps A from being taken back while B stands', async () => {
+      auth.id = 'u-wm';
+      auth.roles = ['WORKSHOP_MANAGER'];
+      plans = { approved: approved({ stages: [{ stageNo: 1, name: 'Document Review', steps: [
+        drawing({ records: [{ id: 'r-1', kind: 'DOCUMENT', number: 'DOC-1404-001', status: 'FILED', title: 'GA drawing', files: 1, evidence: true }], waiting: {},
+          sentBack: { note: 'The drawing filed is Rev 0', by: { id: 'u-qe', name: 'M. Khoza' }, at: '2026-11-28T08:00:00.000Z' } }),
+        step('s-9', '1.3', 'Approval of Specifications', 'R', 'H', { signOffs: { ...signedA, B: { by: { id: 'u-qe', name: 'M. Khoza' }, initials: 'MK', at: '2026-11-28T09:00:00.000Z', remark: null } } }),
+      ] }], progress: { cleared: 2, required: 4 } }), draft: null, revisions: [] };
+      renderProject();
+      const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      expect(within(table).getByRole('note')).toHaveTextContent('Sent back by M. Khoza');
+      expect(within(table).getByRole('note')).toHaveTextContent('The drawing filed is Rev 0');
+      expect(within(table).queryByRole('button', { name: 'Take back 1.3 column A' })).not.toBeInTheDocument();
+    });
+  });
+
+  // ADR-074: several steps signed at once, a step opened beside the table, a hold point not released warned of.
+  describe('several steps at once, and hold points', () => {
+    beforeEach(() => {
+      auth.id = 'u-wm';
+      auth.roles = ['WORKSHOP_MANAGER'];
+    });
+
+    it('lists the steps ready to sign in their column, and signs the ones ticked together', async () => {
+      plans = { approved: approved({ stages: [
+        { stageNo: 1, name: 'Document Review', steps: [step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', { signOffs: signedA })] },
+        { stageNo: 2, name: 'Material Control', steps: [
+          step('s-2', '2.1', 'Traceability', 'S', 'H', { verificationDocument: 'Material Certificates', records: [{ id: 'r-1', kind: 'DOCUMENT', number: 'DOC-1404-001', status: 'FILED', title: 'Mill certs', files: 1, evidence: true }] }),
+          step('s-4', '2.2', 'Material Inspection', 'S', 'H', { verificationDocument: 'Delivery note', waiting: { A: 'Step 2.2 names its verification document (Delivery note): it is signed once a record of it, with its file, is on the step.' } }),
+        ] },
+        { stageNo: 3, name: 'Workshop Fabrication', steps: [step('s-3', '3.1', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W' })] },
+      ] }), draft: null, revisions: [] };
+      renderProject();
+      // 1.1 is signed and 2.2 waits on its record: 2.1 and 3.1 are ready.
+      fireEvent.click(await screen.findByRole('button', { name: 'Ready to sign (2)' }));
+      const drawer = await screen.findByRole('dialog', { name: 'Ready to sign' });
+      expect(within(drawer).getByText(/column A \(Afrinov Workshop\)/)).toBeInTheDocument();
+      expect(within(drawer).queryByLabelText('Sign 2.2 Material Inspection')).not.toBeInTheDocument();
+      expect(within(drawer).getByText('Record on file: DOC-1404-001')).toBeInTheDocument();
+      const signSelected = (n: number) => within(drawer).getByRole('button', { name: `Sign selected (${n})` });
+      expect(signSelected(0)).toBeDisabled();
+      fireEvent.click(within(drawer).getByLabelText('Select all (2)'));
+      expect(signSelected(2)).toBeEnabled();
+      fireEvent.click(within(drawer).getByLabelText('Sign 2.1 Traceability'));
+      fireEvent.change(within(drawer).getByLabelText(/Remark \(optional\)/), { target: { value: ' Dye pen done on all welds ' } });
+      fireEvent.click(signSelected(1));
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plans/qp-0/sign-offs', { party: 'A', stepIds: ['s-3'], remark: 'Dye pen done on all welds' }));
+    });
+
+    it('offers nothing to sign to a reader who signs no column', async () => {
+      auth.id = 'u-pm';
+      auth.roles = ['PROJECT_MANAGER'];
+      renderProject();
+      await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      expect(screen.queryByRole('button', { name: /Ready to sign/ })).not.toBeInTheDocument();
+    });
+
+    it('warns, without refusing, of a hold point before the step not yet released', async () => {
+      const hold = { number: '2.1', description: 'Traceability' };
+      plans = { approved: approved({ stages: [
+        { stageNo: 2, name: 'Material Control', steps: [step('s-2', '2.1', 'Traceability', 'S', 'H', { signOffs: signedA })] },
+        { stageNo: 3, name: 'Workshop Fabrication', steps: [step('s-3', '3.1', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W', holdBefore: hold })] },
+      ], progress: { cleared: 1, required: 5 } }), draft: null, revisions: [] };
+      renderProject();
+      const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      fireEvent.click(within(table).getByRole('button', { name: 'Sign-off 3.1 column A' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Sign-off 3.1 Dye Pen Test, column A?' });
+      expect(within(dialog).getByRole('alert')).toHaveTextContent("Hold point 2.1 isn't released yet");
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Sign-off' }));
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-3/sign-offs', { party: 'A', remark: null }));
+      // And in Ready to sign, beside the step.
+      fireEvent.click(screen.getByRole('button', { name: 'Ready to sign (1)' }));
+      const drawer = await screen.findByRole('dialog', { name: 'Ready to sign' });
+      expect(within(drawer).getByText("Hold point 2.1 isn't released yet")).toBeInTheDocument();
+    });
+
+    it('opens a step by its number beside the table, with its records and who signed, and signs from there', async () => {
+      plans = { approved: approved({ stages: [
+        { stageNo: 1, name: 'Document Review', steps: [step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', { signOffs: { A: { ...signedA.A, remark: 'Order acknowledged' } } })] },
+        { stageNo: 2, name: 'Material Control', steps: [step('s-2', '2.1', 'Traceability', 'S', 'H', {
+          verificationDocument: 'Material Certificates', records: [{ id: 'r-1', kind: 'DOCUMENT', number: 'DOC-1404-001', status: 'FILED', title: 'Mill certs', files: 1, evidence: true }],
+        })] },
+      ], progress: { cleared: 1, required: 4 } }), draft: null, revisions: [] };
+      renderProject();
+      const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      fireEvent.click(within(table).getByRole('button', { name: 'Open step 1.1' }));
+      let panel = await screen.findByRole('dialog', { name: 'Step 1.1' });
+      expect(within(panel).getByText(/D\. Mokoena, .*: Order acknowledged/)).toBeInTheDocument();
+      expect(within(panel).getByText('Not signed yet')).toBeInTheDocument();
+      expect(within(panel).getByText('None named.')).toBeInTheDocument();
+      fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+      fireEvent.click(within(table).getByRole('button', { name: 'Open step 2.1' }));
+      panel = await screen.findByRole('dialog', { name: 'Step 2.1' });
+      expect(within(panel).getByRole('button', { name: '✓ DOC-1404-001' })).toBeInTheDocument();
+      fireEvent.click(within(panel).getByRole('button', { name: 'Sign-off 2.1 column A from the panel' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Sign-off 2.1 Traceability, column A?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Sign-off' }));
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-2/sign-offs', { party: 'A', remark: null }));
+    });
   });
 
   it('prints only the plan in force, not a draft', async () => {

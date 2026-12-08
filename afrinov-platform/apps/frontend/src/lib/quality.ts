@@ -16,10 +16,27 @@ export interface QualityStep {
   qualityCheck: QualityCheck | null;
   clientCheck: QualityCheck | null;
   remarks: string | null;
-  /** Records on the step (ADR-051). */
-  records?: Array<{ id: string; kind: string; number: string; status: string; title: string }>;
+  /** Records on the step (ADR-051), with their files and whether each shows the step was done (ADR-073). */
+  records?: StepRecord[];
   /** Who cleared each column in the system, and when (ADR-061). */
   signOffs?: Partial<Record<QualityParty, SignOff>>;
+  /** The step names its verification document, so it is signed only with a record of it (ADR-073). */
+  needsEvidence?: boolean;
+  /** NCRs raised on the step and still open: they hold column B. */
+  openNcrs?: string[];
+  /** Why each column still to sign can't be yet, as the server words it (ADR-073, ADR-063). */
+  waiting?: Partial<Record<QualityParty, string>>;
+  /** Sent back to the Afrinov Workshop by the Quality Engineer, until column A is signed again (ADR-073). */
+  sentBack?: { note: string; by: { id: string; name: string }; at: string } | null;
+  /** The nearest earlier hold point not yet released: signing is warned of, not refused (ADR-074). */
+  holdBefore?: { number: string; description: string } | null;
+}
+
+export interface StepRecord {
+  id: string; kind: string; number: string; status: string; title: string;
+  files?: number;
+  /** A document with a file, a COC, an inspection report or a pressure test, not withdrawn or rejected. */
+  evidence?: boolean;
 }
 
 /** A plan's columns: A Afrinov Workshop, B Afrinov Quality Engineer, C Client. */

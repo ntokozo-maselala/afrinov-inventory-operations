@@ -330,7 +330,16 @@ Use these forms; the older spellings still work but are deprecated or removed.
   request for inspection of the step is open (ADR-063). The print (`quality/qcp-pdf.ts`) shows each signer's
   initials and, at the foot, names, "Signed off in system", the date and `users.phone`.
   A project is completed only with no plan still a draft and every clearance
-  on the plan in force signed. On a revision's approval the step's records
+  on the plan in force signed. A step naming its verification document is
+  signed only with a record of it on the step, B and C only after A, B not
+  over an open NCR on it; the Quality Engineer may send a step back to A
+  (ADR-073): the rule is `signRefusal` in `quality/step-evidence.ts`, which the
+  plan also returns per step as `waiting`, so a new path that signs, or that
+  withdraws a record or removes a file, reads it there. Several steps are
+  signed at once through `QualityPlanService.signMany`, all or none, each by
+  the same `signStep`; a hold point not released only warns (`holdBefore`,
+  `unreleasedHoldBefore`, ADR-074). In integration tests
+  `signWholePlan` files the evidence it needs (`fileEvidence`). On a revision's approval the step's records
   follow it (`pairSteps`: same stage and description, in order). There is
   no migration 78; the workshop's permission is `contribute:quality`.
 - **Quality records go through `QualityRecordService` (ADR-051).** Each kind
@@ -369,9 +378,9 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
-  82, 81, 80, 77; 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
-  `QualityRecordKind` type, so after 80 is put back run 83, 93 and 96 again for its later values.
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  82, 81, 80, 77; 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
+  `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 100 again for their later values.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
   builds each version from the plan in force and the records (`data-pack-pdf.ts`:
   pdfkit for the pages the system draws, `pdf-lib` to merge filed PDFs and

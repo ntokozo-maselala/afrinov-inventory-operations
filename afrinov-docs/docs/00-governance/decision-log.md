@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=1df9ac7c4f3c -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Sbonakaliso Ngcobo" body=419be7de8e2e -->
 
 # Architecture & Product Decision Log
 
@@ -3108,3 +3108,100 @@ included.
 **Consequences:** The test record shows how the item came to pass, beside its
 NCR. The client sees the failures; the cylinders that passed first time are not
 re-dated by another's retest.
+
+### ADR-073 — A step of the plan is signed with its evidence, A first, and Quality may send it back
+**Date:** 2026-12-08 · **Status:** Accepted · Amends ADR-061, ADR-063
+
+**Context:** The plan in force was signed column by column (ADR-061), but a
+step could be signed before anything showed it had been done: the walkthrough
+signed the drawing step before the drawing was filed. The owner wants the
+sign-off to follow the work: the Workshop Manager (column A) files or checks
+the record of the step, then signs; the Quality Engineer (column B) inspects
+that record and signs, or sends the step back. On 8 Dec 2026 the owner
+decided: a record is needed only for a step that names a verification
+document; an open NCR on a step holds B; B and C sign only after A, and A
+isn't taken back while either stands; Quality may send a step back to A with a
+note; steps signed before the rule are left as they are; NCRs belong to the
+step they were found on, shown on it and never counted as evidence.
+
+**Decision:**
+- **Evidence.** A step whose verification document is filled in is signed, in
+  any column, only once a record of it is on the step: a document with at
+  least one file, a Certificate of Conformance, an inspection report or a
+  pressure test, not withdrawn or rejected (`step-evidence.ts`: `isEvidence`,
+  `signRefusal`). An NCR, query, concession or request is never evidence. A
+  step naming no document needs none.
+- **A first.** Where the step asks column A for anything, B and C are signed
+  only after A. Column A is taken back only while neither stands
+  (`takeBackRefusal`).
+- **NCRs hold B.** An NCR raised on the step and still open or corrected holds
+  column B, not A or C; it is shown on the step in red, a closed one in grey.
+  NCRs raised from an inspection report or pressure test already take the
+  report's step.
+- **Send back.** The Quality Engineer may send a step back to the workshop
+  while A is signed and B and C are not (`POST /quality-plan-steps/:id/send-back`,
+  `sendBackStep`): A's clearance is taken back, and kept with the note in
+  `quality_step_send_backs` (migration 102), whose rows are only added (a
+  trigger refuses an update or a direct delete). The step shows the latest note
+  until A is signed again. Audited as `SEND_BACK_STEP`.
+- **The only evidence of a signed step stays.** Such a record isn't withdrawn,
+  and such a document doesn't lose its last file, until another record shows
+  the step or its clearances are taken back (`evidenceHoldRefusal`).
+- **Each step says why it waits.** The plan gives each step's records (with
+  files and `evidence`), `needsEvidence`, `openNcrs`, `waiting` (the reason per
+  column still to sign, as `signRefusal` words it) and `sentBack`. The screen
+  lists the records under the verification document as links, offers "+ Add
+  record" (the step and section filled in) and "Raise NCR" on the step, and
+  disables a sign-off with its reason.
+- **Nothing is checked again.** A column already signed keeps its clearance;
+  the rule applies when a column is signed. All of it runs under the project's
+  row lock that signing, filing and withdrawing already take.
+
+**Consequences:** The plan's signatures now follow its records; a pack built
+from a plan signed under the rule has the records the plan names. The client's
+column waits for the workshop's. A client is still invited by an Admin
+(ADR-061); an invitation by email is a later change.
+
+### ADR-074 — Steps ready to sign are signed together; a hold point not released is warned of
+**Date:** 2026-12-08 · **Status:** Accepted · Amends ADR-061, ADR-073
+
+**Context:** With the evidence rule (ADR-073) each step is signed once its
+record is on file, which on a plan of forty steps is forty dialogs, and a
+signer had to scan the whole table to find what they could sign. The owner
+asked for a simpler way to work through the plan that keeps the plan and the
+records in step. On 8 Dec 2026 the owner decided: signing several steps at
+once is allowed for every kind of check (H, W, R, V, S, C), not only reviews;
+a hold point not yet released warns on later steps for now, without blocking
+them; and a side panel for a step sits alongside the links on its row, which
+stay.
+
+**Decision:**
+- **Ready to sign.** The plan screen shows **Ready to sign (N)**: the steps
+  this person may sign now, in their own columns (asked of them, not signed,
+  and with no reason waiting from `signRefusal`). They tick the steps they
+  have checked, or Select all, may add one remark given with each, and
+  **Sign selected** signs them through `POST /quality-plans/:id/sign-offs`
+  (`party`, `stepIds`, up to 300, `remark`; `QualityPlanService.signMany`).
+- **All or none.** Every step is signed under the same rules and the same
+  project row lock as one at a time (`signStep`, shared with `signOff`), in
+  plan order, in one transaction: if any step can't be signed (already signed,
+  not asked of that column, waiting on its record, A or an NCR), none is, and
+  the answer names it. A step from another plan, or an empty list, is refused.
+  Each step signed is its own `SIGN` audit row. A client's person reaches the
+  route for column C (`client-fence.ts`), their project checked as they sign.
+- **Hold points warn.** A step with an H in any column is a hold point,
+  released once everyone whose column holds it has signed (`isHoldReleased`).
+  The plan in force gives each step `holdBefore`: the nearest earlier hold
+  point not yet released (`unreleasedHoldBefore`, `step-evidence.ts`). The
+  sign-off dialog, the step's panel and Ready to sign warn of it; signing
+  isn't refused.
+- **A step's panel.** The step's number opens a panel beside the table with its
+  description, the records on it (as on the row, with **+ Add record** and
+  **Raise NCR**), each column's check and who signed it, when and their remark,
+  why a column waits, and Sign-off and Send back. The row keeps its own links
+  and buttons.
+
+**Consequences:** A signer works from the list of what is ready rather than the
+whole table, and the rules of ADR-073 hold for every step signed. Whether a
+hold point should block later steps is left open; making it block is a change
+to `signRefusal` alone. The QCP and index link and record pages come next.

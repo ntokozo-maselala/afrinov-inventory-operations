@@ -25,15 +25,14 @@
 // fixed: always in the pack, drawn by the system.
 import { createHash, randomUUID } from 'node:crypto';
 import { Prisma, type QualityDocumentSection } from '@prisma/client';
-import PDFDocument from 'pdfkit';
 import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
 import { QUALITY_FILE_LIMIT, sniffType } from './quality-record.service.js';
-import { logo } from './forms-pdf.js';
+import { printIndexPdf } from './index-pdf.js';
 import { saDayOf } from '../../shared/dates.js';
 
-export const DOCUMENT_SECTIONS: QualityDocumentSection[] = ['DRAWING', 'MATERIAL_CERTIFICATE', 'WELDING', 'NDE', 'INSPECTION', 'STRESS_RELIEF', 'TEST', 'CLIENT_SIGNED', 'PICTURE', 'OTHER'];
+export const DOCUMENT_SECTIONS: QualityDocumentSection[] = ['DRAWING', 'MATERIAL_CERTIFICATE', 'WELDING', 'NDE', 'PICKLING', 'INSPECTION', 'STRESS_RELIEF', 'TEST', 'CLIENT_SIGNED', 'PICTURE', 'OTHER'];
 export const FORM_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST'] as const;
 export type FixedItem = 'INDEX' | 'QCP';
 
@@ -92,7 +91,7 @@ export function initialAndSurname(name: string): string {
 }
 
 /** 28/11/2026, in South African time. */
-const paperDate = (at: Date) => saDayOf(at).split('-').reverse().join('/');
+export const paperDate = (at: Date) => saDayOf(at).split('-').reverse().join('/');
 
 async function requireQualityEngineer(actorId: string, db: Prisma.TransactionClient, what: string) {
   if (!(await rolesOf(actorId, db)).includes('QUALITY_ENGINEER')) throw Errors.forbidden(`${what} by the Quality Engineer.`);
@@ -458,92 +457,14 @@ export const DataPackIndexService = {
 
 /**
  * The index form, as AFRI-02A-0000-06-05-01 Index: the project, the items with Applicable, and the approval block,
- * left to sign, or with the sign-offs given in the system (ADR-071).
+ * left to sign, or with the sign-offs given in the system (ADR-071). Drawn by index-pdf.ts, as the pack's index page is.
  */
 export function printIndex(p: {
   number: string; revision: number; projectNumber: string; description: string; orderNumber: string | null; items: IndexItem[];
   approvals?: Partial<Record<IndexParty, { name: string; date: string } | undefined>>;
 }): Promise<Buffer> {
-  const W = 595.28;
-  const M = 56;
-  return new Promise<Buffer>((resolve, reject) => {
-    try {
-      const doc = new PDFDocument({ size: 'A4', margin: M, info: { Title: `${p.number} Index Rev ${p.revision}`, Author: 'Afrinov (Pty) Ltd' } });
-      const chunks: Buffer[] = [];
-      doc.on('data', (c) => chunks.push(c as Buffer));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', reject);
-      const ink = '#0f172a';
-      logo(doc, W - M - 100, M - 10, 90);
-      doc.fillColor(ink).font('Helvetica-Bold').fontSize(15).text('QUALITY MANAGEMENT SYSTEM', M, 120, { align: 'center', width: W - 2 * M });
-      doc.font('Helvetica').fontSize(13).text('Project Data Pack Index', { align: 'center', width: W - 2 * M });
-      doc.text('(Manufacturing)', { align: 'center', width: W - 2 * M });
-
-      const box = (y: number, rows: Array<[string, string]>, widths: [number, number], bold = true) => {
-        let yy = y;
-        for (const [a, b] of rows) {
-          const h = Math.max(doc.heightOfString(b || ' ', { width: widths[1] - 10 }), 12) + 10;
-          doc.rect(M, yy, widths[0], h).stroke('#334155');
-          doc.rect(M + widths[0], yy, widths[1], h).stroke('#334155');
-          doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(10).fillColor(ink).text(a, M + 5, yy + 5, { width: widths[0] - 10 });
-          doc.font('Helvetica').text(b, M + widths[0] + 5, yy + 5, { width: widths[1] - 10 });
-          yy += h;
-        }
-        return yy;
-      };
-      const full = W - 2 * M;
-      let y = box(210, [['Project', p.projectNumber], ['Project Description', p.description.toUpperCase()], ['Purchase Order Number', p.orderNumber ?? ''], ['Supplier', 'Afrinov (Pty) Ltd']], [150, full - 150]);
-
-      y += 24;
-      const cols = [60, full - 60 - 110, 110];
-      const cell = (x: number, w: number, h: number, text: string, bold: boolean, align: 'left' | 'center') => {
-        doc.rect(x, y, w, h).stroke('#334155');
-        doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(10).fillColor(ink).text(text, x + 5, y + 6, { width: w - 10, align });
-      };
-      cell(M, cols[0]!, 22, 'ITEM NO', true, 'center');
-      cell(M + cols[0]!, cols[1]!, 22, 'DESCRIPTION', true, 'center');
-      cell(M + cols[0]! + cols[1]!, cols[2]!, 22, 'APPLICABLE', true, 'center');
-      y += 22;
-      p.items.forEach((item, n) => {
-        const h = Math.max(doc.heightOfString(item.name, { width: cols[1]! - 10 }), 12) + 10;
-        if (y + h > 700) { doc.addPage(); y = M; }
-        cell(M, cols[0]!, h, `${n + 1}.`, false, 'center');
-        cell(M + cols[0]!, cols[1]!, h, item.name, false, 'left');
-        cell(M + cols[0]! + cols[1]!, cols[2]!, h, item.applicable ? 'Applicable' : 'Not applicable', false, 'center');
-        y += h;
-      });
-
-      if (y + 120 > 780) { doc.addPage(); y = M; }
-      y += 24;
-      doc.font('Helvetica').fontSize(11).fillColor(ink).text('APPROVAL', M, y);
-      y += 18;
-      const a = [120, 130, 120, full - 370];
-      const row = (cells: string[], bold: boolean) => {
-        let x = M;
-        cells.forEach((c, i) => { cell(x, a[i]!, 24, c, bold, i === 0 ? 'left' : 'center'); x += a[i]!; });
-        y += 24;
-      };
-      row(['', 'INITIAL & SURNAME', 'SIGNATURE', 'DATE'], true);
-      const signed = (party: IndexParty) => p.approvals?.[party];
-      const line = (label: string, party: IndexParty) => {
-        const s = signed(party);
-        row([label, s?.name ?? '', s ? 'Signed off in system' : '', s?.date ?? ''], false);
-      };
-      line('Afrinov Workshop', 'WORKSHOP');
-      line('Afrinov Quality', 'QUALITY');
-      if (p.approvals) {
-        doc.font('Helvetica').fontSize(8).fillColor('#475569')
-          .text('Signed off in the Afrinov Operations Management System: Afrinov Quality, then Afrinov Workshop. This print stands in for the signed and stamped paper.', M, y + 6, { width: full });
-      }
-
-      doc.font('Helvetica-Bold').fontSize(9).text('Afrinov (Pty) Ltd', M, 790, { lineBreak: false });
-      // Placed by its width, not aligned in a box: a boxed line below the margin starts a new page.
-      const ref = `${p.number} Rev ${p.revision}`;
-      doc.font('Helvetica').fontSize(8).fillColor('#64748b');
-      doc.text(ref, M + full - doc.widthOfString(ref), 790, { lineBreak: false });
-      doc.end();
-    } catch (err) {
-      reject(err as Error);
-    }
+  return printIndexPdf({
+    number: p.number, revision: p.revision, projectNumber: p.projectNumber, description: p.description, orderNumber: p.orderNumber,
+    rows: p.items.map((i) => ({ name: i.name, applicable: i.applicable })), approvals: p.approvals,
   });
 }

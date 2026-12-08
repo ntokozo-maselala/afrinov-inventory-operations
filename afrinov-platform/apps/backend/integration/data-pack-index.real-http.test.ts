@@ -2,7 +2,7 @@
 // built-in default (AFRI-1404's index, not edited in the app), a project's
 // index drafted from it and edited for the job, printed, signed by uploading the stamped scan,
 // revised; records filed under its items; signed off in the system, Quality
-// then the Workshop (ADR-071); and the rollbacks of migrations 82 and 99.
+// then the Workshop (ADR-071); and the rollbacks of migrations 82, 99 and 101.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -14,6 +14,8 @@ const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pa
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
 const ROLLBACK_99 = resolve(process.cwd(), 'prisma/rollbacks/20260101000099_index_sign_offs.sql');
 const MIGRATION_99 = resolve(process.cwd(), 'prisma/migrations/20260101000099_index_sign_offs/migration.sql');
+const ROLLBACK_101 = resolve(process.cwd(), 'prisma/rollbacks/20260101000101_index_template_names.sql');
+const MIGRATION_101 = resolve(process.cwd(), 'prisma/migrations/20260101000101_index_template_names/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -76,9 +78,12 @@ describe('Data pack index over real HTTP', () => {
   it("starts from AFRI-1404's index, built in and no longer edited in the app", async () => {
     expect(template.map((t) => t.name)).toEqual([
       'Index', 'QCP – Quality Control Plan', 'Drawings', 'Material Certificate', 'Welder Qualifications', 'Dye Penetrant Test',
-      'Pickle and passivate', 'Final Assembly', 'Concession Report', 'Inspection Reports', 'Certificate of Conformance',
+      'Pickle and passivate', 'Final Assembly', 'Concession, Non-Conformance and Technical Query Reports', 'Inspection Reports', 'Certificate of Conformance',
     ]);
-    expect(template.find((t) => t.name === 'Concession Report')?.defaultKinds).toEqual(['CONCESSION', 'NCR', 'TECHNICAL_QUERY']);
+    // Named for all three kinds filed under it (migration 101), so a client reading the index sees NCRs are in the pack.
+    expect(template.find((t) => t.name === 'Concession, Non-Conformance and Technical Query Reports')?.defaultKinds).toEqual(['CONCESSION', 'NCR', 'TECHNICAL_QUERY']);
+    // Pickling records reach their item by section (migrations 100 and 101).
+    expect(template.find((t) => t.name === 'Pickle and passivate')?.defaultSection).toBe('PICKLING');
     expect((await quality('GET', '/data-pack-index-template')).status).toBe(404);
     expect((await quality('PUT', '/data-pack-index-template', { items: template })).status).toBe(404);
   });
@@ -271,6 +276,25 @@ describe('Data pack index over real HTTP', () => {
     expect(Number.isNaN(Date.parse(replaced[0]!.signedAt))).toBe(false);
   });
 
+  it('rolls migration 101 back and forward again, inside a transaction it then undoes', async () => {
+    const named = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ name: string }>>`SELECT name FROM data_pack_index_template_items WHERE position = 9`)[0]!.name;
+    const pickling = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ s: string | null }>>`SELECT default_section::text AS s FROM data_pack_index_template_items WHERE position = 7`)[0]!.s;
+    const attempt = prisma.$transaction(async (tx) => {
+      for (const s of statements(ROLLBACK_101)) await tx.$executeRawUnsafe(s);
+      expect(await named(tx)).toBe('Concession Report');
+      expect(await pickling(tx)).toBeNull();
+      for (const s of statements(ROLLBACK_101)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(MIGRATION_101)) await tx.$executeRawUnsafe(s);
+      expect(await named(tx)).toBe('Concession, Non-Conformance and Technical Query Reports');
+      expect(await pickling(tx)).toBe('PICKLING');
+      throw new LookedOnly();
+    }, { timeout: 30_000 });
+    await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+    expect(await named(prisma)).toBe('Concession, Non-Conformance and Technical Query Reports');
+  });
+
   it('rolls migration 99 back and forward again, inside a transaction it then undoes', async () => {
     const has = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT (SELECT count(*) FROM pg_tables WHERE tablename = 'data_pack_index_sign_offs') + (SELECT count(*) FROM information_schema.columns WHERE table_name = 'data_pack_indexes' AND column_name = 'sent_back_note') AS n`)[0]!.n;
@@ -290,6 +314,7 @@ describe('Data pack index over real HTTP', () => {
     const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('data_pack_indexes', 'data_pack_index_template_items')`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
+      for (const s of statements(ROLLBACK_101)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       expect(await tables(tx)).toBe(0);

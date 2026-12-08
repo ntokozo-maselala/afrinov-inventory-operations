@@ -120,6 +120,8 @@ model User {
   approvedQualityPlans    QualityPlan[]               @relation("QualityPlanApprovedBy")
   sentBackQualityPlans    QualityPlan[]               @relation("QualityPlanSentBackBy")
   qualitySignOffs         QualityPlanSignOff[]        @relation("QualitySignOffBy")
+  qualityStepSendBacks    QualityStepSendBack[]       @relation("QualityStepSentBackBy")
+  qualityStepsReturned    QualityStepSendBack[]       @relation("QualityStepReturnedTo")
   clientProjects          ClientProjectAccess[]       @relation("ClientProjectUser")
   clientProjectsGranted   ClientProjectAccess[]       @relation("ClientProjectGrantedBy")
   createdQualityRecords   QualityRecord[]             @relation("QualityRecordCreatedBy")
@@ -760,6 +762,29 @@ model QualityPlanSignOff {
   @@map("quality_plan_sign_offs")
 }
 
+// A step sent back to the Afrinov Workshop by the Quality Engineer (ADR-073): column A's clearance is taken back with
+// a note of what to put right, and kept here as it stood. Rows are only added; the step shows the latest until A signs again.
+model QualityStepSendBack {
+  id           String   @id @default(uuid())
+  stepId       String   @map("step_id")
+  note         String
+  sentById     String   @map("sent_by_id")
+  sentAt       DateTime @default(now()) @map("sent_at")
+  // Column A's clearance taken back: who gave it, when, and their remark.
+  signedById   String   @map("signed_by_id")
+  signedAt     DateTime @map("signed_at")
+  signedRemark String?  @map("signed_remark")
+
+  step     QualityPlanStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  sentBy   User            @relation("QualityStepSentBackBy", fields: [sentById], references: [id], onDelete: Restrict)
+  signedBy User            @relation("QualityStepReturnedTo", fields: [signedById], references: [id], onDelete: Restrict)
+
+  @@index([stepId, sentAt])
+  @@index([sentById])
+  @@index([signedById])
+  @@map("quality_step_send_backs")
+}
+
 // The projects a client's person may see and sign for (ADR-061), given by an Admin.
 model ClientProjectAccess {
   userId        String   @map("user_id")
@@ -794,9 +819,10 @@ model QualityPlanStep {
   clientCheck          QualityCheck? @map("client_check")
   remarks              String?
 
-  plan     QualityPlan          @relation(fields: [planId], references: [id], onDelete: Cascade)
-  records  QualityRecord[]
-  signOffs QualityPlanSignOff[]
+  plan      QualityPlan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  records   QualityRecord[]
+  signOffs  QualityPlanSignOff[]
+  sendBacks QualityStepSendBack[]
 
   @@unique([planId, stageNo, position])
   @@map("quality_plan_steps")
@@ -2282,6 +2308,7 @@ enum QualityDocumentSection {
   MATERIAL_CERTIFICATE
   WELDING
   NDE
+  PICKLING
   INSPECTION
   STRESS_RELIEF
   TEST

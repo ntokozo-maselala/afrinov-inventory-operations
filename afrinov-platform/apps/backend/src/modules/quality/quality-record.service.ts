@@ -36,6 +36,7 @@ import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
 import { stepNumber } from './quality-steps.js';
+import { evidenceHoldRefusal, loadStepForSigning } from './step-evidence.js';
 import { printCoc, printConcession, printCylinderTest, printInspectionReport, printInspectionRequest, type InspectionPart } from './forms-pdf.js';
 import { MAX_CYCLES, TEST_TYPES, TEST_TYPE_LABEL, attemptsOf, checksOf, cylinderPages, forRetest, judge, testTypeOf, type CylinderSignatures, type TestAttempt, type TestSheet, type TestType } from './cylinder-test.js';
 import { ROW_LABEL, approvalsOf, rejectionOf, whyNot, whyNotReject, type Approvals, type ConcessionRow } from './concession-approvals.js';
@@ -974,6 +975,11 @@ export const QualityRecordService = {
           if (!note) throw Errors.validation('Say why it is withdrawn');
           const ownOpen = r.createdById === actorId && (OPEN_RECORD_STATUSES.includes(r.status) || r.status === 'FILED');
           if (!qe && !ownOpen) throw Errors.forbidden('A record is withdrawn by whoever raised it while it is open, or by the Quality Engineer.');
+          // ADR-073: the only evidence of a step already signed stays.
+          if (r.stepId) {
+            const held = evidenceHoldRefusal(r, await loadStepForSigning(r.stepId, tx), 'withdrawn');
+            if (held) throw Errors.invalidState(held);
+          }
           if (r.kind === 'INSPECTION_REQUEST') {
             const live = await tx.qualityRecord.findFirst({ where: { inspectionRequestId: id, status: { not: 'WITHDRAWN' } }, select: { number: true } });
             if (live) throw Errors.invalidState(`${live.number} is prepared from ${r.number}: withdraw the report first.`);
@@ -1190,20 +1196,20 @@ export const QualityRecordService = {
   /** Removes a file added by mistake: by whoever added it or the Quality Engineer, while the record is still open or filed. */
   async removeFile(fileId: string, actorId: string) {
     return prisma.$transaction(async (tx) => {
-      const f = await tx.qualityFile.findUnique({ where: { id: fileId }, select: { id: true, fileName: true, uploadedById: true, record: { select: { id: true, projectNumber: true, status: true, number: true } } } });
+      const f = await tx.qualityFile.findUnique({ where: { id: fileId }, select: { id: true, fileName: true, uploadedById: true, record: { select: { id: true, projectNumber: true, status: true, number: true, kind: true, stepId: true } } } });
       if (!f) throw Errors.notFound('File');
       await lockProject(f.record.projectNumber, tx);
       if (f.uploadedById !== actorId && !has(await rolesOf(actorId, tx), 'QUALITY_ENGINEER')) throw Errors.forbidden('A file is removed by whoever added it, or by the Quality Engineer.');
       if (!(OPEN_RECORD_STATUSES.includes(f.record.status) || f.record.status === 'FILED')) throw Errors.invalidState(`${f.record.number} is ${f.record.status.toLowerCase()}: its files are kept.`);
+      // ADR-073: a document's last file is the evidence it gives; the only evidence of a step already signed stays.
+      if (f.record.kind === 'DOCUMENT' && f.record.stepId && (await tx.qualityFile.count({ where: { recordId: f.record.id } })) === 1) {
+        const held = evidenceHoldRefusal(f.record, await loadStepForSigning(f.record.stepId, tx), 'without its file');
+        if (held) throw Errors.invalidState(held);
+      }
       await tx.qualityFile.delete({ where: { id: fileId } });
       await event(tx, f.record.id, actorId, 'REMOVE_FILE', null, { fileId, fileName: f.fileName });
       return { id: fileId, removed: true as const };
     });
-  },
-
-  /** A request for inspection of a step not yet inspected (its report not closed), which its Quality and client clearances wait for (ADR-063). */
-  async openRequestOn(stepId: string, db: Prisma.TransactionClient): Promise<{ number: string } | null> {
-    return db.qualityRecord.findFirst({ where: { stepId, kind: 'INSPECTION_REQUEST', status: 'OPEN' }, select: { number: true }, orderBy: { createdAt: 'asc' } });
   },
 
   /** NCRs still open on a project (a project is completed only with none, ADR-051). */

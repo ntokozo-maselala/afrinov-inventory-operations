@@ -24,7 +24,7 @@ import { printQcp } from './qcp-pdf.js';
 import { qcpPrintFor } from './quality-plan.service.js';
 import { progressOf } from './quality-sign-offs.js';
 import { buildDataPackPdf, type PackFile, type PackRecord } from './data-pack-pdf.js';
-import { DataPackIndexService, indexNumber, itemOf, type IndexItem } from './data-pack-index.service.js';
+import { indexNumber, initialAndSurname, itemOf, paperDate, type IndexItem } from './data-pack-index.service.js';
 import { FORM_PAGES, SIGNED_FORMS } from './quality-record.service.js';
 import { signaturesOf } from './inspection-readings.js';
 import { approvalsOf, rejectionOf } from './concession-approvals.js';
@@ -70,7 +70,7 @@ async function gather(projectNumber: string, db: Prisma.TransactionClient | type
   });
   const indexes = await db.dataPackIndex.findMany({
     where: { projectNumber, status: { in: ['DRAFT', 'SIGNED'] } },
-    select: { id: true, revision: true, status: true, items: true, signOffs: { select: { party: true } } },
+    select: { id: true, revision: true, status: true, items: true, signOffs: { select: { party: true, signerName: true, signedAt: true } } },
     orderBy: { revision: 'desc' },
   });
   const index = indexes.find((i) => i.status === 'DRAFT') ?? indexes.find((i) => i.status === 'SIGNED') ?? null;
@@ -244,10 +244,9 @@ export const DataPackService = {
         project: { number: projectNumber, name: g.project.name, client: g.project.client },
         index: {
           number: indexNumber(projectNumber), revision: g.index.revision,
-          signedCopy: signedIndex?.signedData ? { fileName: signedIndex.signedFileName ?? 'signed index', contentType: signedIndex.signedContentType ?? 'application/pdf', data: Buffer.from(signedIndex.signedData) } satisfies PackFile
-            // ADR-071: signed off in the system, the index as printed with the sign-offs.
-            : g.index.status === 'SIGNED' ? { fileName: `${indexNumber(projectNumber)}.pdf`, contentType: 'application/pdf', data: (await DataPackIndexService.print(g.index.id, tx)).pdf } satisfies PackFile
-            : null,
+          // Signed on paper: its scan. Otherwise the pack draws the form, with the sign-offs given so far (ADR-071).
+          signedCopy: signedIndex?.signedData ? { fileName: signedIndex.signedFileName ?? 'signed index', contentType: signedIndex.signedContentType ?? 'application/pdf', data: Buffer.from(signedIndex.signedData) } satisfies PackFile : null,
+          approvals: Object.fromEntries(g.index.signOffs.map((o) => [o.party, { name: initialAndSurname(o.signerName), date: paperDate(o.signedAt) }])),
         },
         plan: {
           number: qcpNumber(projectNumber), revision: plan.revision, item: plan.item, quantity: plan.quantity, clientOrderNumber: plan.clientOrderNumber,

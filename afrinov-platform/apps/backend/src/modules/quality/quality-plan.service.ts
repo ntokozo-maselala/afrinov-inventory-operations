@@ -29,7 +29,8 @@ import { QCP_TEMPLATE, qcpNo, qcpNumber, type TemplateStage } from './qcp-templa
 import { pairSteps, stepNumber } from './quality-steps.js';
 import { QualityRecordService } from './quality-record.service.js';
 import { printQcp } from './qcp-pdf.js';
-import { PARTY_COLUMN, PARTY_LABEL, PARTY_ROLE, initialsOf, progressOf } from './quality-sign-offs.js';
+import { PARTIES, PARTY_COLUMN, PARTY_LABEL, PARTY_ROLE, initialsOf, progressOf } from './quality-sign-offs.js';
+import { isEvidence, isOpenNcr, loadStepForSigning, needsEvidence, signRefusal, takeBackRefusal, unreleasedHoldBefore, type StepForHold, type StepForSigning } from './step-evidence.js';
 
 /** Who approves a plan, or sends a draft back (ADR-055): the Workshop Manager, or the Director standing in. */
 export const QUALITY_APPROVER_ROLES = ['WORKSHOP_MANAGER', 'DIRECTOR'] as const;
@@ -80,8 +81,10 @@ const withDetail = {
   steps: {
     orderBy: [{ stageNo: 'asc' }, { position: 'asc' }],
     include: {
-      records: { select: { id: true, kind: true, number: true, status: true, title: true }, orderBy: { createdAt: 'asc' } },
+      records: { select: { id: true, kind: true, number: true, status: true, title: true, _count: { select: { files: true } } }, orderBy: { createdAt: 'asc' } },
       signOffs: { select: signOffSelect },
+      // The latest send-back to the Afrinov Workshop (ADR-073); shown until column A is signed again.
+      sendBacks: { select: { note: true, sentAt: true, sentBy: { select: { id: true, name: true } } }, orderBy: { sentAt: 'desc' }, take: 1 },
     },
   },
 } satisfies Prisma.QualityPlanInclude;
@@ -97,10 +100,15 @@ function text(value: string | null | undefined, max: number, what: string): stri
 
 function shape(p: PlanWithDetail) {
   const stages: Array<{ stageNo: number; name: string; steps: Array<ReturnType<typeof stepView>> }> = [];
+  // ADR-074: the hold points of the plan, in its order, for the warning on the steps after one not yet released.
+  const holds: StepForHold[] = p.steps.map((s) => ({
+    id: s.id, number: stepNumber(s), description: s.description,
+    workshopCheck: s.workshopCheck, qualityCheck: s.qualityCheck, clientCheck: s.clientCheck, signed: s.signOffs.map((o) => o.party),
+  }));
   for (const s of p.steps) {
     let stage = stages.find((x) => x.stageNo === s.stageNo);
     if (!stage) stages.push((stage = { stageNo: s.stageNo, name: s.stageName, steps: [] }));
-    stage.steps.push(stepView(s));
+    stage.steps.push(stepView(s, p.status === QualityPlanStatus.APPROVED ? unreleasedHoldBefore(holds, s.id) : null));
   }
   return {
     id: p.id,
@@ -132,7 +140,15 @@ function shape(p: PlanWithDetail) {
   };
 }
 
-function stepView(s: PlanWithDetail['steps'][number]) {
+function stepView(s: PlanWithDetail['steps'][number], holdBefore: { number: string; description: string } | null = null) {
+  const records = s.records.map(({ _count, ...r }) => ({ ...r, files: _count.files, evidence: isEvidence({ ...r, files: _count.files }) }));
+  const signing: StepForSigning = {
+    number: stepNumber(s), verificationDocument: s.verificationDocument,
+    workshopCheck: s.workshopCheck, qualityCheck: s.qualityCheck, clientCheck: s.clientCheck,
+    records, signed: s.signOffs.map((o) => o.party),
+  };
+  const last = s.sendBacks[0];
+  const a = s.signOffs.find((o) => o.party === 'A');
   return {
     id: s.id,
     number: stepNumber(s),
@@ -143,8 +159,17 @@ function stepView(s: PlanWithDetail['steps'][number]) {
     qualityCheck: s.qualityCheck,
     clientCheck: s.clientCheck,
     remarks: s.remarks,
-    // Records on the step (ADR-051).
-    records: s.records,
+    // Records on the step (ADR-051), each with its files and whether it is evidence of the step (ADR-073).
+    records,
+    needsEvidence: needsEvidence(s),
+    openNcrs: records.filter(isOpenNcr).map((r) => r.number),
+    // Why each column still to sign can't be yet, by the step's own state (ADR-073); the role is checked on signing.
+    waiting: Object.fromEntries(PARTIES.filter((p) => s[PARTY_COLUMN[p]] !== null && !signing.signed.includes(p))
+      .flatMap((p) => { const why = signRefusal(signing, p); return why ? [[p, why]] : []; })) as Partial<Record<QualityParty, string>>,
+    // The nearest hold point before it not yet released: signing it is warned of, not refused (ADR-074).
+    holdBefore,
+    // Sent back to the Afrinov Workshop, until column A is signed again (ADR-073).
+    sentBack: last && (!a || a.signedAt < last.sentAt) ? { note: last.note, by: last.sentBy, at: last.sentAt.toISOString() } : null,
     // Who cleared each column, and when (ADR-061); the phone stays on the server, for the print.
     signOffs: Object.fromEntries(s.signOffs.map((o) => [o.party, { by: { id: o.signedBy.id, name: o.signedBy.name }, initials: initialsOf(o.signedBy.name), at: o.signedAt.toISOString(), remark: o.remark }])) as Partial<Record<QualityParty, { by: { id: string; name: string }; initials: string; at: string; remark: string | null }>>,
   };
@@ -205,6 +230,24 @@ function refuseUnlessInForce(plan: { status: QualityPlanStatus; revision: number
       ? `Rev ${plan.revision} is a draft: a plan is signed once the Workshop Manager approves it.`
       : `Rev ${plan.revision} has been superseded: sign the plan in force.`, { status: plan.status });
   }
+}
+
+/**
+ * Signs one column of one step of the locked plan (ADR-061): only a column with a check, once; its evidence first, B and
+ * C after A, B with no NCR open on it (ADR-073); B and C once its inspection is done (ADR-063). Audited on the plan.
+ */
+async function signStep(
+  tx: Prisma.TransactionClient, plan: { id: string; steps: Array<{ id: string; stageNo: number; position: number; workshopCheck: QualityCheck | null; qualityCheck: QualityCheck | null; clientCheck: QualityCheck | null }> },
+  stepId: string, party: QualityParty, actorId: string, remark: string | null,
+) {
+  const step = plan.steps.find((s) => s.id === stepId)!;
+  if (step[PARTY_COLUMN[party]] === null) throw Errors.validation(`Step ${stepNumber(step)} asks nothing of ${PARTY_LABEL[party]}: there is nothing to sign in column ${party}.`);
+  const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { signedBy: { select: { name: true } } } });
+  if (existing) throw Errors.conflict(`Step ${stepNumber(step)} is already signed in column ${party}, by ${existing.signedBy.name}.`);
+  const why = signRefusal((await loadStepForSigning(stepId, tx))!, party);
+  if (why) throw Errors.invalidState(why);
+  await tx.qualityPlanSignOff.create({ data: { stepId, party, signedById: actorId, remark } });
+  await tx.auditLogEntry.create({ data: { actorId, action: 'SIGN', entityType: 'QualityPlan', entityId: plan.id, after: { step: stepNumber(step), party, ...(remark ? { remark } : {}) } } });
 }
 
 /** The person signs this column: holds its role, and for the client's column, has been given the project. */
@@ -656,19 +699,29 @@ export const QualityPlanService = {
       const { plan, project } = await lockPlan(found.planId, tx);
       await refuseUnlessSigner(party, actorId, plan.projectNumber, tx);
       refuseUnlessInForce(plan, project);
-      const step = plan.steps.find((s) => s.id === stepId)!;
-      if (step[PARTY_COLUMN[party]] === null) throw Errors.validation(`Step ${stepNumber(step)} asks nothing of ${PARTY_LABEL[party]}: there is nothing to sign in column ${party}.`);
-      // ADR-063: Quality and the client clear a step only once its requested inspection is done (its report closed).
-      if (party !== 'A') {
-        const waiting = await QualityRecordService.openRequestOn(stepId, tx);
-        if (waiting) throw Errors.invalidState(`Step ${stepNumber(step)} waits on ${waiting.number}: column ${party} is signed once its inspection report is closed.`);
-      }
-      const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { signedBy: { select: { name: true } } } });
-      if (existing) throw Errors.conflict(`Step ${stepNumber(step)} is already signed in column ${party}, by ${existing.signedBy.name}.`);
-      await tx.qualityPlanSignOff.create({ data: { stepId, party, signedById: actorId, remark } });
-      await tx.auditLogEntry.create({ data: { actorId, action: 'SIGN', entityType: 'QualityPlan', entityId: plan.id, after: { step: stepNumber(step), party, ...(remark ? { remark } : {}) } } });
+      await signStep(tx, plan, stepId, party, actorId, remark);
       return shape(await load(plan.id, tx));
     });
+  },
+
+  /**
+   * Signs several steps of the plan in force in one column at once (ADR-074), each as `signOff` would, with the same
+   * remark if one is given: all of them or none. Any kind of check may be signed so.
+   * @throws {ApiError} as `signOff`, naming the step refused; VALIDATION_ERROR for a step not on the plan, or none given.
+   */
+  async signMany(planId: string, party: QualityParty, stepIds: string[], actorId: string, remark: string | null = null) {
+    return prisma.$transaction(async (tx) => {
+      const { plan, project } = await lockPlan(planId, tx);
+      await refuseUnlessSigner(party, actorId, plan.projectNumber, tx);
+      refuseUnlessInForce(plan, project);
+      const wanted = new Set(stepIds);
+      if (wanted.size === 0) throw Errors.validation('Choose the steps to sign');
+      const foreign = [...wanted].filter((id) => !plan.steps.some((s) => s.id === id));
+      if (foreign.length > 0) throw Errors.validation(`${foreign.length === 1 ? 'A step chosen is' : `${foreign.length} steps chosen are`} not on Rev ${plan.revision}`);
+      // In the plan's order, so a refusal names the first step it stops at.
+      for (const step of plan.steps) if (wanted.has(step.id)) await signStep(tx, plan, step.id, party, actorId, remark);
+      return shape(await load(plan.id, tx));
+    }, { timeout: 30_000 });
   },
 
   /** Takes back a clearance given by mistake: only by whoever gave it, while the plan is in force and the project open. */
@@ -682,11 +735,43 @@ export const QualityPlanService = {
       const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { id: true, signedById: true, remark: true } });
       if (!existing) throw Errors.notFound('Sign-off');
       if (existing.signedById !== actorId) throw Errors.forbidden('A clearance is taken back only by whoever gave it.');
+      // ADR-073: B and C were signed on the strength of A.
+      const after = takeBackRefusal((await loadStepForSigning(stepId, tx))!, party);
+      if (after) throw Errors.invalidState(after);
       // Only while they may still sign the column: a client's person no longer given the project, or anyone whose role
       // changed, can't take it back.
       await refuseUnlessSigner(party, actorId, plan.projectNumber, tx);
       await tx.qualityPlanSignOff.delete({ where: { id: existing.id } });
       await tx.auditLogEntry.create({ data: { actorId, action: 'UNSIGN', entityType: 'QualityPlan', entityId: plan.id, before: { step: stepNumber(step), party, ...(existing.remark ? { remark: existing.remark } : {}) } } });
+      return shape(await load(plan.id, tx));
+    });
+  },
+
+  /**
+   * Sends a step back to the Afrinov Workshop (ADR-073): the Quality Engineer, not satisfied with what column A cleared,
+   * takes A's clearance back with a note of what to put right. Only while B is unsigned (and C, which follows A). Kept in
+   * quality_step_send_backs with the clearance it took back, and audited on the plan.
+   * @throws {ApiError} FORBIDDEN unless the Quality Engineer; VALIDATION_ERROR without a note; INVALID_STATE unless the
+   * plan in force of an open project, with A signed and B and C not.
+   */
+  async sendBackStep(stepId: string, note: string, actorId: string) {
+    return prisma.$transaction(async (tx) => {
+      const found = await tx.qualityPlanStep.findUnique({ where: { id: stepId }, select: { planId: true } });
+      if (!found) throw Errors.notFound('Plan step');
+      const { plan, project } = await lockPlan(found.planId, tx);
+      if (!(await rolesOf(actorId, tx)).includes(PARTY_ROLE.B)) throw Errors.forbidden('A step is sent back to the workshop by the Quality Engineer.');
+      refuseUnlessInForce(plan, project);
+      const step = plan.steps.find((s) => s.id === stepId)!;
+      const said = text(note, 1000, 'The note');
+      if (!said) throw Errors.validation('Say what the workshop is to put right');
+      const offs = await tx.qualityPlanSignOff.findMany({ where: { stepId }, select: { id: true, party: true, signedById: true, signedAt: true, remark: true } });
+      const a = offs.find((o) => o.party === 'A');
+      if (!a) throw Errors.invalidState(`Step ${stepNumber(step)} isn't signed in column A: there is nothing to send back.`);
+      const after = offs.filter((o) => o.party !== 'A').map((o) => o.party);
+      if (after.length > 0) throw Errors.invalidState(`Step ${stepNumber(step)} is signed in column ${after.join(' and ')}: ${after.length > 1 ? 'those are' : 'that is'} taken back before it is sent back.`);
+      await tx.qualityPlanSignOff.delete({ where: { id: a.id } });
+      await tx.qualityStepSendBack.create({ data: { stepId, note: said, sentById: actorId, signedById: a.signedById, signedAt: a.signedAt, signedRemark: a.remark } });
+      await tx.auditLogEntry.create({ data: { actorId, action: 'SEND_BACK_STEP', entityType: 'QualityPlan', entityId: plan.id, before: { step: stepNumber(step), party: 'A', signedById: a.signedById }, after: { step: stepNumber(step), note: said } } });
       return shape(await load(plan.id, tx));
     });
   },

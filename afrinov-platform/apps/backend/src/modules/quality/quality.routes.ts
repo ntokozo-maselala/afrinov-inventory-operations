@@ -52,7 +52,7 @@ export const updateQualityPlanSchema = z.object({
 export const reviseQualityPlanSchema = z.object({ note: z.string().max(1000) });
 
 export const QUALITY_RECORD_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'DOCUMENT', 'INSPECTION_REPORT', 'INSPECTION_REQUEST', 'CYLINDER_TEST'] as const;
-export const QUALITY_DOCUMENT_SECTIONS = ['DRAWING', 'MATERIAL_CERTIFICATE', 'WELDING', 'NDE', 'INSPECTION', 'STRESS_RELIEF', 'TEST', 'CLIENT_SIGNED', 'PICTURE', 'OTHER'] as const;
+export const QUALITY_DOCUMENT_SECTIONS = ['DRAWING', 'MATERIAL_CERTIFICATE', 'WELDING', 'NDE', 'PICKLING', 'INSPECTION', 'STRESS_RELIEF', 'TEST', 'CLIENT_SIGNED', 'PICTURE', 'OTHER'] as const;
 export const QUALITY_RECORD_ACTIONS = ['CORRECT', 'CLOSE', 'APPROVE', 'REJECT', 'ANSWER', 'WITHDRAW', 'MEASURE', 'SUBMIT', 'REVIEW', 'SEND_BACK'] as const;
 
 // The form's fields are checked by kind in the service, with messages naming them.
@@ -143,6 +143,12 @@ async function requireSeesProject(req: FastifyRequest, projectNumber: string): P
 // ADR-066: an optional remark of the signer's own; blank means none.
 export const signOffSchema = z.object({
   party: z.enum(['A', 'B', 'C']),
+  remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
+});
+// ADR-074: several steps of the plan in force signed in one column at once, with one optional remark.
+export const signManySchema = z.object({
+  party: z.enum(['A', 'B', 'C']),
+  stepIds: z.array(z.uuid()).min(1, 'Choose the steps to sign').max(300),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
 });
 // ADR-071: the index's approval rows, Afrinov Quality then Afrinov Workshop, with an optional remark.
@@ -290,6 +296,18 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
 
   // Taking back a clearance given by mistake: only whoever gave it.
   app.delete('/quality-plan-steps/:id/sign-offs/:party', { preHandler: [app.authenticate] }, async (req) => QualityPlanService.takeBack(idOf(req), partyOf(req), actorId(req)));
+
+  // ADR-074: several steps signed at once, all or none; the service checks the role, and for column C the project.
+  app.post('/quality-plans/:id/sign-offs', { preHandler: [app.authenticate] }, async (req) => {
+    const { party, stepIds, remark } = parse(signManySchema, req.body ?? {}, 'sign-offs');
+    return QualityPlanService.signMany(idOf(req), party, stepIds, actorId(req), remark);
+  });
+
+  // ADR-073: the Quality Engineer sends a step back to the workshop, taking back column A with what to put right.
+  app.post('/quality-plan-steps/:id/send-back', { preHandler: [app.authenticate] }, async (req) => {
+    const { note } = parse(reviseQualityPlanSchema, req.body ?? {}, 'send-back');
+    return QualityPlanService.sendBackStep(idOf(req), note, actorId(req));
+  });
 
   // The plan in force on Afrinov's paper form, with the initials and names of those who cleared it (ADR-061).
   app.get('/quality-plans/:id/print', { preHandler: [app.authenticate] }, async (req, reply) => {

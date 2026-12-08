@@ -38,7 +38,7 @@ import {
 } from '../modules/operations/project.routes.js';
 import {
   createQualityPlanSchema, createQualityRecordSchema, listQualityPlansQuerySchema, listQualityRecordsQuerySchema, qualityRecordActionSchema,
-  reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, signOffSchema, indexSignOffSchema,
+  reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, signOffSchema, signManySchema, indexSignOffSchema,
 } from '../modules/quality/quality.routes.js';
 import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema, setTradeSchema } from '../modules/operations/recipient.routes.js';
 import {
@@ -1013,13 +1013,23 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/quality-plan-steps/:id/sign-offs', tag: 'Quality', summary: "Clear a step's column on the plan in force",
-    description: "Column A by the Workshop Manager, B by the Quality Engineer, C by a client's person given the project, by role, so an Admin signs only by holding one (ADR-061). Only a column with a check, once (409 when already cleared); only the plan in force of an open project; B and C only once any request for inspection of the step is inspected, its report closed (409 while it waits, ADR-063). An optional remark of the signer's own, up to 500 characters, goes with the clearance and is printed in the plan's Remarks column (ADR-066). Answers with the plan. Audited.",
+    description: "Column A by the Workshop Manager, B by the Quality Engineer, C by a client's person given the project, by role, so an Admin signs only by holding one (ADR-061). Only a column with a check, once (409 when already cleared); only the plan in force of an open project; B and C only once any request for inspection of the step is inspected, its report closed (409 while it waits, ADR-063). A step that names its verification document is signed only once a record of it is on the step (a document with a file, a COC, an inspection report or a pressure test, not withdrawn or rejected); B and C only after A where the step asks A for anything; B not while an NCR on the step is open (409, ADR-073; the plan gives each step's reason in `waiting`). An optional remark of the signer's own, up to 500 characters, goes with the clearance and is printed in the plan's Remarks column (ADR-066). Answers with the plan. Audited.",
     body: signOffSchema, success: 201, errors: [400, 403, 404, 409],
   },
   {
     method: 'delete', path: '/quality-plan-steps/:id/sign-offs/:party', tag: 'Quality', summary: 'Take back a clearance given by mistake',
-    description: 'Only by whoever gave it, while the plan is in force and the project open (ADR-061); its remark goes with it (ADR-066). Answers with the plan. Audited.',
+    description: 'Only by whoever gave it, while the plan is in force and the project open (ADR-061); its remark goes with it (ADR-066). Column A not while B or C stands on it (409, ADR-073). Answers with the plan. Audited.',
     errors: [400, 403, 404, 409],
+  },
+  {
+    method: 'post', path: '/quality-plans/:id/sign-offs', tag: 'Quality', summary: 'Sign several steps of the plan in force in one column at once',
+    description: "As POST /quality-plan-steps/:id/sign-offs for each step, in the plan's order, all of them or none (ADR-074): a refusal names the first step it stops at. Any kind of check may be signed so; one optional remark goes with each clearance. A client's person signs column C of a project they were given. Answers with the plan. Each clearance is audited.",
+    body: signManySchema, errors: [400, 403, 404, 409],
+  },
+  {
+    method: 'post', path: '/quality-plan-steps/:id/send-back', tag: 'Quality', summary: 'Send a step back to the workshop, saying what to put right',
+    description: "By the Quality Engineer (ADR-073): column A's clearance is taken back and kept, with the note, in quality_step_send_backs; the step shows the note until A is signed again. Only while A is signed and B and C are not, on the plan in force of an open project (409). Answers with the plan. Audited as SEND_BACK_STEP.",
+    body: reviseQualityPlanSchema, errors: [400, 403, 404, 409],
   },
   {
     method: 'get', path: '/projects/:projectNumber/quality-records', tag: 'Quality', summary: "A project's quality records",

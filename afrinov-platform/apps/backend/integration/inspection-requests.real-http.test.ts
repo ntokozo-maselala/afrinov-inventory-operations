@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
+import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, fileEvidence, type TestServer } from './helpers.js';
 import { pdfText } from '../src/test-support/pdf-text.js';
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000094_inspection_requests.sql');
@@ -108,10 +108,12 @@ describe('Requests for inspection over real HTTP', () => {
   });
 
   it('holds the step\'s Quality clearance until the inspection is done, but not the workshop\'s', async () => {
+    // The step's drawing on file first (ADR-073), then the workshop signs A while the inspection waits.
+    await fileEvidence(workshop, projectNumber, step('1.1'));
+    expect((await sign(workshop, step('1.1').id, 'A')).status).toBe(201);
     const held = await sign(quality, step('1.1').id, 'B');
     expect(held.status).toBe(409);
     expect(held.body.error.message).toContain(`waits on ${request.number}`);
-    expect((await sign(workshop, step('1.1').id, 'A')).status).toBe(201);
   });
 
   let report: Rec;
