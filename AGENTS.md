@@ -127,6 +127,10 @@ so the lockfile picks it up, then verify from a clean `npm ci`.
 - **`@prisma/config` → `effect` 3.22.4** — GHSA-7589-6fvf-x4pw (ReDoS, high);
   prisma 7.10.1 pins `effect` 3.20.0. Remove once a prisma release depends on
   `effect` ≥ 3.22.1 (`npm view @prisma/config@latest dependencies.effect`).
+- **`exceljs` → `unzipper` 0.12.5 and `glob` 14.0.8** — GHSA-2756-j7rr-9464 (zip
+  slip, high) and GHSA-c6wh-w8c3-cv3g (moderate); exceljs 4.4.0 asks for
+  `unzipper` ^0.10 and, through `archiver` 5, `glob` 7. Remove each once an
+  exceljs release no longer needs it.
 
 ### API conventions introduced by the current majors
 

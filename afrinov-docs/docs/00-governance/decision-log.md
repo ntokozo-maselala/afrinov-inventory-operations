@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Ntokozo Maselala" body=2448218850a9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Ntokozo Maselala" body=62a8f6be8c67 -->
 
 # Architecture & Product Decision Log
 
@@ -3139,8 +3139,11 @@ with the workshop.
   plan. A posted day changes only through its card.
 - **The cut-off** is midnight at the end of the next working day; a card not
   sent then is closed at zero.
-- **Pay is left out**: overtime still starts at `projects.overtimeFrom` (17:00
-  unless changed). A day that runs past midnight or the overtime window needs a
+- **Pay is left out**: overtime is still as ADR-060 has it, on a weekday before
+  `projects.ordinaryDayStart` (07:00 unless changed) or from
+  `projects.overtimeFrom` (17:00 unless changed). Booked hours start with ordinary
+  time when they fit before the clock-out, so clocking in early isn't by itself
+  overtime. A day that runs past midnight or the overtime window needs a
   reason on its card, as on Timesheets (ADR-060).
 
 **Consequences:** Migrations 100 (the `HR` role value; no rollback) and 101

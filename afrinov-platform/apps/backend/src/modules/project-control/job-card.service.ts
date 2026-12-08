@@ -108,9 +108,41 @@ async function touchedBy(db: Db, cardIds: string[], actorId: string): Promise<Se
   return new Set(rows.map((r) => r.entityId));
 }
 
+/**
+ * For agreed cards, by line: this person's approved time on the step before that
+ * day, and what they still needed then. The plan holds only what is left now.
+ */
+async function beforeAgreed(db: Db, cards: CardRow[]): Promise<Map<string, { worked: number; needed: number }>> {
+  const agreed = cards.filter((c) => c.status === 'APPROVED');
+  if (!agreed.length) return new Map();
+  const stepId = { in: [...new Set(agreed.flatMap((c) => c.lines.map((l) => l.stepId)))] };
+  const recipientId = { in: [...new Set(agreed.map((c) => c.recipientId))] };
+  const [entries, words] = await Promise.all([
+    db.timeEntry.findMany({
+      where: { stepId, timesheet: { status: 'APPROVED', recipientId } },
+      select: { stepId: true, minutes: true, timesheet: { select: { recipientId: true, workDate: true } } },
+    }),
+    db.jobCardLine.findMany({
+      where: { stepId, outcome: { in: ['FINISHED', 'MORE_NEEDED'] }, card: { status: 'APPROVED', recipientId } },
+      select: { stepId: true, outcome: true, leftMinutes: true, card: { select: { recipientId: true, workDate: true } } },
+      orderBy: { card: { workDate: 'asc' } },
+    }),
+  ]);
+  return new Map(agreed.flatMap((c) => c.lines.map((l) => {
+    const worked = entries
+      .filter((e) => e.stepId === l.stepId && e.timesheet.recipientId === c.recipientId && e.timesheet.workDate < c.workDate)
+      .reduce((n, e) => n + e.minutes, 0);
+    const word = words.filter((w) => w.stepId === l.stepId && w.card.recipientId === c.recipientId && w.card.workDate < c.workDate).at(-1);
+    const crew = l.step.crew.find((x) => x.recipientId === c.recipientId);
+    const leftMinutes = !word ? null : word.outcome === 'FINISHED' ? 0 : word.leftMinutes;
+    return [l.id, { worked, needed: crew ? leftOf({ ...crew, leftMinutes }, worked) : l.plannedMinutes }] as const;
+  })));
+}
+
 async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Date()) {
   const clocks = await clocksFor(db, cards);
   const approved = await approvedMinutes(db, [...new Set(cards.flatMap((c) => c.lines.map((l) => l.stepId)))]);
+  const agreed = await beforeAgreed(db, cards);
   const roles = await rolesOf(db, actor.id);
   const approver = TIME_APPROVER_ROLES.some((r) => roles.includes(r));
   const touched = approver ? await touchedBy(db, cards.map((c) => c.id), actor.id) : new Set<string>();
@@ -130,9 +162,10 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
       lines: c.lines.map((l) => {
         // This person's part only; the plan puts everyone's together.
         const booked = approved.get(`${l.stepId}:${c.recipientId}`) ?? 0;
-        const before = Math.max(0, booked - (c.status === 'APPROVED' ? l.workedMinutes ?? 0 : 0));
+        const then = agreed.get(l.id);
+        const before = then?.worked ?? booked;
         const crew = l.step.crew.find((x) => x.recipientId === c.recipientId);
-        const needed = crew ? leftOf(crew, booked) : l.plannedMinutes;
+        const needed = then?.needed ?? (crew ? leftOf(crew, booked) : l.plannedMinutes);
         return {
           id: l.id,
           stepId: l.stepId,

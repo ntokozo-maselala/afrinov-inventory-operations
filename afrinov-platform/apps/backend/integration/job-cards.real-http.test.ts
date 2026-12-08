@@ -24,7 +24,7 @@ interface Step { id: string; name: string; progress: number; phase: string | nul
 interface Schedule { id: string; steps: Step[] }
 interface Card {
   id: string; status: string; workDate: string; recipient: { id: string }; plannedMinutes: number; plannedUnallocatedMinutes: number; atWorkMinutes: number; bookedMinutes: number; unallocatedMinutes: number;
-  lines: Array<{ id: string; stepId: string; stepName: string; plannedMinutes: number; partDone: number | null }>; holdUp: string | null; canFill: boolean; canDecide: boolean;
+  lines: Array<{ id: string; stepId: string; stepName: string; plannedMinutes: number; neededMinutes: number; workedBeforeMinutes: number; partDone: number | null }>; holdUp: string | null; canFill: boolean; canDecide: boolean;
 }
 
 // Monday 2 to Friday 6 February 2026.
@@ -204,6 +204,9 @@ describe('Job cards over real HTTP', () => {
       expect((await admin('POST', `/job-cards/${card.id}/approve`)).status, 'Admin holds neither role').toBe(403);
       const both = await Promise.all([1, 2].map(() => wm<Card>('POST', `/job-cards/${card.id}/approve`)));
       expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+      // Agreed, it still shows what was needed before it: not the hour left after.
+      expect((await cardOf(sipho.id, MON)).lines[0]).toMatchObject({ neededMinutes: card.lines[0]!.neededMinutes, workedBeforeMinutes: 0, partDone: 75 });
+      expect(card.lines[0]!.neededMinutes).not.toBe(60);
 
       // Captured from paper by the Workshop Manager: someone else agrees it.
       const other = await cardOf(lerato, MON);
@@ -280,6 +283,9 @@ describe('Job cards over real HTTP', () => {
       }
       await reload();
       expect(step('Cut')).toMatchObject({ progress: 100, actualStart: MON, actualEnd: TUE });
+      // Monday's card still reads as it did, and Tuesday's as from where Monday left it.
+      expect((await cardOf(sipho.id, MON)).lines[0]).toMatchObject({ workedBeforeMinutes: 0, partDone: 75 });
+      expect((await cardOf(sipho.id, TUE)).lines[0]).toMatchObject({ workedBeforeMinutes: 180, neededMinutes: 60, partDone: 100 });
     });
 
     it('can be taken back once agreed: its hours and progress go with it', async () => {
