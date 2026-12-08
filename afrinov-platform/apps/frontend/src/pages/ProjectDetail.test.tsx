@@ -45,7 +45,7 @@ const planning = (steps = [step('p1', 1, 'Kick-off', '2026-04-01', '2026-04-01')
 });
 
 let scheduleList: unknown[] = [];
-let jobCardsFrom: string | null = null;
+let jobCardsFrom = '';
 
 /** GET /projects/:n/control as the server cuts it for someone who may not see rand (ADR-060). */
 const CONTROL = {
@@ -86,7 +86,7 @@ beforeEach(() => {
     if (path === '/projects/AFRI-1086/schedules') return { schedules: scheduleList, totals: { openSchedules: scheduleList.length, progress: 0, forecastEnd: '2026-03-20', daysLate: 0, daysPastDue: null } };
     if (path === '/project-step-templates') return [{ name: 'Workshop job', steps: ['Kick-off', 'Engineering'] }, { name: 'Buy and deliver', steps: ['Procurement', 'Delivery'] }];
     if (path === '/projects/AFRI-1086/assignees') return [{ id: 'u-tech', name: 'Sizwe K' }];
-    if (path === '/job-cards/mine') return { startsOn: jobCardsFrom };
+    if (path === '/settings/projects.jobCardsFrom') return { value: jobCardsFrom };
     if (path === '/settings/projects.closedDays') return { value: '' };
     if (path.startsWith('/projects/AFRI-1086/control')) return control;
     if (path === '/projects/AFRI-1086/crew-candidates') return [{ id: 'r-1', name: 'Sipho', type: 'WORKER', trade: { id: 'ga', role: 'General Assistants' } }, { id: 'r-2', name: 'Lerato', type: 'WORKER', trade: null }];
@@ -120,7 +120,7 @@ describe('ProjectDetail', () => {
   });
 
   it('offers no rework while job cards are off', async () => {
-    jobCardsFrom = null;
+    jobCardsFrom = '';
     scheduleList = [{ ...active(), steps: [{ ...active().steps[0]!, done: true, progress: 100 }] }];
     renderPage();
     expect(await screen.findByRole('button', { name: 'Crew for Engineering' })).toBeInTheDocument();

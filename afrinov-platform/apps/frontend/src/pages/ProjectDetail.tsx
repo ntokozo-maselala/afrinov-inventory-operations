@@ -86,8 +86,9 @@ export function ProjectDetail() {
   const closedDays = useApi<{ value: unknown }>('/settings/projects.closedDays');
   const closedSet = useMemo(() => parseClosedDays(closedDays.data?.value), [closedDays.data]);
   // A finished step is reworked through job cards (ADR-073), which the demo build doesn't have.
-  const jobCards = useApi<{ startsOn: string | null }>(canChange && !FRONTEND_ONLY ? '/job-cards/mine' : null);
-  const canRework = !!jobCards.data?.startsOn && jobCards.data.startsOn <= today();
+  const jobCards = useApi<{ value: unknown }>(canChange && !FRONTEND_ONLY ? '/settings/projects.jobCardsFrom' : null);
+  const startsOn = jobCards.data?.value;
+  const canRework = typeof startsOn === 'string' && startsOn !== '' && startsOn <= today();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
   // The control figures (ADR-060), once the project has a schedule; the demo build has none.

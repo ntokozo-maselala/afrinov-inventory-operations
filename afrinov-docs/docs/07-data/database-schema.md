@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-08 by="Ntokozo Maselala" body=e62ffbd25a62 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-08 by="Ntokozo Maselala" body=b99e3ea1524d -->
 
 # Database Schema
 
@@ -120,7 +120,7 @@ ADR-060 (migrations 88, 89 and 90; 89 and 90 have tested rollbacks, 88 none, as 
 | `project_step_links` (ProjectStepLink, ADR-073, migration 101) | step_id, after_id | the step starts after the other finishes; the service refuses a circle. `project_steps` gains phase and order_id, `project_step_crew` hours_per_day and left_minutes |
 | `clock_times` (ClockTime, ADR-073, migration 101) | recipient_id, work_date, clock_in, clock_out, loaded_by_id (who loaded it) | one a person a day; no clock_out counts as zero |
 | `job_cards` (JobCard, ADR-073) | recipient_id, work_date, status (OPEN, SUBMITTED, RETURNED, APPROVED, CLOSED), day_minutes, day_off (migration 102), issued_at, due_at | one a person a day; day_off: started by its person for a weekend or other closed day |
-| `job_card_lines` (JobCardLine, ADR-073) | card_id, position, step_id or activity_id, added (migration 102), planned_minutes, worked_minutes, outcome (FINISHED, MORE_NEEDED, NOT_STARTED), left_minutes, reason | the planned work is fixed when issued; added: put on by its person; CHECK: a step or an activity, never both; one line a step and an activity a card |
+| `job_card_lines` (JobCardLine, ADR-073) | card_id, position, step_id or activity_id, added (migration 102), planned_minutes, worked_minutes, outcome (FINISHED, MORE_NEEDED, NOT_STARTED), left_minutes, reason | the planned work is fixed when issued; added: put on by its person; CHECK: a step or an activity, never both; at most one line per step or activity on a card |
 | `absences` (Absence, ADR-073, migration 102) | recipient_id, work_date, kind (LEAVE, SICK, ABSENT), marked_by_id | one a person a day; marked by HR, so no card goes out |
 | `clocking_people` (ClockingPerson, ADR-073, migration 103) | person_no, name, recipient_id, set_by_id | (person_no, name) unique; who someone in the clocking file is here, null when left out |
 
