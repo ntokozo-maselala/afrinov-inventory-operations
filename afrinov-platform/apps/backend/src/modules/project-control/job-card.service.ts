@@ -653,7 +653,7 @@ export const JobCardService = {
   },
 
   async setClockingPeople(rows: ClockingPersonInput[], actorId: string) {
-    // As the clocking system spells them, less case and spacing: it gives "Afri046" and "AFRI046" for one person.
+    // As the clocking system spells them, less case and spacing: it gives "Ab01" and "AB01" for one person.
     const people = rows.map((r) => ({ ...r, personNo: r.personNo.trim().toUpperCase(), name: r.name.trim().replace(/\s+/g, ' ').toLowerCase() }));
     if (people.some((p) => !p.name)) throw Errors.validation('Someone in the list has no name.');
     const keyOf = (p: { personNo: string; name: string }) => `${p.personNo}|${p.name}`;
