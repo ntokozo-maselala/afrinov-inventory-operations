@@ -21,7 +21,7 @@ export const JobCardReports = {
       prisma.jobCard.findMany({ where: { workDate: day }, include: CARD_INCLUDE, orderBy: { recipient: { name: 'asc' } } }),
       prisma.jobCard.findMany({
         where: { workDate: { lte: day, gte: new Date(day.getTime() - IDLE_LOOK_BACK_DAYS * 86_400_000) }, status: { in: ['SUBMITTED', 'APPROVED', 'CLOSED'] } },
-        select: { recipientId: true, status: true, dayOff: true, lines: { select: { workedMinutes: true, plannedMinutes: true } } },
+        select: { recipientId: true, status: true, dayOff: true, lines: { select: { workedMinutes: true } } },
         orderBy: { workDate: 'desc' },
       }),
     ]);
@@ -33,8 +33,8 @@ export const JobCardReports = {
       // Nothing is known of a timesheet still to come.
       const sent = c.status === 'SUBMITTED' || c.status === 'APPROVED' || c.status === 'CLOSED';
       const days = earlier.filter((x) => x.recipientId === c.recipientId
-        // A card started for a day off and never sent isn't an idle day.
-        && !(x.status === 'CLOSED' && x.dayOff));
+        // A day off isn't an idle day; work sent in for one breaks a run of them.
+        && !(x.dayOff && (x.status === 'CLOSED' || x.lines.every((l) => !l.workedMinutes))));
       const lastBusy = days.findIndex((x) => x.status !== 'CLOSED' && x.lines.some((l) => (l.workedMinutes ?? 0) > 0));
       const idleDays = lastBusy < 0 ? days.length : lastBusy;
       // Clocking in early isn't overtime: it counts from the ordinary start.
@@ -85,7 +85,7 @@ export const JobCardReports = {
     const lines = !seesReasons ? [] : await prisma.jobCardLine.findMany({
       where: {
         stepId: { in: causes.map((s) => s.id) },
-        OR: [{ card: { status: 'CLOSED' }, plannedMinutes: { gt: 0 } }, { card: { status: 'APPROVED' }, reason: { not: null }, outcome: { not: 'FINISHED' } }],
+        OR: [{ card: { status: 'CLOSED', dayOff: false } }, { card: { status: 'APPROVED' }, reason: { not: null }, outcome: { not: 'FINISHED' } }],
       },
       select: { stepId: true, reason: true, card: { select: { status: true, workDate: true, recipient: { select: { name: true } } } } },
       orderBy: { card: { workDate: 'desc' } },

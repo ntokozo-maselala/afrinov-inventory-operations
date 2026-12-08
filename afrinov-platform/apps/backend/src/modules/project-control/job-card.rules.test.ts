@@ -26,6 +26,8 @@ describe('a timesheet line', () => {
     [{ workedMinutes: 60 }, /Say why/],
     [{ workedMinutes: 0, outcome: 'NOT_STARTED' as const }, /Say why/],
     [{ outcome: 'MORE_NEEDED' as const, leftMinutes: 60 }, /Say why/],
+    [{ hoursOnly: true, outcome: null, workedMinutes: 0 }, /take it off/],
+    [{ hoursOnly: true, outcome: null, extra: true }, /on a day off/],
   ])('%j', (o, problem) => expect(lineProblem(line(o))).toMatch(problem));
   it('part of a longer job, going to plan, needs no reason', () => {
     expect(lineProblem(line({ outcome: 'MORE_NEEDED', leftMinutes: 60, neededBefore: 180 }))).toBeNull();

@@ -129,6 +129,12 @@ export async function settleProgress(tx: Tx, stepIds: string[]): Promise<void> {
     where: { stepId: { in: stepIds }, timesheet: { status: 'APPROVED' } },
     select: { stepId: true, minutes: true, timesheet: { select: { recipientId: true, workDate: true } } },
   });
+  // Work said to be finished with no hours on it is on no working day.
+  const saidDone = await tx.jobCardLine.findMany({
+    where: { stepId: { in: stepIds }, outcome: 'FINISHED', card: { status: 'APPROVED' } },
+    select: { stepId: true, card: { select: { workDate: true } } },
+    orderBy: { card: { workDate: 'desc' } },
+  });
   for (const s of steps) {
     // Stores has received its order: it is done, whatever time goes on it (job-card.job.ts).
     if (s.order?.status === 'RECEIVED') continue;
@@ -141,7 +147,8 @@ export async function settleProgress(tx: Tx, stepIds: string[]): Promise<void> {
     // Done once everyone on it has said so, never by its hours running out.
     const finished = s.crew.every((c) => c.leftMinutes === 0);
     const progress = finished ? 100 : Math.min(99, percentDone(worked, left));
-    const end = finished ? parseDay(days.at(-1) ?? saToday())! : null;
+    const said = saidDone.find((l) => l.stepId === s.id);
+    const end = finished ? parseDay(days.at(-1) ?? (said ? dayKey(said.card.workDate) : saToday()))! : null;
     const first = days[0] ? parseDay(days[0])! : end;
     const actualStart = first && s.actualStart && s.actualStart < first ? s.actualStart : first;
     await tx.projectStep.update({

@@ -45,6 +45,7 @@ const planning = (steps = [step('p1', 1, 'Kick-off', '2026-04-01', '2026-04-01')
 });
 
 let scheduleList: unknown[] = [];
+let jobCardsFrom: string | null = null;
 
 /** GET /projects/:n/control as the server cuts it for someone who may not see rand (ADR-060). */
 const CONTROL = {
@@ -79,11 +80,13 @@ function renderPage() {
 beforeEach(() => {
   auth.user = { id: 'u-mgr', roles: ['VIEWER'] };
   scheduleList = [active()];
+  jobCardsFrom = '2026-01-01';
   mockGet.mockReset().mockImplementation(async (path: string) => {
     if (path === '/projects/AFRI-1086') return PROJECT;
     if (path === '/projects/AFRI-1086/schedules') return { schedules: scheduleList, totals: { openSchedules: scheduleList.length, progress: 0, forecastEnd: '2026-03-20', daysLate: 0, daysPastDue: null } };
     if (path === '/project-step-templates') return [{ name: 'Workshop job', steps: ['Kick-off', 'Engineering'] }, { name: 'Buy and deliver', steps: ['Procurement', 'Delivery'] }];
     if (path === '/projects/AFRI-1086/assignees') return [{ id: 'u-tech', name: 'Sizwe K' }];
+    if (path === '/job-cards/mine') return { startsOn: jobCardsFrom };
     if (path === '/settings/projects.closedDays') return { value: '' };
     if (path.startsWith('/projects/AFRI-1086/control')) return control;
     if (path === '/projects/AFRI-1086/crew-candidates') return [{ id: 'r-1', name: 'Sipho', type: 'WORKER', trade: { id: 'ga', role: 'General Assistants' } }, { id: 'r-2', name: 'Lerato', type: 'WORKER', trade: null }];
@@ -97,6 +100,33 @@ beforeEach(() => {
 });
 
 describe('ProjectDetail', () => {
+  it('reworks a finished step, pointing at what is missing', async () => {
+    scheduleList = [{ ...active(), steps: [{ ...active().steps[0]!, done: true, progress: 100 }] }];
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Rework Engineering' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const go = () => fireEvent.click(dialog.getByRole('button', { name: 'Open for rework' }));
+    go();
+    expect(dialog.getByLabelText(/Who does it/)).toBeInvalid();
+    await dialog.findByRole('option', { name: /Sipho/ });
+    fireEvent.change(dialog.getByLabelText(/Who does it/), { target: { value: 'r-1' } });
+    fireEvent.change(dialog.getByLabelText(/Hours needed/), { target: { value: '1000' } });
+    go();
+    expect(dialog.getByLabelText(/Hours needed/)).toBeInvalid();
+    fireEvent.change(dialog.getByLabelText(/Hours needed/), { target: { value: '4' } });
+    fireEvent.change(dialog.getByLabelText(/Why/), { target: { value: 'Weld failed' } });
+    go();
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/project-steps/s1/rework', { recipientId: 'r-1', hours: 4, reason: 'Weld failed' }, { idempotencyKey: expect.any(String) }));
+  });
+
+  it('offers no rework while job cards are off', async () => {
+    jobCardsFrom = null;
+    scheduleList = [{ ...active(), steps: [{ ...active().steps[0]!, done: true, progress: 100 }] }];
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Crew for Engineering' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rework Engineering' })).not.toBeInTheDocument();
+  });
+
   it('shows the schedule, its steps and how it stands, to anyone', async () => {
     auth.user = { id: 'u-other', roles: ['TECHNICIAN'] };
     renderPage();

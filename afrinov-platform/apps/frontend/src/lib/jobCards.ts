@@ -20,11 +20,11 @@ export interface WorkToAdd { steps: Array<{ stepId: string; stepName: string; pr
 /** Hours at work a shift is checked above. */
 export const LONG_SHIFT_HOURS = 14;
 
-/** Minutes from one time to another, "07:00" to "16:00"; a time out no later than the time in is the next morning's. */
+/** Minutes from one time to another, "07:00" to "16:00"; a time out before the time in is the next morning's. */
 export function shiftMinutes(clockIn: string, clockOut: string): number {
   const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
   const m = at(clockOut) - at(clockIn);
-  return m > 0 ? m : m + 1440;
+  return m >= 0 ? m : m + 1440;
 }
 
 interface Person { id: string; name: string; trade: string | null }

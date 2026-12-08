@@ -951,13 +951,13 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/job-cards/timesheets', tag: 'Timesheets', summary: "Every timesheet of a period",
-    description: "Job cards and days recorded without one, newest first, with their status: approved, waiting (SUBMITTED), sent back (RETURNED), not sent yet (OPEN) or closed at zero. At most 92 days.",
+    description: "Newest first, by `kind`: job cards (CARD) and days recorded without one (DAY), with their status: approved, waiting (SUBMITTED), sent back (RETURNED), not sent yet (OPEN) or closed at zero; clock times with neither (CLOCK) and days away (ABSENCE), whose status is null. At most 92 days.",
     permissions: [P.ViewTime], query: timesheetReportQuerySchema, errors: [400, 403],
   },
   {
     method: 'get', path: '/job-cards/timesheets/export', tag: 'Timesheets', summary: "Every timesheet of a period, as Excel",
-    description: "The same list, and each person's approved hours on a second sheet.",
-    permissions: [P.ViewTime], query: timesheetReportQuerySchema, errors: [400, 403],
+    description: "The same list, and each person's hours for pay on a second sheet.",
+    permissions: [P.ViewTime], query: timesheetReportQuerySchema, produces: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], errors: [400, 403],
   },
   {
     method: 'get', path: '/job-cards/:id', tag: 'Timesheets', summary: "Get a job card",

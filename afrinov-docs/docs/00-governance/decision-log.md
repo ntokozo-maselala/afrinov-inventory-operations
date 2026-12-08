@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Ntokozo Maselala" body=15171cef81fd -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Ntokozo Maselala" body=1e40a07fbd49 -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 103) against PR #239, 2026-12-08
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3152,7 +3152,7 @@ out on working days only), are tabs there; `/timesheets` leads there. The list
 of days not recorded is no longer shown. The working days themselves, and their
 API, stay: approved cards post to them. A worker also starts their own card for
 a weekend or other closed day (`POST /job-cards/mine`): its lines have nothing
-planned, which is how it is told apart (`isExtra`), so it needs no hours and
+planned, which is how it is told apart (since 2026-12-08 by `day_off`, `extra` in the API), so it needs no hours and
 leaves no idle day. The Timekeeper role stays until every worker has a sign-in
 linked on Recipients, which *Everyone* on Job cards shows. Lunch (12:00 to 13:00)
 comes off only as far as the clocked time covers it, so a morning of 07:00 to
@@ -3190,7 +3190,7 @@ comes off only as far as the clocked time covers it, so a morning of 07:00 to
   comes from the clock. The same holds for a day without a card once job
   cards have started (`needOwnDay`): weekend work goes on the person's own card,
   and a draft left from before can only be deleted.
-- A card for a day off is now marked `day_off`, which replaces `isExtra`.
+- A card for a day off is now marked `day_off` in the database, `extra` in the API.
 
 **Amended 2026-12-08: the clocking file.** HR uploads the clocking system's
 Person Authentication Record as it comes, in place of pasting lines. The browser

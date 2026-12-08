@@ -432,7 +432,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   minutes) issues each worker's card, and closes one not sent by midnight at
   the end of the next working day. Only its own person fills it in and sends
   it. Its planned lines are fixed; its person may add others. Pay is the clocked
-  hours (`paidSplit`), a job's cost the booked ones. Hours left give the percentage,
+  hours less lunch, with none before a weekday's start unless approved work began then
+  (`paidSplit`); a job's cost is the booked ones. Hours left give the percentage,
   never typed, and a crewed step's progress comes only from approved cards.
   Approving posts the working day (`postJobCardDay`), changed after that
   only by reopening the card. A path that changes a step's dates, links, crew

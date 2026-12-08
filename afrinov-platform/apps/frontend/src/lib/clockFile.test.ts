@@ -40,6 +40,12 @@ describe('the clocking file', () => {
     await expect(readClockFile(file('a.xlsx', await workbook([HEAD])))).rejects.toThrow(/no check-ins/);
   });
 
+  it('leaves out a date or time that does not exist, and refuses a file too big to open', async () => {
+    const at = (v: string) => readClockSheet([HEAD, ['Sipho', 'Sample', 'T01', v, 'Authorization', 'Check-In']])!.scans.length;
+    expect(['2026-08-13 07:00:00', '2026-02-30 07:00:00', '2026-08-13 25:00:00', '2026-08-13 07:60:00'].map(at)).toEqual([1, 0, 0, 0]);
+    await expect(readClockFile({ name: 'a.xlsx', size: 21 * 1024 * 1024 } as File)).rejects.toThrow(/over 20 MB/);
+  });
+
   it('one number on two names is two people', () => {
     expect(personKey('afri01', 'Carol  Sample')).toBe('AFRI01|carol sample');
     expect(personKey('AFRI01', 'Andrew Sample')).not.toBe(personKey('AFRI01', 'Carol Sample'));
@@ -76,10 +82,13 @@ describe('shifts', () => {
 });
 
 it('suggests a person only when there is no doubt', () => {
-  const p = (name: string) => ({ key: name, personNo: '', name });
+  const p = (name: string, personNo = '') => ({ key: name, personNo, name });
   const people = [{ id: '1', name: 'Sipho' }, { id: '2', name: 'Khodani' }, { id: '3', name: 'Lerato Sample' }];
   expect(suggestPerson(p('Sipho Sample'), [p('Sipho Sample'), p('sipho sample')], people)).toBe('1');
   expect(suggestPerson(p('Khodani A'), [p('Khodani A'), p('Khodani B')], people)).toBe('');
   expect(suggestPerson(p('lerato sample'), [], people)).toBe('3');
   expect(suggestPerson(p('Lerato Other'), [p('Lerato Other')], people)).toBe('');
+  // One name under two numbers may be two people.
+  const two = (name: string) => [p(name, 'T1'), p(name, 'T2')];
+  for (const name of ['Sipho Sample', 'Lerato Sample']) expect(suggestPerson(p(name, 'T1'), two(name), people)).toBe('');
 });

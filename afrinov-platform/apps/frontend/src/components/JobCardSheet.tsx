@@ -121,6 +121,7 @@ function Sheet({ card, onSaved, readOnly, title, bare }: Props) {
     }
   }
 
+  const why = (l: JobCardLine) => (card.extra ? 'Why on a day off' : l.hoursOnly ? 'Note' : 'Reason, if different');
   const label = (i: number, what: string) => [what, `${on[i]!.projectNumber} ${on[i]!.stepName}`.trim()].join(', ');
   return (
     <article className={bare ? '' : 'surface-card p-4'} aria-label={`Job card for ${formatDay(card.workDate)}`}>
@@ -163,7 +164,7 @@ function Sheet({ card, onSaved, readOnly, title, bare }: Props) {
                 </div>
                 <div role="cell" className="text-num font-medium">{part === null ? '' : <><span className="lg:hidden text-surface-500 font-normal">Your part </span>{part}%</>}</div>
                 <div role="cell" className="col-span-2 lg:col-span-1">{editable
-                  ? <Input maxLength={500} placeholder={l.hoursOnly ? 'Note' : card.extra ? 'Why on a day off' : 'Reason, if different'} value={v.reason} onChange={(e) => set(i, { reason: e.target.value })} aria-label={label(i, 'Reason, if different')} />
+                  ? <Input maxLength={500} placeholder={why(l)} value={v.reason} onChange={(e) => set(i, { reason: e.target.value })} aria-label={label(i, why(l))} />
                   : l.reason}
                 </div>
               </div>

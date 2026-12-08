@@ -15,6 +15,7 @@ type Saved = { in: string; out: string };
 /** A night shift ends within this of its start. */
 const MAX_NIGHT_MINUTES = 16 * 60;
 const MAX_FILE_DAYS = 45;
+const MAX_FILE_MB = 20;
 
 export class ClockFileError extends Error {}
 
@@ -27,7 +28,11 @@ export const personKey = (personNo: string, name: string) => `${personNo.trim().
 function readTime(v: unknown): { day: string; time: string; exact: string } | null {
   const exact = (v instanceof Date ? v.toISOString() : tidy(v)).replace('T', ' ').replaceAll('/', '-');
   const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/.exec(exact);
-  return m ? { day: m[1]!, time: m[2]!, exact } : null;
+  if (!m) return null;
+  const [day, time] = [m[1]!, m[2]!];
+  // A date or time that doesn't exist is left out, as any other row that can't be read.
+  const real = new Date(`${day}T${time}:00Z`);
+  return !Number.isNaN(real.getTime()) && real.toISOString().startsWith(`${day}T${time}`) ? { day, time, exact } : null;
 }
 
 /** The scans on a sheet, or null when it isn't the list of scans. */
@@ -63,6 +68,7 @@ export function readClockSheet(rows: ReadonlyArray<readonly unknown[]>): ClockFi
 
 export async function readClockFile(file: File): Promise<ClockFile> {
   if (!/\.xlsx$/i.test(file.name)) throw new ClockFileError('Choose the Excel file from the clocking system, ending in .xlsx.');
+  if (file.size > MAX_FILE_MB * 1024 * 1024) throw new ClockFileError(`That file is over ${MAX_FILE_MB} MB. Export fewer days at a time.`);
   const { default: ExcelJS } = await import('exceljs');
   const book = new ExcelJS.Workbook();
   try {
@@ -125,13 +131,13 @@ export function shiftsOf(scans: readonly Scan[], saved: (day: string) => Saved |
   return out;
 }
 
-/** Who someone in the file probably is: the one person of that name, or the only one of that first name on both sides. */
+/** Who someone in the file probably is: the one person of that name, or the only one of that first name on both sides. One name under two numbers may be two people, so HR says. */
 export function suggestPerson(p: ClockFilePerson, all: readonly ClockFilePerson[], people: ReadonlyArray<{ id: string; name: string }>): string {
   const low = (s: string) => tidy(s).toLowerCase();
+  const several = (list: readonly ClockFilePerson[]) => new Set(list.map((x) => personKey(x.personNo, x.name))).size > 1;
   const full = people.filter((x) => low(x.name) === low(p.name));
-  if (full.length) return full.length === 1 ? full[0]!.id : '';
+  if (full.length) return full.length === 1 && !several(all.filter((x) => low(x.name) === low(p.name))) ? full[0]!.id : '';
   const first = (s: string) => low(s).split(' ')[0]!;
   const same = people.filter((x) => low(x.name) === first(p.name));
-  const rivals = new Set(all.filter((x) => first(x.name) === first(p.name)).map((x) => low(x.name)));
-  return same.length === 1 && rivals.size <= 1 ? same[0]!.id : '';
+  return same.length === 1 && !several(all.filter((x) => first(x.name) === first(p.name))) ? same[0]!.id : '';
 }

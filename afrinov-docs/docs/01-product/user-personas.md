@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-08 by="Ntokozo Maselala" body=5789f56d95ee -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-08 by="Ntokozo Maselala" body=3dbcca7915f9 -->
 
 # User Personas
 
-**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality Engineer, Workshop Manager and Administrator against 6bcf296, 2026-12-02; Timekeeper and the Workshop Manager's working days against 03de161, 2026-12-03
+**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality Engineer, Workshop Manager and Administrator against 6bcf296, 2026-12-02; Timekeeper and the Workshop Manager's working days against 03de161, 2026-12-03, and their job cards against PR #239, 2026-12-08
 
 ## Store Controller — "Nomvula"
 **Responsible for:** keeping the Main sheets/system accurate; the closest
@@ -88,7 +88,7 @@ working days.
 activity, without re-typing paper timesheets.
 **Needs:** a day sheet listing everyone with a trade and what the plan
 suggests for them, a quick way to record clock times and stretches. *Status:* implemented (`TIMEKEEPER` role,
-ADR-060; lands on Job cards; `04-processes/project-control.md`).
+ADR-060; starts on Job cards when that is their only role, or with HR, and the start page is by role; `04-processes/project-control.md`).
 
 ## Business Owner / Manager
 **Responsible for:** oversight, decisions on scope and investment.

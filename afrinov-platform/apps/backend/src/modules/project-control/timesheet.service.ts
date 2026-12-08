@@ -533,6 +533,9 @@ export const TimesheetService = {
     if (await tx.jobCard.findUnique({ where: { recipientId_workDate: { recipientId: input.recipientId, workDate: parseDay(workDate)! } }, select: { id: true } })) {
       throw Errors.conflict(`${person.name} has a job card for ${workDate}: fill in the timesheet beside it.`);
     }
+    if (await tx.absence.count({ where: { recipientId: input.recipientId, workDate: parseDay(workDate)! } })) {
+      throw Errors.conflict(`${person.name} is marked on leave, sick or absent on ${workDate}. HR clears that first.`);
+    }
     const rules = await timeRules(tx);
     const day = await checkDay(tx, input.recipientId, workDate, input, null, new Set());
     let created;

@@ -130,6 +130,11 @@ describe('Job cards', () => {
     fireEvent.change(screen.getByLabelText('Time out, Sipho'), { target: { value: '07:00' } });
     fireEvent.click(save);
     expect(screen.getByText(/Sipho, 15 h/)).toBeInTheDocument();
+    // Changed after the warning, they are checked again.
+    fireEvent.change(screen.getByLabelText('Time out, Sipho'), { target: { value: '07:30' } });
+    expect(screen.queryByRole('button', { name: 'They are right, save' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Time out, Sipho'), { target: { value: '07:00' } });
+    fireEvent.click(save);
     expect(put).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'They are right, save' }));
     await waitFor(() => expect(put).toHaveBeenCalledWith('/clock-times/2026-12-07', { people: [{ recipientId: 'r1', clockIn: '16:00', clockOut: '07:00', long: true }] }));

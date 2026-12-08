@@ -76,7 +76,10 @@ export interface LineFacts {
 /** What a line still needs before the timesheet is sent, or null. */
 export function lineProblem(l: LineFacts): string | null {
   if (l.workedMinutes === null) return `${l.name}: put in the hours worked, or 0.`;
-  if (l.hoursOnly) return l.workedMinutes > 0 ? null : `${l.name}: put in the hours worked, or take it off.`;
+  if (l.hoursOnly) {
+    if (l.workedMinutes <= 0) return `${l.name}: put in the hours worked, or take it off.`;
+    return l.extra && !l.reason?.trim() ? `${l.name}: say why it was done on a day off.` : null;
+  }
   if (!l.outcome) return `${l.name}: say whether it is finished.`;
   if (l.outcome === 'MORE_NEEDED' && !l.leftMinutes) return `${l.name}: how many hours are still needed?`;
   if (l.outcome === 'NOT_STARTED' && l.workedMinutes > 0) return `${l.name}: not started, but it has hours.`;

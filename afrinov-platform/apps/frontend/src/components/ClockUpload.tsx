@@ -13,6 +13,8 @@ import { ABSENCE_LABEL, LONG_SHIFT_HOURS, hours, shiftMinutes, type ClockDay } f
 import { ClockFileError, dayBefore, personKey, readClockFile, shiftsOf, suggestPerson, type ClockFile, type ClockFilePerson } from '../lib/clockFile';
 
 const LEFT_OUT = 'LEFT_OUT';
+/** Days read from the server at a time. */
+const AT_ONCE = 6;
 interface Known { personNo: string; name: string; recipientId: string | null }
 interface Opened { file: ClockFile; days: Map<string, ClockDay>; people: Array<{ id: string; name: string }>; known: Map<string, string> }
 interface Row { id: string; recipientId: string; name: string; day: string; in: string; out: string; notes: string[]; tick: boolean; saved: boolean; locked: boolean }
@@ -56,7 +58,7 @@ export function ClockUpload({ onSaved }: { onSaved: () => void }) {
       const wanted = [...new Set(file.days.flatMap((d) => [dayBefore(d), d]))];
       const known = await api.get<{ people: Known[] }>('/clocking-people');
       const days: ClockDay[] = [];
-      for (const d of wanted) days.push(await api.get<ClockDay>(`/clock-times/${d}`));
+      for (let i = 0; i < wanted.length; i += AT_ONCE) days.push(...await Promise.all(wanted.slice(i, i + AT_ONCE).map((d) => api.get<ClockDay>(`/clock-times/${d}`))));
       const people = new Map(days.flatMap((d) => d.people.map((p) => [p.recipient.id, p.recipient] as const)));
       setOpened({
         file, days: new Map(days.map((d) => [d.workDate, d])),

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-08 by="Ntokozo Maselala" body=9d68acea40eb -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-08 by="Ntokozo Maselala" body=1d1995e27a88 -->
 
 # Information Architecture
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; menu against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; menu against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03; Job cards against PR #239, 2026-12-08
 
 The sidebar groups, as implemented:
 
@@ -52,7 +52,7 @@ Sales
  `- Sales RFQ                     /sales-rfqs             (sales:view; unless VITE_PROCUREMENT_ENABLED=false)
 
 Production                        (shown even with no entries)
- |- Job cards                     /job-cards              (everyone, ADR-073; the Timekeeper's and HR's start page; /timesheets leads here)
+ |- Job cards                     /job-cards              (everyone but clients, ADR-073; the start page by role of someone only Timekeeper or HR; /timesheets leads here)
  |- Capacity                      /capacity               (capacity:view; a project's manager finds it on Project control)
  `- Labour rates                  /labour-rates           (labourRates:view; unless VITE_PROCUREMENT_ENABLED=false)
 

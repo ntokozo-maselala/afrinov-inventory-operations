@@ -72,7 +72,7 @@ const dateOf = (req: FastifyRequest) => {
 function reportFilter(req: FastifyRequest): TimesheetFilter {
   const q = parse(timesheetReportQuerySchema, req.query, 'timesheet filter');
   if (q.to < q.from) throw Errors.validation('The period ends on or after the day it starts.');
-  if (parseDay(q.to)!.getTime() - parseDay(q.from)!.getTime() > MAX_REPORT_DAYS * 86_400_000) throw Errors.validation(`Ask for at most ${MAX_REPORT_DAYS} days at a time.`);
+  if (parseDay(q.to)!.getTime() - parseDay(q.from)!.getTime() >= MAX_REPORT_DAYS * 86_400_000) throw Errors.validation(`Ask for at most ${MAX_REPORT_DAYS} days at a time.`);
   return q;
 }
 
@@ -98,7 +98,7 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/job-cards/work', signedIn, async (req) => {
     // Only for someone with a card of their own to fill in.
-    if (!(await prisma.recipient.count({ where: { userId: userId(req) } }))) throw Errors.forbidden();
+    if (!(await prisma.recipient.count({ where: { userId: userId(req), jobCards: { some: { status: { in: ['OPEN', 'RETURNED'] } } } } }))) throw Errors.forbidden();
     return JobCardService.workToAdd();
   });
 

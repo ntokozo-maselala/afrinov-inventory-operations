@@ -301,12 +301,11 @@ async function movePlan(tx: Tx, c: CardRow, now: Date): Promise<void> {
 export interface Work { recipientId: string; stepId: string; stepName: string; projectNumber: string; minutes: number }
 
 /**
- * What the plan gives each person on a day: their steps begun by then, with
- * every step before them done, and work of theirs left. A sent timesheet counts
- * here before it is approved, so the next morning's card doesn't repeat it.
+ * The steps that can be worked on, with every step before them done, and what
+ * each person has left on them. A sent timesheet counts here before it is
+ * approved; `before` leaves out those of that day and later.
  */
-export async function workFor(db: Db, workDate: string, closed: ClosedDays, dayMinutes: number): Promise<Work[]> {
-  const day = parseDay(workDate)!;
+async function openSteps(db: Db, before?: Date) {
   const steps = await db.projectStep.findMany({
     where: { schedule: { status: 'ACTIVE', project: { active: true, status: { notIn: [...CLOSED_PROJECT] } } } },
     include: { crew: true, after: { select: { afterId: true } }, schedule: { select: { projectNumber: true } } },
@@ -315,7 +314,7 @@ export async function workFor(db: Db, workDate: string, closed: ClosedDays, dayM
   const ids = steps.map((s) => s.id);
   const booked = await approvedMinutes(db, ids);
   const sent = await db.jobCardLine.findMany({
-    where: { stepId: { in: ids }, outcome: { in: ['FINISHED', 'MORE_NEEDED'] }, card: { status: 'SUBMITTED', workDate: { lt: day } } },
+    where: { stepId: { in: ids }, outcome: { in: ['FINISHED', 'MORE_NEEDED'] }, card: { status: 'SUBMITTED', ...(before ? { workDate: { lt: before } } : {}) } },
     select: { stepId: true, outcome: true, leftMinutes: true, card: { select: { recipientId: true } } },
     orderBy: { card: { workDate: 'asc' } },
   });
@@ -326,21 +325,33 @@ export async function workFor(db: Db, workDate: string, closed: ClosedDays, dayM
   };
   const done = new Set(steps.filter((s) => s.progress >= 100
     || (sent.some((l) => l.stepId === s.id) && s.crew.every((c) => left(s, c) === 0))).map((s) => s.id));
+  return {
+    // One begun goes on, though a step before it was opened again for rework.
+    steps: steps.filter((s) => s.progress < 100 && (s.actualStart || s.after.every((a) => done.has(a.afterId)))),
+    left,
+    /** Its hours are used up, but they haven't said it is finished. */
+    unsaid: (s: Step, c: Step['crew'][number]) => left(s, c) === 0 && c.leftMinutes === null && !sent.some((l) => l.stepId === s.id && l.card.recipientId === c.recipientId),
+  };
+}
+
+/**
+ * What the plan gives each person on a day: their steps begun by then, and work
+ * of theirs left. A timesheet sent for an earlier day counts, so the next
+ * morning's card doesn't repeat it.
+ */
+export async function workFor(db: Db, workDate: string, closed: ClosedDays, dayMinutes: number): Promise<Work[]> {
+  const day = parseDay(workDate)!;
+  const { steps, left, unsaid } = await openSteps(db, day);
   const out: Work[] = [];
   for (const s of steps) {
-    // One begun goes on, though a step before it was opened again for rework.
-    if (s.progress >= 100 || (!s.actualStart && s.after.some((a) => !done.has(a.afterId)))) continue;
     const start = s.actualStart ?? s.forecastStart ?? s.baselineStart;
     // Everything before it done lets it begin, but not ahead of its plan.
     const begins = s.after.length ? s.baselineStart ?? start : start;
     const end = s.forecastEnd ?? s.baselineEnd;
     if (!begins || !end || begins > day) continue;
     for (const c of s.crew) {
-      const still = left(s, c);
-      // Its hours are used up, but they haven't said it is finished.
-      const unsaid = still === 0 && c.leftMinutes === null && !sent.some((l) => l.stepId === s.id && l.card.recipientId === c.recipientId);
-      const minutes = dayShare(still, c.hoursPerDay ? Math.round(c.hoursPerDay.toNumber() * 60) : null, day, end, dayMinutes, closed);
-      if (minutes > 0 || unsaid) out.push({ recipientId: c.recipientId, stepId: s.id, stepName: s.name, projectNumber: s.schedule.projectNumber, minutes });
+      const minutes = dayShare(left(s, c), c.hoursPerDay ? Math.round(c.hoursPerDay.toNumber() * 60) : null, day, end, dayMinutes, closed);
+      if (minutes > 0 || unsaid(s, c)) out.push({ recipientId: c.recipientId, stepId: s.id, stepName: s.name, projectNumber: s.schedule.projectNumber, minutes });
     }
   }
   return out;
@@ -364,17 +375,9 @@ async function daysOff(db: Db, recipientId: string, now: Date, tx?: Tx): Promise
 
 /** The jobs someone can work on now: on their crew, with work of theirs left and everything before it done. */
 async function openWork(db: Db, recipientId: string) {
-  const steps = await db.projectStep.findMany({
-    where: {
-      progress: { lt: 100 }, crew: { some: { recipientId } }, after: { none: { after: { progress: { lt: 100 } } } },
-      schedule: { status: 'ACTIVE', project: { active: true, status: { notIn: [...CLOSED_PROJECT] } } },
-    },
-    include: { crew: { where: { recipientId } }, schedule: { select: { projectNumber: true } } },
-    orderBy: [{ schedule: { projectNumber: 'asc' } }, { scheduleId: 'asc' }, { position: 'asc' }],
-  });
-  const booked = await approvedMinutes(db, steps.map((s) => s.id));
+  const { steps, left, unsaid } = await openSteps(db);
   return steps
-    .filter((s) => leftOf(s.crew[0]!, booked.get(`${s.id}:${recipientId}`) ?? 0) > 0)
+    .filter((s) => s.crew.some((c) => c.recipientId === recipientId && (left(s, c) > 0 || unsaid(s, c))))
     .map((s) => ({ stepId: s.id, stepName: s.name, projectNumber: s.schedule.projectNumber }));
 }
 
@@ -685,6 +688,8 @@ export const JobCardService = {
     const day = parseDay(workDate)!;
     const show = (x: Date | null | undefined) => (x ? localTimeText(x) : null);
     await prisma.$transaction(async (tx) => {
+      // As absences and the morning's cards, so nobody is both at work and away.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
       // In one order everywhere, so two loads of the same day wait for one another.
       for (const r of [...rows].sort((a, b) => (a.recipientId < b.recipientId ? -1 : 1))) {
         const person = await tx.recipient.findUnique({ where: { id: r.recipientId }, select: { name: true, type: true } });
@@ -735,7 +740,7 @@ export const JobCardService = {
   async setAbsence(input: AbsenceInput, actorId: string): Promise<{ days: string[] }> {
     const [from, to] = [parseDay(input.from)!, parseDay(input.to)!];
     if (to < from) throw Errors.validation('The last day is on or after the first.');
-    if (to.getTime() - from.getTime() > 92 * 86_400_000) throw Errors.validation('Mark at most 92 days at a time.');
+    if (to.getTime() - from.getTime() >= 92 * 86_400_000) throw Errors.validation('Mark at most 92 days at a time.');
     return prisma.$transaction(async (tx) => {
       // As the morning's cards (job-card.job.ts), so none is issued meanwhile.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;

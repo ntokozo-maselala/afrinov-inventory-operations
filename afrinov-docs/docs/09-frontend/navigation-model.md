@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-006 updated=2026-12-08 by="Ntokozo Maselala" body=7c5e836fd8c3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-006 updated=2026-12-08 by="Ntokozo Maselala" body=682d34d83b49 -->
 
 # Navigation Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; groups against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; groups against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03; Job cards against PR #239, 2026-12-08
 
 A persistent sidebar (a drawer on small screens) with up to nine groups:
 Overview, Store, Reports, Operations, Sales, Production, Quality, Procurement

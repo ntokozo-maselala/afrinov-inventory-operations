@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-08 by="Ntokozo Maselala" body=6363663d3b8a -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-08 by="Ntokozo Maselala" body=f8b49d0b5dd2 -->
 
 # Process: Project Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 102) against PR #239, 2026-12-08
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 103) against PR #239, 2026-12-08
 
 How a job is measured against what Sales sold it for: the quotation the client
 ordered becomes the project's budget, the project manager plans a crew with
@@ -31,7 +31,7 @@ Schedules, baselines and the board are described in the
 | Director (`view:project_budget`, `accept:project_budget`, `approve:time`) | Sees budget, spend and margin; may accept a budget; approves a day the Workshop Manager recorded, or stands in for them; as `approve:time` also keeps the workshop activities, can add or switch one off |
 | CEO (`view:project_budget`, `view:time`) | Sees budget, spend and margin, timesheets and overtime |
 | Project manager (the project's `managerId`) | Plans each step's crew and hours, marks a job at risk; sees that project's budget and spend |
-| Workshop Manager (`record:time`, `approve:time`, `view:time`) | Until job cards start, records days; approves days someone else recorded (a timekeeper, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade |
+| Workshop Manager (`record:time`, `approve:time`, `view:time`, `manage:labour_rates`) | Until job cards start, records days; approves days someone else recorded (a timekeeper, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade and the labour rates (`manage:labour_rates`) |
 | Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`, `view:reports`) | Until job cards start, records each person's day and submits it; views reports |
 | HR (`HR`: `load:clock_times`, `view:time`) | Loads the clock times job cards are measured against (ADR-073) |
 | Store controller (`manage:recipients`) | Keeps the recipients list, a worker's trade among it |
@@ -190,4 +190,5 @@ approved under.
 - Labour is priced at the quotation's rates and the overtime multipliers, not
   at wages: Project Control is not payroll. It gives the hours for pay, not the pay.
 - Workshop consumables from Stores are overhead, not project spend (D9).
-- Leave isn't recorded, so *Not recorded* is a prompt, not a rule.
+- HR marks leave, sickness and absence on working days only (step 4 of job
+  cards); a day nobody has marked or recorded is a prompt, not a rule.

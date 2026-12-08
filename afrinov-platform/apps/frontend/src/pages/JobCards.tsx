@@ -502,7 +502,8 @@ function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
   // Only what was changed here is saved: someone else may have loaded the rest meanwhile.
   const changed = day.people.filter((p) => !p.locked && ((p.clockIn ?? '') !== rows[p.recipient.id]!.in || (p.clockOut ?? '') !== rows[p.recipient.id]!.out));
   const isLong = (id: string) => { const r = rows[id]!; return !!r.in && !!r.out && shiftMinutes(r.in, r.out) > LONG_SHIFT_HOURS * 60; };
-  const set = (id: string, k: 'in' | 'out', v: string) => setRows({ ...rows, [id]: { ...rows[id]!, [k]: v } });
+  // A time changed after the warning is checked again.
+  const set = (id: string, k: 'in' | 'out', v: string) => { setLong([]); setRows({ ...rows, [id]: { ...rows[id]!, [k]: v } }); };
 
   async function save(sure = false) {
     const check = changed.filter((p) => isLong(p.recipient.id));

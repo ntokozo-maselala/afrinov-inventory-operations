@@ -85,6 +85,9 @@ export function ProjectDetail() {
   // Everyone sees the chart, which shades the closed days; the step form counts working days with them.
   const closedDays = useApi<{ value: unknown }>('/settings/projects.closedDays');
   const closedSet = useMemo(() => parseClosedDays(closedDays.data?.value), [closedDays.data]);
+  // A finished step is reworked through job cards (ADR-073), which the demo build doesn't have.
+  const jobCards = useApi<{ startsOn: string | null }>(canChange && !FRONTEND_ONLY ? '/job-cards/mine' : null);
+  const canRework = !!jobCards.data?.startsOn && jobCards.data.startsOn <= today();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
   // The control figures (ADR-060), once the project has a schedule; the demo build has none.
@@ -196,6 +199,7 @@ export function ProjectDetail() {
             key={s.id}
             schedule={s}
             canChange={canChange}
+            canRework={canRework}
             closedDays={closedSet}
             procurementPath={canSeeProcurement ? `/projects/${enc}/procurement?scheduleId=${encodeURIComponent(s.id)}` : null}
             projectClosed={closed}
@@ -264,8 +268,8 @@ export function ProjectDetail() {
 /** One schedule: its totals, what can be done with it, and its steps. */
 interface StepDelay { stepId: string; stepName: string; daysLate: number; reasons: string[]; delays: string[] }
 
-function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procurementPath, onAction }: {
-  schedule: ProjectSchedule; canChange: boolean;
+function ScheduleCard({ schedule: s, canChange, canRework, projectClosed, closedDays, procurementPath, onAction }: {
+  schedule: ProjectSchedule; canChange: boolean; canRework: boolean;
   /** Completed, cancelled or archived: its schedules are only cancelled, never repeated. */
   projectClosed: boolean;
   closedDays: ReadonlySet<string>;
@@ -400,7 +404,7 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
             </thead>
             <tbody>
               {s.steps.map((st) => (
-                <StepRow key={st.id} schedule={s} step={st} canChange={editable && open} onAction={onAction} closedDays={closedDays}
+                <StepRow key={st.id} schedule={s} step={st} canChange={editable && open} canRework={canRework} onAction={onAction} closedDays={closedDays}
                   procurement={st === procurementStep ? procurement.data : null} />
               ))}
             </tbody>
@@ -418,8 +422,8 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
   );
 }
 
-function StepRow({ schedule, step: st, canChange, onAction, procurement, closedDays }: {
-  schedule: ProjectSchedule; step: ScheduleStep; canChange: boolean; onAction: (d: Dialog) => void;
+function StepRow({ schedule, step: st, canChange, canRework, onAction, procurement, closedDays }: {
+  schedule: ProjectSchedule; step: ScheduleStep; canChange: boolean; canRework: boolean; onAction: (d: Dialog) => void;
   /** For the Procurement step: the orders it stands on. */
   procurement?: StepProcurement | null;
   closedDays: ReadonlySet<string>;
@@ -496,7 +500,7 @@ function StepRow({ schedule, step: st, canChange, onAction, procurement, closedD
       {canChange && (
         <td className="py-2 text-right whitespace-nowrap">
           <Button size="sm" variant="secondary" onClick={() => onAction({ kind: 'step', schedule, step: st })} aria-label={`Update ${st.name}`}>Update</Button>
-          {st.done && schedule.status === 'ACTIVE' && <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'rework', schedule, step: st })} aria-label={`Rework ${st.name}`}>Rework</Button>}
+          {canRework && st.done && schedule.status === 'ACTIVE' && <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'rework', schedule, step: st })} aria-label={`Rework ${st.name}`}>Rework</Button>}
           <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'crew', schedule, step: st })} aria-label={`Crew for ${st.name}`}>Crew</Button>
           <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'remove-step', schedule, step: st })} aria-label={`Remove ${st.name}`}><Icon.Trash size={12} /></Button>
         </td>

@@ -50,7 +50,7 @@ export function NoCardTab({ canRecord, canApprove }: { canRecord: boolean; canAp
   const [open, setOpen] = useState<{ person: DaySheet['people'][number]['recipient']; day: Day | null; suggestions: Suggestion[]; mayRecord: boolean } | null>(null);
   const cards = useApi<JobCardDay>(`/job-cards/day/${date}`);
   // The day before's answers stay until the new ones come.
-  const ready = sheet.data?.workDate === date && cards.data?.workDate === date && (!cards.error || cards.stale);
+  const ready = sheet.data?.workDate === date && cards.data?.workDate === date && (!sheet.error || sheet.stale) && (!cards.error || cards.stale);
   const carded = new Set(cards.data?.cards.map((c) => c.recipient.id));
   // Today's cards may still be going out.
   const cardsToCome = !!cards.data?.workingDay && !!cards.data.startsOn && cards.data.startsOn <= date && date >= today();

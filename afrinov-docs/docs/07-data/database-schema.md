@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-08 by="Ntokozo Maselala" body=ac8af0d7081d -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-08 by="Ntokozo Maselala" body=e62ffbd25a62 -->
 
 # Database Schema
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control section (ADR-060) at migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 and 101) against PR #239, 2026-12-08
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control section (ADR-060) at migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 103) against PR #239, 2026-12-08
 
 PostgreSQL 16, defined in `afrinov-platform/apps/backend/prisma/schema.prisma`
 and created by the SQL migrations in `prisma/migrations/` (history in
@@ -119,8 +119,10 @@ ADR-060 (migrations 88, 89 and 90; 89 and 90 have tested rollbacks, 88 none, as 
 | `timesheet_events` (TimesheetEvent) | timesheet_id, seq, kind, actor_id, at, from_status, to_status, reason, snapshot (JSON) | (timesheet_id, seq) unique, seq ≥ 1; only added. A draft never submitted can be discarded: its events go with it (cascade), and its last state, without rates or costs, is kept in the audit log (`TIMESHEET_DISCARD`) |
 | `project_step_links` (ProjectStepLink, ADR-073, migration 101) | step_id, after_id | the step starts after the other finishes; the service refuses a circle. `project_steps` gains phase and order_id, `project_step_crew` hours_per_day and left_minutes |
 | `clock_times` (ClockTime, ADR-073, migration 101) | recipient_id, work_date, clock_in, clock_out, loaded_by_id (who loaded it) | one a person a day; no clock_out counts as zero |
-| `job_cards` (JobCard, ADR-073) | recipient_id, work_date, status (OPEN, SUBMITTED, RETURNED, APPROVED, CLOSED), day_minutes, issued_at, due_at | one a person a day |
-| `job_card_lines` (JobCardLine, ADR-073) | card_id, position, step_id, planned_minutes, worked_minutes, outcome (FINISHED, MORE_NEEDED, NOT_STARTED), left_minutes, reason | the planned work is fixed when issued |
+| `job_cards` (JobCard, ADR-073) | recipient_id, work_date, status (OPEN, SUBMITTED, RETURNED, APPROVED, CLOSED), day_minutes, day_off (migration 102), issued_at, due_at | one a person a day; day_off: started by its person for a weekend or other closed day |
+| `job_card_lines` (JobCardLine, ADR-073) | card_id, position, step_id or activity_id, added (migration 102), planned_minutes, worked_minutes, outcome (FINISHED, MORE_NEEDED, NOT_STARTED), left_minutes, reason | the planned work is fixed when issued; added: put on by its person; CHECK: a step or an activity, never both; one line a step and an activity a card |
+| `absences` (Absence, ADR-073, migration 102) | recipient_id, work_date, kind (LEAVE, SICK, ABSENT), marked_by_id | one a person a day; marked by HR, so no card goes out |
+| `clocking_people` (ClockingPerson, ADR-073, migration 103) | person_no, name, recipient_id, set_by_id | (person_no, name) unique; who someone in the clocking file is here, null when left out |
 
 ## Inventory ledger
 | Table (model) | Key columns | Constraints and notes |

@@ -33,8 +33,9 @@ describe('landingPathFor', () => {
   });
 
   // ADR-073: a timekeeper captures the workshop's job cards.
-  it('by role, sends a timekeeper to Job cards, unless they hold another role too', () => {
+  it('by role, sends a timekeeper or HR to Job cards, unless they hold another role too', () => {
     expect(landingPathFor('by-role', ['TIMEKEEPER'])).toBe('/job-cards');
+    expect(landingPathFor('by-role', ['TIMEKEEPER', 'HR'])).toBe('/job-cards');
     expect(landingPathFor('by-role', ['TIMEKEEPER', 'STORE_CONTROLLER'])).toBe('/');
     expect(landingPathFor('dashboard', ['TIMEKEEPER'])).toBe('/');
   });

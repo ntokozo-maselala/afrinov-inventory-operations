@@ -28,7 +28,7 @@ import {
   type StepFacts,
 } from './project-schedule.rules.js';
 import { inOrder } from './schedule-plan.rules.js';
-import { jobCardsOn, settlePlan, settleSteps } from './schedule-plan.service.js';
+import { approvedMinutes, jobCardsOn, settlePlan, settleSteps } from './schedule-plan.service.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -900,7 +900,10 @@ export const ProjectScheduleService = {
       // Someone taken off, or given other hours, changes how much of it is done.
       const changed = step.crew.length !== input.crew.length
         || input.crew.some((c) => !step.crew.some((x) => x.recipientId === c.recipientId && x.plannedHours.equals(c.plannedHours)));
-      if (changed && await tx.timeEntry.count({ where: { stepId, timesheet: { status: 'APPROVED' } } }) > 0) await settleSteps(tx, [stepId]);
+      const reported = changed && (await tx.timeEntry.count({ where: { stepId, timesheet: { status: 'APPROVED' } } }) > 0
+        // Finished, or still needing more, with no hours worked.
+        || await tx.jobCardLine.count({ where: { stepId, outcome: { in: ['FINISHED', 'MORE_NEEDED'] }, card: { status: 'APPROVED' } } }) > 0);
+      if (reported) await settleSteps(tx, [stepId]);
       await audit(tx, actor.id, schedule.id, 'STEP_CREW',
         { stepId, name: step.name, crew: step.crew.map((c) => ({ recipientId: c.recipientId, name: c.recipient.name, plannedHours: c.plannedHours.toFixed(2), hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null })) },
         { stepId, crew: input.crew.map((c) => ({ recipientId: c.recipientId, name: known.get(c.recipientId)!.name, plannedHours: new Prisma.Decimal(c.plannedHours).toFixed(2), hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null })) });
@@ -927,12 +930,16 @@ export const ProjectScheduleService = {
       const on = step.crew.some((c) => c.recipientId === input.recipientId);
       if (!on && step.crew.length >= MAX_CREW) throw Errors.validation(`A step can have at most ${MAX_CREW} people on its crew.`);
       const leftMinutes = Math.round(input.hours * 60);
+      // What they have worked and the rework, so the project's forecast has it too.
+      const booked = (await approvedMinutes(tx, [stepId])).get(`${stepId}:${input.recipientId}`) ?? 0;
+      const withRework = new Prisma.Decimal(booked).dividedBy(60).plus(input.hours).toDecimalPlaces(2);
+      const planned = step.crew.find((c) => c.recipientId === input.recipientId)?.plannedHours ?? withRework;
       // Everyone else on it is done: some finished it before job cards, and never said so.
       await tx.projectStepCrew.updateMany({ where: { stepId, recipientId: { not: input.recipientId } }, data: { leftMinutes: 0 } });
       await tx.projectStepCrew.upsert({
         where: { stepId_recipientId: { stepId, recipientId: input.recipientId } },
-        create: { stepId, recipientId: input.recipientId, plannedHours: input.hours, leftMinutes },
-        update: { leftMinutes },
+        create: { stepId, recipientId: input.recipientId, plannedHours: withRework, leftMinutes },
+        update: { plannedHours: Prisma.Decimal.max(planned, withRework), leftMinutes },
       });
       await settleSteps(tx, [stepId]);
       await audit(tx, actor.id, schedule.id, 'STEP_REWORK', { stepId, name: step.name }, { stepId, recipientId: input.recipientId, name: p.name, hours: input.hours, reason });

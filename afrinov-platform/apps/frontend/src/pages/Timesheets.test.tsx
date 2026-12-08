@@ -2,7 +2,7 @@
 // from the plan's suggestion, a night shift typed as read off the board, and
 // the Workshop Manager's decision. Figures come from the server.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const { mockGet, mockPost, mockPut, mockPatch, mockDel, auth } = vi.hoisted(() => ({
@@ -36,9 +36,9 @@ let sheetDay: unknown = null;
 let canRecord = true;
 let cardDay: Record<string, unknown>;
 
-function renderPage(waiting = false) {
+function renderPage(waiting = false, mayRecord = true) {
   const manager = auth.user.roles.includes('WORKSHOP_MANAGER');
-  const may = { canRecord: true, canApprove: manager };
+  const may = { canRecord: mayRecord, canApprove: manager };
   render(<MemoryRouter><ToastProvider>{waiting ? <DaysWaiting {...may} /> : <NoCardTab {...may} />}</ToastProvider></MemoryRouter>);
 }
 
@@ -87,6 +87,12 @@ describe('Days without a job card', () => {
     expect(screen.queryByRole('button', { name: 'Record' })).not.toBeInTheDocument();
   });
 
+  it('offers no recording to someone who only sees time', async () => {
+    renderPage(false, false);
+    expect(await screen.findByText('Sipho')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record' })).not.toBeInTheDocument();
+  });
+
   it('only deletes a draft left from before job cards started', async () => {
     canRecord = false;
     sheetDay = day({ status: 'DRAFT' });
@@ -99,9 +105,10 @@ describe('Days without a job card', () => {
   });
 
   it('shows nothing waiting when there is nothing', async () => {
-    mockGet.mockResolvedValue([]);
+    let answer: (v: unknown) => void = () => {};
+    mockGet.mockImplementation(() => new Promise((done) => { answer = done; }));
     renderPage(true);
-    await waitFor(() => expect(mockGet).toHaveBeenCalled());
+    await act(async () => answer([]));
     expect(screen.queryByText('Days without a job card')).not.toBeInTheDocument();
   });
 

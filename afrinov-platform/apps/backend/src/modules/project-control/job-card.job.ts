@@ -35,14 +35,16 @@ async function finishDeliveries(today: string): Promise<number> {
 /** The furthest back cards are made good. */
 const MISSED_DAYS = 7;
 
-/** Working days before today with no cards at all, since the last that had some: the backend was off. */
+/** Working days before today with no cards at all, since the last that had some, or since job cards were switched on: the backend was off. */
 async function missedDays(today: string): Promise<string[]> {
   const end = parseDay(today)!;
   const last = await prisma.jobCard.findFirst({ where: { dayOff: false, workDate: { lt: end } }, orderBy: { workDate: 'desc' }, select: { workDate: true } });
-  if (!last) return [];
   const { closed } = await planSettings();
+  // With no card yet, a start date typed in the past makes none for the days before it was typed.
+  const switchedOn = last ? null : await prisma.setting.findUnique({ where: { key: 'projects.jobCardsFrom' }, select: { updatedAt: true } });
+  const since = last ? last.workDate.getTime() + 86_400_000 : switchedOn ? parseDay(saDayOf(switchedOn.updatedAt))!.getTime() : end.getTime();
   const out: string[] = [];
-  const first = Math.max(last.workDate.getTime() + 86_400_000, end.getTime() - MISSED_DAYS * 86_400_000);
+  const first = Math.max(since, end.getTime() - MISSED_DAYS * 86_400_000);
   for (let t = first; t < end.getTime(); t += 86_400_000) if (isWorkingDay(new Date(t), closed)) out.push(dayKey(new Date(t)));
   return out;
 }

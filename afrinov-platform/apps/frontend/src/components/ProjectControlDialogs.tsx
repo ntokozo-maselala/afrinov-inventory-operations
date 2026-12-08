@@ -117,13 +117,16 @@ export function ReworkDialog({ projectNumber, step, onCancel, onSaved }: {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bad, setBad] = useState<'who' | 'hours' | 'why' | null>(null);
   const idem = useIdempotencyKey('project-step-rework');
+  const refuse = (field: 'who' | 'hours' | 'why', message: string) => { setBad(field); setError(message); };
 
   async function save() {
     setError(null);
-    if (!who) { setError('Choose who does the work.'); return; }
-    if (!HOURS.test(hours) || Number(hours) < 0.25) { setError('Give the hours it needs, at least 0.25.'); return; }
-    if (!reason.trim()) { setError('Say why it has to be done again.'); return; }
+    setBad(null);
+    if (!who) return refuse('who', 'Choose who does the work.');
+    if (!HOURS.test(hours) || Number(hours) < 0.25 || Number(hours) > 999) return refuse('hours', 'Give the hours it needs, from 0.25 to 999.');
+    if (!reason.trim()) return refuse('why', 'Say why it has to be done again.');
     const body = { recipientId: who, hours: Number(hours), reason: reason.trim() };
     setBusy(true);
     try {
@@ -151,13 +154,13 @@ export function ReworkDialog({ projectNumber, step, onCancel, onSaved }: {
       <div className="space-y-3">
         {people.error && <p className="text-sm text-danger-700" role="alert">{errorToast(people.error).title}</p>}
         <Field label="Who does it" htmlFor="rework-who" required>
-          <Select id="rework-who" value={who} onChange={(e) => setWho(e.target.value)}>
+          <Select id="rework-who" invalid={bad === 'who'} value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="">Choose a person…</option>
             {(people.data ?? []).filter((p) => p.trade).map((p) => <option key={p.id} value={p.id}>{p.name} · {p.trade!.role}</option>)}
           </Select>
         </Field>
-        <Field label="Hours needed" htmlFor="rework-hours" required><Input id="rework-hours" inputMode="decimal" className="w-32" value={hours} onChange={(e) => setHours(e.target.value)} /></Field>
-        <Field label="Why" htmlFor="rework-why" required><Textarea id="rework-why" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Weld failed inspection" /></Field>
+        <Field label="Hours needed" htmlFor="rework-hours" required><Input id="rework-hours" invalid={bad === 'hours'} inputMode="decimal" className="w-32" value={hours} onChange={(e) => setHours(e.target.value)} /></Field>
+        <Field label="Why" htmlFor="rework-why" required><Textarea id="rework-why" invalid={bad === 'why'} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Weld failed inspection" /></Field>
         {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
       </div>
     </Modal>
