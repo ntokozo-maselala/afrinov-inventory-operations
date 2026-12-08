@@ -11,11 +11,33 @@ export const CARD_STATUS_TONE: Record<CardStatus, 'neutral' | 'info' | 'warning'
 };
 export const OUTCOME_LABEL: Record<Outcome, string> = { FINISHED: 'Yes', MORE_NEEDED: 'No', NOT_STARTED: 'Not started' };
 
+export type AbsenceKind = 'LEAVE' | 'SICK' | 'ABSENT';
+export const ABSENCE_LABEL: Record<AbsenceKind, string> = { LEAVE: 'On leave', SICK: 'Sick', ABSENT: 'Absent' };
+
+/** What can be added to a card. */
+export interface WorkToAdd { steps: Array<{ stepId: string; stepName: string; projectNumber: string; crew: string[] }>; activities: Array<{ id: string; name: string }> }
+
+/** Hours at work a shift is checked above. */
+export const LONG_SHIFT_HOURS = 14;
+
+/** Minutes from one time to another, "07:00" to "16:00"; a time out no later than the time in is the next morning's. */
+export function shiftMinutes(clockIn: string, clockOut: string): number {
+  const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const m = at(clockOut) - at(clockIn);
+  return m > 0 ? m : m + 1440;
+}
+
 interface Person { id: string; name: string; trade: string | null }
 
 export interface JobCardLine {
   id: string;
-  stepId: string;
+  stepId: string | null;
+  /** A workshop activity, not a job. */
+  activityId?: string | null;
+  /** Put on the card by whoever filled it in. */
+  added?: boolean;
+  /** Only its hours are asked for. */
+  hoursOnly?: boolean;
   stepName: string;
   projectNumber: string;
   projectName: string | null;
@@ -39,6 +61,8 @@ export interface JobCard {
   status: CardStatus;
   dueAt: string;
   dayMinutes: number;
+  /** Started by its own person, for a day off. */
+  extra?: boolean;
   /** South African times, "2026-12-07T07:00". */
   clock: { in: string; out: string | null } | null;
   plannedMinutes: number;
@@ -54,11 +78,16 @@ export interface JobCard {
   /** Why it can't be approved yet. */
   holdUp: string | null;
   canFill: boolean;
+  canTakeBack?: boolean;
+  lateWithNoReason?: boolean;
   canDecide: boolean;
   canReopen: boolean;
 }
 
-export interface MyJobCards { person: { id: string; name: string } | null; startsOn: string | null; cards: JobCard[] }
+export interface MyJobCards { person: { id: string; name: string } | null; startsOn: string | null; cards: JobCard[]; daysOff?: DaysOff }
+
+/** Days off a person can still record work on, and the jobs to choose from. */
+export interface DaysOff { days: string[]; work: Array<{ stepId: string; stepName: string; projectNumber: string }> }
 
 export interface JobCardDay {
   workDate: string;
@@ -68,11 +97,14 @@ export interface JobCardDay {
   cards: JobCard[];
   preview: Array<{ recipient: Person; plannedMinutes: number; lines: Array<{ stepId: string; stepName: string; projectNumber: string; plannedMinutes: number }> }> | null;
   clocksMissing: number;
+  absent?: Array<{ name: string; kind: AbsenceKind }>;
+  /** Who can't fill in their own card. */
+  noSignIn?: string[];
 }
 
 export interface ClockDay {
   workDate: string;
-  people: Array<{ recipient: Person; clockIn: string | null; clockOut: string | null; atWorkMinutes: number | null; locked: boolean }>;
+  people: Array<{ recipient: Person; clockIn: string | null; clockOut: string | null; atWorkMinutes: number | null; locked: boolean; absence?: AbsenceKind | null }>;
 }
 
 export interface JobCardBusy {
@@ -82,6 +114,32 @@ export interface JobCardBusy {
     overtimeMinutes: number; noClockOut: boolean; idleDays: number; idleFlag: boolean;
   }>;
   totals: { notPlannedMinutes: number; bookedMinutes: number; unallocatedMinutes: number; overtimeMinutes: number };
+}
+
+/** A timesheet of a period, wherever it stands: a job card, or a day recorded without one. */
+export interface TimesheetRow {
+  kind: 'CARD' | 'DAY' | 'CLOCK' | 'ABSENCE';
+  id: string;
+  workDate: string;
+  recipient: Person;
+  status: CardStatus | null;
+  absence: AbsenceKind | null;
+  work: Array<{ what: string; minutes: number }>;
+  /** Given to jobs. */
+  minutes: number;
+  clock: { in: string; out: string | null } | null;
+  /** For pay, from the clock times. */
+  paidMinutes: number | null;
+  overtimeMinutes: number | null;
+  decidedBy: string | null;
+  decidedOn: string | null;
+  note: string | null;
+}
+
+interface PaySplit { ordinary: number; weekdayOvertime: number; saturday: number; sunday: number; holiday: number }
+export interface TimesheetReport {
+  from: string; to: string; rows: TimesheetRow[];
+  pay: Array<{ recipient: Person; days: number; minutes: number; split: PaySplit; noClockOut: number; leave: number; sick: number; absent: number }>;
 }
 
 /** "2.5 h". */
@@ -103,17 +161,17 @@ export function readHours(text: string): number | null | undefined {
   return /^\d{1,4}(\.\d{1,2})?$/.test(t) ? Number(t) : undefined;
 }
 
-export function linesBody(card: JobCard, drafts: LineDraft[]):
+export function linesBody(on: ReadonlyArray<Pick<JobCardLine, 'id' | 'stepName'>>, drafts: LineDraft[]):
   | { lines: Array<{ id: string; workedHours: number | null; outcome: Outcome | null; leftHours: number | null; reason: string | null }> }
   | { problem: string } {
   const lines = [];
   for (const [i, d] of drafts.entries()) {
     const worked = readHours(d.worked);
     const left = d.outcome === 'MORE_NEEDED' ? readHours(d.left) : null;
-    if (worked === undefined || left === undefined) return { problem: `${card.lines[i]!.stepName}: give hours as a number, such as 2.5.` };
-    if (worked !== null && worked > 24) return { problem: `${card.lines[i]!.stepName}: a day has 24 hours.` };
-    if (left !== null && left > 9999) return { problem: `${card.lines[i]!.stepName}: at most 9999 hours still needed.` };
-    lines.push({ id: card.lines[i]!.id, workedHours: worked, outcome: d.outcome || null, leftHours: left, reason: d.reason.trim() || null });
+    if (worked === undefined || left === undefined) return { problem: `${on[i]!.stepName}: give hours as a number, such as 2.5.` };
+    if (worked !== null && worked > 24) return { problem: `${on[i]!.stepName}: a day has 24 hours.` };
+    if (left !== null && left > 9999) return { problem: `${on[i]!.stepName}: at most 9999 hours still needed.` };
+    lines.push({ id: on[i]!.id, workedHours: worked, outcome: d.outcome || null, leftHours: left, reason: d.reason.trim() || null });
   }
   return { lines };
 }

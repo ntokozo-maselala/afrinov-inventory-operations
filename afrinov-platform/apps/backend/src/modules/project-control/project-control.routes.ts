@@ -27,6 +27,7 @@ export const acceptBudgetSchema = z.object({
   reason: z.string().max(500).optional(),
 });
 export const budgetOrderRefSchema = z.object({ clientOrderRef: z.string().max(100).nullable() });
+export const reworkSchema = z.object({ recipientId: z.uuid(), hours: z.number().min(0.25).max(999), reason: z.string().trim().min(1).max(500) });
 export const crewSchema = z.object({
   crew: z.array(z.object({ recipientId: z.uuid(), plannedHours: z.number().positive().max(9999.99), hoursPerDay: z.number().positive().max(24).nullable().optional() })).max(30),
 });
@@ -154,6 +155,15 @@ export async function projectControlRoutes(app: FastifyInstance, opts: { procure
     const actor = await scheduleActor(req);
     return idempotentMutation(req, reply, 'PUT /project-steps/:id/crew', async (tx) => ({
       statusCode: 200, body: await ProjectScheduleService.setCrew(id, body, actor, tx),
+    }));
+  });
+
+  app.post('/project-steps/:id/rework', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const id = param(req, 'id');
+    const body = parse(reworkSchema, req.body, 'rework');
+    const actor = await scheduleActor(req);
+    return idempotentMutation(req, reply, 'POST /project-steps/:id/rework', async (tx) => ({
+      statusCode: 200, body: await ProjectScheduleService.rework(id, body, actor, tx),
     }));
   });
 

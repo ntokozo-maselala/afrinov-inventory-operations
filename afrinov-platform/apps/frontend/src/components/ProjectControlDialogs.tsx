@@ -107,6 +107,63 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
   );
 }
 
+/** Opening a finished step again: who redoes the work, the hours it needs, and why (ADR-073). */
+export function ReworkDialog({ projectNumber, step, onCancel, onSaved }: {
+  projectNumber: string; step: ScheduleStep; onCancel: () => void; onSaved: (schedule: ProjectSchedule, message: string) => void;
+}) {
+  const people = useApi<Candidate[]>(`/projects/${encodeURIComponent(projectNumber)}/crew-candidates`);
+  const [who, setWho] = useState('');
+  const [hours, setHours] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const idem = useIdempotencyKey('project-step-rework');
+
+  async function save() {
+    setError(null);
+    if (!who) { setError('Choose who does the work.'); return; }
+    if (!HOURS.test(hours) || Number(hours) < 0.25) { setError('Give the hours it needs, at least 0.25.'); return; }
+    if (!reason.trim()) { setError('Say why it has to be done again.'); return; }
+    const body = { recipientId: who, hours: Number(hours), reason: reason.trim() };
+    setBusy(true);
+    try {
+      const saved = await api.post<ProjectSchedule>(`/project-steps/${step.id}/rework`, body, { idempotencyKey: idem.keyFor({ stepId: step.id, ...body }) });
+      idem.confirm();
+      onSaved(saved, `${step.name} is open again for rework.`);
+    } catch (err) {
+      idem.resolve(err);
+      setError(errorToast(err).description ?? errorToast(err).title);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open onClose={onCancel} size="md" title={`Rework ${step.name}`}
+      description="Opens the finished step again. The work is on the person’s job card from the next morning."
+      footer={(
+        <>
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>Open for rework</Button>
+        </>
+      )}
+    >
+      <div className="space-y-3">
+        {people.error && <p className="text-sm text-danger-700" role="alert">{errorToast(people.error).title}</p>}
+        <Field label="Who does it" htmlFor="rework-who" required>
+          <Select id="rework-who" value={who} onChange={(e) => setWho(e.target.value)}>
+            <option value="">Choose a person…</option>
+            {(people.data ?? []).filter((p) => p.trade).map((p) => <option key={p.id} value={p.id}>{p.name} · {p.trade!.role}</option>)}
+          </Select>
+        </Field>
+        <Field label="Hours needed" htmlFor="rework-hours" required><Input id="rework-hours" inputMode="decimal" className="w-32" value={hours} onChange={(e) => setHours(e.target.value)} /></Field>
+        <Field label="Why" htmlFor="rework-why" required><Textarea id="rework-why" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Weld failed inspection" /></Field>
+        {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
 export function AtRiskDialog({ schedule, onCancel, onSaved }: {
   schedule: ProjectSchedule; onCancel: () => void; onSaved: (schedule: ProjectSchedule, message: string) => void;
 }) {

@@ -2,7 +2,7 @@
 // deliveries Stores has received as done, and go out each working morning.
 import { prisma } from '../../shared/db.js';
 import { saDayOf } from '../../shared/dates.js';
-import { isWorkingDay, parseDay } from '../../shared/working-days.js';
+import { dayKey, isWorkingDay, parseDay } from '../../shared/working-days.js';
 import { jobCardsFrom, planSettings, settlePlan } from '../operations/schedule-plan.service.js';
 import { cutOff } from './job-card.rules.js';
 import { CARD_PEOPLE, workFor } from './job-card.service.js';
@@ -32,23 +32,41 @@ async function finishDeliveries(today: string): Promise<number> {
   return steps.length;
 }
 
-/** Gives everyone without one their card for today. One backend at a time, so nobody gets two. */
-async function issue(today: string, now: Date): Promise<number> {
+/** The furthest back cards are made good. */
+const MISSED_DAYS = 7;
+
+/** Working days before today with no cards at all, since the last that had some: the backend was off. */
+async function missedDays(today: string): Promise<string[]> {
+  const end = parseDay(today)!;
+  const last = await prisma.jobCard.findFirst({ where: { dayOff: false, workDate: { lt: end } }, orderBy: { workDate: 'desc' }, select: { workDate: true } });
+  if (!last) return [];
+  const { closed } = await planSettings();
+  const out: string[] = [];
+  const first = Math.max(last.workDate.getTime() + 86_400_000, end.getTime() - MISSED_DAYS * 86_400_000);
+  for (let t = first; t < end.getTime(); t += 86_400_000) if (isWorkingDay(new Date(t), closed)) out.push(dayKey(new Date(t)));
+  return out;
+}
+
+/** Gives everyone without one their card for a day, today's or one missed. One backend at a time, so nobody gets two. */
+async function issue(date: string, now: Date): Promise<number> {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
-    const workDate = parseDay(today)!;
+    const workDate = parseDay(date)!;
     const { closed, dayMinutes } = await planSettings(tx);
-    const people = await tx.recipient.findMany({ where: CARD_PEOPLE, select: { id: true } });
+    const due = [cutOff(date, closed), cutOff(saDayOf(now), closed)].sort((a, b) => b.getTime() - a.getTime())[0]!;
+    // Nobody gets a card for a day they were away, or one before they were here.
+    const here = date < saDayOf(now) ? { createdAt: { lt: new Date(workDate.getTime() + 86_400_000) } } : {};
+    const people = await tx.recipient.findMany({ where: { ...CARD_PEOPLE, ...here, absences: { none: { workDate } } }, select: { id: true } });
     const cards = await tx.jobCard.findMany({ where: { workDate }, select: { recipientId: true } });
     // A day already recorded on Timesheets stays there.
     const days = await tx.timesheet.findMany({ where: { workDate }, select: { recipientId: true } });
     const has = new Set([...cards, ...days].map((x) => x.recipientId));
     const wanted = people.filter((p) => !has.has(p.id));
-    const work = wanted.length ? await workFor(tx, today, closed, dayMinutes) : [];
+    const work = wanted.length ? await workFor(tx, date, closed, dayMinutes) : [];
     for (const p of wanted) {
       await tx.jobCard.create({
         data: {
-          recipientId: p.id, workDate, dayMinutes, issuedAt: now, dueAt: cutOff(today, closed),
+          recipientId: p.id, workDate, dayMinutes, issuedAt: now, dueAt: due,
           lines: { create: work.filter((w) => w.recipientId === p.id).map((w, i) => ({ position: i + 1, stepId: w.stepId, plannedMinutes: w.minutes })) },
         },
       });
@@ -69,8 +87,10 @@ export async function tickJobCards(now = new Date()): Promise<JobCardTick> {
   const day = parseDay(today)!;
   const begun = localParts(now).minute >= (await timeRules()).ordinaryStart && isWorkingDay(day, (await planSettings()).closed);
   const missing = begun && (await prisma.recipient.count({
-    where: { ...CARD_PEOPLE, jobCards: { none: { workDate: day } }, timesheets: { none: { workDate: day } } },
+    where: { ...CARD_PEOPLE, jobCards: { none: { workDate: day } }, absences: { none: { workDate: day } }, timesheets: { none: { workDate: day } } },
   })) > 0;
+  // First, as the plan stood then.
+  for (const missed of await missedDays(today)) if (missed >= from) did.issued += await issue(missed, now);
   // The plan is brought up to date before the cards are taken from it.
   if (did.closed || did.delivered || missing) {
     for (const s of await prisma.projectSchedule.findMany({ where: { status: 'ACTIVE' }, select: { id: true } })) {
@@ -80,7 +100,7 @@ export async function tickJobCards(now = new Date()): Promise<JobCardTick> {
       });
     }
   }
-  if (missing) did.issued = await issue(today, now);
+  if (missing) did.issued += await issue(today, now);
   return did;
 }
 

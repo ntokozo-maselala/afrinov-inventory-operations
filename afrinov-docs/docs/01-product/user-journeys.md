@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-008</b></td>
 <td align="center"><b><i>Key User Journeys</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=3a19b1f47f26 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-08 by="Ntokozo Maselala" body=1d5141e70cb4 -->
 
 # Key User Journeys
 
@@ -111,10 +111,10 @@ month; the Stock used page filters by date range, project and recipient.
 2. The project's manager opens each schedule step's **Crew**, chooses the
    workers and contractors (each with a trade, set on Recipients) and their
    planned hours.
-3. Each day, on **Timesheets**, the timekeeper opens the day sheet: everyone
-   with a trade, and what the plan suggests for them. They record each
+3. Each worker sends their own job card. Until job cards start, the timekeeper opens **Job cards → Days without
+   a card**: everyone with a trade and no card, and what the plan suggests for them. They record each
    person's clock-in, clock-out and what each stretch went on, and submit it.
-4. The Workshop Manager approves the day on **Waiting for approval**, or sends
+4. The Workshop Manager approves the day on **Job cards → To approve**, or sends
    it back saying what to put right; a day the Workshop Manager recorded goes
    to the Director, or to another Workshop Manager where there is one. Overtime is split and priced as it is approved.
 5. The manager, the Director and the CEO follow the job on its project page,

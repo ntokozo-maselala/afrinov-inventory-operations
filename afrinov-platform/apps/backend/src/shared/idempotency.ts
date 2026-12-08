@@ -89,7 +89,10 @@ export type IdempotencyEndpoint =
   | 'POST /timesheets/:id/return'
   | 'POST /timesheets/:id/reopen'
   // Job cards (ADR-073).
+  | 'POST /job-cards/mine'
   | 'PUT /job-cards/:id'
+  | 'POST /job-cards/:id/take-back'
+  | 'POST /project-steps/:id/rework'
   | 'POST /job-cards/:id/approve'
   | 'POST /job-cards/:id/return'
   | 'POST /job-cards/:id/reopen';

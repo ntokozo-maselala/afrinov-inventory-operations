@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-09-006</b></td>
 <td align="center"><b><i>Navigation Model</i></b><br><i>Frontend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-006 updated=2026-12-03 by="Ntokozo Maselala" body=9454e04f1b59 -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-006 updated=2026-12-08 by="Ntokozo Maselala" body=7c5e836fd8c3 -->
 
 # Navigation Model
 
@@ -18,7 +18,7 @@ Overview, Store, Reports, Operations, Sales, Production, Quality, Procurement
 (unless `VITE_PROCUREMENT_ENABLED=false`) and Account — see
 `information-architecture.md`. A group whose entries the user may not use is
 left out, except Production: its header stays even when none of its entries
-(Timesheets, Capacity and Labour rates) is shown. The original intent was one top-level section per bounded context
+(Job cards, Capacity and Labour rates) is shown. The original intent was one top-level section per bounded context
 (Procurement, Inventory, Tools, Reports, Administration); the implemented
 groups follow the work instead: the counter actions, the approvals the store
 waits on and Tools under Store, the reports and Movements under Reports, the

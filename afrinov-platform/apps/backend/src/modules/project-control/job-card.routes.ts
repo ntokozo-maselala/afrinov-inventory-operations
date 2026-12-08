@@ -9,6 +9,7 @@ import { parseDay } from '../../shared/working-days.js';
 import { idempotentMutation } from '../../shared/idempotency.js';
 import { JobCardService, type CardActor } from './job-card.service.js';
 import { JobCardReports } from './job-card.reports.js';
+import { timesheetReport, timesheetXlsx, type TimesheetFilter } from './timesheet-report.js';
 import { jobCardsPdf } from './job-card-pdf.js';
 
 const day = z.string().refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && parseDay(v) !== null, 'A date that exists, as YYYY-MM-DD');
@@ -21,13 +22,34 @@ export const jobCardSaveSchema = z.object({
     leftHours: z.number().min(0).max(9999).nullable(),
     reason: z.string().max(500).nullable(),
   })).max(60),
+  /** Work not on the card, put on it: a step or a workshop activity. */
+  added: z.array(z.object({
+    stepId: z.uuid().nullable(),
+    activityId: z.uuid().nullable(),
+    workedHours: hours,
+    outcome: z.enum(['FINISHED', 'MORE_NEEDED', 'NOT_STARTED']).nullable(),
+    leftHours: z.number().min(0).max(9999).nullable(),
+    reason: z.string().max(500).nullable(),
+  })).max(20).optional(),
+  /** Work added before, taken off again. */
+  removed: z.array(z.uuid()).max(60).optional(),
   /** Send it for approval, not only save it. */
   send: z.boolean(),
 });
+export const dayOffSchema = z.object({ workDate: day, stepIds: z.array(z.uuid()).max(60) });
+const MAX_REPORT_DAYS = 92;
+export const timesheetReportQuerySchema = z.object({
+  from: day,
+  to: day,
+  status: z.enum(['OPEN', 'SUBMITTED', 'RETURNED', 'APPROVED', 'CLOSED']).optional(),
+  recipientId: z.uuid().optional(),
+});
 export const jobCardReasonSchema = z.object({ reason: z.string().min(1).max(500) });
 export const clockTimesSchema = z.object({
-  people: z.array(z.object({ recipientId: z.uuid(), clockIn: z.string().max(5).nullable(), clockOut: z.string().max(5).nullable() })).max(500),
+  people: z.array(z.object({ recipientId: z.uuid(), clockIn: z.string().max(5).nullable(), clockOut: z.string().max(5).nullable(), long: z.boolean().optional() })).max(500),
 });
+
+export const absenceSchema = z.object({ recipientId: z.uuid(), kind: z.enum(['LEAVE', 'SICK', 'ABSENT']).nullable(), from: day, to: day });
 
 function parse<T>(schema: z.ZodType<T>, body: unknown, what: string): T {
   const parsed = schema.safeParse(body ?? {});
@@ -43,9 +65,15 @@ const dateOf = (req: FastifyRequest) => {
   return d.data;
 };
 
+function reportFilter(req: FastifyRequest): TimesheetFilter {
+  const q = parse(timesheetReportQuerySchema, req.query, 'timesheet filter');
+  if (q.to < q.from) throw Errors.validation('The period ends on or after the day it starts.');
+  if (parseDay(q.to)!.getTime() - parseDay(q.from)!.getTime() > MAX_REPORT_DAYS * 86_400_000) throw Errors.validation(`Ask for at most ${MAX_REPORT_DAYS} days at a time.`);
+  return q;
+}
+
 async function cardActor(req: FastifyRequest): Promise<CardActor> {
-  const [records, sees] = await Promise.all([userHasPermission(req, PermissionCode.RecordTime), userHasPermission(req, PermissionCode.ViewTime)]);
-  return { id: userId(req), records, sees };
+  return { id: userId(req), sees: await userHasPermission(req, PermissionCode.ViewTime) };
 }
 
 export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
@@ -53,6 +81,22 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
 
   // Anyone's own card: whose it is comes from the account, never the request.
   app.get('/job-cards/mine', signedIn, async (req) => JobCardService.mine(await cardActor(req)));
+
+  // Their own work on a weekend or other closed day, which no morning's card covers.
+  app.post('/job-cards/mine', signedIn, async (req, reply) => {
+    const body = parse(dayOffSchema, req.body, 'day off');
+    const actor = await cardActor(req);
+    return idempotentMutation(req, reply, 'POST /job-cards/mine', async (tx) => {
+      const run = (t: NonNullable<typeof tx>) => JobCardService.startDayOff(body.workDate, body.stepIds, actor, t);
+      return { statusCode: 201, body: tx ? await run(tx) : await prisma.$transaction(run) };
+    });
+  });
+
+  app.get('/job-cards/work', signedIn, async (req) => {
+    // Only for someone with a card of their own to fill in.
+    if (!(await prisma.recipient.count({ where: { userId: userId(req) } }))) throw Errors.forbidden();
+    return JobCardService.workToAdd();
+  });
 
   app.get('/job-cards/day/:date', signedIn, async (req) => {
     await requirePermission(req, PermissionCode.ViewTime);
@@ -77,15 +121,40 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
     return JobCardReports.busy(dateOf(req));
   });
 
+  // Every timesheet of a period, approved or not.
+  app.get('/job-cards/timesheets', signedIn, async (req) => {
+    await requirePermission(req, PermissionCode.ViewTime);
+    return timesheetReport(reportFilter(req));
+  });
+
+  app.get('/job-cards/timesheets/export', signedIn, async (req, reply) => {
+    await requirePermission(req, PermissionCode.ViewTime);
+    const report = await timesheetReport(reportFilter(req));
+    return reply.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .header('Content-Disposition', `attachment; filename="timesheets-${report.from}-to-${report.to}.xlsx"`)
+      .header('Cache-Control', 'no-store')
+      .send(await timesheetXlsx(report));
+  });
+
   app.get('/job-cards/:id', signedIn, async (req) => JobCardService.get(param(req, 'id'), await cardActor(req)));
 
-  // Own card, or anyone's for those who record time; the service decides.
+  // Their own only; the service decides.
   app.put('/job-cards/:id', signedIn, async (req, reply) => {
     const id = param(req, 'id');
     const body = parse(jobCardSaveSchema, req.body, 'timesheet');
     const actor = await cardActor(req);
     return idempotentMutation(req, reply, 'PUT /job-cards/:id', async (tx) => {
-      const run = (t: NonNullable<typeof tx>) => JobCardService.save(id, body.lines, body.send, actor, t);
+      const run = (t: NonNullable<typeof tx>) => JobCardService.save(id, body.lines, body.send, actor, t, new Date(), { added: body.added ?? [], removed: body.removed ?? [] });
+      return { statusCode: 200, body: tx ? await run(tx) : await prisma.$transaction(run) };
+    });
+  });
+
+  // Their own only; the service decides.
+  app.post('/job-cards/:id/take-back', signedIn, async (req, reply) => {
+    const id = param(req, 'id');
+    const actor = await cardActor(req);
+    return idempotentMutation(req, reply, 'POST /job-cards/:id/take-back', async (tx) => {
+      const run = (t: NonNullable<typeof tx>) => JobCardService.takeBack(id, actor, t);
       return { statusCode: 200, body: tx ? await run(tx) : await prisma.$transaction(run) };
     });
   });
@@ -113,6 +182,11 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
   app.put('/clock-times/:date', signedIn, async (req) => {
     await requirePermission(req, PermissionCode.LoadClockTimes);
     return JobCardService.setClockTimes(dateOf(req), parse(clockTimesSchema, req.body, 'clock times').people, userId(req));
+  });
+
+  app.put('/absences', signedIn, async (req) => {
+    await requirePermission(req, PermissionCode.LoadClockTimes);
+    return JobCardService.setAbsence(parse(absenceSchema, req.body, 'absence'), userId(req));
   });
 
   app.get('/project-schedules/:id/delays', signedIn, async (req) =>

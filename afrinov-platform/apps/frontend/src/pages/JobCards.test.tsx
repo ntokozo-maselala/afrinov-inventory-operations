@@ -22,6 +22,14 @@ const card = (over: Record<string, unknown> = {}) => ({
   lines: [{ id: 'l1', stepId: 's1', stepName: 'Cutting', projectNumber: 'AFRI-1', projectName: null, plannedMinutes: 360, workedMinutes: null, outcome: null, leftMinutes: null, reason: null, workedBeforeMinutes: 0, neededMinutes: 360, partDone: null }],
   ...over,
 });
+const none = { ordinary: '0', weekdayOvertime: '0', saturday: '0', sunday: '0', holiday: '0', overtime: '0' };
+const sheet = (id: string, name: string, status: string, over = {}) => ({ kind: 'CARD', id, workDate: '2026-12-07', recipient: { id: name, name, trade: null }, status, work: [], minutes: 0, absence: null, clock: null, paidMinutes: null, overtimeMinutes: null, decidedBy: null, decidedOn: null, note: null, ...over });
+const timesheets = [
+  sheet('c2', 'Lerato', 'APPROVED', { minutes: 540, clock: { in: '07:00', out: '18:00' }, paidMinutes: 600, overtimeMinutes: 60, decidedBy: 'Thabo', decidedOn: '2026-12-07' }),
+  sheet('c3', 'Anele', 'RETURNED', { note: 'Hours too high', decidedBy: 'Thabo' }),
+  sheet('c1', 'Sipho', 'SUBMITTED'),
+  { ...sheet('a1', 'Zola', ''), kind: 'ABSENCE', status: null, absence: 'SICK' },
+];
 let mine: unknown;
 let waiting: unknown[];
 
@@ -32,6 +40,11 @@ beforeEach(() => {
   get.mockReset().mockImplementation(async (path: string) => {
     if (path === '/job-cards/mine') return mine;
     if (path === '/job-cards/waiting') return waiting;
+    if (path === '/timesheets/waiting') return [];
+    if (path.startsWith('/overtime')) return { total: none, daysNotApproved: 0, byPerson: [], byProject: [] };
+    if (path.startsWith('/job-cards/timesheets?')) return { from: '2026-12-01', to: '2026-12-07', rows: timesheets, pay: [{ recipient: { id: 'Lerato', name: 'Lerato', trade: null }, days: 1, minutes: 600, split: { ordinary: 540, weekdayOvertime: 60, saturday: 0, sunday: 0, holiday: 0 }, noClockOut: 1, leave: 0, sick: 0, absent: 0 }] };
+    if (path === '/job-cards/work') return { steps: [{ stepId: 's9', stepName: 'Painting', projectNumber: 'AFRI-2', crew: [] }], activities: [{ id: 'a9', name: 'Training' }] };
+    if (path === '/job-cards/c1') return card({ status: 'SUBMITTED', canFill: false, canDecide: true });
     if (path.startsWith('/clock-times/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, clockIn: null, clockOut: null, atWorkMinutes: null, locked: false }] };
     if (path.startsWith('/job-cards/busy/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, status: 'SUBMITTED', sent: true, plannedMinutes: 360, bookedMinutes: 300, unallocatedMinutes: 180, overtimeMinutes: 60, noClockOut: false, idleDays: 7, idleFlag: true }], totals: { notPlannedMinutes: 120, bookedMinutes: 300, unallocatedMinutes: 180, overtimeMinutes: 60 } };
     if (path !== '/job-cards/day/2026-12-07') throw new Error(`Unexpected GET ${path}`);
@@ -62,6 +75,15 @@ describe('Job cards', () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [{ id: 'l1', workedHours: 2, outcome: 'MORE_NEEDED', leftHours: 6, reason: 'Saw broke' }] }, { idempotencyKey: expect.any(String) }));
   });
 
+  it('starts a card for a day off on the jobs chosen', async () => {
+    mine = { person: sipho, startsOn: '2026-12-01', cards: [], daysOff: { days: ['2026-12-06'], work: [{ stepId: 's1', stepName: 'Cutting', projectNumber: 'AFRI-1' }] } };
+    show();
+    expect(await screen.findByText(/^Sunday/)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('AFRI-1 Cutting'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the card', hidden: true }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/job-cards/mine', { workDate: '2026-12-06', stepIds: ['s1'] }, { idempotencyKey: expect.any(String) }));
+  });
+
   it('keeps what was typed when the server refuses it', async () => {
     put.mockRejectedValue({ code: 'VALIDATION_ERROR', message: 'Say why Cutting took longer.' });
     show();
@@ -69,6 +91,51 @@ describe('Job cards', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Say why Cutting took longer.');
     expect(await cell('Hours worked')).toHaveValue('7');
+  });
+
+  it('adds work that is not on the card, and takes it off again', async () => {
+    mine = { person: sipho, startsOn: '2026-12-01', cards: [card({ lines: [], plannedMinutes: 0 })] };
+    show();
+    const add = async (id: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Add work' }));
+      await screen.findByRole('option', { name: id === 'a9' ? 'Training' : 'Painting' });
+      fireEvent.change(screen.getByLabelText('Work to add'), { target: { value: id } });
+    };
+    await add('a9');
+    await add('s9');
+    fireEvent.click(screen.getByRole('button', { name: 'Take off, AFRI-2 Painting' }));
+    fireEvent.change(screen.getByLabelText('Hours worked, Training'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [], added: [{ stepId: null, activityId: 'a9', workedHours: 3, outcome: null, leftHours: null, reason: null }] }, { idempotencyKey: expect.any(String) }));
+  });
+
+  it('takes a sent timesheet back', async () => {
+    mine = { person: sipho, startsOn: '2026-12-01', cards: [card({ status: 'SUBMITTED', canFill: false, canTakeBack: true })] };
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: /Take back/ }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/job-cards/c1/take-back', undefined, { idempotencyKey: expect.any(String) }));
+  });
+
+  it('saves only the clock times changed, asks about a long shift, and marks leave', async () => {
+    auth.roles = ['HR'];
+    get.mockImplementation(async () => ({ workDate: '2026-12-07', people: [
+      { recipient: sipho, clockIn: null, clockOut: null, atWorkMinutes: null, locked: false },
+      { recipient: { id: 'r2', name: 'Lerato', trade: null }, clockIn: '07:00', clockOut: '16:00', atWorkMinutes: 480, locked: false },
+    ] }));
+    put.mockResolvedValue({ days: ['2026-12-07'] });
+    show();
+    const save = await screen.findByRole('button', { name: 'Save clock times' });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Time in, Sipho'), { target: { value: '16:00' } });
+    fireEvent.change(screen.getByLabelText('Time out, Sipho'), { target: { value: '07:00' } });
+    fireEvent.click(save);
+    expect(screen.getByText(/Sipho, 15 h/)).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'They are right, save' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/clock-times/2026-12-07', { people: [{ recipientId: 'r1', clockIn: '16:00', clockOut: '07:00', long: true }] }));
+    fireEvent.change(await screen.findByLabelText('Person away'), { target: { value: 'r2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/absences', { recipientId: 'r2', kind: 'LEAVE', from: '2026-12-07', to: '2026-12-07' }));
   });
 
   it('says so when the account is nobody on Recipients', async () => {
@@ -116,6 +183,37 @@ describe('Job cards', () => {
     expect(screen.getByText('No clock-out: counts as zero')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save clock times' }));
     await waitFor(() => expect(put).toHaveBeenCalledWith('/clock-times/2026-12-07', { people: [{ recipientId: 'r1', clockIn: '07:00', clockOut: null }] }));
+  });
+
+  it('lists every timesheet, approved or not, and narrows to one status or person', async () => {
+    auth.roles = ['WORKSHOP_MANAGER'];
+    show();
+    fireEvent.click(screen.getByRole('tab', { name: 'Timesheets' }));
+    const table = await screen.findByRole('table', { name: 'Timesheets' });
+    expect(table).toHaveTextContent('Lerato');
+    expect(table).toHaveTextContent('Hours too high');
+    expect(table).toHaveTextContent('07:00–18:00');
+    expect(table).toHaveTextContent('Sick');
+    const pay = screen.getByRole('table', { name: 'Hours for pay' });
+    expect(pay).toHaveTextContent('10 h');
+    expect(pay).toHaveTextContent('1 day with no clock-out');
+    fireEvent.click(screen.getByRole('button', { name: 'Sent back (1)' }));
+    expect(screen.getByRole('table', { name: 'Timesheets' })).not.toHaveTextContent('Lerato');
+    fireEvent.click(screen.getByRole('button', { name: 'Closed at zero (0)' }));
+    expect(screen.getByText('No timesheets')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Person'), { target: { value: 'Sipho' } });
+    fireEvent.click(screen.getByRole('button', { name: 'All (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open Sipho/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /I agree/ }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/job-cards/c1/approve', undefined, { idempotencyKey: expect.any(String) }));
+  });
+
+  it("shows the month's overtime, and days without a card, to those who see working days", async () => {
+    auth.roles = ['TIMEKEEPER'];
+    show();
+    expect(screen.getByRole('tab', { name: 'Days without a card' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Timesheets' }));
+    expect(await screen.findByRole('table', { name: 'Overtime by person' })).toBeInTheDocument();
   });
 
   it('shows the Director who is busy, with overtime beside idle hours', async () => {

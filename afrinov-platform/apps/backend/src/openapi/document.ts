@@ -41,9 +41,9 @@ import {
   reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, signOffSchema, indexSignOffSchema,
 } from '../modules/quality/quality.routes.js';
 import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema, setTradeSchema } from '../modules/operations/recipient.routes.js';
-import { clockTimesSchema, jobCardReasonSchema, jobCardSaveSchema } from '../modules/project-control/job-card.routes.js';
+import { absenceSchema, clockTimesSchema, dayOffSchema, jobCardReasonSchema, jobCardSaveSchema, timesheetReportQuerySchema } from '../modules/project-control/job-card.routes.js';
 import {
-  acceptBudgetSchema, activityCreateSchema, activityListQuerySchema, activityUpdateSchema, atRiskSchema, budgetOrderRefSchema, capacityQuerySchema, createDaySchema, crewSchema,
+  acceptBudgetSchema, activityCreateSchema, activityListQuerySchema, activityUpdateSchema, atRiskSchema, budgetOrderRefSchema, capacityQuerySchema, createDaySchema, crewSchema, reworkSchema,
   dayBodySchema, decisionReasonSchema, monthQuerySchema, rangeQuerySchema, timesheetListQuerySchema,
 } from '../modules/project-control/project-control.routes.js';
 import { confirmationSchema } from '../modules/inventory/receipt.routes.js';
@@ -811,6 +811,11 @@ export const OPERATIONS: Operation[] = [
     body: crewSchema, errors: [403, 404, 409],
   },
   {
+    method: 'post', path: '/project-steps/:id/rework', tag: 'Project Control', summary: 'Open a finished step again for rework',
+    description: "Who redoes it, the hours it needs, and why. Only the project's manager or Admin (manage:project_schedule). Returns the schedule. Retry-safe with an Idempotency-Key header.",
+    body: reworkSchema, errors: [400, 403, 404, 409],
+  },
+  {
     method: 'get', path: '/projects/:projectNumber/crew-candidates', tag: 'Project Control', summary: 'List who can be put on a crew',
     description: "Active workers and contractors, with their trade. For the project's manager or Admin (manage:project_schedule).", errors: [403, 404],
   },
@@ -879,12 +884,12 @@ export const OPERATIONS: Operation[] = [
     method: 'post', path: '/timesheets', tag: 'Timesheets', summary: "Record a person's working day",
     description: 'A draft: clock-in on the work date, clock-out (may be after midnight, within 24 hours; null while missing), and stretches inside them, each on a step of a started '
       + 'schedule of an open project or on a workshop activity, not overlapping. Times are South African, to the minute. Each stretch is split by the overtime rules and priced at the person\'s trade. '
-      + 'One day per person and date (409). Retry-safe with an Idempotency-Key header.',
+      + 'One day per person and date (409). Once job cards have started, only your own (403). Retry-safe with an Idempotency-Key header.',
     permissions: [P.RecordTime], body: createDaySchema, success: 201, errors: [404, 409],
   },
   {
     method: 'put', path: '/timesheets/:id', tag: 'Timesheets', summary: 'Change a draft or a day sent back',
-    description: 'As a whole, with the same checks as recording it.', permissions: [P.RecordTime], body: dayBodySchema, errors: [404, 409],
+    description: 'As a whole, with the same checks as recording it.', permissions: [P.RecordTime], body: dayBodySchema, errors: [403, 404, 409],
   },
   {
     method: 'delete', path: '/timesheets/:id', tag: 'Timesheets', summary: 'Delete a draft never submitted',
@@ -892,7 +897,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/timesheets/:id/submit', tag: 'Timesheets', summary: 'Submit a day for approval',
-    description: 'Needs the clock-out and a stretch, and a note when the day runs past midnight or the overtime window. Re-split with the rules in force. Retry-safe with an Idempotency-Key header.',
+    description: 'Needs the clock-out and a stretch, and a note when the day runs past midnight or the overtime window. Re-split with the rules in force. Once job cards have started, only your own (403). Retry-safe with an Idempotency-Key header.',
     permissions: [P.RecordTime], errors: [404, 409],
   },
   {
@@ -913,7 +918,16 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/job-cards/mine', tag: 'Timesheets', summary: "My job cards",
-    description: "The signed-in person's own cards, the ten newest. `person` is null when no recipient is linked to their account; `startsOn` is when job cards start (null while off).",
+    description: "The signed-in person's own cards, the ten newest. `person` is null when no recipient is linked to their account; `startsOn` is when job cards start (null while off); `daysOff` is the weekends and closed days they can still record work on, and the jobs to choose from.",
+  },
+  {
+    method: 'post', path: '/job-cards/mine', tag: 'Timesheets', summary: 'Start my own card for a day off',
+    description: "For work on a weekend or other closed day, by the signed-in person, on jobs they are on that can be worked on now, until the cut-off. It is then filled in and approved as any other. Retry-safe with an Idempotency-Key header.",
+    body: dayOffSchema, success: 201, errors: [400, 409],
+  },
+  {
+    method: 'get', path: '/job-cards/work', tag: 'Timesheets', summary: 'List work that can be added to a job card',
+    description: 'Every job under way, and the workshop activities in use. For whoever has a job card.', errors: [403],
   },
   {
     method: 'get', path: '/job-cards/day/:date', tag: 'Timesheets', summary: "List a day's job cards",
@@ -936,14 +950,28 @@ export const OPERATIONS: Operation[] = [
     permissions: [P.ViewTime], errors: [400, 403],
   },
   {
+    method: 'get', path: '/job-cards/timesheets', tag: 'Timesheets', summary: "Every timesheet of a period",
+    description: "Job cards and days recorded without one, newest first, with their status: approved, waiting (SUBMITTED), sent back (RETURNED), not sent yet (OPEN) or closed at zero. At most 92 days.",
+    permissions: [P.ViewTime], query: timesheetReportQuerySchema, errors: [400, 403],
+  },
+  {
+    method: 'get', path: '/job-cards/timesheets/export', tag: 'Timesheets', summary: "Every timesheet of a period, as Excel",
+    description: "The same list, and each person's approved hours on a second sheet.",
+    permissions: [P.ViewTime], query: timesheetReportQuerySchema, errors: [400, 403],
+  },
+  {
     method: 'get', path: '/job-cards/:id', tag: 'Timesheets', summary: "Get a job card",
     description: "Your own, or any with view:time.",
     errors: [404],
   },
   {
     method: 'put', path: '/job-cards/:id', tag: 'Timesheets', summary: "Fill in the timesheet beside a job card",
-    description: "Your own, or anyone's with record:time (captured from paper), until the cut-off: midnight at the end of the next working day. With `send`, every line needs its hours, whether it is finished, and a reason when it did not go as planned. Retry-safe with an Idempotency-Key header.",
-    body: jobCardSaveSchema, errors: [400, 404, 409],
+    description: "Your own only, until the cut-off: midnight at the end of the next working day. `added` puts work on the card that the plan did not, and `removed` takes it off again. With `send`, every line needs its hours, whether it is finished, and a reason when it was more than 15 minutes from the plan. Retry-safe with an Idempotency-Key header.",
+    body: jobCardSaveSchema, errors: [400, 403, 404, 409],
+  },
+  {
+    method: 'post', path: '/job-cards/:id/take-back', tag: 'Timesheets', summary: 'Take a sent timesheet back',
+    description: 'By its own person, before it is decided. Retry-safe with an Idempotency-Key header.', errors: [403, 404, 409],
   },
   {
     method: 'post', path: '/job-cards/:id/approve', tag: 'Timesheets', summary: "Approve a timesheet",
@@ -967,8 +995,13 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'put', path: '/clock-times/:date', tag: 'Timesheets', summary: "Load a day's clock times",
-    description: "For the people listed; a null clock-in removes one. A clock-out at or before the clock-in is the next morning's. Refused for a timesheet already approved.",
+    description: "For the people listed; a null clock-in removes one. A clock-out at or before the clock-in is the next morning's. Times still to come are refused, and a shift over 14 hours unless `long` confirms it. Refused for a timesheet already approved.",
     permissions: [P.LoadClockTimes], body: clockTimesSchema, errors: [400, 403, 409],
+  },
+  {
+    method: 'put', path: '/absences', tag: 'Timesheets', summary: 'Mark someone on leave, sick or absent',
+    description: 'On the working days of a period, or clears it with a null `kind`. They get no job card for those days.',
+    permissions: [P.LoadClockTimes], body: absenceSchema, errors: [400, 403, 409],
   },
   {
     method: 'get', path: '/project-schedules/:id/delays', tag: 'Timesheets', summary: "Why a schedule is late",

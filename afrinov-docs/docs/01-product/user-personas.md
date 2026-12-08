@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-009</b></td>
 <td align="center"><b><i>User Personas</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-03 by="Ntokozo Maselala" body=638e61c8eb5f -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-08 by="Ntokozo Maselala" body=5789f56d95ee -->
 
 # User Personas
 
@@ -75,7 +75,7 @@ projects.
 project's quality plan; approve each person's working day; keep the labour
 rates Sales prices from.
 **Needs:** Issues to approve (ADR-043), Quality → Approvals (ADR-055),
-Timesheets → Waiting for approval and the workshop activities (ADR-060), the
+Job cards → To approve, and the workshop activities (ADR-060), the
 Labour rates page, and purchase orders, which they sign standing in for the
 Procurement Manager on a Stores order or for a project order's signers, at
 any value (ADR-030). *Status:*
@@ -87,9 +87,8 @@ working days.
 **Goals:** every day recorded the day it was worked, on the right step or
 activity, without re-typing paper timesheets.
 **Needs:** a day sheet listing everyone with a trade and what the plan
-suggests for them, a quick way to record clock times and stretches, and a
-list of days not yet recorded. *Status:* implemented (`TIMEKEEPER` role,
-ADR-060; lands on Timesheets; `04-processes/project-control.md`).
+suggests for them, a quick way to record clock times and stretches. *Status:* implemented (`TIMEKEEPER` role,
+ADR-060; lands on Job cards; `04-processes/project-control.md`).
 
 ## Business Owner / Manager
 **Responsible for:** oversight, decisions on scope and investment.

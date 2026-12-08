@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-08 by="Ntokozo Maselala" body=c1de5eb26b76 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-08 by="Ntokozo Maselala" body=518c0cc002fc -->
 
 # Document Register
 
@@ -34,9 +34,9 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-01-004 | [Product Roadmap](../../afrinov-docs/docs/01-product/product-roadmap.md) | Roadmap | 06/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-01-005 | [Product Scope](../../afrinov-docs/docs/01-product/product-scope.md) | Product | 06/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-01-006 | [Product Vision](../../afrinov-docs/docs/01-product/product-vision.md) | Product | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-01-007 | [Stakeholder Map](../../afrinov-docs/docs/01-product/stakeholder-map.md) | Product | 03/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-01-008 | [Key User Journeys](../../afrinov-docs/docs/01-product/user-journeys.md) | Product | 06/12/2026 | Sbonakaliso Ngcobo |
-| AFRI-OMS-01-009 | [User Personas](../../afrinov-docs/docs/01-product/user-personas.md) | Product | 03/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-01-007 | [Stakeholder Map](../../afrinov-docs/docs/01-product/stakeholder-map.md) | Product | 08/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-01-008 | [Key User Journeys](../../afrinov-docs/docs/01-product/user-journeys.md) | Product | 08/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-01-009 | [User Personas](../../afrinov-docs/docs/01-product/user-personas.md) | Product | 08/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-02-001 | [Business Context](../../afrinov-docs/docs/02-business-analysis/business-context.md) | Business Analysis | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-02-002 | [Business Process Model (Overview)](../../afrinov-docs/docs/02-business-analysis/business-process-model.md) | Business Analysis | 06/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-02-003 | [Business Requirements](../../afrinov-docs/docs/02-business-analysis/business-requirements.md) | Business Analysis | 06/12/2026 | Sbonakaliso Ngcobo |
@@ -93,16 +93,16 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-08-003 | [API Principles](../../afrinov-docs/docs/08-api/api-principles.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-004 | [API Versioning](../../afrinov-docs/docs/08-api/api-versioning.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-005 | [Authentication](../../afrinov-docs/docs/08-api/authentication.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-08-006 | [Authorization](../../afrinov-docs/docs/08-api/authorization.md) | API Reference | 07/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-08-006 | [Authorization](../../afrinov-docs/docs/08-api/authorization.md) | API Reference | 08/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-007 | [Error Model](../../afrinov-docs/docs/08-api/error-model.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-008 | [Resource Model](../../afrinov-docs/docs/08-api/resource-model.md) | API Reference | 08/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-001 | [Accessibility](../../afrinov-docs/docs/09-frontend/accessibility.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-002 | [Frontend Design System](../../afrinov-docs/docs/09-frontend/design-system.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-003 | [Frontend Architecture](../../afrinov-docs/docs/09-frontend/frontend-architecture.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-09-004 | [Information Architecture](../../afrinov-docs/docs/09-frontend/information-architecture.md) | Frontend Reference | 03/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-09-004 | [Information Architecture](../../afrinov-docs/docs/09-frontend/information-architecture.md) | Frontend Reference | 08/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-005 | [Interaction Model](../../afrinov-docs/docs/09-frontend/interaction-model.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-09-006 | [Navigation Model](../../afrinov-docs/docs/09-frontend/navigation-model.md) | Frontend Reference | 03/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-09-007 | [Page Inventory](../../afrinov-docs/docs/09-frontend/page-inventory.md) | Frontend Reference | 06/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-09-006 | [Navigation Model](../../afrinov-docs/docs/09-frontend/navigation-model.md) | Frontend Reference | 08/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-09-007 | [Page Inventory](../../afrinov-docs/docs/09-frontend/page-inventory.md) | Frontend Reference | 08/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-001 | [Access Control](../../afrinov-docs/docs/10-security/access-control.md) | Security | 03/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-002 | [Audit & Accountability](../../afrinov-docs/docs/10-security/audit-and-accountability.md) | Security | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-003 | [Authentication Model](../../afrinov-docs/docs/10-security/authentication-model.md) | Security | 26/11/2026 | Ntokozo Maselala |
@@ -124,7 +124,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-12-001 | [Alerting](../../afrinov-docs/docs/12-operations/alerting.md) | Operations | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-002 | [Backup & Recovery](../../afrinov-docs/docs/12-operations/backup-and-recovery.md) | Operations | 03/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-003 | [CI/CD](../../afrinov-docs/docs/12-operations/ci-cd.md) | Operations | 27/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-12-004 | [Deployment](../../afrinov-docs/docs/12-operations/deployment.md) | Operations | 03/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-12-004 | [Deployment](../../afrinov-docs/docs/12-operations/deployment.md) | Operations | 08/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-005 | [Disaster Recovery](../../afrinov-docs/docs/12-operations/disaster-recovery.md) | Operations | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-006 | [Environments](../../afrinov-docs/docs/12-operations/environments.md) | Operations | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-007 | [Error Handling and User Feedback](../../afrinov-docs/docs/12-operations/error-handling.md) | Operations | 26/11/2026 | Ntokozo Maselala |

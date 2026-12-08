@@ -1,7 +1,6 @@
-// Timesheets (ADR-060): the day sheet, recording a day from the plan's
-// suggestion, a night shift typed as read off the board, and the Workshop
-// Manager's decision. Figures come from the server; the page only sends what
-// was typed.
+// Days without a job card (ADR-060, ADR-073): who is listed, recording a day
+// from the plan's suggestion, a night shift typed as read off the board, and
+// the Workshop Manager's decision. Figures come from the server.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -19,7 +18,7 @@ vi.mock('../api/client', () => ({
 vi.mock('../auth', () => ({ useAuth: () => ({ user: auth.user }) }));
 vi.mock('../lib/dates', async (orig) => ({ ...(await orig<typeof import('../lib/dates')>()), today: () => '2026-11-27' }));
 
-const { Timesheets } = await import('./Timesheets');
+const { DaysWaiting, NoCardTab } = await import('./Timesheets');
 const { ToastProvider } = await import('../components/Toast');
 
 const split = { ordinary: 0, weekdayOvertime: 0, saturday: 0, sunday: 0, holiday: 0 };
@@ -34,19 +33,26 @@ const day = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 let sheetDay: unknown = null;
+let canRecord = true;
+let cardDay: Record<string, unknown>;
 
-function renderPage() {
-  render(<MemoryRouter><ToastProvider><Timesheets /></ToastProvider></MemoryRouter>);
+function renderPage(waiting = false) {
+  const manager = auth.user.roles.includes('WORKSHOP_MANAGER');
+  const may = { canRecord: true, canApprove: manager };
+  render(<MemoryRouter><ToastProvider>{waiting ? <DaysWaiting {...may} /> : <NoCardTab {...may} />}</ToastProvider></MemoryRouter>);
 }
 
 beforeEach(() => {
   auth.user = { id: 'u-tk', roles: ['TIMEKEEPER'] };
   sheetDay = null;
+  canRecord = true;
+  cardDay = { workDate: '2026-11-27', startsOn: null, workingDay: true, cards: [] };
   mockGet.mockReset().mockImplementation(async (path: string) => {
+    if (path.startsWith('/job-cards/day/')) return cardDay;
     if (path.startsWith('/timesheets/day/')) {
       return {
         workDate: '2026-11-27', workingDay: true, ordinaryDayStart: '2026-11-27T07:00', overtimeFrom: '2026-11-27T17:00', others: [],
-        people: [{ recipient: SIPHO, timesheet: sheetDay, suggestions: [{ stepId: 's-cut', stepName: 'Cutting', scheduleName: 'Main', projectNumber: 'AFRI-1325', hours: '6.00', leftHours: '30.00' }] }],
+        people: [{ recipient: SIPHO, timesheet: sheetDay, suggestions: [{ stepId: 's-cut', stepName: 'Cutting', scheduleName: 'Main', projectNumber: 'AFRI-1325', hours: '6.00', leftHours: '30.00' }], canRecord }],
       };
     }
     if (path === '/timesheets/bookable-steps') return [{ stepId: 's-cut', stepName: 'Cutting', scheduleName: 'Main', projectNumber: 'AFRI-1325', projectName: 'HPU' }];
@@ -59,11 +65,44 @@ beforeEach(() => {
   mockPut.mockReset().mockResolvedValue(day({ status: 'DRAFT' }));
 });
 
-describe('Timesheets', () => {
-  it('is for those who see working days only', () => {
-    auth.user = { id: 'u-sc', roles: ['STORE_CONTROLLER'] };
+describe('Days without a job card', () => {
+  it("leaves out anyone whose day is on a job card", async () => {
+    cardDay = { ...cardDay, startsOn: '2026-11-01', cards: [{ recipient: { id: 'r-1' } }] };
     renderPage();
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(await screen.findByText("Everyone's day is on a job card")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record' })).not.toBeInTheDocument();
+  });
+
+  it("records nobody today while the day's cards are still to go out", async () => {
+    cardDay = { ...cardDay, startsOn: '2026-11-01' };
+    renderPage();
+    expect(await screen.findByText("Everyone's day is on a job card")).toBeInTheDocument();
+  });
+
+  it("records nobody else's day once job cards have started", async () => {
+    canRecord = false;
+    cardDay = { ...cardDay, startsOn: '2026-11-01', workingDay: false };
+    renderPage();
+    expect(await screen.findByText('No day recorded without a card')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record' })).not.toBeInTheDocument();
+  });
+
+  it('only deletes a draft left from before job cards started', async () => {
+    canRecord = false;
+    sheetDay = day({ status: 'DRAFT' });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Delete draft' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Submit for approval' })).not.toBeInTheDocument();
+  });
+
+  it('shows nothing waiting when there is nothing', async () => {
+    mockGet.mockResolvedValue([]);
+    renderPage(true);
+    await waitFor(() => expect(mockGet).toHaveBeenCalled());
+    expect(screen.queryByText('Days without a job card')).not.toBeInTheDocument();
   });
 
   it("records a day from the plan's suggestion, laid out from the ordinary start, retry-safe", async () => {
@@ -103,8 +142,7 @@ describe('Timesheets', () => {
 
   it('lets the Workshop Manager approve a day waiting, and asks why before sending one back', async () => {
     auth.user = { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] };
-    renderPage();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Waiting for approval' }));
+    renderPage(true);
     fireEvent.click(await screen.findByRole('button', { name: 'Decide' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send back' }));

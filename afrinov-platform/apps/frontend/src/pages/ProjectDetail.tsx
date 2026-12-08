@@ -22,7 +22,7 @@ import { ProjectGantt } from '../components/ProjectGantt';
 import { ProjectBlocks } from '../components/ProjectBlocks';
 import { ProcurementStepNote, procurementStepOf } from '../components/ProcurementStep';
 import { RemoveStepDialog, ReplanDialog, ScheduleForm } from '../components/ProjectScheduleDialogs';
-import { AtRiskDialog, CrewDialog } from '../components/ProjectControlDialogs';
+import { AtRiskDialog, CrewDialog, ReworkDialog } from '../components/ProjectControlDialogs';
 import { ProjectControlPanel } from '../components/ProjectControlPanel';
 import { FRONTEND_ONLY } from '../api/client';
 import { hoursText, type ControlFigures } from '../lib/projectControl';
@@ -60,6 +60,7 @@ type Dialog =
   | { kind: 'status'; schedule: ProjectSchedule; to: ScheduleStatus }
   | { kind: 'next-month'; schedule: ProjectSchedule }
   | { kind: 'crew'; schedule: ProjectSchedule; step: ScheduleStep }
+  | { kind: 'rework'; schedule: ProjectSchedule; step: ScheduleStep }
   | { kind: 'at-risk'; schedule: ProjectSchedule };
 
 const STATUS_CHANGE: Record<ScheduleStatus, { verb: string; description: string }> = {
@@ -206,6 +207,9 @@ export function ProjectDetail() {
       {/* Project Control (ADR-060): hours, spend, material and signals, cut by the server to what this person may see. */}
       {p && list.length > 0 && <ControlSection figures={figures} />}
 
+      {dialog?.kind === 'rework' && (
+        <ReworkDialog projectNumber={projectNumber} step={dialog.step} onCancel={() => setDialog(null)} onSaved={saved} />
+      )}
       {dialog?.kind === 'crew' && (
         <CrewDialog projectNumber={projectNumber} schedule={dialog.schedule} step={dialog.step} onCancel={() => setDialog(null)} onSaved={saved} />
       )}
@@ -492,6 +496,7 @@ function StepRow({ schedule, step: st, canChange, onAction, procurement, closedD
       {canChange && (
         <td className="py-2 text-right whitespace-nowrap">
           <Button size="sm" variant="secondary" onClick={() => onAction({ kind: 'step', schedule, step: st })} aria-label={`Update ${st.name}`}>Update</Button>
+          {st.done && schedule.status === 'ACTIVE' && <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'rework', schedule, step: st })} aria-label={`Rework ${st.name}`}>Rework</Button>}
           <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'crew', schedule, step: st })} aria-label={`Crew for ${st.name}`}>Crew</Button>
           <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'remove-step', schedule, step: st })} aria-label={`Remove ${st.name}`}><Icon.Trash size={12} /></Button>
         </td>

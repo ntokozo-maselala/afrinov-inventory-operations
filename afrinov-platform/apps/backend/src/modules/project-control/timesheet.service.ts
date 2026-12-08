@@ -22,6 +22,7 @@
 // FOR UPDATE and refuses while any of its time waits for approval).
 import { Prisma, type TimesheetEventKind, type TimesheetStatus } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
+import { jobCardsOn, settleSteps } from '../operations/schedule-plan.service.js';
 import { Errors } from '../../shared/errors.js';
 import { saToday } from '../../shared/dates.js';
 import { isWorkingDay, parseClosedDays, parseDay, dayKey } from '../../shared/working-days.js';
@@ -303,11 +304,17 @@ function time(value: string, what: string): Date {
   return at;
 }
 
+/** Once job cards have started, hours are recorded and sent only by the person themselves (ADR-073). */
+async function needOwnDay(tx: Tx, person: { name: string; userId: string | null }, actor: TimeActor): Promise<void> {
+  if (person.userId === actor.id || !(await jobCardsOn(tx))) return;
+  throw Errors.forbidden(`Job cards have started, so only ${person.name} records and sends their hours, on My job card.`);
+}
+
 /** The person, refused unless their days can be recorded: an active worker or contractor with a trade. */
 async function personFor(tx: Tx, recipientId: string) {
   const p = await tx.recipient.findUnique({
     where: { id: recipientId },
-    select: { id: true, name: true, type: true, active: true, labourRateId: true, labourRate: { select: { hourlyRate: true } } },
+    select: { id: true, name: true, type: true, active: true, userId: true, labourRateId: true, labourRate: { select: { hourlyRate: true } } },
   });
   if (!p) throw Errors.notFound('Recipient');
   if (!(PEOPLE_TYPES as readonly string[]).includes(p.type)) throw Errors.validation(`${p.name} isn't a person, so has no working day to record.`);
@@ -332,6 +339,8 @@ interface CheckedEntry {
  */
 async function checkDay(
   tx: Tx, recipientId: string, workDate: string, input: DayInput, exceptId: string | null, keptActivities: ReadonlySet<string>,
+  /** From a job card, issued while its schedules ran: one cancelled since still takes the hours. */
+  fromCard = false,
 ): Promise<{ clockIn: Date; clockOut: Date | null; note: string | null; entries: CheckedEntry[] }> {
   const clockIn = time(input.clockIn, 'clock-in');
   if (localParts(clockIn).day !== workDate) throw Errors.validation('The clock-in is on the day being recorded.');
@@ -370,7 +379,7 @@ async function checkDay(
       if (!p.active || CLOSED_PROJECT.includes(p.status)) throw Errors.validation(`Project ${projectNumber} is closed, so no more time is booked to it.`);
     }
     for (const s of steps) {
-      if (!SCHEDULES_TAKING_TIME.includes(s.schedule.status)) {
+      if (!SCHEDULES_TAKING_TIME.includes(s.schedule.status) && !(fromCard && s.schedule.status === 'CANCELLED')) {
         throw Errors.validation(`${s.name} is on ${s.schedule.name}, which ${s.schedule.status === 'PLANNING' ? "hasn't started: start it first" : 'is cancelled'}.`);
       }
     }
@@ -513,6 +522,7 @@ export const TimesheetService = {
     if (!parseDay(workDate)) throw Errors.validation('The day is a date as YYYY-MM-DD.');
     if (workDate > saToday()) throw Errors.validation("A day is recorded once it has begun, not ahead.");
     const person = await personFor(tx, input.recipientId);
+    await needOwnDay(tx, person, actor);
     // An inactive person isn't on the day sheet, so no new day is recorded for them;
     // a day recorded before they were made inactive can still be corrected.
     if (!person.active) throw Errors.validation(`${person.name} is inactive, so no new working day is recorded for them.`);
@@ -546,6 +556,7 @@ export const TimesheetService = {
   async update(id: string, input: DayInput, actor: TimeActor): Promise<DayView> {
     return prisma.$transaction(async (tx) => {
       const t = await heldDay(tx, id, ['DRAFT', 'RETURNED'], 'changed');
+      await needOwnDay(tx, t.recipient, actor);
       const person = await personFor(tx, t.recipientId);
       const rules = await timeRules(tx);
       const kept = new Set(t.entries.map((e) => e.activityId).filter((a): a is string => a !== null));
@@ -560,6 +571,7 @@ export const TimesheetService = {
   /** Sends a day on for approval: its clock-out is in, it has a stretch, and a note if it runs late. */
   async submit(id: string, actor: TimeActor, tx: Tx): Promise<DayView> {
     const t = await heldDay(tx, id, ['DRAFT', 'RETURNED'], 'submitted');
+    await needOwnDay(tx, t.recipient, actor);
     await holdProjectsOf(tx, t);
     if (!t.clockOut) throw Errors.validation('Add the clock-out before submitting the day.');
     if (t.entries.length === 0) throw Errors.validation('Say what the time went on: add at least one stretch.');
@@ -597,6 +609,7 @@ export const TimesheetService = {
       data: { status: 'APPROVED', decidedById: actor.id, decidedAt: new Date(), returnReason: null, rules: rulesRecord(rules) as unknown as Prisma.InputJsonValue },
     });
     await recordEvent(tx, id, 'APPROVED', actor.id, t.status, null);
+    await settleSteps(tx, t.entries.flatMap((e) => e.stepId ?? []));
     return dayView(tx, await tx.timesheet.findUniqueOrThrow({ where: { id }, include: DAY_INCLUDE }), rules, actor);
   },
 
@@ -620,6 +633,7 @@ export const TimesheetService = {
     }
     await tx.timesheet.update({ where: { id }, data: { status: 'RETURNED', decidedById: actor.id, decidedAt: new Date(), returnReason: why, rules: Prisma.DbNull } });
     await recordEvent(tx, id, reopening ? 'REOPENED' : 'RETURNED', actor.id, t.status, why);
+    if (reopening) await settleSteps(tx, t.entries.flatMap((e) => e.stepId ?? []));
     return dayView(tx, await tx.timesheet.findUniqueOrThrow({ where: { id }, include: DAY_INCLUDE }), await timeRules(tx), actor);
   },
 
@@ -649,7 +663,7 @@ export const TimesheetService = {
     const [people, rules, closed, hoursPerDay] = await Promise.all([
       prisma.recipient.findMany({
         where: { active: true, type: { in: [...PEOPLE_TYPES] }, labourRateId: { not: null } },
-        select: { id: true, name: true, type: true, labourRate: { select: { id: true, role: true } } },
+        select: { id: true, name: true, type: true, userId: true, labourRate: { select: { id: true, role: true } } },
         orderBy: { name: 'asc' },
       }),
       timeRules(), closedDays(), SettingsService.getValue<number>('projects.hoursPerDay'),
@@ -699,6 +713,7 @@ export const TimesheetService = {
     const week = await weekOvertimeOf(prisma, recorded);
     const decides = await decidableIds(prisma, recorded, actor.id);
     const view = async (t: DayRow) => ({ ...(await dayView(prisma, t, rules, actor, week.get(t.id))), canDecide: decides.has(t.id) });
+    const cardsOn = await jobCardsOn();
     const rows = [];
     for (const p of people) {
       const t = byPerson.get(p.id);
@@ -706,6 +721,8 @@ export const TimesheetService = {
         recipient: { id: p.id, name: p.name, type: p.type, trade: p.labourRate },
         timesheet: t ? await view(t) : null,
         suggestions: suggestions.get(p.id) ?? [],
+        /** Whether the one asking may record it: once job cards have started, only their own. */
+        canRecord: !cardsOn || p.userId === actor.id,
       });
     }
     return {
@@ -795,7 +812,7 @@ export const TimesheetService = {
  */
 export async function postJobCardDay(tx: Tx, card: {
   timesheetId: string | null; recipientId: string; workDate: string; clockIn: Date; clockOut: Date;
-  stretches: Array<{ stepId: string; start: Date; end: Date; note: string | null }>;
+  stretches: Array<{ stepId: string | null; activityId: string | null; start: Date; end: Date; note: string | null }>;
   /** The reasons given on the card: the note of a day that runs late. */
   reasons: string[]; filledById: string; deciderId: string;
 }): Promise<string> {
@@ -803,14 +820,11 @@ export async function postJobCardDay(tx: Tx, card: {
   const rules = await timeRules(tx);
   const day = await checkDay(tx, card.recipientId, card.workDate, {
     clockIn: localTimeText(card.clockIn), clockOut: localTimeText(card.clockOut),
-    entries: card.stretches.map((s) => ({ start: localTimeText(s.start), end: localTimeText(s.end), stepId: s.stepId, note: s.note })),
-  }, card.timesheetId, new Set());
-  // A day that runs late needs its reason, as one submitted on Timesheets does.
+    entries: card.stretches.map((s) => ({ start: localTimeText(s.start), end: localTimeText(s.end), stepId: s.stepId, activityId: s.activityId, note: s.note })),
+  }, card.timesheetId, new Set(card.stretches.flatMap((s) => s.activityId ?? [])), true);
+  // A day that runs late keeps its reason. It is asked for when the card is sent, if HR has loaded the times by then; otherwise the approver sees there is none.
   const flags = dayFlags(card.workDate, card.stretches, rules, 0, card.clockOut);
-  const note = flags.noteNeeded ? card.reasons.join('; ').slice(0, 1000) || null : null;
-  if (flags.noteNeeded && !note && card.stretches.length > 0) {
-    throw Errors.invalidState(`The day runs past ${flags.pastMidnight ? 'midnight' : 'the overtime window'}: send it back for the reason, given beside one of its jobs.`);
-  }
+  const note = flags.noteNeeded ? card.reasons.join('; ').slice(0, 1000) || 'Approved with no reason given for running late.' : null;
   const data = { clockIn: day.clockIn, clockOut: day.clockOut, note, submittedById: card.filledById, submittedAt: new Date() };
   const id = card.timesheetId ?? (await tx.timesheet.create({ data: { ...data, recipientId: card.recipientId, workDate: parseDay(card.workDate)!, recordedById: card.filledById } })).id;
   const from = card.timesheetId ? 'RETURNED' as const : null;

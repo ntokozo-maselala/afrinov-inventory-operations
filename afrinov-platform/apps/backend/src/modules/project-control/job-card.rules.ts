@@ -2,11 +2,15 @@
 // what a timesheet line needs, how much of a step is done, and where the hours
 // fall in the day.
 import { addWorkingDays, dayKey, isWorkingDay, parseDay, type ClosedDays } from '../../shared/working-days.js';
-import { localInstant } from './time-rules.js';
+import { EMPTY_SPLIT, addSplits, localInstant, localParts, splitTime, type TimeRules, type TimeSplit } from './time-rules.js';
 
-/** Taken off every day at work: lunch. */
+/** Lunch, 12:00 to 13:00: taken off only as far as someone was at work through it. */
 export const LUNCH_MINUTES = 60;
 const LUNCH_FROM = 12 * 60;
+/** How far hours may be from the plan before they need a reason. */
+export const REASON_TOLERANCE = 15;
+/** A shift longer than this is checked with whoever loads it. */
+export const LONG_SHIFT_MINUTES = 14 * 60;
 /** Days in a row with nothing booked before the Director is shown it. */
 export const IDLE_DAYS_FLAG = 7;
 
@@ -21,10 +25,37 @@ export function cutOff(workDate: string, closed: ClosedDays): Date {
 /** "2.5 h", for messages. */
 export const hoursText = (minutes: number) => `${Number((minutes / 60).toFixed(2))} h`;
 
-/** Minutes at work: clocked, less lunch; none without a clock-out. */
+/** Milliseconds of that day's lunch falling between two times. */
+function lunchWithin(from: Date, to: Date, day: string): number {
+  const start = localInstant(day, LUNCH_FROM).getTime();
+  return Math.max(0, Math.min(to.getTime(), start + LUNCH_MINUTES * 60_000) - Math.max(from.getTime(), start));
+}
+
+/** Minutes at work: clocked, less the part of lunch it covers; none without a clock-out. */
 export function atWorkMinutes(clock: { clockIn: Date; clockOut: Date | null }): number {
   if (!clock.clockOut) return 0;
-  return Math.max(0, Math.round((clock.clockOut.getTime() - clock.clockIn.getTime()) / 60_000) - LUNCH_MINUTES);
+  const { clockIn, clockOut } = clock;
+  const lunch = lunchWithin(clockIn, clockOut, localParts(clockIn).day);
+  return Math.max(0, Math.round((clockOut.getTime() - clockIn.getTime() - lunch) / 60_000));
+}
+
+/**
+ * Paid time: what was clocked, less lunch, split by the overtime rules, whether
+ * or not it was booked to a job. Clocking in before an ordinary day starts
+ * isn't paid, unless work from then was approved (`approvedFrom`).
+ */
+export function paidSplit(clock: { clockIn: Date; clockOut: Date | null }, rules: TimeRules, approvedFrom: Date | null): TimeSplit {
+  const { clockIn, clockOut } = clock;
+  if (!clockOut) return EMPTY_SPLIT;
+  const { day, weekday } = localParts(clockIn);
+  const starts = localInstant(day, rules.ordinaryStart);
+  let from = clockIn;
+  if (weekday >= 1 && weekday <= 5 && !rules.holidays.has(day) && clockIn < starts && clockOut > starts) {
+    from = approvedFrom && approvedFrom < starts ? new Date(Math.max(clockIn.getTime(), approvedFrom.getTime())) : starts;
+  }
+  const lunch = localInstant(day, LUNCH_FROM);
+  const back = new Date(lunch.getTime() + LUNCH_MINUTES * 60_000);
+  return addSplits(splitTime(from, clockOut < lunch ? clockOut : lunch, rules), splitTime(from > back ? from : back, clockOut, rules));
 }
 
 export interface LineFacts {
@@ -34,6 +65,10 @@ export interface LineFacts {
   outcome: Outcome | null;
   leftMinutes: number | null;
   reason: string | null;
+  /** Started by the person for a day off, so nothing was planned. */
+  extra?: boolean;
+  /** Only its hours are asked for: an activity, or a job of someone else's they helped on. */
+  hoursOnly?: boolean;
   /** What was still needed from this person before this card. */
   neededBefore: number;
 }
@@ -41,13 +76,15 @@ export interface LineFacts {
 /** What a line still needs before the timesheet is sent, or null. */
 export function lineProblem(l: LineFacts): string | null {
   if (l.workedMinutes === null) return `${l.name}: put in the hours worked, or 0.`;
+  if (l.hoursOnly) return l.workedMinutes > 0 ? null : `${l.name}: put in the hours worked, or take it off.`;
   if (!l.outcome) return `${l.name}: say whether it is finished.`;
   if (l.outcome === 'MORE_NEEDED' && !l.leftMinutes) return `${l.name}: how many hours are still needed?`;
   if (l.outcome === 'NOT_STARTED' && l.workedMinutes > 0) return `${l.name}: not started, but it has hours.`;
-  if (l.outcome === 'FINISHED' && l.workedMinutes === 0) return `${l.name}: finished, but no hours worked.`;
-  const slower = l.outcome === 'MORE_NEEDED' && l.leftMinutes! > Math.max(0, l.neededBefore - l.workedMinutes);
-  if ((l.workedMinutes !== l.plannedMinutes || l.outcome === 'NOT_STARTED' || slower) && !l.reason?.trim()) {
-    return `${l.name}: it didn't go as planned. Say why.`;
+  if (l.outcome === 'FINISHED' && l.workedMinutes === 0 && !l.reason?.trim()) return `${l.name}: finished, but no hours worked. Say why.`;
+  const slower = l.outcome === 'MORE_NEEDED' && l.leftMinutes! > Math.max(0, l.neededBefore - l.workedMinutes) + REASON_TOLERANCE;
+  const off = l.extra || Math.abs(l.workedMinutes - l.plannedMinutes) > REASON_TOLERANCE;
+  if ((off || l.outcome === 'NOT_STARTED' || slower) && !l.reason?.trim()) {
+    return l.extra ? `${l.name}: say why it was done on a day off.` : `${l.name}: it didn't go as planned. Say why.`;
   }
   return null;
 }
@@ -79,7 +116,7 @@ export function layOut<T>(clockIn: Date, clockOut: Date, workDate: string, ordin
   const lunchStart = localInstant(workDate, LUNCH_FROM).getTime();
   const lunchEnd = lunchStart + LUNCH_MINUTES * MIN;
   const total = lines.reduce((s, l) => s + l.minutes, 0) * MIN;
-  const fits = clockOut.getTime() - total - (clockIn.getTime() < lunchEnd && clockOut.getTime() > lunchStart ? LUNCH_MINUTES * MIN : 0);
+  const fits = clockOut.getTime() - total - lunchWithin(clockIn, clockOut, workDate);
   let at = Math.max(clockIn.getTime(), Math.min(localInstant(workDate, ordinaryStart).getTime(), fits));
   const out: Array<{ start: Date; end: Date; what: T }> = [];
   for (const l of lines) {

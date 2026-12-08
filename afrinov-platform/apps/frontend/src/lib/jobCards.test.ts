@@ -23,9 +23,9 @@ describe('job cards', () => {
 
   it('sends hours left only for work that needs more', () => {
     const card = { lines: [line()] } as JobCard;
-    expect(linesBody(card, [{ ...draft, outcome: 'FINISHED' }])).toEqual({ lines: [{ id: 'l1', workedHours: 2, outcome: 'FINISHED', leftHours: null, reason: null }] });
-    expect(linesBody(card, [{ ...draft, worked: 'x' }])).toEqual({ problem: expect.stringContaining('Cutting') });
-    expect(linesBody(card, [{ ...draft, left: '9999.99' }])).toEqual({ problem: expect.stringContaining('9999') });
+    expect(linesBody(card.lines, [{ ...draft, outcome: 'FINISHED' }])).toEqual({ lines: [{ id: 'l1', workedHours: 2, outcome: 'FINISHED', leftHours: null, reason: null }] });
+    expect(linesBody(card.lines, [{ ...draft, worked: 'x' }])).toEqual({ problem: expect.stringContaining('Cutting') });
+    expect(linesBody(card.lines, [{ ...draft, left: '9999.99' }])).toEqual({ problem: expect.stringContaining('9999') });
   });
 
   it('names the day a card closes at the end of', () => {

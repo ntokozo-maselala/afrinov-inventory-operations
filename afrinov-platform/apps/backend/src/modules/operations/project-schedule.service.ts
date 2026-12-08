@@ -28,7 +28,7 @@ import {
   type StepFacts,
 } from './project-schedule.rules.js';
 import { inOrder } from './schedule-plan.rules.js';
-import { jobCardsOn, settlePlan } from './schedule-plan.service.js';
+import { jobCardsOn, settlePlan, settleSteps } from './schedule-plan.service.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -897,9 +897,45 @@ export const ProjectScheduleService = {
         });
       }
       await settlePlan(tx, schedule.id);
+      // Someone taken off, or given other hours, changes how much of it is done.
+      const changed = step.crew.length !== input.crew.length
+        || input.crew.some((c) => !step.crew.some((x) => x.recipientId === c.recipientId && x.plannedHours.equals(c.plannedHours)));
+      if (changed && await tx.timeEntry.count({ where: { stepId, timesheet: { status: 'APPROVED' } } }) > 0) await settleSteps(tx, [stepId]);
       await audit(tx, actor.id, schedule.id, 'STEP_CREW',
         { stepId, name: step.name, crew: step.crew.map((c) => ({ recipientId: c.recipientId, name: c.recipient.name, plannedHours: c.plannedHours.toFixed(2), hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null })) },
         { stepId, crew: input.crew.map((c) => ({ recipientId: c.recipientId, name: known.get(c.recipientId)!.name, plannedHours: new Prisma.Decimal(c.plannedHours).toFixed(2), hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null })) });
+      return view(tx, schedule.id);
+    });
+  },
+
+  /**
+   * Opens a finished step again for work to be redone (ADR-073): who does it,
+   * the hours it needs, and why. It is on their job card from the next morning.
+   */
+  async rework(stepId: string, input: { recipientId: string; hours: number; reason: string }, actor: ScheduleActor, tx?: Tx): Promise<ScheduleView> {
+    return inTx(tx, async (tx) => {
+      const { schedule, project, step } = await lockStep(tx, stepId, actor);
+      refuseClosedProject(project, CHANGES_NOTHING);
+      if (schedule.status !== 'ACTIVE') throw Errors.invalidState('Only a step of a schedule under way is reworked.');
+      const reason = cleanReason(input.reason, 'reworking a finished step changes what is left to do');
+      if (step.progress < 100) throw Errors.invalidState(`${step.name} isn't finished, so its hours are changed on its crew.`);
+      if (!(await jobCardsOn(tx))) throw Errors.invalidState('Job cards are off: change its progress instead.');
+      const order = step.orderId ? await tx.purchaseOrder.findUnique({ where: { id: step.orderId }, select: { status: true } }) : null;
+      if (order?.status === 'RECEIVED') throw Errors.invalidState(`${step.name} is done when its order is received, so it can't be reworked.`);
+      const p = await tx.recipient.findUnique({ where: { id: input.recipientId }, select: { name: true, type: true, active: true, labourRateId: true } });
+      if (!p || !p.active || !p.labourRateId || !(CREW_TYPES as readonly string[]).includes(p.type)) throw Errors.validation('Choose an active worker or contractor with a trade.');
+      const on = step.crew.some((c) => c.recipientId === input.recipientId);
+      if (!on && step.crew.length >= MAX_CREW) throw Errors.validation(`A step can have at most ${MAX_CREW} people on its crew.`);
+      const leftMinutes = Math.round(input.hours * 60);
+      // Everyone else on it is done: some finished it before job cards, and never said so.
+      await tx.projectStepCrew.updateMany({ where: { stepId, recipientId: { not: input.recipientId } }, data: { leftMinutes: 0 } });
+      await tx.projectStepCrew.upsert({
+        where: { stepId_recipientId: { stepId, recipientId: input.recipientId } },
+        create: { stepId, recipientId: input.recipientId, plannedHours: input.hours, leftMinutes },
+        update: { leftMinutes },
+      });
+      await settleSteps(tx, [stepId]);
+      await audit(tx, actor.id, schedule.id, 'STEP_REWORK', { stepId, name: step.name }, { stepId, recipientId: input.recipientId, name: p.name, hours: input.hours, reason });
       return view(tx, schedule.id);
     });
   },

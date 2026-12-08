@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseDay } from '../../shared/working-days.js';
-import { atWorkMinutes, cutOff, dayShare, layOut, lineProblem, percentDone, type LineFacts } from './job-card.rules.js';
-import { localInstant, localTimeText } from './time-rules.js';
+import { atWorkMinutes, cutOff, dayShare, layOut, lineProblem, paidSplit, percentDone, type LineFacts } from './job-card.rules.js';
+import { localInstant, localTimeText, readTimeRules } from './time-rules.js';
 
 const none = new Set<string>();
 const at = (hhmm: string, day = '2026-12-07') => localInstant(day, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)));
@@ -40,6 +40,18 @@ describe('hours', () => {
     expect(atWorkMinutes({ clockIn: at('07:00'), clockOut: at('16:00') })).toBe(480);
     expect(atWorkMinutes({ clockIn: at('07:00'), clockOut: null })).toBe(0);
   });
+  it.each([
+    ['07:00', '11:00', 240],
+    ['07:00', '12:00', 300],
+    ['07:00', '12:30', 300],
+    ['12:30', '16:00', 180],
+    ['13:00', '17:00', 240],
+  ])('%s to %s loses only the lunch it covers', (from, to, minutes) => {
+    expect(atWorkMinutes({ clockIn: at(from), clockOut: at(to) })).toBe(minutes);
+  });
+  it('a night shift loses no lunch', () => {
+    expect(atWorkMinutes({ clockIn: at('22:00'), clockOut: at('06:00', '2026-12-08') })).toBe(480);
+  });
   it("a day's share is the hours a day, or what is left over the days remaining", () => {
     const [mon, fri] = [parseDay('2026-12-07')!, parseDay('2026-12-11')!];
     expect(dayShare(600, 180, mon, fri, 480, none)).toBe(180);
@@ -49,11 +61,38 @@ describe('hours', () => {
   });
 });
 
+describe('hours for pay', () => {
+  const rules = readTimeRules({ 'projects.publicHolidays': '2026-12-16 Reconciliation' });
+  const paid = (from: string, to: string | null, day = '2026-12-07', approvedFrom: Date | null = null, outDay = day) =>
+    paidSplit({ clockIn: at(from, day), clockOut: to ? at(to, outDay) : null }, rules, approvedFrom);
+  const none = { ordinary: 0, weekdayOvertime: 0, saturday: 0, sunday: 0, holiday: 0 };
+  it('are what was clocked, less lunch, with overtime', () => {
+    expect(paid('07:00', '16:00')).toEqual({ ...none, ordinary: 480 });
+    expect(paid('07:00', '20:00')).toEqual({ ...none, ordinary: 540, weekdayOvertime: 180 });
+    expect(paid('13:30', '15:30')).toEqual({ ...none, ordinary: 120 });
+    expect(paid('12:10', '12:50')).toEqual(none);
+    expect(paid('07:00', null)).toEqual(none);
+  });
+  it('leave out coming in early, unless the work from then was approved', () => {
+    expect(paid('06:00', '16:00')).toEqual({ ...none, ordinary: 480 });
+    expect(paid('06:00', '16:00', '2026-12-07', at('06:30'))).toEqual({ ...none, ordinary: 480, weekdayOvertime: 30 });
+    expect(paid('04:00', '06:30')).toEqual({ ...none, weekdayOvertime: 150 });
+  });
+  it('count all of a weekend, a holiday and a night', () => {
+    expect(paid('06:00', '12:00', '2026-12-05')).toEqual({ ...none, saturday: 360 });
+    expect(paid('06:00', '12:00', '2026-12-16')).toEqual({ ...none, holiday: 360 });
+    expect(paid('22:00', '06:00', '2026-12-07', null, '2026-12-08')).toEqual({ ...none, weekdayOvertime: 480 });
+  });
+});
+
 describe('where the hours fall', () => {
   const show = (xs: Array<{ start: Date; end: Date; what: string }>) => xs.map((x) => `${x.what} ${localTimeText(x.start).slice(11)}-${localTimeText(x.end).slice(11)}`);
   it('one after another from the ordinary start, around lunch', () => {
     expect(show(layOut(at('06:40'), at('16:00'), '2026-12-07', 420, [{ minutes: 360, what: 'a' }, { minutes: 120, what: 'b' }])))
       .toEqual(['a 07:00-12:00', 'a 13:00-14:00', 'b 14:00-16:00']);
+  });
+  it('a morning that ends in lunch is laid out before it', () => {
+    expect(show(layOut(at('07:00'), at('12:30'), '2026-12-07', 420, [{ minutes: 300, what: 'a' }]))).toEqual(['a 07:00-12:00']);
   });
   it('from the clock-in when they would not fit otherwise', () => {
     expect(show(layOut(at('06:00'), at('16:00'), '2026-12-07', 420, [{ minutes: 540, what: 'a' }]))).toEqual(['a 06:00-12:00', 'a 13:00-16:00']);

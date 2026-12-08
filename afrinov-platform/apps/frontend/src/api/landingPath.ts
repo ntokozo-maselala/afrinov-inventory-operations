@@ -31,7 +31,7 @@ const PROJECT_SIGNERS = ['DIRECTOR', 'CEO'];
  * a technician (who issues at the counter and nothing more) on Issue stock,
  * someone who signs only project orders on the orders waiting for their
  * signature, an approver (view only now) on the same list, a timekeeper
- * (ADR-060) on Timesheets, everyone else on the Dashboard.
+ * (ADR-073) on Job cards, everyone else on the Dashboard.
  */
 export function landingPathFor(key: string, roles: readonly string[] = []): string {
   // A client's person starts on, and sees only, the quality plans of their projects (ADR-061), whatever the setting.
@@ -39,10 +39,8 @@ export function landingPathFor(key: string, roles: readonly string[] = []): stri
   if (key === 'by-role') {
     const upper = roles.map((r) => r.toUpperCase());
     if (PROCUREMENT_ENABLED && upper.length > 0 && upper.every((r) => r === 'APPROVER' || PROJECT_SIGNERS.includes(r))) return '/purchase-orders?status=mine';
-    // A timekeeper records the workshop's days (ADR-060), so starts on the day sheet.
-    if (upper.length > 0 && upper.every((r) => r === 'TIMEKEEPER')) return '/timesheets';
-    // HR loads the clock times (ADR-073).
-    if (upper.length > 0 && upper.every((r) => r === 'HR')) return '/job-cards';
+    // A timekeeper captures the workshop's cards and HR loads the clock times (ADR-073).
+    if (upper.length > 0 && upper.every((r) => r === 'TIMEKEEPER' || r === 'HR')) return '/job-cards';
     const technicianOnly = upper.includes('TECHNICIAN') && !upper.some((r) => OVERVIEW_ROLES.includes(r));
     return technicianOnly ? LANDING_PATHS['issue-stock']! : LANDING_PATHS['dashboard']!;
   }

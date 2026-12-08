@@ -61,7 +61,6 @@ const ProjectBoard = importPage(() => import('./pages/ProjectBoard').then(m => (
 // Project Control (ADR-060).
 const ProjectControl = importPage(() => import('./pages/ProjectControl').then(m => ({ default: m.ProjectControl })));
 const ProjectReport = importPage(() => import('./pages/ProjectReport').then(m => ({ default: m.ProjectReport })));
-const Timesheets = importPage(() => import('./pages/Timesheets').then(m => ({ default: m.Timesheets })));
 const JobCards = importPage(() => import('./pages/JobCards').then(m => ({ default: m.JobCards })));
 const Capacity = importPage(() => import('./pages/Capacity').then(m => ({ default: m.Capacity })));
 const ReceiveStock = importPage(() => import('./pages/ReceiveStock').then(m => ({ default: m.ReceiveStock })));
@@ -225,7 +224,7 @@ export function App() {
         <Route path="/projects/board" element={<RouteBoundary name="Project board"><ProjectBoard /></RouteBoundary>} />
         <Route path="/projects/control" element={<RouteBoundary name="Project control"><ProjectControl /></RouteBoundary>} />
         <Route path="/projects/:projectNumber/report" element={<RouteBoundary name="Project report"><ProjectReport /></RouteBoundary>} />
-        <Route path="/timesheets" element={<RouteBoundary name="Timesheets"><Timesheets /></RouteBoundary>} />
+        <Route path="/timesheets" element={<Navigate to="/job-cards" replace />} />
         <Route path="/job-cards" element={<RouteBoundary name="Job cards"><JobCards /></RouteBoundary>} />
         <Route path="/capacity" element={<RouteBoundary name="Capacity"><Capacity /></RouteBoundary>} />
         <Route path="/projects/:projectNumber" element={<RouteBoundary name="Project"><ProjectDetail /></RouteBoundary>} />

@@ -66,7 +66,7 @@ export interface DaySheet {
   workingDay: boolean;
   ordinaryDayStart: string;
   overtimeFrom: string;
-  people: Array<{ recipient: Day['recipient']; timesheet: Day | null; suggestions: Suggestion[] }>;
+  people: Array<{ recipient: Day['recipient']; timesheet: Day | null; suggestions: Suggestion[]; canRecord: boolean }>;
   others: Day[];
 }
 

@@ -113,6 +113,15 @@ export async function settlePlan(tx: Tx, scheduleId: string, now = new Date()): 
   }
 }
 
+/** Brings the plan up to date after time on these steps was approved or taken back, or who is on them changed. Nothing while job cards are off. */
+export async function settleSteps(tx: Tx, stepIds: string[], now = new Date()): Promise<void> {
+  if (!stepIds.length || !(await jobCardsOn(tx))) return;
+  const schedules = await tx.projectSchedule.findMany({ where: { status: 'ACTIVE', steps: { some: { id: { in: stepIds } } } }, select: { id: true }, orderBy: { id: 'asc' } });
+  for (const s of schedules) await tx.$queryRaw`SELECT 1 FROM "project_schedules" WHERE "id" = ${s.id} FOR UPDATE`;
+  await settleProgress(tx, stepIds);
+  for (const s of schedules) await settlePlan(tx, s.id, now);
+}
+
 /** Works out each step's progress, and the days it began and finished, from the time approved and what its people still need. */
 export async function settleProgress(tx: Tx, stepIds: string[]): Promise<void> {
   const steps = await tx.projectStep.findMany({ where: { id: { in: stepIds }, schedule: { status: 'ACTIVE' } }, include: { crew: true, order: { select: { status: true } } } });
@@ -123,16 +132,21 @@ export async function settleProgress(tx: Tx, stepIds: string[]): Promise<void> {
   for (const s of steps) {
     // Stores has received its order: it is done, whatever time goes on it (job-card.job.ts).
     if (s.order?.status === 'RECEIVED') continue;
+    // Nobody is on it: its progress is typed.
+    if (!s.crew.length) continue;
     const mine = entries.filter((e) => e.stepId === s.id);
     const worked = mine.reduce((n, e) => n + e.minutes, 0);
     const left = s.crew.reduce((n, c) => n + leftOf(c, mine.filter((e) => e.timesheet.recipientId === c.recipientId).reduce((m, e) => m + e.minutes, 0)), 0);
     const days = mine.map((e) => dayKey(e.timesheet.workDate)).sort();
-    const progress = percentDone(worked, left);
-    const first = days[0] ? parseDay(days[0])! : null;
+    // Done once everyone on it has said so, never by its hours running out.
+    const finished = s.crew.every((c) => c.leftMinutes === 0);
+    const progress = finished ? 100 : Math.min(99, percentDone(worked, left));
+    const end = finished ? parseDay(days.at(-1) ?? saToday())! : null;
+    const first = days[0] ? parseDay(days[0])! : end;
     const actualStart = first && s.actualStart && s.actualStart < first ? s.actualStart : first;
     await tx.projectStep.update({
       where: { id: s.id },
-      data: { progress, actualStart, actualEnd: progress === 100 ? parseDay(days[days.length - 1]!) : null },
+      data: { progress, actualStart, actualEnd: end },
     });
   }
 }

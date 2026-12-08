@@ -1,23 +1,19 @@
-// Timesheets (ADR-060): each person's working day, recorded by a timekeeper or
-// the Workshop Manager and approved by the Workshop Manager (or the Director
-// standing in), never by whoever recorded or changed it. Only an approved day
-// counts as hours worked. The server splits every stretch by the overtime
-// rules in Settings and prices it; this page shows what it worked out.
+// The working days kept beside job cards (ADR-060, ADR-073), shown on Job cards:
+// a day nobody has a card for (a weekend, a public holiday, or before job cards
+// started). Until job cards start, the timekeeper or the Workshop Manager records
+// it; after that nobody records another person's. Someone else approves it; and the month's overtime. The server splits and prices the time.
 import { useMemo, useState } from 'react';
 import { useApi } from '../hooks/useApi';
-import { usePermissions } from '../hooks/usePermissions';
-import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 import { Modal } from '../components/Modal';
 import { Field, Input, Select, Textarea } from '../components/Field';
 import { EmptyState, ErrorState } from '../components/EmptyState';
 import { Skeleton } from '../components/Skeleton';
-import { NoAccess } from '../components/NoAccess';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { StaleDataNotice } from '../components/StaleDataNotice';
-import { api, FRONTEND_ONLY } from '../api/client';
+import { api } from '../api/client';
 import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { today } from '../lib/dates';
@@ -27,55 +23,12 @@ import {
   TIMESHEET_STATUS_LABEL, TIMESHEET_STATUS_TONE, clockOf, localTimeFor, minutesText, monthLabel, shiftMonth, stretchesFromSuggestions,
   type Day, type DaySheet, type Suggestion,
 } from '../lib/projectControl';
-
-type Tab = 'day' | 'waiting' | 'missing' | 'overtime' | 'activities';
+import type { JobCardDay } from '../lib/jobCards';
 
 interface BookableStep { stepId: string; stepName: string; scheduleName: string; projectNumber: string; projectName: string | null }
 interface Activity { id: string; name: string; active: boolean }
 
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-
-export function Timesheets() {
-  const { hasPermission } = usePermissions();
-  const canView = hasPermission('time:view');
-  const canRecord = hasPermission('time:record');
-  const canApprove = hasPermission('time:approve');
-  const [tab, setTab] = useState<Tab>('day');
-  if (!canView) return <NoAccess title="Timesheets" action="see working days" section={{ label: 'Dashboard', to: '/' }} />;
-  if (FRONTEND_ONLY) {
-    return (
-      <div>
-        <PageHeader title="Timesheets" description="Each person's working day, recorded and approved." />
-        <EmptyState title="Not in the demo build" description="Timesheets need the platform's server: the demo build doesn't include them." />
-      </div>
-    );
-  }
-  const tabs: Array<[Tab, string, boolean]> = [
-    ['day', 'Day sheet', true],
-    ['waiting', 'Waiting for approval', true],
-    ['missing', 'Not recorded', true],
-    ['overtime', 'Overtime', true],
-    ['activities', 'Workshop activities', canApprove],
-  ];
-  return (
-    <div>
-      <PageHeader
-        title="Timesheets"
-        description="Each person's working day: when they clocked in and out, and what the time went on. Recorded by the timekeeper or the Workshop Manager, approved by the Workshop Manager. Only approved time counts."
-      />
-      <div className="flex flex-wrap gap-1 mb-4" role="tablist" aria-label="Timesheets">
-        {tabs.filter(([, , show]) => show).map(([id, label]) => (
-          <Button key={id} size="sm" role="tab" aria-selected={tab === id} variant={tab === id ? 'primary' : 'ghost'} onClick={() => setTab(id)}>{label}</Button>
-        ))}
-      </div>
-      {tab === 'day' && <DaySheetTab canRecord={canRecord} canApprove={canApprove} />}
-      {tab === 'waiting' && <WaitingTab canRecord={canRecord} canApprove={canApprove} />}
-      {tab === 'missing' && <MissingTab />}
-      {tab === 'overtime' && <OvertimeTab />}
-      {tab === 'activities' && <ActivitiesTab />}
-    </div>
-  );
-}
 
 function FlagBadges({ day }: { day: Day }) {
   const f = day.flags;
@@ -91,11 +44,18 @@ function FlagBadges({ day }: { day: Day }) {
   );
 }
 
-function DaySheetTab({ canRecord, canApprove }: { canRecord: boolean; canApprove: boolean }) {
+export function NoCardTab({ canRecord, canApprove }: { canRecord: boolean; canApprove: boolean }) {
   const [date, setDate] = useState(today());
   const sheet = useApi<DaySheet>(`/timesheets/day/${date}`);
-  const [open, setOpen] = useState<{ person: DaySheet['people'][number]['recipient']; day: Day | null; suggestions: Suggestion[] } | null>(null);
-  const rows = sheet.data?.people ?? [];
+  const [open, setOpen] = useState<{ person: DaySheet['people'][number]['recipient']; day: Day | null; suggestions: Suggestion[]; mayRecord: boolean } | null>(null);
+  const cards = useApi<JobCardDay>(`/job-cards/day/${date}`);
+  // The day before's answers stay until the new ones come.
+  const ready = sheet.data?.workDate === date && cards.data?.workDate === date && (!cards.error || cards.stale);
+  const carded = new Set(cards.data?.cards.map((c) => c.recipient.id));
+  // Today's cards may still be going out.
+  const cardsToCome = !!cards.data?.workingDay && !!cards.data.startsOn && cards.data.startsOn <= date && date >= today();
+  const rows = ready ? sheet.data!.people.filter((p) => !carded.has(p.recipient.id) && (p.timesheet || (p.canRecord && !cardsToCome))) : [];
+  const ownOnly = !!sheet.data?.people.some((p) => !p.canRecord);
   const recorded = rows.filter((r) => r.timesheet).length;
   return (
     <section>
@@ -103,19 +63,24 @@ function DaySheetTab({ canRecord, canApprove }: { canRecord: boolean; canApprove
         <Button size="sm" variant="ghost" onClick={() => setDate(addDays(date, -1))} aria-label="Day before"><Icon.ChevronLeft size={14} /></Button>
         <Field label="Day" htmlFor="sheet-day"><Input id="sheet-day" type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
         <Button size="sm" variant="ghost" onClick={() => setDate(addDays(date, 1))} disabled={date >= today()} aria-label="Day after"><Icon.ChevronRight size={14} /></Button>
-        {sheet.data && (
+        {ready && sheet.data && (
           <p className="text-sm text-surface-600 ml-2">
-            {formatDay(date)}{!sheet.data.workingDay && <> · <Badge tone="info">Not a working day</Badge></>} · {recorded} of {rows.length} recorded · ordinary time from {sheet.data.ordinaryDayStart.slice(11)}, overtime from {sheet.data.overtimeFrom.slice(11)}
+            {formatDay(date)}{!sheet.data.workingDay && <> · <Badge tone="info">Not a working day</Badge></>}{rows.length > 0 && ` · ${recorded} of ${rows.length} recorded`} · ordinary time from {sheet.data.ordinaryDayStart.slice(11)}, overtime from {sheet.data.overtimeFrom.slice(11)}
           </p>
         )}
       </div>
       {sheet.error && !sheet.stale && <ErrorState error={sheet.error} onRetry={sheet.reload} />}
       {sheet.stale && <StaleDataNotice error={sheet.error} onRetry={sheet.reload} />}
-      {sheet.loading && !sheet.data && <Skeleton h={200} />}
-      {sheet.data && rows.length === 0 && (
-        <EmptyState title="Nobody to record" description="Days are recorded for active workers and contractors with a trade. Give each their trade on Recipients." />
+      {cards.error && !cards.stale && <ErrorState error={cards.error} onRetry={cards.reload} />}
+      {cards.stale && !sheet.stale && <StaleDataNotice error={cards.error} onRetry={cards.reload} />}
+      {!ready && !sheet.error && !cards.error && <Skeleton h={200} />}
+      {ready && rows.length === 0 && (ownOnly
+        ? <EmptyState title="No day recorded without a card" description="Each person records their own weekend and holiday work, on My job card." />
+        : carded.size > 0 || cardsToCome
+        ? <EmptyState title="Everyone's day is on a job card" description="Record only weekends, public holidays and other days without a card here." />
+        : <EmptyState title="Nobody to record" description="Days are recorded for active workers and contractors with a trade. Give each their trade on Recipients." />
       )}
-      {sheet.data && rows.length > 0 && (
+      {ready && rows.length > 0 && (
         <div className="overflow-x-auto surface-card">
           <table className="w-full text-sm" aria-label={`Day sheet for ${date}`}>
             <thead>
@@ -131,7 +96,7 @@ function DaySheetTab({ canRecord, canApprove }: { canRecord: boolean; canApprove
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ recipient, timesheet: t, suggestions }) => (
+              {rows.map(({ recipient, timesheet: t, suggestions, canRecord: mayRecord }) => (
                 <tr key={recipient.id} className="border-b border-surface-100 align-top">
                   <td className="py-2 px-3">
                     <div className="font-medium">{recipient.name}</div>
@@ -148,9 +113,9 @@ function DaySheetTab({ canRecord, canApprove }: { canRecord: boolean; canApprove
                   <td className="py-2 px-2">{t && <FlagBadges day={t} />}</td>
                   <td className="py-2 px-3 text-right whitespace-nowrap">
                     {t ? (
-                      <Button size="sm" variant="secondary" onClick={() => setOpen({ person: recipient, day: t, suggestions })}>Open</Button>
+                      <Button size="sm" variant="secondary" onClick={() => setOpen({ person: recipient, day: t, suggestions, mayRecord })}>Open</Button>
                     ) : canRecord ? (
-                      <Button size="sm" variant="primary" onClick={() => setOpen({ person: recipient, day: null, suggestions })}>Record</Button>
+                      <Button size="sm" variant="primary" onClick={() => setOpen({ person: recipient, day: null, suggestions, mayRecord })}>Record</Button>
                     ) : null}
                   </td>
                 </tr>
@@ -163,9 +128,15 @@ function DaySheetTab({ canRecord, canApprove }: { canRecord: boolean; canApprove
         <DayDialog
           workDate={date} person={open.person} day={open.day} suggestions={open.suggestions}
           ordinaryStart={sheet.data?.ordinaryDayStart.slice(11) ?? '07:00'}
-          canRecord={canRecord} canApprove={canApprove && !!open.day?.canDecide}
+          canRecord={canRecord && open.mayRecord} canDelete={canRecord} canApprove={canApprove && !!open.day?.canDecide}
           onClose={() => setOpen(null)} onChanged={() => { setOpen(null); sheet.reload(); }}
         />
+      )}
+      {canApprove && (
+        <details className="mt-6">
+          <summary className="text-sm font-medium cursor-pointer">Workshop activities</summary>
+          <div className="mt-3"><ActivitiesTab /></div>
+        </details>
       )}
     </section>
   );
@@ -177,9 +148,9 @@ interface StretchRow { start: string; end: string; target: string; note: string 
 const targetOf = (e: { step: { id: string } | null; activity: { id: string } | null }) => (e.step ? `step:${e.step.id}` : e.activity ? `activity:${e.activity.id}` : '');
 
 /** Recording, changing and deciding on one person's day. */
-function DayDialog({ workDate, person, day, suggestions, ordinaryStart, canRecord, canApprove, onClose, onChanged }: {
+function DayDialog({ workDate, person, day, suggestions, ordinaryStart, canRecord, canDelete = false, canApprove, onClose, onChanged }: {
   workDate: string; person: DaySheet['people'][number]['recipient']; day: Day | null; suggestions: Suggestion[]; ordinaryStart: string;
-  canRecord: boolean; canApprove: boolean; onClose: () => void; onChanged: () => void;
+  canRecord: boolean; canDelete?: boolean; canApprove: boolean; onClose: () => void; onChanged: () => void;
 }) {
   const toast = useToast();
   const editable = canRecord && (!day || day.status === 'DRAFT' || day.status === 'RETURNED');
@@ -287,7 +258,7 @@ function DayDialog({ workDate, person, day, suggestions, ordinaryStart, canRecor
       description={`${person.trade?.role ?? 'No trade'}. Times are South African. A time before the clock-in is read as the next morning, for a night shift.`}
       footer={(
         <>
-          {current && current.status === 'DRAFT' && canRecord && (
+          {current && current.status === 'DRAFT' && canDelete && (
             <Button variant="ghost" className="mr-auto" onClick={() => void discard()} disabled={busy}>Delete draft</Button>
           )}
           <Button variant="ghost" onClick={onClose} disabled={busy}>Close</Button>
@@ -411,16 +382,18 @@ function DayDialog({ workDate, person, day, suggestions, ordinaryStart, canRecor
   );
 }
 
-function WaitingTab({ canRecord, canApprove }: { canRecord: boolean; canApprove: boolean }) {
+/** Days without a job card waiting for approval; nothing when there are none. */
+export function DaysWaiting({ canRecord, canApprove }: { canRecord: boolean; canApprove: boolean }) {
   const waiting = useApi<Day[]>('/timesheets/waiting');
   const [open, setOpen] = useState<Day | null>(null);
   if (waiting.error && !waiting.stale) return <ErrorState error={waiting.error} onRetry={waiting.reload} />;
-  if (!waiting.data) return <Skeleton h={160} />;
+  if (!waiting.data) return null;
   const notice = waiting.stale && <StaleDataNotice error={waiting.error} onRetry={waiting.reload} />;
-  if (waiting.data.length === 0) return <>{notice}<EmptyState title="Nothing waiting" description="Every submitted day has been decided." /></>;
+  if (waiting.data.length === 0) return notice || null;
   return (
     <>
     {notice}
+    <h2 className="font-semibold mt-6 mb-2">Days without a job card</h2>
     <section className="surface-card overflow-x-auto">
       <table className="w-full text-sm" aria-label="Days waiting for approval">
         <thead>
@@ -456,35 +429,9 @@ function WaitingTab({ canRecord, canApprove }: { canRecord: boolean; canApprove:
   );
 }
 
-function MissingTab() {
-  const [to, setTo] = useState(today());
-  const from = addDays(to, -13);
-  const missing = useApi<{ workingDays: number; people: number; missing: Array<{ workDate: string; people: Array<{ id: string; name: string; trade: string | null }> }> }>(`/timesheets/missing?from=${from}&to=${to}`);
-  return (
-    <section>
-      <div className="flex items-end gap-2 mb-3">
-        <Field label="Two weeks to" htmlFor="missing-to"><Input id="missing-to" type="date" value={to} max={today()} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
-        <p className="text-sm text-surface-600">Working days from {formatDay(from)} to {formatDay(to)} with someone&apos;s day not recorded. Leave isn&apos;t recorded in the platform, so this is a prompt, not a rule.</p>
-      </div>
-      {missing.error && !missing.stale && <ErrorState error={missing.error} onRetry={missing.reload} />}
-      {missing.stale && <StaleDataNotice error={missing.error} onRetry={missing.reload} />}
-      {missing.data && missing.data.missing.length === 0 && <EmptyState title="Nothing missing" description="Every working day in the fortnight is recorded for everyone." />}
-      {missing.data && missing.data.missing.length > 0 && (
-        <ul className="space-y-2">
-          {missing.data.missing.map((m) => (
-            <li key={m.workDate} className="surface-card p-3 text-sm">
-              <span className="font-medium">{formatDay(m.workDate)}</span>: {m.people.map((p) => p.name).join(', ')}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
 interface OvertimeHours { ordinary: string; weekdayOvertime: string; saturday: string; sunday: string; holiday: string; overtime: string }
 
-function OvertimeTab() {
+export function OvertimeTab() {
   const [month, setMonth] = useState(today().slice(0, 7));
   const ot = useApi<{
     total: OvertimeHours; daysNotApproved: number;

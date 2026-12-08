@@ -96,12 +96,12 @@ describe('useNavGroups', () => {
 
   // Project Control (ADR-060): the workshop's days and its load, then the rates hours are priced at.
   it.each([
-    ['ADMIN', ['Job cards', 'Timesheets', 'Capacity', 'Labour rates']],
-    ['WORKSHOP_MANAGER', ['Job cards', 'Timesheets', 'Capacity', 'Labour rates']],
-    ['DIRECTOR', ['Job cards', 'Timesheets', 'Capacity', 'Labour rates']],
+    ['ADMIN', ['Job cards', 'Capacity', 'Labour rates']],
+    ['WORKSHOP_MANAGER', ['Job cards', 'Capacity', 'Labour rates']],
+    ['DIRECTOR', ['Job cards', 'Capacity', 'Labour rates']],
     ['SALES', ['Job cards', 'Capacity', 'Labour rates']],
-    ['TIMEKEEPER', ['Job cards', 'Timesheets', 'Capacity']],
-    ['HR', ['Job cards', 'Timesheets', 'Capacity']],
+    ['TIMEKEEPER', ['Job cards', 'Capacity']],
+    ['HR', ['Job cards', 'Capacity']],
     ['STORE_CONTROLLER', ['Job cards']],
   ])('shows %s what they may use under Production', (role, expected) => {
     signedIn.roles = [role];
@@ -111,7 +111,7 @@ describe('useNavGroups', () => {
   it('has no Labour rates with procurement off', () => {
     features.procurement = false;
     signedIn.roles = ['WORKSHOP_MANAGER'];
-    expect(useLabelsIn('Production')).toEqual(['Job cards', 'Timesheets', 'Capacity']);
+    expect(useLabelsIn('Production')).toEqual(['Job cards', 'Capacity']);
   });
 
   // Sales prices can give away a job's margin (Procurement savings report, step 1).

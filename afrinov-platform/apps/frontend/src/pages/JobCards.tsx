@@ -11,12 +11,13 @@ import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 import { Alert } from '../components/Alert';
 import { Modal } from '../components/Modal';
-import { Field, Input, Textarea } from '../components/Field';
+import { Field, Input, Select, Textarea } from '../components/Field';
 import { EmptyState, ErrorState } from '../components/EmptyState';
 import { Skeleton } from '../components/Skeleton';
 import { StaleDataNotice } from '../components/StaleDataNotice';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
+import { DaysWaiting, NoCardTab, OvertimeTab } from './Timesheets';
 import { JobCardSheet } from '../components/JobCardSheet';
 import { api, FRONTEND_ONLY } from '../api/client';
 import { downloadFrom } from '../api/qualityFile';
@@ -24,9 +25,9 @@ import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { today } from '../lib/dates';
 import { formatDay } from '../lib/projectSchedule';
-import { CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, readClockLines, type ClockDay, type JobCard, type JobCardBusy, type JobCardDay, type MyJobCards } from '../lib/jobCards';
+import { ABSENCE_LABEL, LONG_SHIFT_HOURS, shiftMinutes, type AbsenceKind, CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, readClockLines, type ClockDay, type DaysOff, type JobCard, type JobCardBusy, type CardStatus, type JobCardDay, type MyJobCards, type TimesheetReport } from '../lib/jobCards';
 
-type Tab = 'mine' | 'day' | 'waiting' | 'clock' | 'busy';
+type Tab = 'mine' | 'day' | 'waiting' | 'clock' | 'busy' | 'timesheets' | 'nocard';
 
 export function JobCards() {
   const { hasPermission } = usePermissions();
@@ -45,8 +46,10 @@ export function JobCards() {
     ['mine', 'My job card', true],
     ['day', 'Everyone', sees],
     ['waiting', 'To approve', hasPermission('time:approve')],
+    ['timesheets', 'Timesheets', sees],
     ['clock', 'Clock times', loads],
     ['busy', 'Who is busy', sees],
+    ['nocard', 'Days without a card', sees],
   ];
   const first: Tab = loads && !hasPermission('time:approve') ? 'clock' : sees ? 'day' : 'mine';
   const open = tab ?? first;
@@ -62,9 +65,16 @@ export function JobCards() {
       ) : null}
       {open === 'mine' && <MineTab />}
       {open === 'day' && <DayTab />}
-      {open === 'waiting' && <WaitingTab />}
+      {open === 'waiting' && (
+        <>
+          <WaitingTab />
+          <DaysWaiting canRecord={hasPermission('time:record')} canApprove={hasPermission('time:approve')} />
+        </>
+      )}
       {open === 'clock' && <ClockTab />}
       {open === 'busy' && <BusyTab />}
+      {open === 'timesheets' && <TimesheetsTab />}
+      {open === 'nocard' && <NoCardTab canRecord={hasPermission('time:record')} canApprove={hasPermission('time:approve')} />}
     </div>
   );
 }
@@ -95,7 +105,7 @@ function Loaded<T>({ from, children }: { from: ReturnType<typeof useApi<T>>; chi
 
 function NotStarted({ startsOn }: { startsOn: string | null }) {
   if (startsOn && startsOn <= today()) return null;
-  return <Alert tone="info" title={startsOn ? `Job cards start on ${formatDay(startsOn)}` : "Job cards haven't started"} className="mb-4">{startsOn ? 'Until then, days are recorded on Timesheets.' : 'An administrator sets the start date in Settings, under Projects.'}</Alert>;
+  return <Alert tone="info" title={startsOn ? `Job cards start on ${formatDay(startsOn)}` : "Job cards haven't started"} className="mb-4">{startsOn ? 'Until then, days are recorded under Days without a card.' : 'An administrator sets the start date in Settings, under Projects.'}</Alert>;
 }
 
 function MineTab() {
@@ -105,11 +115,12 @@ function MineTab() {
       {(d) => (
         <>
           <NotStarted startsOn={d.startsOn} />
+          {d.daysOff && d.daysOff.days.length > 0 && <DayOffForm key={d.daysOff.days.join()} off={d.daysOff} onStarted={mine.reload} />}
           {!d.person && <EmptyState title="No job card for this sign-in" description="Ask the store to link your account to your name on Recipients." />}
           {d.person && d.cards.length === 0 && <EmptyState title="No job card yet" description="Yours appears here in the morning of each working day." />}
           <div className="space-y-6">
-            {d.cards.map((c, i) => (i === 0 || c.canFill
-              ? <JobCardSheet key={`${c.id}-${c.status}`} card={c} onSaved={mine.reload} />
+            {d.cards.map((c, i) => (i === 0 || c.canFill || c.canTakeBack
+              ? <JobCardSheet key={c.id} card={c} onSaved={mine.reload} />
               : (
                 <div key={c.id} className="flex flex-wrap items-center gap-3 text-sm border-b border-surface-100 pb-2">
                   <span className="font-medium">{formatDay(c.workDate)}</span>
@@ -121,6 +132,56 @@ function MineTab() {
         </>
       )}
     </Loaded>
+  );
+}
+
+/** Starting their own card for work on a weekend or public holiday. */
+function DayOffForm({ off, onStarted }: { off: DaysOff; onStarted: () => void }) {
+  const toast = useToast();
+  const idem = useIdempotencyKey('job-card-day-off');
+  const [workDate, setWorkDate] = useState(off.days[0]!);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  async function start() {
+    const body = { workDate, stepIds: chosen };
+    setBusy(true);
+    try {
+      await api.post('/job-cards/mine', body, { idempotencyKey: idem.keyFor(body) });
+      idem.confirm();
+      toast.success('Started. Fill it in below, then send it.');
+      onStarted();
+    } catch (err) {
+      idem.resolve(err);
+      const t = errorToast(err);
+      toast.error(t.title, t.description);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="surface-card p-4 mb-6">
+      <summary className="font-medium cursor-pointer">Worked on a weekend or public holiday?</summary>
+        <div className="mt-3 space-y-3 max-w-xl">
+          <Field label="Day" htmlFor="day-off">
+            <Select id="day-off" value={workDate} onChange={(e) => setWorkDate(e.target.value)}>
+              {off.days.map((d) => <option key={d} value={d}>{new Intl.DateTimeFormat('en-ZA', { weekday: 'long', timeZone: 'UTC' }).format(new Date(d))}, {formatDay(d)}</option>)}
+            </Select>
+          </Field>
+          {off.work.length > 0 && <fieldset className="space-y-2">
+            <legend className="text-sm font-medium mb-1">What did you work on?</legend>
+            {off.work.map((w) => (
+              <label key={w.stepId} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={chosen.includes(w.stepId)} onChange={(e) => setChosen(e.target.checked ? [...chosen, w.stepId] : chosen.filter((x) => x !== w.stepId))} />
+                {w.projectNumber} {w.stepName}
+              </label>
+            ))}
+          </fieldset>}
+          <p className="text-sm text-surface-600">Anything else you can add once the card is started.</p>
+          <Button variant="primary" loading={busy} onClick={() => void start()}>Start the card</Button>
+        </div>
+    </details>
   );
 }
 
@@ -145,6 +206,8 @@ function DayTab() {
           return (
             <>
               <NotStarted startsOn={d.startsOn} />
+              {!!d.noSignIn?.length && <Alert tone="warning" title={`${d.noSignIn.length} ${d.noSignIn.length === 1 ? 'person has' : 'people have'} no sign-in`} className="mb-4">They can’t fill in their job card, and nobody else can for them: {d.noSignIn.join(', ')}. Create an account for each in Settings, under Users, then choose it as their user account on <Link className="underline" to="/recipients">Recipients</Link>.</Alert>}
+              {!!d.absent?.length && <Alert tone="info" title="Away" className="mb-4">{d.absent.map((a) => `${a.name} (${ABSENCE_LABEL[a.kind].toLowerCase()})`).join(', ')}</Alert>}
               {d.clocksMissing > 0 && <Alert tone="warning" title="Waiting for HR" className="mb-4">Clock times are missing for {d.clocksMissing} {d.clocksMissing === 1 ? 'person' : 'people'}, so their timesheets can’t be approved.</Alert>}
               {!d.cards.length && !d.preview && <EmptyState title="No job cards for this day" description={d.workingDay ? 'None were issued.' : 'Not a working day.'} />}
               {!d.cards.length && d.preview && (
@@ -186,7 +249,7 @@ function DayTab() {
                             <td className="py-2 px-2 text-right"><Unplanned minutes={c.plannedUnallocatedMinutes} /></td>
                             <td className="py-2 px-2 text-right text-num">{told ? hours(c.bookedMinutes) : '—'}</td>
                             <td className="py-2 px-2 text-right text-num">{told ? hours(c.unallocatedMinutes) : '—'}</td>
-                            <td className="py-2 px-3 text-right"><Button size="sm" variant="secondary" onClick={() => setOpenId(c.id)} aria-label={`Open ${c.recipient.name}'s job card`}>{c.canFill ? 'Fill in' : 'Open'}</Button></td>
+                            <td className="py-2 px-3 text-right"><Button size="sm" variant="secondary" onClick={() => setOpenId(c.id)} aria-label={`Open ${c.recipient.name}'s job card`}>Open</Button></td>
                           </tr>
                         );
                       })}
@@ -196,7 +259,7 @@ function DayTab() {
               )}
               {card && (
                 <Modal open onClose={() => setOpenId(null)} size="xl" title={`${card.recipient.name}, ${formatDay(card.workDate)}`}>
-                  <JobCardSheet key={`${card.id}-${card.status}`} card={card} bare onSaved={() => { setOpenId(null); day.reload(); }} />
+                  <JobCardSheet card={card} bare onSaved={() => { setOpenId(null); day.reload(); }} />
                   <Decide card={card} onDone={() => { setOpenId(null); day.reload(); }} />
                 </Modal>
               )}
@@ -205,6 +268,138 @@ function DayTab() {
         }}
       </Loaded>
     </section>
+  );
+}
+
+const STATUSES: CardStatus[] = ['APPROVED', 'SUBMITTED', 'RETURNED', 'OPEN', 'CLOSED'];
+
+/** Every timesheet of a period and where it stands, then the month's approved hours. */
+function TimesheetsTab() {
+  const toast = useToast();
+  const [from, setFrom] = useState(`${today().slice(0, 7)}-01`);
+  const [to, setTo] = useState(today());
+  const [status, setStatus] = useState<CardStatus | ''>('');
+  const [person, setPerson] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const report = useApi<TimesheetReport>(`/job-cards/timesheets?from=${from}&to=${to}`);
+  const people = [...new Map((report.data?.rows ?? []).map((r) => [r.recipient.id, r.recipient.name]))].sort((a, b) => a[1].localeCompare(b[1]));
+  // Someone with no timesheet in the new dates isn't a choice there.
+  const chosen = people.some(([id]) => id === person) ? person : '';
+  const query = new URLSearchParams({ from, to, ...(status ? { status } : {}), ...(chosen ? { recipientId: chosen } : {}) });
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="From" htmlFor="ts-from"><Input id="ts-from" type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></Field>
+        <Field label="To" htmlFor="ts-to"><Input id="ts-to" type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
+        <Field label="Person" htmlFor="ts-person">
+          <Select id="ts-person" value={chosen} onChange={(e) => setPerson(e.target.value)}>
+            <option value="">Everyone</option>
+            {people.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </Select>
+        </Field>
+        <Button size="sm" variant="secondary" onClick={() => void downloadFrom(`/job-cards/timesheets/export?${query}`, `Timesheets ${from} to ${to}.xlsx`).catch((e: unknown) => { const t = errorToast(e); toast.error(t.title, t.description); })}>Download Excel</Button>
+      </div>
+      <Loaded from={report}>
+        {(d) => {
+          // The dates before stay until the new ones come.
+          if (d.from !== from || d.to !== to) return <Skeleton h={160} />;
+          const theirs = d.rows.filter((r) => !chosen || r.recipient.id === chosen);
+          const rows = theirs.filter((r) => !status || r.status === status);
+          return (
+            <>
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Show">
+                {(['', ...STATUSES] as const).map((s) => (
+                  <Button key={s} size="sm" aria-pressed={status === s} variant={status === s ? 'primary' : 'ghost'} onClick={() => setStatus(s)}>
+                    {s ? CARD_STATUS_LABEL[s] : 'All'} ({s ? theirs.filter((r) => r.status === s).length : theirs.length})
+                  </Button>
+                ))}
+              </div>
+              {rows.length === 0 ? <EmptyState title="No timesheets" description="None for these dates and choices." /> : (
+                <div className="overflow-x-auto surface-card">
+                  <table className="w-full text-sm" aria-label="Timesheets">
+                    <thead>
+                      <tr className="text-left text-surface-500 border-b border-surface-200">
+                        <th className="py-2 px-3">Day</th><th className="py-2 px-2">Person</th><th className="py-2 px-2">Status</th><th className="py-2 px-2">Work</th>
+                        <th className="py-2 px-2 text-right">Job hours</th><th className="py-2 px-2">Clocked</th><th className="py-2 px-2 text-right">For pay</th><th className="py-2 px-2 text-right">Overtime</th><th className="py-2 px-2">Decided by</th><th className="py-2 px-3" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.id} className="border-b border-surface-100 align-top">
+                          <td className="py-2 px-3 whitespace-nowrap">{formatDay(r.workDate)}</td>
+                          <td className="py-2 px-2"><span className="font-medium">{r.recipient.name}</span> <span className="text-xs text-surface-500">{r.recipient.trade}</span></td>
+                          <td className="py-2 px-2">{r.status ? <Badge tone={CARD_STATUS_TONE[r.status]}>{CARD_STATUS_LABEL[r.status]}</Badge> : <Badge tone="neutral">{r.absence ? ABSENCE_LABEL[r.absence] : 'No job card'}</Badge>}{r.note && <p className="text-xs text-surface-600 mt-1">{r.note}</p>}</td>
+                          <td className="py-2 px-2">{r.work.length ? r.work.map((w) => <div key={w.what}>{w.what}{w.minutes > 0 && `, ${hours(w.minutes)}`}</div>) : '—'}</td>
+                          <td className="py-2 px-2 text-right text-num">{r.absence ? '—' : hours(r.minutes)}</td>
+                          <td className="py-2 px-2 whitespace-nowrap text-num">{r.clock ? `${r.clock.in}–${r.clock.out ?? 'no out'}` : '—'}</td>
+                          <td className="py-2 px-2 text-right text-num">{r.paidMinutes === null ? '—' : hours(r.paidMinutes)}</td>
+                          <td className="py-2 px-2 text-right text-num">{r.overtimeMinutes === null ? '—' : hours(r.overtimeMinutes)}</td>
+                          <td className="py-2 px-2">{r.decidedBy ?? '—'}{r.decidedOn && <span className="text-xs text-surface-500"> {formatDay(r.decidedOn)}</span>}</td>
+                          <td className="py-2 px-3 text-right">{r.kind === 'CARD'
+                            ? <Button size="sm" variant="secondary" onClick={() => setOpenId(r.id)} aria-label={`Open ${r.recipient.name}'s timesheet of ${formatDay(r.workDate)}`}>Open</Button>
+                            : null}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <PayTable pay={d.pay.filter((p) => !chosen || p.recipient.id === chosen)} />
+            </>
+          );
+        }}
+      </Loaded>
+      {openId && <CardModal id={openId} onClose={() => setOpenId(null)} onDone={() => { setOpenId(null); report.reload(); }} />}
+      <div className="pt-4"><h2 className="text-base font-semibold">Hours on jobs for the month</h2><p className="text-sm text-surface-600">For costing jobs, not for pay.</p></div>
+      <OvertimeTab />
+    </section>
+  );
+}
+
+/** Each person's hours for pay over the period, from the clock times. */
+function PayTable({ pay }: { pay: TimesheetReport['pay'] }) {
+  if (!pay.length) return null;
+  return (
+    <div className="pt-4 space-y-2">
+      <h2 className="text-base font-semibold">Hours for pay</h2>
+      <p className="text-sm text-surface-600">From the clock times, less lunch, whether or not they were booked to a job. Coming in before the day starts isn’t counted, unless work from then was approved.</p>
+      <div className="overflow-x-auto surface-card">
+        <table className="w-full text-sm" aria-label="Hours for pay">
+          <thead>
+            <tr className="text-left text-surface-500 border-b border-surface-200">
+              <th className="py-2 px-3">Person</th>{['Days', 'Hours', 'Ordinary', 'Weekday OT', 'Saturday', 'Sunday', 'Holiday', 'Leave', 'Sick', 'Absent'].map((h) => <th key={h} className="py-2 px-2 text-right">{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {pay.map((p) => (
+              <tr key={p.recipient.id} className="border-b border-surface-100">
+                <td className="py-2 px-3">{p.recipient.name}{p.noClockOut > 0 && <span className="text-xs text-warning-700"> {p.noClockOut} {p.noClockOut === 1 ? 'day' : 'days'} with no clock-out</span>}</td>
+                <td className="py-2 px-2 text-right text-num">{p.days}</td>
+                {[p.minutes, p.split.ordinary, p.split.weekdayOvertime, p.split.saturday, p.split.sunday, p.split.holiday].map((m, i) => <td key={i} className={`py-2 px-2 text-right text-num ${i === 0 ? 'font-medium' : ''}`}>{hours(m)}</td>)}
+                {[p.leave, p.sick, p.absent].map((n, i) => <td key={i} className="py-2 px-2 text-right text-num">{n || '—'}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function CardModal({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => void }) {
+  const card = useApi<JobCard>(`/job-cards/${id}`);
+  const c = card.data;
+  return (
+    <Modal open onClose={onClose} size="xl" title={c ? `${c.recipient.name}, ${formatDay(c.workDate)}` : 'Timesheet'}>
+      <Loaded from={card}>
+        {(data) => (
+          <>
+            <JobCardSheet card={data} bare onSaved={onDone} />
+            <Decide card={data} onDone={onDone} />
+          </>
+        )}
+      </Loaded>
+    </Modal>
   );
 }
 
@@ -258,6 +453,7 @@ function Decide({ card, onDone }: { card: JobCard; onDone: () => void }) {
       {card.canDecide && <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsking('return')}>Send back</Button>}
       {card.canReopen && <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsking('reopen')}>Reopen</Button>}
       {card.holdUp && <span className="text-sm text-warning-700">{card.holdUp}</span>}
+      {card.lateWithNoReason && <span className="text-sm text-warning-700">It runs past midnight or the overtime hours, with no reason given.</span>}
     </div>
   );
 }
@@ -289,7 +485,7 @@ function ClockTab() {
   return (
     <section>
       <div className="mb-4"><DayPicker date={date} onChange={setDate} max={today()} /></div>
-      <Loaded from={day}>{(d) => (d.workDate === date ? <ClockForm key={`${d.workDate}-${JSON.stringify(d.people)}`} day={d} onSaved={day.reload} /> : <Skeleton h={160} />)}</Loaded>
+      <Loaded from={day}>{(d) => (d.workDate === date ? <><ClockForm key={`${d.workDate}-${JSON.stringify(d.people)}`} day={d} onSaved={day.reload} /><AwayForm key={`away-${d.workDate}`} day={d} onSaved={day.reload} /></> : <Skeleton h={160} />)}</Loaded>
     </section>
   );
 }
@@ -299,6 +495,11 @@ function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
   const [rows, setRows] = useState(() => Object.fromEntries(day.people.map((p) => [p.recipient.id, { in: p.clockIn ?? '', out: p.clockOut ?? '' }])));
   const [pasted, setPasted] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Who has a long shift, waiting to be confirmed. */
+  const [long, setLong] = useState<string[]>([]);
+  // Only what was changed here is saved: someone else may have loaded the rest meanwhile.
+  const changed = day.people.filter((p) => !p.locked && ((p.clockIn ?? '') !== rows[p.recipient.id]!.in || (p.clockOut ?? '') !== rows[p.recipient.id]!.out));
+  const isLong = (id: string) => { const r = rows[id]!; return !!r.in && !!r.out && shiftMinutes(r.in, r.out) > LONG_SHIFT_HOURS * 60; };
   const set = (id: string, k: 'in' | 'out', v: string) => setRows({ ...rows, [id]: { ...rows[id]!, [k]: v } });
 
   function fillPasted() {
@@ -309,10 +510,13 @@ function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
     if (n) { toast.success(`${n} filled in. Check them, then save.`); setPasted(''); }
   }
 
-  async function save() {
+  async function save(sure = false) {
+    const check = changed.filter((p) => isLong(p.recipient.id));
+    if (check.length && !sure) { setLong(check.map((p) => `${p.recipient.name}, ${hours(shiftMinutes(rows[p.recipient.id]!.in, rows[p.recipient.id]!.out))}`)); return; }
+    setLong([]);
     setBusy(true);
     try {
-      const people = day.people.filter((p) => !p.locked).map((p) => ({ recipientId: p.recipient.id, clockIn: rows[p.recipient.id]!.in || null, clockOut: rows[p.recipient.id]!.out || null }));
+      const people = changed.map((p) => ({ recipientId: p.recipient.id, clockIn: rows[p.recipient.id]!.in || null, clockOut: rows[p.recipient.id]!.out || null, ...(isLong(p.recipient.id) ? { long: true } : {}) }));
       await api.put(`/clock-times/${day.workDate}`, { people });
       toast.success('Clock times saved.');
       onSaved();
@@ -337,7 +541,7 @@ function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
       </details>
       <div className="overflow-x-auto surface-card">
         <table className="w-full text-sm" aria-label={`Clock times for ${day.workDate}`}>
-          <thead><tr className="text-left text-surface-500 border-b border-surface-200"><th className="py-2 px-3">Person</th><th className="py-2 px-2">Time in</th><th className="py-2 px-2">Time out</th><th className="py-2 px-3">Saved hours, less lunch</th></tr></thead>
+          <thead><tr className="text-left text-surface-500 border-b border-surface-200"><th className="py-2 px-3">Person</th><th className="py-2 px-2">Time in</th><th className="py-2 px-2">Time out</th><th className="py-2 px-3">Saved hours, less any lunch</th></tr></thead>
           <tbody>
             {day.people.map((p) => {
               const r = rows[p.recipient.id]!;
@@ -348,6 +552,7 @@ function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
                   <td className="py-2 px-2"><Input type="time" className="w-32" disabled={p.locked} value={r.out} onChange={(e) => set(p.recipient.id, 'out', e.target.value)} aria-label={`Time out, ${p.recipient.name}`} /></td>
                   <td className="py-2 px-3">
                     {p.locked ? <span className="text-surface-500">{hours(p.atWorkMinutes ?? 0)}, approved</span>
+                      : p.absence && !r.in ? <Badge tone="info">{ABSENCE_LABEL[p.absence]}</Badge>
                       : r.in && !r.out ? <Badge tone="warning">No clock-out: counts as zero</Badge>
                         : p.atWorkMinutes === null ? '—' : hours(p.atWorkMinutes)}
                   </td>
@@ -357,8 +562,64 @@ function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
           </tbody>
         </table>
       </div>
-      <div className="mt-4"><Button variant="primary" loading={busy} onClick={() => void save()}>Save clock times</Button></div>
+      {long.length > 0 && (
+        <Alert tone="warning" title={`Over ${LONG_SHIFT_HOURS} hours at work`} className="mt-4">
+          <p>{long.join('; ')}. Are the times the right way round?</p>
+          <div className="flex gap-2 mt-2">
+            <Button size="sm" variant="secondary" loading={busy} onClick={() => void save(true)}>They are right, save</Button>
+            <Button size="sm" variant="ghost" onClick={() => setLong([])}>Change them</Button>
+          </div>
+        </Alert>
+      )}
+      <div className="mt-4"><Button variant="primary" loading={busy} disabled={changed.length === 0} onClick={() => void save()}>Save clock times</Button></div>
     </>
+  );
+}
+
+/** Marking someone on leave, sick or absent, for a day or several. */
+function AwayForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
+  const toast = useToast();
+  const [who, setWho] = useState('');
+  const [kind, setKind] = useState<AbsenceKind | 'CLEAR'>('LEAVE');
+  const [from, setFrom] = useState(day.workDate);
+  const [to, setTo] = useState(day.workDate);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    setBusy(true);
+    try {
+      const { days } = await api.put<{ days: string[] }>('/absences', { recipientId: who, kind: kind === 'CLEAR' ? null : kind, from, to });
+      const name = day.people.find((p) => p.recipient.id === who)?.recipient.name;
+      toast.success(`${name}: ${kind === 'CLEAR' ? 'cleared' : ABSENCE_LABEL[kind].toLowerCase()}, ${days.length} working ${days.length === 1 ? 'day' : 'days'}.`);
+      setWho('');
+      onSaved();
+    } catch (err) { const t = errorToast(err); toast.error(t.title, t.description); } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="surface-card p-4 mt-6">
+      <summary className="font-medium cursor-pointer">Someone on leave, sick or absent?</summary>
+      <div className="flex flex-wrap items-end gap-3 mt-3">
+        <Field label="Person away" htmlFor="away-who">
+          <Select id="away-who" value={who} onChange={(e) => setWho(e.target.value)}>
+            <option value="">Choose…</option>
+            {day.people.map((p) => <option key={p.recipient.id} value={p.recipient.id}>{p.recipient.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Why" htmlFor="away-kind">
+          <Select id="away-kind" value={kind} onChange={(e) => setKind(e.target.value as AbsenceKind | 'CLEAR')}>
+            {(Object.keys(ABSENCE_LABEL) as AbsenceKind[]).map((k) => <option key={k} value={k}>{ABSENCE_LABEL[k]}</option>)}
+            <option value="CLEAR">Not away after all</option>
+          </Select>
+        </Field>
+        <Field label="First day" htmlFor="away-from"><Input id="away-from" type="date" value={from} onChange={(e) => { if (!e.target.value) return; setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value); }} /></Field>
+        <Field label="Last day" htmlFor="away-to"><Input id="away-to" type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
+        <Button variant="secondary" loading={busy} disabled={!who} onClick={() => void save()}>Save</Button>
+      </div>
+      <p className="text-sm text-surface-600 mt-2">They get no job card for those days, and aren’t counted as idle.</p>
+    </details>
   );
 }
 

@@ -7,6 +7,8 @@
 // on the day it runs. A card's cut-off is put in the future where one is sent.
 //
 // Run with: npm run test:integration
+import ExcelJS from 'exceljs';
+import { timesheetReport, timesheetXlsx } from '../src/modules/project-control/timesheet-report.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -24,7 +26,7 @@ interface Step { id: string; name: string; progress: number; phase: string | nul
 interface Schedule { id: string; steps: Step[] }
 interface Card {
   id: string; status: string; workDate: string; recipient: { id: string }; plannedMinutes: number; plannedUnallocatedMinutes: number; atWorkMinutes: number; bookedMinutes: number; unallocatedMinutes: number;
-  lines: Array<{ id: string; stepId: string; stepName: string; plannedMinutes: number; neededMinutes: number; workedBeforeMinutes: number; partDone: number | null }>; holdUp: string | null; canFill: boolean; canDecide: boolean;
+  lines: Array<{ id: string; stepId: string; stepName: string; plannedMinutes: number; neededMinutes: number; workedBeforeMinutes: number; partDone: number | null }>; holdUp: string | null; canFill: boolean; canDecide: boolean; extra: boolean;
 }
 
 // Monday 2 to Friday 6 February 2026.
@@ -43,6 +45,7 @@ describe('Job cards over real HTTP', () => {
   let timekeeper: Api;
   let sipho: { api: Api; id: string };
   let lerato: string;
+  let leratoApi: Api;
   let schedule: Schedule;
   const step = (name: string) => schedule.steps.find((s) => s.name === name)!;
 
@@ -65,7 +68,7 @@ describe('Job cards over real HTTP', () => {
     lines: lines.map(([name, workedHours, outcome, leftHours, reason]) => ({ id: card.lines.find((l) => l.stepName === name)!.id, workedHours, outcome, leftHours: leftHours ?? null, reason: reason ?? null })),
   });
   const clock = (day: string, recipientId: string, clockIn: string | null, clockOut: string | null) =>
-    hr<ApiErrorBody>('PUT', `/clock-times/${day}`, { people: [{ recipientId, clockIn, clockOut }] });
+    hr<ApiErrorBody>('PUT', `/clock-times/${day}`, { people: [{ recipientId, clockIn, clockOut, long: true }] });
 
   beforeAll(async () => {
     server = await startServer({ procurementEnabled: true });
@@ -81,7 +84,9 @@ describe('Job cards over real HTTP', () => {
       return r.body.id;
     };
     sipho = { api: account.api, id: await person('Sipho', account.id) };
-    lerato = await person('Lerato');
+    const second = await user('lerato', 'TIMEKEEPER');
+    leratoApi = second.api;
+    lerato = await person('Lerato', second.id);
     expect((await admin('POST', '/projects', { projectNumber, name: `Job cards ${run}`, client: 'A client', status: 'ACTIVE' })).status).toBe(201);
     schedule = (await admin<Schedule>('POST', `/projects/${projectNumber}/schedules`, { name: 'Main' })).body;
   });
@@ -162,8 +167,10 @@ describe('Job cards over real HTTP', () => {
 
     it('take the place of a day on Timesheets', async () => {
       const res = await timekeeper<ApiErrorBody>('POST', '/timesheets', { recipientId: sipho.id, workDate: MON, clockIn: `${MON}T07:00`, clockOut: `${MON}T16:00`, entries: [] });
-      expect(res.status).toBe(409);
+      expect(res.status).toBe(403);
       expect(res.body.error.message).toMatch(/job card/);
+      const own = await leratoApi<ApiErrorBody>('POST', '/timesheets', { recipientId: lerato, workDate: MON, clockIn: `${MON}T07:00`, clockOut: `${MON}T16:00`, entries: [] });
+      expect([own.status, own.body.error.message]).toEqual([409, expect.stringMatching(/has a job card/)]);
     });
   });
 
@@ -192,7 +199,7 @@ describe('Job cards over real HTTP', () => {
       expect((await clock(MON, sipho.id, '07:00', null)).status).toBe(200);
       expect(await cardOf(sipho.id, MON)).toMatchObject({ atWorkMinutes: 0, holdUp: expect.stringMatching(/No clock-out/) });
       expect((await clock(MON, sipho.id, '07:00', '09:00')).status).toBe(200);
-      expect((await cardOf(sipho.id, MON)).holdUp).toMatch(/only 1 h clocked/);
+      expect((await cardOf(sipho.id, MON)).holdUp).toMatch(/only 2 h clocked/);
       expect((await clock(MON, sipho.id, '07:00', '16:00')).status).toBe(200);
       expect(await cardOf(sipho.id, MON)).toMatchObject({ atWorkMinutes: 480, unallocatedMinutes: 300, holdUp: null, canDecide: true });
     });
@@ -208,12 +215,10 @@ describe('Job cards over real HTTP', () => {
       expect((await cardOf(sipho.id, MON)).lines[0]).toMatchObject({ neededMinutes: card.lines[0]!.neededMinutes, workedBeforeMinutes: 0, partDone: 75 });
       expect(card.lines[0]!.neededMinutes).not.toBe(60);
 
-      // Captured from paper by the Workshop Manager: someone else agrees it.
       const other = await cardOf(lerato, MON);
       await keepOpen(other.id);
-      expect((await fill(wm, other, [['Cut', 5, 'MORE_NEEDED', 5, 'Waited for the crane']])).status).toBe(200);
+      expect((await fill(leratoApi, other, [['Cut', 5, 'MORE_NEEDED', 5, 'Waited for the crane']])).status).toBe(200);
       await clock(MON, lerato, '07:00', '18:00');
-      expect((await wm('POST', `/job-cards/${other.id}/approve`)).status).toBe(403);
       const director = (await user('director', 'DIRECTOR')).api;
       expect((await director('POST', `/job-cards/${other.id}/approve`)).status).toBe(200);
 
@@ -270,7 +275,7 @@ describe('Job cards over real HTTP', () => {
       await keepOpen(mine.id);
       await keepOpen(other.id);
       await fill(sipho.api, mine, [['Cut', 1, 'FINISHED']]);
-      await fill(timekeeper, other, [['Cut', 5, 'FINISHED']]);
+      await fill(leratoApi, other, [['Cut', 5, 'FINISHED']]);
       // Sent but not yet agreed: Wednesday's card already takes the next step, not this one again.
       // The cut-off's tick, late on Wednesday, issued that day's cards already: as if it hadn't.
       await prisma.jobCard.deleteMany({ where: { workDate: new Date(WED), recipientId: { in: [sipho.id, lerato] } } });
@@ -294,7 +299,7 @@ describe('Job cards over real HTTP', () => {
       await reload();
       expect(step('Cut')).toMatchObject({ progress: 64, actualEnd: null });
       const again = await cardOf(lerato, TUE);
-      expect((await fill(timekeeper, again, [['Cut', 5, 'FINISHED']])).body.status).toBe('SUBMITTED');
+      expect((await fill(leratoApi, again, [['Cut', 5, 'FINISHED']])).body.status).toBe('SUBMITTED');
       expect((await wm('POST', `/job-cards/${card.id}/approve`)).status).toBe(200);
       await reload();
       expect(step('Cut').progress).toBe(100);
@@ -307,19 +312,19 @@ describe('Job cards over real HTTP', () => {
       expect(JSON.stringify(res.body)).toMatch(/job card/);
     });
 
-    it('is never decided by anyone who ever filled it in, and needs a reason when the day runs past midnight', async () => {
+    it('is never decided by anyone who ever filled it in, and keeps that a day ran past midnight', async () => {
       const card = await cardOf(sipho.id, WED);
       await keepOpen(card.id);
-      expect((await fill(wm, card, [['Weld', 8, 'MORE_NEEDED', 8]], false)).status).toBe(200);
+      // As the Workshop Manager could, until only its own person filled in a card.
+      const wmUser = await prisma.user.findFirstOrThrow({ where: { email: `it-jc-workshop-${run}@example.test` } });
+      await prisma.auditLogEntry.create({ data: { entityType: 'JobCard', entityId: card.id, action: 'JOB_CARD_SAVED', actorId: wmUser.id } });
       expect((await fill(sipho.api, card, [['Weld', 8, 'MORE_NEEDED', 8]])).body.status).toBe('SUBMITTED');
       await clock(WED, sipho.id, '07:00', '00:30');
       expect((await cardOf(sipho.id, WED)).canDecide).toBe(false);
       expect((await wm('POST', `/job-cards/${card.id}/approve`)).status).toBe(403);
       expect((await wm('POST', `/job-cards/${card.id}/return`, { reason: 'x' })).status).toBe(403);
       const director = (await user('director2', 'DIRECTOR')).api;
-      const late = await director<ApiErrorBody>('POST', `/job-cards/${card.id}/approve`);
-      expect(late.status).toBe(409);
-      expect(late.body.error.message).toMatch(/midnight/);
+      expect((await director<{ lateWithNoReason: boolean }>('GET', `/job-cards/${card.id}`)).body.lateWithNoReason).toBe(true);
       await clock(WED, sipho.id, '07:00', '16:00');
       expect((await director('POST', `/job-cards/${card.id}/approve`)).status).toBe(200);
       expect((await wm('POST', `/job-cards/${card.id}/reopen`, { reason: 'x' })).status).toBe(403);
@@ -339,6 +344,34 @@ describe('Job cards over real HTTP', () => {
     }
     const idle = await wm<{ people: Array<{ recipient: { id: string }; idleDays: number; idleFlag: boolean }> }>('GET', '/job-cards/busy/2026-02-19');
     expect(idle.body.people.find((p) => p.recipient.id === lerato)).toMatchObject({ idleDays: 9, idleFlag: true });
+  });
+
+  it('lists every timesheet with where it stands', async () => {
+    interface Row { kind: string; workDate: string; status: string; minutes: number; overtimeMinutes: number | null; decidedBy: string | null; note: string | null; recipient: { id: string } }
+    const list = async (q: string) => (await wm<{ rows: Row[] }>('GET', `/job-cards/timesheets?from=2026-02-01&to=2026-02-28${q}`)).body.rows.filter((r) => [sipho.id, lerato].includes(r.recipient.id));
+    const all = await list('');
+    const mon = all.find((r) => r.recipient.id === sipho.id && r.workDate === MON);
+    expect(mon).toMatchObject({ kind: 'CARD', status: 'APPROVED', minutes: 180, paidMinutes: 480, overtimeMinutes: 0, decidedBy: `workshop ${run}` });
+    // A card and the day posted from it are one timesheet.
+    expect(new Set(all.map((r) => `${r.recipient.id}${r.workDate}`)).size).toBe(all.length);
+    const closed = await list('&status=CLOSED');
+    expect(closed.length).toBeGreaterThan(0);
+    expect(closed.every((r) => r.status === 'CLOSED' && r.minutes === 0)).toBe(true);
+    expect((await list(`&recipientId=${sipho.id}`)).every((r) => r.recipient.id === sipho.id)).toBe(true);
+    // One sent back, with its reason, until it is sent again.
+    const back = await prisma.jobCard.findFirstOrThrow({ where: { recipientId: lerato, status: 'CLOSED' } });
+    expect((await wm('POST', `/job-cards/${back.id}/reopen`, { reason: 'Was at work' })).status).toBe(200);
+    expect(await list('&status=RETURNED')).toEqual(expect.arrayContaining([expect.objectContaining({ workDate: back.workDate.toISOString().slice(0, 10), note: 'Was at work', decidedBy: `workshop ${run}` })]));
+    await prisma.jobCard.update({ where: { id: back.id }, data: { status: 'CLOSED' } });
+    // In Excel, the second sheet is the hours for pay, from the clock times.
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await timesheetXlsx(await timesheetReport({ from: MON, to: MON, recipientId: sipho.id }))) as unknown as ArrayBuffer);
+    expect((wb.getWorksheet('Hours for pay')!.getRow(4).values as unknown[]).slice(3, 6)).toEqual([1, 8, 8]);
+    for (const q of ['?from=2026-02-28&to=2026-02-01', '?from=2026-01-01&to=2026-12-31', '?from=2026-02-01&to=2026-02-28&status=NOPE']) {
+      expect((await wm('GET', `/job-cards/timesheets${q}`)).status).toBe(400);
+    }
+    expect((await sipho.api('GET', '/job-cards/timesheets?from=2026-02-01&to=2026-02-28')).status).toBe(403);
+    expect((await sipho.api('GET', '/job-cards/timesheets/export?from=2026-02-01&to=2026-02-28')).status).toBe(403);
   });
 
   it('finishes a delivery when Stores has received its order', async () => {
@@ -370,11 +403,77 @@ describe('Job cards over real HTTP', () => {
     for (const day of ['2026-02-05', '2026-02-06', '2026-02-23', '2026-02-24']) {
       await Promise.all([
         tickJobCards(morning(day)),
-        timekeeper('POST', '/timesheets', { recipientId: lerato, workDate: day, clockIn: `${day}T07:00`, clockOut: `${day}T16:00`, entries: [] }),
+        leratoApi('POST', '/timesheets', { recipientId: lerato, workDate: day, clockIn: `${day}T07:00`, clockOut: `${day}T16:00`, entries: [] }),
       ]);
       const where = { recipientId: lerato, workDate: new Date(day) };
       expect(await prisma.jobCard.count({ where }) + await prisma.timesheet.count({ where })).toBe(1);
     }
+  });
+
+  describe('a day off', () => {
+    const dayAgo = (n: number) => new Date(Date.now() + 2 * 3_600_000 - n * 86_400_000).toISOString().slice(0, 10);
+    const day = dayAgo(1);
+    interface Mine { daysOff: { days: string[]; work: Array<{ stepId: string; stepName: string }> } }
+    let closedDays: string;
+    let extra: string;
+    let blocked: string;
+    const start = (stepIds: string[], api = sipho.api, workDate = day) => api<Card & ApiErrorBody>('POST', '/job-cards/mine', { workDate, stepIds });
+
+    beforeAll(async () => {
+      const setting = { key: 'projects.closedDays' };
+      closedDays = (await prisma.setting.findUniqueOrThrow({ where: setting })).value as string;
+      await prisma.setting.update({ where: setting, data: { value: `${closedDays}\n${day}\n${dayAgo(0)}` } });
+      const other = (await admin<Schedule>('POST', `/projects/${projectNumber}/schedules`, { name: 'Weekend' })).body;
+      let s = (await admin<Schedule>('POST', `/project-schedules/${other.id}/steps`, { name: 'Repair', baselineStart: MON, baselineEnd: MON })).body;
+      extra = s.steps[0]!.id;
+      s = (await admin<Schedule>('POST', `/project-schedules/${other.id}/steps`, { name: 'Repaint', after: [extra], baselineStart: TUE, baselineEnd: TUE })).body;
+      blocked = s.steps.find((x) => x.name === 'Repaint')!.id;
+      for (const id of [extra, blocked]) expect((await admin('PUT', `/project-steps/${id}/crew`, { crew: [{ recipientId: sipho.id, plannedHours: 10 }] })).status).toBe(200);
+      expect((await admin('PATCH', `/project-schedules/${other.id}`, { status: 'ACTIVE' })).status).toBe(200);
+    });
+    afterAll(() => prisma.setting.update({ where: { key: 'projects.closedDays' }, data: { value: closedDays } }));
+
+    it('offers its own person the days and the jobs that can be worked on', async () => {
+      const { daysOff } = (await sipho.api<Mine>('GET', '/job-cards/mine')).body;
+      expect(daysOff.days).toEqual(expect.arrayContaining([day, dayAgo(0)]));
+      const ids = daysOff.work.map((w) => w.stepId);
+      expect(ids).toContain(extra);
+      expect(ids).not.toContain(blocked);
+    });
+
+    it('refuses a working day, the future, work that is blocked, and anyone not linked to a worker', async () => {
+      expect((await start([extra], sipho.api, MON)).status).toBe(409);
+      expect((await start([extra], sipho.api, dayAgo(-1))).status).toBe(409);
+      expect((await start([blocked])).status).toBe(400);
+      expect((await start([extra], wm)).status).toBe(400);
+    });
+
+    it('is one card, however often it is started, and never also a day recorded by hand', async () => {
+      const all = await Promise.all([start([extra]), start([extra])]);
+      expect(all.map((r) => r.status).sort()).toEqual([201, 409]);
+      const byHand = await timekeeper('POST', '/timesheets', { recipientId: sipho.id, workDate: day, clockIn: `${day}T07:00`, clockOut: `${day}T12:00`, entries: [] });
+      expect(byHand.status).toBe(403);
+    });
+
+    it('asks why, then is approved and counted as any other', async () => {
+      const card = await cardOf(sipho.id, day);
+      expect(card).toMatchObject({ extra: true, plannedUnallocatedMinutes: 0, unallocatedMinutes: 0 });
+      const bare = await fill(sipho.api, card, [['Repair', 4, 'MORE_NEEDED', 6]]);
+      expect(bare.body.error.message).toMatch(/day off/);
+      expect((await fill(sipho.api, card, [['Repair', 4, 'MORE_NEEDED', 6, 'Breakdown']])).status).toBe(200);
+      expect((await clock(day, sipho.id, '07:00', '12:00')).status).toBe(200);
+      const done = await wm<Card & ApiErrorBody>('POST', `/job-cards/${card.id}/approve`);
+      expect(done.status, JSON.stringify(done.body)).toBe(200);
+      expect(await prisma.timeEntry.aggregate({ where: { stepId: extra, timesheet: { status: 'APPROVED' } }, _sum: { minutes: true } })).toMatchObject({ _sum: { minutes: 240 } });
+      expect((await prisma.projectStep.findUniqueOrThrow({ where: { id: extra } })).progress).toBe(40);
+    });
+
+    it('says who has no sign-in to fill in their own', async () => {
+      await prisma.recipient.update({ where: { id: lerato }, data: { userId: null } });
+      const { noSignIn } = (await wm<{ noSignIn: string[] }>('GET', `/job-cards/day/${day}`)).body;
+      expect(noSignIn).toContain(`Lerato ${run}`);
+      expect(noSignIn).not.toContain(`Sipho ${run}`);
+    });
   });
 
   it('migration 101 rolls back', async () => {

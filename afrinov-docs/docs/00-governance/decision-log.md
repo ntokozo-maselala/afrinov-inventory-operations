@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Ntokozo Maselala" body=62a8f6be8c67 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Ntokozo Maselala" body=1ad84183025b -->
 
 # Architecture & Product Decision Log
 
@@ -3130,7 +3130,7 @@ with the workshop.
 - **The person says hours and whether it is finished**: yes, no with the hours
   still needed, or not started. Percentages are worked out, never typed; a step
   with a crew takes its progress from approved cards. Unallocated time is the
-  clocked time, less an hour's lunch, less the hours booked.
+  clocked time, less any lunch it covers, less the hours booked.
 - **HR loads clock times only** (`HR` role, `load:clock_times`). No clock-out
   counts as zero until HR puts it right.
 - **Approval** is by the Workshop Manager or the Director, never of their own
@@ -3146,7 +3146,52 @@ with the workshop.
   overtime. A day that runs past midnight or the overtime window needs a
   reason on its card, as on Timesheets (ADR-060).
 
+**Amended 2026-12-08:** the Timesheets page is gone, as people fill in their own
+on Job cards. Its overtime report, and recording a day without a card (cards go
+out on working days only), are tabs there; `/timesheets` leads there. The list
+of days not recorded is no longer shown. The working days themselves, and their
+API, stay: approved cards post to them. A worker also starts their own card for
+a weekend or other closed day (`POST /job-cards/mine`): its lines have nothing
+planned, which is how it is told apart (`isExtra`), so it needs no hours and
+leaves no idle day. The Timekeeper role stays until every worker has a sign-in
+linked on Recipients, which *Everyone* on Job cards shows. Lunch (12:00 to 13:00)
+comes off only as far as the clocked time covers it, so a morning of 07:00 to
+11:00 is four hours, not three. The overtime report is now the foot of a
+*Timesheets* tab, which lists every timesheet of a period by status
+(`timesheetReport`).
+
+**Amended again 2026-12-08, after running the edge cases:**
+- **Hours for pay come from the clock times** (`paidSplit`), less lunch, with
+  overtime judged on them, card or no card. On an ordinary weekday, clocking in
+  before the ordinary start isn't paid unless approved work began then. A
+  project is still costed at the hours booked to it. This replaces "Pay is left
+  out" above: the system gives the hours, not the rand.
+- **Work not on the card can be added** by its person: a step of any job under
+  way, or a workshop activity. Someone not on the step's crew gives hours only.
+  Planned work can't be taken off. A card with nothing on it isn't sent.
+- **HR marks people away** (`absences`: leave, sick, absent): no card is made,
+  and it isn't idle time.
+- **A missing clock-out, or a late finish without a reason, no longer blocks.**
+  The first stops only the approval; a reason is asked for at sending, and an
+  approver sees when there isn't one.
+- **Clock times** still to come, or the same in and out, are refused; over
+  14 hours is confirmed.
+- **Cards missed while the server was off** are made when it is back, up to
+  seven days.
+- **Progress** is worked out again when the crew changes or a day without a card
+  is approved; a step reaches 100% only when everyone on it says it is finished.
+  **Rework** gives a finished step more hours, with a reason.
+- **A person takes back** a card they sent until it is decided. Hours on a
+  schedule cancelled since are still accepted. A difference of up to 15 minutes
+  needs no reason, and finished with no hours needs one.
+- **Only its own person fills in, sends or takes back a timesheet** (the owner,
+  8 Dec 2026). This replaces "printed and captured" above: someone with no
+  sign-in can't send one, so it closes at zero for the job, and their pay still
+  comes from the clock. The same holds for a day without a card once job
+  cards have started (`needOwnDay`): weekend work goes on the person's own card,
+  and a draft left from before can only be deleted.
+- A card for a day off is now marked `day_off`, which replaces `isExtra`.
+
 **Consequences:** Migrations 100 (the `HR` role value; no rollback) and 101
-(rollback tested). Work that isn't on the card can't be added that day, and
-leave isn't recorded, so a day off closes at zero. Who approves office staff
+and 102 (rollbacks tested). Who approves office staff
 and managers is not decided.

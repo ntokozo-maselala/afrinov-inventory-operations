@@ -330,7 +330,7 @@ export const SETTING_CATALOG: readonly SettingDefinition[] = [
   { key: 'projects.dailyOvertimeLimit', type: 'number', category: 'projects', description: 'Overtime hours in one day above which the day is flagged for whoever approves it. The Basic Conditions of Employment Act allows 3.', default: 3, validate: RANGE(0, 24) },
   { key: 'projects.weeklyOvertimeLimit', type: 'number', category: 'projects', description: 'Overtime hours in one week, Monday to Sunday, above which the day is flagged for whoever approves it. The Basic Conditions of Employment Act allows 10.', default: 10, validate: RANGE(0, 168) },
   // Job cards (ADR-073): off until a day is set.
-  { key: 'projects.jobCardsFrom', type: 'string', category: 'projects', description: 'The day job cards start, as YYYY-MM-DD. From then on, every worker and contractor with a trade gets a job card each working morning, and their timesheet is filled in beside it. Leave blank to keep recording days on Timesheets.', default: '', validate: (v: unknown) => (v === '' || (typeof v === 'string' && parseDay(v)) ? null : 'Must be a date as YYYY-MM-DD, or blank.') },
+  { key: 'projects.jobCardsFrom', type: 'string', category: 'projects', description: 'The day job cards start, as YYYY-MM-DD. From then on, every worker and contractor with a trade gets a job card each working morning, and their timesheet is filled in beside it. Leave blank to record days by hand, on Job cards under Days without a card.', default: '', validate: (v: unknown) => (v === '' || (typeof v === 'string' && parseDay(v)) ? null : 'Must be a date as YYYY-MM-DD, or blank.') },
 ] as const;
 
 const CATALOG_BY_KEY: Map<string, SettingDefinition> = new Map(SETTING_CATALOG.map((s) => [s.key, s]));
