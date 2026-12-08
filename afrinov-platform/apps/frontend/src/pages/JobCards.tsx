@@ -19,13 +19,14 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { DaysWaiting, NoCardTab, OvertimeTab } from './Timesheets';
 import { JobCardSheet } from '../components/JobCardSheet';
+import { ClockUpload } from '../components/ClockUpload';
 import { api, FRONTEND_ONLY } from '../api/client';
 import { downloadFrom } from '../api/qualityFile';
 import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { today } from '../lib/dates';
 import { formatDay } from '../lib/projectSchedule';
-import { ABSENCE_LABEL, LONG_SHIFT_HOURS, shiftMinutes, type AbsenceKind, CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, readClockLines, type ClockDay, type DaysOff, type JobCard, type JobCardBusy, type CardStatus, type JobCardDay, type MyJobCards, type TimesheetReport } from '../lib/jobCards';
+import { ABSENCE_LABEL, LONG_SHIFT_HOURS, shiftMinutes, type AbsenceKind, CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, type ClockDay, type DaysOff, type JobCard, type JobCardBusy, type CardStatus, type JobCardDay, type MyJobCards, type TimesheetReport } from '../lib/jobCards';
 
 type Tab = 'mine' | 'day' | 'waiting' | 'clock' | 'busy' | 'timesheets' | 'nocard';
 
@@ -484,6 +485,8 @@ function ClockTab() {
   const day = useApi<ClockDay>(`/clock-times/${date}`);
   return (
     <section>
+      <ClockUpload onSaved={day.reload} />
+      <h2 className="font-semibold mb-2">Or type the times</h2>
       <div className="mb-4"><DayPicker date={date} onChange={setDate} max={today()} /></div>
       <Loaded from={day}>{(d) => (d.workDate === date ? <><ClockForm key={`${d.workDate}-${JSON.stringify(d.people)}`} day={d} onSaved={day.reload} /><AwayForm key={`away-${d.workDate}`} day={d} onSaved={day.reload} /></> : <Skeleton h={160} />)}</Loaded>
     </section>
@@ -493,7 +496,6 @@ function ClockTab() {
 function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
   const toast = useToast();
   const [rows, setRows] = useState(() => Object.fromEntries(day.people.map((p) => [p.recipient.id, { in: p.clockIn ?? '', out: p.clockOut ?? '' }])));
-  const [pasted, setPasted] = useState('');
   const [busy, setBusy] = useState(false);
   /** Who has a long shift, waiting to be confirmed. */
   const [long, setLong] = useState<string[]>([]);
@@ -501,14 +503,6 @@ function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
   const changed = day.people.filter((p) => !p.locked && ((p.clockIn ?? '') !== rows[p.recipient.id]!.in || (p.clockOut ?? '') !== rows[p.recipient.id]!.out));
   const isLong = (id: string) => { const r = rows[id]!; return !!r.in && !!r.out && shiftMinutes(r.in, r.out) > LONG_SHIFT_HOURS * 60; };
   const set = (id: string, k: 'in' | 'out', v: string) => setRows({ ...rows, [id]: { ...rows[id]!, [k]: v } });
-
-  function fillPasted() {
-    const { found, unknown } = readClockLines(pasted, day.people.filter((p) => !p.locked).map((p) => p.recipient));
-    setRows({ ...rows, ...found });
-    const n = Object.keys(found).length;
-    if (unknown.length) toast.error(`${unknown.length} line${unknown.length === 1 ? '' : 's'} not matched`, unknown.slice(0, 3).join('; '));
-    if (n) { toast.success(`${n} filled in. Check them, then save.`); setPasted(''); }
-  }
 
   async function save(sure = false) {
     const check = changed.filter((p) => isLong(p.recipient.id));
@@ -530,15 +524,6 @@ function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
 
   return (
     <>
-      <details className="mb-4">
-        <summary className="text-sm font-medium cursor-pointer">Paste from the clocking system</summary>
-        <div className="mt-2 space-y-2 max-w-xl">
-          <Field label="One person to a line: name, time in, time out" htmlFor="clock-paste" help="Copied from a spreadsheet works too.">
-            <Textarea id="clock-paste" rows={5} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Sipho Dlamini, 07:00, 16:00" />
-          </Field>
-          <Button size="sm" variant="secondary" disabled={!pasted.trim()} onClick={fillPasted}>Fill in the times</Button>
-        </div>
-      </details>
       <div className="overflow-x-auto surface-card">
         <table className="w-full text-sm" aria-label={`Clock times for ${day.workDate}`}>
           <thead><tr className="text-left text-surface-500 border-b border-surface-200"><th className="py-2 px-3">Person</th><th className="py-2 px-2">Time in</th><th className="py-2 px-2">Time out</th><th className="py-2 px-3">Saved hours, less any lunch</th></tr></thead>

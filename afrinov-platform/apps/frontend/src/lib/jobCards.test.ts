@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueText, linesBody, ownPart, readClockLines, readHours, type JobCard, type JobCardLine } from './jobCards';
+import { dueText, linesBody, ownPart, readHours, type JobCard, type JobCardLine } from './jobCards';
 
 const line = (over: Partial<JobCardLine> = {}) => ({ id: 'l1', stepName: 'Cutting', outcome: null, partDone: null, workedBeforeMinutes: 0, neededMinutes: 480, ...over }) as JobCardLine;
 const draft = { worked: '2', outcome: 'MORE_NEEDED' as const, left: '6', reason: '' };
@@ -31,16 +31,5 @@ describe('job cards', () => {
   it('names the day a card closes at the end of', () => {
     // Midnight in South Africa at the end of Tuesday 8 December.
     expect(dueText('2026-12-08T22:00:00.000Z')).toMatch(/^midnight on Tue.* 0?8 Dec/);
-  });
-
-  it('matches pasted clock times by name, and guesses nobody', () => {
-    const people = [{ id: 'a', name: 'Sipho Dlamini' }, { id: 'b', name: 'Thabo' }, { id: 'c', name: 'John' }, { id: 'd', name: 'John' }];
-    const r = readClockLines('sipho dlamini, 7:00, 16:05\nThabo\t07:10\nJohn 07:00 16:00\nStranger 07:00 16:00\n\nThabo', people);
-    expect(r.found).toEqual({ a: { in: '07:00', out: '16:05' }, b: { in: '07:10', out: '' } });
-    expect(r.unknown).toEqual(['John 07:00 16:00', 'Stranger 07:00 16:00', 'Thabo']);
-  });
-
-  it.each(['Thabo 07:00 16:5', 'Thabo 07:00 16.05', 'Thabo 07:00 25:00', 'Thabo 7:0 16:00'])('leaves a line with a time that is not one: %s', (text) => {
-    expect(readClockLines(text, [{ id: 'b', name: 'Thabo' }])).toEqual({ found: {}, unknown: [text] });
   });
 });

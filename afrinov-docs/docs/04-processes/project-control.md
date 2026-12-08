@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-08 by="Ntokozo Maselala" body=24a1fb6151a3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-08 by="Ntokozo Maselala" body=6363663d3b8a -->
 
 # Process: Project Control
 
@@ -99,8 +99,8 @@ day by hand.
    Nobody else can fill it in or send it for them. A worker's account is linked to their name on Recipients. Work that isn't on the card is
    added: any job under way, or a workshop activity. A card sent by mistake is
    taken back until it is decided.
-4. HR (`load:clock_times`) enters or pastes the clock times, and marks who is on
-   leave, sick or absent: they get no card.
+4. HR (`load:clock_times`) uploads the clocking system's Excel file, or types the
+   clock times, and marks who is on leave, sick or absent: they get no card.
 5. The Workshop Manager or the Director agrees, or sends it back. The hours are
    posted as the person's working day, the plan moves, and a late job says why.
 6. Work on a weekend or other closed day has no card in the morning. The worker

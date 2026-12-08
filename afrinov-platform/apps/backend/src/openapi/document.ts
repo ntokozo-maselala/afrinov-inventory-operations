@@ -41,7 +41,7 @@ import {
   reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, signOffSchema, indexSignOffSchema,
 } from '../modules/quality/quality.routes.js';
 import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema, setTradeSchema } from '../modules/operations/recipient.routes.js';
-import { absenceSchema, clockTimesSchema, dayOffSchema, jobCardReasonSchema, jobCardSaveSchema, timesheetReportQuerySchema } from '../modules/project-control/job-card.routes.js';
+import { absenceSchema, clockTimesSchema, clockingPeopleSchema, dayOffSchema, jobCardReasonSchema, jobCardSaveSchema, timesheetReportQuerySchema } from '../modules/project-control/job-card.routes.js';
 import {
   acceptBudgetSchema, activityCreateSchema, activityListQuerySchema, activityUpdateSchema, atRiskSchema, budgetOrderRefSchema, capacityQuerySchema, createDaySchema, crewSchema, reworkSchema,
   dayBodySchema, decisionReasonSchema, monthQuerySchema, rangeQuerySchema, timesheetListQuerySchema,
@@ -997,6 +997,16 @@ export const OPERATIONS: Operation[] = [
     method: 'put', path: '/clock-times/:date', tag: 'Timesheets', summary: "Load a day's clock times",
     description: "For the people listed; a null clock-in removes one. A clock-out at or before the clock-in is the next morning's. Times still to come are refused, and a shift over 14 hours unless `long` confirms it. Refused for a timesheet already approved.",
     permissions: [P.LoadClockTimes], body: clockTimesSchema, errors: [400, 403, 409],
+  },
+  {
+    method: 'get', path: '/clocking-people', tag: 'Timesheets', summary: "Who the people in the clocking file are",
+    description: 'By person number and name together. A null `recipientId` is someone left out of job cards.',
+    permissions: [P.LoadClockTimes], errors: [403],
+  },
+  {
+    method: 'put', path: '/clocking-people', tag: 'Timesheets', summary: 'Say who people in the clocking file are',
+    description: 'For the people listed; the others stay as they are. Number and name are kept less case and spacing.',
+    permissions: [P.LoadClockTimes], body: clockingPeopleSchema, errors: [400, 403],
   },
   {
     method: 'put', path: '/absences', tag: 'Timesheets', summary: 'Mark someone on leave, sick or absent',

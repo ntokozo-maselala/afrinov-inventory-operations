@@ -174,12 +174,12 @@ describe('Job cards', () => {
     expect(await screen.findByRole('button', { name: /I agree/ })).toBeDisabled();
   });
 
-  it('opens on clock times for HR, who pastes and saves them', async () => {
+  it('opens on clock times for HR, who types and saves them', async () => {
     auth.roles = ['HR'];
     show();
+    expect(await screen.findByLabelText('Upload the clocking file')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'To approve' })).not.toBeInTheDocument();
-    fireEvent.change(await screen.findByLabelText(/One person to a line/), { target: { value: 'Sipho, 07:00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Fill in the times' }));
+    fireEvent.change(await screen.findByLabelText('Time in, Sipho'), { target: { value: '07:00' } });
     expect(screen.getByText('No clock-out: counts as zero')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save clock times' }));
     await waitFor(() => expect(put).toHaveBeenCalledWith('/clock-times/2026-12-07', { people: [{ recipientId: 'r1', clockIn: '07:00', clockOut: null }] }));

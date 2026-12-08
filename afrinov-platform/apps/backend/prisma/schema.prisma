@@ -140,6 +140,7 @@ model User {
   flaggedSchedules        ProjectSchedule[]           @relation("ProjectScheduleAtRiskBy")
   recordedTimesheets      Timesheet[]                 @relation("TimesheetRecordedBy")
   clockTimesLoaded        ClockTime[]                 @relation("ClockTimeLoadedBy")
+  clockingPeopleSet       ClockingPerson[]            @relation("ClockingPersonSetBy")
   absencesMarked          Absence[]                   @relation("AbsenceMarkedBy")
   jobCardsFilled          JobCard[]                   @relation("JobCardFilledBy")
   jobCardsSubmitted       JobCard[]                   @relation("JobCardSubmittedBy")
@@ -580,7 +581,7 @@ model WorkActivity {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  time TimeEntry[]
+  time         TimeEntry[]
   jobCardLines JobCardLine[]
 
   @@map("work_activities")
@@ -732,6 +733,24 @@ model ClockTime {
   @@unique([recipientId, workDate])
   @@index([workDate])
   @@map("clock_times")
+}
+
+/// Who a person in the clocking system's file is here: matched by number and
+/// name together. No recipient: they are left out of job cards.
+model ClockingPerson {
+  id          String   @id @default(uuid())
+  personNo    String   @map("person_no")
+  name        String
+  recipientId String?  @map("recipient_id")
+  setById     String   @map("set_by_id")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  recipient Recipient? @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  setBy     User       @relation("ClockingPersonSetBy", fields: [setById], references: [id])
+
+  @@unique([personNo, name])
+  @@index([recipientId])
+  @@map("clocking_people")
 }
 
 // A working day someone wasn't at work, marked by HR: they get no card for it.
@@ -1004,6 +1023,7 @@ model Recipient {
   timesheets     Timesheet[]
   jobCards       JobCard[]
   clockTimes     ClockTime[]
+  clockingPeople ClockingPerson[]
   absences       Absence[]
 
   inventoryTransactions InventoryTransaction[]

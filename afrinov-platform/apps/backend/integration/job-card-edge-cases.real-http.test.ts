@@ -416,6 +416,27 @@ describe('Job cards on a real working day', () => {
     expect((await prisma.timesheet.findFirstOrThrow({ where: { recipientId: w.id } })).note).toMatch(/no reason given/);
   });
 
+  it('remembers who the people in the clocking file are, by number and name', async () => {
+    const [a, b] = [await worker(), await worker()];
+    const no = `no${run}`;
+    const put = (people: object[], api = hr) => api<{ people: Array<{ personNo: string; name: string; recipientId: string | null }> } & Err>('PUT', '/clocking-people', { people });
+    const ours = (r: Awaited<ReturnType<typeof put>>) => r.body.people.filter((p) => p.personNo === no.toUpperCase()).map((p) => [p.name, p.recipientId]);
+    expect(ours(await put([{ personNo: no, name: 'Carol  One', recipientId: a.id }, { personNo: no, name: 'Andrew Two', recipientId: null }]))).toEqual([['andrew two', null], ['carol one', a.id]]);
+    expect(ours(await put([{ personNo: no.toUpperCase(), name: 'CAROL ONE', recipientId: b.id }]))).toEqual([['andrew two', null], ['carol one', b.id]]);
+    expect((await put([{ personNo: no, name: 'x', recipientId: a.id }, { personNo: no, name: 'X', recipientId: b.id }])).status, 'listed twice').toBe(400);
+    expect((await put([{ personNo: no, name: 'y', recipientId: randomUUID() }])).status, 'nobody').toBe(400);
+    expect((await put([], wm)).status).toBe(403);
+    expect((await a.api('GET', '/clocking-people')).status).toBe(403);
+  });
+
+  it('migration 103 rolls back', async () => {
+    await expect(prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(readFileSync(resolve(process.cwd(), 'prisma/rollbacks/20260101000103_clocking_people.sql'), 'utf8'));
+      expect(await tx.$queryRaw`SELECT 1 FROM information_schema.tables WHERE table_name = 'clocking_people'`).toEqual([]);
+      throw new LookedOnly();
+    })).rejects.toBeInstanceOf(LookedOnly);
+  });
+
   it('migration 102 rolls back', async () => {
     const sql = readFileSync(ROLLBACK, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
     await expect(prisma.$transaction(async (tx) => {

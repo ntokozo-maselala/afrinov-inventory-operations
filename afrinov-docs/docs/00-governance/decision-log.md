@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Ntokozo Maselala" body=1ad84183025b -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Ntokozo Maselala" body=15171cef81fd -->
 
 # Architecture & Product Decision Log
 
@@ -3192,6 +3192,15 @@ comes off only as far as the clocked time covers it, so a morning of 07:00 to
   and a draft left from before can only be deleted.
 - A card for a day off is now marked `day_off`, which replaces `isExtra`.
 
-**Consequences:** Migrations 100 (the `HR` role value; no rollback) and 101
-and 102 (rollbacks tested). Who approves office staff
+**Amended 2026-12-08: the clocking file.** HR uploads the clocking system's
+Person Authentication Record as it comes, in place of pasting lines. The browser
+reads it, so nothing of it but names, numbers and times reaches the server. A
+day runs from the first Check-In to the last Check Out or Overtime Out, as in
+HR's own summary; a check-out before the first check-in ends the night before. HR
+says once who each person is, by number and name together, as numbers have been
+given twice (`clocking_people`, migration 103). A gap in the file never undoes a saved time,
+and one that differs is saved only if HR ticks it.
+
+**Consequences:** Migrations 100 (the `HR` role value; no rollback), 101, 102
+and 103 (rollbacks tested). Who approves office staff
 and managers is not decided.

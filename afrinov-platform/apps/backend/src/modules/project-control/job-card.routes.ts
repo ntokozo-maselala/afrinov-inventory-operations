@@ -49,6 +49,10 @@ export const clockTimesSchema = z.object({
   people: z.array(z.object({ recipientId: z.uuid(), clockIn: z.string().max(5).nullable(), clockOut: z.string().max(5).nullable(), long: z.boolean().optional() })).max(500),
 });
 
+export const clockingPeopleSchema = z.object({
+  people: z.array(z.object({ personNo: z.string().max(50), name: z.string().min(1).max(200), recipientId: z.uuid().nullable() })).max(500),
+});
+
 export const absenceSchema = z.object({ recipientId: z.uuid(), kind: z.enum(['LEAVE', 'SICK', 'ABSENT']).nullable(), from: day, to: day });
 
 function parse<T>(schema: z.ZodType<T>, body: unknown, what: string): T {
@@ -182,6 +186,16 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
   app.put('/clock-times/:date', signedIn, async (req) => {
     await requirePermission(req, PermissionCode.LoadClockTimes);
     return JobCardService.setClockTimes(dateOf(req), parse(clockTimesSchema, req.body, 'clock times').people, userId(req));
+  });
+
+  app.get('/clocking-people', signedIn, async (req) => {
+    await requirePermission(req, PermissionCode.LoadClockTimes);
+    return JobCardService.clockingPeople();
+  });
+
+  app.put('/clocking-people', signedIn, async (req) => {
+    await requirePermission(req, PermissionCode.LoadClockTimes);
+    return JobCardService.setClockingPeople(parse(clockingPeopleSchema, req.body, 'list of people').people, userId(req));
   });
 
   app.put('/absences', signedIn, async (req) => {

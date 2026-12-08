@@ -187,23 +187,3 @@ export function ownPart(line: JobCardLine, d: LineDraft): number | null {
   return left > 0 ? part(done, left) : null;
 }
 
-/** Clock times pasted from the clocking system, matched to people by name. Lines that match nobody come back as they were. */
-export function readClockLines(text: string, people: ReadonlyArray<{ id: string; name: string }>): { found: Record<string, { in: string; out: string }>; unknown: string[] } {
-  const found: Record<string, { in: string; out: string }> = {};
-  const unknown: string[] = [];
-  const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const times = [...line.matchAll(/(?<!\d)(\d{1,2}):(\d{2})(?::\d{2})?(?!\d)/g)];
-    // Something meant as a time that isn't one (16:5, 25:00): the line is left for a person, not read as a missing clock-out.
-    const rest = times.length ? times.reduce((s, t) => s.replace(t[0], ' '), line.slice(times[0]!.index)) : '';
-    const wrong = /\d\s*[:.]|[:.]\s*\d/.test(rest) || times.some((t) => Number(t[1]) > 23 || Number(t[2]) > 59);
-    const name = plain(times.length ? line.slice(0, times[0]!.index) : line);
-    // Two people with one name can't be told apart, so neither is guessed.
-    const matches = people.filter((p) => plain(p.name) === name);
-    const at = (i: number) => (times[i] ? `${times[i]![1]!.padStart(2, '0')}:${times[i]![2]}` : '');
-    if (!wrong && matches.length === 1 && times.length >= 1 && times.length <= 2) found[matches[0]!.id] = { in: at(0), out: at(1) };
-    else unknown.push(line.trim());
-  }
-  return { found, unknown };
-}

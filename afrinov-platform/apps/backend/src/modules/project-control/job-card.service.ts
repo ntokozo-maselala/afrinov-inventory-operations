@@ -33,6 +33,7 @@ export interface LineInput { id: string; workedHours: number | null; outcome: Ou
 /** Work not on the card: a step, or a workshop activity. */
 export interface AddedInput extends Omit<LineInput, 'id'> { stepId: string | null; activityId: string | null }
 /** `long`: whoever loads it has checked a shift of over 14 hours. */
+export interface ClockingPersonInput { personNo: string; name: string; recipientId: string | null }
 export interface ClockInput { recipientId: string; clockIn: string | null; clockOut: string | null; long?: boolean }
 export interface AbsenceInput { recipientId: string; kind: AbsenceKind | null; from: string; to: string }
 
@@ -644,6 +645,37 @@ export const JobCardService = {
         };
       }),
     };
+  },
+
+  /** Who the people in the clocking system's file are here, as HR has said. */
+  async clockingPeople() {
+    return { people: await prisma.clockingPerson.findMany({ select: { personNo: true, name: true, recipientId: true }, orderBy: [{ name: 'asc' }, { personNo: 'asc' }] }) };
+  },
+
+  async setClockingPeople(rows: ClockingPersonInput[], actorId: string) {
+    // As the clocking system spells them, less case and spacing: it gives "Afri046" and "AFRI046" for one person.
+    const people = rows.map((r) => ({ ...r, personNo: r.personNo.trim().toUpperCase(), name: r.name.trim().replace(/\s+/g, ' ').toLowerCase() }));
+    if (people.some((p) => !p.name)) throw Errors.validation('Someone in the list has no name.');
+    const keyOf = (p: { personNo: string; name: string }) => `${p.personNo}|${p.name}`;
+    if (new Set(people.map(keyOf)).size !== people.length) throw Errors.validation('Each person is listed once.');
+    await prisma.$transaction(async (tx) => {
+      const ids = [...new Set(people.flatMap((p) => p.recipientId ?? []))];
+      const found = await tx.recipient.count({ where: { id: { in: ids }, type: { in: [...PEOPLE_TYPES] } } });
+      if (found !== ids.length) throw Errors.validation('Someone listed is not a worker or contractor.');
+      for (const p of [...people].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1))) {
+        const where = { personNo_name: { personNo: p.personNo, name: p.name } };
+        const old = await tx.clockingPerson.findUnique({ where });
+        if (old && old.recipientId === p.recipientId) continue;
+        const row = await tx.clockingPerson.upsert({ where, create: { ...p, setById: actorId }, update: { recipientId: p.recipientId, setById: actorId } });
+        await tx.auditLogEntry.create({
+          data: {
+            actorId, action: 'CLOCKING_PERSON', entityType: 'ClockingPerson', entityId: row.id,
+            before: { recipientId: old?.recipientId ?? null }, after: { personNo: p.personNo, name: p.name, recipientId: p.recipientId },
+          },
+        });
+      }
+    }, { timeout: 20_000 });
+    return this.clockingPeople();
   },
 
   /** HR's clock times for a day. A clock-out at or before the clock-in is the next morning's. */
