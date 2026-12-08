@@ -64,11 +64,11 @@ export const JobCardReports = {
     };
   },
 
-  /** Why a schedule under way is late: each step late of its own accord, the reasons given, and the steps it pushes. */
-  async delays(scheduleId: string) {
+  /** Why a schedule under way is late: each step late of its own accord, the reasons given, and the steps it pushes. What people wrote, and their names, only for those who see time or manage the project. */
+  async delays(scheduleId: string, viewer: { id: string; seesTime: boolean }) {
     const schedule = await prisma.projectSchedule.findUnique({
       where: { id: scheduleId },
-      select: { status: true, steps: { orderBy: { position: 'asc' }, include: { after: { select: { afterId: true } } } } },
+      select: { status: true, project: { select: { managerId: true } }, steps: { orderBy: { position: 'asc' }, include: { after: { select: { afterId: true } }, order: { select: { status: true } } } } },
     });
     if (!schedule) throw Errors.notFound('Schedule');
     if (schedule.status !== 'ACTIVE') return [];
@@ -79,7 +79,8 @@ export const JobCardReports = {
       return [s.id, s.baselineEnd && end ? Math.max(0, workingDaysBetween(s.baselineEnd, end, closed)) : 0];
     }));
     const causes = steps.filter((s) => late.get(s.id)! > Math.max(0, ...s.after.map((a) => late.get(a.afterId) ?? 0)));
-    const lines = await prisma.jobCardLine.findMany({
+    const seesReasons = viewer.seesTime || schedule.project.managerId === viewer.id;
+    const lines = !seesReasons ? [] : await prisma.jobCardLine.findMany({
       where: {
         stepId: { in: causes.map((s) => s.id) },
         OR: [{ card: { status: 'CLOSED' } }, { card: { status: 'APPROVED' }, reason: { not: null }, outcome: { not: 'FINISHED' } }],
@@ -99,7 +100,7 @@ export const JobCardReports = {
         const when = dayKey(l.card.workDate);
         return l.card.status === 'CLOSED' ? `${l.card.recipient.name} sent no timesheet for ${when}` : `"${l.reason}" (${l.card.recipient.name}, ${when})`;
       });
-      if (s.orderId && s.progress < 100) reasons.unshift('Not received by Stores');
+      if (s.order && s.order.status !== 'RECEIVED' && s.progress < 100) reasons.unshift('Not received by Stores');
       return {
         stepId: s.id, stepName: s.name, daysLate: late.get(s.id)!, reasons,
         delays: steps.filter((x) => pushed.has(x.id) && late.get(x.id)! > 0).map((x) => x.name),

@@ -4,17 +4,17 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-10-004</b></td>
 <td align="center"><b><i>Authorization Model</i></b><br><i>Security</i></td>
-<td align="center"><sub>Last updated</sub><br><b>07/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-004 updated=2026-12-07 by="Ntokozo Maselala" body=6fa1cdf84beb -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-004 updated=2026-12-08 by="Ntokozo Maselala" body=fdf996c21afa -->
 
 # Authorization Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; permission count and role-based decisions against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; permission count and role-based decisions against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 and 101) against PR #239, 2026-12-08
 
 Permission = (action, resource-type), written `action:resource`, e.g.
-`create:purchase_order`, `approve:purchase_order`, `issue:inventory`; 51
+`create:purchase_order`, `approve:purchase_order`, `issue:inventory`; 52
 codes are defined, among them `view:quality`, `manage:quality` and
 `contribute:quality` (ADR-049, ADR-056), `manage:data_exceptions`
 (ADR-048), and `view:project_budget`, `accept:project_budget`,

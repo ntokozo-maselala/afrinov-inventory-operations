@@ -518,6 +518,8 @@ export const TimesheetService = {
     if (!person.active) throw Errors.validation(`${person.name} is inactive, so no new working day is recorded for them.`);
     const existing = await tx.timesheet.findUnique({ where: { recipientId_workDate: { recipientId: input.recipientId, workDate: parseDay(workDate)! } }, select: { id: true } });
     if (existing) throw Errors.conflict(`${person.name}'s day of ${workDate} is already recorded: open it instead.`, { timesheetId: existing.id });
+    // Shared with the morning's cards (job-card.job.ts), so nobody gets a card and a day both.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(hashtext('afrinov:job-cards'))::text`;
     if (await tx.jobCard.findUnique({ where: { recipientId_workDate: { recipientId: input.recipientId, workDate: parseDay(workDate)! } }, select: { id: true } })) {
       throw Errors.conflict(`${person.name} has a job card for ${workDate}: fill in the timesheet beside it.`);
     }
@@ -793,7 +795,9 @@ export const TimesheetService = {
  */
 export async function postJobCardDay(tx: Tx, card: {
   timesheetId: string | null; recipientId: string; workDate: string; clockIn: Date; clockOut: Date;
-  stretches: Array<{ stepId: string; start: Date; end: Date; note: string | null }>; filledById: string; deciderId: string;
+  stretches: Array<{ stepId: string; start: Date; end: Date; note: string | null }>;
+  /** The reasons given on the card: the note of a day that runs late. */
+  reasons: string[]; filledById: string; deciderId: string;
 }): Promise<string> {
   const person = await personFor(tx, card.recipientId);
   const rules = await timeRules(tx);
@@ -801,7 +805,13 @@ export async function postJobCardDay(tx: Tx, card: {
     clockIn: localTimeText(card.clockIn), clockOut: localTimeText(card.clockOut),
     entries: card.stretches.map((s) => ({ start: localTimeText(s.start), end: localTimeText(s.end), stepId: s.stepId, note: s.note })),
   }, card.timesheetId, new Set());
-  const data = { clockIn: day.clockIn, clockOut: day.clockOut, submittedById: card.filledById, submittedAt: new Date() };
+  // A day that runs late needs its reason, as one submitted on Timesheets does.
+  const flags = dayFlags(card.workDate, card.stretches, rules, 0, card.clockOut);
+  const note = flags.noteNeeded ? card.reasons.join('; ').slice(0, 1000) || null : null;
+  if (flags.noteNeeded && !note && card.stretches.length > 0) {
+    throw Errors.invalidState(`The day runs past ${flags.pastMidnight ? 'midnight' : 'the overtime window'}: send it back for the reason, given beside one of its jobs.`);
+  }
+  const data = { clockIn: day.clockIn, clockOut: day.clockOut, note, submittedById: card.filledById, submittedAt: new Date() };
   const id = card.timesheetId ?? (await tx.timesheet.create({ data: { ...data, recipientId: card.recipientId, workDate: parseDay(card.workDate)!, recordedById: card.filledById } })).id;
   const from = card.timesheetId ? 'RETURNED' as const : null;
   await writeEntries(tx, id, day.entries, person, rules);

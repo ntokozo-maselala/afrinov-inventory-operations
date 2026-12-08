@@ -3,6 +3,7 @@
 // what can run side by side, reads at a glance.
 import type { ProjectSchedule, ScheduleStep } from '../api/types';
 import { formatSpan } from '../lib/projectSchedule';
+import { today } from '../lib/dates';
 
 const W = 200;
 const H = 92;
@@ -32,13 +33,22 @@ export function layOutBlocks(steps: ReadonlyArray<Pick<ScheduleStep, 'id' | 'aft
   }));
 }
 
+/** A link's path. One past other columns runs in the gap under its row, so no block hides it. */
+export function linkPath(from: { col: number; row: number }, to: { col: number; row: number }): string {
+  const x1 = from.col * (W + GAP_X) + W; const y1 = from.row * (H + GAP_Y) + H / 2;
+  const x2 = to.col * (W + GAP_X); const y2 = to.row * (H + GAP_Y) + H / 2;
+  const turn = x2 - GAP_X / 2;
+  if (to.col - from.col <= 1) return `M${x1} ${y1} H${turn} V${y2} H${x2 - 1}`;
+  return `M${x1} ${y1} H${x1 + GAP_X / 2} V${y1 + (H + GAP_Y) / 2} H${turn} V${y2} H${x2 - 1}`;
+}
+
 export function ProjectBlocks({ schedule }: { schedule: ProjectSchedule }) {
   const { steps } = schedule;
   const at = layOutBlocks(steps);
   const x = (id: string) => at.get(id)!.col * (W + GAP_X);
   const y = (id: string) => at.get(id)!.row * (H + GAP_Y);
   const width = Math.max(...steps.map((s) => x(s.id))) + W;
-  const height = Math.max(...steps.map((s) => y(s.id))) + H;
+  const height = Math.max(...steps.map((s) => y(s.id))) + H + GAP_Y;
   const arrow = `arrow-${schedule.id}`;
   const linked = steps.some((s) => (s.after ?? []).length > 0);
   return (
@@ -48,24 +58,22 @@ export function ProjectBlocks({ schedule }: { schedule: ProjectSchedule }) {
         <div className="relative" style={{ width, height }}>
           <svg width={width} height={height} className="absolute inset-0 text-surface-400" aria-hidden="true">
             <defs><marker id={arrow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 8 4 0 8z" fill="currentColor" /></marker></defs>
-            {steps.flatMap((s) => (s.after ?? []).filter((a) => at.has(a)).map((a) => {
-              const x1 = x(a) + W; const y1 = y(a) + H / 2; const x2 = x(s.id); const y2 = y(s.id) + H / 2;
-              // Drop in the gap just before the step, so a link past other columns runs between rows' middles.
-              return <path key={`${a}-${s.id}`} d={`M${x1} ${y1} H${x2 - GAP_X / 2} V${y2} H${x2 - 1}`} fill="none" stroke="currentColor" strokeWidth="1.5" markerEnd={`url(#${arrow})`} />;
-            }))}
+            {steps.flatMap((s) => (s.after ?? []).filter((a) => at.has(a)).map((a) => (
+              <path key={`${a}-${s.id}`} d={linkPath(at.get(a)!, at.get(s.id)!)} fill="none" stroke="currentColor" strokeWidth="1.5" markerEnd={`url(#${arrow})`} />
+            )))}
           </svg>
           <ol>
             {steps.map((s) => {
               const start = s.actualStart ?? s.forecastStart ?? s.baselineStart;
               const end = s.actualEnd ?? s.forecastEnd ?? s.baselineEnd;
-              const late = !!s.baselineEnd && !!end && end > s.baselineEnd;
+              const late = !!end && ((!!s.baselineEnd && end > s.baselineEnd) || (schedule.status === 'ACTIVE' && !s.done && end < today()));
               const waits = steps.filter((p) => (s.after ?? []).includes(p.id)).map((p) => p.name);
               return (
                 <li key={s.id} className={`absolute rounded border bg-surface-0 p-2 text-xs overflow-hidden ${s.done ? 'border-success-500' : late ? 'border-warning-500' : 'border-surface-300'}`}
                   style={{ left: x(s.id), top: y(s.id), width: W, height: H }}>
                   <div className="font-medium text-sm text-surface-900 truncate" title={s.name}>{s.position}. {s.name}</div>
-                  <div className="text-surface-600">{start && end ? formatSpan(start, end) : 'No dates yet'}</div>
-                  <div className="text-surface-500 truncate">{(s.crew ?? []).map((c) => c.name).join(', ') || s.phase || 'Nobody yet'}</div>
+                  <div className="text-surface-600">{start || end ? formatSpan(start, end) : 'No dates yet'}</div>
+                  <div className="text-surface-500 truncate">{[s.phase, (s.crew ?? []).map((c) => c.name).join(', ') || 'Nobody yet'].filter(Boolean).join(' · ')}</div>
                   <div className={`absolute bottom-2 left-2 ${late ? 'text-warning-700' : 'text-surface-600'}`}>{s.done ? 'Finished' : `${s.progress}% done`}{late && ', late'}</div>
                   {waits.length > 0 && <span className="sr-only">After {waits.join(', ')}</span>}
                 </li>

@@ -967,12 +967,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'put', path: '/clock-times/:date', tag: 'Timesheets', summary: "Load a day's clock times",
-    description: "By HR, for the people listed; a null clock-in removes one. A clock-out at or before the clock-in is the next morning's. Refused for a timesheet already approved.",
+    description: "For the people listed; a null clock-in removes one. A clock-out at or before the clock-in is the next morning's. Refused for a timesheet already approved.",
     permissions: [P.LoadClockTimes], body: clockTimesSchema, errors: [400, 403, 409],
   },
   {
     method: 'get', path: '/project-schedules/:id/delays', tag: 'Timesheets', summary: "Why a schedule is late",
-    description: "Each step late of its own accord, the reasons given on timesheets, and the steps it pushes.",
+    description: "Each step late of its own accord, the reasons given on timesheets (with view:time, or for the project's manager), and the steps it pushes.",
     errors: [404],
   },
   {

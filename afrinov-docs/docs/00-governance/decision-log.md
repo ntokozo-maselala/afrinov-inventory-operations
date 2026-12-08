@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>07/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-07 by="Ntokozo Maselala" body=9dfca064d8e3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Ntokozo Maselala" body=2448218850a9 -->
 
 # Architecture & Product Decision Log
 
@@ -3134,11 +3134,14 @@ with the workshop.
 - **HR loads clock times only** (`HR` role, `load:clock_times`). No clock-out
   counts as zero until HR puts it right.
 - **Approval** is by the Workshop Manager or the Director, never of their own
-  or one they captured; it posts the day to Timesheets (ADR-060) and moves the
+  or one they ever filled in, changed or sent, and the same for sending back and
+  reopening; it posts the day to Timesheets (ADR-060) and moves the
   plan. A posted day changes only through its card.
 - **The cut-off** is midnight at the end of the next working day; a card not
   sent then is closed at zero.
-- **Pay is left out**: overtime still starts at 17:00.
+- **Pay is left out**: overtime still starts at `projects.overtimeFrom` (17:00
+  unless changed). A day that runs past midnight or the overtime window needs a
+  reason on its card, as on Timesheets (ADR-060).
 
 **Consequences:** Migrations 100 (the `HR` role value; no rollback) and 101
 (rollback tested). Work that isn't on the card can't be added that day, and

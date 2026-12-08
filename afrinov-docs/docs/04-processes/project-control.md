@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-011</b></td>
 <td align="center"><b><i>Process: Project Control</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>07/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-07 by="Ntokozo Maselala" body=537a0a1f7d77 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-08 by="Ntokozo Maselala" body=b7b46f798f17 -->
 
 # Process: Project Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 and 101) against PR #239, 2026-12-08
 
 How a job is measured against what Sales sold it for: the quotation the client
 ordered becomes the project's budget, the project manager plans a crew with

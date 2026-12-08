@@ -32,9 +32,6 @@ export const updateProjectSchema = z.object({
   startDate: z.string().nullable().optional(),
   endDate: z.string().nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
-  phase: z.string().max(60).nullable().optional(),
-  after: z.array(z.uuid()).max(60).optional(),
-  orderId: z.uuid().nullable().optional(),
 });
 
 // ── Job tracking (ADR-032, Project Tracking Roadmap, Phase 1) ─────────────

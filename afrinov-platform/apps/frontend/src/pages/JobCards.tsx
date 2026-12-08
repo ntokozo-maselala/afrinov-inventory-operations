@@ -139,6 +139,8 @@ function DayTab() {
       </div>
       <Loaded from={day}>
         {(d) => {
+          // The day before's answer stays until the new one comes.
+          if (d.workDate !== date) return <Skeleton h={160} />;
           const card = d.cards.find((c) => c.id === openId);
           return (
             <>
@@ -367,7 +369,7 @@ function BusyTab() {
     <section>
       <div className="mb-4"><DayPicker date={date} onChange={setDate} /></div>
       <Loaded from={day}>
-        {(d) => (d.people.length === 0 ? <EmptyState title="No job cards for this day" /> : (
+        {(d) => (d.workDate !== date ? <Skeleton h={160} /> : d.people.length === 0 ? <EmptyState title="No job cards for this day" /> : (
           <>
             <dl className="flex flex-wrap gap-x-10 gap-y-3 mb-4">
               {([['Booked to jobs', d.totals.bookedMinutes], ['Unallocated', d.totals.unallocatedMinutes], ['Not planned that morning', d.totals.notPlannedMinutes], ['Overtime clocked', d.totals.overtimeMinutes]] as const).map(([label, m]) => (

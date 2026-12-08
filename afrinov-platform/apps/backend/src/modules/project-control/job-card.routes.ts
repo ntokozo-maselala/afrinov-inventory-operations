@@ -115,5 +115,6 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
     return JobCardService.setClockTimes(dateOf(req), parse(clockTimesSchema, req.body, 'clock times').people, userId(req));
   });
 
-  app.get('/project-schedules/:id/delays', signedIn, async (req) => JobCardReports.delays(param(req, 'id')));
+  app.get('/project-schedules/:id/delays', signedIn, async (req) =>
+    JobCardReports.delays(param(req, 'id'), { id: userId(req), seesTime: await userHasPermission(req, PermissionCode.ViewTime) }));
 }

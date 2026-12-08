@@ -67,7 +67,7 @@ export function JobCardSheet({ card, onSaved, readOnly, title, bare }: Props) {
         {editable && <span className="text-sm text-surface-600">Send it by {dueText(card.dueAt)}</span>}
       </header>
       {card.status === 'RETURNED' && <p className="text-sm text-danger-700 mb-3">Sent back: {card.returnReason}</p>}
-      {closed && <p className="text-sm text-danger-700 mb-3">No timesheet was sent in time, so it stands at zero hours and the work as not done.</p>}
+      {closed && <p className="text-sm text-danger-700 mb-3">No timesheet was sent in time, so it stands at zero hours and the work was not done.</p>}
       {card.plannedUnallocatedMinutes < 0 && <p className="text-sm text-danger-700 mb-3">Overbooked by {hours(-card.plannedUnallocatedMinutes)}: more work is planned than the day holds.</p>}
       {card.plannedUnallocatedMinutes > 0 && editable && <p className="text-sm text-warning-700 mb-3">{hours(card.plannedUnallocatedMinutes)} of this day has no planned work. Speak to your manager.</p>}
 

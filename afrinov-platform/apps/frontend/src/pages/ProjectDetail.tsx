@@ -224,7 +224,7 @@ export function ProjectDetail() {
           users={assignees.data ?? []}
           closedDays={closedSet}
           finishOn={dialog.finishOn}
-          ordersPath={canSeeProcurement && !FRONTEND_ONLY ? `/projects/${enc}/procurement?scheduleId=${encodeURIComponent(dialog.schedule.id)}` : null}
+          ordersPath={canSeeProcurement ? `/projects/${enc}/procurement?scheduleId=${encodeURIComponent(dialog.schedule.id)}` : null}
           onCancel={() => setDialog(null)}
           onSaved={saved}
         />
@@ -332,6 +332,7 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
         )}
       </header>
 
+      {delays.error && <p className="mb-3 text-sm text-danger-700" role="alert">What is making it late could not be loaded: {errorToast(delays.error).title}</p>}
       {causes.length > 0 && (
         <div className="mb-3 text-sm">
           <h3 className="font-medium text-surface-800">What is making it late</h3>

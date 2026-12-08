@@ -98,15 +98,26 @@ function holdUp(c: CardRow, clock: Clock | undefined): string | null {
   return t.bookedMinutes > t.atWorkMinutes ? `${hoursText(t.bookedMinutes)} booked, but only ${hoursText(t.atWorkMinutes)} clocked less lunch. Send it back.` : null;
 }
 
+/** Of these cards, the ones this person ever filled in or sent, whoever changed them since: they never decide on those. */
+async function touchedBy(db: Db, cardIds: string[], actorId: string): Promise<Set<string>> {
+  if (!cardIds.length) return new Set();
+  const rows = await db.auditLogEntry.findMany({
+    where: { entityType: 'JobCard', entityId: { in: cardIds }, actorId, action: { in: ['JOB_CARD_SAVED', 'JOB_CARD_SENT'] } },
+    select: { entityId: true },
+  });
+  return new Set(rows.map((r) => r.entityId));
+}
+
 async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Date()) {
   const clocks = await clocksFor(db, cards);
   const approved = await approvedMinutes(db, [...new Set(cards.flatMap((c) => c.lines.map((l) => l.stepId)))]);
   const roles = await rolesOf(db, actor.id);
   const approver = TIME_APPROVER_ROLES.some((r) => roles.includes(r));
+  const touched = approver ? await touchedBy(db, cards.map((c) => c.id), actor.id) : new Set<string>();
   return cards.map((c) => {
     const clock = clocks.get(cardKey(c.recipientId, c.workDate));
     const own = c.recipient.userId === actor.id;
-    const hands = own || c.filledById === actor.id || c.submittedById === actor.id;
+    const hands = own || touched.has(c.id);
     return {
       id: c.id,
       recipient: { id: c.recipient.id, name: c.recipient.name, trade: c.recipient.labourRate?.role ?? null },
@@ -134,6 +145,8 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
           leftMinutes: l.leftMinutes,
           reason: l.reason,
           workedBeforeMinutes: before,
+          /** Still needed from this person by the plan, before this card says otherwise. */
+          neededMinutes: needed,
           /** 0 to 100 of this person's own part; null until they say. */
           partDone: !l.outcome ? null : l.outcome === 'FINISHED' ? 100 : percentDone(before + (l.workedMinutes ?? 0), l.outcome === 'MORE_NEEDED' ? l.leftMinutes ?? 0 : needed),
         };
@@ -148,7 +161,7 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
       holdUp: holdUp(c, clock),
       canFill: (c.status === 'OPEN' || c.status === 'RETURNED') && c.dueAt > now && (own || actor.records),
       canDecide: approver && !hands && c.status === 'SUBMITTED',
-      canReopen: approver && !own && (c.status === 'APPROVED' || c.status === 'CLOSED'),
+      canReopen: approver && !hands && (c.status === 'APPROVED' || c.status === 'CLOSED'),
     };
   });
 }
@@ -174,6 +187,7 @@ async function checkDecider(tx: Tx, c: CardRow, actorId: string): Promise<void> 
   const roles = await rolesOf(tx, actorId);
   if (!TIME_APPROVER_ROLES.some((r) => roles.includes(r))) throw Errors.forbidden('Only the Workshop Manager, or the Director standing in, approves a timesheet.');
   if (c.recipient.userId === actorId) throw Errors.forbidden('This is your own timesheet, so someone else decides on it.');
+  if ((await touchedBy(tx, [c.id], actorId)).has(c.id)) throw Errors.forbidden('You filled this timesheet in, so someone else decides on it.');
 }
 
 const said = (lines: ReadonlyArray<{ stepId: string; workedMinutes: number | null; outcome: string | null; leftMinutes: number | null; reason: string | null }>) =>
@@ -344,7 +358,6 @@ export const JobCardService = {
     const c = await held(tx, id);
     needStatus(c, ['SUBMITTED'], 'approved');
     await checkDecider(tx, c, actor.id);
-    if (c.filledById === actor.id || c.submittedById === actor.id) throw Errors.forbidden('You filled this timesheet in, so someone else decides on it.');
     const clock = (await clocksFor(tx, [c])).get(cardKey(c.recipientId, c.workDate));
     const problem = holdUp(c, clock);
     if (problem) throw Errors.invalidState(problem);
@@ -355,7 +368,7 @@ export const JobCardService = {
       timesheetId: c.timesheetId, recipientId: c.recipientId, workDate, clockIn: clock!.clockIn, clockOut: clock!.clockOut!,
       stretches: layOut(clock!.clockIn, clock!.clockOut!, workDate, rules.ordinaryStart, worked)
         .map((s) => ({ stepId: s.what.stepId, start: s.start, end: s.end, note: s.what.reason })),
-      filledById: c.submittedById!, deciderId: actor.id,
+      reasons: c.lines.flatMap((l) => (l.reason ? [l.reason] : [])), filledById: c.submittedById!, deciderId: actor.id,
     });
     await tx.jobCard.update({ where: { id }, data: { status: 'APPROVED', timesheetId, decidedById: actor.id, decidedAt: now, returnReason: null } });
     await audit(tx, actor.id, 'JOB_CARD_APPROVED', c, { status: 'APPROVED', timesheetId });

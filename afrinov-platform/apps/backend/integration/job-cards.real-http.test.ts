@@ -11,6 +11,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tickJobCards } from '../src/modules/project-control/job-card.job.js';
+import { settleProgress } from '../src/modules/operations/schedule-plan.service.js';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000101_job_cards.sql');
@@ -237,6 +238,9 @@ describe('Job cards over real HTTP', () => {
       expect(delays.body).toHaveLength(1);
       expect(delays.body[0]).toMatchObject({ stepName: 'Cut', delays: ['Weld', 'Deliver'] });
       expect(delays.body[0]!.reasons.join()).toMatch(/Saw blade broke/);
+      // What people wrote is not for everyone who may see the plan.
+      const viewer = await sipho.api<Array<{ stepName: string; reasons: string[] }>>('GET', `/project-schedules/${schedule.id}/delays`);
+      expect(viewer.body[0]).toMatchObject({ stepName: 'Cut', reasons: [] });
     });
   });
 
@@ -296,6 +300,24 @@ describe('Job cards over real HTTP', () => {
       expect(res.status).toBe(409);
       expect(JSON.stringify(res.body)).toMatch(/job card/);
     });
+
+    it('is never decided by anyone who ever filled it in, and needs a reason when the day runs past midnight', async () => {
+      const card = await cardOf(sipho.id, WED);
+      await keepOpen(card.id);
+      expect((await fill(wm, card, [['Weld', 8, 'MORE_NEEDED', 8]], false)).status).toBe(200);
+      expect((await fill(sipho.api, card, [['Weld', 8, 'MORE_NEEDED', 8]])).body.status).toBe('SUBMITTED');
+      await clock(WED, sipho.id, '07:00', '00:30');
+      expect((await cardOf(sipho.id, WED)).canDecide).toBe(false);
+      expect((await wm('POST', `/job-cards/${card.id}/approve`)).status).toBe(403);
+      expect((await wm('POST', `/job-cards/${card.id}/return`, { reason: 'x' })).status).toBe(403);
+      const director = (await user('director2', 'DIRECTOR')).api;
+      const late = await director<ApiErrorBody>('POST', `/job-cards/${card.id}/approve`);
+      expect(late.status).toBe(409);
+      expect(late.body.error.message).toMatch(/midnight/);
+      await clock(WED, sipho.id, '07:00', '16:00');
+      expect((await director('POST', `/job-cards/${card.id}/approve`)).status).toBe(200);
+      expect((await wm('POST', `/job-cards/${card.id}/reopen`, { reason: 'x' })).status).toBe(403);
+    });
   });
 
   it('shows the Director who is busy', async () => {
@@ -323,6 +345,30 @@ describe('Job cards over real HTTP', () => {
     await tickJobCards(new Date(`${WED}T20:00:00Z`));
     await reload();
     expect(step('Deliver')).toMatchObject({ progress: 100, actualEnd: WED });
+    // Time approved on it later doesn't undo that.
+    await prisma.$transaction((tx) => settleProgress(tx, [step('Deliver').id]));
+    await reload();
+    expect(step('Deliver')).toMatchObject({ progress: 100, actualEnd: WED });
+  });
+
+  it('expects a step put off by a re-plan no sooner than its new plan', async () => {
+    const made = (await admin<Schedule>('POST', `/projects/${projectNumber}/schedules`, { name: 'Later' })).body;
+    const added = (await admin<Schedule>('POST', `/project-schedules/${made.id}/steps`, { name: 'Paint', baselineStart: '2030-01-07', baselineEnd: '2030-01-08' })).body;
+    expect((await admin('PATCH', `/project-schedules/${made.id}`, { status: 'ACTIVE' })).status).toBe(200);
+    const res = await admin<Schedule>('POST', `/project-schedules/${made.id}/replan`, { reason: 'Client asked', steps: [{ id: added.steps.find((s) => s.name === 'Paint')!.id, baselineStart: '2030-01-14', baselineEnd: '2030-01-15' }] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.steps.find((s) => s.name === 'Paint')).toMatchObject({ forecastStart: '2030-01-14', forecastEnd: '2030-01-15' });
+  });
+
+  it('gives a person a card or a day on Timesheets, never both', async () => {
+    for (const day of ['2026-02-05', '2026-02-06', '2026-02-23', '2026-02-24']) {
+      await Promise.all([
+        tickJobCards(morning(day)),
+        timekeeper('POST', '/timesheets', { recipientId: lerato, workDate: day, clockIn: `${day}T07:00`, clockOut: `${day}T16:00`, entries: [] }),
+      ]);
+      const where = { recipientId: lerato, workDate: new Date(day) };
+      expect(await prisma.jobCard.count({ where }) + await prisma.timesheet.count({ where })).toBe(1);
+    }
   });
 
   it('migration 101 rolls back', async () => {

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-002</b></td>
 <td align="center"><b><i>Database Schema</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>07/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-07 by="Ntokozo Maselala" body=5165e1c1016c -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-08 by="Ntokozo Maselala" body=ac8af0d7081d -->
 
 # Database Schema
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control section (ADR-060) at migration 20260101000090, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control section (ADR-060) at migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 and 101) against PR #239, 2026-12-08
 
 PostgreSQL 16, defined in `afrinov-platform/apps/backend/prisma/schema.prisma`
 and created by the SQL migrations in `prisma/migrations/` (history in
@@ -118,7 +118,7 @@ ADR-060 (migrations 88, 89 and 90; 89 and 90 have tested rollbacks, 88 none, as 
 | `time_entries` (TimeEntry) | timesheet_id, starts_at, ends_at, minutes, step_id or activity_id, note, ordinary/weekday_overtime/saturday/sunday/holiday minutes, labour_rate_id, hourly_rate, cost | CHECKs: a step or an activity, not both; minutes = the times, whole minutes, within 24 h; the five categories add up to the minutes; money ≥ 0. Step and activity FK restrict; index (step_id, starts_at) |
 | `timesheet_events` (TimesheetEvent) | timesheet_id, seq, kind, actor_id, at, from_status, to_status, reason, snapshot (JSON) | (timesheet_id, seq) unique, seq ≥ 1; only added. A draft never submitted can be discarded: its events go with it (cascade), and its last state, without rates or costs, is kept in the audit log (`TIMESHEET_DISCARD`) |
 | `project_step_links` (ProjectStepLink, ADR-073, migration 101) | step_id, after_id | the step starts after the other finishes; the service refuses a circle. `project_steps` gains phase and order_id, `project_step_crew` hours_per_day and left_minutes |
-| `clock_times` (ClockTime, ADR-073) | recipient_id, work_date, clock_in, clock_out | one a person a day; no clock_out counts as zero |
+| `clock_times` (ClockTime, ADR-073, migration 101) | recipient_id, work_date, clock_in, clock_out, loaded_by_id (who loaded it) | one a person a day; no clock_out counts as zero |
 | `job_cards` (JobCard, ADR-073) | recipient_id, work_date, status (OPEN, SUBMITTED, RETURNED, APPROVED, CLOSED), day_minutes, issued_at, due_at | one a person a day |
 | `job_card_lines` (JobCardLine, ADR-073) | card_id, position, step_id, planned_minutes, worked_minutes, outcome (FINISHED, MORE_NEEDED, NOT_STARTED), left_minutes, reason | the planned work is fixed when issued |
 

@@ -19,7 +19,7 @@ const sipho = { id: 'r1', name: 'Sipho', trade: 'Boilermaker' };
 const card = (over: Record<string, unknown> = {}) => ({
   id: 'c1', recipient: sipho, workDate: '2026-12-07', status: 'OPEN', dueAt: '2026-12-08T22:00:00Z', dayMinutes: 480, clock: null, plannedMinutes: 360,
   plannedUnallocatedMinutes: 120, atWorkMinutes: 480, bookedMinutes: 0, unallocatedMinutes: 480, captured: false, submittedAt: null, returnReason: null, holdUp: null, canFill: true, canDecide: false, canReopen: false,
-  lines: [{ id: 'l1', stepId: 's1', stepName: 'Cutting', projectNumber: 'AFRI-1', projectName: null, plannedMinutes: 360, workedMinutes: null, outcome: null, leftMinutes: null, reason: null, workedBeforeMinutes: 0, partDone: null }],
+  lines: [{ id: 'l1', stepId: 's1', stepName: 'Cutting', projectNumber: 'AFRI-1', projectName: null, plannedMinutes: 360, workedMinutes: null, outcome: null, leftMinutes: null, reason: null, workedBeforeMinutes: 0, neededMinutes: 360, partDone: null }],
   ...over,
 });
 let mine: unknown;
@@ -34,6 +34,7 @@ beforeEach(() => {
     if (path === '/job-cards/waiting') return waiting;
     if (path.startsWith('/clock-times/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, clockIn: null, clockOut: null, atWorkMinutes: null, locked: false }] };
     if (path.startsWith('/job-cards/busy/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, status: 'SUBMITTED', sent: true, plannedMinutes: 360, bookedMinutes: 300, unallocatedMinutes: 180, overtimeMinutes: 60, noClockOut: false, idleDays: 7, idleFlag: true }], totals: { notPlannedMinutes: 120, bookedMinutes: 300, unallocatedMinutes: 180, overtimeMinutes: 60 } };
+    if (path !== '/job-cards/day/2026-12-07') throw new Error(`Unexpected GET ${path}`);
     return { workDate: '2026-12-07', startsOn: '2026-12-01', workingDay: true, dayMinutes: 480, cards: [card({ plannedUnallocatedMinutes: -120 })], preview: null, clocksMissing: 1 };
   });
   put.mockReset().mockResolvedValue({});
@@ -76,7 +77,16 @@ describe('Job cards', () => {
     expect(await screen.findByText('No job card for this sign-in')).toBeInTheDocument();
   });
 
-  it('lets the Workshop Manager agree, or send back with a reason', async () => {
+  it('lets the Workshop Manager agree', async () => {
+    auth.roles = ['WORKSHOP_MANAGER'];
+    waiting = [card({ status: 'SUBMITTED', canFill: false, canDecide: true })];
+    show();
+    fireEvent.click(await screen.findByRole('tab', { name: 'To approve' }));
+    fireEvent.click(await screen.findByRole('button', { name: /I agree/ }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/job-cards/c1/approve', undefined, { idempotencyKey: expect.any(String) }));
+  });
+
+  it('lets the Workshop Manager send one back with a reason', async () => {
     auth.roles = ['WORKSHOP_MANAGER'];
     waiting = [card({ status: 'SUBMITTED', canFill: false, canDecide: true })];
     show();

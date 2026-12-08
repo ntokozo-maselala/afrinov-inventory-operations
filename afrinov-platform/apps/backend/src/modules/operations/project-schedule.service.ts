@@ -673,6 +673,7 @@ export const ProjectScheduleService = {
       const reason = cleanReason(input.reason, 'a re-plan changes the plan the schedule is measured against');
       if (input.steps.length === 0) throw Errors.validation('Give the new planned dates of at least one step.');
       const byId = new Map(schedule.steps.map((s) => [s.id, s]));
+      const cards = await jobCardsOn(tx);
       for (const change of input.steps) {
         const s = byId.get(change.id);
         if (!s) throw Errors.validation('A step being re-planned is not on this schedule.');
@@ -680,7 +681,9 @@ export const ProjectScheduleService = {
         const end = day(change.baselineEnd, 'planned end')!;
         const problem = stepProblem({ ...facts(s), baselineStart: start, baselineEnd: end });
         if (problem) throw Errors.validation(`${s.name}: ${problem}`);
-        await tx.projectStep.update({ where: { id: s.id }, data: { baselineStart: start, baselineEnd: end } });
+        // With job cards, a step put off isn't given out on its old day: one not begun is expected no sooner than its new plan.
+        const putOff = cards && !s.actualStart && s.forecastStart !== null && s.forecastStart < start;
+        await tx.projectStep.update({ where: { id: s.id }, data: { baselineStart: start, baselineEnd: end, ...(putOff ? { forecastStart: start, forecastEnd: end } : {}) } });
       }
       await settlePlan(tx, scheduleId);
       const after = await tx.projectStep.findMany({ where: { scheduleId }, orderBy: { position: 'asc' }, include: STEP_INCLUDE });
@@ -732,7 +735,8 @@ export const ProjectScheduleService = {
       await renumber(tx, ordered);
       await settlePlan(tx, scheduleId);
       await audit(tx, actor.id, scheduleId, 'STEP_ADD', null, {
-        stepId: created.id, name: created.name, position, baselineStart: iso(baselineStart), baselineEnd: iso(baselineEnd), reason,
+        stepId: created.id, name: created.name, position, baselineStart: iso(baselineStart), baselineEnd: iso(baselineEnd),
+        phase: created.phase, after: input.after ?? [], orderId: created.orderId, reason,
       });
       return view(tx, scheduleId);
     });
@@ -894,8 +898,8 @@ export const ProjectScheduleService = {
       }
       await settlePlan(tx, schedule.id);
       await audit(tx, actor.id, schedule.id, 'STEP_CREW',
-        { stepId, name: step.name, crew: step.crew.map((c) => ({ recipientId: c.recipientId, name: c.recipient.name, plannedHours: c.plannedHours.toFixed(2) })) },
-        { stepId, crew: input.crew.map((c) => ({ recipientId: c.recipientId, name: known.get(c.recipientId)!.name, plannedHours: new Prisma.Decimal(c.plannedHours).toFixed(2) })) });
+        { stepId, name: step.name, crew: step.crew.map((c) => ({ recipientId: c.recipientId, name: c.recipient.name, plannedHours: c.plannedHours.toFixed(2), hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null })) },
+        { stepId, crew: input.crew.map((c) => ({ recipientId: c.recipientId, name: known.get(c.recipientId)!.name, plannedHours: new Prisma.Decimal(c.plannedHours).toFixed(2), hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null })) });
       return view(tx, schedule.id);
     });
   },

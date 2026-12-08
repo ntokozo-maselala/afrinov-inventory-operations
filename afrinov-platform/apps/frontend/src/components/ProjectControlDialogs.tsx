@@ -33,13 +33,15 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
   // Hours of the rows with a person, to the cent of an hour: floats add 0.1 + 0.2 as 0.30000000000000004.
   const total = Number(rows.filter((r) => r.recipientId).reduce((s, r) => s + (HOURS.test(r.hours) ? Number(r.hours) : 0), 0).toFixed(2));
 
+  const badDaily = (v: string) => v.trim() !== '' && (!HOURS.test(v) || Number(v) <= 0 || Number(v) > 24);
+
   async function save() {
     setError(null);
     const chosen = rows.filter((r) => r.recipientId);
-    if (rows.some((r) => !r.recipientId && r.hours.trim() !== '')) { setError('Choose a person for each set of hours, or clear the hours.'); return; }
+    if (rows.some((r) => !r.recipientId && (r.hours.trim() !== '' || r.perDay.trim() !== ''))) { setError('Choose a person for each set of hours, or clear the hours.'); return; }
     if (chosen.some((r) => !HOURS.test(r.hours) || Number(r.hours) <= 0)) { setError('Give each person their planned hours: more than 0, to 2 decimal places.'); return; }
     if (new Set(chosen.map((r) => r.recipientId)).size !== chosen.length) { setError('Each person is on the crew once: add their hours together.'); return; }
-    if (chosen.some((r) => r.perDay.trim() && (!HOURS.test(r.perDay) || Number(r.perDay) <= 0 || Number(r.perDay) > 24))) { setError('Hours a day are more than 0 and at most 24, or blank.'); return; }
+    if (chosen.some((r) => badDaily(r.perDay))) { setError('Hours a day are more than 0 and at most 24, or blank.'); return; }
     // Hours a day go with every row once anyone has them, so clearing one clears it.
     const daily = rows.some((r) => r.perDay.trim()) || (step.crew ?? []).some((c) => c.hoursPerDay);
     const body = { crew: chosen.map((r) => ({ recipientId: r.recipientId, plannedHours: Number(r.hours), ...(daily ? { hoursPerDay: r.perDay.trim() ? Number(r.perDay) : null } : {}) })) };
@@ -89,7 +91,7 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
                   onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, hours: e.target.value } : x)))} aria-label={`Planned hours for ${person?.name ?? 'this person'}`} />
               </Field>
               <Field label={i === 0 ? 'Hours a day' : ''} htmlFor={`crew-daily-${i}`} className="w-28">
-                <Input id={`crew-daily-${i}`} inputMode="decimal" className="text-right font-mono" value={r.perDay}
+                <Input id={`crew-daily-${i}`} inputMode="decimal" className="text-right font-mono" value={r.perDay} invalid={badDaily(r.perDay)}
                   onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, perDay: e.target.value } : x)))} aria-label={`Hours a day for ${person?.name ?? 'this person'}`} />
               </Field>
               <Button size="sm" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Take ${person?.name ?? 'this person'} off the crew`}><Icon.Trash size={12} /></Button>

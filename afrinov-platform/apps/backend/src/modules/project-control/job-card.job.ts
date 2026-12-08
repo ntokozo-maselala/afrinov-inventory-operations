@@ -15,10 +15,13 @@ export interface JobCardTick { closed: number; delivered: number; issued: number
 async function finishDeliveries(today: string): Promise<number> {
   const steps = await prisma.projectStep.findMany({
     where: { progress: { lt: 100 }, schedule: { status: 'ACTIVE' }, order: { status: 'RECEIVED' } },
-    select: { id: true, scheduleId: true, actualStart: true, order: { select: { goodsReceipts: { where: { status: 'POSTED' }, select: { receivedAt: true } } } } },
+    select: { id: true, scheduleId: true, actualStart: true, order: { select: { deliveredAt: true, goodsReceipts: { where: { status: 'POSTED' }, select: { receivedAt: true, postedAt: true } } } } },
   });
   for (const s of steps) {
-    const last = s.order!.goodsReceipts.map((r) => saDayOf(r.receivedAt)).sort().at(-1);
+    const { goodsReceipts: receipts, deliveredAt } = s.order!;
+    // An order once received in one go has no receipt for it: its own date, when after every receipt was booked.
+    const whole = deliveredAt && receipts.every((r) => deliveredAt.getTime() > (r.postedAt ?? r.receivedAt).getTime() + 60_000) ? [deliveredAt] : [];
+    const last = [...receipts.map((r) => r.receivedAt), ...whole].map((at) => saDayOf(at)).sort().at(-1);
     const end = parseDay(last && last < today ? last : today)!;
     const actualStart = s.actualStart && s.actualStart < end ? s.actualStart : end;
     await prisma.$transaction(async (tx) => {

@@ -115,12 +115,14 @@ export async function settlePlan(tx: Tx, scheduleId: string, now = new Date()): 
 
 /** Works out each step's progress, and the days it began and finished, from the time approved and what its people still need. */
 export async function settleProgress(tx: Tx, stepIds: string[]): Promise<void> {
-  const steps = await tx.projectStep.findMany({ where: { id: { in: stepIds }, schedule: { status: 'ACTIVE' } }, include: { crew: true } });
+  const steps = await tx.projectStep.findMany({ where: { id: { in: stepIds }, schedule: { status: 'ACTIVE' } }, include: { crew: true, order: { select: { status: true } } } });
   const entries = await tx.timeEntry.findMany({
     where: { stepId: { in: stepIds }, timesheet: { status: 'APPROVED' } },
     select: { stepId: true, minutes: true, timesheet: { select: { recipientId: true, workDate: true } } },
   });
   for (const s of steps) {
+    // Stores has received its order: it is done, whatever time goes on it (job-card.job.ts).
+    if (s.order?.status === 'RECEIVED') continue;
     const mine = entries.filter((e) => e.stepId === s.id);
     const worked = mine.reduce((n, e) => n + e.minutes, 0);
     const left = s.crew.reduce((n, c) => n + leftOf(c, mine.filter((e) => e.timesheet.recipientId === c.recipientId).reduce((m, e) => m + e.minutes, 0)), 0);
