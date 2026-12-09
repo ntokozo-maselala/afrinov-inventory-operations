@@ -1203,7 +1203,7 @@ export const QualityRecordService = {
       if (!(OPEN_RECORD_STATUSES.includes(f.record.status) || f.record.status === 'FILED')) throw Errors.invalidState(`${f.record.number} is ${f.record.status.toLowerCase()}: its files are kept.`);
       // ADR-073: a document's last file is the evidence it gives; the only evidence of a step already signed stays.
       if (f.record.kind === 'DOCUMENT' && f.record.stepId && (await tx.qualityFile.count({ where: { recordId: f.record.id } })) === 1) {
-        const held = evidenceHoldRefusal(f.record, await loadStepForSigning(f.record.stepId, tx), 'without its file');
+        const held = evidenceHoldRefusal(f.record, await loadStepForSigning(f.record.stepId, tx), 'left without its file');
         if (held) throw Errors.invalidState(held);
       }
       await tx.qualityFile.delete({ where: { id: fileId } });

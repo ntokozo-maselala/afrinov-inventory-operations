@@ -127,6 +127,10 @@ so the lockfile picks it up, then verify from a clean `npm ci`.
 - **`@prisma/config` → `effect` 3.22.4** — GHSA-7589-6fvf-x4pw (ReDoS, high);
   prisma 7.10.1 pins `effect` 3.20.0. Remove once a prisma release depends on
   `effect` ≥ 3.22.1 (`npm view @prisma/config@latest dependencies.effect`).
+- **`exceljs` → `unzipper` 0.12.5 and `glob` 14.0.8** — GHSA-2756-j7rr-9464 (zip
+  slip, high) and GHSA-c6wh-w8c3-cv3g (moderate); exceljs 4.4.0 asks for
+  `unzipper` ^0.10 and, through `archiver` 5, `glob` 7. Remove each once an
+  exceljs release no longer needs it.
 
 ### API conventions introduced by the current majors
 
@@ -378,7 +382,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
   82, 81, 80, 77; 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
   `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 100 again for their later values.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`

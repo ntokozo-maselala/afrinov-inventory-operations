@@ -3,11 +3,13 @@
 //
 // A default list of items is built in (migration 82, AFRI-1404's index); it
 // isn't edited in the app. Each project's index starts as a copy of it (Rev 0, a draft) and is edited for the job: items
-// added, renamed, reordered, marked applicable or not. It is printed on
-// Afrinov's form, signed by the Workshop and Quality and stamped, and the scan
-// is uploaded, which signs it; that scan is the index page of every pack built
-// from it. A signed index changes only by a new revision, drafted beside it,
-// which supersedes it once its own signed copy is uploaded.
+// added, renamed, reordered, marked applicable or not. It is signed off in the
+// system by the Quality Engineer alone (ADR-075, below); for a client who asks,
+// it is still printed on Afrinov's form, signed and stamped, and the scan
+// uploaded, which signs it too. A signed index changes only by a new revision,
+// drafted beside it, which supersedes it once signed.
+//
+// What follows is the history of how it came to be signed this way.
 //
 // ADR-071: the index is signed off in the system instead. A Quality Engineer
 // signs off as Afrinov Quality, which locks the draft; then the Workshop

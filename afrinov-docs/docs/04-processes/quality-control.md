@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=5ab0823c8349 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=e13b313a8a0d -->
 
 # Process: Quality Control of a Project
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-073 to ADR-075 (migrations to 104) against PR #237, 2026-12-09; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03
 
 Each project's quality file, kept in the platform instead of OneDrive's
 `05 - Quality` folders: the Quality Control Plan (QCP) that says what is
@@ -20,7 +20,7 @@ data pack the client receives at the end. The plan, the concession, the
 request for inspection and the inspection report are signed in the system
 (ADR-061 to ADR-064), and so is the data pack index, by the Quality Engineer alone (ADR-071, ADR-075); the COC and a pressure test's release are
 printed, signed and stamped on paper, and their scans uploaded. Nothing here moves stock.
-Decisions: ADR-049 to ADR-059 and ADR-061 to ADR-074; the plan
+Decisions: ADR-049 to ADR-059 and ADR-061 to ADR-075; the plan
 and its status: the
 [Quality Control Roadmap](../13-project-management/roadmaps/quality-control-roadmap.md).
 
@@ -30,7 +30,7 @@ and its status: the
 |---|---|
 | Quality Engineer (`QUALITY_ENGINEER`: `view:quality`, `manage:quality`) | Drafts and revises plans; inspects the records on each step and signs column B of the plan in force, or sends the step back to the workshop (ADR-073); raises records, raises concession requests (ADR-069) and requests inspections (ADR-070), and issues the COC; prepares inspection reports from requests, enters their readings, submits and reviews them; approves a concession's Quality or Engineering row; closes NCRs and technical queries; drafts the data pack index and alone signs it off, as Afrinov Quality (ADR-071, ADR-075); generates and approves the data pack |
 | Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; files or checks the record of each step and signs column A (ADR-073); raises records (not a concession request, the COC or an inspection report) and requests inspections; records an NCR's corrective action; releases a concession; approves an internal inspection report. Doesn't sign the data pack index (ADR-075) |
-| Director | Sees quality (`view:quality`); approves or sends back a plan, and signs off or sends back the data pack index, standing in for the Workshop Manager |
+| Director | Sees quality (`view:quality`); approves or sends back a plan, standing in for the Workshop Manager; has no part in the data pack index, which the Quality Engineer alone signs off (ADR-075) |
 | CEO | Sees quality (`view:quality`) |
 | The project's manager | Sees the project's plan, records and pack from the project page, without `view:quality` |
 | Admin | Holds `manage:quality` and `contribute:quality`; approves a plan only by also holding the Workshop Manager or Director role (ADR-055) |
@@ -250,13 +250,13 @@ log. No movement in the ledger.
   B and C only after A; B not over an open NCR on the step (ADR-073,
   `step-evidence.ts`). Several steps signed at once are signed all or none,
   each under the same rules (ADR-074). Send-backs are only added (a trigger refuses an update
-  or a direct delete, migration 102).
+  or a direct delete, migration 102, and a TRUNCATE, migration 104).
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/quality/quality.routes.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/quality-plan.service.ts`, `qcp-template.ts`, `qcp-pdf.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/quality-record.service.ts`, `forms-pdf.ts`, `concession-approvals.ts`, `inspection-readings.ts`, `cylinder-test.ts`, `quality-sign-offs.ts`, `step-evidence.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/data-pack-index.service.ts`, `data-pack.service.ts`, `data-pack-pdf.ts`
-- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000102_step_send_backs/` (no 78 or 79)
+- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000104_send_backs_no_truncate/` (no 78 or 79)
 - `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `QualityRecords.tsx`, `DataPack.tsx`, `DataPackIndex.tsx`
 - `afrinov-platform/apps/backend/integration/quality-plans.real-http.test.ts`, `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`, `inspection-requests.real-http.test.ts`, `inspection-readings.real-http.test.ts`, `cylinder-tests.real-http.test.ts`, `data-pack-index.real-http.test.ts`, `data-packs.real-http.test.ts`

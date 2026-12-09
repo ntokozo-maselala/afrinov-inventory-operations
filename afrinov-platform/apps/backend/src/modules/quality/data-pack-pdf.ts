@@ -246,7 +246,8 @@ export async function buildDataPackPdf(p: PackInput): Promise<{ pdf: Buffer; pag
     try { await appendFileTo(out, p.index.signedCopy); indexDone = true; } catch { problems.push(`${p.index.number}: the signed index could not be read`); }
   }
   if (!indexDone) {
-    const before = 2; // the cover and the index's divider
+    // The cover and the index's divider, as many pages as they came to; the divider is the last of them.
+    const before = out.getPageCount();
     const indexKey = p.sections.find((s) => s.fixed === 'INDEX')?.key;
     const counted = await PdfLibDocument.load(await draw((doc) => index(doc, p, null)));
     const first = before + counted.getPageCount() + 1; // rest's first page, counted from 1

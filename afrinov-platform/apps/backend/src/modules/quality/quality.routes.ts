@@ -148,7 +148,8 @@ export const signOffSchema = z.object({
 // ADR-074: several steps of the plan in force signed in one column at once, with one optional remark.
 export const signManySchema = z.object({
   party: z.enum(['A', 'B', 'C']),
-  stepIds: z.array(z.uuid()).min(1, 'Choose the steps to sign').max(300),
+  // As many as a plan holds: 20 stages of up to 100 steps.
+  stepIds: z.array(z.uuid()).min(1, 'Choose the steps to sign').max(2000),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
 });
 // ADR-075: the index is approved by Afrinov Quality alone, with an optional remark.

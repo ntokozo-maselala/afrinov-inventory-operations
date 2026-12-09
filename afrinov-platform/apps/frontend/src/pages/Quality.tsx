@@ -217,8 +217,11 @@ export function ProjectQuality() {
   const [toSign, setToSign] = useState<{ stepId: string; party: QualityParty } | null>(null);
   // ADR-073: the step the Quality Engineer is sending back to the workshop, and a record opened from the plan.
   const [toSendBack, setToSendBack] = useState<string | null>(null);
-  const [openRecord, setOpenRecord] = useState<string | null>(null);
+  // The record to open on the Records tab (from the plan, or the link's ?record=), opened once:
+  // choosing a tab clears it, so coming back to Records later doesn't open it again.
+  const [openRecord, setOpenRecord] = useState<string | null>(() => params.get('record'));
   const [tab, setTab] = useState<'plan' | 'records' | 'pack'>(() => (params.get('tab') === 'records' ? 'records' : params.get('tab') === 'pack' ? 'pack' : 'plan'));
+  const pickTab = (t: 'plan' | 'records' | 'pack') => { setOpenRecord(null); setTab(t); };
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   // The columns this person signs on the plan in force (ADR-061); a client's person sees the plan alone.
@@ -370,15 +373,15 @@ export function ProjectQuality() {
 
       {shown && !editing && !client && (
         <div className="flex gap-2 mb-4" role="tablist" aria-label="Quality file">
-          <Button size="sm" role="tab" aria-selected={tab === 'plan'} variant={tab === 'plan' ? 'primary' : 'secondary'} onClick={() => setTab('plan')}>Plan</Button>
-          <Button size="sm" role="tab" aria-selected={tab === 'records'} variant={tab === 'records' ? 'primary' : 'secondary'} onClick={() => setTab('records')}>Records</Button>
-          <Button size="sm" role="tab" aria-selected={tab === 'pack'} variant={tab === 'pack' ? 'primary' : 'secondary'} onClick={() => setTab('pack')}>Data pack</Button>
+          <Button size="sm" role="tab" aria-selected={tab === 'plan'} variant={tab === 'plan' ? 'primary' : 'secondary'} onClick={() => pickTab('plan')}>Plan</Button>
+          <Button size="sm" role="tab" aria-selected={tab === 'records'} variant={tab === 'records' ? 'primary' : 'secondary'} onClick={() => pickTab('records')}>Records</Button>
+          <Button size="sm" role="tab" aria-selected={tab === 'pack'} variant={tab === 'pack' ? 'primary' : 'secondary'} onClick={() => pickTab('pack')}>Data pack</Button>
         </div>
       )}
       {shown && !editing && !client && tab === 'pack' && <DataPackPanel projectNumber={projectNumber} closed={closed} />}
       {shown && !editing && !client && tab === 'records' && (
         <RecordsPanel
-          projectNumber={projectNumber} closed={closed} onChanged={plans.reload} initialOpen={openRecord ?? params.get('record') ?? undefined}
+          projectNumber={projectNumber} closed={closed} onChanged={plans.reload} initialOpen={openRecord ?? undefined}
         />
       )}
       {shown && !editing && (tab === 'plan' || client) && (
@@ -532,8 +535,6 @@ function StepSendBackDialog({ step, onClose, onSent }: { step: QualityStep; onCl
   );
 }
 
-/** The plan as the QCP prints it: header, legend and the steps by stage. The plan in force is signed on paper (ADR-056). */
-/** Signing a step's column (ADR-061), with a remark of one's own if wanted (ADR-066). */
 /** A hold point before the step not yet released (ADR-074): signing is warned of, not refused. */
 function HoldWarning({ hold, className = 'mb-3' }: { hold?: { number: string; description: string } | null; className?: string }) {
   return hold ? (
@@ -543,6 +544,7 @@ function HoldWarning({ hold, className = 'mb-3' }: { hold?: { number: string; de
   ) : null;
 }
 
+/** Signing a step's column (ADR-061), with a remark of one's own if wanted (ADR-066). */
 function SignDialog({ stepLabel, party, busy, hold, onClose, onSign }: { stepLabel: string; party: QualityParty; busy: boolean; hold?: QualityStep['holdBefore']; onClose: () => void; onSign: (remark: string | null) => void }) {
   const [remark, setRemark] = useState('');
   const label = PARTIES.find((p) => p.column === party)?.label ?? party;
@@ -585,7 +587,9 @@ function readyFor(plan: QualityPlan, party: QualityParty): QualityStep[] {
 /** Ready to sign (ADR-074): the steps this person may sign now, ticked and signed together, any kind of check. */
 function ReadyToSign({ plan, signing, onClose }: { plan: QualityPlan; signing: Signing; onClose: () => void }) {
   const parties = signing.parties.filter((p) => readyFor(plan, p).length > 0);
-  const [party, setParty] = useState<QualityParty | undefined>(parties[0]);
+  const [chosenParty, setParty] = useState<QualityParty | undefined>(parties[0]);
+  // Worked out on each render: once a column's last step is signed it leaves `parties`, and the next one shows.
+  const party = chosenParty && parties.includes(chosenParty) ? chosenParty : parties[0];
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [remark, setRemark] = useState('');
   const steps = party ? readyFor(plan, party) : [];
@@ -713,6 +717,7 @@ function ProgressFigure({ progress, compact = false }: { progress: PlanProgress 
   );
 }
 
+/** The plan as the QCP prints it: header, legend and the steps by stage. The plan in force is signed in the system, column by column (ADR-061). */
 function PlanView({ plan, signing, onOpenRecord }: { plan: QualityPlan; signing?: Signing; onOpenRecord?: (id: string) => void }) {
   const [readyOpen, setReadyOpen] = useState(false);
   const [panelStep, setPanelStep] = useState<string | null>(null);
@@ -859,7 +864,8 @@ function StageRows({ stage, signed, signing, onOpenRecord, onOpenStep }: { stage
             const waiting = s.waiting?.[col];
             // Column A is taken back only while nothing stands on it.
             const standsOnA = col === 'A' && !!(s.signOffs?.B || s.signOffs?.C);
-            // The Quality Engineer may send the step back while A is signed and B and C are not.
+            // The Quality Engineer may send the step back while A is signed and B and C are not,
+            // whether or not column B has a check of its own (the server asks only that).
             const sendBack = col === 'B' && mine && !!signing && !!s.signOffs?.A && !off && !s.signOffs?.C;
             return (
               <td key={`sign-${party.key}`} className="p-2 text-center">
@@ -880,6 +886,8 @@ function StageRows({ stage, signed, signing, onOpenRecord, onOpenStep }: { stage
                       <button type="button" className="text-xs text-surface-600 underline hover:text-danger-700" disabled={signing.busy} aria-label={`Send ${s.number} back to the workshop`} onClick={() => signing.onSendBack(s.id)}>Send back</button>
                     )}
                   </span>
+                ) : sendBack && signing ? (
+                  <button type="button" className="text-xs text-surface-600 underline hover:text-danger-700" disabled={signing.busy} aria-label={`Send ${s.number} back to the workshop`} onClick={() => signing.onSendBack(s.id)}>Send back</button>
                 ) : asked ? <span className="text-surface-400" aria-label="Not signed yet">…</span> : ''}
               </td>
             );

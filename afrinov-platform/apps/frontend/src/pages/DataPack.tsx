@@ -1,10 +1,8 @@
 // A project's data pack (ADR-052) and its index (ADR-053). The index says what
 // the pack holds: drafted from the default, edited for the job, and signed off
-// in the system (ADR-071): Afrinov Quality by a Quality Engineer, which locks
-// it, then Afrinov Workshop by the Workshop Manager or the Director, someone
-// else, which signs it. The Workshop may send it back with what to change. For
-// a client who asks, it is still printed, signed and stamped, and the scan
-// uploaded. The pack follows the index in use; the Quality Engineer generates
+// in the system by a Quality Engineer alone, as Afrinov Quality, which signs it
+// (ADR-071, ADR-075). For a client who asks, it is still printed, signed and
+// stamped, and the scan uploaded. The pack follows the index in use; the Quality Engineer generates
 // a version (gaps don't stop a draft) and approves the latest one once nothing
 // is missing and the index is signed. Everyone who sees the plan can download.
 // The server decides every rule.

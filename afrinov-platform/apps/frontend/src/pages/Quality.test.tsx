@@ -418,6 +418,19 @@ describe('The plan in force, signed in the system', () => {
       await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-2/send-back', { note: 'File the Rev 1 drawing' }));
     });
 
+    it('lets the Quality Engineer send back a step signed in A that asks nothing of column B', async () => {
+      plans = { approved: withStep(drawing({
+        qualityCheck: null,
+        records: [{ id: 'r-1', kind: 'DOCUMENT', number: 'DOC-1404-001', status: 'FILED', title: 'GA drawing', files: 1, evidence: true }],
+        signOffs: signedA, waiting: {},
+      })), draft: null, revisions: [] };
+      renderProject();
+      const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      expect(within(table).queryByRole('button', { name: 'Sign-off 1.2 column B' })).not.toBeInTheDocument();
+      fireEvent.click(within(table).getByRole('button', { name: 'Send 1.2 back to the workshop' }));
+      expect(await screen.findByRole('dialog', { name: 'Send step 1.2 back to the workshop?' })).toBeInTheDocument();
+    });
+
     it('shows on the step what it was sent back for, and keeps A from being taken back while B stands', async () => {
       auth.id = 'u-wm';
       auth.roles = ['WORKSHOP_MANAGER'];
@@ -473,6 +486,25 @@ describe('The plan in force, signed in the system', () => {
       renderProject();
       await screen.findByRole('table', { name: 'Quality Control Plan steps' });
       expect(screen.queryByRole('button', { name: /Ready to sign/ })).not.toBeInTheDocument();
+    });
+
+    it('moves Ready to sign on to the next column once the one shown is all signed', async () => {
+      auth.roles = ['WORKSHOP_MANAGER', 'QUALITY_ENGINEER'];
+      const plan = (aSigned: boolean) => approved({ stages: [{ stageNo: 1, name: 'Document Review', steps: [
+        step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', aSigned ? { signOffs: signedA } : {}),
+        step('s-2', '1.2', 'Approval of Drawings', 'S', 'R', { signOffs: signedA }),
+      ] }] });
+      plans = { approved: plan(false), draft: null, revisions: [] };
+      renderProject();
+      fireEvent.click(await screen.findByRole('button', { name: /Ready to sign/ }));
+      const drawer = await screen.findByRole('dialog', { name: 'Ready to sign' });
+      expect(within(drawer).getByText(/column A \(Afrinov Workshop\)/)).toBeInTheDocument();
+      fireEvent.click(within(drawer).getByLabelText('Sign 1.1 Acknowledgement of Order'));
+      // Signed: the plan comes back with nothing left in column A.
+      plans = { approved: plan(true), draft: null, revisions: [] };
+      fireEvent.click(within(drawer).getByRole('button', { name: 'Sign selected (1)' }));
+      expect(await within(drawer).findByText(/column B \(Afrinov Quality Engineer\)/)).toBeInTheDocument();
+      expect(within(drawer).getByLabelText('Select all (2)')).toBeInTheDocument();
     });
 
     it('warns, without refusing, of a hold point before the step not yet released', async () => {

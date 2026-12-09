@@ -242,6 +242,10 @@ describe('Data pack index over real HTTP', () => {
       // The migration signs the draft Quality had signed off, superseding Rev 1.
       for (const s of statements(MIGRATION_103)) await tx.$executeRawUnsafe(s);
       expect(await statuses(tx)).toEqual(['2 SIGNED', '1 SUPERSEDED', '0 SUPERSEDED']);
+      // Had Rev 1 been signed by neither the Workshop nor a signed copy, the rollback passes over it to Rev 0.
+      await tx.$executeRaw`UPDATE data_pack_indexes SET signed_data = NULL, signed_uploaded_at = NULL, signed_file_name = NULL, signed_content_type = NULL, signed_size = NULL, signed_uploaded_by_id = NULL WHERE project_number = ${projectNumber} AND revision = 1`;
+      for (const s of statements(ROLLBACK_103)) await tx.$executeRawUnsafe(s);
+      expect(await statuses(tx)).toEqual(['2 DRAFT', '1 SUPERSEDED', '0 SIGNED']);
       throw new LookedOnly();
     }, { timeout: 30_000 });
     await expect(attempt).rejects.toBeInstanceOf(LookedOnly);

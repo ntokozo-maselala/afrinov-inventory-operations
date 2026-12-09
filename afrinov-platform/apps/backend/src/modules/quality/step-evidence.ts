@@ -47,7 +47,7 @@ const COLUMN = { A: 'workshopCheck', B: 'qualityCheck', C: 'clientCheck' } as co
  */
 export function signRefusal(step: StepForSigning, party: QualityParty): string | null {
   if (needsEvidence(step) && !step.records.some(isEvidence)) {
-    return `Step ${step.number} names its verification document (${step.verificationDocument!.trim()}): it is signed once a record of it, with its file, is on the step.`;
+    return `Step ${step.number} names its verification document (${step.verificationDocument!.trim()}): it is signed once a record of it is on the step (a document, with its file; a COC; an inspection report or a pressure test).`;
   }
   if (party !== 'A' && step[COLUMN.A] !== null && !step.signed.includes('A')) {
     return `Step ${step.number} is signed in column ${party} once the Afrinov Workshop has signed column A.`;
@@ -74,9 +74,10 @@ export function takeBackRefusal(step: { number: string; signed: QualityParty[] }
 
 /**
  * Why the record may not be withdrawn (or, a document, lose its last file), or null: it is the only evidence of a
- * step already signed under the rule. A step with no signature, or that names no verification document, doesn't hold it.
+ * step that names its verification document and is signed in any column, whether signed before ADR-073 or after. A
+ * step with no signature, or that names no verification document, doesn't hold it.
  */
-export function evidenceHoldRefusal(record: Pick<StepRecord, 'id' | 'number'>, step: StepForSigning | null, after: 'withdrawn' | 'without its file'): string | null {
+export function evidenceHoldRefusal(record: Pick<StepRecord, 'id' | 'number'>, step: StepForSigning | null, after: 'withdrawn' | 'left without its file'): string | null {
   if (!step || !needsEvidence(step) || step.signed.length === 0) return null;
   const others = step.records.filter((r) => r.id !== record.id && isEvidence(r));
   if (others.length > 0) return null;

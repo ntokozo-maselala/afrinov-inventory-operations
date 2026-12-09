@@ -36,6 +36,8 @@ const ROLLBACK_98 = resolve(process.cwd(), 'prisma/rollbacks/20260101000098_sign
 const MIGRATION_98 = resolve(process.cwd(), 'prisma/migrations/20260101000098_sign_off_remarks/migration.sql');
 const ROLLBACK_102 = resolve(process.cwd(), 'prisma/rollbacks/20260101000102_step_send_backs.sql');
 const MIGRATION_102 = resolve(process.cwd(), 'prisma/migrations/20260101000102_step_send_backs/migration.sql');
+const ROLLBACK_104 = resolve(process.cwd(), 'prisma/rollbacks/20260101000104_send_backs_no_truncate.sql');
+const MIGRATION_104 = resolve(process.cwd(), 'prisma/migrations/20260101000104_send_backs_no_truncate/migration.sql');
 const ROLLBACK_85 = resolve(process.cwd(), 'prisma/rollbacks/20260101000085_quality_plan_send_back.sql');
 const MIGRATION_85 = resolve(process.cwd(), 'prisma/migrations/20260101000085_quality_plan_send_back/migration.sql');
 class LookedOnly extends Error {}
@@ -532,7 +534,15 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(open.status).toBe(409);
     expect(open.body.error.message).toContain('clearances still to sign');
     const current = (await quality<Plan>('GET', `/quality-plans/${rev1.id}`)).body;
-    const done = await signWholePlan<Plan>(current, { A: workshop, B: quality, C: customer.api });
+    // The client's person reaches the bulk sign through the fence (ADR-074), for column C only: 3.3, the step
+    // asking the client, signed earlier, is taken back and signed again that way.
+    const cStep = current.stages.flatMap((st) => st.steps).find((st) => st.clientCheck && st.signOffs.C)!;
+    expect((await customer.api('DELETE', `/quality-plan-steps/${cStep.id}/sign-offs/C`)).status).toBe(200);
+    expect((await customer.api('POST', `/quality-plans/${rev1.id}/sign-offs`, { party: 'A', stepIds: [cStep.id] })).status).toBe(403);
+    const bulk = await customer.api<Plan>('POST', `/quality-plans/${rev1.id}/sign-offs`, { party: 'C', stepIds: [cStep.id] });
+    expect(bulk.status).toBe(200);
+    expect(bulk.body.stages.flatMap((st) => st.steps).find((st) => st.id === cStep.id)!.signOffs.C).toBeDefined();
+    const done = await signWholePlan<Plan>((await quality<Plan>('GET', `/quality-plans/${rev1.id}`)).body, { A: workshop, B: quality, C: customer.api });
     expect(done.progress.cleared).toBe(done.progress.required);
     const sheet = await get(customer.token, `/quality-plans/${rev1.id}/print`);
     expect(sheet.status).toBe(200);
@@ -576,15 +586,30 @@ describe('Quality Control Plans over real HTTP', () => {
     expect((await workshop('DELETE', `/quality-plan-steps/${step.id}/sign-offs/A`)).status).toBe(409);
   });
 
-  it('rolls migration 102 back and forward again, inside a transaction it then undoes', async () => {
+  it('refuses a TRUNCATE of the send-backs too (migration 104)', async () => {
+    const attempt = prisma.$transaction(async (tx) => { await tx.$executeRawUnsafe('TRUNCATE "quality_step_send_backs"'); });
+    await expect(attempt).rejects.toThrow(/rows are only added/);
+  });
+
+  it('rolls migrations 104 and 102 back and forward again, inside a transaction it then undoes', async () => {
     const table = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name = 'quality_step_send_backs'`)[0]!.n;
+    const guard = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_trigger WHERE tgname = 'quality_step_send_backs_no_truncate'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_104)) await tx.$executeRawUnsafe(statement);
+      expect(await guard(tx)).toBe(0);
+      for (const statement of statements(ROLLBACK_104)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_104)) await tx.$executeRawUnsafe(statement);
+      expect(await guard(tx)).toBe(1);
+      for (const statement of statements(ROLLBACK_104)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_102)) await tx.$executeRawUnsafe(statement);
       expect(await table(tx)).toBe(0);
       for (const statement of statements(ROLLBACK_102)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_102)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_104)) await tx.$executeRawUnsafe(statement);
       expect(await table(tx)).toBe(1);
+      expect(await guard(tx)).toBe(1);
       throw new LookedOnly();
     }, { timeout: 30_000 });
     await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
@@ -675,6 +700,7 @@ describe('Quality Control Plans over real HTTP', () => {
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE p.code IN ('view:quality', 'manage:quality')`)[0]!.n;
     const before = await grants(prisma);
     const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_104)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_102)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_92)) await tx.$executeRawUnsafe(statement);
@@ -698,6 +724,7 @@ describe('Quality Control Plans over real HTTP', () => {
       for (const statement of statements(MIGRATION_92)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_99)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_102)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_104)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(2);
       expect(await grants(tx)).toBeGreaterThanOrEqual(6);
       throw new LookedOnly();
