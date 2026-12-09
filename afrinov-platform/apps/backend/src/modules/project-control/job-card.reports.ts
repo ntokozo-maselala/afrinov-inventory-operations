@@ -27,10 +27,12 @@ export const JobCardReports = {
     ]);
     const clocks = await clocksFor(prisma, cards);
     const judgedBy = await rulesOfCards(prisma, cards, rules);
-    const ordinaryStart = localInstant(workDate, rules.ordinaryStart).getTime();
     const people = cards.map((c) => {
       const clock = clocks.get(cardKey(c.recipientId, c.workDate));
-      const t = cardTotals(c, clock, judgedBy(c));
+      // An approved card goes by the rules it was approved under, for its hours and its overtime.
+      const kept = judgedBy(c);
+      const ordinaryStart = localInstant(workDate, kept.ordinaryStart).getTime();
+      const t = cardTotals(c, clock, kept);
       // Nothing is known of a timesheet still to come.
       const sent = c.status === 'SUBMITTED' || c.status === 'APPROVED' || c.status === 'CLOSED';
       const days = earlier.filter((x) => x.recipientId === c.recipientId
@@ -48,7 +50,7 @@ export const JobCardReports = {
         notPlannedMinutes: Math.max(0, t.plannedUnallocatedMinutes),
         bookedMinutes: sent ? t.bookedMinutes : 0,
         unallocatedMinutes: sent ? t.unallocatedMinutes : 0,
-        overtimeMinutes: clock?.clockOut && from && clock.clockOut > from ? overtimeMinutesOf(splitTime(from, clock.clockOut, rules)) : 0,
+        overtimeMinutes: clock?.clockOut && from && clock.clockOut > from ? overtimeMinutesOf(splitTime(from, clock.clockOut, kept)) : 0,
         noClockOut: !!clock && !clock.clockOut,
         idleDays,
         idleFlag: idleDays >= IDLE_DAYS_FLAG,

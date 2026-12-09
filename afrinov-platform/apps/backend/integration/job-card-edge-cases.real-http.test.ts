@@ -487,6 +487,7 @@ describe('Job cards on a real working day', () => {
       prisma.setting.updateMany({ where: { key: 'projects.lunchFrom' }, data: { value: from } }),
       prisma.setting.updateMany({ where: { key: 'projects.lunchMinutes' }, data: { value: minutes } }),
     ]);
+    const overtimeFrom = (value: string) => prisma.setting.updateMany({ where: { key: 'projects.overtimeFrom' }, data: { value } });
     const [w, idle] = [await worker(), await worker()];
     await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 40, hoursPerDay: 8 }] }]);
     try {
@@ -501,6 +502,11 @@ describe('Job cards on a real working day', () => {
       await lunch('12:00', 60);
       // The approved card shows the lunch it was approved with, as its pay does.
       expect(await cardOf(w.id, MON)).toMatchObject({ status: 'APPROVED', atWorkMinutes: 510, lunch: { from: '12:30', to: '13:00' } });
+      // And Who is busy counts its overtime by the times it was approved with.
+      await overtimeFrom('15:00');
+      const busy = await wm<{ people: Array<{ recipient: { id: string }; overtimeMinutes: number; unallocatedMinutes: number }> }>('GET', `/job-cards/busy/${MON}`);
+      expect(busy.body.people.find((p) => p.recipient.id === w.id)).toMatchObject({ overtimeMinutes: 0, unallocatedMinutes: 0 });
+      await overtimeFrom('17:00');
       const report = await timesheetReport({ from: MON, to: MON });
       const row = (id: string) => report.rows.find((r) => r.recipient.id === id);
       expect(row(w.id)).toMatchObject({ paidMinutes: 510 });
@@ -508,6 +514,7 @@ describe('Job cards on a real working day', () => {
       expect(row(idle.id)).toMatchObject({ paidMinutes: 480 });
     } finally {
       await lunch('12:00', 60);
+      await overtimeFrom('17:00');
     }
   });
 
