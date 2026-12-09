@@ -58,12 +58,11 @@ describe('Data packs over real HTTP', () => {
   const generate = () => quality<Pack & ApiErrorBody>('POST', `/projects/${projectNumber}/data-packs`, {});
   /** The index's items with some made applicable or not, by name. */
   const withApplicable = (items: Item[], set: Record<string, boolean>) => items.map((i) => ({ ...i, applicable: set[i.name] ?? i.applicable }));
-  /** Saves the draft's items, then signs it: with an uploaded scan, or signed off in the system (ADR-071). */
+  /** Saves the draft's items, then signs it: with an uploaded scan, or signed off in the system by Afrinov Quality (ADR-075). */
   async function saveAndSign(draft: Index, items: Item[], inSystem = false) {
     expect((await quality('PATCH', `/data-pack-indexes/${draft.id}`, { items })).status).toBe(200);
     if (inSystem) {
       expect((await quality('POST', `/data-pack-indexes/${draft.id}/sign-offs`, { party: 'QUALITY' })).status).toBe(201);
-      expect((await workshop('POST', `/data-pack-indexes/${draft.id}/sign-offs`, { party: 'WORKSHOP' })).status).toBe(201);
     } else {
       expect((await post(qualityToken, `/data-pack-indexes/${draft.id}/signed-copy`, await onePagePdf(), 'Index signed.pdf')).status).toBe(200);
     }

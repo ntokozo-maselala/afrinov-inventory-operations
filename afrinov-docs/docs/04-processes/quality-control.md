@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-08 by="Sbonakaliso Ngcobo" body=01fce8396e07 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=5ab0823c8349 -->
 
 # Process: Quality Control of a Project
 
@@ -18,7 +18,7 @@ Each project's quality file, kept in the platform instead of OneDrive's
 checked at each step of the job, the records that prove each step, and the
 data pack the client receives at the end. The plan, the concession, the
 request for inspection and the inspection report are signed in the system
-(ADR-061 to ADR-064), and so is the data pack index (ADR-071); the COC and a pressure test's release are
+(ADR-061 to ADR-064), and so is the data pack index, by the Quality Engineer alone (ADR-071, ADR-075); the COC and a pressure test's release are
 printed, signed and stamped on paper, and their scans uploaded. Nothing here moves stock.
 Decisions: ADR-049 to ADR-059 and ADR-061 to ADR-074; the plan
 and its status: the
@@ -28,8 +28,8 @@ and its status: the
 
 | Role | What they do |
 |---|---|
-| Quality Engineer (`QUALITY_ENGINEER`: `view:quality`, `manage:quality`) | Drafts and revises plans; inspects the records on each step and signs column B of the plan in force, or sends the step back to the workshop (ADR-073); raises records, raises concession requests (ADR-069) and requests inspections (ADR-070), and issues the COC; prepares inspection reports from requests, enters their readings, submits and reviews them; approves a concession's Quality or Engineering row; closes NCRs and technical queries; drafts the data pack index and signs it off as Afrinov Quality (ADR-071); generates and approves the data pack |
-| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; files or checks the record of each step and signs column A (ADR-073); raises records (not a concession request, the COC or an inspection report) and requests inspections; records an NCR's corrective action; releases a concession; approves an internal inspection report; signs off the data pack index as Afrinov Workshop, or sends it back (ADR-071) |
+| Quality Engineer (`QUALITY_ENGINEER`: `view:quality`, `manage:quality`) | Drafts and revises plans; inspects the records on each step and signs column B of the plan in force, or sends the step back to the workshop (ADR-073); raises records, raises concession requests (ADR-069) and requests inspections (ADR-070), and issues the COC; prepares inspection reports from requests, enters their readings, submits and reviews them; approves a concession's Quality or Engineering row; closes NCRs and technical queries; drafts the data pack index and alone signs it off, as Afrinov Quality (ADR-071, ADR-075); generates and approves the data pack |
+| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; files or checks the record of each step and signs column A (ADR-073); raises records (not a concession request, the COC or an inspection report) and requests inspections; records an NCR's corrective action; releases a concession; approves an internal inspection report. Doesn't sign the data pack index (ADR-075) |
 | Director | Sees quality (`view:quality`); approves or sends back a plan, and signs off or sends back the data pack index, standing in for the Workshop Manager |
 | CEO | Sees quality (`view:quality`) |
 | The project's manager | Sees the project's plan, records and pack from the project page, without `view:quality` |
@@ -184,14 +184,12 @@ approve, queries and NCRs.
    added, renamed, reordered, marked applicable or not, and what each takes by
    default (a document section or a form kind).
 3. **Sign off in the system** (`POST /data-pack-indexes/:id/sign-offs`,
-   ADR-071): Afrinov Quality first, by a Quality Engineer, which locks the
-   draft; then Afrinov Workshop, by the Workshop Manager or the Director
-   standing in, someone other than Quality's signer, which signs it. Each
-   keeps the name, role, an optional remark and a SHA-256 of the items. A
-   signer takes back their own while it is a draft
-   (`DELETE /data-pack-indexes/:id/sign-offs/:party`); the Workshop may send it
-   back with what to change (`POST /data-pack-indexes/:id/send-back`), which
-   takes back Quality's. Printed (`GET /data-pack-indexes/:id/print`) on
+   ADR-071, ADR-075): the Quality Engineer alone approves the index, as
+   Afrinov Quality, which signs it and supersedes the index signed before.
+   The sign-off keeps the name, role, an optional remark and a SHA-256 of the
+   items. There is no Workshop sign-off, send-back or take-back; Workshop
+   sign-offs given before stay on their indexes but aren't printed, and
+   migration 103 signed the drafts Quality had already signed off. Printed (`GET /data-pack-indexes/:id/print`) on
    Afrinov's index form (`AFRI-02A-<job>-06-05-01`) with the names and dates,
    it is the pack's index page. In the pack the same form also gives what is
    filed under each item and the page it starts on, greys an item that doesn't

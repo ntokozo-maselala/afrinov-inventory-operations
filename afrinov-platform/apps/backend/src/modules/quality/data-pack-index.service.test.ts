@@ -65,16 +65,17 @@ describe('signed off in the system (ADR-071)', () => {
     expect(initialAndSurname('Admin')).toBe('Admin');
   });
 
-  it('prints the sign-offs in the approval block, still on one page', async () => {
+  it('prints Afrinov Quality\'s sign-off in the approval block, still on one page, and no Workshop row (ADR-075)', async () => {
     const pdf = await printIndex({
       number: 'AFRI-02A-1404-06-05-01', revision: 1, projectNumber: 'AFRI-1404', description: 'Hot Air Distribution Outlet Manifold', orderNumber: '4500606170', items: checkedItems(base),
+      // A Workshop sign-off given under ADR-071 isn't printed.
       approvals: { WORKSHOP: { name: 'P. Mahlangu', date: '28/11/2026' }, QUALITY: { name: 'S. Dlamini', date: '27/11/2026' } },
     });
     const { PDFDocument } = await import('pdf-lib');
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
-    // Each signer and date, in the block.
     const text = pdfText(pdf);
-    for (const s of ['P. Mahlangu', '28/11/2026', 'S. Dlamini', '27/11/2026']) expect(text).toContain(s);
+    for (const s of ['Afrinov Quality', 'S. Dlamini', '27/11/2026', 'by Afrinov Quality']) expect(text).toContain(s);
+    for (const s of ['Afrinov Workshop', 'P. Mahlangu']) expect(text).not.toContain(s);
   });
 });
 

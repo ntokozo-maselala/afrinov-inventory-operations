@@ -183,13 +183,6 @@ export interface WaitingPlan {
   sentBack: { note: string; by: { id: string; name: string } | null; at: string } | null;
 }
 
-/** GET /data-pack-indexes/waiting (ADR-071): an index Quality has signed off, for the Workshop; one sent back, for Quality. */
-export interface WaitingIndex {
-  id: string; projectNumber: string; projectName: string | null; number: string; revision: number; waitingFor: 'SIGN_OFF' | 'CHANGES';
-  signOffs: Partial<Record<'QUALITY' | 'WORKSHOP', { by: { id: string; name: string }; at: string; remark: string | null }>>;
-  sentBack: { note: string; by: { id: string; name: string } | null; at: string } | null; updatedAt: string;
-}
-
 /** A plan's stages as PATCH /quality-plans/:id takes them. */
 export function stagesInput(stages: QualityStage[]) {
   return stages.map((s) => ({

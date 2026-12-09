@@ -57,18 +57,19 @@ describe('the index in the data pack', () => {
     expect(row(text, 6, 'Final Assembly')).toEqual(['6.', 'Final Assembly', 'Applicable', '1', '12']);
   });
 
-  it('says who it still waits for while not signed off, and no longer that a scan replaces it', async () => {
-    const text = pdfText((await pack({ QUALITY: { name: 'S. Dlamini', date: '05/12/2026' } })).pdf);
-    expect(text).toContain('S. Dlamini');
+  it('says it awaits Afrinov Quality while not signed off, and no longer that a scan replaces it', async () => {
+    const text = pdfText((await pack({})).pdf);
     expect(text).toContain('Awaiting sign-off');
-    expect(text).toContain('awaiting Afrinov Workshop');
+    expect(text).toContain('awaiting Afrinov Quality');
+    expect(text).not.toContain('Afrinov Workshop');
     expect(text).not.toContain('once it is uploaded');
   });
 
-  it('prints both sign-offs once signed, with nothing awaited', async () => {
-    const text = pdfText((await pack({ QUALITY: { name: 'S. Dlamini', date: '05/12/2026' }, WORKSHOP: { name: 'P. Mahlangu', date: '06/12/2026' } })).pdf);
-    for (const s of ['S. Dlamini', 'P. Mahlangu', '06/12/2026', 'Signed off in system']) expect(text).toContain(s);
+  it('prints Afrinov Quality\'s sign-off once signed, with nothing awaited (ADR-075)', async () => {
+    const text = pdfText((await pack({ QUALITY: { name: 'S. Dlamini', date: '05/12/2026' } })).pdf);
+    for (const s of ['S. Dlamini', '05/12/2026', 'Signed off in system']) expect(text).toContain(s);
     expect(text).not.toContain('Awaiting sign-off');
+    expect(text).not.toContain('Afrinov Workshop');
   });
 });
 

@@ -151,16 +151,11 @@ export const signManySchema = z.object({
   stepIds: z.array(z.uuid()).min(1, 'Choose the steps to sign').max(300),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
 });
-// ADR-071: the index's approval rows, Afrinov Quality then Afrinov Workshop, with an optional remark.
+// ADR-075: the index is approved by Afrinov Quality alone, with an optional remark.
 export const indexSignOffSchema = z.object({
-  party: z.enum(['QUALITY', 'WORKSHOP']),
+  party: z.literal('QUALITY', { error: 'The index is signed off by Afrinov Quality alone' }).default('QUALITY'),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
 });
-const indexPartyOf = (req: { params: unknown }) => {
-  const party = (req.params as { party: string }).party;
-  if (party !== 'QUALITY' && party !== 'WORKSHOP') throw Errors.validation('The row is QUALITY or WORKSHOP');
-  return party;
-};
 const partyOf = (req: { params: unknown }) => {
   const party = (req.params as { party: string }).party;
   if (party !== 'A' && party !== 'B' && party !== 'C') throw Errors.validation('The column is A, B or C');
@@ -396,19 +391,10 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       .header('content-disposition', `attachment; filename="${fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"`).send(pdf);
   });
 
-  // ADR-071: signed off in the system, Afrinov Quality then Afrinov Workshop; the service checks the roles.
-  app.get('/data-pack-indexes/waiting', { preHandler: [app.authenticate] }, async (req) => DataPackIndexService.waiting(actorId(req)));
-
+  // ADR-075: signed off in the system by Afrinov Quality alone, which signs the index; the service checks the role.
   app.post('/data-pack-indexes/:id/sign-offs', { preHandler: [app.authenticate] }, async (req, reply) => {
-    const { party, remark } = parse(indexSignOffSchema, req.body ?? {}, 'sign-off');
-    return reply.code(201).send(await DataPackIndexService.signOff(idOf(req), party, actorId(req), remark));
-  });
-
-  app.delete('/data-pack-indexes/:id/sign-offs/:party', { preHandler: [app.authenticate] }, async (req) => DataPackIndexService.takeBack(idOf(req), indexPartyOf(req), actorId(req)));
-
-  app.post('/data-pack-indexes/:id/send-back', { preHandler: [app.authenticate] }, async (req) => {
-    const { note } = parse(reviseQualityPlanSchema, req.body ?? {}, 'send-back');
-    return DataPackIndexService.sendBack(idOf(req), note, actorId(req));
+    const { remark } = parse(indexSignOffSchema, req.body ?? {}, 'sign-off');
+    return reply.code(201).send(await DataPackIndexService.signOff(idOf(req), actorId(req), remark));
   });
 
   app.get('/data-pack-indexes/:id/signed-copy', { preHandler: [app.authenticate] }, async (req, reply) => {

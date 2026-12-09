@@ -1,8 +1,9 @@
 // Real-HTTP + real-database tests for the data pack index (ADR-053): the
 // built-in default (AFRI-1404's index, not edited in the app), a project's
 // index drafted from it and edited for the job, printed, signed by uploading the stamped scan,
-// revised; records filed under its items; signed off in the system, Quality
-// then the Workshop (ADR-071); and the rollbacks of migrations 82, 99 and 101.
+// revised; records filed under its items; signed off in the system by the
+// Quality Engineer alone (ADR-071, ADR-075); and the rollbacks of migrations
+// 82, 99, 101 and 103.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -16,6 +17,8 @@ const ROLLBACK_99 = resolve(process.cwd(), 'prisma/rollbacks/20260101000099_inde
 const MIGRATION_99 = resolve(process.cwd(), 'prisma/migrations/20260101000099_index_sign_offs/migration.sql');
 const ROLLBACK_101 = resolve(process.cwd(), 'prisma/rollbacks/20260101000101_index_template_names.sql');
 const MIGRATION_101 = resolve(process.cwd(), 'prisma/migrations/20260101000101_index_template_names/migration.sql');
+const ROLLBACK_103 = resolve(process.cwd(), 'prisma/rollbacks/20260101000103_index_quality_signs.sql');
+const MIGRATION_103 = resolve(process.cwd(), 'prisma/migrations/20260101000103_index_quality_signs/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -23,7 +26,7 @@ interface Item { key: string; name: string; fixed: string | null; applicable: bo
 interface SignOff { by: { id: string; name: string }; role: string; roleLabel: string; initialAndSurname: string; at: string; remark: string | null }
 interface Index {
   id: string; number: string; revision: number; status: string; items: Item[]; signedCopy: { fileName: string; contentType: string } | null;
-  signOffs: Partial<Record<'QUALITY' | 'WORKSHOP', SignOff>>; signedIn: 'SYSTEM' | 'PAPER' | null; sentBack: { note: string; by: { name: string } } | null;
+  signOffs: Partial<Record<'QUALITY' | 'WORKSHOP', SignOff>>; signedIn: 'SYSTEM' | 'PAPER' | null;
 }
 interface TemplateItem { name: string; fixed: string | null; defaultSection: string | null; defaultKinds: string[] }
 interface ApiErrorBody { error: { code: string; message: string } }
@@ -63,7 +66,7 @@ describe('Data pack index over real HTTP', () => {
     ({ api: workshop } = await user('workshop', ['WORKSHOP_MANAGER']));
     ({ api: storeman } = await user('storeman', ['STORE_CONTROLLER']));
     ({ api: director } = await user('director', ['DIRECTOR']));
-    // A Quality Engineer who is also the Workshop Manager: may sign one row, never both.
+    // A Quality Engineer who is also the Workshop Manager: signs as the Quality Engineer.
     ({ api: both } = await user('both', ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER']));
     expect((await admin('POST', '/projects', { projectNumber, name: `Manifold ${run}`, status: 'ACTIVE' })).status).toBe(201);
     template = await prisma.dataPackIndexTemplateItem.findMany({ orderBy: { position: 'asc' }, select: { name: true, fixed: true, defaultSection: true, defaultKinds: true } });
@@ -184,96 +187,74 @@ describe('Data pack index over real HTTP', () => {
     expect((await printOf(index.id)).status).toBe(409);
   });
 
-  it('is signed off in the system: Quality, then the Workshop or the Director, two different people (ADR-071)', async () => {
+  it('is signed off in the system by the Quality Engineer alone, which signs it (ADR-075)', async () => {
     const signed = (await quality<{ signed: Index }>('GET', `/projects/${projectNumber}/data-pack-index`)).body.signed;
     const rev = (await quality<Index>('POST', `/data-pack-indexes/${signed.id}/revisions`, {})).body;
     expect(rev).toMatchObject({ revision: 2, status: 'DRAFT', signOffs: {}, signedIn: null });
-    const sign = (api: ReturnType<typeof client>, party: string, remark?: string) => api<Index & ApiErrorBody>('POST', `/data-pack-indexes/${rev.id}/sign-offs`, { party, remark });
-    const waitingOf = async (api: ReturnType<typeof client>) => (await api<Array<{ id: string; waitingFor: string }>>('GET', '/data-pack-indexes/waiting')).body.find((w) => w.id === rev.id)?.waitingFor;
+    const sign = (api: ReturnType<typeof client>, body: Record<string, unknown>) => api<Index & ApiErrorBody>('POST', `/data-pack-indexes/${rev.id}/sign-offs`, body);
 
-    // Nothing is before the Workshop, so nothing to send back, until Quality signs it off.
-    const unsent = await workshop<ApiErrorBody>('POST', `/data-pack-indexes/${rev.id}/send-back`, { note: 'Too early' });
-    expect(unsent.status).toBe(409);
-    expect(unsent.body.error.message).toContain('nothing to send back');
-    // Quality first, by a Quality Engineer.
-    const early = await sign(workshop, 'WORKSHOP');
-    expect(early.status).toBe(409);
-    expect(early.body.error.message).toContain('signs off first');
-    expect((await sign(workshop, 'QUALITY')).status).toBe(403);
-    expect((await sign(quality, 'NOBODY')).status).toBe(400);
-    const q = await sign(both, 'QUALITY', 'Items agreed with the client');
+    // Not the Workshop Manager, the Director or anyone else; and there is no Afrinov Workshop row to sign any more.
+    for (const api of [workshop, director, storeman]) expect((await sign(api, { party: 'QUALITY' })).status).toBe(403);
+    expect((await sign(quality, { party: 'WORKSHOP' })).status).toBe(400);
+    // No send-back, take-back or waiting list any more.
+    expect((await workshop('POST', `/data-pack-indexes/${rev.id}/send-back`, { note: 'x' })).status).toBe(404);
+    expect((await quality('DELETE', `/data-pack-indexes/${rev.id}/sign-offs/QUALITY`)).status).toBe(404);
+
+    // The Quality Engineer's sign-off signs it, and supersedes Rev 1; party may be left out.
+    const q = await sign(both, { remark: 'Items agreed with the client' });
     expect(q.status).toBe(201);
-    expect(q.body.signOffs.QUALITY).toMatchObject({ role: 'QUALITY_ENGINEER', roleLabel: 'Quality Engineer', remark: 'Items agreed with the client' });
-    expect(q.body.status).toBe('DRAFT');
-    expect((await sign(quality, 'QUALITY')).status).toBe(409);
-    // It locks the draft.
-    const edit = await quality<ApiErrorBody>('PATCH', `/data-pack-indexes/${rev.id}`, { items: rev.items });
-    expect(edit.status).toBe(409);
-    expect(edit.body.error.message).toContain('take the sign-off back');
-    // Never both rows by one person; only the signer takes theirs back.
-    const self = await sign(both, 'WORKSHOP');
-    expect(self.status).toBe(403);
-    expect(self.body.error.message).toContain('someone else');
-    expect((await quality('DELETE', `/data-pack-indexes/${rev.id}/sign-offs/QUALITY`)).status).toBe(403);
-    expect(await waitingOf(workshop)).toBe('SIGN_OFF');
-    expect(await waitingOf(director)).toBe('SIGN_OFF');
-    expect(await waitingOf(both)).toBeUndefined();
-
-    // Sent back with what to change, which takes back Quality's sign-off.
-    expect((await quality('POST', `/data-pack-indexes/${rev.id}/send-back`, { note: 'x' })).status).toBe(403);
-    expect((await workshop('POST', `/data-pack-indexes/${rev.id}/send-back`, { note: ' ' })).status).toBe(400);
-    const back = await workshop<Index>('POST', `/data-pack-indexes/${rev.id}/send-back`, { note: 'Make Welder Qualifications applicable' });
-    expect(back.status).toBe(200);
-    expect(back.body).toMatchObject({ status: 'DRAFT', signOffs: {}, sentBack: { note: 'Make Welder Qualifications applicable', by: { name: `workshop ${run}` } } });
-    expect(await waitingOf(quality)).toBe('CHANGES');
-    expect(await waitingOf(workshop)).toBeUndefined();
-    const items = rev.items.map((i) => (i.name === 'Welder Qualifications' ? { ...i, applicable: true } : i));
-    expect((await quality('PATCH', `/data-pack-indexes/${rev.id}`, { items })).status).toBe(200);
-    expect((await sign(quality, 'QUALITY')).body.sentBack).toBeNull();
-    expect((await quality('DELETE', `/data-pack-indexes/${rev.id}/sign-offs/QUALITY`)).status).toBe(200);
-    expect((await sign(quality, 'QUALITY')).status).toBe(201);
-
-    // The Workshop: the Workshop Manager, or the Director standing in, which signs it.
-    expect((await sign(storeman, 'WORKSHOP')).status).toBe(403);
-    const w = await sign(director, 'WORKSHOP');
-    expect(w.status).toBe(201);
-    expect(w.body).toMatchObject({ status: 'SIGNED', signedIn: 'SYSTEM', signedCopy: null, signOffs: { QUALITY: { by: { name: `quality ${run}` } }, WORKSHOP: { role: 'DIRECTOR', roleLabel: 'Director', initialAndSurname: 'D. ' + run } } });
+    expect(q.body).toMatchObject({
+      status: 'SIGNED', signedIn: 'SYSTEM', signedCopy: null,
+      signOffs: { QUALITY: { role: 'QUALITY_ENGINEER', roleLabel: 'Quality Engineer', initialAndSurname: 'B. ' + run, remark: 'Items agreed with the client' } },
+    });
+    expect(q.body.signOffs.WORKSHOP).toBeUndefined();
     const all = await quality<{ signed: Index; draft: Index | null; revisions: Array<{ revision: number; status: string; signedAt: string | null }> }>('GET', `/projects/${projectNumber}/data-pack-index`);
     expect(all.body.signed.revision).toBe(2);
+    expect(all.body.draft).toBeNull();
     expect(all.body.revisions.map((r) => [r.revision, r.status])).toEqual([[2, 'SIGNED'], [1, 'SUPERSEDED'], [0, 'SUPERSEDED']]);
-    expect(all.body.revisions[0]!.signedAt).toBe(w.body.signOffs.WORKSHOP!.at);
-    expect((await sign(workshop, 'WORKSHOP')).status).toBe(409);
-    expect((await director('DELETE', `/data-pack-indexes/${rev.id}/sign-offs/WORKSHOP`)).status).toBe(409);
+    expect(all.body.revisions[0]!.signedAt).toBe(q.body.signOffs.QUALITY!.at);
+    // Signed: not signed off again, nor edited.
+    expect((await sign(quality, {})).status).toBe(409);
+    expect((await quality('PATCH', `/data-pack-indexes/${rev.id}`, { items: rev.items })).status).toBe(409);
 
-    // Printed with the sign-offs; there is no scan to download.
+    // Printed with the sign-off; there is no scan to download.
     const printed = await fetch(`http://127.0.0.1:${server.port}/api/v1/data-pack-indexes/${rev.id}/print`, { headers: { authorization: `Bearer ${qualityToken}` } });
     expect(printed.status).toBe(200);
     expect(Buffer.from(await printed.arrayBuffer()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     expect((await fetch(`http://127.0.0.1:${server.port}/api/v1/data-pack-indexes/${rev.id}/signed-copy`, { headers: { authorization: `Bearer ${qualityToken}` } })).status).toBe(404);
 
-    // Both kept the SHA-256 of the items signed off, and every step is in the audit log.
-    const rows = await prisma.dataPackIndexSignOff.findMany({ where: { indexId: rev.id }, orderBy: { signedAt: 'asc' } });
-    expect(rows.map((r) => r.party)).toEqual(['QUALITY', 'WORKSHOP']);
+    // It kept the SHA-256 of the items signed off, and is in the audit log.
+    const rows = await prisma.dataPackIndexSignOff.findMany({ where: { indexId: rev.id } });
+    expect(rows.map((r) => r.party)).toEqual(['QUALITY']);
     expect(rows[0]!.itemsHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(rows[1]!.itemsHash).toBe(rows[0]!.itemsHash);
     const actions = (await prisma.auditLogEntry.findMany({ where: { entityType: 'DataPackIndex', entityId: rev.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { action: true } })).map((a) => a.action);
-    expect(actions).toEqual(['REVISE', 'SIGN_OFF', 'SEND_BACK', 'UPDATE', 'SIGN_OFF', 'TAKE_BACK', 'SIGN_OFF', 'SIGN_OFF']);
+    expect(actions).toEqual(['REVISE', 'SIGN_OFF']);
   });
 
-  it('is still signed on paper for a client who asks, which takes the place of a sign-off begun (ADR-071)', async () => {
+  it('rolls migration 103 back and forward again, inside a transaction it then undoes', async () => {
+    const statuses = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ revision: number; status: string }>>`SELECT revision, status::text AS status FROM data_pack_indexes WHERE project_number = ${projectNumber} ORDER BY revision DESC`).map((r) => `${r.revision} ${r.status}`);
+    expect(await statuses(prisma)).toEqual(['2 SIGNED', '1 SUPERSEDED', '0 SUPERSEDED']);
+    const attempt = prisma.$transaction(async (tx) => {
+      // Rev 2 was signed by Quality alone: a draft again awaiting the Workshop, and Rev 1 signed again.
+      for (const s of statements(ROLLBACK_103)) await tx.$executeRawUnsafe(s);
+      expect(await statuses(tx)).toEqual(['2 DRAFT', '1 SIGNED', '0 SUPERSEDED']);
+      // The migration signs the draft Quality had signed off, superseding Rev 1.
+      for (const s of statements(MIGRATION_103)) await tx.$executeRawUnsafe(s);
+      expect(await statuses(tx)).toEqual(['2 SIGNED', '1 SUPERSEDED', '0 SUPERSEDED']);
+      throw new LookedOnly();
+    }, { timeout: 30_000 });
+    await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+    expect(await statuses(prisma)).toEqual(['2 SIGNED', '1 SUPERSEDED', '0 SUPERSEDED']);
+  });
+
+  it('is still signed on paper for a client who asks (ADR-071)', async () => {
     const signed = (await quality<{ signed: Index }>('GET', `/projects/${projectNumber}/data-pack-index`)).body.signed;
     const rev = (await quality<Index>('POST', `/data-pack-indexes/${signed.id}/revisions`, {})).body;
-    expect((await quality('POST', `/data-pack-indexes/${rev.id}/sign-offs`, { party: 'QUALITY' })).status).toBe(201);
     const paper = await upload(rev.id, PDF);
     expect(paper.status).toBe(200);
     expect(await paper.json()).toMatchObject({ revision: 3, status: 'SIGNED', signedIn: 'PAPER', signOffs: {} });
     expect(await prisma.dataPackIndexSignOff.count({ where: { indexId: rev.id } })).toBe(0);
-    // The sign-off it replaced is kept in the audit log: who, as what, and when.
-    const sign = await prisma.auditLogEntry.findFirst({ where: { entityType: 'DataPackIndex', entityId: rev.id, action: 'SIGN' }, select: { after: true } });
-    const replaced = (sign!.after as { signOffsReplaced: Array<{ party: string; signerName: string; signerRole: string; signedAt: string }> }).signOffsReplaced;
-    expect(replaced).toHaveLength(1);
-    expect(replaced[0]).toMatchObject({ party: 'QUALITY', signerName: `quality ${run}`, signerRole: 'QUALITY_ENGINEER' });
-    expect(Number.isNaN(Date.parse(replaced[0]!.signedAt))).toBe(false);
   });
 
   it('rolls migration 101 back and forward again, inside a transaction it then undoes', async () => {
@@ -314,6 +295,7 @@ describe('Data pack index over real HTTP', () => {
     const tables = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('data_pack_indexes', 'data_pack_index_template_items')`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
+      for (const s of statements(ROLLBACK_103)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_101)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-004</b></td>
 <td align="center"><b><i>Product Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=351b652aafe3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=f28172fde272 -->
 
 # Product Roadmap
 
@@ -84,7 +84,7 @@ records and the data pack the client receives (ADR-049 to ADR-059 and ADR-061 to
 column by column (ADR-061), concessions are approved on screen (ADR-062), and
 inspections are requested and their reports and hydraulic cylinder tests
 entered on screen (ADR-063 to ADR-065), and the data pack index is signed off
-in the system (ADR-071); the COC and a cylinder test's release are still signed
+in the system, by the Quality Engineer alone (ADR-071, ADR-075); the COC and a cylinder test's release are still signed
 on paper. Phase 0's open questions and the phase 6 pilot are with the
 business; go-live proposed for 10 May 2027. See
 `13-project-management/roadmaps/quality-control-roadmap.md` and

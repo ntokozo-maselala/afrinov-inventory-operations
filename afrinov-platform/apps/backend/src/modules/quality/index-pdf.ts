@@ -1,6 +1,6 @@
 // The data pack index on Afrinov's form (AFRI-02A-0000-06-05-01 Index), drawn one way for both its uses:
 // - printed on its own (`printIndexPdf`): the form to sign, the approval block empty, or with the sign-offs given in
-//   the system (ADR-071);
+//   the system (ADR-071; Afrinov Quality alone since ADR-075);
 // - inside the data pack (`drawIndexPage`, ADR-052/053): the same form, with how many records are filed under each
 //   item and the page each starts on, and who is still to sign off while the index isn't signed.
 import PDFDocument from 'pdfkit';
@@ -34,7 +34,8 @@ const FADED = '#94a3b8';
 const AMBER = '#b45309';
 const RED = '#E3001B';
 const BOTTOM = 712; // the table and the approval block stay above the foot of the page
-const SIGNERS: Array<[IndexSigner, string]> = [['WORKSHOP', 'Afrinov Workshop'], ['QUALITY', 'Afrinov Quality']];
+// ADR-075: the Quality Engineer alone approves the index.
+const SIGNERS: Array<[IndexSigner, string]> = [['QUALITY', 'Afrinov Quality']];
 
 type Align = 'left' | 'center';
 function cell(doc: PDFKit.PDFDocument, x: number, y: number, w: number, h: number, text: string, o: { bold?: boolean; align?: Align; fill?: string; color?: string; italic?: boolean; size?: number } = {}) {
@@ -111,7 +112,7 @@ export function drawIndexPage(doc: PDFKit.PDFDocument, p: IndexPageInput): void 
 
   // The approval block, and, in the pack while not signed, who it waits for.
   const band = inPack && !allSigned;
-  const blockH = 18 + 24 * 3 + (band || (p.approvals && allSigned) ? 44 : 0);
+  const blockH = 18 + 24 * (1 + SIGNERS.length) + (band || (p.approvals && allSigned) ? 44 : 0);
   if (y + 24 + blockH > 772) { foot(doc, p); doc.addPage(); doc.page.margins.bottom = 0; y = M; }
   y += 24;
   doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text('APPROVAL', M, y);
@@ -136,8 +137,6 @@ export function drawIndexPage(doc: PDFKit.PDFDocument, p: IndexPageInput): void 
   y += 12;
   if (band) {
     const waiting = SIGNERS.filter(([s]) => !signedBy(s)).map(([, l]) => l);
-    // Quality signs off first, then the Workshop (ADR-071): named in that order.
-    waiting.reverse();
     const msg = `Rev ${p.revision} is not signed off yet: awaiting ${waiting.join(' and ')}. The pack is approved only from the signed index.`;
     doc.font('Helvetica').fontSize(9);
     const h = doc.heightOfString(msg, { width: FULL - 24 }) + 14;
@@ -146,7 +145,7 @@ export function drawIndexPage(doc: PDFKit.PDFDocument, p: IndexPageInput): void 
     doc.fillColor('#92400e').text(msg, M + 14, y + 7, { width: FULL - 24 });
   } else if (p.approvals && allSigned) {
     doc.font('Helvetica').fontSize(8).fillColor('#475569')
-      .text('Signed off in the Afrinov Operations Management System: Afrinov Quality, then Afrinov Workshop. This print stands in for the signed and stamped paper.', M, y, { width: FULL });
+      .text('Signed off in the Afrinov Operations Management System by Afrinov Quality. This print stands in for the signed and stamped paper.', M, y, { width: FULL });
   }
   foot(doc, p);
 }

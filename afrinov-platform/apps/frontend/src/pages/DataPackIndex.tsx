@@ -31,8 +31,8 @@ export interface IndexItem {
   defaultKinds: string[];
 }
 
-/** The index's approval rows (ADR-071): Afrinov Quality signs off first, then Afrinov Workshop. */
-export type IndexParty = 'QUALITY' | 'WORKSHOP';
+/** The index's approval row: Afrinov Quality alone signs it off (ADR-075, amending ADR-071). */
+export type IndexParty = 'QUALITY';
 export interface IndexSignOff { by: { id: string; name: string }; role: string; roleLabel: string; initialAndSurname: string; at: string; remark: string | null }
 
 /** GET /projects/:projectNumber/data-pack-index, a revision. */
@@ -44,10 +44,9 @@ export interface DataPackIndex {
   items: Required<IndexItem>[];
   createdBy: { id: string; name: string };
   signedCopy: { fileName: string; contentType: string; size: number; uploadedBy: { name: string } | null; uploadedAt: string } | null;
-  /** ADR-071: the sign-offs given in the system, how it was signed, and the latest send-back while Quality hasn't signed off again. */
+  /** ADR-075: Afrinov Quality's sign-off in the system, which signs the index, and how it was signed. */
   signOffs?: Partial<Record<IndexParty, IndexSignOff>>;
   signedIn?: 'SYSTEM' | 'PAPER' | null;
-  sentBack?: { note: string; by: { id: string; name: string } | null; at: string } | null;
 }
 
 const FORMS = [

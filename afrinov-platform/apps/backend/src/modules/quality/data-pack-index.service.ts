@@ -19,6 +19,11 @@
 // Afrinov OMS" and the dates. A signed copy uploaded still signs an index, for
 // a client who asks for one signed on paper.
 //
+// ADR-075: the Quality Engineer alone approves the index. Afrinov Quality's
+// sign-off signs it and supersedes the index signed before; there is no
+// Workshop sign-off, send-back or take-back any more. Workshop sign-offs given
+// before stay on the indexes they signed, but are no longer printed.
+//
 // Records are filed under an item by its key, which stays the same across
 // revisions; a record not filed under one goes under the item whose default
 // section (documents) or kinds (forms) match it. The Index and QCP items are
@@ -62,13 +67,12 @@ async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof pr
   return (user?.roles ?? []).map((r) => r.role.name);
 }
 
-/** The two rows of the index's approval block (ADR-071): Afrinov Quality signs off first, then Afrinov Workshop. */
+/**
+ * A sign-off's party. Only Afrinov Quality signs an index now (ADR-075); WORKSHOP is kept for the sign-offs
+ * given under ADR-071, which stay on the indexes they signed.
+ */
 export type IndexParty = 'QUALITY' | 'WORKSHOP';
-export const INDEX_PARTIES: IndexParty[] = ['QUALITY', 'WORKSHOP'];
-export const INDEX_PARTY_LABEL: Record<IndexParty, string> = { QUALITY: 'Afrinov Quality', WORKSHOP: 'Afrinov Workshop' };
 const ROLE_LABEL: Record<string, string> = { QUALITY_ENGINEER: 'Quality Engineer', WORKSHOP_MANAGER: 'Workshop Manager', DIRECTOR: 'Director' };
-/** Who signs off as Afrinov Workshop: the Workshop Manager, or the Director standing in, as for approving a plan. */
-const WORKSHOP_SIGNERS = ['WORKSHOP_MANAGER', 'DIRECTOR'];
 
 /** JSON with its keys sorted, so the same items give the same text however the database orders them. */
 function canonical(v: unknown): string {
@@ -153,7 +157,6 @@ const view = (x: {
   id: string; projectNumber: string; revision: number; status: string; items: unknown; createdAt: Date; updatedAt: Date;
   signedFileName: string | null; signedContentType: string | null; signedSize: number | null; signedUploadedAt: Date | null;
   createdBy: { id: string; name: string }; signedUploadedBy: { id: string; name: string } | null;
-  sentBackNote: string | null; sentBackAt: Date | null; sentBackBy: { id: string; name: string } | null;
   signOffs: SignOffRow[];
 }) => {
   const signOffs = Object.fromEntries(x.signOffs.map((o) => [o.party, {
@@ -164,23 +167,21 @@ const view = (x: {
     id: x.id, number: indexNumber(x.projectNumber), projectNumber: x.projectNumber, revision: x.revision, status: x.status,
     items: x.items as IndexItem[], createdBy: x.createdBy, createdAt: x.createdAt.toISOString(), updatedAt: x.updatedAt.toISOString(),
     signedCopy: x.signedUploadedAt ? { fileName: x.signedFileName, contentType: x.signedContentType, size: x.signedSize, uploadedBy: x.signedUploadedBy, uploadedAt: x.signedUploadedAt.toISOString() } : null,
-    // ADR-071: signed off in the system, or signed on paper and its scan uploaded.
-    signOffs,
-    signedIn: x.status === 'DRAFT' ? null : x.signedUploadedAt ? 'PAPER' as const : signOffs.WORKSHOP ? 'SYSTEM' as const : null,
-    // The latest send-back, shown on the draft until Quality signs it off again.
-    sentBack: x.status === 'DRAFT' && x.sentBackAt && !signOffs.QUALITY ? { note: x.sentBackNote ?? '', by: x.sentBackBy, at: x.sentBackAt.toISOString() } : null,
+    // Signed off in the system by Afrinov Quality (ADR-075), or signed on paper and its scan uploaded. Only
+    // Quality's sign-off is shown: a Workshop sign-off given under ADR-071 stays in the database and the audit log.
+    signOffs: signOffs.QUALITY ? { QUALITY: signOffs.QUALITY } : {},
+    signedIn: x.status === 'DRAFT' ? null : x.signedUploadedAt ? 'PAPER' as const : signOffs.QUALITY ? 'SYSTEM' as const : null,
   };
 };
 
-/** When an index was signed: its scan uploaded, or the Workshop's sign-off. */
-const signedAtOf = (x: { signedUploadedAt: Date | null; signOffs: SignOffRow[] }) =>
-  (x.signedUploadedAt ?? x.signOffs.find((o) => o.party === 'WORKSHOP')?.signedAt)?.toISOString() ?? null;
+/** When an index was signed: its scan uploaded, or the last sign-off, which signed it (Quality's; the Workshop's under ADR-071). */
+const signedAtOf = (x: { status: string; signedUploadedAt: Date | null; signOffs: SignOffRow[] }) =>
+  x.status === 'DRAFT' ? null : (x.signedUploadedAt ?? x.signOffs.at(-1)?.signedAt)?.toISOString() ?? null;
 
 const select = {
   id: true, projectNumber: true, revision: true, status: true, items: true, createdAt: true, updatedAt: true,
   signedFileName: true, signedContentType: true, signedSize: true, signedUploadedAt: true,
   createdBy: { select: { id: true, name: true } }, signedUploadedBy: { select: { id: true, name: true } },
-  sentBackNote: true, sentBackAt: true, sentBackBy: { select: { id: true, name: true } },
   signOffs: { select: { party: true, signedById: true, signerName: true, signerRole: true, remark: true, signedAt: true }, orderBy: { signedAt: 'asc' } },
 } satisfies Prisma.DataPackIndexSelect;
 
@@ -246,8 +247,6 @@ export const DataPackIndexService = {
       await requireQualityEngineer(actorId, tx, 'The data pack index is changed');
       const idx = await lockIndex(id, tx);
       if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is ${idx.status.toLowerCase()}: start a new revision to change it.`);
-      // ADR-071: Quality's sign-off locks the draft; what was signed off isn't changed under it.
-      if (await tx.dataPackIndexSignOff.count({ where: { indexId: id } })) throw Errors.invalidState(`Afrinov Quality has signed off Rev ${idx.revision}: take the sign-off back to change it.`);
       const before = new Map((idx.items as unknown as IndexItem[]).map((i) => [i.key, i]));
       const given = items.map((i) => {
         const was = i.key ? before.get(i.key) : undefined;
@@ -286,7 +285,7 @@ export const DataPackIndexService = {
     });
   },
 
-  /** Signs a draft: the scan of the printed index, signed by the Workshop and Quality and stamped. Supersedes the index signed before. */
+  /** Signs a draft: the scan of the printed index, signed and stamped, for a client who asks for paper. Supersedes the index signed before. */
   async uploadSigned(id: string, file: { fileName: string; data: Buffer }, actorId: string) {
     if (file.data.length === 0) throw Errors.validation('The file is empty');
     if (file.data.length > QUALITY_FILE_LIMIT) throw Errors.validation('A file is at most 10 MB');
@@ -297,16 +296,13 @@ export const DataPackIndexService = {
       await requireQualityEngineer(actorId, tx, 'The signed index is uploaded');
       const idx = await lockIndex(id, tx);
       if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is already ${idx.status.toLowerCase()}.`);
-      // ADR-071: signed on paper instead; a sign-off begun in the system gives way to it, and stays in the audit log.
-      const replaced = await tx.dataPackIndexSignOff.findMany({ where: { indexId: id }, select: { party: true, signedById: true, signerName: true, signerRole: true, remark: true, itemsHash: true, signedAt: true } });
-      await tx.dataPackIndexSignOff.deleteMany({ where: { indexId: id } });
       await tx.dataPackIndex.updateMany({ where: { projectNumber: idx.projectNumber, status: 'SIGNED' }, data: { status: 'SUPERSEDED' } });
       const signed = await tx.dataPackIndex.update({
         where: { id },
         data: { status: 'SIGNED', signedFileName: fileName, signedContentType: contentType, signedSize: file.data.length, signedData: new Uint8Array(file.data), signedUploadedById: actorId, signedUploadedAt: new Date() },
         select,
       });
-      await audit(tx, actorId, 'SIGN', id, { revision: idx.revision, fileName, size: file.data.length, ...(replaced.length ? { signOffsReplaced: replaced.map((o) => ({ ...o, signedAt: o.signedAt.toISOString() })) } : {}) });
+      await audit(tx, actorId, 'SIGN', id, { revision: idx.revision, fileName, size: file.data.length });
       return view(signed);
     });
   },
@@ -320,8 +316,8 @@ export const DataPackIndexService = {
 
   /**
    * The index on Afrinov's form. A draft prints with the approval block empty, to sign on paper; an index signed off in
-   * the system prints with the names, "Signed off in Afrinov OMS" and the dates (ADR-071). One signed on paper is
-   * its scan, and a superseded one isn't printed again as if new.
+   * the system prints with Afrinov Quality's name, "Signed off in system" and the date (ADR-071, ADR-075). One signed
+   * on paper is its scan, and a superseded one isn't printed again as if new.
    */
   async print(id: string, db: Prisma.TransactionClient | typeof prisma = prisma) {
     const x = await db.dataPackIndex.findUnique({
@@ -329,9 +325,9 @@ export const DataPackIndexService = {
       select: { projectNumber: true, revision: true, status: true, items: true, signedUploadedAt: true, project: { select: { name: true } }, signOffs: { select: { party: true, signerName: true, signedAt: true } } },
     });
     if (!x) throw Errors.notFound('Data pack index');
-    const workshop = x.signOffs.find((o) => o.party === 'WORKSHOP');
+    const quality = x.signOffs.find((o) => o.party === 'QUALITY');
     if (x.status === 'SUPERSEDED') throw Errors.invalidState(`Rev ${x.revision} has been superseded.`);
-    if (x.status === 'SIGNED' && (x.signedUploadedAt || !workshop)) throw Errors.invalidState(`Rev ${x.revision} was signed on paper: download its signed copy.`);
+    if (x.status === 'SIGNED' && (x.signedUploadedAt || !quality)) throw Errors.invalidState(`Rev ${x.revision} was signed on paper: download its signed copy.`);
     // The plan in force, as the pack is made from it; a draft only while there is none.
     const plan = (await db.qualityPlan.findFirst({ where: { projectNumber: x.projectNumber, status: 'APPROVED' }, select: { item: true, clientOrderNumber: true } }))
       ?? (await db.qualityPlan.findFirst({ where: { projectNumber: x.projectNumber, status: 'DRAFT' }, orderBy: { revision: 'desc' }, select: { item: true, clientOrderNumber: true } }));
@@ -343,114 +339,32 @@ export const DataPackIndexService = {
       number: indexNumber(x.projectNumber), revision: x.revision, projectNumber: x.projectNumber,
       description: plan?.item ?? x.project.name ?? '', orderNumber: plan?.clientOrderNumber ?? null,
       items: x.items as unknown as IndexItem[],
-      approvals: x.status === 'SIGNED' ? { WORKSHOP: row('WORKSHOP'), QUALITY: row('QUALITY') } : undefined,
+      approvals: x.status === 'SIGNED' ? { QUALITY: row('QUALITY') } : undefined,
     });
     return { pdf, fileName: `${indexNumber(x.projectNumber)} Index Rev ${x.revision}.pdf` };
   },
 
   /**
-   * Signs off a draft in the system (ADR-071): QUALITY by a Quality Engineer, which locks it; then WORKSHOP by the
-   * Workshop Manager or the Director, someone other than Quality's signer, which signs it and supersedes the index
-   * signed before. Each keeps the signer's name and role, the remark, and the SHA-256 of the items signed off.
-   * @throws {ApiError} FORBIDDEN without the role, or Workshop by Quality's signer; INVALID_STATE unless a draft, or out of order; CONFLICT if signed off already.
+   * Signs a draft in the system as Afrinov Quality (ADR-071, ADR-075): a Quality Engineer alone approves the index.
+   * The sign-off keeps the signer's name and role, the remark, and the SHA-256 of the items signed off; the index is
+   * signed, supersedes the index signed before, and changes only by a new revision.
+   * @throws {ApiError} FORBIDDEN unless a Quality Engineer; INVALID_STATE unless a draft.
    */
-  async signOff(id: string, party: IndexParty, actorId: string, remark?: string | null) {
+  async signOff(id: string, actorId: string, remark?: string | null) {
     const note = remark?.trim() || null;
     if (note && note.length > 500) throw Errors.validation('A remark is at most 500 characters');
     return prisma.$transaction(async (tx) => {
       const idx = await lockIndex(id, tx);
       const roles = await rolesOf(actorId, tx);
+      if (!roles.includes('QUALITY_ENGINEER')) throw Errors.forbidden('The data pack index is approved by a Quality Engineer.');
+      if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is already ${idx.status.toLowerCase()}.`);
       const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
-      if (party === 'QUALITY' && !roles.includes('QUALITY_ENGINEER')) throw Errors.forbidden('Afrinov Quality is signed off by a Quality Engineer.');
-      if (party === 'WORKSHOP' && !WORKSHOP_SIGNERS.some((r) => roles.includes(r))) throw Errors.forbidden('Afrinov Workshop is signed off by the Workshop Manager, or the Director standing in.');
-      if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is already ${idx.status.toLowerCase()}.`);
-      const existing = await tx.dataPackIndexSignOff.findMany({ where: { indexId: id } });
-      if (existing.some((o) => o.party === party)) throw Errors.conflict(`${INDEX_PARTY_LABEL[party]} has already signed off Rev ${idx.revision}.`);
       const hash = itemsHashOf(idx.items);
-      if (party === 'WORKSHOP') {
-        const quality = existing.find((o) => o.party === 'QUALITY');
-        if (!quality) throw Errors.invalidState('Afrinov Quality signs off first: the Quality Engineer confirms the index, then the Workshop.');
-        if (quality.signedById === actorId) throw Errors.forbidden('You signed off as Afrinov Quality: Afrinov Workshop is signed off by someone else.');
-        if (quality.itemsHash !== hash) throw Errors.invalidState('The items have changed since Afrinov Quality signed off: Quality signs off again first.');
-      }
-      const signerRole = party === 'QUALITY' ? 'QUALITY_ENGINEER' : roles.includes('WORKSHOP_MANAGER') ? 'WORKSHOP_MANAGER' : 'DIRECTOR';
-      await tx.dataPackIndexSignOff.create({ data: { indexId: id, party, signedById: actorId, signerName: actor.name, signerRole, remark: note, itemsHash: hash } });
-      if (party === 'WORKSHOP') {
-        await tx.dataPackIndex.updateMany({ where: { projectNumber: idx.projectNumber, status: 'SIGNED' }, data: { status: 'SUPERSEDED' } });
-        await tx.dataPackIndex.update({ where: { id }, data: { status: 'SIGNED' } });
-      } else {
-        await tx.dataPackIndex.update({ where: { id }, data: { updatedAt: new Date() } });
-      }
-      await audit(tx, actorId, 'SIGN_OFF', id, { revision: idx.revision, party, role: signerRole, itemsHash: hash, ...(note ? { remark: note } : {}) });
+      await tx.dataPackIndexSignOff.create({ data: { indexId: id, party: 'QUALITY', signedById: actorId, signerName: actor.name, signerRole: 'QUALITY_ENGINEER', remark: note, itemsHash: hash } });
+      await tx.dataPackIndex.updateMany({ where: { projectNumber: idx.projectNumber, status: 'SIGNED' }, data: { status: 'SUPERSEDED' } });
+      await tx.dataPackIndex.update({ where: { id }, data: { status: 'SIGNED' } });
+      await audit(tx, actorId, 'SIGN_OFF', id, { revision: idx.revision, party: 'QUALITY', role: 'QUALITY_ENGINEER', itemsHash: hash, ...(note ? { remark: note } : {}) });
       return view(await tx.dataPackIndex.findUniqueOrThrow({ where: { id }, select }));
-    });
-  },
-
-  /**
-   * Takes back one's own sign-off while the index is a draft (ADR-071), which unlocks it. Once the Workshop has
-   * signed off the index is signed, and changes only by a new revision.
-   * @throws {ApiError} FORBIDDEN if someone else's; INVALID_STATE unless a draft signed off by that party.
-   */
-  async takeBack(id: string, party: IndexParty, actorId: string) {
-    return prisma.$transaction(async (tx) => {
-      const idx = await lockIndex(id, tx);
-      if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is ${idx.status.toLowerCase()}: start a new revision to change it.`);
-      const o = await tx.dataPackIndexSignOff.findUnique({ where: { indexId_party: { indexId: id, party } } });
-      if (!o) throw Errors.invalidState(`${INDEX_PARTY_LABEL[party]} hasn't signed off Rev ${idx.revision}.`);
-      if (o.signedById !== actorId) throw Errors.forbidden(`Only ${o.signerName} takes back their sign-off.`);
-      await tx.dataPackIndexSignOff.delete({ where: { id: o.id } });
-      await tx.dataPackIndex.update({ where: { id }, data: { updatedAt: new Date() } });
-      await audit(tx, actorId, 'TAKE_BACK', id, { revision: idx.revision, party });
-      return view(await tx.dataPackIndex.findUniqueOrThrow({ where: { id }, select }));
-    });
-  },
-
-  /**
-   * Sends a draft back to the Quality Engineer with what to change (ADR-071): the Workshop Manager or the Director.
-   * Quality's sign-off is taken back, so the draft can be edited; the note shows until Quality signs off again.
-   * @throws {ApiError} FORBIDDEN without the role; VALIDATION_ERROR without a note; INVALID_STATE unless a draft.
-   */
-  async sendBack(id: string, note: string, actorId: string) {
-    const sentBackNote = note.trim();
-    if (!sentBackNote) throw Errors.validation('Say what should change before the Workshop signs off');
-    if (sentBackNote.length > 1000) throw Errors.validation('What to change is at most 1000 characters');
-    return prisma.$transaction(async (tx) => {
-      const roles = await rolesOf(actorId, tx);
-      if (!WORKSHOP_SIGNERS.some((r) => roles.includes(r))) throw Errors.forbidden('An index is sent back by the Workshop Manager, or the Director standing in.');
-      const idx = await lockIndex(id, tx);
-      if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is already ${idx.status.toLowerCase()}.`);
-      // Sent back is what Afrinov Quality put forward: a draft Quality hasn't signed off isn't before the Workshop yet.
-      if (!(await tx.dataPackIndexSignOff.findUnique({ where: { indexId_party: { indexId: id, party: 'QUALITY' } }, select: { id: true } }))) {
-        throw Errors.invalidState(`Rev ${idx.revision} isn't signed off by Afrinov Quality yet: there is nothing to send back.`);
-      }
-      const taken = await tx.dataPackIndexSignOff.deleteMany({ where: { indexId: id } });
-      await tx.dataPackIndex.update({ where: { id }, data: { sentBackNote, sentBackById: actorId, sentBackAt: new Date() } });
-      await audit(tx, actorId, 'SEND_BACK', id, { revision: idx.revision, note: sentBackNote, signOffsTakenBack: taken.count });
-      return view(await tx.dataPackIndex.findUniqueOrThrow({ where: { id }, select }));
-    });
-  },
-
-  /**
-   * Indexes waiting on this person (ADR-071): for the Workshop Manager and the Director, drafts Quality has signed
-   * off, unless they signed it off themselves; for Quality Engineers, drafts sent back by someone else.
-   */
-  async waiting(actorId: string) {
-    const roles = await rolesOf(actorId, prisma);
-    const signs = WORKSHOP_SIGNERS.some((r) => roles.includes(r));
-    const qe = roles.includes('QUALITY_ENGINEER');
-    if (!signs && !qe) return [];
-    const drafts = await prisma.dataPackIndex.findMany({
-      where: { status: 'DRAFT', project: { active: true } },
-      select: { ...select, project: { select: { name: true } } },
-      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
-    });
-    return drafts.flatMap((x) => {
-      const quality = x.signOffs.find((o) => o.party === 'QUALITY');
-      const waitingFor = signs && quality && quality.signedById !== actorId ? 'SIGN_OFF' as const
-        : qe && !quality && x.sentBackAt && x.sentBackBy?.id !== actorId ? 'CHANGES' as const : null;
-      if (!waitingFor) return [];
-      const v = view(x);
-      return [{ id: x.id, projectNumber: x.projectNumber, projectName: x.project.name, number: v.number, revision: x.revision, waitingFor, signOffs: v.signOffs, sentBack: x.sentBackAt ? { note: x.sentBackNote ?? '', by: x.sentBackBy, at: x.sentBackAt.toISOString() } : null, updatedAt: x.updatedAt.toISOString() }];
     });
   },
 };

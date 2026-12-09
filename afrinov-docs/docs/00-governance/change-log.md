@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-002</b></td>
 <td align="center"><b><i>Documentation Change Log</i></b><br><i>Change Log</i></td>
-<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-08 by="Sbonakaliso Ngcobo" body=863f2cbb61fb -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=c7e8d4aaaf1f -->
 
 # Documentation Change Log
 
@@ -15,6 +15,7 @@
 
 | Date | Document(s) | Change | Author |
 |---|---|---|---|
+| 2026-12-09 | `00-governance/decision-log.md` (ADR-075), `04-processes/quality-control.md`, glossary, audit model, schema, resource model, page inventory, roadmaps | The data pack index is approved by the Quality Engineer alone (ADR-075, amending ADR-071): Afrinov Quality's sign-off signs it and supersedes the index signed before. The Afrinov Workshop row, the send-back, taking a sign-off back and the indexes on Approvals (`GET /data-pack-indexes/waiting`) are removed; the print and the pack show Afrinov Quality alone. Migration 103 (data only, rollback in `prisma/rollbacks/`) signs the drafts Quality had already signed off. Workshop sign-offs given before are kept but not printed. | Engineering |
 | 2026-12-08 | `00-governance/decision-log.md` (ADR-074), `04-processes/quality-control.md` | Steps ready to sign are signed together (ADR-074): **Ready to sign (N)** on the plan lists the steps a person may sign now in their own columns, for any kind of check, and **Sign selected** signs the ones ticked, with one optional remark, through `POST /quality-plans/:id/sign-offs`, all or none under the rules of ADR-073. A hold point not yet released is named on later steps when they are signed, as a warning. A step's number opens a panel beside the table with its records and sign-offs; the row keeps its links. No migration. | Engineering |
 | 2026-12-08 | `00-governance/decision-log.md` (ADR-073), `04-processes/quality-control.md` | A step of the plan in force is signed with its evidence (ADR-073): a step naming its verification document only once a record of it is on the step (a document with a file, a COC, an inspection report or a pressure test); B and C only after A, and A not taken back while either stands; B not while an NCR on the step is open. The Quality Engineer may send a step back to the workshop with a note (`POST /quality-plan-steps/:id/send-back`, migration 102 `quality_step_send_backs`, rows only added, rollback in `prisma/rollbacks/`). The only evidence of a signed step is not withdrawn. The plan screen lists each step's records as links, with **+ Add record**, **Raise NCR** and the reason a sign-off waits. Steps signed before are left as they are. | Engineering |
 | 2026-12-08 | none (migrations 100 and 101) | A Pickling and passivation section for quality records (migration 100, an enum value with no rollback), and the built-in index's defaults put right (migration 101, data only, rollback in `prisma/rollbacks/`): "Pickle and passivate" takes records of that section, where before nothing could reach it but a record filed under it by hand; and the item for concessions, NCRs and technical queries is named "Concession, Non-Conformance and Technical Query Reports", not "Concession Report", so a client reading the index sees all three are in the pack. Only new drafts take these; each project's index keeps what it was drafted with. | Engineering |

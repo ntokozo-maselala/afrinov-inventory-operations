@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Sbonakaliso Ngcobo" body=419be7de8e2e -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=8c065ebcc09b -->
 
 # Architecture & Product Decision Log
 
@@ -3205,3 +3205,36 @@ stay.
 whole table, and the rules of ADR-073 hold for every step signed. Whether a
 hold point should block later steps is left open; making it block is a change
 to `signRefusal` alone. The QCP and index link and record pages come next.
+
+### ADR-075 — The data pack index is approved by the Quality Engineer alone
+**Date:** 2026-12-09 · **Status:** Accepted · Amends ADR-071
+
+**Context:** ADR-071 had the index signed off in the system twice: Afrinov
+Quality by a Quality Engineer, which locked the draft, then Afrinov Workshop by
+the Workshop Manager or the Director, a different person, who could also send
+it back. On 9 Dec 2026 the owner decided the index is approved by the Quality
+Engineer only, and the Afrinov Workshop row is removed.
+
+**Decision:**
+- **One sign-off.** `POST /data-pack-indexes/:id/sign-offs` is answered only
+  for a Quality Engineer, as Afrinov Quality; the sign-off signs the index and
+  supersedes the one signed before (`DataPackIndexService.signOff`). It keeps
+  the signer's name and role, an optional remark and the SHA-256 of the items.
+  `party` may be left out; WORKSHOP is refused (400).
+- **Removed:** the Workshop's sign-off, taking a sign-off back, sending a draft
+  back, and `GET /data-pack-indexes/waiting`, with the indexes on Approvals.
+  A draft is never locked before it is signed, so nothing waits on anyone.
+- **The print and the pack** show the Afrinov Quality row alone, and "Signed
+  off in the Afrinov Operations Management System by Afrinov Quality"
+  (`index-pdf.ts`); the pack's gap reads that the Quality Engineer signs it off.
+- **What was there before.** Workshop sign-offs given under ADR-071 stay in
+  `data_pack_index_sign_offs` and the audit log, but aren't shown or printed.
+  Migration 103 (data only) signs each draft Quality had already signed off,
+  waiting only for the Workshop, superseding the index signed before it; its
+  rollback returns an index signed by Quality alone to a draft and signs the
+  one it superseded again. A scan uploaded still signs an index for a client
+  who asks.
+
+**Consequences:** One person approves the index, so it no longer waits on the
+Workshop; the Workshop Manager's part in the data pack is the plan and its
+records. The table's CHECK still allows WORKSHOP rows, for the history.

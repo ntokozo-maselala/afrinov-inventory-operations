@@ -29,7 +29,7 @@ import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDateTime } from '../lib/format';
 import { formatSize } from '../lib/backups';
-import type { DataPackIndex, IndexParty } from './DataPackIndex';
+import type { DataPackIndex } from './DataPackIndex';
 
 export interface PackVersion {
   id: string;
@@ -60,8 +60,6 @@ export interface PackOverview {
 /** GET /projects/:projectNumber/data-pack-index */
 interface ProjectIndexes { number: string; signed: DataPackIndex | null; draft: DataPackIndex | null; revisions: Array<{ id: string; revision: number; status: string; signedAt: string | null }> }
 
-const PARTY_LABEL: Record<IndexParty, string> = { QUALITY: 'Afrinov Quality', WORKSHOP: 'Afrinov Workshop' };
-
 const STATUS_TONE = { DRAFT: 'warning', APPROVED: 'success', SUPERSEDED: 'neutral' } as const;
 const STATUS_LABEL = { DRAFT: 'Draft', APPROVED: 'Approved', SUPERSEDED: 'Superseded' } as const;
 
@@ -76,10 +74,8 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
   // Drafting, signing, generating and approving: the Quality Engineer's role, as the server asks.
   const isQe = (user?.roles ?? []).some((r) => r.toUpperCase() === 'QUALITY_ENGINEER');
   const canManage = isQe && hasPermission('quality:manage') && !closed;
-  // ADR-071: Afrinov Workshop is signed off by the Workshop Manager, or the Director standing in.
-  const signsWorkshop = (user?.roles ?? []).some((r) => ['WORKSHOP_MANAGER', 'DIRECTOR'].includes(r.toUpperCase())) && !closed;
-  const [signing, setSigning] = useState<IndexParty | null>(null);
-  const [sendingBack, setSendingBack] = useState(false);
+  // ADR-075: the Quality Engineer alone signs the index off, as Afrinov Quality.
+  const [signing, setSigning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [approving, setApproving] = useState<PackVersion | null>(null);
   const packKey = useIdempotencyKey('data-pack-generate');
@@ -118,9 +114,9 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
     await act(() => uploadSignedIndex(current.id, file), `Index Rev ${current.revision} signed`);
   }
 
-  async function signOff(party: IndexParty, remark: string | null) {
+  async function signOff(remark: string | null) {
     if (!current) return;
-    if (await act(() => api.post(`/data-pack-indexes/${current.id}/sign-offs`, { party, remark }), party === 'QUALITY' ? `Signed off as Afrinov Quality: Rev ${current.revision} is locked` : `Index Rev ${current.revision} signed`)) setSigning(null);
+    if (await act(() => api.post(`/data-pack-indexes/${current.id}/sign-offs`, { party: 'QUALITY', remark }), `Index Rev ${current.revision} signed`)) setSigning(false);
   }
 
   if (overview.error && !overview.stale) return <ErrorState error={overview.error} onRetry={overview.reload} />;
@@ -161,8 +157,8 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
           </div>
           {current && (
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={current.status === 'SIGNED' ? 'success' : 'warning'} dot>{current.status === 'SIGNED' ? 'Signed' : quality ? 'Awaiting Workshop sign-off' : 'Not signed'}</Badge>
-              {canManage && current.status === 'DRAFT' && !quality && <Button size="sm" variant="secondary" onClick={() => navigate(`/quality/${enc}/data-pack/index/edit`)}>Edit</Button>}
+              <Badge tone={current.status === 'SIGNED' ? 'success' : 'warning'} dot>{current.status === 'SIGNED' ? 'Signed' : 'Not signed'}</Badge>
+              {canManage && current.status === 'DRAFT' && <Button size="sm" variant="secondary" onClick={() => navigate(`/quality/${enc}/data-pack/index/edit`)}>Edit</Button>}
               {/* A draft prints blank, for a client who asks for it signed on paper; one signed off in the system prints with the sign-offs. */}
               {current.status === 'DRAFT' && <Button size="sm" variant="secondary" onClick={() => void downloadFrom(`/data-pack-indexes/${current.id}/print`, `${current.number} Index Rev ${current.revision}.pdf`).catch((e: Error) => toast.error('Print failed', e.message))}>Print for signing</Button>}
               {current.signedIn === 'SYSTEM' && <Button size="sm" variant="secondary" onClick={() => void downloadFrom(`/data-pack-indexes/${current.id}/print`, `${current.number} Index Rev ${current.revision}.pdf`).catch((e: Error) => toast.error('Print failed', e.message))}>Print</Button>}
@@ -195,12 +191,6 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
           <Alert tone="info" title={`Rev ${current.revision} is being drafted`} className="mb-3">Rev {idx.signed.revision} stays the signed index until this revision is signed.</Alert>
         )}
 
-        {current?.sentBack && (
-          <Alert tone="warning" title={`Sent back by ${current.sentBack.by?.name ?? 'the Workshop'}, ${formatDateTime(current.sentBack.at)}`} className="mb-3">
-            {current.sentBack.note}
-          </Alert>
-        )}
-
         {current && (
           <ol className="text-sm divide-y divide-surface-100">
             {o.items.map((item, n) => (
@@ -226,28 +216,16 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
                 <tr><th className="p-2 text-left" scope="col"><span className="sr-only">Party</span></th><th className="p-2 text-left" scope="col">Initial &amp; surname</th><th className="p-2 text-left" scope="col">Signature</th><th className="p-2 text-left" scope="col">Date</th><th className="p-2" scope="col"><span className="sr-only">Actions</span></th></tr>
               </thead>
               <tbody>
-                {/* In the paper's order; Quality signs off first. */}
-                {(['WORKSHOP', 'QUALITY'] as const).map((party) => {
-                  const s = signOffs[party];
-                  const draft = current.status === 'DRAFT';
-                  const mineToSign = draft && !s && (party === 'QUALITY' ? canManage : signsWorkshop && !!quality && quality.by.id !== user?.id);
-                  // Sending back needs no second person: whoever signs for the Workshop may send it back, even one who signed for Quality.
-                  const mayReturn = draft && !s && party === 'WORKSHOP' && signsWorkshop && !!quality;
-                  return (
-                    <tr key={party} className="border-t border-surface-200">
-                      <th scope="row" className="p-2 text-left font-normal">{PARTY_LABEL[party]}</th>
-                      <td className="p-2">{s ? <span title={`${s.by.name}, ${s.roleLabel}`}>{s.initialAndSurname}</span> : '—'}</td>
-                      <td className="p-2">{s ? <span>Signed off in system{s.remark && <span className="block text-xs text-surface-500">{s.remark}</span>}</span> : '—'}</td>
-                      <td className="p-2">{s ? formatDateTime(s.at) : '—'}</td>
-                      <td className="p-2 text-right whitespace-nowrap">
-                        {mineToSign && <Button size="sm" variant="primary" disabled={busy} aria-label={`Sign-off as ${PARTY_LABEL[party]}`} onClick={() => setSigning(party)}>Sign-off</Button>}
-                        {mayReturn && <Button size="sm" variant="ghost" disabled={busy} className="ml-1" onClick={() => setSendingBack(true)}>Send back</Button>}
-                        {draft && s && s.by.id === user?.id && !closed && <Button size="sm" variant="ghost" loading={busy} onClick={() => void act(() => api.del(`/data-pack-indexes/${current.id}/sign-offs/${party}`), 'Sign-off taken back')}>Take back</Button>}
-                        {draft && !s && party === 'WORKSHOP' && signsWorkshop && quality?.by.id === user?.id && <span className="text-xs text-surface-500">Signed off by someone else</span>}
-                      </td>
-                    </tr>
-                  );
-                })}
+                {/* ADR-075: the Quality Engineer alone approves the index; their sign-off signs it. */}
+                <tr className="border-t border-surface-200">
+                  <th scope="row" className="p-2 text-left font-normal">Afrinov Quality</th>
+                  <td className="p-2">{quality ? <span title={`${quality.by.name}, ${quality.roleLabel}`}>{quality.initialAndSurname}</span> : '—'}</td>
+                  <td className="p-2">{quality ? <span>Signed off in system{quality.remark && <span className="block text-xs text-surface-500">{quality.remark}</span>}</span> : '—'}</td>
+                  <td className="p-2">{quality ? formatDateTime(quality.at) : '—'}</td>
+                  <td className="p-2 text-right whitespace-nowrap">
+                    {current.status === 'DRAFT' && !quality && canManage && <Button size="sm" variant="primary" disabled={busy} aria-label="Sign-off as Afrinov Quality" onClick={() => setSigning(true)}>Sign-off</Button>}
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -285,14 +263,8 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
 
       {signing && current && (
         <IndexSignOffDialog
-          party={signing} revision={current.revision} projectNumber={projectNumber} replaces={idx?.signed && idx.signed.id !== current.id ? idx.signed.revision : null}
-          busy={busy} onClose={() => setSigning(null)} onSign={(remark) => void signOff(signing, remark)}
-        />
-      )}
-      {sendingBack && current && (
-        <IndexSendBackDialog
-          busy={busy} onClose={() => setSendingBack(false)}
-          onSend={(note) => void act(() => api.post(`/data-pack-indexes/${current.id}/send-back`, { note }), `Rev ${current.revision} sent back to Quality`).then((ok) => { if (ok) setSendingBack(false); })}
+          revision={current.revision} projectNumber={projectNumber} replaces={idx?.signed && idx.signed.id !== current.id ? idx.signed.revision : null}
+          busy={busy} onClose={() => setSigning(false)} onSign={(remark) => void signOff(remark)}
         />
       )}
       {approving && (
@@ -310,17 +282,15 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
   );
 }
 
-/** Signing off the index (ADR-071): what the sign-off means, and a remark if wanted. */
-function IndexSignOffDialog({ party, revision, projectNumber, replaces, busy, onClose, onSign }: {
-  party: IndexParty; revision: number; projectNumber: string; replaces: number | null; busy: boolean; onClose: () => void; onSign: (remark: string | null) => void;
+/** Signing off the index as Afrinov Quality (ADR-075): what the sign-off means, and a remark if wanted. */
+function IndexSignOffDialog({ revision, projectNumber, replaces, busy, onClose, onSign }: {
+  revision: number; projectNumber: string; replaces: number | null; busy: boolean; onClose: () => void; onSign: (remark: string | null) => void;
 }) {
   const [remark, setRemark] = useState('');
-  const meaning = party === 'QUALITY'
-    ? `You confirm, as Afrinov Quality, that Rev ${revision} lists what the data pack for ${projectNumber} will hold. The index is locked until you take it back or the Workshop sends it back.`
-    : `You confirm Rev ${revision} of the index for ${projectNumber} as Afrinov Workshop. The index is signed${replaces !== null ? ` and replaces Rev ${replaces}` : ''}; it then changes only by a new revision.`;
+  const meaning = `You confirm, as Afrinov Quality, that Rev ${revision} lists what the data pack for ${projectNumber} will hold. The index is signed${replaces !== null ? ` and replaces Rev ${replaces}` : ''}; it then changes only by a new revision.`;
   return (
     <Modal
-      open onClose={onClose} title={`Sign-off index Rev ${revision} as ${PARTY_LABEL[party]}?`} description={meaning}
+      open onClose={onClose} title={`Sign-off index Rev ${revision} as Afrinov Quality?`} description={meaning}
       footer={(
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
@@ -330,27 +300,6 @@ function IndexSignOffDialog({ party, revision, projectNumber, replaces, busy, on
     >
       <Field label="Remark (optional)" htmlFor="index-sign-remark">
         <Textarea id="index-sign-remark" rows={3} maxLength={500} value={remark} onChange={(e) => setRemark(e.target.value)} />
-      </Field>
-    </Modal>
-  );
-}
-
-/** Sending the index back to Quality with what to change (ADR-071), which takes back Quality's sign-off. */
-function IndexSendBackDialog({ busy, onClose, onSend }: { busy: boolean; onClose: () => void; onSend: (note: string) => void }) {
-  const [note, setNote] = useState('');
-  return (
-    <Modal
-      open onClose={onClose} title="Send the index back?"
-      description="Afrinov Quality's sign-off is taken back, so the Quality Engineer can change the index and sign it off again."
-      footer={(
-        <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant="primary" loading={busy} disabled={!note.trim()} onClick={() => onSend(note.trim())}>Send back</Button>
-        </>
-      )}
-    >
-      <Field label="What should change" htmlFor="index-send-back" required>
-        <Textarea id="index-send-back" rows={4} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Make Welder Qualifications applicable" />
       </Field>
     </Modal>
   );

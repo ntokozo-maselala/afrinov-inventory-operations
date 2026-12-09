@@ -1100,23 +1100,9 @@ export const OPERATIONS: Operation[] = [
     produces: ['application/pdf'], errors: [403, 404, 409],
   },
   {
-    method: 'get', path: '/data-pack-indexes/waiting', tag: 'Quality', summary: 'Indexes waiting on me',
-    description: 'For the Workshop Manager and the Director, drafts Afrinov Quality has signed off, unless they signed off as Quality themselves (waitingFor SIGN_OFF); for Quality Engineers, drafts sent back by someone else (CHANGES). ADR-071.',
-  },
-  {
-    method: 'post', path: '/data-pack-indexes/:id/sign-offs', tag: 'Quality', summary: 'Sign off a draft index, as Afrinov Quality or Afrinov Workshop',
-    description: "ADR-071. QUALITY by a Quality Engineer, which locks the draft; then WORKSHOP by the Workshop Manager, or the Director standing in, which signs the index and supersedes the one signed before. By role, so an Admin signs only by holding one. The Workshop's signer is not Quality's (403); Quality signs off first (409). Each keeps the signer's name and role, an optional remark up to 500 characters, and the SHA-256 of the items signed off; the Workshop is refused if the items differ from Quality's (409). Answers with the index. Audited.",
+    method: 'post', path: '/data-pack-indexes/:id/sign-offs', tag: 'Quality', summary: 'Sign off a draft index as Afrinov Quality, which signs it',
+    description: "ADR-075 (amending ADR-071): the Quality Engineer alone approves the index. By role, so an Admin signs only by holding it. The sign-off keeps the signer's name and role, an optional remark up to 500 characters, and the SHA-256 of the items signed off; the index is signed and supersedes the one signed before, and changes only by a new revision. party, if given, is QUALITY. Answers with the index. Audited.",
     body: indexSignOffSchema, success: 201, errors: [400, 403, 404, 409],
-  },
-  {
-    method: 'delete', path: '/data-pack-indexes/:id/sign-offs/:party', tag: 'Quality', summary: 'Take back my sign-off of a draft index',
-    description: 'Only the signer, only while the index is a draft (ADR-071); a signed index changes by a new revision. Unlocks the draft. Audited.',
-    errors: [400, 403, 404, 409],
-  },
-  {
-    method: 'post', path: '/data-pack-indexes/:id/send-back', tag: 'Quality', summary: 'Send a draft index back, saying what to change',
-    description: "The Workshop Manager's or the Director's role is required (ADR-071). Afrinov Quality's sign-off is taken back, so the Quality Engineer can edit it; the note shows on the draft until Quality signs off again. Audited.",
-    body: reviseQualityPlanSchema, errors: [400, 403, 404, 409],
   },
   {
     method: 'post', path: '/data-pack-indexes/:id/signed-copy', tag: 'Quality', summary: 'Upload the signed, stamped index, which signs it',

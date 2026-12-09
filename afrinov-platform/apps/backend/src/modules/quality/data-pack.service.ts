@@ -98,12 +98,8 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
   const gaps: string[] = [];
   if (!g.plan) return ['There is no approved quality plan.'];
   if (!g.index) return ['There is no data pack index yet: draft it from the template.'];
-  // ADR-071: signed off in the system, Quality then the Workshop; or, for a client who asks, on paper.
-  if (g.index.status !== 'SIGNED') {
-    gaps.push(g.index.signOffs.some((o) => o.party === 'QUALITY')
-      ? `Index Rev ${g.index.revision} awaits the Afrinov Workshop sign-off.`
-      : `Index Rev ${g.index.revision} is not signed off yet: Afrinov Quality signs it off, then Afrinov Workshop.`);
-  }
+  // ADR-075: signed off in the system by Afrinov Quality; or, for a client who asks, on paper.
+  if (g.index.status !== 'SIGNED') gaps.push(`Index Rev ${g.index.revision} is not signed off yet: the Quality Engineer signs it off as Afrinov Quality.`);
   // ADR-061: the plan is signed in the system, every column a step asks for.
   const { cleared, required } = progressOf(g.plan.steps);
   if (cleared < required) gaps.push(`Quality plan Rev ${g.plan.revision}: ${required - cleared} of ${required} clearances still to sign.`);
@@ -246,7 +242,7 @@ export const DataPackService = {
           number: indexNumber(projectNumber), revision: g.index.revision,
           // Signed on paper: its scan. Otherwise the pack draws the form, with the sign-offs given so far (ADR-071).
           signedCopy: signedIndex?.signedData ? { fileName: signedIndex.signedFileName ?? 'signed index', contentType: signedIndex.signedContentType ?? 'application/pdf', data: Buffer.from(signedIndex.signedData) } satisfies PackFile : null,
-          approvals: Object.fromEntries(g.index.signOffs.map((o) => [o.party, { name: initialAndSurname(o.signerName), date: paperDate(o.signedAt) }])),
+          approvals: Object.fromEntries(g.index.signOffs.filter((o) => o.party === 'QUALITY').map((o) => [o.party, { name: initialAndSurname(o.signerName), date: paperDate(o.signedAt) }])),
         },
         plan: {
           number: qcpNumber(projectNumber), revision: plan.revision, item: plan.item, quantity: plan.quantity, clientOrderNumber: plan.clientOrderNumber,

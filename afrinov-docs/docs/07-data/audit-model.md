@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-001</b></td>
 <td align="center"><b><i>Audit Model</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=8b3e0fb8cc4c -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=b3f164906426 -->
 
 # Audit Model
 
@@ -41,7 +41,7 @@ Two records answer "who changed what, when":
 | Data to check | UPDATE on `DataException` (confirmed or fixed, with the note; once) |
 | Quality plans | CREATE, UPDATE, DISCARD, APPROVE, SEND_BACK, REVISE, SIGN and UNSIGN (a step's column given or taken back) (entity `QualityPlan`, ADR-049, ADR-055, ADR-061) |
 | Quality records | Each step of a record, as its own history row in `quality_record_events` (only added) and an audit entry on `QualityRecord`: RAISE, ISSUE (a COC), FILE (a document), REQUEST (a request for inspection), PREPARE (an inspection report or a cylinder test), EDIT, the actions (CORRECT, CLOSE, APPROVE, REJECT, ANSWER, WITHDRAW; MEASURE, SUBMIT, REVIEW and SEND_BACK of a report or test), FILE_UNDER (an index item), ADD_FILE, ADD_SIGNED_COPY, RELEASED (a cylinder test's signed release) and REMOVE_FILE; an NCR closed as not effective or the originator not satisfied is NOT_EFFECTIVE or NOT_SATISFIED (ADR-051). What one record does to another is on the other: NCR_RAISED on a report or test for each NCR it raises, RETEST_FAILED on an NCR when its item fails a retest (ADR-072), REPORT_PREPARED, REPORT_CLOSED, INSPECTED and REOPENED on a request for inspection (ADR-063, ADR-065) |
-| Data pack index and pack | CREATE, UPDATE, REVISE, SIGN_OFF and TAKE_BACK (a row signed off in the system or taken back), SEND_BACK (with the note), SIGN (its stamped scan uploaded, with any sign-offs it replaced in `signOffsReplaced`, ADR-071) on `DataPackIndex`; GENERATE and APPROVE on `DataPack` (ADR-052, ADR-053) |
+| Data pack index and pack | CREATE, UPDATE, REVISE, SIGN_OFF (Afrinov Quality's sign-off, which signs it, ADR-075), SIGN (its stamped scan uploaded) on `DataPackIndex`, and, from before ADR-075, TAKE_BACK, SEND_BACK and SIGN with `signOffsReplaced` (ADR-071); GENERATE and APPROVE on `DataPack` (ADR-052, ADR-053) |
 | Project budgets | PROJECT_BUDGET_ACCEPT (its cost by kind, revenue and hours per trade, and the reason when it supersedes one) and PROJECT_BUDGET_ORDER_REF on `ProjectBudget` (ADR-060). `GET /audit` hides these from anyone without `view:project_budget`, as it hides Sales RFQs without `view:sales_rfq` |
 | Crews and at risk | STEP_CREW (the crew before and after), AT_RISK and AT_RISK_CLEARED on the schedule (ADR-060) |
 | Working days | TIMESHEET_DISCARD on `Timesheet` (ADR-060): a draft never submitted, deleted, keeps its last state here, without rates or costs. A day's other steps are not audit actions: they are rows of its own history table, `timesheet_events`, whose kinds are RECORDED, CHANGED, SUBMITTED, RETURNED, APPROVED and REOPENED, each with a snapshot (rates and costs shown only with `view:project_budget`). Those rows are only added, except that discarding a draft deletes them with it (cascade) |
