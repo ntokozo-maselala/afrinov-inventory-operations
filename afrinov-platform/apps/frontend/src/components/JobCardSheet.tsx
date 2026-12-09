@@ -183,7 +183,7 @@ function Sheet({ card, onSaved, readOnly, title, bare }: Props) {
         <span className="font-medium">Unallocated: {hours(unallocated)}.</span>{' '}
         <span className="text-surface-600">
           {closed ? '' : card.clock
-            ? card.clock.out ? `Clocked ${card.clock.in.slice(11)} to ${card.clock.out.slice(11)}, less any lunch (12:00 to 13:00), less the hours booked.` : 'No clock-out: the day counts as zero until HR puts it right.'
+            ? card.clock.out ? `Clocked ${card.clock.in.slice(11)} to ${card.clock.out.slice(11)}, ${card.lunch ? `less any lunch (${card.lunch.from} to ${card.lunch.to}), ` : ''}less the hours booked.` : 'No clock-out: the day counts as zero until HR puts it right.'
             : card.extra ? 'HR hasn’t loaded the clock times yet.' : `HR hasn’t loaded the clock times, so a ${hours(card.dayMinutes)} day is used for now.`}
         </span>
       </p>

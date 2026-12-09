@@ -2,7 +2,7 @@
 // receives the settings context via `useSettings()` and renders the relevant
 // controls. Save / reset is handled by the layout (parent) — sections only
 // update the local draft.
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useSettings, type SettingValue } from '../hooks/useSettings';
 import { setAppearance, useAppearance, type AppTheme } from '../hooks/useAppearance';
 import { useApi } from '../hooks/useApi';
@@ -456,7 +456,7 @@ const PROJECT_NUMBER_SETTINGS = [
   'projects.weekdayOvertimeRate', 'projects.saturdayRate', 'projects.sundayRate', 'projects.publicHolidayRate',
   'projects.dailyOvertimeLimit', 'projects.weeklyOvertimeLimit',
 ] as const;
-const PROJECT_CLOCK_SETTINGS = ['projects.ordinaryDayStart', 'projects.overtimeFrom', 'projects.overtimeUntil'] as const;
+const PROJECT_CLOCK_SETTINGS = ['projects.ordinaryDayStart', 'projects.lunchFrom', 'projects.overtimeFrom', 'projects.overtimeUntil'] as const;
 
 /** One of the number settings of the Projects section, when the server has it. */
 function ProjectNumber({ k, items, draft, setDraft, errors }: {
@@ -499,7 +499,13 @@ export function SettingsProjects() {
       )}
       {PROJECT_CLOCK_SETTINGS.map((key) => {
         const def = items.find((s) => s.key === key);
-        return def ? <TextField key={key} def={def} value={(draft[key] as string) ?? ''} onChange={(v) => setDraft(key, v)} error={errors[key] ?? null} /> : null;
+        return def ? (
+          <Fragment key={key}>
+            <TextField def={def} value={(draft[key] as string) ?? ''} onChange={(v) => setDraft(key, v)} error={errors[key] ?? null} />
+            {/* How long lunch is, beside when it starts. */}
+            {key === 'projects.lunchFrom' && <ProjectNumber k="projects.lunchMinutes" items={items} draft={draft} setDraft={setDraft} errors={errors} />}
+          </Fragment>
+        ) : null;
       })}
       {PROJECT_NUMBER_SETTINGS.slice(1, 5).map((key) => <ProjectNumber key={key} k={key} items={items} draft={draft} setDraft={setDraft} errors={errors} />)}
       {(() => {

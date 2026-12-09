@@ -4,9 +4,8 @@
 import { addWorkingDays, dayKey, isWorkingDay, parseDay, type ClosedDays } from '../../shared/working-days.js';
 import { EMPTY_SPLIT, addSplits, localInstant, localParts, splitTime, type TimeRules, type TimeSplit } from './time-rules.js';
 
-/** Lunch, 12:00 to 13:00: taken off only as far as someone was at work through it. */
-export const LUNCH_MINUTES = 60;
-const LUNCH_FROM = 12 * 60;
+/** Lunch, from Settings (projects.lunchFrom, projects.lunchMinutes): taken off only as far as someone was at work through it. */
+export type Lunch = Pick<TimeRules, 'lunchFrom' | 'lunchMinutes'>;
 /** How far hours may be from the plan before they need a reason. */
 export const REASON_TOLERANCE = 15;
 /** A shift longer than this is checked with whoever loads it. */
@@ -26,17 +25,17 @@ export function cutOff(workDate: string, closed: ClosedDays): Date {
 export const hoursText = (minutes: number) => `${Number((minutes / 60).toFixed(2))} h`;
 
 /** Milliseconds of that day's lunch falling between two times. */
-function lunchWithin(from: Date, to: Date, day: string): number {
-  const start = localInstant(day, LUNCH_FROM).getTime();
-  return Math.max(0, Math.min(to.getTime(), start + LUNCH_MINUTES * 60_000) - Math.max(from.getTime(), start));
+function lunchWithin(from: Date, to: Date, day: string, lunch: Lunch): number {
+  const start = localInstant(day, lunch.lunchFrom).getTime();
+  return Math.max(0, Math.min(to.getTime(), start + lunch.lunchMinutes * 60_000) - Math.max(from.getTime(), start));
 }
 
 /** Minutes at work: clocked, less the part of lunch it covers; none without a clock-out. */
-export function atWorkMinutes(clock: { clockIn: Date; clockOut: Date | null }): number {
+export function atWorkMinutes(clock: { clockIn: Date; clockOut: Date | null }, lunch: Lunch): number {
   if (!clock.clockOut) return 0;
   const { clockIn, clockOut } = clock;
-  const lunch = lunchWithin(clockIn, clockOut, localParts(clockIn).day);
-  return Math.max(0, Math.round((clockOut.getTime() - clockIn.getTime() - lunch) / 60_000));
+  const off = lunchWithin(clockIn, clockOut, localParts(clockIn).day, lunch);
+  return Math.max(0, Math.round((clockOut.getTime() - clockIn.getTime() - off) / 60_000));
 }
 
 /**
@@ -53,8 +52,8 @@ export function paidSplit(clock: { clockIn: Date; clockOut: Date | null }, rules
   if (weekday >= 1 && weekday <= 5 && !rules.holidays.has(day) && clockIn < starts && clockOut > starts) {
     from = approvedFrom && approvedFrom < starts ? new Date(Math.max(clockIn.getTime(), approvedFrom.getTime())) : starts;
   }
-  const lunch = localInstant(day, LUNCH_FROM);
-  const back = new Date(lunch.getTime() + LUNCH_MINUTES * 60_000);
+  const lunch = localInstant(day, rules.lunchFrom);
+  const back = new Date(lunch.getTime() + rules.lunchMinutes * 60_000);
   return addSplits(splitTime(from, clockOut < lunch ? clockOut : lunch, rules), splitTime(from > back ? from : back, clockOut, rules));
 }
 
@@ -114,19 +113,20 @@ export function dayShare(left: number, perDay: number | null, day: Date, end: Da
  * fit before the clock-out, so clocking in early isn't charged as overtime.
  * The hours must already fit (`atWorkMinutes`).
  */
-export function layOut<T>(clockIn: Date, clockOut: Date, workDate: string, ordinaryStart: number, lines: ReadonlyArray<{ minutes: number; what: T }>): Array<{ start: Date; end: Date; what: T }> {
+export function layOut<T>(clockIn: Date, clockOut: Date, workDate: string, rules: Lunch & Pick<TimeRules, 'ordinaryStart'>, lines: ReadonlyArray<{ minutes: number; what: T }>): Array<{ start: Date; end: Date; what: T }> {
   const MIN = 60_000;
-  const lunchStart = localInstant(workDate, LUNCH_FROM).getTime();
-  const lunchEnd = lunchStart + LUNCH_MINUTES * MIN;
+  const lunchStart = localInstant(workDate, rules.lunchFrom).getTime();
+  const lunchEnd = lunchStart + rules.lunchMinutes * MIN;
   const total = lines.reduce((s, l) => s + l.minutes, 0) * MIN;
-  const fits = clockOut.getTime() - total - lunchWithin(clockIn, clockOut, workDate);
-  let at = Math.max(clockIn.getTime(), Math.min(localInstant(workDate, ordinaryStart).getTime(), fits));
+  const fits = clockOut.getTime() - total - lunchWithin(clockIn, clockOut, workDate, rules);
+  let at = Math.max(clockIn.getTime(), Math.min(localInstant(workDate, rules.ordinaryStart).getTime(), fits));
   const out: Array<{ start: Date; end: Date; what: T }> = [];
   for (const l of lines) {
     let left = l.minutes * MIN;
     while (left > 0) {
       if (at >= lunchStart && at < lunchEnd) at = lunchEnd;
-      const until = at < lunchStart ? Math.min(at + left, lunchStart) : at + left;
+      // With no lunch, nothing breaks the day.
+      const until = at < lunchStart && lunchEnd > lunchStart ? Math.min(at + left, lunchStart) : at + left;
       out.push({ start: new Date(at), end: new Date(until), what: l.what });
       left -= until - at;
       at = until;

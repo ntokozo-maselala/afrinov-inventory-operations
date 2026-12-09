@@ -65,6 +65,8 @@ export interface JobCard {
   extra?: boolean;
   /** South African times, "2026-12-07T07:00". */
   clock: { in: string; out: string | null } | null;
+  /** Lunch as Settings hold it, "12:00" to "13:00"; null when none is taken off. */
+  lunch: { from: string; to: string } | null;
   plannedMinutes: number;
   /** Below 0: overbooked. */
   plannedUnallocatedMinutes: number;

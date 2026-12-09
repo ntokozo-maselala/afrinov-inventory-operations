@@ -49,12 +49,13 @@ export interface PersonPay { recipient: TimesheetRow['recipient']; days: number;
 export interface TimesheetReport { from: string; to: string; rows: TimesheetRow[]; pay: PersonPay[] }
 export interface TimesheetFilter { from: string; to: string; status?: JobCardStatus; recipientId?: string }
 
-/** The rules a day was approved under, which it keeps, else those in force now. */
+/** The rules a day was approved under, which it keeps, else those in force now. A day approved before lunch was a setting had 12:00 for an hour. */
 function rulesOf(kept: unknown, now: TimeRules): TimeRules {
   if (!kept || typeof kept !== 'object') return now;
-  const k = kept as { ordinaryDayStart?: unknown; overtimeFrom?: unknown; overtimeUntil?: unknown; publicHolidays?: unknown };
+  const k = kept as { ordinaryDayStart?: unknown; overtimeFrom?: unknown; overtimeUntil?: unknown; lunchFrom?: unknown; lunchMinutes?: unknown; publicHolidays?: unknown };
   const values: Partial<Record<(typeof TIME_RULE_KEYS)[number], unknown>> = {
     'projects.ordinaryDayStart': k.ordinaryDayStart, 'projects.overtimeFrom': k.overtimeFrom, 'projects.overtimeUntil': k.overtimeUntil,
+    'projects.lunchFrom': k.lunchFrom, 'projects.lunchMinutes': k.lunchMinutes,
     'projects.publicHolidays': Array.isArray(k.publicHolidays) ? k.publicHolidays.join('\n') : '',
   };
   return readTimeRules(values);
@@ -107,10 +108,10 @@ export async function timesheetReport(filter: TimesheetFilter): Promise<Timeshee
       return {
         kind: 'CARD', id: c.id, workDate: dayKey(c.workDate), recipient: personOf(c.recipient), status: c.status, absence: null,
         work: closed ? [] : c.lines.map((l) => ({ what: l.step ? stepText(l.step) : l.activity!.name, minutes: l.workedMinutes ?? 0 })),
-        minutes: cardTotals(c, clock).bookedMinutes,
+        minutes: cardTotals(c, clock, now).bookedMinutes,
         ...payOf(clock, c.status === 'APPROVED' ? c.timesheet : null, now),
         ...decisionOf(c.status, c),
-        note: c.status === 'RETURNED' ? c.returnReason : closed ? 'Not sent in time' : holdUp(c, clock),
+        note: c.status === 'RETURNED' ? c.returnReason : closed ? 'Not sent in time' : holdUp(c, clock, now),
       };
     }),
     ...days.map((t): TimesheetRow => {

@@ -29,7 +29,7 @@ export const JobCardReports = {
     const ordinaryStart = localInstant(workDate, rules.ordinaryStart).getTime();
     const people = cards.map((c) => {
       const clock = clocks.get(cardKey(c.recipientId, c.workDate));
-      const t = cardTotals(c, clock);
+      const t = cardTotals(c, clock, rules);
       // Nothing is known of a timesheet still to come.
       const sent = c.status === 'SUBMITTED' || c.status === 'APPROVED' || c.status === 'CLOSED';
       const days = earlier.filter((x) => x.recipientId === c.recipientId

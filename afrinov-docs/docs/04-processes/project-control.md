@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-09 by="Ntokozo Maselala" body=40671ccec22a -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-09 by="Ntokozo Maselala" body=d9faba173967 -->
 
 # Process: Project Control
 
@@ -120,6 +120,12 @@ and sent again. Only approved hours count towards a project.
 **Hours for pay** are by person, from the clock times less lunch, whatever was
 booked or approved. On an ordinary weekday, clocking in early isn't paid unless
 approved work began then. Excel has them on their own sheet.
+
+Lunch, the ordinary start and the overtime times are set under **Settings,
+Projects**: *Lunch starts* and *Lunch minutes* (12:00 for an hour to begin with;
+0 takes none off). Lunch comes off only as far as someone was at work through
+it. A change applies to days not yet approved; an approved day keeps the rules
+it was approved with.
 
 A finished step that has to be done again is given more hours with **Rework** on
 the project's schedule.

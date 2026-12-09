@@ -17,7 +17,7 @@ const { ToastProvider } = await import('../components/Toast');
 
 const sipho = { id: 'r1', name: 'Sipho', trade: 'Boilermaker' };
 const card = (over: Record<string, unknown> = {}) => ({
-  id: 'c1', recipient: sipho, workDate: '2026-12-07', status: 'OPEN', dueAt: '2026-12-08T22:00:00Z', dayMinutes: 480, clock: null, plannedMinutes: 360,
+  id: 'c1', recipient: sipho, workDate: '2026-12-07', status: 'OPEN', dueAt: '2026-12-08T22:00:00Z', dayMinutes: 480, clock: null, lunch: { from: '12:00', to: '13:00' }, plannedMinutes: 360,
   plannedUnallocatedMinutes: 120, atWorkMinutes: 480, bookedMinutes: 0, unallocatedMinutes: 480, captured: false, submittedAt: null, returnReason: null, holdUp: null, canFill: true, canDecide: false, canReopen: false,
   lines: [{ id: 'l1', stepId: 's1', stepName: 'Cutting', projectNumber: 'AFRI-1', projectName: null, plannedMinutes: 360, workedMinutes: null, outcome: null, leftMinutes: null, reason: null, workedBeforeMinutes: 0, neededMinutes: 360, partDone: null }],
   ...over,

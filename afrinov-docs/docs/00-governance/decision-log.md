@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-09 by="Ntokozo Maselala" body=33212b88bda8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-09 by="Ntokozo Maselala" body=03ad675af40b -->
 
 # Architecture & Product Decision Log
 
@@ -3207,6 +3207,16 @@ is asked to confirm them first. When HR loads clock times that hold fewer hours,
 less lunch, than it books, it goes back to its person at once, with a new
 cut-off counted from that day, rather than waiting for the approver to send it back.
 
-**Consequences:** Migrations 100 (the `HR` role value; no rollback), 101, 102
-and 103 (rollbacks tested). Who approves office staff
+**Amended 2026-12-09: lunch is a setting.** When lunch starts and how long it
+is are *Lunch starts* and *Lunch minutes* under Settings, Projects
+(`projects.lunchFrom`, `projects.lunchMinutes`, migration 104), next to the
+ordinary start and overtime times, which already were. They start at 12:00 for
+an hour, as before; 0 minutes takes no lunch off. Lunch still comes off only as
+far as the clocked time covers it, for the hours a card may book, where they
+fall in the day, and the hours for pay. An approved day keeps the lunch it was
+approved with, as it keeps the overtime rules, so a change applies to days not
+yet approved.
+
+**Consequences:** Migrations 100 (the `HR` role value; no rollback), 101, 102,
+103 and 104 (rollbacks tested). Who approves office staff
 and managers is not decided.

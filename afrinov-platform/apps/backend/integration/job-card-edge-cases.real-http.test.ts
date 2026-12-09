@@ -482,6 +482,41 @@ describe('Job cards on a real working day', () => {
     expect((await approve(card)).status).toBe(200);
   });
 
+  it('takes off the lunch Settings say, and an approved day keeps the lunch it was approved with', async () => {
+    const lunch = (from: string, minutes: number) => Promise.all([
+      prisma.setting.updateMany({ where: { key: 'projects.lunchFrom' }, data: { value: from } }),
+      prisma.setting.updateMany({ where: { key: 'projects.lunchMinutes' }, data: { value: minutes } }),
+    ]);
+    const [w, idle] = [await worker(), await worker()];
+    await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 40, hoursPerDay: 8 }] }]);
+    try {
+      await lunch('12:30', 30);
+      const card = await open(w.id, MON);
+      expect((await fill(w.api, card, [[8.5, 'MORE_NEEDED', 31.5, 'Short lunch']])).body.status).toBe('SUBMITTED');
+      expect((await clock(MON, w.id, '07:00', '16:00')).status).toBe(200);
+      expect((await clock(MON, idle.id, '07:00', '16:00')).status).toBe(200);
+      // 07:00 to 16:00 less half an hour holds the 8.5 hours, so it isn't sent back.
+      expect(await cardOf(w.id, MON)).toMatchObject({ status: 'SUBMITTED', atWorkMinutes: 510, lunch: { from: '12:30', to: '13:00' }, holdUp: null });
+      expect((await approve(card)).status).toBe(200);
+      await lunch('12:00', 60);
+      const report = await timesheetReport({ from: MON, to: MON });
+      const row = (id: string) => report.rows.find((r) => r.recipient.id === id);
+      expect(row(w.id)).toMatchObject({ paidMinutes: 510 });
+      // A day not approved goes by the lunch in force.
+      expect(row(idle.id)).toMatchObject({ paidMinutes: 480 });
+    } finally {
+      await lunch('12:00', 60);
+    }
+  });
+
+  it('migration 104 rolls back', async () => {
+    await expect(prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(readFileSync(resolve(process.cwd(), 'prisma/rollbacks/20260101000104_lunch_settings.sql'), 'utf8'));
+      expect(await tx.setting.count({ where: { key: { in: ['projects.lunchFrom', 'projects.lunchMinutes'] } } })).toBe(0);
+      throw new LookedOnly();
+    })).rejects.toBeInstanceOf(LookedOnly);
+  });
+
   it('remembers who the people in the clocking file are, by number and name', async () => {
     const [a, b] = [await worker(), await worker()];
     const no = `no${run}`;

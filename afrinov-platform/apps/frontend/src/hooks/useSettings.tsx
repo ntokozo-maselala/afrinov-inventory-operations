@@ -91,6 +91,7 @@ const PROJECT_NUMBER_RANGES: Record<string, readonly [number, number]> = {
 };
 const PROJECT_CLOCK_RANGES: Record<string, readonly [string, string]> = {
   'projects.ordinaryDayStart': ['04:00', '12:00'],
+  'projects.lunchFrom': ['10:00', '15:00'],
   'projects.overtimeFrom': ['12:00', '23:00'],
   'projects.overtimeUntil': ['17:00', '24:00'],
 };
@@ -125,6 +126,7 @@ export function validateSetting(def: SettingValue, raw: unknown): string | null 
       const decimal = def.key.startsWith('purchaseOrders.exchangeRate') || def.key === 'purchaseOrders.directorApprovalFrom';
       if (!decimal && !Number.isInteger(n)) return 'Must be a whole number.';
       // Proof of receipt (ADR-034), as the server allows.
+      if (def.key === 'projects.lunchMinutes' && n > 120) return 'Must be between 0 and 120.';
       if (def.key === 'inventory.receiptPinTries' && (n < 3 || n > 10)) return 'Must be between 3 and 10.';
       if (def.key === 'inventory.receiptImageKeepMonths' && n !== 0 && (n < 24 || n > 240)) return 'Must be 0 (always) or between 24 and 240 months.';
       const min = def.key === 'security.sessionTimeoutMinutes' ? 5 : 0;
