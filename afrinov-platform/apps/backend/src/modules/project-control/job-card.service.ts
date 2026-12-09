@@ -710,7 +710,7 @@ export const JobCardService = {
 
         const where = { recipientId_workDate: { recipientId: r.recipientId, workDate: day } };
         await tx.$queryRaw`SELECT 1 FROM "job_cards" WHERE "recipient_id" = ${r.recipientId} AND "work_date" = ${workDate}::date FOR UPDATE`;
-        const card = await tx.jobCard.findUnique({ where, select: { status: true } });
+        const card = await tx.jobCard.findUnique({ where, select: { id: true, status: true, lines: { select: { workedMinutes: true } } } });
         const old = await tx.clockTime.findUnique({ where });
         if (show(old?.clockIn) === show(clockIn) && show(old?.clockOut) === show(clockOut)) continue;
         if (clockIn && clockOut && !r.long && clockOut.getTime() - clockIn.getTime() > LONG_SHIFT_MINUTES * 60_000) {
@@ -721,6 +721,14 @@ export const JobCardService = {
         if (clockIn) await tx.absence.deleteMany({ where: { recipientId: r.recipientId, workDate: day } });
         if (!clockIn) await tx.clockTime.delete({ where });
         else await tx.clockTime.upsert({ where, create: { recipientId: r.recipientId, workDate: day, clockIn, clockOut, loadedById: actorId }, update: { clockIn, clockOut, loadedById: actorId } });
+        // A timesheet sent before the clock times came, with more hours than they hold, goes back to its person at once.
+        const booked = card?.lines.reduce((n, l) => n + (l.workedMinutes ?? 0), 0) ?? 0;
+        if (card?.status === 'SUBMITTED' && clockIn && clockOut && booked > atWorkMinutes({ clockIn, clockOut })) {
+          const why = `${hoursText(booked)} booked, but only ${hoursText(atWorkMinutes({ clockIn, clockOut }))} clocked less lunch. Put the hours right and send it again.`;
+          const { closed } = await planSettings(tx);
+          await tx.jobCard.update({ where: { id: card.id }, data: { status: 'RETURNED', returnReason: why, decidedById: actorId, decidedAt: now, dueAt: cutOff(saDayOf(now), closed) } });
+          await tx.auditLogEntry.create({ data: { actorId, action: 'JOB_CARD_RETURNED', entityType: 'JobCard', entityId: card.id, before: { status: 'SUBMITTED' }, after: { status: 'RETURNED', reason: why, byClockTimes: true } } });
+        }
         await tx.auditLogEntry.create({
           data: {
             actorId, action: 'CLOCK_TIMES', entityType: 'Recipient', entityId: r.recipientId,

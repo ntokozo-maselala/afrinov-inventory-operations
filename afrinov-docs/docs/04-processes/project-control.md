@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-011</b></td>
 <td align="center"><b><i>Process: Project Control</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-08 by="Ntokozo Maselala" body=f8b49d0b5dd2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-09 by="Ntokozo Maselala" body=40671ccec22a -->
 
 # Process: Project Control
 
@@ -101,6 +101,8 @@ day by hand.
    taken back until it is decided.
 4. HR (`load:clock_times`) uploads the clocking system's Excel file, or types the
    clock times, and marks who is on leave, sick or absent: they get no card.
+   A timesheet sent before the clock times, booking more hours than they hold
+   less lunch, goes back to its person as they are loaded, with a new cut-off.
 5. The Workshop Manager or the Director agrees, or sends it back. The hours are
    posted as the person's working day, the plan moves, and a late job says why.
 6. Work on a weekend or other closed day has no card in the morning. The worker

@@ -4,6 +4,7 @@
 // itself in; the server has the last word on it once HR loads the clock times.
 import { useState } from 'react';
 import { useApi } from '../hooks/useApi';
+import { Alert } from './Alert';
 import { Button } from './Button';
 import { Badge } from './Badge';
 import { Input, Select } from './Field';
@@ -72,6 +73,8 @@ function Sheet({ card, onSaved, readOnly, title, bare }: Props) {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** More hours than the day, with no clock times to check them against yet: asked once before sending. */
+  const [checking, setChecking] = useState(false);
   const takeOff = (i: number) => { setOn(on.filter((_, j) => j !== i)); setLines(lines.filter((_, j) => j !== i)); };
   const set = (i: number, change: Partial<LineDraft>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...change } : l)));
 
@@ -96,8 +99,10 @@ function Sheet({ card, onSaved, readOnly, title, bare }: Props) {
     }
   }
 
-  async function save(send: boolean) {
+  async function save(send: boolean, sure = false) {
     setError(null);
+    setChecking(false);
+    if (send && !sure && !card.clock && !card.extra && booked > card.dayMinutes) { setChecking(true); return; }
     const read = linesBody(on, lines);
     if ('problem' in read) { setError(read.problem); return; }
     const added = read.lines.flatMap(({ id, ...rest }) => {
@@ -184,6 +189,15 @@ function Sheet({ card, onSaved, readOnly, title, bare }: Props) {
       {editable && adding && <AddWork card={card} on={on} onClose={() => setAdding(false)} onAdd={(l) => { setOn([...on, l]); setLines([...lines, { worked: '', outcome: '', left: '', reason: '' }]); setAdding(false); }} />}
       {error && <p className="text-sm text-danger-700 mt-2" role="alert">{error}</p>}
       {card.canTakeBack && !readOnly && <div className="mt-3"><Button variant="secondary" loading={busy} onClick={() => void takeBack()}>Take back to change it</Button></div>}
+      {editable && checking && (
+        <Alert tone="warning" title="Your clock times aren’t in yet" className="mt-3">
+          <p>{hours(booked)} is more than the {hours(card.dayMinutes)} day. If the clocking system shows less, less lunch, it comes back to you to put right.</p>
+          <div className="flex gap-2 mt-2">
+            <Button size="sm" variant="secondary" loading={busy} onClick={() => void save(true, true)}>They are right, send it</Button>
+            <Button size="sm" variant="ghost" onClick={() => setChecking(false)}>Change them</Button>
+          </div>
+        </Alert>
+      )}
       {editable && (
         <div className="flex flex-wrap gap-2 mt-3">
           <Button variant="primary" loading={busy} onClick={() => void save(true)}>Send for approval</Button>

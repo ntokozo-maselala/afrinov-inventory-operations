@@ -468,6 +468,20 @@ describe('Job cards on a real working day', () => {
     expect((await prisma.timesheet.findFirstOrThrow({ where: { recipientId: w.id } })).note).toMatch(/no reason given/);
   });
 
+  it('a timesheet sent before the clock times, with more hours than they hold, goes back to its person', async () => {
+    const w = await worker();
+    await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 40, hoursPerDay: 8 }] }]);
+    const card = await open(w.id, MON);
+    expect((await fill(w.api, card, [[10, 'MORE_NEEDED', 30, 'Stayed late']])).body.status).toBe('SUBMITTED');
+    expect((await clock(MON, w.id, '07:00', '16:00')).status).toBe(200);
+    const back = await cardOf(w.id, MON);
+    expect(back).toMatchObject({ status: 'RETURNED', returnReason: expect.stringMatching(/10 h booked, but only 8 h clocked/) });
+    expect(new Date((back as Card & { dueAt: string }).dueAt).getTime()).toBeGreaterThan(Date.now());
+    // Put right, it is sent again and approved.
+    expect((await fill(w.api, back, [[8, 'MORE_NEEDED', 32]])).body.status).toBe('SUBMITTED');
+    expect((await approve(card)).status).toBe(200);
+  });
+
   it('remembers who the people in the clocking file are, by number and name', async () => {
     const [a, b] = [await worker(), await worker()];
     const no = `no${run}`;

@@ -109,6 +109,18 @@ describe('Job cards', () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [], added: [{ stepId: null, activityId: 'a9', workedHours: 3, outcome: null, leftHours: null, reason: null }] }, { idempotencyKey: expect.any(String) }));
   });
 
+  it('asks before sending more hours than the day while the clock times are not in', async () => {
+    show();
+    fireEvent.change(await cell('Hours worked'), { target: { value: '10' } });
+    fireEvent.change(await cell('Is it finished?'), { target: { value: 'FINISHED' } });
+    fireEvent.change(await cell('Reason, if different'), { target: { value: 'Stayed late' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    expect(screen.getByText(/10 h is more than the 8 h day/)).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'They are right, send it' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [{ id: 'l1', workedHours: 10, outcome: 'FINISHED', leftHours: null, reason: 'Stayed late' }] }, { idempotencyKey: expect.any(String) }));
+  });
+
   it('takes a sent timesheet back', async () => {
     mine = { person: sipho, startsOn: '2026-12-01', cards: [card({ status: 'SUBMITTED', canFill: false, canTakeBack: true })] };
     show();

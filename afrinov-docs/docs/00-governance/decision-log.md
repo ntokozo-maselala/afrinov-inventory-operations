@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-08 by="Ntokozo Maselala" body=1e40a07fbd49 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-09 by="Ntokozo Maselala" body=33212b88bda8 -->
 
 # Architecture & Product Decision Log
 
@@ -3200,6 +3200,12 @@ HR's own summary; a check-out before the first check-in ends the night before. H
 says once who each person is, by number and name together, as numbers have been
 given twice (`clocking_people`, migration 103). A gap in the file never undoes a saved time,
 and one that differs is saved only if HR ticks it.
+
+**Amended 2026-12-09: hours sent before the clock times.** A timesheet can be
+sent before HR loads the day. With more hours than the ordinary day, its person
+is asked to confirm them first. When HR loads clock times that hold fewer hours,
+less lunch, than it books, it goes back to its person at once, with a new
+cut-off counted from that day, rather than waiting for the approver to send it back.
 
 **Consequences:** Migrations 100 (the `HR` role value; no rollback), 101, 102
 and 103 (rollbacks tested). Who approves office staff

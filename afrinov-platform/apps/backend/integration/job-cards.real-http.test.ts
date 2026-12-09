@@ -198,9 +198,11 @@ describe('Job cards over real HTTP', () => {
       expect((await timekeeper('PUT', `/clock-times/${MON}`, { people: [] })).status).toBe(403);
       expect((await clock(MON, sipho.id, '07:00', null)).status).toBe(200);
       expect(await cardOf(sipho.id, MON)).toMatchObject({ atWorkMinutes: 0, holdUp: expect.stringMatching(/No clock-out/) });
+      // Fewer hours clocked than booked: it goes straight back to Sipho to put right.
       expect((await clock(MON, sipho.id, '07:00', '09:00')).status).toBe(200);
-      expect((await cardOf(sipho.id, MON)).holdUp).toMatch(/only 2 h clocked/);
+      expect(await cardOf(sipho.id, MON)).toMatchObject({ status: 'RETURNED', returnReason: expect.stringMatching(/only 2 h clocked/) });
       expect((await clock(MON, sipho.id, '07:00', '16:00')).status).toBe(200);
+      expect((await fill(sipho.api, await cardOf(sipho.id, MON), [['Cut', 3, 'MORE_NEEDED', 1, 'Saw blade broke']])).body.status).toBe('SUBMITTED');
       expect(await cardOf(sipho.id, MON)).toMatchObject({ atWorkMinutes: 480, unallocatedMinutes: 300, holdUp: null, canDecide: true });
     });
 
