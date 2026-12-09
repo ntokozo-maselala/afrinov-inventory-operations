@@ -117,6 +117,11 @@ describe('Job cards', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
     expect(screen.getByText(/10 h is more than the 8 h day/)).toBeInTheDocument();
     expect(put).not.toHaveBeenCalled();
+    // Changed after the warning, it is checked again.
+    fireEvent.change(await cell('Hours worked'), { target: { value: '11' } });
+    expect(screen.queryByRole('button', { name: 'They are right, send it' })).not.toBeInTheDocument();
+    fireEvent.change(await cell('Hours worked'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'They are right, send it' }));
     await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [{ id: 'l1', workedHours: 10, outcome: 'FINISHED', leftHours: null, reason: 'Stayed late' }] }, { idempotencyKey: expect.any(String) }));
   });

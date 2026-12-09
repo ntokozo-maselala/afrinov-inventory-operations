@@ -75,8 +75,9 @@ function Sheet({ card, onSaved, readOnly, title, bare }: Props) {
   const [error, setError] = useState<string | null>(null);
   /** More hours than the day, with no clock times to check them against yet: asked once before sending. */
   const [checking, setChecking] = useState(false);
-  const takeOff = (i: number) => { setOn(on.filter((_, j) => j !== i)); setLines(lines.filter((_, j) => j !== i)); };
-  const set = (i: number, change: Partial<LineDraft>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...change } : l)));
+  // Any change to the card asks again, so the warning is about what is sent.
+  const takeOff = (i: number) => { setChecking(false); setOn(on.filter((_, j) => j !== i)); setLines(lines.filter((_, j) => j !== i)); };
+  const set = (i: number, change: Partial<LineDraft>) => { setChecking(false); setLines(lines.map((l, j) => (j === i ? { ...l, ...change } : l))); };
 
   const closed = card.status === 'CLOSED';
   const booked = closed ? 0 : lines.reduce((n, l) => n + (Number(l.worked.replace(',', '.')) || 0) * 60, 0);
@@ -186,7 +187,7 @@ function Sheet({ card, onSaved, readOnly, title, bare }: Props) {
             : card.extra ? 'HR hasn’t loaded the clock times yet.' : `HR hasn’t loaded the clock times, so a ${hours(card.dayMinutes)} day is used for now.`}
         </span>
       </p>
-      {editable && adding && <AddWork card={card} on={on} onClose={() => setAdding(false)} onAdd={(l) => { setOn([...on, l]); setLines([...lines, { worked: '', outcome: '', left: '', reason: '' }]); setAdding(false); }} />}
+      {editable && adding && <AddWork card={card} on={on} onClose={() => setAdding(false)} onAdd={(l) => { setChecking(false); setOn([...on, l]); setLines([...lines, { worked: '', outcome: '', left: '', reason: '' }]); setAdding(false); }} />}
       {error && <p className="text-sm text-danger-700 mt-2" role="alert">{error}</p>}
       {card.canTakeBack && !readOnly && <div className="mt-3"><Button variant="secondary" loading={busy} onClick={() => void takeBack()}>Take back to change it</Button></div>}
       {editable && checking && (
