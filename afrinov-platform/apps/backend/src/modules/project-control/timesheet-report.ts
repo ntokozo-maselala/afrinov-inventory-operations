@@ -10,7 +10,7 @@ import { saDayOf } from '../../shared/dates.js';
 import { dayKey, parseDay } from '../../shared/working-days.js';
 import { cardKey, cardTotals, holdUp } from './job-card.service.js';
 import { paidSplit } from './job-card.rules.js';
-import { EMPTY_SPLIT, TIME_RULE_KEYS, addSplits, localTimeText, overtimeMinutesOf, readTimeRules, totalMinutes, type TimeRules, type TimeSplit } from './time-rules.js';
+import { EMPTY_SPLIT, addSplits, keptRules, localTimeText, overtimeMinutesOf, totalMinutes, type TimeRules, type TimeSplit } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 
 const PERSON = { select: { id: true, name: true, labourRate: { select: { role: true } } } } as const;
@@ -49,24 +49,12 @@ export interface PersonPay { recipient: TimesheetRow['recipient']; days: number;
 export interface TimesheetReport { from: string; to: string; rows: TimesheetRow[]; pay: PersonPay[] }
 export interface TimesheetFilter { from: string; to: string; status?: JobCardStatus; recipientId?: string }
 
-/** The rules a day was approved under, which it keeps, else those in force now. A day approved before lunch was a setting had 12:00 for an hour. */
-function rulesOf(kept: unknown, now: TimeRules): TimeRules {
-  if (!kept || typeof kept !== 'object') return now;
-  const k = kept as { ordinaryDayStart?: unknown; overtimeFrom?: unknown; overtimeUntil?: unknown; lunchFrom?: unknown; lunchMinutes?: unknown; publicHolidays?: unknown };
-  const values: Partial<Record<(typeof TIME_RULE_KEYS)[number], unknown>> = {
-    'projects.ordinaryDayStart': k.ordinaryDayStart, 'projects.overtimeFrom': k.overtimeFrom, 'projects.overtimeUntil': k.overtimeUntil,
-    'projects.lunchFrom': k.lunchFrom, 'projects.lunchMinutes': k.lunchMinutes,
-    'projects.publicHolidays': Array.isArray(k.publicHolidays) ? k.publicHolidays.join('\n') : '',
-  };
-  return readTimeRules(values);
-}
-
 type Clock = { clockIn: Date; clockOut: Date | null };
 /** What a day's clock times pay; `posted` is its approved working day. */
 function payOf(clock: Clock | undefined, posted: { rules: unknown; entries: ReadonlyArray<{ startsAt: Date }> } | null, now: TimeRules): Pick<TimesheetRow, 'clock' | 'paid' | 'paidMinutes' | 'overtimeMinutes'> {
   if (!clock) return { clock: null, paid: null, paidMinutes: null, overtimeMinutes: null };
   const starts = posted?.entries.map((e) => e.startsAt.getTime()) ?? [];
-  const paid = paidSplit(clock, rulesOf(posted?.rules, now), starts.length ? new Date(Math.min(...starts)) : null);
+  const paid = paidSplit(clock, keptRules(posted?.rules, now), starts.length ? new Date(Math.min(...starts)) : null);
   return {
     clock: { in: localTimeText(clock.clockIn).slice(11), out: clock.clockOut ? localTimeText(clock.clockOut).slice(11) : null },
     paid, paidMinutes: totalMinutes(paid), overtimeMinutes: overtimeMinutesOf(paid),

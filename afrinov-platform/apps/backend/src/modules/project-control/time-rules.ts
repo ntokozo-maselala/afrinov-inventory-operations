@@ -126,6 +126,22 @@ export function rulesRecord(rules: TimeRules) {
   };
 }
 
+/**
+ * The rules a day was approved under, which it keeps (`rulesRecord`), else
+ * those in force now. A day approved before lunch settings were introduced
+ * uses 12:00 for one hour.
+ */
+export function keptRules(kept: unknown, now: TimeRules): TimeRules {
+  if (!kept || typeof kept !== 'object') return now;
+  const k = kept as { ordinaryDayStart?: unknown; overtimeFrom?: unknown; overtimeUntil?: unknown; lunchFrom?: unknown; lunchMinutes?: unknown; publicHolidays?: unknown };
+  const values: Partial<Record<(typeof TIME_RULE_KEYS)[number], unknown>> = {
+    'projects.ordinaryDayStart': k.ordinaryDayStart, 'projects.overtimeFrom': k.overtimeFrom, 'projects.overtimeUntil': k.overtimeUntil,
+    'projects.lunchFrom': k.lunchFrom, 'projects.lunchMinutes': k.lunchMinutes,
+    'projects.publicHolidays': Array.isArray(k.publicHolidays) ? k.publicHolidays.join('\n') : '',
+  };
+  return readTimeRules(values);
+}
+
 /** The South African day (YYYY-MM-DD), weekday (0 Sunday) and minute of the day an instant falls in. */
 export function localParts(at: Date): { day: string; weekday: number; minute: number } {
   const local = new Date(at.getTime() + OFFSET_MS);

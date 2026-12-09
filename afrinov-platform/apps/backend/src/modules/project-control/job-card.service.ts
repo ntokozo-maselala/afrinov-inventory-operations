@@ -22,7 +22,7 @@ import { dayKey, isWorkingDay, parseDay, type ClosedDays } from '../../shared/wo
 import { approvedMinutes, jobCardsFrom, leftOf, planSettings, settlePlan, settleProgress } from '../operations/schedule-plan.service.js';
 import { LONG_SHIFT_MINUTES, atWorkMinutes, cutOff, dayShare, hoursText, layOut, lineProblem, percentDone, type Lunch, type Outcome } from './job-card.rules.js';
 import { PEOPLE_TYPES, TIME_APPROVER_ROLES, postJobCardDay, reopenJobCardDay, rolesOf, timeRules } from './timesheet.service.js';
-import { clockText, dayFlags, localInstant, localTimeText, parseClock, type TimeRules } from './time-rules.js';
+import { clockText, dayFlags, keptRules, localInstant, localTimeText, parseClock, type TimeRules } from './time-rules.js';
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -106,6 +106,14 @@ export function cardTotals(c: { status: JobCardStatus; dayMinutes: number; dayOf
   };
 }
 
+/** The rules each card's hours are judged by: an approved card's are those it was approved under, kept with its day. */
+export async function rulesOfCards(db: Db, cards: ReadonlyArray<{ status: JobCardStatus; timesheetId: string | null }>, now: TimeRules) {
+  const ids = cards.flatMap((c) => (c.status === 'APPROVED' && c.timesheetId ? [c.timesheetId] : []));
+  const kept = ids.length ? await db.timesheet.findMany({ where: { id: { in: ids } }, select: { id: true, rules: true } }) : [];
+  const byId = new Map(kept.map((t) => [t.id, keptRules(t.rules, now)]));
+  return (c: { status: JobCardStatus; timesheetId: string | null }): TimeRules => (c.status === 'APPROVED' && c.timesheetId && byId.get(c.timesheetId)) || now;
+}
+
 /** Why a sent card can't be approved yet, or null. */
 export function holdUp(c: Parameters<typeof cardTotals>[0], clock: Clock | undefined, lunch: Lunch): string | null {
   if (c.status !== 'SUBMITTED') return null;
@@ -177,7 +185,9 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
   const approver = TIME_APPROVER_ROLES.some((r) => roles.includes(r));
   const rules = await timeRules(db === prisma ? undefined : db as Tx);
   const touched = approver ? await touchedBy(db, cards.map((c) => c.id), actor.id) : new Set<string>();
+  const judgedBy = await rulesOfCards(db, cards, rules);
   return cards.map((c) => {
+    const kept = judgedBy(c);
     const clock = clocks.get(cardKey(c.recipientId, c.workDate));
     const own = c.recipient.userId === actor.id;
     const hands = own || touched.has(c.id);
@@ -191,9 +201,9 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
       /** Started by its own person, for a day off. */
       extra: c.dayOff,
       clock: clock ? { in: localTimeText(clock.clockIn), out: clock.clockOut ? localTimeText(clock.clockOut) : null } : null,
-      /** Lunch as Settings hold it, HH:MM; null when none is taken off. */
-      lunch: rules.lunchMinutes > 0 ? { from: clockText(rules.lunchFrom), to: clockText(rules.lunchFrom + rules.lunchMinutes) } : null,
-      ...cardTotals(c, clock, rules),
+      /** Lunch as Settings hold it, or as they did when the card was approved, HH:MM; null when none is taken off. */
+      lunch: kept.lunchMinutes > 0 ? { from: clockText(kept.lunchFrom), to: clockText(kept.lunchFrom + kept.lunchMinutes) } : null,
+      ...cardTotals(c, clock, kept),
       lines: c.lines.map((l) => {
         // This person's part only; the plan puts everyone's together.
         const booked = approved.get(`${l.stepId}:${c.recipientId}`) ?? 0;

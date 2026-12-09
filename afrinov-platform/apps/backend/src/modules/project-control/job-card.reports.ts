@@ -5,7 +5,7 @@ import { Errors } from '../../shared/errors.js';
 import { dayKey, parseDay, workingDaysBetween } from '../../shared/working-days.js';
 import { planSettings } from '../operations/schedule-plan.service.js';
 import { IDLE_DAYS_FLAG } from './job-card.rules.js';
-import { CARD_INCLUDE, cardKey, cardTotals, clocksFor } from './job-card.service.js';
+import { CARD_INCLUDE, cardKey, cardTotals, clocksFor, rulesOfCards } from './job-card.service.js';
 import { localInstant, overtimeMinutesOf, splitTime } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 
@@ -26,10 +26,11 @@ export const JobCardReports = {
       }),
     ]);
     const clocks = await clocksFor(prisma, cards);
+    const judgedBy = await rulesOfCards(prisma, cards, rules);
     const ordinaryStart = localInstant(workDate, rules.ordinaryStart).getTime();
     const people = cards.map((c) => {
       const clock = clocks.get(cardKey(c.recipientId, c.workDate));
-      const t = cardTotals(c, clock, rules);
+      const t = cardTotals(c, clock, judgedBy(c));
       // Nothing is known of a timesheet still to come.
       const sent = c.status === 'SUBMITTED' || c.status === 'APPROVED' || c.status === 'CLOSED';
       const days = earlier.filter((x) => x.recipientId === c.recipientId

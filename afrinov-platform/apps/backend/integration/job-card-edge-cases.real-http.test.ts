@@ -499,6 +499,8 @@ describe('Job cards on a real working day', () => {
       expect(await cardOf(w.id, MON)).toMatchObject({ status: 'SUBMITTED', atWorkMinutes: 510, lunch: { from: '12:30', to: '13:00' }, holdUp: null });
       expect((await approve(card)).status).toBe(200);
       await lunch('12:00', 60);
+      // The approved card shows the lunch it was approved with, as its pay does.
+      expect(await cardOf(w.id, MON)).toMatchObject({ status: 'APPROVED', atWorkMinutes: 510, lunch: { from: '12:30', to: '13:00' } });
       const report = await timesheetReport({ from: MON, to: MON });
       const row = (id: string) => report.rows.find((r) => r.recipient.id === id);
       expect(row(w.id)).toMatchObject({ paidMinutes: 510 });
