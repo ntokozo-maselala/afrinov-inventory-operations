@@ -186,7 +186,7 @@ describe('Data packs over real HTTP', () => {
   it('issues the Certificate of Conformance, filed signed', async () => {
     const coc = await quality<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'COC', stepId: step('2.2').id });
     expect(coc.status).toBe(201);
-    // Signed and stamped on paper, the scan back in (ADR-054): the pack holds it in place of the printed page.
+    // Signed and stamped on paper, the scan back in (ADR-054): the pack holds it after the printed page (ADR-076).
     expect((await post(qualityToken, `/quality-records/${coc.body.id}/signed-copy`, await onePagePdf(), 'COC signed.pdf')).status).toBe(201);
   });
 

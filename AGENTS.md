@@ -414,8 +414,9 @@ Use these forms; the older spellings still work but are deprecated or removed.
   COC prints from `quality/forms-pdf.ts`, as do the concession (QAS-003), the
   request for inspection (QAS-008) and the Dimensional Inspection Report, which are signed on screen
   (the logo is `afrinov-logo.ts`); the scan is a record file with
-  `signed_copy`, and in the pack the latest one replaces the drawn page, else
-  it is a gap (`SIGNED_FORMS`, now the COC only). A report signed on paper
+  `signed_copy`, and in the pack the latest one follows the printed form, which
+  always stays (ADR-076); without it a COC or pressure test is a gap
+  (`SIGNED_FORMS`). A report signed on paper
   before ADR-064 still closes from its scan with a disposition per part (ADR-059).
 - **Project Control measures a job against what Sales sold it for (ADR-060).**
   A project's budget is an approved Sales RFQ accepted once the client orders

@@ -137,7 +137,7 @@ describe('Quality forms over real HTTP', () => {
     expect((await print(doc.id)).status).toBe(400);
   });
 
-  it('puts the signed copies in the data pack, and counts a form not yet signed as a gap', async () => {
+  it('puts the printed forms and their signed copies in the data pack, and counts a form not yet signed as a gap', async () => {
     const drafted = (await quality<Index>('POST', `/projects/${projectNumber}/data-pack-index`, {})).body;
     const items = drafted.items.map((i) => ({ ...i, applicable: !!i.fixed || ['Inspection Reports', 'Certificate of Conformance'].includes(i.name) }));
     expect((await quality('PATCH', `/data-pack-indexes/${drafted.id}`, { items })).status).toBe(200);
@@ -150,6 +150,9 @@ describe('Quality forms over real HTTP', () => {
     expect((await signedCopy(qualityToken, coc.id, await onePagePdf())).status).toBe(201);
     const after = await quality<{ gaps: string[] }>('GET', `/projects/${projectNumber}/data-pack`);
     expect(after.body.gaps.filter((g) => g.includes(coc.number))).toEqual([]);
+    // The COC as the system prints it stays, its signed copy after it (ADR-076).
+    const signed = await quality<{ pageCount: number }>('POST', `/projects/${projectNumber}/data-packs`, {});
+    expect(signed.body.pageCount).toBe(10);
   });
 
   it('rolls migration 84 back and forward again, inside a transaction it then undoes', async () => {

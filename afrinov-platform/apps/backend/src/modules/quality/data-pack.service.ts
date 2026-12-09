@@ -196,7 +196,7 @@ export const DataPackService = {
       const signedIndex = g.index.status === 'SIGNED'
         ? await tx.dataPackIndex.findUniqueOrThrow({ where: { id: g.index.id }, select: { signedFileName: true, signedContentType: true, signedData: true } })
         : null;
-      /** A COC, inspection report or concession not signed yet goes in as printed, so the pack shows what is to be signed. */
+      /** A COC, pressure test, inspection report or concession as the system prints it, filled from its fields: always in the pack, signed or not (ADR-076). */
       const printed = async (r: RecordRow): Promise<PackFile> => {
         const f = r.fields as Record<string, unknown>;
         const s = (v: unknown) => (typeof v === 'string' ? v : null);
@@ -215,8 +215,8 @@ export const DataPackService = {
         // A concession approved on screen (ADR-062) prints with its approvals; one signed on paper before keeps its scan.
         if (!FORM_PAGES.includes(r.kind)) return all;
         const signed = all.filter((f) => f.signedCopy);
-        // The latest signed copy in place of the printed form, then the other files.
-        return [...(signed.length ? [signed.at(-1)!] : [await printed(r)]), ...all.filter((f) => !f.signedCopy)];
+        // The form as the system prints it, then the latest signed copy as its proof (ADR-076), then the other files.
+        return [await printed(r), ...(signed.length ? [signed.at(-1)!] : []), ...all.filter((f) => !f.signedCopy)];
       };
       const filesOf = new Map<string, PackFile[]>();
       for (const i of items) if (i.applicable) for (const r of i.records) filesOf.set(r.id, await packFiles(r));
@@ -227,7 +227,7 @@ export const DataPackService = {
           ...r.events.map((e) => ({ label: 'Closed by', name: e.actor.name, at: e.at.toISOString() })),
         ],
         files: filesOf.get(r.id) ?? [],
-        // The COC, inspection report and concession are their own pages, printed or signed, not a list of fields.
+        // The COC, pressure test, inspection report and concession are their own pages, printed with any signed copy after, not a list of fields.
         replaceForm: FORM_PAGES.includes(r.kind),
       });
       const plan = g.plan;

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=92fa91bd9e3b -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=3affdf3c9ebb -->
 
 # Architecture & Product Decision Log
 
@@ -3239,3 +3239,29 @@ Engineer only, and the Afrinov Workshop row is removed.
 **Consequences:** One person approves the index, so it no longer waits on the
 Workshop; the Workshop Manager's part in the data pack is the plan and its
 records. The table's CHECK still allows WORKSHOP rows, for the history.
+
+### ADR-076 — The data pack carries the form the system prints, its signed copy after it
+**Date:** 2026-12-09 · **Status:** Accepted · Amends ADR-054, ADR-065
+
+**Context:** Under ADR-054 the latest signed copy of a printed form (the COC,
+the pressure test sheet) replaced the page the system drew, so the pack held
+only the scan. Where the scan is of a form not printed from the system, as in
+the AFRI-1421 simulation, the record entered in the system was nowhere in the
+pack. On 9 Dec 2026 the owner decided the pack shows every form the system
+generates.
+
+**Decision:**
+- **The printed form always.** For each form kind (`FORM_PAGES`: COC, pressure
+  test, inspection report, concession) the pack prints the form from the
+  record's fields, as `printed` in `data-pack.service.ts` draws it, signed or
+  not.
+- **The signed copy after it.** The latest file uploaded with `signed_copy`
+  follows the printed form as its proof, then the record's other files.
+  Earlier signed copies stay on the record but out of the pack, as before.
+- **Gaps unchanged.** A COC or pressure test without its signed copy is still
+  a gap (`SIGNED_FORMS`).
+
+**Consequences:** A signed form takes one page more in the pack (two for a
+pressure test printed over several pages). The client sees what was entered in
+the system and the signatures on paper side by side, and a scan that differs
+from the record can be spotted in the pack.

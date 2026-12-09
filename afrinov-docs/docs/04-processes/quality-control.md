@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=1378c7281e9a -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=d6b8a214fe7e -->
 
 # Process: Quality Control of a Project
 
@@ -212,7 +212,8 @@ approve, queries and NCRs.
 2. **Generate** (`POST /projects/:projectNumber/data-packs`): the Quality
    Engineer builds a version as one PDF: cover, the signed index, the plan as
    printed with its clearances, a divider per item and
-   its records (drawn pages, signed copies in place of drawn forms, filed PDFs
+   its records (drawn pages, each form as the system prints it with its latest
+   signed copy after it (ADR-076), filed PDFs
    and images merged), every page numbered. It may be generated with gaps, as
    a draft to check.
 3. **Approve** (`POST /data-packs/:id/approve`): only the latest version,

@@ -22,7 +22,7 @@ export interface PackRecord {
   number: string; kind: string; title: string; status: string; section: string | null; documentRevision: string | null;
   fields: Record<string, unknown>; raisedBy: string; raisedAt: string;
   approvals: Array<{ label: string; name: string; at: string }>; files: PackFile[];
-  /** Its files are the form itself (a COC or inspection report, printed or signed): no page of fields is drawn. */
+  /** Its files are the form itself (the printed form, then its signed copy if any): no page of fields is drawn. */
   replaceForm?: boolean;
 }
 export interface PackInput {
