@@ -86,23 +86,35 @@ export function evidenceHoldRefusal(record: Pick<StepRecord, 'id' | 'number'>, s
   return `${record.number} is the only record of step ${step.number}'s ${step.verificationDocument!.trim()}, and the step is signed in column ${step.signed.join(', ')}: file another record of it first, or have the step's clearances taken back, before it is ${after}.`;
 }
 
-/** The step as the rule reads it, inside the caller's transaction (which holds the project's row). */
-export async function loadStepForSigning(stepId: string, db: Prisma.TransactionClient): Promise<StepForSigning | null> {
-  const s = await db.qualityPlanStep.findUnique({
-    where: { id: stepId },
-    select: {
-      stageNo: true, position: true, verificationDocument: true, workshopCheck: true, qualityCheck: true, clientCheck: true,
-      records: { select: { id: true, kind: true, status: true, number: true, _count: { select: { files: true } } }, orderBy: { createdAt: 'asc' } },
-      signOffs: { select: { party: true } },
-    },
-  });
-  if (!s) return null;
+const FOR_SIGNING = {
+  id: true, stageNo: true, position: true, verificationDocument: true, workshopCheck: true, qualityCheck: true, clientCheck: true,
+  records: { select: { id: true, kind: true, status: true, number: true, _count: { select: { files: true } } }, orderBy: { createdAt: 'asc' } },
+  signOffs: { select: { party: true, signedBy: { select: { name: true } } } },
+} satisfies Prisma.QualityPlanStepSelect;
+type StepRow = Prisma.QualityPlanStepGetPayload<{ select: typeof FOR_SIGNING }>;
+
+function forSigning(s: StepRow): StepForSigning {
   return {
     number: `${s.stageNo}.${s.position}`,
     verificationDocument: s.verificationDocument, workshopCheck: s.workshopCheck, qualityCheck: s.qualityCheck, clientCheck: s.clientCheck,
     records: s.records.map((r) => ({ id: r.id, kind: r.kind, status: r.status, number: r.number, files: r._count.files })),
     signed: s.signOffs.map((o) => o.party).sort(),
   };
+}
+
+/** The step as the rule reads it, inside the caller's transaction (which holds the project's row). */
+export async function loadStepForSigning(stepId: string, db: Prisma.TransactionClient): Promise<StepForSigning | null> {
+  const s = await db.qualityPlanStep.findUnique({ where: { id: stepId }, select: FOR_SIGNING });
+  return s ? forSigning(s) : null;
+}
+
+/**
+ * Several steps as the rule reads them, in one query (ADR-074's bulk sign), with who signed each column already
+ * signed. Inside the caller's transaction, which holds the project's row.
+ */
+export async function loadStepsForSigning(stepIds: string[], db: Prisma.TransactionClient): Promise<Map<string, StepForSigning & { signedBy: Partial<Record<QualityParty, string>> }>> {
+  const rows = await db.qualityPlanStep.findMany({ where: { id: { in: stepIds } }, select: FOR_SIGNING });
+  return new Map(rows.map((s) => [s.id, { ...forSigning(s), signedBy: Object.fromEntries(s.signOffs.map((o) => [o.party, o.signedBy.name])) }]));
 }
 
 export interface StepForHold {

@@ -690,13 +690,14 @@ function StepPanel({ step, signing, onOpenRecord, onClose }: { step: QualityStep
                 </div>
                 {off && <p className="text-xs text-surface-600 ml-7">{off.by.name}, {formatDateTime(off.at)}{off.remark ? `: ${off.remark}` : ''}</p>}
                 {!off && waiting && <p className="text-xs text-warning-700 ml-7">{waiting}</p>}
-                {col === 'B' && mine && signing && !off && step.signOffs?.A && !step.signOffs?.C && (
-                  <button type="button" className="text-xs text-surface-600 underline hover:text-danger-700 ml-7" onClick={() => signing.onSendBack(step.id)}>Send back to the workshop</button>
-                )}
               </li>
             );
           })}
         </ul>
+        {/* ADR-073: the Quality Engineer sends it back while A is signed and B and C are not, whether or not B asks anything. */}
+        {signing?.parties.includes('B') && step.signOffs?.A && !step.signOffs?.B && !step.signOffs?.C && (
+          <button type="button" className="text-xs text-surface-600 underline hover:text-danger-700 mt-1" disabled={signing.busy} onClick={() => signing.onSendBack(step.id)}>Send back to the workshop</button>
+        )}
       </section>
       {step.remarks && <p className="text-sm mt-4"><span className="text-surface-500">Remarks: </span>{step.remarks}</p>}
     </Drawer>

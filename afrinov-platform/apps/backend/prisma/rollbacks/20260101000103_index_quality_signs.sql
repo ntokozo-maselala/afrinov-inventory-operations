@@ -8,7 +8,7 @@
 -- the code it goes back to signs only with the Workshop. No stock data is
 -- touched.
 
-DROP TABLE IF EXISTS "quality_only_signed";
+DROP TABLE IF EXISTS pg_temp."quality_only_signed";
 
 CREATE TEMP TABLE "quality_only_signed" ON COMMIT DROP AS
 SELECT i."id", i."project_number", i."revision"

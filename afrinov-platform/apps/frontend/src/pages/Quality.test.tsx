@@ -427,6 +427,11 @@ describe('The plan in force, signed in the system', () => {
       renderProject();
       const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
       expect(within(table).queryByRole('button', { name: 'Sign-off 1.2 column B' })).not.toBeInTheDocument();
+      // The step opened by its number offers it too, though it has no B row.
+      fireEvent.click(within(table).getByRole('button', { name: 'Open step 1.2' }));
+      const panel = await screen.findByRole('dialog', { name: /1\.2/ });
+      expect(within(panel).getByRole('button', { name: 'Send back to the workshop' })).toBeInTheDocument();
+      fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
       fireEvent.click(within(table).getByRole('button', { name: 'Send 1.2 back to the workshop' }));
       expect(await screen.findByRole('dialog', { name: 'Send step 1.2 back to the workshop?' })).toBeInTheDocument();
     });

@@ -30,7 +30,7 @@ import { pairSteps, stepNumber } from './quality-steps.js';
 import { QualityRecordService } from './quality-record.service.js';
 import { printQcp } from './qcp-pdf.js';
 import { PARTIES, PARTY_COLUMN, PARTY_LABEL, PARTY_ROLE, initialsOf, progressOf } from './quality-sign-offs.js';
-import { isEvidence, isOpenNcr, loadStepForSigning, needsEvidence, signRefusal, takeBackRefusal, unreleasedHoldBefore, type StepForHold, type StepForSigning } from './step-evidence.js';
+import { isEvidence, isOpenNcr, loadStepForSigning, loadStepsForSigning, needsEvidence, signRefusal, takeBackRefusal, unreleasedHoldBefore, type StepForHold, type StepForSigning } from './step-evidence.js';
 
 /** Who approves a plan, or sends a draft back (ADR-055): the Workshop Manager, or the Director standing in. */
 export const QUALITY_APPROVER_ROLES = ['WORKSHOP_MANAGER', 'DIRECTOR'] as const;
@@ -236,18 +236,37 @@ function refuseUnlessInForce(plan: { status: QualityPlanStatus; revision: number
  * Signs one column of one step of the locked plan (ADR-061): only a column with a check, once; its evidence first, B and
  * C after A, B with no NCR open on it (ADR-073); B and C once its inspection is done (ADR-063). Audited on the plan.
  */
-async function signStep(
-  tx: Prisma.TransactionClient, plan: { id: string; steps: Array<{ id: string; stageNo: number; position: number; workshopCheck: QualityCheck | null; qualityCheck: QualityCheck | null; clientCheck: QualityCheck | null }> },
-  stepId: string, party: QualityParty, actorId: string, remark: string | null,
+type PlanStep = { id: string; stageNo: number; position: number; workshopCheck: QualityCheck | null; qualityCheck: QualityCheck | null; clientCheck: QualityCheck | null };
+
+/** Why the step's column can't be signed now, as the error to answer with, or null: one rule for one step or many. */
+function signError(step: PlanStep, party: QualityParty, held: StepForSigning & { signedBy: Partial<Record<QualityParty, string>> }) {
+  if (step[PARTY_COLUMN[party]] === null) return Errors.validation(`Step ${stepNumber(step)} asks nothing of ${PARTY_LABEL[party]}: there is nothing to sign in column ${party}.`);
+  const by = held.signedBy[party];
+  if (by) return Errors.conflict(`Step ${stepNumber(step)} is already signed in column ${party}, by ${by}.`);
+  const why = signRefusal(held, party);
+  return why ? Errors.invalidState(why) : null;
+}
+
+/**
+ * Signs one column of the given steps of the locked plan, all or none, in the plan's order so a refusal names the first
+ * step it stops at (ADR-061, ADR-074): only a column with a check, once; its evidence first, B and C after A, B with no
+ * NCR open on it (ADR-073); B and C once its inspection is done (ADR-063). The steps are read in one query and the
+ * sign-offs written together, so a whole plan signs well inside the transaction. Audited on the plan, a line a step.
+ */
+async function signSteps(
+  tx: Prisma.TransactionClient, plan: { id: string; steps: PlanStep[] },
+  stepIds: ReadonlySet<string>, party: QualityParty, actorId: string, remark: string | null,
 ) {
-  const step = plan.steps.find((s) => s.id === stepId)!;
-  if (step[PARTY_COLUMN[party]] === null) throw Errors.validation(`Step ${stepNumber(step)} asks nothing of ${PARTY_LABEL[party]}: there is nothing to sign in column ${party}.`);
-  const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { signedBy: { select: { name: true } } } });
-  if (existing) throw Errors.conflict(`Step ${stepNumber(step)} is already signed in column ${party}, by ${existing.signedBy.name}.`);
-  const why = signRefusal((await loadStepForSigning(stepId, tx))!, party);
-  if (why) throw Errors.invalidState(why);
-  await tx.qualityPlanSignOff.create({ data: { stepId, party, signedById: actorId, remark } });
-  await tx.auditLogEntry.create({ data: { actorId, action: 'SIGN', entityType: 'QualityPlan', entityId: plan.id, after: { step: stepNumber(step), party, ...(remark ? { remark } : {}) } } });
+  const steps = plan.steps.filter((s) => stepIds.has(s.id));
+  const held = await loadStepsForSigning(steps.map((s) => s.id), tx);
+  for (const step of steps) {
+    const error = signError(step, party, held.get(step.id)!);
+    if (error) throw error;
+  }
+  await tx.qualityPlanSignOff.createMany({ data: steps.map((s) => ({ stepId: s.id, party, signedById: actorId, remark })) });
+  await tx.auditLogEntry.createMany({
+    data: steps.map((s) => ({ actorId, action: 'SIGN', entityType: 'QualityPlan', entityId: plan.id, after: { step: stepNumber(s), party, ...(remark ? { remark } : {}) } })),
+  });
 }
 
 /** The person signs this column: holds its role, and for the client's column, has been given the project. */
@@ -699,7 +718,7 @@ export const QualityPlanService = {
       const { plan, project } = await lockPlan(found.planId, tx);
       await refuseUnlessSigner(party, actorId, plan.projectNumber, tx);
       refuseUnlessInForce(plan, project);
-      await signStep(tx, plan, stepId, party, actorId, remark);
+      await signSteps(tx, plan, new Set([stepId]), party, actorId, remark);
       return shape(await load(plan.id, tx));
     });
   },
@@ -718,8 +737,7 @@ export const QualityPlanService = {
       if (wanted.size === 0) throw Errors.validation('Choose the steps to sign');
       const foreign = [...wanted].filter((id) => !plan.steps.some((s) => s.id === id));
       if (foreign.length > 0) throw Errors.validation(`${foreign.length === 1 ? 'A step chosen is' : `${foreign.length} steps chosen are`} not on Rev ${plan.revision}`);
-      // In the plan's order, so a refusal names the first step it stops at.
-      for (const step of plan.steps) if (wanted.has(step.id)) await signStep(tx, plan, step.id, party, actorId, remark);
+      await signSteps(tx, plan, wanted, party, actorId, remark);
       return shape(await load(plan.id, tx));
     }, { timeout: 30_000 });
   },

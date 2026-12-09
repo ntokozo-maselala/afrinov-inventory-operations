@@ -340,8 +340,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   (ADR-073): the rule is `signRefusal` in `quality/step-evidence.ts`, which the
   plan also returns per step as `waiting`, so a new path that signs, or that
   withdraws a record or removes a file, reads it there. Several steps are
-  signed at once through `QualityPlanService.signMany`, all or none, each by
-  the same `signStep`; a hold point not released only warns (`holdBefore`,
+  signed at once through `QualityPlanService.signMany`, all or none, by the
+  same `signSteps` as one step (one read, one write); a hold point not released only warns (`holdBefore`,
   `unreleasedHoldBefore`, ADR-074). In integration tests
   `signWholePlan` files the evidence it needs (`fileEvidence`). On a revision's approval the step's records
   follow it (`pairSteps`: same stage and description, in order). There is

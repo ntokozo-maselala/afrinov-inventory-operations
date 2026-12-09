@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=9989273952d8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=92fa91bd9e3b -->
 
 # Architecture & Product Decision Log
 
@@ -3181,9 +3181,10 @@ stay.
   and with no reason waiting from `signRefusal`). They tick the steps they
   have checked, or Select all, may add one remark given with each, and
   **Sign selected** signs them through `POST /quality-plans/:id/sign-offs`
-  (`party`, `stepIds`, up to 300, `remark`; `QualityPlanService.signMany`).
+  (`party`, `stepIds`, up to 2000, as many as a plan holds, `remark`; `QualityPlanService.signMany`).
 - **All or none.** Every step is signed under the same rules and the same
-  project row lock as one at a time (`signStep`, shared with `signOff`), in
+  project row lock as one at a time (`signSteps`, shared with `signOff`; the
+  steps read in one query and the sign-offs written together), checked in
   plan order, in one transaction: if any step can't be signed (already signed,
   not asked of that column, waiting on its record, A or an NCR), none is, and
   the answer names it. A step from another plan, or an empty list, is refused.

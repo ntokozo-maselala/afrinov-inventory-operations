@@ -76,6 +76,7 @@ describe('Quality Control Plans over real HTTP', () => {
   const run = runId();
   const projectNumber = `AFRI-${parseInt(run, 16)}`;
   const closedProject = `AFRI-${parseInt(run, 16) + 1}`;
+  const bigProject = `AFRI-${parseInt(run, 16) + 2}`;
   let server: TestServer;
   let admin: ReturnType<typeof client>;
   let adminToken: string;
@@ -117,7 +118,7 @@ describe('Quality Control Plans over real HTTP', () => {
   });
 
   afterAll(async () => {
-    await prisma.qualityPlan.deleteMany({ where: { projectNumber: { in: [projectNumber, closedProject] } } });
+    await prisma.qualityPlan.deleteMany({ where: { projectNumber: { in: [projectNumber, closedProject, bigProject] } } });
     await server?.close();
   });
 
@@ -527,6 +528,32 @@ describe('Quality Control Plans over real HTTP', () => {
     // Released by B as well, 1.4 warns no longer: the nearest hold before 1.5 is now 1.3, whose B is still to sign.
     expect((await many(quality, 'B', [byNo(steps, '1.4').id])).status).toBe(200);
     expect(byNo(await read(), '1.5').holdBefore?.number).toBe('1.3');
+  });
+
+  it('signs a whole plan of 2000 steps in one call, well inside its transaction (ADR-074)', async () => {
+    expect((await admin('POST', '/projects', { projectNumber: bigProject, name: `Large plan ${run}`, status: 'ACTIVE' })).status).toBe(201);
+    const draft = await quality<Plan>('POST', `/projects/${bigProject}/quality-plans`, { item: 'Large plan' }, { 'Idempotency-Key': `qcp-big-${run}` });
+    expect(draft.status).toBe(201);
+    // As many as a plan holds: 20 stages of 100 steps.
+    const stages = Array.from({ length: 20 }, (_, i) => ({
+      name: `Stage ${i + 1}`,
+      steps: Array.from({ length: 100 }, (_, j) => ({ description: `Step ${i + 1}.${j + 1}`, verificationDocument: null, dataBook: false, workshopCheck: 'S', qualityCheck: 'S', clientCheck: null, remarks: null })),
+    }));
+    expect((await quality('PATCH', `/quality-plans/${draft.body.id}`, { stages })).status).toBe(200);
+    expect((await workshop('POST', `/quality-plans/${draft.body.id}/approve`)).status).toBe(200);
+    const plan = (await quality<Plan>('GET', `/quality-plans/${draft.body.id}`)).body;
+    const ids = plan.stages.flatMap((st) => st.steps.map((s) => s.id));
+    expect(ids).toHaveLength(2000);
+    const started = Date.now();
+    const signed = await workshop<Plan>('POST', `/quality-plans/${plan.id}/sign-offs`, { party: 'A', stepIds: ids });
+    expect(signed.status).toBe(200);
+    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(await prisma.qualityPlanSignOff.count({ where: { step: { planId: plan.id }, party: 'A' } })).toBe(2000);
+    expect(await prisma.auditLogEntry.count({ where: { entityId: plan.id, action: 'SIGN' } })).toBe(2000);
+    // One more is refused whole, naming the step: all of them are signed already.
+    const again = await workshop<ApiErrorBody>('POST', `/quality-plans/${plan.id}/sign-offs`, { party: 'A', stepIds: ids.slice(0, 2) });
+    expect(again.status).toBe(409);
+    expect(again.body.error.message).toContain('Step 1.1 is already signed in column A');
   });
 
   it('keeps the project open until every clearance on the plan in force is signed', async () => {
