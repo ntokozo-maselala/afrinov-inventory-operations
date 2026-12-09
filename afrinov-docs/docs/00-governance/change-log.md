@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=f986b888ee50 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=75a1664c45c3 -->
 
 # Documentation Change Log
 
@@ -15,6 +15,7 @@
 
 | Date | Document(s) | Change | Author |
 |---|---|---|---|
+| 2026-12-09 | `04-processes/quality-control.md` | The data pack index, printed on its own and as the pack's index page, carries the Afrinov mark faint and centred behind each page, as Afrinov's paper index form has it (`index-pdf.ts`) | Engineering |
 | 2026-12-09 | `03-domain/business-transactions.md`, `04-processes/quality-control.md`, `07-data/database-schema.md`, `09-frontend/page-inventory.md`, `13-project-management/roadmaps/quality-control-roadmap.md`, `01-product/product-roadmap.md`, `apps/backend/README.md`, `AGENTS.md`, and the verification marker of every document citing ADR-073 to ADR-075 | Review of PR #237: the routes of ADR-073 and ADR-074 listed (`POST /quality-plans/:id/sign-offs`, `POST /quality-plan-steps/:id/send-back`) and the removed index routes taken out; the Director has no part in the index; `quality_step_send_backs` in the schema; migration 104 refuses a TRUNCATE of the send-backs too (rollback in `prisma/rollbacks/`); rollback 103 signs again only an index the Workshop signed or a signed copy signed. | Engineering |
 | 2026-12-09 | `00-governance/decision-log.md` (ADR-075), `04-processes/quality-control.md`, glossary, audit model, schema, resource model, page inventory, roadmaps | The data pack index is approved by the Quality Engineer alone (ADR-075, amending ADR-071): Afrinov Quality's sign-off signs it and supersedes the index signed before. The Afrinov Workshop row, the send-back, taking a sign-off back and the indexes on Approvals (`GET /data-pack-indexes/waiting`) are removed; the print and the pack show Afrinov Quality alone. Migration 103 (data only, rollback in `prisma/rollbacks/`) signs the drafts Quality had already signed off. Workshop sign-offs given before are kept but not printed. | Engineering |
 | 2026-12-08 | `00-governance/decision-log.md` (ADR-074), `04-processes/quality-control.md` | Steps ready to sign are signed together (ADR-074): **Ready to sign (N)** on the plan lists the steps a person may sign now in their own columns, for any kind of check, and **Sign selected** signs the ones ticked, with one optional remark, through `POST /quality-plans/:id/sign-offs`, all or none under the rules of ADR-073. A hold point not yet released is named on later steps when they are signed, as a warning. A step's number opens a panel beside the table with its records and sign-offs; the row keeps its links. No migration. | Engineering |

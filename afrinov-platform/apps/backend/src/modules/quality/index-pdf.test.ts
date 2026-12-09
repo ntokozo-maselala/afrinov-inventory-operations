@@ -1,8 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import { pdfText } from '../../test-support/pdf-text.js';
 import { buildDataPackPdf, type PackInput } from './data-pack-pdf.js';
 import { printIndexPdf } from './index-pdf.js';
+import { watermark } from './forms-pdf.js';
+
+// The mark is drawn as it always is; the spy only counts where it goes.
+vi.mock('./forms-pdf.js', async (original) => {
+  const real = await original<typeof import('./forms-pdf.js')>();
+  return { ...real, watermark: vi.fn(real.watermark) };
+});
+beforeEach(() => { vi.mocked(watermark).mockClear(); });
 
 async function blank(pages: number) {
   const d = await PDFDocument.create();
@@ -57,6 +65,14 @@ describe('the index in the data pack', () => {
     expect(row(text, 6, 'Final Assembly')).toEqual(['6.', 'Final Assembly', 'Applicable', '1', '12']);
   });
 
+  it('has the Afrinov mark behind it, centred, as the paper form has it', async () => {
+    await pack({ QUALITY: { name: 'S. Dlamini', date: '05/12/2026' } });
+    // The cover and each divider have theirs; the index page's is the faint one centred across the page (drawn on
+    // each of the pack's two passes: one to count the pages, one with them).
+    const index = vi.mocked(watermark).mock.calls.filter(([, cx, , h, o]) => cx === 595.28 / 2 && h === 560 && o === 0.2);
+    expect(index.length).toBeGreaterThan(0);
+  });
+
   it('says it awaits Afrinov Quality while not signed off, and no longer that a scan replaces it', async () => {
     const text = pdfText((await pack({})).pdf);
     expect(text).toContain('Awaiting sign-off');
@@ -85,6 +101,7 @@ describe('the index printed on its own', () => {
     expect(text).not.toContain('FILED');
     expect(text).not.toContain('Awaiting sign-off');
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+    expect(watermark).toHaveBeenCalledTimes(1);
   });
 
   it('numbers its pages when the items run onto a second', async () => {

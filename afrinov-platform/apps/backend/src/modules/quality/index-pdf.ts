@@ -3,8 +3,9 @@
 //   the system (ADR-071; Afrinov Quality alone since ADR-075);
 // - inside the data pack (`drawIndexPage`, ADR-052/053): the same form, with how many records are filed under each
 //   item and the page each starts on, and who is still to sign off while the index isn't signed.
+// Both carry the Afrinov mark faint behind each page, centred, as the paper form has it.
 import PDFDocument from 'pdfkit';
-import { logo } from './forms-pdf.js';
+import { logo, watermark } from './forms-pdf.js';
 
 export type IndexSigner = 'QUALITY' | 'WORKSHOP';
 export interface IndexRow {
@@ -48,9 +49,15 @@ function cell(doc: PDFKit.PDFDocument, x: number, y: number, w: number, h: numbe
   doc.text(text, x + 5, y + Math.max(4, (h - th) / 2), { width: w - 10, align: o.align ?? 'left' });
 }
 
+/** The Afrinov mark behind the page, centred between the margins, drawn first so the form lies over it. */
+function indexWatermark(doc: PDFKit.PDFDocument) {
+  watermark(doc, W / 2, 470, 560, 0.2);
+}
+
 /** Draws the index from the top of the current page; adds pages as the items need. */
 export function drawIndexPage(doc: PDFKit.PDFDocument, p: IndexPageInput): void {
   doc.page.margins.bottom = 0; // the foot is drawn below the margin without starting a page
+  indexWatermark(doc);
   const inPack = !!p.pack;
   const signedBy = (s: IndexSigner) => p.approvals?.[s];
   const allSigned = SIGNERS.every(([s]) => signedBy(s));
@@ -92,7 +99,7 @@ export function drawIndexPage(doc: PDFKit.PDFDocument, p: IndexPageInput): void 
   p.rows.forEach((r, n) => {
     doc.font('Helvetica').fontSize(10);
     const h = Math.max(doc.heightOfString(r.name, { width: cols[1]! - 10 }) + 10, 20);
-    if (y + h > BOTTOM) { foot(doc, p); doc.addPage(); doc.page.margins.bottom = 0; y = M; header(); }
+    if (y + h > BOTTOM) { foot(doc, p); doc.addPage(); doc.page.margins.bottom = 0; indexWatermark(doc); y = M; header(); }
     // An item that doesn't apply is greyed, so the eye passes over it.
     const color = r.applicable ? INK : FADED;
     const values = [`${n + 1}.`, r.name, r.applicable ? 'Applicable' : 'Not applicable'];
@@ -113,7 +120,7 @@ export function drawIndexPage(doc: PDFKit.PDFDocument, p: IndexPageInput): void 
   // The approval block, and, in the pack while not signed, who it waits for.
   const band = inPack && !allSigned;
   const blockH = 18 + 24 * (1 + SIGNERS.length) + (band || (p.approvals && allSigned) ? 44 : 0);
-  if (y + 24 + blockH > 772) { foot(doc, p); doc.addPage(); doc.page.margins.bottom = 0; y = M; }
+  if (y + 24 + blockH > 772) { foot(doc, p); doc.addPage(); doc.page.margins.bottom = 0; indexWatermark(doc); y = M; }
   y += 24;
   doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text('APPROVAL', M, y);
   y += 18;
