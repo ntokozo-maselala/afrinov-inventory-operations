@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>10/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=3affdf3c9ebb -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-10 by="Sbonakaliso Ngcobo" body=ed506cc89d29 -->
 
 # Architecture & Product Decision Log
 
@@ -3241,7 +3241,7 @@ Workshop; the Workshop Manager's part in the data pack is the plan and its
 records. The table's CHECK still allows WORKSHOP rows, for the history.
 
 ### ADR-076 — The data pack carries the form the system prints, its signed copy after it
-**Date:** 2026-12-09 · **Status:** Accepted · Amends ADR-054, ADR-065
+**Date:** 2026-12-09 · **Status:** Superseded by ADR-077 · Amends ADR-054, ADR-065
 
 **Context:** Under ADR-054 the latest signed copy of a printed form (the COC,
 the pressure test sheet) replaced the page the system drew, so the pack held
@@ -3265,3 +3265,157 @@ generates.
 pressure test printed over several pages). The client sees what was entered in
 the system and the signatures on paper side by side, and a scan that differs
 from the record can be spotted in the pack.
+
+### ADR-077 — Only a signed form goes in the data pack
+**Date:** 2026-12-09 · **Status:** Accepted · Supersedes ADR-076, amends ADR-054
+
+**Context:** ADR-076 put the form the system prints in the pack in front of
+its signed copy. For the COC and the pressure test that page is unsigned: the
+COC's signature line and the Workshop supervisor's release are signed on
+paper. An unsigned form also went into a draft pack while it waited. On 9 Dec
+2026 the owner decided that a form not signed doesn't go in the data pack.
+
+**Decision:**
+- **Signed on paper** (`SIGNED_FORMS`: COC, pressure test): the latest
+  signed copy goes in alone, as under ADR-054; the unsigned page it was
+  printed from never does.
+- **Signed on screen** (inspection report, concession): the form as the
+  system prints it, with its signatures.
+- **Not signed yet** (`notSignedYet` in `data-pack.service.ts`): a COC or
+  pressure test without its signed copy, or an inspection report whose
+  readings aren't submitted, stays out of every version, a draft included,
+  and is a gap until signed. A concession goes in only once approved, as
+  before.
+
+**Consequences:** Every form in a pack carries its signatures. A draft pack
+no longer shows a form waiting to be signed; the gaps name it instead. The
+pack built under ADR-076 for AFRI-1421 is replaced by a new version.
+
+### ADR-078 — Documents filed under the index; one list of sections
+**Date:** 2026-12-10 · **Status:** Accepted · Amends ADR-051, ADR-053
+
+**Context:** A document was filed in one of eleven fixed sections, and the
+project's data pack index then placed it by that section. Data packs don't
+always hold the same things, so the index is edited for each job, and the
+section a document went in could name nothing on it: the person filing had to
+know which section the index item took. A section not on the fixed list
+couldn't be added at all. On 10 Dec 2026 the owner decided both.
+
+**Decision:**
+- **Filed under the index.** Once a project has an index (a draft or the
+  signed one), a document is filed under one of its items open to records,
+  and takes the item's default section, or Other (`documentSection` in
+  `quality-record.service.ts`). Filed under another item later, it takes
+  that item's section. Before the project has an index, it is filed in a
+  section, as before.
+- **One list of sections** (`quality_document_sections`, migration 105, in
+  place of the `QualityDocumentSection` type). It starts with the eleven
+  sections and is shared by every project. The Quality Engineer or the
+  Workshop Manager adds a section while filing (`POST
+  /quality-document-sections`), shown first any section with a like name;
+  the Quality Engineer renames, orders, retires and restores them on the
+  Data pack sections page (`PATCH`). A section is retired, never deleted
+  (the records and index items naming it hold it by a foreign key); a
+  retired one is no longer offered, and stays where it is already chosen.
+  Names are unique however spelt (a case-insensitive index); Other is never
+  retired. An index item's "Takes by default" reads the same list.
+
+**Consequences:** The data pack and the filing agree by construction: a
+document is where its index item puts it. A project's index may take a
+section added for another job. The rollback of 105 puts the fixed type back,
+moving a record in an added section to Other.
+
+### ADR-079 — No warning of a hold point not yet released
+**Date:** 2026-12-10 · **Status:** Accepted · Amends ADR-074
+
+**Context:** ADR-074 named, on every later step, the nearest hold point not
+yet signed by everyone holding it: in Ready to sign, the sign-off dialog and
+the step's panel. Signing was never refused for it. On a real job the
+workshop runs ahead of the paperwork, so almost every step in Ready to sign
+carried the note, which said nothing the person signing could act on. On
+10 Dec 2026 the owner asked for it to be removed.
+
+**Decision:** The warning is removed from the screens, and the plan no
+longer carries `holdBefore` (`unreleasedHoldBefore` is gone from
+`step-evidence.ts`). Signing after a hold point is unchanged: allowed. What
+a step waits for is still shown where it is refused (`waiting`, ADR-073):
+its record, column A before B and C, an open NCR, a request for inspection
+(ADR-063).
+
+**Consequences:** Ready to sign lists the steps without notes on hold
+points. Whether a hold point was respected is read from the plan's
+sign-off dates, as on paper.
+
+### ADR-080 — The index editor shows what each item holds
+**Date:** 2026-12-10 · **Status:** Accepted · Amends ADR-053
+
+**Context:** Each item of the index editor showed a section dropdown reading
+"No documents" and six tick boxes for the kinds of form. They are a setting,
+made once and filled in by the built-in default, yet they read as a checklist
+and as a list of what was uploaded. Nothing warned when a kind of form had no
+item to go under, so a COC could be left out of the pack unnoticed. On 10 Dec
+2026 the owner agreed to show the setting as a line, the records under each
+item, and a warning; and then, to keep the editor plain, not to edit the
+setting there at all.
+
+**Decision:**
+- Each item shows **Goes here automatically: …** (its documents' section
+  and the forms it takes by kind), read only: the section dropdown, the
+  form boxes and adding a section from an item are gone from the editor. An
+  item keeps what the built-in default gave it (the API still takes
+  `defaultSection` and `defaultKinds`, so the default and existing indexes
+  are unchanged); an item added in the app takes only what is filed under
+  it by name.
+- Under it, the records filed there by number and title, each opening its
+  record when clicked (a new tab from the editor; "Nothing filed yet", or
+  "Not applicable"), placed as the server places them (`itemOf`,
+  mirrored in the frontend's `lib/dataPackIndex.ts`) and worked out again
+  as the items are edited.
+- `unplacedKinds` names the kinds of form no applicable item takes; the
+  editor and the Data pack tab (`unplaced` on the overview) warn that a
+  record of one would be left out unless filed under an item by hand, from
+  the record.
+- The record form's index item list offers **Add an item to the index…** to
+  whoever edits the index (the Quality Engineer). The record is put aside in
+  memory (`lib/recordDraft.ts`, never the browser's storage, so files and
+  text stay in the tab), the editor opens with a new item ready to name, and
+  saving or cancelling returns to the record, the new item chosen. On a
+  signed index with no draft it asks first, then edits the signed items as
+  the next revision, started only on saving (its idempotency key kept until the
+  save succeeds, so a retried save reuses the revision), so cancelling leaves no empty revision.
+
+**Consequences:** The routing of records stays as it was, and the person
+editing the index sees its effect before saving. A document whose item is
+missing no longer has to be abandoned to add it. The warning doesn't block
+saving or the pack: a job may have no record of some kind.
+
+### ADR-081 — The index is signed, and the pack generated, once nothing is missing
+**Date:** 2026-12-10 · **Status:** Accepted · Amends ADR-052, ADR-053 and ADR-075
+
+**Context:** The index was signed off as soon as it was edited for the job,
+before anything was filed, and a data pack could be generated at any time
+as a draft listing its gaps. A signed index said nothing about whether the
+pack held what it listed, and a draft with gaps was a version nobody would
+approve. On 10 Dec 2026 the owner asked for the index to be signed only once
+its records are filed, and the pack generated only once nothing is missing,
+keeping the Quality Engineer's own review before approval.
+
+**Decision:**
+- A draft index is signed off (in the system, or by uploading the signed
+  scan) only once every applicable item has a record filed under it, placed
+  as the pack places records (`unfilledItems` in
+  `data-pack-index.service.ts`); otherwise INVALID_STATE naming the items.
+  A form not signed yet counts as filed here; it stays a gap of the pack. An
+  item the job has nothing for is marked not applicable.
+- `DataPackService.generate` refuses while `gapsOf` lists anything, the
+  index's own sign-off and the plan's clearances among them, returning them
+  in `details.gaps`. Every version is complete.
+- Approval stays a step of its own: the Quality Engineer downloads and
+  reviews the version, then approves it; something found on review is put
+  right and the pack generated again. No second reviewer.
+
+**Consequences:** The index is signed near the end of the job, as the
+statement that the pack holds what it lists; a client who wants the
+contents agreed early is sent the printed draft. A revision being drafted
+holds back generating until it is signed. Versions generated with gaps
+before this keep them; the Gaps column still shows them.

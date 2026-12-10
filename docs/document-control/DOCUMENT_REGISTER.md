@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>10/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=f8e721f67262 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-10 by="Sbonakaliso Ngcobo" body=762c22c34da3 -->
 
 # Document Register
 
@@ -24,8 +24,8 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | ID | Title | Type | Last updated | By |
 |---|---|---|---|---|
 | AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 09/12/2026 | Sbonakaliso Ngcobo |
-| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 09/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 10/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 10/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 09/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-01-001 | [Business Capability Map](../../afrinov-docs/docs/01-product/capability-map.md) | Product | 06/12/2026 | Sbonakaliso Ngcobo |
@@ -64,7 +64,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-04-007 | [Process: Stock Transfer](../../afrinov-docs/docs/04-processes/stock-transfer.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-008 | [Process: Supplier Management](../../afrinov-docs/docs/04-processes/supplier-management.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-009 | [Process: Tool Check-out and Check-in](../../afrinov-docs/docs/04-processes/tool-loans.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-04-010 | [Process: Quality Control of a Project](../../afrinov-docs/docs/04-processes/quality-control.md) | Business Process | 09/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-04-010 | [Process: Quality Control of a Project](../../afrinov-docs/docs/04-processes/quality-control.md) | Business Process | 10/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-04-011 | [Process: Project Control](../../afrinov-docs/docs/04-processes/project-control.md) | Business Process | 03/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-001 | [SAP Business Processes Studied](../../afrinov-docs/docs/05-sap-study/sap-business-processes.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-002 | [SAP Document Flow — What Was Studied](../../afrinov-docs/docs/05-sap-study/sap-document-flow.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |

@@ -31,8 +31,9 @@
 // Files are PDF, JPEG or PNG of at most 10 MB, recognised by their first bytes,
 // kept in the database. Every step of a record is a row of
 // quality_record_events, only added; each change also goes to the audit log.
-import { Prisma, QualityPlanStatus, type QualityDocumentSection, type QualityRecordKind, type QualityRecordStatus } from '@prisma/client';
+import { Prisma, QualityPlanStatus, type QualityRecordKind, type QualityRecordStatus } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
+import { DocumentSectionService } from './document-sections.service.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
 import { stepNumber } from './quality-steps.js';
@@ -47,11 +48,30 @@ import { failed, resultOf, signaturesOf, type Signatures } from './inspection-re
  * An applicable item of the index the pack is built from (its draft while one is being made, else the signed one),
  * not one of its fixed items: a record filed anywhere else would be left out of the pack.
  */
+/** The project's index being worked on: its draft, else the signed one; null before it has one. */
+const currentIndex = (projectNumber: string, tx: Prisma.TransactionClient) =>
+  tx.dataPackIndex.findFirst({ where: { projectNumber, status: { in: ['DRAFT', 'SIGNED'] } }, orderBy: [{ status: 'asc' }, { revision: 'desc' }], select: { items: true } });
+
 async function checkIndexItem(projectNumber: string, key: string, tx: Prisma.TransactionClient) {
-  const index = await tx.dataPackIndex.findFirst({ where: { projectNumber, status: { in: ['DRAFT', 'SIGNED'] } }, orderBy: [{ status: 'asc' }, { revision: 'desc' }], select: { items: true } });
-  const item = ((index?.items ?? []) as Array<{ key: string; fixed?: string | null; applicable?: boolean }>).find((i) => i.key === key);
+  const index = await currentIndex(projectNumber, tx);
+  const item = ((index?.items ?? []) as Array<{ key: string; fixed?: string | null; applicable?: boolean; defaultSection?: string | null }>).find((i) => i.key === key);
   if (!item || item.fixed) throw Errors.validation("That item is not on this project's data pack index");
   if (item.applicable === false) throw Errors.validation('That item of the index is marked not applicable: nothing is filed under it');
+  return item;
+}
+
+/**
+ * A document's section (ADR-078). With an index, a document is filed under one of its items and takes the item's
+ * section, or Other; before the project has an index, it is filed in a section from the shared list.
+ */
+async function documentSection(projectNumber: string, input: { section?: string | null; indexItemKey?: string | null }, tx: Prisma.TransactionClient): Promise<string> {
+  if (await currentIndex(projectNumber, tx)) {
+    if (!input.indexItemKey) throw Errors.validation('Choose the data pack index item the document is filed under');
+    const item = await checkIndexItem(projectNumber, input.indexItemKey, tx);
+    return item.defaultSection ?? 'OTHER';
+  }
+  if (!input.section) throw Errors.validation('Choose the data pack section the document goes in');
+  return (await DocumentSectionService.check(input.section, tx)).code;
 }
 
 export const QUALITY_FILE_LIMIT = 10 * 1024 * 1024;
@@ -113,7 +133,7 @@ export interface CreateRecordInput {
   kind: QualityRecordKind;
   title?: string | null;
   stepId?: string | null;
-  section?: QualityDocumentSection | null;
+  section?: string | null;
   documentRevision?: string | null;
   fields?: Record<string, unknown>;
   /** The data pack index item it is filed under (ADR-053); null: by its section or kind. */
@@ -837,7 +857,8 @@ export const QualityRecordService = {
         if (live) throw Errors.conflict(`${live.number} is already prepared from ${q.number}: withdraw it to prepare another.`);
         request = { id: q.id, stepId: q.stepId, items: ((q.fields as Record<string, unknown>).items as RequestItem[] | undefined) ?? [] };
       }
-      if (input.indexItemKey) await checkIndexItem(projectNumber, input.indexItemKey, tx);
+      if (input.kind === 'DOCUMENT') input = { ...input, section: await documentSection(projectNumber, input, tx) };
+      else if (input.indexItemKey) await checkIndexItem(projectNumber, input.indexItemKey, tx);
       const actor = await tx.user.findUnique({ where: { id: actorId }, select: { name: true, phone: true } });
       const checked = checkedFields(input.kind, input, {
         orderNumber: plan?.clientOrderNumber ?? null, item: plan?.item ?? '', drawingNumber: plan?.drawingNumber ?? null, quantity: plan?.quantity ?? null, client: project.client,
@@ -930,12 +951,13 @@ export const QualityRecordService = {
   /** Files a record under another index item, or back under its section or kind (null), whatever its status. */
   async fileUnder(id: string, indexItemKey: string | null, actorId: string) {
     return prisma.$transaction(async (tx) => {
-      const r = await tx.qualityRecord.findUnique({ where: { id }, select: { projectNumber: true, indexItemKey: true } });
+      const r = await tx.qualityRecord.findUnique({ where: { id }, select: { projectNumber: true, kind: true, indexItemKey: true } });
       if (!r) throw Errors.notFound('Quality record');
       await lockProject(r.projectNumber, tx);
       if (!has(await rolesOf(actorId, tx), 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER')) throw Errors.forbidden('Records are filed by the Quality Engineer or the Workshop Manager.');
-      if (indexItemKey) await checkIndexItem(r.projectNumber, indexItemKey, tx);
-      await tx.qualityRecord.update({ where: { id }, data: { indexItemKey } });
+      const item = indexItemKey ? await checkIndexItem(r.projectNumber, indexItemKey, tx) : null;
+      // ADR-078: a document takes the section of the item it is filed under.
+      await tx.qualityRecord.update({ where: { id }, data: { indexItemKey, ...(item && r.kind === 'DOCUMENT' ? { section: item.defaultSection ?? 'OTHER' } : {}) } });
       await event(tx, id, actorId, 'FILE_UNDER', null, { from: r.indexItemKey, to: indexItemKey });
       return shape(await load(id, tx));
     });

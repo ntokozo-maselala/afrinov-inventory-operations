@@ -16,6 +16,7 @@ import { QualityPlanService } from './quality-plan.service.js';
 import { QUALITY_FILE_LIMIT, QualityRecordService } from './quality-record.service.js';
 import { DataPackService } from './data-pack.service.js';
 import { DataPackIndexService, FORM_KINDS } from './data-pack-index.service.js';
+import { DocumentSectionService } from './document-sections.service.js';
 
 export const QUALITY_PLAN_STATUSES = ['DRAFT', 'APPROVED', 'SUPERSEDED'] as const;
 export const QUALITY_CHECKS = ['H', 'W', 'R', 'V', 'S', 'C'] as const;
@@ -52,7 +53,8 @@ export const updateQualityPlanSchema = z.object({
 export const reviseQualityPlanSchema = z.object({ note: z.string().max(1000) });
 
 export const QUALITY_RECORD_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'DOCUMENT', 'INSPECTION_REPORT', 'INSPECTION_REQUEST', 'CYLINDER_TEST'] as const;
-export const QUALITY_DOCUMENT_SECTIONS = ['DRAWING', 'MATERIAL_CERTIFICATE', 'WELDING', 'NDE', 'PICKLING', 'INSPECTION', 'STRESS_RELIEF', 'TEST', 'CLIENT_SIGNED', 'PICTURE', 'OTHER'] as const;
+// A data pack section's code, from the shared list (ADR-078); the service checks it is on it.
+const sectionCode = z.string().regex(/^[A-Z][A-Z0-9_]{0,59}$/, 'That is not a data pack section');
 export const QUALITY_RECORD_ACTIONS = ['CORRECT', 'CLOSE', 'APPROVE', 'REJECT', 'ANSWER', 'WITHDRAW', 'MEASURE', 'SUBMIT', 'REVIEW', 'SEND_BACK'] as const;
 
 // The form's fields are checked by kind in the service, with messages naming them.
@@ -62,7 +64,7 @@ export const createQualityRecordSchema = z.object({
   kind: z.enum(QUALITY_RECORD_KINDS),
   title: optionalText(200),
   stepId: z.uuid().nullable().optional(),
-  section: z.enum(QUALITY_DOCUMENT_SECTIONS).nullable().optional(),
+  section: sectionCode.nullable().optional(),
   documentRevision: optionalText(20),
   fields: recordFields,
   // The index item it is filed under (ADR-053); left out, by its section or kind.
@@ -86,10 +88,13 @@ export const indexItemsSchema = z.object({
     name: z.string().max(200),
     fixed: z.enum(['INDEX', 'QCP']).nullable().optional(),
     applicable: z.boolean().optional(),
-    defaultSection: z.enum(QUALITY_DOCUMENT_SECTIONS).nullable().optional(),
+    defaultSection: sectionCode.nullable().optional(),
     defaultKinds: z.array(z.enum(FORM_KINDS)).max(4).optional(),
   })).max(60),
 });
+
+export const createDocumentSectionSchema = z.object({ label: z.string().max(200) });
+export const updateDocumentSectionSchema = z.object({ label: z.string().max(200).optional(), active: z.boolean().optional(), position: z.number().int().min(1).max(1000).optional() });
 
 export const recordIndexItemSchema = z.object({ indexItemKey: z.string().max(64).nullable().optional() });
 
@@ -311,6 +316,26 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
     const { pdf, fileName } = await QualityPlanService.print(idOf(req));
     return reply.type('application/pdf').header('x-content-type-options', 'nosniff')
       .header('content-disposition', `attachment; filename="${fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"`).send(pdf);
+  });
+
+  // ADR-078: the data pack's sections, one list for every project. Seen by whoever sees or files
+  // quality records; added by whoever files documents, kept by the Quality Engineer (the service checks roles).
+  app.get('/quality-document-sections', { preHandler: [app.authenticate] }, async (req) => {
+    if (!(await userHasPermission(req, PermissionCode.ViewQuality))) await requireRecords(req);
+    return DocumentSectionService.list();
+  });
+
+  app.post('/quality-document-sections', { preHandler: [app.authenticate] }, async (req, reply) => {
+    await requireRecords(req);
+    const body = parse(createDocumentSectionSchema, req.body, 'section');
+    return idempotentMutation(req, reply, 'POST /quality-document-sections', async (tx) => ({
+      statusCode: 201, body: await DocumentSectionService.create(body.label, actorId(req), tx),
+    }));
+  });
+
+  app.patch('/quality-document-sections/:code', { preHandler: [app.authenticate] }, async (req) => {
+    await requirePermission(req, PermissionCode.ManageQuality);
+    return DocumentSectionService.update((req.params as { code: string }).code, parse(updateDocumentSectionSchema, req.body, 'section'), actorId(req));
   });
 
   app.get('/projects/:projectNumber/quality-records', { preHandler: [app.authenticate] }, async (req) => {

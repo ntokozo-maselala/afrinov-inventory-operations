@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>10/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=d6b8a214fe7e -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-10 by="Sbonakaliso Ngcobo" body=f92e5dfb5110 -->
 
 # Process: Quality Control of a Project
 
@@ -74,9 +74,9 @@ drawing. A COC needs an approved plan.
      is signed only once a record of it is on the step: a document with a
      file, a COC, an inspection report or a pressure test, not withdrawn or
      rejected. The records on a step are listed under its verification
-     document, as links; **+ Add record** opens the new record form with the
-     step (and, where the document's name says, its section) filled in. An NCR
-     is never evidence.
+     document, as links. A record is added on the Records tab (**New record**,
+     choosing the step), not from the plan, whose steps differ from job to job;
+     a step still waiting for one says so. An NCR is never evidence.
    - **A, then B and C.** Where the step asks column A for anything, B and C
      are signed only after A; A isn't taken back while B or C stands.
    - **NCRs on the step.** **Raise NCR** on the step raises one against it (an
@@ -95,9 +95,10 @@ drawing. A COC needs an approved plan.
      ones they have checked (or Select all), may add a remark given with each,
      and **Sign selected** signs them together
      (`POST /quality-plans/:id/sign-offs`), all or none.
-   - **Hold points warn.** A hold point (an H in any column) not yet signed by
-     everyone holding it is named on the later steps' sign-off, panel and Ready
-     to sign; signing isn't refused.
+   - **Hold points carry no warning** (ADR-079): a step after a hold point
+     not yet signed by everyone holding it is signed without a note of it.
+     What a step waits for is shown only where it is refused (its record,
+     column A first, an open NCR, a request for inspection).
    - **A step's panel.** The step's number opens a panel beside the table with
      its records, each column's check and signer, why one waits, and Sign-off
      and Send back; the row keeps its own links.
@@ -139,9 +140,20 @@ drawing. A COC needs an approved plan.
      its revision, and may say in Remarks what it certifies; a job may have a
      certificate for each scope, e.g. trial assembly, seals, fasteners
      (ADR-068).
-   - **Document**: FILED, with its section (drawing, material certificate,
-     welding, NDE, inspection, stress relief, test, client signed, picture,
-     other) and revision.
+   - **Document**: FILED, with its section and revision (ADR-078). Once the
+     project has a data pack index, a document is filed under one of its
+     items open to records (**Data pack index item**, required) and takes
+     the item's section, or Other. Before then it is filed in a section of
+     the shared list, which starts with drawings, material certificates,
+     welding, NDE, pickling, inspection, stress relief, test, client signed,
+     pictures and other; **Add a section…** adds one for every project,
+     showing first any section with a like name. If the item it belongs
+     under isn't on the index, the Quality Engineer picks **Add an item to
+     the index…**: the record is put aside (its files too, in the open tab
+     only), the index editor opens with a new item to name, and saving
+     brings the record back with that item chosen. A signed index is asked
+     about first: the item goes on its next revision, started on saving and
+     signed again, while the signed one stays in force (ADR-080).
    - **Dimensional Inspection Report** (ADR-064): prepared by the Quality
      Engineer from an open request, its parts the request's items; the
      features to measure are added (rows A to L to start). The readings are
@@ -181,11 +193,35 @@ approve, queries and NCRs.
    the built-in default (AFRI-1404's items, migration 82; not edited in the
    app, ADR-057).
 2. **Edit for the job** (`PATCH /data-pack-indexes/:id`, its own page): items
-   added, renamed, reordered, marked applicable or not, and what each takes by
-   default (a document section or a form kind).
-3. **Sign off in the system** (`POST /data-pack-indexes/:id/sign-offs`,
-   ADR-071, ADR-075): the Quality Engineer alone approves the index, as
-   Afrinov Quality, which signs it and supersedes the index signed before.
+   added, renamed, reordered and marked applicable or not. What each takes by
+   default (a section of the shared list, or a form kind) comes from the
+   built-in default and isn't edited here; an item added for the job takes
+   only what is filed under it by name. Each item shows it as one line,
+   **Goes here automatically: …**, and below it the records filed under it
+   by number and title ("Nothing filed yet" if none), worked out as the items
+   are edited (ADR-080). A record clicked there opens, in a new tab so the
+   edits are kept; on the Data pack tab it opens on the Records tab. If a kind of form (NCR, concession, technical query, COC,
+   inspection report, pressure test) has no applicable item to go under, the
+   editor and the Data pack tab warn that a record of it would be left out of
+   the pack unless filed under an item by hand, from the record.
+
+   **The sections** (ADR-078, Quality → **Data pack sections**,
+   `/quality-document-sections`) are one list for every project. Whoever
+   files documents adds one; the Quality Engineer renames, orders, retires
+   and restores them. A section is never deleted: retired, it is no longer
+   offered and stays on the records and index items that name it. Two
+   sections never share a name, however it is spelt, and Other always
+   stays.
+3. **File records under it** (`PATCH /quality-records/:id/index-item`): a
+   record goes under the item it names, else the item whose default section
+   or kind matches. A document filed under another item takes that item's
+   section.
+4. **Sign off in the system** (`POST /data-pack-indexes/:id/sign-offs`,
+   ADR-071, ADR-075): once something is filed under every applicable item
+   (ADR-081; an item the job has nothing for is marked not applicable), the
+   Quality Engineer alone approves the index, as Afrinov Quality, which signs
+   it and supersedes the index signed before. Signed near the end of the job,
+   it states that the pack holds what it lists.
    The sign-off keeps the name, role, an optional remark and a SHA-256 of the
    items. There is no Workshop sign-off, send-back or take-back; Workshop
    sign-offs given before stay on their indexes but aren't printed, and
@@ -197,11 +233,9 @@ approve, queries and NCRs.
    apply, and, while the index isn't signed off, names who it waits for
    (`index-pdf.ts`). For a client who asks, a draft is still
    printed blank, signed and stamped, and the scan uploaded
-   (`POST /data-pack-indexes/:id/signed-copy`), which signs it. A change after
+   (`POST /data-pack-indexes/:id/signed-copy`), which signs it, with the same
+   condition. A change after
    signing is a revision (`POST /data-pack-indexes/:id/revisions`).
-4. **File records under it** (`PATCH /quality-records/:id/index-item`): a
-   record goes under the item it names, else the item whose default section
-   or kind matches.
 
 ### 4. The data pack
 1. **See the gaps** (`GET /projects/:projectNumber/data-pack`, the Data pack
@@ -212,10 +246,13 @@ approve, queries and NCRs.
 2. **Generate** (`POST /projects/:projectNumber/data-packs`): the Quality
    Engineer builds a version as one PDF: cover, the signed index, the plan as
    printed with its clearances, a divider per item and
-   its records (drawn pages, each form as the system prints it with its latest
-   signed copy after it (ADR-076), filed PDFs
-   and images merged), every page numbered. It may be generated with gaps, as
-   a draft to check.
+   its records (drawn pages, a form signed on paper as its latest signed copy
+   alone and one signed on screen as printed with its signatures, a form not
+   signed yet left out as a gap (ADR-077), filed PDFs
+   and images merged), every page numbered. Generated only once nothing is
+   missing (ADR-081): while anything is, the Data pack tab lists it and the
+   button waits. The version is a draft for the Quality Engineer to download
+   and review; anything found is put right and the pack generated again.
 3. **Approve** (`POST /data-packs/:id/approve`): only the latest version,
    with no gaps then or now, built from the signed index and the plan still in
    force, with nothing changed since. Anyone who sees the plan downloads a

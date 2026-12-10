@@ -116,28 +116,3 @@ export async function loadStepsForSigning(stepIds: string[], db: Prisma.Transact
   const rows = await db.qualityPlanStep.findMany({ where: { id: { in: stepIds } }, select: FOR_SIGNING });
   return new Map(rows.map((s) => [s.id, { ...forSigning(s), signedBy: Object.fromEntries(s.signOffs.map((o) => [o.party, o.signedBy.name])) }]));
 }
-
-export interface StepForHold {
-  id: string; number: string; description: string;
-  workshopCheck: QualityCheck | null; qualityCheck: QualityCheck | null; clientCheck: QualityCheck | null;
-  signed: QualityParty[];
-}
-
-/** A hold point: some column of the step is H. Released once every party asked to hold it has signed. */
-export function isHoldReleased(step: StepForHold): boolean {
-  return (['A', 'B', 'C'] as const).every((p) => step[COLUMN[p]] !== 'H' || step.signed.includes(p));
-}
-
-/**
- * The nearest hold point before the step, in the plan's order, not yet released, or null (ADR-074). Signing after it
- * is warned of, not refused: the workshop may be ahead of the paperwork.
- */
-export function unreleasedHoldBefore(steps: StepForHold[], stepId: string): { number: string; description: string } | null {
-  const at = steps.findIndex((s) => s.id === stepId);
-  for (let i = at - 1; i >= 0; i--) {
-    const s = steps[i]!;
-    const hold = (['A', 'B', 'C'] as const).some((p) => s[COLUMN[p]] === 'H');
-    if (hold && !isHoldReleased(s)) return { number: s.number, description: s.description };
-  }
-  return null;
-}

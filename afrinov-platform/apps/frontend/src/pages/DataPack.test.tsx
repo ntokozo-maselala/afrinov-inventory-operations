@@ -32,7 +32,19 @@ const pack = (version: number, extra: Record<string, unknown> = {}) => ({
   id: `p-${version}`, version, status: 'DRAFT', pageCount: 7, size: 20480, gaps: [], index: { revision: 0, signed: true },
   generatedBy: { id: 'u-qe', name: 'M. Khoza' }, generatedAt: '2026-11-26T10:00:00.000Z', approvedBy: null, approvedAt: null, ...extra,
 });
+// The shared section list (ADR-078): a retired section is offered only where it is already chosen.
+const SECTIONS_LIST = [
+  { code: 'DRAWING', label: 'Drawings', position: 1, active: true }, { code: 'PICKLING', label: 'Pickling and passivation', position: 2, active: false },
+  { code: 'HARDNESS', label: 'Hardness reports', position: 3, active: true }, { code: 'OTHER', label: 'Other', position: 4, active: true },
+];
+// ADR-080: the project's records, placed under the items as the editor shows them.
+const RECORDS = [
+  { id: 'r-1', number: 'DOC-1404-001', title: 'GA drawing', kind: 'DOCUMENT', status: 'FILED', section: 'DRAWING', indexItemKey: null },
+  { id: 'r-2', number: 'DOC-1404-002', title: 'Pickling certificate', kind: 'DOCUMENT', status: 'FILED', section: 'OTHER', indexItemKey: 'k-p' },
+  { id: 'r-3', number: 'DOC-1404-003', title: 'Withdrawn', kind: 'DOCUMENT', status: 'WITHDRAWN', section: 'DRAWING', indexItemKey: null },
+];
 let overview: Record<string, unknown>;
+const opened = vi.fn();
 let indexes: Record<string, unknown>;
 
 // The tab, and the page its Edit opens (the index is edited on a page of its own).
@@ -42,7 +54,7 @@ function renderPanel() {
       <ToastProvider>
         <Routes>
           <Route path="/quality/:projectNumber/data-pack/index/edit" element={<EditDataPackIndex />} />
-          <Route path="*" element={<DataPackPanel projectNumber="AFRI-1404" closed={false} />} />
+          <Route path="*" element={<DataPackPanel projectNumber="AFRI-1404" closed={false} onOpenRecord={opened} />} />
         </Routes>
       </ToastProvider>
     </MemoryRouter>,
@@ -65,7 +77,7 @@ beforeEach(() => {
     gaps: ['Pickle and passivate: nothing filed'],
     packs: [pack(2), pack(1, { gaps: ['Pickle and passivate: nothing filed'] })],
   };
-  mockGet.mockReset().mockImplementation(async (path: string) => (path.endsWith('/data-pack-index') ? indexes : overview));
+  mockGet.mockReset().mockImplementation(async (path: string) => (path === '/quality-document-sections' ? SECTIONS_LIST : path.endsWith('/quality-records') ? RECORDS : path.endsWith('/data-pack-index') ? indexes : overview));
   mockPost.mockReset().mockResolvedValue({});
   mockPatch.mockReset().mockResolvedValue({});
   mockDel.mockReset().mockResolvedValue({});
@@ -131,10 +143,20 @@ describe('Data pack index', () => {
     renderPanel();
     const index = await screen.findByRole('region', { name: 'Index' });
     expect(within(index).getByText('Signed')).toBeInTheDocument();
-    expect(within(index).getByText('DOC-1404-001')).toBeInTheDocument();
+    // Each record under its item by number and title, opened on the Records tab when clicked.
+    fireEvent.click(within(index).getByRole('button', { name: 'DOC-1404-001 GA drawing' }));
+    expect(opened).toHaveBeenCalledWith('r-1');
     expect(within(index).getByText('No records filed under this item yet')).toBeInTheDocument();
     expect(within(index).getByText(/Not in the pack .*DOC-1404-009 Final product photo/)).toBeInTheDocument();
     expect(screen.getByText('Pickle and passivate: nothing filed')).toBeInTheDocument();
+    expect(within(index).queryByText(/no item on this index/)).not.toBeInTheDocument();
+  });
+
+  it('warns when a kind of form has no item on the index to go under (ADR-080)', async () => {
+    overview = { ...overview, unplaced: ['COC', 'CYLINDER_TEST'] };
+    renderPanel();
+    const index = await screen.findByRole('region', { name: 'Index' });
+    expect(within(index).getByRole('status')).toHaveTextContent('COCs and Pressure tests have no item on this index: a record of these kinds would be left out of the pack unless filed under an item by hand, from the record.');
   });
 
   it('prints only a draft for signing, and starts a revision of a signed one', async () => {
@@ -165,6 +187,22 @@ describe('Data pack index', () => {
     expect(screen.getByLabelText('Item 1 applicable')).toBeDisabled();
     fireEvent.click(screen.getByLabelText('Item 4 applicable'));
     fireEvent.change(screen.getByLabelText('Item 3 description'), { target: { value: 'GA drawings' } });
+    // ADR-080: what each item takes is a line, not edited here, with what is filed under it.
+    expect(screen.getByLabelText('Item 3 filed')).toHaveTextContent('Filed: DOC-1404-001 GA drawing');
+    // A filed record opens in a new tab, so the edits on the page are kept.
+    const link = within(screen.getByLabelText('Item 3 filed')).getByRole('link', { name: 'DOC-1404-001 GA drawing' });
+    expect(link).toHaveAttribute('href', '/quality/AFRI-1404?tab=records&record=r-1');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.getByLabelText('Item 4 filed')).toHaveTextContent('Not applicable: nothing under it goes in the pack.');
+    expect(screen.getByRole('listitem', { name: 'Item 3' })).toHaveTextContent('Goes here automatically: documents in Drawings');
+    expect(screen.getByRole('listitem', { name: 'Item 4' })).toHaveTextContent('Goes here automatically: nothing: only what is filed under it by name');
+    // No item takes any form on this index: every kind would be left out.
+    expect(screen.getByText('NCRs, Concessions, Technical queries, COCs, Inspection reports and Pressure tests have no item on this index')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Change what item/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Item 4 documents')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Item 4 applicable'));
+    expect(screen.getByLabelText('Item 4 filed')).toHaveTextContent('Filed: DOC-1404-002');
+    fireEvent.click(screen.getByLabelText('Item 4 applicable'));
     fireEvent.click(screen.getByRole('button', { name: 'Save index' }));
     await waitFor(() => expect(mockPatch).toHaveBeenCalled());
     // Saved: back on the Data pack tab.
@@ -244,8 +282,34 @@ describe('Data pack index', () => {
 });
 
 describe('Data pack versions', () => {
-  it('generates a version, approves only the latest draft, and downloads any', async () => {
+  it('generates only once nothing is missing (ADR-081)', async () => {
     renderPanel();
+    expect(await screen.findByRole('button', { name: 'Generate a new version' })).toBeDisabled();
+    expect(screen.getByText('Generated once everything above is closed.')).toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it('signs the index off only once every applicable item has something filed (ADR-081)', async () => {
+    indexes = { ...indexes, draft: indexRev('DRAFT') };
+    overview = { ...overview, index: { id: 'ix-DRAFT', number: 'AFRI-02A-1404-06-05-01', revision: 1, status: 'DRAFT' } };
+    renderPanel();
+    const index = await screen.findByRole('region', { name: 'Index' });
+    expect(await within(index).findByRole('button', { name: 'Sign-off as Afrinov Quality' })).toBeDisabled();
+    expect(within(index).getByLabelText('Upload signed copy')).toBeDisabled();
+    expect(within(index).getByLabelText('Sign-off waits')).toHaveTextContent('Still nothing under: Pickle and passivate. File a record under each, or mark it not applicable.');
+    cleanup();
+    // Filed under it, or marked not applicable: it is signed off.
+    overview = { ...overview, items: (overview.items as Array<Record<string, unknown>>).map((i) => (i.key === 'k-p' ? { ...i, applicable: false } : i)) };
+    renderPanel();
+    const ready = await screen.findByRole('region', { name: 'Index' });
+    expect(await within(ready).findByRole('button', { name: 'Sign-off as Afrinov Quality' })).toBeEnabled();
+    expect(within(ready).queryByLabelText('Sign-off waits')).not.toBeInTheDocument();
+  });
+
+  it('generates a version to review, approves only the latest draft, and downloads any', async () => {
+    overview = { ...overview, gaps: [] };
+    renderPanel();
+    expect(await screen.findByText('Nothing is missing: generate the data pack, review it, then approve it.')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Generate a new version' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/projects/AFRI-1404/data-packs', {}, { idempotencyKey: expect.any(String) }));
     const table = screen.getByRole('table', { name: 'Data pack versions' });
@@ -267,5 +331,55 @@ describe('Data pack versions', () => {
     expect(screen.queryByRole('button', { name: /Generate/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Download' })).toHaveLength(2);
+  });
+});
+
+// ADR-080: opened from a new record to add the item it goes under, then back to the record with the item chosen.
+const { useLocation } = await import('react-router-dom');
+describe('Index editor opened from a new record', () => {
+  function Landed() { const l = useLocation(); return <p>Landed on {l.pathname}{l.search}</p>; }
+  function renderForRecord() {
+    render(
+      <MemoryRouter initialEntries={['/quality/AFRI-1404/data-pack/index/edit?add=1&from=record']}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/quality/:projectNumber/data-pack/index/edit" element={<EditDataPackIndex />} />
+            <Route path="/quality/:projectNumber/records/new" element={<Landed />} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  it('edits a signed index as its next revision, started on saving, and returns with the new item', async () => {
+    const started = indexRev('DRAFT', { id: 'ix-R1' });
+    mockPost.mockResolvedValue(started);
+    mockPatch.mockImplementation(async (_path: string, body: { items: Array<Record<string, unknown>> }) => ({ ...started, items: body.items.map((i, n) => ({ ...i, key: i.key ?? `k-new-${n}` })) }));
+    renderForRecord();
+    expect(await screen.findByRole('heading', { name: 'Edit AFRI-02A-1404-06-05-01: Rev 1' })).toBeInTheDocument();
+    expect(screen.getByText('Add the item your record goes under')).toBeInTheDocument();
+    // The new item is below the others, ready to name.
+    const named = screen.getByLabelText('Item 5 description');
+    expect(named).toHaveValue('');
+    expect(named).toHaveFocus();
+    fireEvent.change(named, { target: { value: 'Corrosion Application' } });
+    // Nothing is started until it is saved.
+    expect(mockPost).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save index' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/data-pack-indexes/ix-SIGNED/revisions', {}, { idempotencyKey: expect.any(String) }));
+    expect(mockPatch.mock.calls[0]![0]).toBe('/data-pack-indexes/ix-R1');
+    expect((mockPatch.mock.calls[0]![1] as { items: Array<{ name: string }> }).items.map((i) => i.name).at(-1)).toBe('Corrosion Application');
+    expect(await screen.findByText('Landed on /quality/AFRI-1404/records/new?resume=1&item=k-new-4')).toBeInTheDocument();
+  });
+
+  it('edits the draft when there is one, and Cancel goes back to the record', async () => {
+    indexes = { ...indexes, draft: indexRev('DRAFT') };
+    renderForRecord();
+    expect(await screen.findByRole('heading', { name: 'Edit AFRI-02A-1404-06-05-01 Rev 1' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    // The blank item is a change: leaving asks first.
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(await screen.findByText('Landed on /quality/AFRI-1404/records/new?resume=1')).toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
   });
 });

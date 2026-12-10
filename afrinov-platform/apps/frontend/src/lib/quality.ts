@@ -28,8 +28,6 @@ export interface QualityStep {
   waiting?: Partial<Record<QualityParty, string>>;
   /** Sent back to the Afrinov Workshop by the Quality Engineer, until column A is signed again (ADR-073). */
   sentBack?: { note: string; by: { id: string; name: string }; at: string } | null;
-  /** The nearest earlier hold point not yet released: signing is warned of, not refused (ADR-074). */
-  holdBefore?: { number: string; description: string } | null;
 }
 
 export interface StepRecord {

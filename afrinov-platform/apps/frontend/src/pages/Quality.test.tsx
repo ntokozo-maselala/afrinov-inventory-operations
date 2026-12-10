@@ -359,7 +359,7 @@ describe('The plan in force, signed in the system', () => {
     });
     const withStep = (s: ReturnType<typeof step>) => approved({ stages: [{ stageNo: 1, name: 'Document Review', steps: [s] }], progress: { cleared: 0, required: 2 } });
 
-    it('holds the sign-off until a record is filed, and leads the workshop to file one on the step', async () => {
+    it('holds the sign-off until a record is filed, and sends the workshop to the Records tab to file it', async () => {
       auth.id = 'u-wm';
       auth.roles = ['WORKSHOP_MANAGER'];
       plans = { approved: withStep(drawing()), draft: null, revisions: [] };
@@ -368,8 +368,9 @@ describe('The plan in force, signed in the system', () => {
       const button = within(table).getByRole('button', { name: 'Sign-off 1.2 column A' });
       expect(button).toBeDisabled();
       expect(button).toHaveAttribute('title', expect.stringContaining('names its verification document (Drawing)'));
-      expect(within(table).getByText('No record yet: the step is signed once it is filed.')).toBeInTheDocument();
-      expect(within(table).getByRole('link', { name: '+ Add record' })).toHaveAttribute('href', '/quality/AFRI-1404/records/new?kind=DOCUMENT&step=s-2&section=DRAWING');
+      expect(within(table).getByText('No record yet: file it on the Records tab, then the step can be signed.')).toBeInTheDocument();
+      // Records are added on the Records tab, never from a step of the plan.
+      expect(within(table).queryByRole('link', { name: '+ Add record' })).not.toBeInTheDocument();
       expect(within(table).getByRole('link', { name: 'Raise NCR' })).toHaveAttribute('href', '/quality/AFRI-1404/records/new?kind=NCR&step=s-2');
     });
 
@@ -386,8 +387,7 @@ describe('The plan in force, signed in the system', () => {
       })), draft: null, revisions: [] };
       renderProject();
       const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
-      expect(within(table).queryByText('No record yet: the step is signed once it is filed.')).not.toBeInTheDocument();
-      expect(within(table).queryByRole('link', { name: '+ Add record' })).not.toBeInTheDocument();
+      expect(within(table).queryByText('No record yet: file it on the Records tab, then the step can be signed.')).not.toBeInTheDocument();
       expect(within(table).getByRole('button', { name: 'NCR-1404-001 open' }).className).toContain('text-danger-700');
       expect(within(table).getByRole('button', { name: 'NCR-1404-002' }).className).toContain('text-surface-500');
       expect(within(table).getByRole('button', { name: 'Sign-off 1.2 column B' })).toBeDisabled();
@@ -512,23 +512,22 @@ describe('The plan in force, signed in the system', () => {
       expect(within(drawer).getByLabelText('Select all (2)')).toBeInTheDocument();
     });
 
-    it('warns, without refusing, of a hold point before the step not yet released', async () => {
-      const hold = { number: '2.1', description: 'Traceability' };
+    it('signs a step after a hold point not yet released, with no warning of it (ADR-079)', async () => {
       plans = { approved: approved({ stages: [
         { stageNo: 2, name: 'Material Control', steps: [step('s-2', '2.1', 'Traceability', 'S', 'H', { signOffs: signedA })] },
-        { stageNo: 3, name: 'Workshop Fabrication', steps: [step('s-3', '3.1', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W', holdBefore: hold })] },
+        { stageNo: 3, name: 'Workshop Fabrication', steps: [step('s-3', '3.1', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W' })] },
       ], progress: { cleared: 1, required: 5 } }), draft: null, revisions: [] };
       renderProject();
       const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
       fireEvent.click(within(table).getByRole('button', { name: 'Sign-off 3.1 column A' }));
       const dialog = await screen.findByRole('dialog', { name: 'Sign-off 3.1 Dye Pen Test, column A?' });
-      expect(within(dialog).getByRole('alert')).toHaveTextContent("Hold point 2.1 isn't released yet");
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Sign-off' }));
       await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-3/sign-offs', { party: 'A', remark: null }));
-      // And in Ready to sign, beside the step.
+      // Nor in Ready to sign.
       fireEvent.click(screen.getByRole('button', { name: 'Ready to sign (1)' }));
       const drawer = await screen.findByRole('dialog', { name: 'Ready to sign' });
-      expect(within(drawer).getByText("Hold point 2.1 isn't released yet")).toBeInTheDocument();
+      expect(within(drawer).queryByText(/Hold point/)).not.toBeInTheDocument();
     });
 
     it('opens a step by its number beside the table, with its records and who signed, and signs from there', async () => {

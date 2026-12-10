@@ -8,7 +8,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
+import { useDocumentSections } from '../hooks/useDocumentSections';
 import { useAuth } from '../auth';
+import { usePermissions } from '../hooks/usePermissions';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 import { Field, Input, Select, Textarea } from '../components/Field';
@@ -29,14 +31,16 @@ import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDate, formatDateTime } from '../lib/format';
 import { formatSize } from '../lib/backups';
 import {
-  CONCESSION_AFFECTS, CONCESSION_CHANGES, CONCESSION_ROWS, ROW_ACTION, ROW_TITLE, approvalsOf, rejectionOf, type ConcessionRow, INSPECTION_INSTRUMENTS, KIND_FORM, KIND_LABEL, KIND_PLURAL, KIND_SHORT, NCR_SOURCES, SECTIONS, SECTION_LABEL, STARTING_ROWS, STATUS_LABEL, STATUS_TONE,
+  CONCESSION_AFFECTS, CONCESSION_CHANGES, CONCESSION_ROWS, ROW_ACTION, ROW_TITLE, approvalsOf, rejectionOf, type ConcessionRow, INSPECTION_INSTRUMENTS, KIND_FORM, KIND_LABEL, KIND_PLURAL, KIND_SHORT, NCR_SOURCES, STARTING_ROWS, STATUS_LABEL, STATUS_TONE,
   INSPECTION_NOTICE_DAYS, INSPECTION_POINTS, INSPECTION_TYPES, SIGNED_FORMS, eventLabel, kindsRaisedBy, recordActions, word, PREPARE_LABEL, REPORT_KINDS,
   type DocumentSection, type QualityRecord, type RecordKind, type RecordRow, type RequestItem, type WaitingRecord,
 } from '../lib/qualityRecords';
 import { today } from '../lib/dates';
+import { addItemPath, holdRecordDraft, takeRecordDraft, type RecordDraft } from '../lib/recordDraft';
 import type { ReadingPart } from '../lib/inspection';
 import { ReadingsPanel, ReportSignatures } from './InspectionReadings';
 import { CylinderDetails, CylinderPanel } from './CylinderTest';
+import { SectionPicker } from './DocumentSections';
 import { TEST_TYPE_LABEL, blankSheet, sheetOf, type TestAttempt, type TestSheet } from '../lib/cylinderTest';
 
 /** The earliest day an inspection may be proposed for: the form's 48 hours' notice (ADR-063). */
@@ -46,13 +50,26 @@ export function earliestInspection(from: string = today()): string {
 
 export interface StepOption { id: string; number: string; description: string }
 
-interface IndexItemOption { key: string; name: string; fixed: string | null }
-/** The items records can be filed under: the project's index in use (its draft, else the signed one), without the Index and QCP. */
-function useIndexItems(projectNumber: string): IndexItemOption[] {
+interface IndexItemOption { key: string; name: string; fixed: string | null; applicable?: boolean; defaultSection?: string | null }
+interface IndexInUse { revision: number; items: IndexItemOption[] }
+/**
+ * The project's index in use (its draft, else the signed one): whether it has one, and the items records can be
+ * filed under, without the Index and QCP. `signedOnly` is the signed revision when no draft is open: adding an item
+ * to it starts the next revision (ADR-080).
+ */
+function useProjectIndex(projectNumber: string): { loaded: boolean; hasIndex: boolean; items: IndexItemOption[]; signedOnly: IndexInUse | null } {
   // Not asked for until the project is known: a record's dialog learns it only once the record has loaded.
-  const idx = useApi<{ draft: { items: IndexItemOption[] } | null; signed: { items: IndexItemOption[] } | null }>(projectNumber ? `/projects/${encodeURIComponent(projectNumber)}/data-pack-index` : null);
-  return (idx.data?.draft ?? idx.data?.signed)?.items.filter((i) => !i.fixed) ?? [];
+  const idx = useApi<{ draft: IndexInUse | null; signed: IndexInUse | null }>(projectNumber ? `/projects/${encodeURIComponent(projectNumber)}/data-pack-index` : null);
+  const inUse = idx.data ? idx.data.draft ?? idx.data.signed : null;
+  return {
+    loaded: !!idx.data || !!idx.error, hasIndex: !!inUse, items: inUse?.items.filter((i) => !i.fixed) ?? [],
+    signedOnly: idx.data && !idx.data.draft ? idx.data.signed : null,
+  };
 }
+
+/** The choice in the index item list that opens the index editor with a new item (ADR-080). */
+const ADD_ITEM = '__add_item__';
+const useIndexItems = (projectNumber: string) => useProjectIndex(projectNumber).items;
 
 /** The project's records, newest change last, with the means to raise one. */
 export function RecordsPanel({ projectNumber, closed, onChanged, initialOpen }: {
@@ -65,10 +82,11 @@ export function RecordsPanel({ projectNumber, closed, onChanged, initialOpen }: 
   const records = useApi<RecordRow[]>(`/projects/${enc}/quality-records${kind ? `?kind=${kind}` : ''}`);
   const [open, setOpen] = useState<string | null>(initialOpen ?? null);
   const raises = kindsRaisedBy(user).length > 0 && !closed;
+  const sections = useDocumentSections();
   const columns: DataTableColumn<RecordRow>[] = [
     { key: 'number', header: 'Number', width: '11rem', render: (r) => <span className="font-mono text-xs">{r.number}</span> },
     { key: 'kind', header: 'Kind', width: '8rem', render: (r) => KIND_SHORT[r.kind] },
-    { key: 'title', header: 'Title', render: (r) => <span>{r.title}{r.section && <span className="block text-xs text-surface-500">{SECTION_LABEL[r.section]}{r.documentRevision ? ` · Rev ${r.documentRevision}` : ''}</span>}</span> },
+    { key: 'title', header: 'Title', render: (r) => <span>{r.title}{r.section && <span className="block text-xs text-surface-500">{sections.labelOf(r.section)}{r.documentRevision ? ` · Rev ${r.documentRevision}` : ''}</span>}</span> },
     { key: 'step', header: 'Step', width: '6rem', render: (r) => (r.step ? <span title={r.step.description}>{r.step.number}</span> : '—') },
     { key: 'files', header: 'Files', align: 'right', width: '4rem', className: 'text-num', render: (r) => r.files },
     { key: 'status', header: 'Status', width: '10rem', render: (r) => <Badge tone={STATUS_TONE[r.status]} dot>{STATUS_LABEL[r.status]}</Badge> },
@@ -285,6 +303,9 @@ export function NewQualityRecord() {
     ...(params.get('request') ? { requestId: params.get('request')! } : {}),
   };
   const back = `/quality/${enc}?tab=records`;
+  // ADR-080: back from adding an index item, the record put aside, with the new item chosen.
+  const [resumed] = useState(() => (params.get('resume') ? takeRecordDraft(projectNumber) : null));
+  const resumedItem = resumed ? params.get('item') : null;
 
   if (kindsRaisedBy(user).length === 0) {
     return <NoAccess title="New quality record" action="raise quality records" section={{ label: projectNumber, to: `/quality/${enc}` }} />;
@@ -305,6 +326,7 @@ export function NewQualityRecord() {
       {plans.data && (
         <NewRecordForm
           projectNumber={projectNumber} steps={steps} initial={initial} planInForce={plans.data.approved}
+          resumed={resumed} resumedItem={resumedItem}
           onCancel={() => navigate(back)}
           onCreated={(r) => navigate(`/quality/${enc}?tab=records&record=${encodeURIComponent(r.id)}`)}
         />
@@ -323,25 +345,33 @@ interface PlanFigures {
 export const COC_STATEMENT = 'This document certifies that the item(s) submitted and mentioned above were manufactured according to the approved drawing.';
 
 /** Raises a record: its kind's form, the step it belongs to, and for a document its section and files. */
-export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCancel, onCreated }: {
+export function NewRecordForm({ projectNumber, steps, initial, planInForce, resumed, resumedItem, onCancel, onCreated }: {
   projectNumber: string; steps: StepOption[]; initial?: NewRecordInitial; planInForce?: PlanFigures | null;
+  /** ADR-080: a record put aside to add an index item, and the item added for it. */
+  resumed?: RecordDraft | null; resumedItem?: string | null;
   onCancel: () => void; onCreated: (r: QualityRecord) => void;
 }) {
   const { user } = useAuth();
+  const { hasPermission } = usePermissions();
+  // Who edits the index (EditDataPackIndex) may add an item to it from here.
+  const addsIndexItems = (user?.roles ?? []).some((r) => r.toUpperCase() === 'QUALITY_ENGINEER') && hasPermission('quality:manage');
   const toast = useToast();
   // A certificate is issued against the approved plan: not offered before it, unless asked for by the address.
   const issuesCoc = kindsRaisedBy(user).includes('COC');
   const cocWaits = issuesCoc && !planInForce;
   const kinds = kindsRaisedBy(user).filter((k) => k !== 'COC' || !cocWaits || initial?.kind === 'COC');
-  const [kind, setKind] = useState<RecordKind>(initial?.kind ?? kinds[0] ?? 'NCR');
-  const [stepId, setStepId] = useState(initial?.stepId ?? '');
-  const [title, setTitle] = useState('');
+  const [kind, setKind] = useState<RecordKind>((resumed?.kind as RecordKind | undefined) ?? initial?.kind ?? kinds[0] ?? 'NCR');
+  const [stepId, setStepId] = useState(resumed?.stepId ?? initial?.stepId ?? '');
+  const [title, setTitle] = useState(resumed?.title ?? '');
   const [section, setSection] = useState<DocumentSection | ''>(initial?.section ?? '');
-  const [revision, setRevision] = useState('');
-  const [f, setF] = useState<Record<string, string>>({});
+  const [revision, setRevision] = useState(resumed?.revision ?? '');
+  const [f, setF] = useState<Record<string, string>>(resumed?.fields ?? {});
   const [lists, setLists] = useState<Record<string, string[]>>({});
-  const [files, setFiles] = useState<File[]>([]);
-  const [indexItemKey, setIndexItemKey] = useState('');
+  const [files, setFiles] = useState<File[]>(resumed?.files ?? []);
+  const [indexItemKey, setIndexItemKey] = useState(resumedItem ?? '');
+  // Files brought back from before the index was edited: the file box can't show them, so they are listed.
+  const [keptFiles, setKeptFiles] = useState((resumed?.files.length ?? 0) > 0);
+  const [askingRevision, setAskingRevision] = useState(false);
   const [parts, setParts] = useState<PartRow[]>(() => [blankPart()]);
   // ADR-063: a request's items; a report's request, whose items are its parts.
   const [items, setItems] = useState<RequestItem[]>([{ itemNo: '', description: '' }]);
@@ -352,7 +382,12 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
   const [sheets, setSheets] = useState<TestSheet[]>([]);
   const requestSteps = planInForce ? planInForce.stages.flatMap((st) => st.steps) : [];
   const requestBlocked = kind === 'INSPECTION_REQUEST' && !planInForce;
-  const indexItems = useIndexItems(projectNumber);
+  const index = useProjectIndex(projectNumber);
+  const indexItems = index.items;
+  // ADR-078: with an index, a document is filed under one of its items, open to records, and takes its section.
+  const fileUnderItems = indexItems.filter((i) => i.applicable !== false);
+  const sectionNames = useDocumentSections();
+  const chosenItem = fileUnderItems.find((i) => i.key === indexItemKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const idem = useIdempotencyKey('quality-record-create');
@@ -396,9 +431,16 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
   useLeaveGuard(dirty, setLeavingTo);
   const cancel = () => (dirty ? setDiscarding(true) : onCancel());
 
+  /** ADR-080: puts the record aside and opens the index editor with a new item; saving there brings it back. */
+  function addIndexItem() {
+    holdRecordDraft(projectNumber, { kind, stepId, title, revision, fields: f, files });
+    navigate(addItemPath(projectNumber));
+  }
+
   async function save() {
     setError(null);
-    if (kind === 'DOCUMENT' && !section) { setError('Choose the data pack section the document goes in.'); return; }
+    if (kind === 'DOCUMENT' && index.hasIndex && !indexItemKey) { setError('Choose the data pack index item the document is filed under.'); return; }
+    if (kind === 'DOCUMENT' && !index.hasIndex && !section) { setError('Choose the data pack section the document goes in.'); return; }
     if (kind === 'INSPECTION_REQUEST') {
       if (!stepId) { setError('Choose the step of the plan to be inspected.'); return; }
       if (items.some((x) => !x.itemNo.trim() || !x.description.trim())) { setError('Give every item its item number and description.'); return; }
@@ -413,7 +455,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
     };
     const body = {
       kind, stepId: REPORT_KINDS.includes(kind) ? null : stepId || null, title: title.trim() || null, fields,
-      ...(kind === 'DOCUMENT' ? { section: section || null, documentRevision: revision.trim() || null } : {}),
+      ...(kind === 'DOCUMENT' ? { ...(index.hasIndex ? {} : { section: section || null }), documentRevision: revision.trim() || null } : {}),
       ...(indexItemKey && kind !== 'INSPECTION_REQUEST' ? { indexItemKey } : {}),
       ...(REPORT_KINDS.includes(kind) ? { inspectionRequestId: requestId } : {}),
     };
@@ -504,12 +546,26 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
         {kind === 'DOCUMENT' && (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Field label="Data pack section" htmlFor="rec-section" required className="sm:col-span-2">
-                <Select id="rec-section" value={section} onChange={(e) => setSection(e.target.value as DocumentSection)}>
-                  <option value="">Choose…</option>
-                  {SECTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                </Select>
-              </Field>
+              {!index.loaded ? <Skeleton h={60} className="sm:col-span-2" /> : index.hasIndex ? (
+                <Field
+                  label="Data pack index item" htmlFor="rec-index" required className="sm:col-span-2"
+                  help={chosenItem ? `Goes in the data pack under this item, in ${sectionNames.labelOf(chosenItem.defaultSection ?? 'OTHER')}.` : "Where it goes in the data pack: an item of the project's index."}
+                >
+                  <Select id="rec-index" value={indexItemKey} onChange={(e) => {
+                    if (e.target.value !== ADD_ITEM) { setIndexItemKey(e.target.value); return; }
+                    // A signed index changes only by a revision: said before it is started.
+                    if (index.signedOnly) setAskingRevision(true); else addIndexItem();
+                  }}>
+                    <option value="">Choose…</option>
+                    {fileUnderItems.map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}
+                    {addsIndexItems && <option value={ADD_ITEM}>Add an item to the index…</option>}
+                  </Select>
+                </Field>
+              ) : (
+                <Field label="Data pack section" htmlFor="rec-section" required className="sm:col-span-2" help="The project has no data pack index yet: choose the section, or add one.">
+                  <SectionPicker id="rec-section" value={section} onChange={(code) => setSection(code)} />
+                </Field>
+              )}
               <Field label="Revision" htmlFor="rec-rev"><Input id="rec-rev" maxLength={20} value={revision} onChange={(e) => setRevision(e.target.value)} /></Field>
             </div>
             <Field label="What it is" htmlFor="rec-title" required><Input id="rec-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Mill certificate, 65NB pipe, heat SY220506AS12" /></Field>
@@ -636,7 +692,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
           </fieldset>
         )}
 
-        {indexItems.length > 0 && kind !== 'INSPECTION_REQUEST' && (
+        {indexItems.length > 0 && kind !== 'INSPECTION_REQUEST' && kind !== 'DOCUMENT' && (
           <Field label="Data pack index item" htmlFor="rec-index" help="Where it goes in the data pack. Left as is, the item that takes this kind of record.">
             <Select id="rec-index" value={indexItemKey} onChange={(e) => setIndexItemKey(e.target.value)}>
               <option value="">By its section or kind</option>
@@ -647,7 +703,8 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
 
         {kind !== 'COC' && !REPORT_KINDS.includes(kind) && (
           <Field label="Files" htmlFor="rec-files" help="PDF, JPEG or PNG, up to 10 MB each. More can be added later.">
-            <input id="rec-files" type="file" multiple accept="application/pdf,image/jpeg,image/png" className="text-sm" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
+            <input id="rec-files" type="file" multiple accept="application/pdf,image/jpeg,image/png" className="text-sm" onChange={(e) => { setFiles(Array.from(e.target.files ?? [])); setKeptFiles(false); }} />
+            {keptFiles && <p className="mt-1 text-xs text-surface-600" aria-label="Files kept">Kept from before: {files.map((x) => x.name).join(', ')}. Choosing files replaces them.</p>}
           </Field>
         )}
         {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
@@ -663,6 +720,15 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
         onConfirm={() => { const to = leavingTo; setDiscarding(false); setLeavingTo(null); if (to) navigate(to); else onCancel(); }}
         title="Discard this record?" description="What you have entered is not saved." confirmLabel="Discard" cancelLabel="Keep editing" destructive
       />
+      {index.signedOnly && (
+        <ConfirmDialog
+          open={askingRevision} onClose={() => setAskingRevision(false)}
+          onConfirm={() => { setAskingRevision(false); addIndexItem(); }}
+          title={`Start Rev ${index.signedOnly.revision + 1} of the index?`}
+          description={`Rev ${index.signedOnly.revision} is signed, so adding an item makes a new revision, started when you save the index. It has to be signed again before a data pack is approved; Rev ${index.signedOnly.revision} stays in force until then. What you have entered here is kept.`}
+          confirmLabel="Add an item" cancelLabel="Keep the index as it is"
+        />
+      )}
     </div>
   );
 }
@@ -670,6 +736,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, onCa
 /** The fields of a record, as its form prints them. */
 function FieldList({ record }: { record: QualityRecord }) {
   const f = record.fields as Record<string, unknown>;
+  const sections = useDocumentSections(record.kind === 'DOCUMENT');
   const rows: Array<[string, unknown]> = (() => {
     const list = (v: unknown) => (Array.isArray(v) && v.length ? (v as string[]).map(word).join(', ') : null);
     switch (record.kind) {
@@ -696,7 +763,7 @@ function FieldList({ record }: { record: QualityRecord }) {
       case 'COC':
         return [['Date', typeof f.issueDate === 'string' ? formatDate(f.issueDate) : null], ['Order', f.orderNumber], ['Item', f.itemDescription], ['Part number', f.partNumber], ['Delivery address', f.deliveryAddress], ['Drawing', f.drawingNumber], ['Quantity', f.quantity], ['Remarks', f.remarks], ['Statement', f.statement]];
       case 'DOCUMENT':
-        return [['Section', record.section ? SECTION_LABEL[record.section] : null], ['Revision', record.documentRevision], ['Description', f.description]];
+        return [['Section', record.section ? sections.labelOf(record.section) : null], ['Revision', record.documentRevision], ['Description', f.description]];
       case 'INSPECTION_REQUEST': {
         const point = (p: unknown) => (typeof p === 'string' ? ` (${word(p)})` : '');
         const types = Array.isArray(f.inspectionTypes)

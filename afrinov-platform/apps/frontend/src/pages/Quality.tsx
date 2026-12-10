@@ -38,7 +38,6 @@ import { api } from '../api/client';
 import { downloadFrom } from '../api/qualityFile';
 import { errorToast, presentError } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
-import type { DocumentSection } from '../lib/qualityRecords';
 import { formatDateTime } from '../lib/format';
 import {
   CHECKS, CHECK_LABEL, PARTIES, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, canApproveQualityPlan, canSeeQualityPlan,
@@ -81,7 +80,13 @@ export function QualityPlans() {
       <PageHeader
         title="Quality"
         description="Each project's Quality Control Plan: the steps it is made in and who checks each one. Once approved, each step is signed here by the workshop, Quality and the client."
-        actions={canDraft ? <Button variant="primary" leadingIcon={<Icon.Plus size={14} />} onClick={() => setCreating(true)}>New plan</Button> : undefined}
+        actions={(
+          <>
+            {/* ADR-078: the shared list of data pack sections. */}
+            <Button variant="secondary" onClick={() => navigate('/quality/sections')}>Data pack sections</Button>
+            {canDraft && <Button variant="primary" leadingIcon={<Icon.Plus size={14} />} onClick={() => setCreating(true)}>New plan</Button>}
+          </>
+        )}
       />
       <Toolbar
         left={(
@@ -378,7 +383,7 @@ export function ProjectQuality() {
           <Button size="sm" role="tab" aria-selected={tab === 'pack'} variant={tab === 'pack' ? 'primary' : 'secondary'} onClick={() => pickTab('pack')}>Data pack</Button>
         </div>
       )}
-      {shown && !editing && !client && tab === 'pack' && <DataPackPanel projectNumber={projectNumber} closed={closed} />}
+      {shown && !editing && !client && tab === 'pack' && <DataPackPanel projectNumber={projectNumber} closed={closed} onOpenRecord={(id) => { setOpenRecord(id); setTab('records'); }} />}
       {shown && !editing && !client && tab === 'records' && (
         <RecordsPanel
           projectNumber={projectNumber} closed={closed} onChanged={plans.reload} initialOpen={openRecord ?? undefined}
@@ -399,7 +404,7 @@ export function ProjectQuality() {
         const step = shown.stages.flatMap((st) => st.steps).find((x) => x.id === toSign.stepId);
         return step ? (
           <SignDialog
-            stepLabel={`${step.number} ${step.description}`} party={toSign.party} busy={busy} hold={step.holdBefore}
+            stepLabel={`${step.number} ${step.description}`} party={toSign.party} busy={busy}
             onClose={() => setToSign(null)} onSign={(remark) => void sign(toSign.stepId, toSign.party, false, remark)}
           />
         ) : null;
@@ -535,17 +540,8 @@ function StepSendBackDialog({ step, onClose, onSent }: { step: QualityStep; onCl
   );
 }
 
-/** A hold point before the step not yet released (ADR-074): signing is warned of, not refused. */
-function HoldWarning({ hold, className = 'mb-3' }: { hold?: { number: string; description: string } | null; className?: string }) {
-  return hold ? (
-    <Alert tone="warning" title={`Hold point ${hold.number} isn't released yet`} className={className}>
-      {hold.number} {hold.description} is still to be signed by everyone holding it. You can still sign this step, but the hold point should come first.
-    </Alert>
-  ) : null;
-}
-
 /** Signing a step's column (ADR-061), with a remark of one's own if wanted (ADR-066). */
-function SignDialog({ stepLabel, party, busy, hold, onClose, onSign }: { stepLabel: string; party: QualityParty; busy: boolean; hold?: QualityStep['holdBefore']; onClose: () => void; onSign: (remark: string | null) => void }) {
+function SignDialog({ stepLabel, party, busy, onClose, onSign }: { stepLabel: string; party: QualityParty; busy: boolean; onClose: () => void; onSign: (remark: string | null) => void }) {
   const [remark, setRemark] = useState('');
   const label = PARTIES.find((p) => p.column === party)?.label ?? party;
   return (
@@ -559,7 +555,6 @@ function SignDialog({ stepLabel, party, busy, hold, onClose, onSign }: { stepLab
         </>
       )}
     >
-      <HoldWarning hold={hold} />
       <Field label="Remark (optional)" htmlFor="qcp-sign-remark">
         <Textarea id="qcp-sign-remark" rows={3} maxLength={500} value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="e.g. Witnessed with the client's representative, see DIR-1450-003" />
       </Field>
@@ -596,7 +591,6 @@ function ReadyToSign({ plan, signing, onClose }: { plan: QualityPlan; signing: S
   const toggle = (id: string) => setPicked((was) => { const next = new Set(was); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const all = steps.length > 0 && steps.every((s) => picked.has(s.id));
   const chosen = steps.filter((s) => picked.has(s.id));
-  const held = chosen.filter((s) => s.holdBefore);
   const label = PARTIES.find((p) => p.column === party)?.label ?? '';
   return (
     <Drawer
@@ -634,14 +628,12 @@ function ReadyToSign({ plan, signing, onClose }: { plan: QualityPlan; signing: S
                       <span className="text-num text-surface-600 mr-2">{s.number}</span>{s.description}
                       {check && <span className="ml-2 font-mono font-semibold text-surface-600" title={CHECK_LABEL[check]}>{check}</span>}
                       {s.records?.some((r) => r.evidence) && <span className="block text-xs text-success-700">Record on file: {s.records.filter((r) => r.evidence).map((r) => r.number).join(', ')}</span>}
-                      {s.holdBefore && <span className="block text-xs text-warning-700">{`Hold point ${s.holdBefore.number} isn't released yet`}</span>}
                     </span>
                   </label>
                 </li>
               );
             })}
           </ul>
-          {held.length > 0 && <HoldWarning className="mt-3" hold={held[0]!.holdBefore} />}
           <Field label="Remark (optional), given with each step signed" htmlFor="qcp-sign-many-remark">
             <Textarea id="qcp-sign-many-remark" rows={2} maxLength={500} value={remark} onChange={(e) => setRemark(e.target.value)} />
           </Field>
@@ -658,7 +650,6 @@ function StepPanel({ step, signing, onOpenRecord, onClose }: { step: QualityStep
       {step.sentBack && (
         <Alert tone="warning" className="mb-3" title={`Sent back by ${step.sentBack.by.name}, ${formatDateTime(step.sentBack.at)}`}>{step.sentBack.note}</Alert>
       )}
-      {signing && <HoldWarning hold={step.holdBefore} />}
       <section className="mb-4 text-sm" aria-label="Verification document">
         <h3 className="text-surface-500 mb-1">Verification document</h3>
         {step.verificationDocument || (step.records ?? []).length > 0
@@ -777,22 +768,11 @@ function PlanView({ plan, signing, onOpenRecord }: { plan: QualityPlan; signing?
   );
 }
 
-/** The data pack section a step's verification document goes in, where its name says (else chosen on the form). */
-function sectionFor(document: string | null): DocumentSection | undefined {
-  const d = (document ?? '').toLowerCase();
-  if (d.includes('drawing')) return 'DRAWING';
-  if (d.includes('material cert') || d.includes('mill cert')) return 'MATERIAL_CERTIFICATE';
-  if (d.includes('nde') || d.includes('dye pen') || d.includes('penetrant')) return 'NDE';
-  if (d.includes('pickl') || d.includes('passivat')) return 'PICKLING';
-  if (d.includes('weld') || d.includes('wps')) return 'WELDING';
-  return undefined;
-}
-
 /** A step's verification document, with the records on it (ADR-073): what shows it was done, and its NCRs. */
 function StepRecords({ step, signing, onOpenRecord }: { step: QualityStep; signing?: Signing; onOpenRecord?: (id: string) => void }) {
   const records = (step.records ?? []).filter((r) => r.status !== 'WITHDRAWN');
   const evidence = records.some((r) => r.evidence);
-  // Who files records may add one from the step: the Workshop Manager (A) and the Quality Engineer (B).
+  // Who files records may raise an NCR from the step: the Workshop Manager (A) and the Quality Engineer (B). Other records are added on the Records tab.
   const files = !!signing && (signing.parties.includes('A') || signing.parties.includes('B'));
   const chip = (r: StepRecord) => {
     const ncr = r.kind === 'NCR';
@@ -810,7 +790,7 @@ function StepRecords({ step, signing, onOpenRecord }: { step: QualityStep; signi
       <span>{step.verificationDocument ?? ''}</span>
       {records.length > 0 && <span className="flex flex-wrap gap-1 mt-1">{records.map(chip)}</span>}
       {signing && step.needsEvidence && !evidence && (
-        <span className="block text-xs text-warning-700 mt-1">No record yet: the step is signed once it is filed.</span>
+        <span className="block text-xs text-warning-700 mt-1">No record yet: file it on the Records tab, then the step can be signed.</span>
       )}
       {/* Why the viewer's own column waits, besides a missing record (said above) or column A (empty beside it): an open NCR or inspection. */}
       {signing && !(step.needsEvidence && !evidence) && signing.parties.filter((p) => step.waiting?.[p] && (p === 'A' || !!step.signOffs?.A || step.workshopCheck === null)).map((p) => (
@@ -818,9 +798,6 @@ function StepRecords({ step, signing, onOpenRecord }: { step: QualityStep; signi
       ))}
       {files && signing && (
         <span className="flex flex-wrap gap-x-3 mt-1 text-xs">
-          {step.needsEvidence && !evidence && (
-            <Link className="text-brand-700 underline" to={newRecordPath(signing.projectNumber, { kind: 'DOCUMENT', stepId: step.id, section: sectionFor(step.verificationDocument) })}>+ Add record</Link>
-          )}
           <Link className="text-surface-500 underline hover:text-danger-700" to={newRecordPath(signing.projectNumber, { kind: 'NCR', stepId: step.id })}>Raise NCR</Link>
         </span>
       )}

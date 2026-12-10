@@ -31,15 +31,15 @@
 // section (documents) or kinds (forms) match it. The Index and QCP items are
 // fixed: always in the pack, drawn by the system.
 import { createHash, randomUUID } from 'node:crypto';
-import { Prisma, type QualityDocumentSection } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
 import { QUALITY_FILE_LIMIT, sniffType } from './quality-record.service.js';
 import { printIndexPdf } from './index-pdf.js';
+import { DocumentSectionService } from './document-sections.service.js';
 import { saDayOf } from '../../shared/dates.js';
 
-export const DOCUMENT_SECTIONS: QualityDocumentSection[] = ['DRAWING', 'MATERIAL_CERTIFICATE', 'WELDING', 'NDE', 'PICKLING', 'INSPECTION', 'STRESS_RELIEF', 'TEST', 'CLIENT_SIGNED', 'PICTURE', 'OTHER'];
 export const FORM_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST'] as const;
 export type FixedItem = 'INDEX' | 'QCP';
 
@@ -48,7 +48,7 @@ export interface IndexItem {
   name: string;
   fixed: FixedItem | null;
   applicable: boolean;
-  defaultSection: QualityDocumentSection | null;
+  defaultSection: string | null;
   defaultKinds: string[];
 }
 
@@ -57,7 +57,7 @@ export interface ItemInput {
   name: string;
   fixed?: FixedItem | null;
   applicable?: boolean;
-  defaultSection?: QualityDocumentSection | null;
+  defaultSection?: string | null;
   defaultKinds?: string[];
 }
 
@@ -115,7 +115,6 @@ export function checkedItems(items: ItemInput[], keep: (i: ItemInput) => string 
     if (!name) throw Errors.validation(`Item ${n + 1} needs a description`);
     if (name.length > 200) throw Errors.validation(`Item ${n + 1}'s description is too long: at most 200 characters`);
     if (i.fixed && i.fixed !== 'INDEX' && i.fixed !== 'QCP') throw Errors.validation(`Item ${n + 1} is fixed as INDEX or QCP only`);
-    if (i.defaultSection && !DOCUMENT_SECTIONS.includes(i.defaultSection)) throw Errors.validation(`Item ${n + 1}'s section is not a data pack section`);
     const kinds = [...new Set(i.defaultKinds ?? [])];
     if (kinds.some((k) => !(FORM_KINDS as readonly string[]).includes(k))) throw Errors.validation(`Item ${n + 1}'s forms are NCR, CONCESSION, TECHNICAL_QUERY, COC, INSPECTION_REPORT or CYLINDER_TEST`);
     return {
@@ -151,6 +150,43 @@ export function itemOf(items: IndexItem[], r: { kind: string; section: string | 
   // A cylinder test goes with the test reports on an index made before it was a kind (ADR-065).
   if (!byKind && r.kind === 'CYLINDER_TEST') return items.find((i) => !i.fixed && i.defaultSection === 'TEST') ?? null;
   return byKind ?? null;
+}
+
+/**
+ * The kinds of form no applicable item of the index takes (ADR-080): a record of one would be left out of the pack.
+ * Read as itemOf reads them, an inspection report or pressure test also going with the section it fell back to.
+ */
+export function unplacedKinds(items: IndexItem[]): string[] {
+  const open = items.filter((i) => !i.fixed && i.applicable);
+  return FORM_KINDS.filter((k) => {
+    return !itemOf(open, { kind: k, section: null, indexItemKey: null });
+  });
+}
+
+/** A record is in the pack unless withdrawn, rejected, a concession still waiting, or a request for inspection (ADR-063). */
+export const inPack = (r: { kind: string; status: string }) =>
+  r.kind !== 'INSPECTION_REQUEST' && r.status !== 'WITHDRAWN' && r.status !== 'REJECTED' && !(r.kind === 'CONCESSION' && r.status !== 'APPROVED');
+
+/**
+ * The applicable items with nothing filed under them, placed as the pack places records (ADR-081): the index is signed
+ * off only once there are none. A form not signed yet counts as filed here; the pack still lists it as a gap.
+ */
+export async function unfilledItems(projectNumber: string, items: IndexItem[], db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
+  const records = await db.qualityRecord.findMany({ where: { projectNumber }, select: { kind: true, status: true, section: true, indexItemKey: true } });
+  const filled = new Set<string>();
+  for (const r of records.filter(inPack)) {
+    const item = itemOf(items, r);
+    if (item && item.applicable) filled.add(item.key);
+  }
+  return items.filter((i) => !i.fixed && i.applicable && !filled.has(i.key)).map((i) => i.name);
+}
+
+/** Refuses to sign an index while an applicable item has nothing filed under it (ADR-081). */
+async function checkAllFiled(idx: { projectNumber: string; revision: number; items: unknown }, tx: Prisma.TransactionClient) {
+  const empty = await unfilledItems(idx.projectNumber, idx.items as unknown as IndexItem[], tx);
+  if (empty.length === 0) return;
+  const named = empty.length > 3 ? `${empty.slice(0, 3).join(', ')} and ${empty.length - 3} more` : empty.join(', ');
+  throw Errors.invalidState(`Nothing is filed under ${named} yet: file a record under every applicable item, or mark it not applicable, before Rev ${idx.revision} is signed off.`, { items: empty });
 }
 
 type SignOffRow = { party: string; signedById: string; signerName: string; signerRole: string; remark: string | null; signedAt: Date };
@@ -256,6 +292,8 @@ export const DataPackIndexService = {
         return { ...i, fixed: was ? was.fixed : null };
       });
       const checked = checkedItems(given, (i) => (i.key && before.has(i.key) ? i.key : randomUUID()));
+      // ADR-078: a section from the shared list; a retired one stays only on an item that already had it.
+      for (const c of checked) if (c.defaultSection) await DocumentSectionService.check(c.defaultSection, tx, before.get(c.key)?.defaultSection === c.defaultSection);
       const removed = [...before.values()].filter((b) => !checked.some((c) => c.key === b.key));
       if (removed.length > 0) {
         const filed = await tx.qualityRecord.findMany({ where: { projectNumber: idx.projectNumber, indexItemKey: { in: removed.map((r) => r.key) } }, select: { number: true, indexItemKey: true } });
@@ -298,6 +336,7 @@ export const DataPackIndexService = {
       await requireQualityEngineer(actorId, tx, 'The signed index is uploaded');
       const idx = await lockIndex(id, tx);
       if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is already ${idx.status.toLowerCase()}.`);
+      await checkAllFiled(idx, tx);
       await tx.dataPackIndex.updateMany({ where: { projectNumber: idx.projectNumber, status: 'SIGNED' }, data: { status: 'SUPERSEDED' } });
       const signed = await tx.dataPackIndex.update({
         where: { id },
@@ -350,7 +389,7 @@ export const DataPackIndexService = {
    * Signs a draft in the system as Afrinov Quality (ADR-071, ADR-075): a Quality Engineer alone approves the index.
    * The sign-off keeps the signer's name and role, the remark, and the SHA-256 of the items signed off; the index is
    * signed, supersedes the index signed before, and changes only by a new revision.
-   * @throws {ApiError} FORBIDDEN unless a Quality Engineer; INVALID_STATE unless a draft.
+   * @throws {ApiError} FORBIDDEN unless a Quality Engineer; INVALID_STATE unless a draft, or while an applicable item has nothing filed (ADR-081).
    */
   async signOff(id: string, actorId: string, remark?: string | null) {
     const note = remark?.trim() || null;
@@ -360,6 +399,7 @@ export const DataPackIndexService = {
       const roles = await rolesOf(actorId, tx);
       if (!roles.includes('QUALITY_ENGINEER')) throw Errors.forbidden('The data pack index is approved by a Quality Engineer.');
       if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is already ${idx.status.toLowerCase()}.`);
+      await checkAllFiled(idx, tx);
       const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
       const hash = itemsHashOf(idx.items);
       await tx.dataPackIndexSignOff.create({ data: { indexId: id, party: 'QUALITY', signedById: actorId, signerName: actor.name, signerRole: 'QUALITY_ENGINEER', remark: note, itemsHash: hash } });

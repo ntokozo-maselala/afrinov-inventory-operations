@@ -2303,18 +2303,22 @@ enum QualityRecordStatus {
 }
 
 // The data pack section a document goes in, as the Index lists them.
-enum QualityDocumentSection {
-  DRAWING
-  MATERIAL_CERTIFICATE
-  WELDING
-  NDE
-  PICKLING
-  INSPECTION
-  STRESS_RELIEF
-  TEST
-  CLIENT_SIGNED
-  PICTURE
-  OTHER
+// The data pack's document sections (ADR-078): one list for every project, the
+// eleven it started with and any added since, by Quality or the workshop while
+// filing. Retired, never deleted: a record or an index item may still name one.
+// Labels are unique whatever their case (quality_document_sections_label_ci_key).
+model QualityDocumentSection {
+  code      String    @id
+  label     String
+  position  Int
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at")
+  retiredAt DateTime? @map("retired_at")
+
+  records       QualityRecord[]
+  templateItems DataPackIndexTemplateItem[]
+
+  @@map("quality_document_sections")
 }
 
 model QualityRecord {
@@ -2327,7 +2331,7 @@ model QualityRecord {
   title               String
   // The step of the plan it belongs to, if any; moved to the same step of a revision.
   stepId              String?                 @map("step_id")
-  section             QualityDocumentSection?
+  section             String?
   documentRevision    String?                 @map("document_revision")
   // The data pack index item it is filed under (ADR-053), by its key; null: by its section or kind.
   indexItemKey        String?                 @map("index_item_key")
@@ -2340,6 +2344,7 @@ model QualityRecord {
   updatedAt           DateTime                @updatedAt @map("updated_at")
 
   project           Project              @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  documentSection   QualityDocumentSection? @relation(fields: [section], references: [code], onDelete: Restrict, onUpdate: Cascade)
   step              QualityPlanStep?     @relation(fields: [stepId], references: [id], onDelete: SetNull)
   createdBy         User                 @relation("QualityRecordCreatedBy", fields: [createdById], references: [id])
   events            QualityRecordEvent[]
@@ -2442,13 +2447,14 @@ model DataPackIndexTemplateItem {
   // INDEX or QCP: always in the pack, drawn by the system. Null: an item records are filed under.
   fixed          String?
   // Documents of this section are filed under the item unless filed elsewhere.
-  defaultSection QualityDocumentSection? @map("default_section")
+  defaultSection String?                 @map("default_section")
   // So are forms of these kinds (NCR, CONCESSION, TECHNICAL_QUERY, COC).
   defaultKinds   String[]                @default([]) @map("default_kinds")
   updatedById    String?                 @map("updated_by_id")
   updatedAt      DateTime                @updatedAt @map("updated_at")
 
-  updatedBy User? @relation(fields: [updatedById], references: [id])
+  updatedBy User?                   @relation(fields: [updatedById], references: [id])
+  section   QualityDocumentSection? @relation(fields: [defaultSection], references: [code], onDelete: Restrict, onUpdate: Cascade)
 
   @@map("data_pack_index_template_items")
 }

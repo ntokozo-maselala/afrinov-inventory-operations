@@ -30,7 +30,7 @@ import { pairSteps, stepNumber } from './quality-steps.js';
 import { QualityRecordService } from './quality-record.service.js';
 import { printQcp } from './qcp-pdf.js';
 import { PARTIES, PARTY_COLUMN, PARTY_LABEL, PARTY_ROLE, initialsOf, progressOf } from './quality-sign-offs.js';
-import { isEvidence, isOpenNcr, loadStepForSigning, loadStepsForSigning, needsEvidence, signRefusal, takeBackRefusal, unreleasedHoldBefore, type StepForHold, type StepForSigning } from './step-evidence.js';
+import { isEvidence, isOpenNcr, loadStepForSigning, loadStepsForSigning, needsEvidence, signRefusal, takeBackRefusal, type StepForSigning } from './step-evidence.js';
 
 /** Who approves a plan, or sends a draft back (ADR-055): the Workshop Manager, or the Director standing in. */
 export const QUALITY_APPROVER_ROLES = ['WORKSHOP_MANAGER', 'DIRECTOR'] as const;
@@ -100,15 +100,10 @@ function text(value: string | null | undefined, max: number, what: string): stri
 
 function shape(p: PlanWithDetail) {
   const stages: Array<{ stageNo: number; name: string; steps: Array<ReturnType<typeof stepView>> }> = [];
-  // ADR-074: the hold points of the plan, in its order, for the warning on the steps after one not yet released.
-  const holds: StepForHold[] = p.steps.map((s) => ({
-    id: s.id, number: stepNumber(s), description: s.description,
-    workshopCheck: s.workshopCheck, qualityCheck: s.qualityCheck, clientCheck: s.clientCheck, signed: s.signOffs.map((o) => o.party),
-  }));
   for (const s of p.steps) {
     let stage = stages.find((x) => x.stageNo === s.stageNo);
     if (!stage) stages.push((stage = { stageNo: s.stageNo, name: s.stageName, steps: [] }));
-    stage.steps.push(stepView(s, p.status === QualityPlanStatus.APPROVED ? unreleasedHoldBefore(holds, s.id) : null));
+    stage.steps.push(stepView(s));
   }
   return {
     id: p.id,
@@ -140,7 +135,7 @@ function shape(p: PlanWithDetail) {
   };
 }
 
-function stepView(s: PlanWithDetail['steps'][number], holdBefore: { number: string; description: string } | null = null) {
+function stepView(s: PlanWithDetail['steps'][number]) {
   const records = s.records.map(({ _count, ...r }) => ({ ...r, files: _count.files, evidence: isEvidence({ ...r, files: _count.files }) }));
   const signing: StepForSigning = {
     number: stepNumber(s), verificationDocument: s.verificationDocument,
@@ -166,8 +161,6 @@ function stepView(s: PlanWithDetail['steps'][number], holdBefore: { number: stri
     // Why each column still to sign can't be yet, by the step's own state (ADR-073); the role is checked on signing.
     waiting: Object.fromEntries(PARTIES.filter((p) => s[PARTY_COLUMN[p]] !== null && !signing.signed.includes(p))
       .flatMap((p) => { const why = signRefusal(signing, p); return why ? [[p, why]] : []; })) as Partial<Record<QualityParty, string>>,
-    // The nearest hold point before it not yet released: signing it is warned of, not refused (ADR-074).
-    holdBefore,
     // Sent back to the Afrinov Workshop, until column A is signed again (ADR-073).
     sentBack: last && (!a || a.signedAt < last.sentAt) ? { note: last.note, by: last.sentBy, at: last.sentAt.toISOString() } : null,
     // Who cleared each column, and when (ADR-061); the phone stays on the server, for the print.

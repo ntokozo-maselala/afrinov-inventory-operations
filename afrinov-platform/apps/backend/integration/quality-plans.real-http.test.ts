@@ -500,13 +500,11 @@ describe('Quality Control Plans over real HTTP', () => {
     expect((await workshop('DELETE', `${url}/A`)).status).toBe(200);
   });
 
-  it('signs several steps in one column at once, all or none, and warns of a hold point not yet released (ADR-074)', async () => {
-    type HoldStep = { id: string; number: string; verificationDocument: string | null; workshopCheck: string | null; signOffs: Record<string, unknown>; holdBefore: { number: string } | null };
+  it('signs several steps in one column at once, all or none (ADR-074)', async () => {
+    type HoldStep = { id: string; number: string; verificationDocument: string | null; workshopCheck: string | null; signOffs: Record<string, unknown> };
     const read = async () => (await workshop<{ stages: Array<{ steps: HoldStep[] }> }>('GET', `/quality-plans/${rev1.id}`)).body.stages.flatMap((st) => st.steps);
     const byNo = (steps: HoldStep[], n: string) => steps.find((st) => st.number === n)!;
     let steps = await read();
-    // 1.4 (QCP Approval) is held by A and B and not released: the steps after it are warned of it.
-    expect(byNo(steps, '1.5').holdBefore).toEqual({ number: '1.4', description: 'QCP Approval' });
     const many = (who: ReturnType<typeof client>, party: string, ids: string[]) => who<ApiErrorBody & { stages: Array<{ steps: HoldStep[] }> }>('POST', `/quality-plans/${rev1.id}/sign-offs`, { party, stepIds: ids });
     const easy = ['1.1', '1.3', '1.4'].map((n) => byNo(steps, n).id);
     // A step naming its document with no record of it: none of them is signed.
@@ -525,9 +523,9 @@ describe('Quality Control Plans over real HTTP', () => {
     steps = signed.body.stages.flatMap((st) => st.steps);
     expect(easy.every((id) => steps.find((st) => st.id === id)!.signOffs.A)).toBe(true);
     expect(await prisma.auditLogEntry.count({ where: { entityId: rev1.id, action: 'SIGN' } })).toBe(before + 3);
-    // Released by B as well, 1.4 warns no longer: the nearest hold before 1.5 is now 1.3, whose B is still to sign.
+    // No hold point is asked about: the plan carries no warning of one (ADR-079).
     expect((await many(quality, 'B', [byNo(steps, '1.4').id])).status).toBe(200);
-    expect(byNo(await read(), '1.5').holdBefore?.number).toBe('1.3');
+    expect(byNo(await read(), '1.5')).not.toHaveProperty('holdBefore');
   });
 
   it('signs a whole plan of 2000 steps in one call, well inside its transaction (ADR-074)', async () => {

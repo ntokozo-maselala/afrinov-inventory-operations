@@ -49,6 +49,7 @@ const LabourRates = importPage(() => import('./pages/LabourRates').then(m => ({ 
 const QualityPlans = importPage(() => import('./pages/Quality').then(m => ({ default: m.QualityPlans })));
 const ProjectQuality = importPage(() => import('./pages/Quality').then(m => ({ default: m.ProjectQuality })));
 const QualityWaiting = importPage(() => import('./pages/Quality').then(m => ({ default: m.QualityWaiting })));
+const DocumentSections = importPage(() => import('./pages/DocumentSections').then(m => ({ default: m.DocumentSections })));
 const NewQualityRecord = importPage(() => import('./pages/QualityRecords').then(m => ({ default: m.NewQualityRecord })));
 const EditDataPackIndex = importPage(() => import('./pages/DataPackIndex').then(m => ({ default: m.EditDataPackIndex })));
 const StockStatus = importPage(() => import('./pages/StockStatus').then(m => ({ default: m.StockStatus })));
@@ -229,6 +230,7 @@ export function App() {
         <Route path="/projects/:projectNumber" element={<RouteBoundary name="Project"><ProjectDetail /></RouteBoundary>} />
         {/* Before /quality/:projectNumber, which would read "waiting" as a project. */}
         <Route path="/quality/waiting" element={<RouteBoundary name="Approvals"><QualityWaiting /></RouteBoundary>} />
+        <Route path="/quality/sections" element={<RouteBoundary name="Data pack sections"><DocumentSections /></RouteBoundary>} />
         <Route path="/quality/:projectNumber/records/new" element={<RouteBoundary name="New quality record"><NewQualityRecord /></RouteBoundary>} />
         <Route path="/quality/:projectNumber/data-pack/index/edit" element={<RouteBoundary name="Edit data pack index"><EditDataPackIndex /></RouteBoundary>} />
         <Route path="/quality/:projectNumber" element={<RouteBoundary name="Quality plan"><ProjectQuality /></RouteBoundary>} />

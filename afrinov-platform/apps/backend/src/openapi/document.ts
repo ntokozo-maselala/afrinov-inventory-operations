@@ -38,7 +38,7 @@ import {
 } from '../modules/operations/project.routes.js';
 import {
   createQualityPlanSchema, createQualityRecordSchema, listQualityPlansQuerySchema, listQualityRecordsQuerySchema, qualityRecordActionSchema,
-  reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, signOffSchema, signManySchema, indexSignOffSchema,
+  reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, createDocumentSectionSchema, updateDocumentSectionSchema, signOffSchema, signManySchema, indexSignOffSchema,
 } from '../modules/quality/quality.routes.js';
 import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema, setTradeSchema } from '../modules/operations/recipient.routes.js';
 import {
@@ -1032,13 +1032,28 @@ export const OPERATIONS: Operation[] = [
     body: reviseQualityPlanSchema, errors: [400, 403, 404, 409],
   },
   {
+    method: 'get', path: '/quality-document-sections', tag: 'Quality', summary: "The data pack's document sections",
+    description: 'One list for every project (ADR-078), in order, retired sections too (active false: kept for the records and index items naming them, not offered). With view:quality, manage:quality or contribute:quality.',
+    errors: [403],
+  },
+  {
+    method: 'post', path: '/quality-document-sections', tag: 'Quality', summary: 'Add a data pack section',
+    description: 'Takes an Idempotency-Key. By the Quality Engineer or the Workshop Manager, while filing; added at the end of the list, its code made from its name. A name another section has, however spelt, is refused (409, details.code names it; restore a retired one instead).',
+    body: createDocumentSectionSchema, success: 201, errors: [403, 409],
+  },
+  {
+    method: 'patch', path: '/quality-document-sections/:code', tag: 'Quality', summary: 'Rename, move, retire or restore a data pack section',
+    description: 'By the Quality Engineer (ADR-078). A section is never deleted: retired, it is no longer offered and stays on what names it. Other is never retired (409); a name another section has is refused (409).',
+    permissions: [P.ManageQuality], body: updateDocumentSectionSchema, errors: [403, 404, 409],
+  },
+  {
     method: 'get', path: '/projects/:projectNumber/quality-records', tag: 'Quality', summary: "A project's quality records",
     description: "NCRs, concessions, technical queries, Certificates of Conformance, inspection reports, requests for inspection (with reportPrepared) and filed documents, oldest first; ?kind= for one kind. With view:quality, or for the project's own manager.",
     query: listQualityRecordsQuerySchema, errors: [403, 404],
   },
   {
     method: 'post', path: '/projects/:projectNumber/quality-records', tag: 'Quality', summary: 'Raise a quality record',
-    description: "Takes an Idempotency-Key. NCRs, queries and documents by the Quality Engineer or the Workshop Manager; a concession request by the Quality Engineer only (ADR-069); a COC by the Quality Engineer, only against the approved plan, with fields.issueDate (YYYY-MM-DD, today if not given), and optional fields.partNumber and fields.remarks (what it certifies, which names it; a job may have one per scope, ADR-068). A Request for Inspection (ADR-063) by the Workshop Manager or a Quality Engineer (ADR-070; fields.requestedAs records which, printed with the name), on a step (stepId) of the approved plan, with items, inspectionTypes and a proposedDate at least two days ahead (48 hours' notice); an inspection report by the Quality Engineer from an open request (inspectionRequestId), one at a time, its parts the request's items; a pressure test (ADR-065, ADR-067) likewise, only from a request ticking PRESSURE_TEST, one sheet per item, each with the test picked for it (fields.sheets[].testType: SINGLE_ACTING or DOUBLE_ACTING, with bore, rod, stroke, operating and test pressure and hydraulicFluid; or MECHANICAL_SEAL, with sealType, testPressure and testMedium); only the sections of the test picked are kept. A request asks for a pressure test by ticking PRESSURE_TEST and for the dimensional report by ticking anything else, and is closed once each is closed. Numbered NCR-<job>-001, CR-, TQ-, DOC-, RFI-, HCT-, and AFRI-COC-<job>. Needs manage:quality or contribute:quality.",
+    description: "Takes an Idempotency-Key. NCRs, queries and documents by the Quality Engineer or the Workshop Manager; a concession request by the Quality Engineer only (ADR-069); a COC by the Quality Engineer, only against the approved plan, with fields.issueDate (YYYY-MM-DD, today if not given), and optional fields.partNumber and fields.remarks (what it certifies, which names it; a job may have one per scope, ADR-068). A Request for Inspection (ADR-063) by the Workshop Manager or a Quality Engineer (ADR-070; fields.requestedAs records which, printed with the name), on a step (stepId) of the approved plan, with items, inspectionTypes and a proposedDate at least two days ahead (48 hours' notice); an inspection report by the Quality Engineer from an open request (inspectionRequestId), one at a time, its parts the request's items; a pressure test (ADR-065, ADR-067) likewise, only from a request ticking PRESSURE_TEST, one sheet per item, each with the test picked for it (fields.sheets[].testType: SINGLE_ACTING or DOUBLE_ACTING, with bore, rod, stroke, operating and test pressure and hydraulicFluid; or MECHANICAL_SEAL, with sealType, testPressure and testMedium); only the sections of the test picked are kept. A request asks for a pressure test by ticking PRESSURE_TEST and for the dimensional report by ticking anything else, and is closed once each is closed. Numbered NCR-<job>-001, CR-, TQ-, DOC-, RFI-, HCT-, and AFRI-COC-<job>. A document (ADR-078) is filed under an item of the project's data pack index (indexItemKey) and takes the item's section, or OTHER; before the project has an index, in an active section of the shared list (section). Needs manage:quality or contribute:quality.",
     body: createQualityRecordSchema, success: 201, errors: [403, 404, 409],
   },
   {
@@ -1067,12 +1082,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/projects/:projectNumber/data-pack', tag: 'Quality', summary: "A project's data pack: its index items and their records, gaps and versions",
-    description: "The index in use (its draft, else the signed one), the records under each item, records outside the pack, what is missing, and every version generated. With view:quality, or for the project's own manager.",
+    description: "The index in use (its draft, else the signed one), the records under each item, records outside the pack, the kinds of form no applicable item takes (unplaced, ADR-080), what is missing, and every version generated. With view:quality, or for the project's own manager.",
     errors: [403, 404],
   },
   {
     method: 'post', path: '/projects/:projectNumber/data-packs', tag: 'Quality', summary: 'Generate the next version of the data pack',
-    description: 'Takes an Idempotency-Key. The Quality Engineer only, from the plan in force and the index in use; gaps (an unsigned index or plan among them) are listed on it but do not stop a draft. The plan\'s page is its signed copy once uploaded, else the plan as printed for signing.',
+    description: 'Takes an Idempotency-Key. The Quality Engineer only, from the plan in force and the signed index, once nothing is missing (ADR-081): while anything is, it is refused with INVALID_STATE and the list in `details.gaps`. The version is a draft the Quality Engineer reviews, then approves. The plan\'s page is its signed copy once uploaded, else the plan as printed for signing.',
     permissions: [P.ManageQuality], success: 201, errors: [404, 409],
   },
   {
@@ -1101,12 +1116,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/data-pack-indexes/:id/sign-offs', tag: 'Quality', summary: 'Sign off a draft index as Afrinov Quality, which signs it',
-    description: "ADR-075 (amending ADR-071): the Quality Engineer alone approves the index. By role, so an Admin signs only by holding it. The sign-off keeps the signer's name and role, an optional remark up to 500 characters, and the SHA-256 of the items signed off; the index is signed and supersedes the one signed before, and changes only by a new revision. party, if given, is QUALITY. Answers with the index. Audited.",
+    description: "ADR-075 (amending ADR-071): the Quality Engineer alone approves the index, once something is filed under every applicable item (ADR-081; else INVALID_STATE, the items in `details.items`). By role, so an Admin signs only by holding it. The sign-off keeps the signer's name and role, an optional remark up to 500 characters, and the SHA-256 of the items signed off; the index is signed and supersedes the one signed before, and changes only by a new revision. party, if given, is QUALITY. Answers with the index. Audited.",
     body: indexSignOffSchema, success: 201, errors: [400, 403, 404, 409],
   },
   {
     method: 'post', path: '/data-pack-indexes/:id/signed-copy', tag: 'Quality', summary: 'Upload the signed, stamped index, which signs it',
-    description: "For a client who asks for the index signed on paper; otherwise it is signed off in the system (ADR-071). The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required. Supersedes the index signed before; a sign-off begun in the system gives way to it.",
+    description: "For a client who asks for the index signed on paper; otherwise it is signed off in the system (ADR-071). Like a sign-off, refused while an applicable item has nothing filed (ADR-081). The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required. Supersedes the index signed before; a sign-off begun in the system gives way to it.",
     permissions: [P.ManageQuality], consumes: 'application/octet-stream', errors: [404, 409, 413, 415],
   },
   {

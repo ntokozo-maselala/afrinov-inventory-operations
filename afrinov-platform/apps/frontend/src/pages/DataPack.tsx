@@ -27,6 +27,7 @@ import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDateTime } from '../lib/format';
 import { formatSize } from '../lib/backups';
+import { kindsInWords } from '../lib/dataPackIndex';
 import type { DataPackIndex } from './DataPackIndex';
 
 export interface PackVersion {
@@ -51,6 +52,8 @@ export interface PackOverview {
   index: { id: string; number: string; revision: number; status: 'DRAFT' | 'SIGNED' } | null;
   items: Array<{ key: string; name: string; fixed: string | null; applicable: boolean; records: Array<{ id: string; number: string; title: string; kind: string; files: number }> }>;
   outside: Array<{ id: string; number: string; title: string; kind: string }>;
+  /** ADR-080: the kinds of form no applicable item takes. */
+  unplaced?: string[];
   gaps: string[];
   packs: PackVersion[];
 }
@@ -61,7 +64,11 @@ interface ProjectIndexes { number: string; signed: DataPackIndex | null; draft: 
 const STATUS_TONE = { DRAFT: 'warning', APPROVED: 'success', SUPERSEDED: 'neutral' } as const;
 const STATUS_LABEL = { DRAFT: 'Draft', APPROVED: 'Approved', SUPERSEDED: 'Superseded' } as const;
 
-export function DataPackPanel({ projectNumber, closed }: { projectNumber: string; closed: boolean }) {
+export function DataPackPanel({ projectNumber, closed, onOpenRecord }: {
+  projectNumber: string; closed: boolean;
+  /** Opens a filed record on the Records tab. */
+  onOpenRecord?: (id: string) => void;
+}) {
   const enc = encodeURIComponent(projectNumber);
   const { user } = useAuth();
   const { hasPermission } = usePermissions();
@@ -120,6 +127,11 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
   if (overview.error && !overview.stale) return <ErrorState error={overview.error} onRetry={overview.reload} />;
   if (!o) return null;
   const latest = o.packs[0];
+  // ADR-081: a draft index is signed off only once every applicable item has something filed under it.
+  const unfilled = current?.status === 'DRAFT' && o.index?.id === current.id ? o.items.filter((i) => !i.fixed && i.applicable && i.records.length === 0).map((i) => i.name) : [];
+  const waitsForRecords = unfilled.length > 0;
+  // ADR-081: generated only once nothing is missing; the version is then reviewed and approved.
+  const canGenerate = o.hasPlan && !!current && o.gaps.length === 0;
   const columns: DataTableColumn<PackVersion>[] = [
     { key: 'version', header: 'Version', width: '6rem', render: (p) => <span className="text-num font-medium">v{p.version}</span> },
     { key: 'status', header: 'Status', width: '8rem', render: (p) => <Badge tone={STATUS_TONE[p.status]} dot>{STATUS_LABEL[p.status]}</Badge> },
@@ -150,7 +162,7 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
           <div>
             <h2 className="text-h3 text-surface-900">Index</h2>
             <p className="text-xs text-surface-500">
-              {current ? `${current.number} · Rev ${current.revision}` : 'What the pack will hold, agreed and signed before it is compiled.'}
+              {current ? `${current.number} · Rev ${current.revision}` : 'What the pack will hold, signed off once every applicable item has its records.'}
             </p>
           </div>
           {current && (
@@ -162,8 +174,8 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
               {current.signedIn === 'SYSTEM' && <Button size="sm" variant="secondary" onClick={() => void downloadFrom(`/data-pack-indexes/${current.id}/print`, `${current.number} Index Rev ${current.revision}.pdf`).catch((e: Error) => toast.error('Print failed', e.message))}>Print</Button>}
               {canManage && current.status === 'DRAFT' && (
                 <label className="inline-flex items-center">
-                  <span className="btn-secondary btn-sm cursor-pointer">Upload signed copy</span>
-                  <input type="file" accept="application/pdf,image/jpeg,image/png" className="sr-only" aria-label="Upload signed copy" onChange={(e) => void uploadSigned(e.target.files?.[0])} disabled={busy} />
+                  <span className={`btn-secondary btn-sm ${waitsForRecords ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>Upload signed copy</span>
+                  <input type="file" accept="application/pdf,image/jpeg,image/png" className="sr-only" aria-label="Upload signed copy" onChange={(e) => void uploadSigned(e.target.files?.[0])} disabled={busy || waitsForRecords} />
                 </label>
               )}
               {current.signedCopy && <Button size="sm" variant="ghost" onClick={() => void downloadFrom(`/data-pack-indexes/${current.id}/signed-copy`, current.signedCopy!.fileName).catch((e: Error) => toast.error('Download failed', e.message))}>Signed copy</Button>}
@@ -197,7 +209,13 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
                 <span className="flex-1 min-w-[12rem]">
                   {item.name}
                   {!item.fixed && item.applicable && (
-                    <span className="block text-xs text-surface-500">{item.records.length ? item.records.map((r) => r.number).join(', ') : 'No records filed under this item yet'}</span>
+                    <span className="block text-xs text-surface-500">{item.records.length
+                      ? item.records.map((r, n) => (
+                        <span key={r.id}>{n > 0 && '; '}{onOpenRecord
+                          ? <button type="button" className="btn-link text-left" onClick={() => onOpenRecord(r.id)}>{r.number} {r.title}</button>
+                          : <>{r.number} {r.title}</>}</span>
+                      ))
+                      : 'No records filed under this item yet'}</span>
                   )}
                 </span>
                 <span className="text-xs">{item.applicable ? 'Applicable' : 'Not applicable'}</span>
@@ -221,14 +239,24 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
                   <td className="p-2">{quality ? <span>Signed off in system{quality.remark && <span className="block text-xs text-surface-500">{quality.remark}</span>}</span> : '—'}</td>
                   <td className="p-2">{quality ? formatDateTime(quality.at) : '—'}</td>
                   <td className="p-2 text-right whitespace-nowrap">
-                    {current.status === 'DRAFT' && !quality && canManage && <Button size="sm" variant="primary" disabled={busy} aria-label="Sign-off as Afrinov Quality" onClick={() => setSigning(true)}>Sign-off</Button>}
+                    {current.status === 'DRAFT' && !quality && canManage && <Button size="sm" variant="primary" disabled={busy || waitsForRecords} aria-label="Sign-off as Afrinov Quality" onClick={() => setSigning(true)}>Sign-off</Button>}
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
         )}
+        {waitsForRecords && (
+          <p className="text-xs text-surface-600 mt-2" role="status" aria-label="Sign-off waits">
+            Signed off once something is filed under every applicable item. Still nothing under: {unfilled.join(', ')}. File a record under each, or mark it not applicable.
+          </p>
+        )}
 
+        {(o.unplaced ?? []).length > 0 && (
+          <p className="text-xs text-warning-700 mt-3" role="status">
+            {kindsInWords(o.unplaced!)} {o.unplaced!.length === 1 ? 'has' : 'have'} no item on this index: a record of {o.unplaced!.length === 1 ? 'this kind' : 'these kinds'} would be left out of the pack unless filed under an item by hand, from the record.
+          </p>
+        )}
         {o.outside.length > 0 && (
           <p className="text-xs text-surface-600 mt-3">
             Not in the pack (no applicable item takes {o.outside.length === 1 ? 'it' : 'them'}): {o.outside.map((r) => `${r.number} ${r.title}`).join('; ')}. File {o.outside.length === 1 ? 'it' : 'them'} under an item from the record, or make the item applicable.
@@ -239,14 +267,14 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
       <section className="surface-card p-4" aria-label="Gaps">
         <h2 className="text-h3 text-surface-900 mb-1">What is missing</h2>
         {o.gaps.length === 0
-          ? <p className="text-sm text-success-700">Nothing is missing: a version generated now can be approved.</p>
+          ? <p className="text-sm text-success-700">Nothing is missing: generate the data pack, review it, then approve it.</p>
           : <ul className="list-disc pl-5 text-sm space-y-1">{o.gaps.map((g) => <li key={g}>{g}</li>)}</ul>}
         {canManage && (
           <div className="mt-4">
-            <Button variant="primary" loading={busy} disabled={!o.hasPlan || !current} onClick={() => void act(() => api.post(`/projects/${enc}/data-packs`, {}, { idempotencyKey: packKey.keyFor({ projectNumber, at: o.packs.length }) }), 'New version generated', packKey)}>
+            <Button variant="primary" loading={busy} disabled={!canGenerate} onClick={() => void act(() => api.post(`/projects/${enc}/data-packs`, {}, { idempotencyKey: packKey.keyFor({ projectNumber, at: o.packs.length }) }), 'New version generated', packKey)}>
               {o.packs.length ? 'Generate a new version' : 'Generate the data pack'}
             </Button>
-            {o.gaps.length > 0 && <p className="text-xs text-surface-500 mt-2">A version with gaps is a draft to check; it is approved once they are closed.</p>}
+            {o.gaps.length > 0 && <p className="text-xs text-surface-500 mt-2">Generated once everything above is closed.</p>}
           </div>
         )}
       </section>
@@ -255,7 +283,7 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
         <h2 className="text-h3 text-surface-900 mb-2">Versions</h2>
         <DataTable
           ariaLabel="Data pack versions" isLoading={overview.loading} rowKey={(p) => p.id} rows={o.packs} columns={columns}
-          emptyState={<EmptyState title="No version yet" description={canManage ? 'Generate the data pack to check it.' : 'The Quality Engineer generates the data pack.'} />}
+          emptyState={<EmptyState title="No version yet" description={canManage ? 'Generated once nothing is missing, then reviewed and approved.' : 'The Quality Engineer generates the data pack once nothing is missing.'} />}
         />
       </section>
 
@@ -271,8 +299,8 @@ export function DataPackPanel({ projectNumber, closed }: { projectNumber: string
           onConfirm={() => void act(() => api.post(`/data-packs/${approving.id}/approve`, {}), `Version ${approving.version} approved`).then(() => setApproving(null))}
           title={`Approve version ${approving.version}?`}
           description={o.packs.some((p) => p.status === 'APPROVED')
-            ? 'It replaces the version approved before, as the pack that goes to the client with the job.'
-            : 'It becomes the pack that goes to the client with the job. A later version, once approved, replaces it.'}
+            ? 'Download and review it first. It replaces the version approved before, as the pack that goes to the client with the job.'
+            : 'Download and review it first. It becomes the pack that goes to the client with the job; a later version, once approved, replaces it.'}
           confirmLabel="Approve"
         />
       )}

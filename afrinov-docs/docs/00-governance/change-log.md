@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-002</b></td>
 <td align="center"><b><i>Documentation Change Log</i></b><br><i>Change Log</i></td>
-<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>10/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=440e56e287df -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-10 by="Sbonakaliso Ngcobo" body=8d9a455c36d0 -->
 
 # Documentation Change Log
 
@@ -15,6 +15,12 @@
 
 | Date | Document(s) | Change | Author |
 |---|---|---|---|
+| 2026-12-10 | `00-governance/decision-log.md` (ADR-081), `04-processes/quality-control.md` | The data pack index is signed off only once every applicable item has a record filed under it, and the data pack is generated only once nothing is missing; the Quality Engineer reviews the version, then approves it | Engineering |
+| 2026-12-10 | `00-governance/decision-log.md` (ADR-080), `04-processes/quality-control.md` | The index editor shows what each item takes as one line, read only ("Goes here automatically"; the section and form settings are no longer edited there), and the records filed under it; the editor and the Data pack tab warn when a kind of form has no item to go under (`unplaced` on `GET /projects/:projectNumber/data-pack`); the record form's index item list offers **Add an item to the index…**, returning to the record with the item chosen | Engineering |
+| 2026-12-10 | `00-governance/decision-log.md` (ADR-079), `04-processes/quality-control.md`, `AGENTS.md` | A hold point not yet released is no longer warned of: the note "Hold point … isn't released yet" is gone from Ready to sign, the sign-off dialog and the step's panel, and the plan no longer carries `holdBefore` | Engineering |
+| 2026-12-10 | `00-governance/decision-log.md` (ADR-078), `04-processes/quality-control.md`, `AGENTS.md` | A document is filed under an item of the project's data pack index once it has one, taking the item's section; the data pack sections become one list for every project (migration 105), added to while filing with like names shown first, kept by the Quality Engineer on the Data pack sections page, retired and never deleted | Engineering |
+| 2026-12-09 | `04-processes/quality-control.md` | A record is added on the Records tab only: the plan's **+ Add record** link on a step is removed, and a step waiting for its record points to the Records tab (`Quality.tsx`) | Engineering |
+| 2026-12-09 | `00-governance/decision-log.md` (ADR-077, ADR-076 superseded), `04-processes/quality-control.md`, `AGENTS.md` | Only a signed form goes in the data pack: a COC or pressure test as its latest signed copy alone, never the unsigned printed page; a form not signed yet stays out of every version, a draft included, and is a gap (`data-pack.service.ts`) | Engineering |
 | 2026-12-09 | `00-governance/decision-log.md` (ADR-076), `04-processes/quality-control.md`, `AGENTS.md` | The data pack carries each form the system prints (COC, pressure test, inspection report, concession) and the latest signed copy after it, no longer in its place (`data-pack.service.ts`) | Engineering |
 | 2026-12-09 | `04-processes/quality-control.md` | The data pack index, printed on its own and as the pack's index page, carries the Afrinov mark faint and centred behind each page, as Afrinov's paper index form has it (`index-pdf.ts`) | Engineering |
 | 2026-12-09 | `03-domain/business-transactions.md`, `04-processes/quality-control.md`, `07-data/database-schema.md`, `09-frontend/page-inventory.md`, `13-project-management/roadmaps/quality-control-roadmap.md`, `01-product/product-roadmap.md`, `apps/backend/README.md`, `AGENTS.md`, and the verification marker of every document citing ADR-073 to ADR-075 | Review of PR #237: the routes of ADR-073 and ADR-074 listed (`POST /quality-plans/:id/sign-offs`, `POST /quality-plan-steps/:id/send-back`) and the removed index routes taken out; the Director has no part in the index; `quality_step_send_backs` in the schema; migration 104 refuses a TRUNCATE of the send-backs too (rollback in `prisma/rollbacks/`); rollback 103 signs again only an index the Workshop signed or a signed copy signed. | Engineering |

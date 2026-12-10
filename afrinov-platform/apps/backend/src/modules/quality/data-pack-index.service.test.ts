@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../../shared/db.js', () => ({ prisma: {} }));
 const { pdfText } = await import('../../test-support/pdf-text.js');
-const { checkedItems, itemOf, indexNumber, printIndex, itemsHashOf, initialAndSurname } = await import('./data-pack-index.service.js');
+const { checkedItems, itemOf, indexNumber, printIndex, itemsHashOf, initialAndSurname, unplacedKinds } = await import('./data-pack-index.service.js');
 
 const base = [
   { name: 'Index', fixed: 'INDEX' as const },
@@ -87,5 +87,19 @@ describe('the printed index', () => {
     // One page, as the paper index: the footer at the foot of the page starts no second one.
     const { PDFDocument } = await import('pdf-lib');
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+  });
+});
+
+describe('unplacedKinds (ADR-080)', () => {
+  it('names the kinds of form no applicable item takes', () => {
+    const items = checkedItems([
+      { name: 'Index', fixed: 'INDEX' }, { name: 'QCP', fixed: 'QCP' },
+      { name: 'Certificates', defaultKinds: ['COC'] },
+      { name: 'Queries', defaultKinds: ['NCR', 'CONCESSION', 'TECHNICAL_QUERY'], applicable: false },
+      // An inspection report and a pressure test also go with the section they fall back to.
+      { name: 'Reports', defaultSection: 'INSPECTION' }, { name: 'Tests', defaultSection: 'TEST' },
+    ]);
+    expect(unplacedKinds(items)).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY']);
+    expect(unplacedKinds(items.filter((i) => i.name !== 'Tests'))).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'CYLINDER_TEST']);
   });
 });

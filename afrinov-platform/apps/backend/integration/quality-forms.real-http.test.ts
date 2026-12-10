@@ -9,7 +9,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
-import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
+import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, signWholePlan, startServer, type TestServer } from './helpers.js';
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000084_quality_forms.sql');
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000084_quality_forms/migration.sql');
@@ -137,22 +137,31 @@ describe('Quality forms over real HTTP', () => {
     expect((await print(doc.id)).status).toBe(400);
   });
 
-  it('puts the printed forms and their signed copies in the data pack, and counts a form not yet signed as a gap', async () => {
+  it('puts the signed forms in the data pack, and a form not yet signed is a gap that holds the pack back', async () => {
     const drafted = (await quality<Index>('POST', `/projects/${projectNumber}/data-pack-index`, {})).body;
     const items = drafted.items.map((i) => ({ ...i, applicable: !!i.fixed || ['Inspection Reports', 'Certificate of Conformance'].includes(i.name) }));
     expect((await quality('PATCH', `/data-pack-indexes/${drafted.id}`, { items })).status).toBe(200);
+    // The COC not signed yet still counts as filed under its item: the index is signed off (ADR-081).
+    expect((await quality('POST', `/data-pack-indexes/${drafted.id}/sign-offs`, {})).status).toBe(201);
+    // The NCR the rejected part raised is closed here, its own steps tested in quality-records: the plan and the pack wait on it.
+    await prisma.qualityRecord.updateMany({ where: { projectNumber, kind: 'NCR' }, data: { status: 'CLOSED' } });
+    await signWholePlan(plan as unknown as Parameters<typeof signWholePlan>[0], { A: workshop, B: quality, C: quality });
     const over = await quality<{ items: Array<{ name: string; records: Array<{ number: string }> }>; gaps: string[] }>('GET', `/projects/${projectNumber}/data-pack`);
     expect(over.body.items.find((i) => i.name === 'Inspection Reports')?.records.map((r) => r.number)).toEqual([report.number]);
-    expect(over.body.gaps).toContain(`${coc.number}: signed copy not uploaded`);
-    const draft = await quality<{ pageCount: number }>('POST', `/projects/${projectNumber}/data-packs`, {});
-    // Cover, the index's divider and its unsigned page, the plan's divider and page, then each item's divider and its form: the signed report, the printed COC.
-    expect(draft.body.pageCount).toBe(9);
+    expect(over.body.gaps).toEqual([`${coc.number}: signed copy not uploaded`]);
+    // Not generated while it is missing (ADR-081): an unsigned form never goes in, not even as a draft (ADR-077).
+    const held = await quality<ApiErrorBody & { error: { details: { gaps: string[] } } }>('POST', `/projects/${projectNumber}/data-packs`, {});
+    expect(held.status).toBe(409);
+    expect(held.body.error.details.gaps).toEqual([`${coc.number}: signed copy not uploaded`]);
     expect((await signedCopy(qualityToken, coc.id, await onePagePdf())).status).toBe(201);
-    const after = await quality<{ gaps: string[] }>('GET', `/projects/${projectNumber}/data-pack`);
-    expect(after.body.gaps.filter((g) => g.includes(coc.number))).toEqual([]);
-    // The COC as the system prints it stays, its signed copy after it (ADR-076).
-    const signed = await quality<{ pageCount: number }>('POST', `/projects/${projectNumber}/data-packs`, {});
-    expect(signed.body.pageCount).toBe(10);
+    expect((await quality<{ gaps: string[] }>('GET', `/projects/${projectNumber}/data-pack`)).body.gaps).toEqual([]);
+    // Signed, it goes in as its signed copy alone, behind its divider, never the unsigned page it was printed from:
+    // cover, the index's divider and page, the plan's divider and page, the report's divider and the report signed on
+    // screen, the COC's divider and its signed copy.
+    type Generated = { pageCount: number; sections: Array<{ label: string; records: string[] }> };
+    const signed = (await quality<Generated>('POST', `/projects/${projectNumber}/data-packs`, {})).body;
+    expect(signed.sections.find((x) => x.label === 'Certificate of Conformance')?.records).toEqual([coc.number]);
+    expect(signed.pageCount).toBe(9);
   });
 
   it('rolls migration 84 back and forward again, inside a transaction it then undoes', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { evidenceHoldRefusal, isEvidence, isHoldReleased, needsEvidence, signRefusal, takeBackRefusal, unreleasedHoldBefore, type StepForHold, type StepForSigning, type StepRecord } from './step-evidence.js';
+import { evidenceHoldRefusal, isEvidence, needsEvidence, signRefusal, takeBackRefusal, type StepForSigning, type StepRecord } from './step-evidence.js';
 
 const rec = (over: Partial<StepRecord> = {}): StepRecord => ({ id: 'r1', kind: 'DOCUMENT', status: 'FILED', number: 'DOC-1404-001', files: 1, ...over });
 const step = (over: Partial<StepForSigning> = {}): StepForSigning => ({
@@ -89,28 +89,5 @@ describe('the only evidence of a signed step', () => {
   it('holds nothing that isn\'t evidence, such as an NCR', () => {
     const ncr = rec({ id: 'n', kind: 'NCR', status: 'OPEN' });
     expect(evidenceHoldRefusal(ncr, step({ records: [ncr], signed: ['A'] }), 'withdrawn')).toBeNull();
-  });
-});
-
-describe('hold points (ADR-074)', () => {
-  const hold = (id: string, a: StepForHold['workshopCheck'], b: StepForHold['qualityCheck'], signed: StepForHold['signed'] = []): StepForHold =>
-    ({ id, number: id, description: 'Step ' + id, workshopCheck: a, qualityCheck: b, clientCheck: null, signed });
-
-  it('is released once everyone asked to hold it has signed', () => {
-    expect(isHoldReleased(hold('1.4', 'H', 'H', ['A']))).toBe(false);
-    expect(isHoldReleased(hold('1.4', 'H', 'H', ['A', 'B']))).toBe(true);
-    // Only the H columns hold it: B's R isn't waited for.
-    expect(isHoldReleased(hold('1.4', 'H', 'R', ['A']))).toBe(true);
-  });
-
-  it('warns of the nearest earlier hold point not yet released, and of none once released', () => {
-    const steps = [hold('1.1', 'S', 'R'), hold('1.2', 'H', 'H', ['A']), hold('1.3', 'S', 'V'), hold('1.4', 'R', 'H', ['A', 'B']), hold('1.5', 'S', 'S')];
-    expect(unreleasedHoldBefore(steps, '1.5')).toEqual({ number: '1.2', description: 'Step 1.2' });
-    expect(unreleasedHoldBefore(steps, '1.3')).toEqual({ number: '1.2', description: 'Step 1.2' });
-    // A hold point doesn't warn of itself, nor anything before the first.
-    expect(unreleasedHoldBefore(steps, '1.2')).toBeNull();
-    expect(unreleasedHoldBefore(steps, '1.1')).toBeNull();
-    steps[1] = hold('1.2', 'H', 'H', ['A', 'B']);
-    expect(unreleasedHoldBefore(steps, '1.5')).toBeNull();
   });
 });

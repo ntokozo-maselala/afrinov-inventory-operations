@@ -341,8 +341,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   plan also returns per step as `waiting`, so a new path that signs, or that
   withdraws a record or removes a file, reads it there. Several steps are
   signed at once through `QualityPlanService.signMany`, all or none, by the
-  same `signSteps` as one step (one read, one write); a hold point not released only warns (`holdBefore`,
-  `unreleasedHoldBefore`, ADR-074). In integration tests
+  same `signSteps` as one step (one read, one write); a hold point not released is neither refused nor warned of
+  (ADR-079, amending ADR-074). In integration tests
   `signWholePlan` files the evidence it needs (`fileEvidence`). On a revision's approval the step's records
   follow it (`pairSteps`: same stage and description, in order). There is
   no migration 78; the workshop's permission is `contribute:quality`.
@@ -382,9 +382,16 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
   82, 81, 80, 77; 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
-  `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 100 again for their later values.
+  `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 100 again for their later values, then 105.
+  A document's section is a row of `quality_document_sections` (ADR-078,
+  migration 105), one list for every project: added while filing, kept by
+  the Quality Engineer (`DocumentSectionService`), retired and never
+  deleted; a new path choosing a section calls `DocumentSectionService.check`.
+  Once a project has an index, a document is filed under one of its items
+  and takes the item's section (`documentSection`); in integration tests
+  file one with `filedIn` (`integration/helpers.ts`).
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
   builds each version from the plan in force and the records (`data-pack-pdf.ts`:
   pdfkit for the pages the system draws, `pdf-lib` to merge filed PDFs and
@@ -402,7 +409,11 @@ Use these forms; the older spellings still work but are deprecated or removed.
   a revision. Records go under an
   item by `index_item_key`, else by the item whose default section or kind
   matches (`itemOf` in `data-pack-index.service.ts`); a pack is approved only
-  from the signed index.
+  from the signed index. The index is signed (in the system or on paper) only
+  once every applicable item has a record filed (`unfilledItems`), and a pack
+  is generated only once `gapsOf` is empty, then reviewed and approved by the
+  Quality Engineer (ADR-081): in integration tests file under, or mark not
+  applicable, every item before signing, and sign the whole plan first.
 - **A client's person sees only their plans (ADR-061).** Someone whose only
   role is `CLIENT` holds no permissions and is given projects by an Admin
   (`client_project_access`, `clientProjects` on `/users`). The authentication
@@ -414,9 +425,9 @@ Use these forms; the older spellings still work but are deprecated or removed.
   COC prints from `quality/forms-pdf.ts`, as do the concession (QAS-003), the
   request for inspection (QAS-008) and the Dimensional Inspection Report, which are signed on screen
   (the logo is `afrinov-logo.ts`); the scan is a record file with
-  `signed_copy`, and in the pack the latest one follows the printed form, which
-  always stays (ADR-076); without it a COC or pressure test is a gap
-  (`SIGNED_FORMS`). A report signed on paper
+  `signed_copy`, and in the pack the latest one goes in alone, never the
+  unsigned page; without it a COC or pressure test stays out of the pack and
+  is a gap (`SIGNED_FORMS`, `notSignedYet`, ADR-077). A report signed on paper
   before ADR-064 still closes from its scan with a disposition per part (ADR-059).
 - **Project Control measures a job against what Sales sold it for (ADR-060).**
   A project's budget is an approved Sales RFQ accepted once the client orders

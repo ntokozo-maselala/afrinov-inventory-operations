@@ -73,6 +73,8 @@ export type IdempotencyEndpoint =
   | 'POST /quality-plans/:id/revisions'
   // Raising a quality record (ADR-051).
   | 'POST /projects/:projectNumber/quality-records'
+  // Adding a data pack section while filing (ADR-078).
+  | 'POST /quality-document-sections'
   // Generating a data pack (ADR-052).
   | 'POST /projects/:projectNumber/data-packs'
   // The data pack index and its revisions (ADR-053).

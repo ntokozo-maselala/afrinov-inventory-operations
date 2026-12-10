@@ -258,8 +258,23 @@ export async function tinyPdf(): Promise<Uint8Array> {
  * Files a document of the step's verification document on it, with a file, as the Workshop Manager does before
  * signing column A (ADR-073). Returns the record's id.
  */
+/**
+ * Where a document is filed (ADR-078): under the index item taking that section, else the first item open to records,
+ * when the project has an index; in the section itself before it has one.
+ */
+export async function filedIn(api: ReturnType<typeof client>, projectNumber: string, section: string): Promise<{ section: string } | { indexItemKey: string }> {
+  const res = await api<{ draft: IndexItems | null; signed: IndexItems | null }>('GET', `/projects/${projectNumber}/data-pack-index`);
+  const items = (res.status === 200 ? res.body.draft ?? res.body.signed : null)?.items;
+  if (!items) return { section };
+  const open = items.filter((i) => !i.fixed && i.applicable);
+  const item = open.find((i) => i.defaultSection === section) ?? open[0];
+  if (!item) throw new Error(`${projectNumber}'s index has no item to file under`);
+  return { indexItemKey: item.key };
+}
+type IndexItems = { items: Array<{ key: string; fixed: string | null; applicable: boolean; defaultSection: string | null }> };
+
 export async function fileEvidence(api: ReturnType<typeof client>, projectNumber: string, step: { id: string; number?: string; verificationDocument?: string | null }): Promise<string> {
-  const made = await api<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', section: 'OTHER', title: `${step.verificationDocument ?? 'Record'} for step ${step.number ?? ''}`.trim(), stepId: step.id });
+  const made = await api<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', ...(await filedIn(api, projectNumber, 'OTHER')), title: `${step.verificationDocument ?? 'Record'} for step ${step.number ?? ''}`.trim(), stepId: step.id });
   if (made.status !== 201) throw new Error(`Filing evidence for step ${step.id} failed with ${made.status}: ${JSON.stringify(made.body)}`);
   const up = await api('POST', `/quality-records/${made.body.id}/files`, await tinyPdf(), { 'x-file-name': 'evidence.pdf' });
   if (up.status !== 201) throw new Error(`Uploading evidence for step ${step.id} failed with ${up.status}: ${JSON.stringify(up.body)}`);
