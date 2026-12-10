@@ -126,12 +126,12 @@ export const STATUS_TONE: Record<RecordStatus, 'warning' | 'success' | 'neutral'
   ANSWERED: 'info', ISSUED: 'success', FILED: 'neutral', WITHDRAWN: 'neutral',
 };
 
-/** A section's name as compared, as the server compares it: case, spacing and punctuation ignored. */
-export const sectionKey = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** A section's name as compared, as the server compares it: case, accents, spacing and punctuation ignored. */
+export const sectionKey = (label: string) => label.normalize('NFKD').toLowerCase().replace(/\p{Diacritic}/gu, '').replace(/[^\p{Letter}\p{Number}]+/gu, ' ').trim();
 
 // Words every kind of section has, which say nothing about which one it is.
 const COMMON = new Set(['and', 'the', 'of', 'for', 'to', 'in', 'on', 'a', 'report', 'reports', 'record', 'records', 'copy', 'copies', 'document', 'documents', 'sheet', 'sheets']);
-const stem = (w: string) => w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '');
+const stem = (w: string) => w.replace(/ies$/, 'y').replace(/([^s])s$/, '$1');
 const words = (label: string) => sectionKey(label).split(' ').filter((w) => w.length > 2 && !COMMON.has(w)).map(stem);
 
 function distance(a: string, b: string): number {
@@ -150,7 +150,7 @@ function distance(a: string, b: string): number {
 
 /**
  * The sections a new name is like (ADR-078), so a section isn't added twice under two spellings: the same name, a
- * name differing by a slip of the keys, or one sharing a word that tells sections apart ("Hardness" in "Hardness
+ * name differing by a slip of the keys, one holding the other's words whole, or one sharing a word that tells sections apart ("Hardness" in "Hardness
  * tests" and "Hardness reports"). Retired ones count too: restoring one beats adding it again.
  */
 export function similarSections(label: string, sections: DocumentSectionRow[]): DocumentSectionRow[] {
@@ -160,7 +160,9 @@ export function similarSections(label: string, sections: DocumentSectionRow[]): 
   return sections.filter((s) => {
     const theirs = sectionKey(s.label);
     if (theirs === key || distance(theirs, key) <= Math.min(2, Math.floor(key.length / 4))) return true;
-    if (theirs.length >= 4 && (theirs.includes(key) || key.includes(theirs))) return true;
+    // One name whole inside the other, word for word ("NDT" in "NDT reports", not "other" in "Another").
+    const within = (a: string, b: string) => ` ${b} `.includes(` ${a} `);
+    if (theirs.length >= 4 && (within(key, theirs) || within(theirs, key))) return true;
     return words(s.label).some((w) => mine.has(w));
   });
 }

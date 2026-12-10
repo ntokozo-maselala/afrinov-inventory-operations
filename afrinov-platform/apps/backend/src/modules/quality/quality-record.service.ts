@@ -70,6 +70,7 @@ async function documentSection(projectNumber: string, input: { section?: string 
     const item = await checkIndexItem(projectNumber, input.indexItemKey, tx);
     return item.defaultSection ?? 'OTHER';
   }
+  if (input.indexItemKey) await checkIndexItem(projectNumber, input.indexItemKey, tx);
   if (!input.section) throw Errors.validation('Choose the data pack section the document goes in');
   return (await DocumentSectionService.check(input.section, tx)).code;
 }

@@ -13,8 +13,8 @@ export interface DocumentSection { code: string; label: string; position: number
 
 const select = { code: true, label: true, position: true, active: true } as const;
 
-/** The name as compared: case, spacing and punctuation ignored. */
-export const sectionKey = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** The name as compared: case, accents, spacing and punctuation ignored; letters of any script kept. */
+export const sectionKey = (label: string) => label.normalize('NFKD').toLowerCase().replace(/\p{Diacritic}/gu, '').replace(/[^\p{Letter}\p{Number}]+/gu, ' ').trim();
 
 /** A code for a new section, from its name: "Hardness reports" is HARDNESS_REPORTS. */
 export function codeOf(label: string, taken: Set<string>): string {
@@ -86,6 +86,9 @@ export const DocumentSectionService = {
       }
       if (input.active !== undefined && input.active !== was.active) {
         if (!input.active && code === 'OTHER') throw Errors.invalidState('Other is where a document goes when no section fits: it stays.');
+        // Every new index is copied from the default (ADR-057), so a section it names would come back on each one.
+        const named = !input.active ? await tx.dataPackIndexTemplateItem.findFirst({ where: { defaultSection: code }, select: { name: true } }) : null;
+        if (named) throw Errors.invalidState(`The default data pack index files "${named.name}" in ${was.label}, so every new index takes it: it stays.`);
         data.active = input.active;
         data.retiredAt = input.active ? null : new Date();
       }

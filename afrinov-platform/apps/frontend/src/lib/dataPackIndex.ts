@@ -42,8 +42,11 @@ export function placeRecords<T extends PlacingItem>(items: T[], records: Placing
 
 /** The kinds of form no applicable item takes: a record of one would be left out of the pack. */
 export function unplacedKinds(items: PlacingItem[]): string[] {
-  const open = items.filter((i) => !i.fixed && i.applicable !== false);
-  return FORM_KINDS.map((k) => k.value).filter((k) => !itemOf(open, { kind: k, section: null, indexItemKey: null }));
+  // Read as placeRecords places them: a kind whose own item is not applicable is left out, whatever else would take it.
+  return FORM_KINDS.map((k) => k.value).filter((k) => {
+    const item = itemOf(items, { kind: k, section: null, indexItemKey: null });
+    return !item || item.applicable === false;
+  });
 }
 
 /** "COCs and Pressure tests": the kinds named in a sentence. */

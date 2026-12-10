@@ -93,8 +93,8 @@ export const indexItemsSchema = z.object({
   })).max(60),
 });
 
-export const createDocumentSectionSchema = z.object({ label: z.string().max(200) });
-export const updateDocumentSectionSchema = z.object({ label: z.string().max(200).optional(), active: z.boolean().optional(), position: z.number().int().min(1).max(1000).optional() });
+export const createDocumentSectionSchema = z.object({ label: z.string().max(80) });
+export const updateDocumentSectionSchema = z.object({ label: z.string().max(80).optional(), active: z.boolean().optional(), position: z.number().int().min(1).max(1000).optional() });
 
 export const recordIndexItemSchema = z.object({ indexItemKey: z.string().max(64).nullable().optional() });
 
@@ -318,10 +318,9 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       .header('content-disposition', `attachment; filename="${fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"`).send(pdf);
   });
 
-  // ADR-078: the data pack's sections, one list for every project. Seen by whoever sees or files
-  // quality records; added by whoever files documents, kept by the Quality Engineer (the service checks roles).
-  app.get('/quality-document-sections', { preHandler: [app.authenticate] }, async (req) => {
-    if (!(await userHasPermission(req, PermissionCode.ViewQuality))) await requireRecords(req);
+  // ADR-078: the data pack's sections, one list for every project. Seen by anyone signed in (names only;
+  // a project's manager reads its records without a quality permission; a client is fenced out); added by whoever files documents, kept by the Quality Engineer (the service checks roles).
+  app.get('/quality-document-sections', { preHandler: [app.authenticate] }, async () => {
     return DocumentSectionService.list();
   });
 

@@ -368,7 +368,7 @@ describe('The plan in force, signed in the system', () => {
       const button = within(table).getByRole('button', { name: 'Sign-off 1.2 column A' });
       expect(button).toBeDisabled();
       expect(button).toHaveAttribute('title', expect.stringContaining('names its verification document (Drawing)'));
-      expect(within(table).getByText('No record yet: file it on the Records tab, then the step can be signed.')).toBeInTheDocument();
+      expect(within(table).getByText('No record yet: the step is signed once a record of it is filed on the step.')).toBeInTheDocument();
       // Records are added on the Records tab, never from a step of the plan.
       expect(within(table).queryByRole('link', { name: '+ Add record' })).not.toBeInTheDocument();
       expect(within(table).getByRole('link', { name: 'Raise NCR' })).toHaveAttribute('href', '/quality/AFRI-1404/records/new?kind=NCR&step=s-2');
@@ -387,7 +387,7 @@ describe('The plan in force, signed in the system', () => {
       })), draft: null, revisions: [] };
       renderProject();
       const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
-      expect(within(table).queryByText('No record yet: file it on the Records tab, then the step can be signed.')).not.toBeInTheDocument();
+      expect(within(table).queryByText('No record yet: the step is signed once a record of it is filed on the step.')).not.toBeInTheDocument();
       expect(within(table).getByRole('button', { name: 'NCR-1404-001 open' }).className).toContain('text-danger-700');
       expect(within(table).getByRole('button', { name: 'NCR-1404-002' }).className).toContain('text-surface-500');
       expect(within(table).getByRole('button', { name: 'Sign-off 1.2 column B' })).toBeDisabled();

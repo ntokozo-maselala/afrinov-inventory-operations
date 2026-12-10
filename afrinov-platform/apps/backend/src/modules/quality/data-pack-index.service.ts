@@ -154,12 +154,13 @@ export function itemOf(items: IndexItem[], r: { kind: string; section: string | 
 
 /**
  * The kinds of form no applicable item of the index takes (ADR-080): a record of one would be left out of the pack.
- * Read as itemOf reads them, an inspection report or pressure test also going with the section it fell back to.
+ * Read as the pack places them: itemOf over every item, so a kind whose own item is not applicable is left out
+ * even when an applicable item of the section it would fall back to exists.
  */
 export function unplacedKinds(items: IndexItem[]): string[] {
-  const open = items.filter((i) => !i.fixed && i.applicable);
   return FORM_KINDS.filter((k) => {
-    return !itemOf(open, { kind: k, section: null, indexItemKey: null });
+    const item = itemOf(items, { kind: k, section: null, indexItemKey: null });
+    return !item || !item.applicable;
   });
 }
 
@@ -169,7 +170,8 @@ export const inPack = (r: { kind: string; status: string }) =>
 
 /**
  * The applicable items with nothing filed under them, placed as the pack places records (ADR-081): the index is signed
- * off only once there are none. A form not signed yet counts as filed here; the pack still lists it as a gap.
+ * off only once there are none. A concession still waiting doesn't count as filed (it isn't in the pack, see inPack);
+ * another form not signed yet does, and the pack still lists it as a gap.
  */
 export async function unfilledItems(projectNumber: string, items: IndexItem[], db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
   const records = await db.qualityRecord.findMany({ where: { projectNumber }, select: { kind: true, status: true, section: true, indexItemKey: true } });

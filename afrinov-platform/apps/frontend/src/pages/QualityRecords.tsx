@@ -55,14 +55,14 @@ interface IndexInUse { revision: number; items: IndexItemOption[] }
 /**
  * The project's index in use (its draft, else the signed one): whether it has one, and the items records can be
  * filed under, without the Index and QCP. `signedOnly` is the signed revision when no draft is open: adding an item
- * to it starts the next revision (ADR-080).
+ * to it starts the next revision (ADR-080). `failed` is a load that failed: it says nothing of whether there is an index.
  */
-function useProjectIndex(projectNumber: string): { loaded: boolean; hasIndex: boolean; items: IndexItemOption[]; signedOnly: IndexInUse | null } {
+function useProjectIndex(projectNumber: string): { loaded: boolean; failed: unknown; retry: () => void; hasIndex: boolean; items: IndexItemOption[]; signedOnly: IndexInUse | null } {
   // Not asked for until the project is known: a record's dialog learns it only once the record has loaded.
   const idx = useApi<{ draft: IndexInUse | null; signed: IndexInUse | null }>(projectNumber ? `/projects/${encodeURIComponent(projectNumber)}/data-pack-index` : null);
   const inUse = idx.data ? idx.data.draft ?? idx.data.signed : null;
   return {
-    loaded: !!idx.data || !!idx.error, hasIndex: !!inUse, items: inUse?.items.filter((i) => !i.fixed) ?? [],
+    loaded: !!idx.data || !!idx.error, failed: idx.data ? null : idx.error, retry: idx.reload, hasIndex: !!inUse, items: inUse?.items.filter((i) => !i.fixed) ?? [],
     signedOnly: idx.data && !idx.data.draft ? idx.data.signed : null,
   };
 }
@@ -304,7 +304,8 @@ export function NewQualityRecord() {
   };
   const back = `/quality/${enc}?tab=records`;
   // ADR-080: back from adding an index item, the record put aside, with the new item chosen.
-  const [resumed] = useState(() => (params.get('resume') ? takeRecordDraft(projectNumber) : null));
+  // Taken whether or not the address says so: browser Back from the index editor comes here without it.
+  const [resumed] = useState(() => takeRecordDraft(projectNumber));
   const resumedItem = resumed ? params.get('item') : null;
 
   if (kindsRaisedBy(user).length === 0) {
@@ -437,8 +438,15 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
     navigate(addItemPath(projectNumber));
   }
 
+  /** An item chosen, or "Add an item…": a signed index changes only by a revision, said before it is started. */
+  function chooseItem(e: { target: { value: string } }) {
+    if (e.target.value !== ADD_ITEM) { setIndexItemKey(e.target.value); return; }
+    if (index.signedOnly) setAskingRevision(true); else addIndexItem();
+  }
+
   async function save() {
     setError(null);
+    if (kind === 'DOCUMENT' && index.failed) { setError("The project's data pack index couldn't be loaded: try again before filing the document."); return; }
     if (kind === 'DOCUMENT' && index.hasIndex && !indexItemKey) { setError('Choose the data pack index item the document is filed under.'); return; }
     if (kind === 'DOCUMENT' && !index.hasIndex && !section) { setError('Choose the data pack section the document goes in.'); return; }
     if (kind === 'INSPECTION_REQUEST') {
@@ -546,16 +554,14 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
         {kind === 'DOCUMENT' && (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {!index.loaded ? <Skeleton h={60} className="sm:col-span-2" /> : index.hasIndex ? (
+              {!index.loaded ? <Skeleton h={60} className="sm:col-span-2" /> : index.failed ? (
+                <ErrorState className="sm:col-span-2" error={index.failed} onRetry={index.retry} />
+              ) : index.hasIndex ? (
                 <Field
                   label="Data pack index item" htmlFor="rec-index" required className="sm:col-span-2"
                   help={chosenItem ? `Goes in the data pack under this item, in ${sectionNames.labelOf(chosenItem.defaultSection ?? 'OTHER')}.` : "Where it goes in the data pack: an item of the project's index."}
                 >
-                  <Select id="rec-index" value={indexItemKey} onChange={(e) => {
-                    if (e.target.value !== ADD_ITEM) { setIndexItemKey(e.target.value); return; }
-                    // A signed index changes only by a revision: said before it is started.
-                    if (index.signedOnly) setAskingRevision(true); else addIndexItem();
-                  }}>
+                  <Select id="rec-index" value={indexItemKey} onChange={chooseItem}>
                     <option value="">Choose…</option>
                     {fileUnderItems.map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}
                     {addsIndexItems && <option value={ADD_ITEM}>Add an item to the index…</option>}
@@ -694,9 +700,10 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
 
         {indexItems.length > 0 && kind !== 'INSPECTION_REQUEST' && kind !== 'DOCUMENT' && (
           <Field label="Data pack index item" htmlFor="rec-index" help="Where it goes in the data pack. Left as is, the item that takes this kind of record.">
-            <Select id="rec-index" value={indexItemKey} onChange={(e) => setIndexItemKey(e.target.value)}>
+            <Select id="rec-index" value={indexItemKey} onChange={chooseItem}>
               <option value="">By its section or kind</option>
-              {indexItems.map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}
+              {fileUnderItems.map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}
+              {addsIndexItems && <option value={ADD_ITEM}>Add an item to the index…</option>}
             </Select>
           </Field>
         )}

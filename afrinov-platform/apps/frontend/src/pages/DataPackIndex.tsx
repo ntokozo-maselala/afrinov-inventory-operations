@@ -24,7 +24,7 @@ import { useIdempotencyKey } from '../lib/idempotency';
 import { resumePath } from '../lib/recordDraft';
 import type { DocumentSection } from '../lib/qualityRecords';
 import { useDocumentSections } from '../hooks/useDocumentSections';
-import { KIND_LABEL, kindsInWords, placeRecords, unplacedKinds, type PlacingRecord } from '../lib/dataPackIndex';
+import { FORM_KINDS, itemOf, kindsInWords, placeRecords, unplacedKinds, type PlacingItem, type PlacingRecord } from '../lib/dataPackIndex';
 
 export interface IndexItem {
   key?: string | null;
@@ -85,6 +85,9 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
 }) {
   const [rows, setRows] = useState<Row[]>(() => toRows(startWithNew ? [...initial, blankItem()] : initial));
   const [newRow] = useState<number | null>(() => (startWithNew ? rows.at(-1)!.rowKey : null));
+  // The rows there before: the item added for a record is the last row not among them, the one opened with or one
+  // added in its place.
+  const [startKeys] = useState(() => new Set(rows.filter((r) => r.rowKey !== newRow).map((r) => r.rowKey)));
   // ADR-080: what an item takes automatically is shown as a line, not edited here.
   const sections = useDocumentSections();
   const placed = records ? placeRecords(rows, records) : null;
@@ -124,7 +127,7 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
               <div className="col-span-11 col-start-2 space-y-1 text-xs text-surface-600">
                 <p>
                   Goes here automatically:{' '}
-                  <span className="font-medium text-surface-800">{automatic(r, sections.labelOf)}</span>
+                  <span className="font-medium text-surface-800">{automatic(r, rows, sections.labelOf)}</span>
                 </p>
                 {placed && (
                   <p aria-label={`Item ${i + 1} filed`}>
@@ -155,7 +158,7 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
         ? 'flex justify-end gap-2 border-t border-surface-200 bg-surface-50 px-4 sm:px-6 py-3 rounded-b-lg sticky bottom-0'
         : 'flex justify-end gap-2 pt-2 mt-2 border-t border-surface-200'}>
         <Button variant="ghost" onClick={cancel} disabled={saving}>Cancel</Button>
-        <Button variant="primary" loading={saving} onClick={() => { const at = rows.findIndex((r) => r.rowKey === newRow); onSave(items(), at >= 0 ? at : null); }}>Save index</Button>
+        <Button variant="primary" loading={saving} onClick={() => { let at = -1; if (startWithNew) rows.forEach((r, j) => { if (!startKeys.has(r.rowKey)) at = j; }); onSave(items(), at >= 0 ? at : null); }}>Save index</Button>
       </div>
       {asPage && (
         <ConfirmDialog
@@ -170,9 +173,13 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
 
 const blankItem = (): IndexItem => ({ name: '', fixed: null, applicable: true, defaultSection: null, defaultKinds: [] });
 
-/** What an item takes automatically, in words: its documents' section and the forms it takes by kind. */
-function automatic(r: IndexItem, labelOf: (code: string | null | undefined) => string): string {
-  const parts = [...(r.defaultSection ? [`documents in ${labelOf(r.defaultSection)}`] : []), ...r.defaultKinds.map((k) => KIND_LABEL[k] ?? k)];
+/**
+ * What an item takes automatically, in words: its documents' section and the forms the pack places under it, as
+ * itemOf places them (an inspection report or pressure test with the section it falls back to on an older index).
+ */
+function automatic<T extends PlacingItem>(r: T, all: T[], labelOf: (code: string | null | undefined) => string): string {
+  const forms = FORM_KINDS.filter((k) => itemOf(all, { kind: k.value, section: null, indexItemKey: null }) === r).map((k) => k.label);
+  const parts = [...(r.defaultSection ? [`documents in ${labelOf(r.defaultSection)}`] : []), ...forms];
   return parts.length ? parts.join(', ') : 'nothing: only what is filed under it by name';
 }
 

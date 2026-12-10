@@ -16,7 +16,7 @@ vi.mock('../api/qualityFile', () => ({ downloadDataPack: mockDownload, downloadF
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: auth.id, roles: auth.roles } }) }));
 
 const { DataPackPanel } = await import('./DataPack');
-const { EditDataPackIndex } = await import('./DataPackIndex');
+const { EditDataPackIndex, IndexItemsEditor } = await import('./DataPackIndex');
 const { ToastProvider } = await import('../components/Toast');
 const { MemoryRouter, Routes, Route } = await import('react-router-dom');
 
@@ -372,6 +372,18 @@ describe('Index editor opened from a new record', () => {
     expect(await screen.findByText('Landed on /quality/AFRI-1404/records/new?resume=1&item=k-new-4')).toBeInTheDocument();
   });
 
+  it('returns with the item added in place of the one it opened with', async () => {
+    indexes = { ...indexes, draft: indexRev('DRAFT') };
+    mockPatch.mockImplementation(async (_path: string, body: { items: Array<Record<string, unknown>> }) => ({ ...indexRev('DRAFT'), items: body.items.map((i, n) => ({ ...i, key: i.key ?? `k-new-${n}` })) }));
+    renderForRecord();
+    expect(await screen.findByLabelText('Item 5 description')).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove item 5' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    fireEvent.change(screen.getByLabelText('Item 5 description'), { target: { value: 'Corrosion Application' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save index' }));
+    expect(await screen.findByText('Landed on /quality/AFRI-1404/records/new?resume=1&item=k-new-4')).toBeInTheDocument();
+  });
+
   it('edits the draft when there is one, and Cancel goes back to the record', async () => {
     indexes = { ...indexes, draft: indexRev('DRAFT') };
     renderForRecord();
@@ -381,5 +393,14 @@ describe('Index editor opened from a new record', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
     expect(await screen.findByText('Landed on /quality/AFRI-1404/records/new?resume=1')).toBeInTheDocument();
     expect(mockPost).not.toHaveBeenCalled();
+  });
+});
+
+describe('What an index item takes automatically', () => {
+  it('names the reports an Inspection or Test item takes when no item takes them by kind', () => {
+    render(<MemoryRouter><IndexItemsEditor withApplicable initial={[item('k-r', 'Reports', { defaultSection: 'INSPECTION' }), item('k-t', 'Tests', { defaultSection: 'TEST' }), item('k-c', 'Certificates', { defaultKinds: ['COC'] })]} saving={false} onCancel={() => undefined} onSave={() => undefined} /></MemoryRouter>);
+    expect(screen.getByRole('listitem', { name: 'Item 1' })).toHaveTextContent(/Goes here automatically: documents in .+, Inspection reports$/);
+    expect(screen.getByRole('listitem', { name: 'Item 2' })).toHaveTextContent(/Goes here automatically: documents in .+, Pressure tests$/);
+    expect(screen.getByRole('listitem', { name: 'Item 3' })).toHaveTextContent('Goes here automatically: COCs');
   });
 });

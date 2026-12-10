@@ -341,7 +341,8 @@ describe('Data pack index over real HTTP', () => {
     const listed = await workshop<Section[]>('GET', '/quality-document-sections');
     expect(listed.status).toBe(200);
     expect(listed.body.slice(0, 11).map((s) => s.code)).toEqual(['DRAWING', 'MATERIAL_CERTIFICATE', 'WELDING', 'NDE', 'PICKLING', 'INSPECTION', 'STRESS_RELIEF', 'TEST', 'CLIENT_SIGNED', 'PICTURE', 'OTHER']);
-    expect((await storeman('GET', '/quality-document-sections')).status).toBe(403);
+    // Only names: anyone signed in reads them (a project's manager files without a quality permission).
+    expect((await storeman('GET', '/quality-document-sections')).status).toBe(200);
     // Whoever files documents adds one; the same name however spelt is refused, naming the one there.
     const label = `Hardness reports ${run}`;
     const made = await workshop<Section>('POST', '/quality-document-sections', { label });
@@ -356,6 +357,10 @@ describe('Data pack index over real HTTP', () => {
     // Kept by the Quality Engineer: renamed, moved, retired and restored; Other always stays.
     expect((await workshop('PATCH', `/quality-document-sections/${added.code}`, { active: false })).status).toBe(403);
     expect((await quality('PATCH', '/quality-document-sections/OTHER', { active: false })).status).toBe(409);
+    // A section the default index names comes back on every new index: it stays too.
+    const kept = await quality<ApiErrorBody>('PATCH', '/quality-document-sections/DRAWING', { active: false });
+    expect(kept.status).toBe(409);
+    expect(kept.body.error.message).toContain('default data pack index');
     expect((await quality('PATCH', `/quality-document-sections/${added.code}`, { label: 'drawings' })).status).toBe(409);
     const moved = await quality<Section>('PATCH', `/quality-document-sections/${added.code}`, { position: 4 });
     expect(moved.body.position).toBe(4);

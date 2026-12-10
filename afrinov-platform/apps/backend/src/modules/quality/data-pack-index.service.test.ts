@@ -102,4 +102,15 @@ describe('unplacedKinds (ADR-080)', () => {
     expect(unplacedKinds(items)).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY']);
     expect(unplacedKinds(items.filter((i) => i.name !== 'Tests'))).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'CYLINDER_TEST']);
   });
+
+  it("names a kind whose own item is not applicable, though the section it would fall back to is", () => {
+    const items = checkedItems([
+      { name: 'Index', fixed: 'INDEX' }, { name: 'QCP', fixed: 'QCP' },
+      { name: 'Everything else', defaultKinds: ['COC', 'NCR', 'CONCESSION', 'TECHNICAL_QUERY'] },
+      { name: 'Pressure tests', defaultKinds: ['CYLINDER_TEST'], applicable: false },
+      { name: 'Reports', defaultSection: 'INSPECTION', defaultKinds: ['INSPECTION_REPORT'] }, { name: 'Tests', defaultSection: 'TEST' },
+    ]);
+    // The pack places a pressure test under its own item, not applicable, so it is left out.
+    expect(unplacedKinds(items)).toEqual(['CYLINDER_TEST']);
+  });
 });

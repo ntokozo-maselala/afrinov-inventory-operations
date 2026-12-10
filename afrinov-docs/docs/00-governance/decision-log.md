@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>10/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-10 by="Sbonakaliso Ngcobo" body=ed506cc89d29 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-10 by="Sbonakaliso Ngcobo" body=9d030b437d34 -->
 
 # Architecture & Product Decision Log
 
@@ -3379,7 +3379,9 @@ setting there at all.
   whoever edits the index (the Quality Engineer). The record is put aside in
   memory (`lib/recordDraft.ts`, never the browser's storage, so files and
   text stay in the tab), the editor opens with a new item ready to name, and
-  saving or cancelling returns to the record, the new item chosen. On a
+  saving returns to the record with the new item chosen; cancelling returns
+  to it as it was, no item chosen. Browser Back brings the record back too.
+  The list on a form (an NCR, a COC) offers it as well as a document's. On a
   signed index with no draft it asks first, then edits the signed items as
   the next revision, started only on saving (its idempotency key kept until the
   save succeeds, so a retried save reuses the revision), so cancelling leaves no empty revision.
@@ -3409,7 +3411,10 @@ keeping the Quality Engineer's own review before approval.
   item the job has nothing for is marked not applicable.
 - `DataPackService.generate` refuses while `gapsOf` lists anything, the
   index's own sign-off and the plan's clearances among them, returning them
-  in `details.gaps`. Every version is complete.
+  in `details.gaps`, and refuses a version with a filed file it can't read.
+  Every version holds everything the index lists. A record no applicable
+  item takes is not a gap: it is left out, shown under "Not in the pack",
+  and the editor and Data pack tab warn of a kind no applicable item takes.
 - Approval stays a step of its own: the Quality Engineer downloads and
   reviews the version, then approves it; something found on review is put
   right and the pack generated again. No second reviewer.

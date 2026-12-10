@@ -790,7 +790,7 @@ function StepRecords({ step, signing, onOpenRecord }: { step: QualityStep; signi
       <span>{step.verificationDocument ?? ''}</span>
       {records.length > 0 && <span className="flex flex-wrap gap-1 mt-1">{records.map(chip)}</span>}
       {signing && step.needsEvidence && !evidence && (
-        <span className="block text-xs text-warning-700 mt-1">No record yet: file it on the Records tab, then the step can be signed.</span>
+        <span className="block text-xs text-warning-700 mt-1">No record yet: the step is signed once a record of it is filed on the step.</span>
       )}
       {/* Why the viewer's own column waits, besides a missing record (said above) or column A (empty beside it): an open NCR or inspection. */}
       {signing && !(step.needsEvidence && !evidence) && signing.parties.filter((p) => step.waiting?.[p] && (p === 'A' || !!step.signOffs?.A || step.workshopCheck === null)).map((p) => (

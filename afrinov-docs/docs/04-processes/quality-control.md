@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>10/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-10 by="Sbonakaliso Ngcobo" body=f92e5dfb5110 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-10 by="Sbonakaliso Ngcobo" body=63f7469c9bca -->
 
 # Process: Quality Control of a Project
 
@@ -205,10 +205,10 @@ approve, queries and NCRs.
    editor and the Data pack tab warn that a record of it would be left out of
    the pack unless filed under an item by hand, from the record.
 
-   **The sections** (ADR-078, Quality → **Data pack sections**,
-   `/quality-document-sections`) are one list for every project. Whoever
+   **The sections** (ADR-078, Quality → **Data pack sections**, the page
+   `/quality/sections`; the API is `/quality-document-sections`) are one list for every project. Whoever
    files documents adds one; the Quality Engineer renames, orders, retires
-   and restores them. A section is never deleted: retired, it is no longer
+   and restores them, though one the default index names stays. A section is never deleted: retired, it is no longer
    offered and stays on the records and index items that name it. Two
    sections never share a name, however it is spelt, and Other always
    stays.

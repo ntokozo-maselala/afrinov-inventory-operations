@@ -718,7 +718,7 @@ describe('A record', () => {
 });
 
 // ADR-080: an item the document should go under, added to the index from the record form, and the record kept.
-const { holdRecordDraft } = await import('../lib/recordDraft');
+const { holdRecordDraft, takeRecordDraft } = await import('../lib/recordDraft');
 describe('Adding an index item from a new record', () => {
   function renderWithEditor(path: string) {
     render(
@@ -750,6 +750,36 @@ describe('Adding an index item from a new record', () => {
     fireEvent.click(within(ask).getByRole('button', { name: 'Add an item' }));
     expect(await screen.findByText('Landed on /quality/AFRI-1404/data-pack/index/edit?add=1&from=record')).toBeInTheDocument();
     expect(mockPost).not.toHaveBeenCalled();
+    // Put aside as it was, for the trip back.
+    expect(takeRecordDraft('AFRI-1404')).toMatchObject({ kind: 'DOCUMENT', title: 'Paint inspection photo', files: [] });
+  });
+
+  it('offers it on the index item of a form too', async () => {
+    renderWithEditor('/quality/AFRI-1404/records/new?kind=NCR');
+    const form = await screen.findByRole('form', { name: 'New record' });
+    const pick = await within(form).findByLabelText(/Data pack index item/);
+    await waitFor(() => expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['By its section or kind', 'Pickle and passivate', 'Add an item to the index…']));
+    fireEvent.change(pick, { target: { value: '__add_item__' } });
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Add an item' }));
+    expect(await screen.findByText('Landed on /quality/AFRI-1404/data-pack/index/edit?add=1&from=record')).toBeInTheDocument();
+    expect(takeRecordDraft('AFRI-1404')).toMatchObject({ kind: 'NCR' });
+  });
+
+  it('comes back on browser Back too, without the address saying so', async () => {
+    holdRecordDraft('AFRI-1404', { kind: 'DOCUMENT', stepId: '', title: 'Weld map', revision: '', fields: {}, files: [] });
+    renderWithEditor('/quality/AFRI-1404/records/new?kind=DOCUMENT');
+    expect(await screen.findByLabelText(/What it is/)).toHaveValue('Weld map');
+  });
+
+  it("says when the project's index couldn't be loaded, rather than offering sections", async () => {
+    const base = mockGet.getMockImplementation()!;
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === '/projects/AFRI-1404/data-pack-index') throw Object.assign(new Error('down'), { code: 'SERVICE_UNAVAILABLE', status: 503 });
+      return base(path);
+    });
+    const form = await documentForm();
+    expect(await within(form).findByRole('button', { name: /try again/i })).toBeInTheDocument();
+    expect(within(form).queryByLabelText(/Data pack section/)).not.toBeInTheDocument();
   });
 
   it('is not offered to someone who does not edit the index', async () => {

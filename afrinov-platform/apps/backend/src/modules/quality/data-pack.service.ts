@@ -8,10 +8,10 @@
 // Before generating, the gaps are listed: an unsigned index, clearances on the
 // plan still to sign, an applicable item with nothing filed, a document with no
 // file, a data book step with no record, an NCR still open, a concession still
-// waiting, a record filed under an item the index no longer has as applicable. A pack can be generated with gaps, as a draft to check; each
+// waiting, a record filed under an item the index no longer has as applicable. A pack is generated only once
+// there are none, and every filed file can be read (ADR-081); each
 // generation is a new version, kept with the index it used. The Quality
-// Engineer approves the latest version only with no gaps (then or now, and no
-// file that could not be read), built from the
+// Engineer reviews it and approves the latest version only with no gaps still, built from the
 // signed index and the plan still in force, and nothing changed since; a
 // later approval supersedes it.
 import { Prisma, QualityPlanStatus } from '@prisma/client';
@@ -91,7 +91,7 @@ function itemsOf(g: Gathered) {
 }
 
 /**
- * A form not signed yet stays out of the pack, even a draft, and is a gap (ADR-077): a COC or pressure test until its
+ * A form not signed yet stays out of the pack and is a gap (ADR-077): a COC or pressure test until its
  * signed copy is uploaded, an inspection report until its readings are submitted and signed.
  */
 export const notSignedYet = (r: { kind: string; status: string; files: Array<{ signedCopy: boolean }> }) =>
@@ -263,6 +263,8 @@ export const DataPackService = {
         },
         sections: inThePack.map((i) => ({ key: i.key, label: i.name, fixed: i.fixed, applicable: i.applicable, records: i.records.map(toPack) })),
       });
+      // A filed file that could not be read would leave a version that can never be approved: refuse it instead.
+      if (built.problems.length > 0) throw Errors.invalidState(`A file in the pack could not be read: ${built.problems.slice(0, 3).join('; ')}${built.problems.length > 3 ? ` and ${built.problems.length - 3} more` : ''}. Upload it again, then generate the pack.`, { gaps: built.problems });
       const created = await tx.dataPack.create({
         data: {
           projectNumber, planId: plan.id, indexId: g.index.id, version, generatedById: actorId, generatedAt,

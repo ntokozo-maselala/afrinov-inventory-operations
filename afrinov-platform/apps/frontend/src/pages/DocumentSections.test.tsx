@@ -42,6 +42,11 @@ describe('similarSections', () => {
     expect(like('NDE')).toEqual(['NDE']);
     expect(like('Coating reports')).toEqual([]);
     expect(like('ab')).toEqual([]);
+    // A name inside another counts only word for word: "Another" isn't Other.
+    expect(like('Another')).toEqual([]);
+    expect(like('Other documents')).toEqual(['OTHER']);
+    // A plural is the same word: "certificates" is "certificate".
+    expect(similarSections('Certificates of conformity', [{ code: 'MILL', label: 'Mill certificate', position: 1, active: true }]).map((x) => x.code)).toEqual(['MILL']);
   });
 });
 

@@ -6,6 +6,10 @@ describe('data pack sections (ADR-078)', () => {
     expect(sectionKey('  Hardness   Reports ')).toBe(sectionKey('hardness reports'));
     expect(sectionKey('NDE reports & procedures')).toBe(sectionKey('NDE reports, procedures'));
     expect(sectionKey('Hardness reports')).not.toBe(sectionKey('Hardness report sheets'));
+    // Accents aside, letters of any script count: two names in another script aren't one name.
+    expect(sectionKey('Rapports de contrôle')).toBe(sectionKey('rapports de controle'));
+    expect(sectionKey('検査記録')).not.toBe(sectionKey('材料証明'));
+    expect(sectionKey('検査記録')).not.toBe('');
   });
 
   it("makes a section's code from its name, never one already taken", () => {

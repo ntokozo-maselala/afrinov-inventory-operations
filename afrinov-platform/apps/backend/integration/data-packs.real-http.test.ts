@@ -25,7 +25,7 @@ const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).
 interface Pack { id: string; version: number; status: string; pageCount: number; gaps: string[]; index: { revision: number; signed: boolean } | null; sections: Array<{ label: string; applicable: boolean; records: string[] }> }
 interface Item { key: string; name: string; fixed: string | null; applicable: boolean; defaultSection: string | null; defaultKinds: string[] }
 interface Index { id: string; revision: number; status: string; items: Item[] }
-interface Overview { number: string; index: { id: string; revision: number; status: string } | null; items: Array<{ name: string; applicable: boolean; records: Array<{ number: string }> }>; gaps: string[]; packs: Pack[] }
+interface Overview { number: string; index: { id: string; revision: number; status: string } | null; items: Array<{ name: string; applicable: boolean; records: Array<{ number: string }> }>; gaps: string[]; unplaced: string[]; packs: Pack[] }
 interface Step { id: string; number: string }
 interface Plan { id: string; stages: Array<{ steps: Step[] }> }
 interface ApiErrorBody { error: { code: string; message: string } }
@@ -123,7 +123,7 @@ describe('Data packs over real HTTP', () => {
     expect(res.body.index).toMatchObject({ revision: 0, status: 'DRAFT' });
     expect(res.body.items.filter((i) => i.applicable).map((i) => i.name)).toEqual(['Index', 'QCP – Quality Control Plan', 'Drawings']);
     // ADR-080: with only the drawings applicable, no item takes any form: each kind would be left out.
-    expect((res.body as unknown as { unplaced: string[] }).unplaced).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST']);
+    expect(res.body.unplaced).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST']);
     expect(res.body.gaps).toEqual([
       'Index Rev 0 is not signed off yet: the Quality Engineer signs it off as Afrinov Quality.',
       'Quality plan Rev 0: 6 of 6 clearances still to sign.',

@@ -1033,7 +1033,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/quality-document-sections', tag: 'Quality', summary: "The data pack's document sections",
-    description: 'One list for every project (ADR-078), in order, retired sections too (active false: kept for the records and index items naming them, not offered). With view:quality, manage:quality or contribute:quality.',
+    description: 'One list for every project (ADR-078), in order, retired sections too (active false: kept for the records and index items naming them, not offered). Names only: anyone signed in, as the manager of a project files records without a quality permission; a client is fenced out.',
     errors: [403],
   },
   {
@@ -1043,7 +1043,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'patch', path: '/quality-document-sections/:code', tag: 'Quality', summary: 'Rename, move, retire or restore a data pack section',
-    description: 'By the Quality Engineer (ADR-078). A section is never deleted: retired, it is no longer offered and stays on what names it. Other is never retired (409); a name another section has is refused (409).',
+    description: 'By the Quality Engineer (ADR-078). A section is never deleted: retired, it is no longer offered and stays on what names it. Other is never retired (409), nor a section the default index names, since every new index takes it (409); a name another section has is refused (409).',
     permissions: [P.ManageQuality], body: updateDocumentSectionSchema, errors: [403, 404, 409],
   },
   {
@@ -1087,7 +1087,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/projects/:projectNumber/data-packs', tag: 'Quality', summary: 'Generate the next version of the data pack',
-    description: 'Takes an Idempotency-Key. The Quality Engineer only, from the plan in force and the signed index, once nothing is missing (ADR-081): while anything is, it is refused with INVALID_STATE and the list in `details.gaps`. The version is a draft the Quality Engineer reviews, then approves. The plan\'s page is its signed copy once uploaded, else the plan as printed for signing.',
+    description: 'Takes an Idempotency-Key. The Quality Engineer only, from the plan in force and the signed index, once nothing is missing (ADR-081): while anything is, it is refused with INVALID_STATE and the list in `details.gaps`, as it is when a filed file cannot be read. The version is a draft the Quality Engineer reviews, then approves. The plan\'s page is its signed copy once uploaded, else the plan as printed for signing.',
     permissions: [P.ManageQuality], success: 201, errors: [404, 409],
   },
   {
