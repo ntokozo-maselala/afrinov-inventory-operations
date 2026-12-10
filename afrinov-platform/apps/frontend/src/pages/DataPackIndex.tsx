@@ -182,7 +182,8 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
 async function singleFile(recordId: string): Promise<{ blob: Blob; fileName: string }> {
   const r = await api.get<{ files: Array<{ id: string; fileName: string }> }>(`/quality-records/${encodeURIComponent(recordId)}`);
   const file = r.files[0];
-  if (!file) throw new Error('The record has no file now: open it from the Records tab.');
+  // Domain wording, shown as written (INVALID_STATE passes the client's check): the file went after the list loaded.
+  if (!file) throw { code: 'INVALID_STATE', message: 'The record has no file now: open it from the Records tab.' };
   return { blob: await fetchQualityFile(file.id), fileName: file.fileName };
 }
 

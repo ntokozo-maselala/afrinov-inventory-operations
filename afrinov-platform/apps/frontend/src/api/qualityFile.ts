@@ -80,11 +80,6 @@ export function uploadQualityFile(recordId: string, file: File): Promise<Quality
 /** A record's file as it was filed, to be shown before anyone saves it. */
 export const fetchQualityFile = (fileId: string): Promise<Blob> => fetchFrom(`/quality-files/${encodeURIComponent(fileId)}`);
 
-/** Downloads the file as it was filed, under its own name. */
-export function downloadQualityFile(fileId: string, fileName: string): Promise<void> {
-  return downloadFrom(`/quality-files/${encodeURIComponent(fileId)}`, fileName);
-}
-
 /** Downloads a version of a project's data pack (ADR-052). */
 export function downloadDataPack(packId: string, fileName: string): Promise<void> {
   return downloadFrom(`/data-packs/${encodeURIComponent(packId)}/pdf`, fileName);
