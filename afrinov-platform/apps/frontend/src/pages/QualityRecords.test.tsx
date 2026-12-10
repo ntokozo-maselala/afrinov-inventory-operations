@@ -6,15 +6,15 @@ import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { today } from '../lib/dates';
 
-const { mockGet, mockPost, mockPatch, mockDel, mockUpload, mockSigned, mockDownload, auth } = vi.hoisted(() => ({
-  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(), mockUpload: vi.fn(), mockSigned: vi.fn(), mockDownload: vi.fn(),
+const { mockGet, mockPost, mockPatch, mockDel, mockUpload, mockSigned, mockDownload, mockFetchFile, auth } = vi.hoisted(() => ({
+  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(), mockUpload: vi.fn(), mockSigned: vi.fn(), mockDownload: vi.fn(), mockFetchFile: vi.fn(),
   auth: { id: 'u-qe', roles: ['QUALITY_ENGINEER'] as string[] },
 }));
 vi.mock('../api/client', () => ({
   api: { get: mockGet, post: mockPost, patch: mockPatch, del: mockDel },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
-vi.mock('../api/qualityFile', () => ({ uploadQualityFile: mockUpload, downloadQualityFile: vi.fn(), uploadRecordSignedCopy: mockSigned, downloadFrom: mockDownload }));
+vi.mock('../api/qualityFile', () => ({ uploadQualityFile: mockUpload, fetchQualityFile: mockFetchFile, uploadRecordSignedCopy: mockSigned, downloadFrom: mockDownload }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: auth.id, name: 'M. Khoza', roles: auth.roles } }) }));
 
 const { RecordsPanel, RecordDialog, NewQualityRecord, earliestInspection } = await import('./QualityRecords');
@@ -693,6 +693,23 @@ describe('A record', () => {
     const approve = await screen.findByRole('dialog', { name: 'Approve this report?' });
     fireEvent.click(within(approve).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-records/r-1/actions', { action: 'APPROVE' }));
+  });
+
+  it('shows a file from its name before anyone saves it, with Download there', async () => {
+    current = record({ kind: 'DOCUMENT', number: 'DOC-1404-001', status: 'FILED', title: 'Mill certificate',
+      files: [{ id: 'f-7', fileName: 'test-gauge.jpg', contentType: 'image/jpeg', size: 9, uploadedAt: '2026-09-29T10:00:00.000Z', uploadedBy: { id: 'u-qe', name: 'Q. Engineer' } }] });
+    mockFetchFile.mockReset().mockResolvedValue(new Blob(['jpeg'], { type: 'image/jpeg' }));
+    const made = vi.fn(() => 'blob:shown');
+    Object.assign(URL, { createObjectURL: made, revokeObjectURL: vi.fn() });
+    renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: /DOC-1404-001/ });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'test-gauge.jpg' }));
+    const shown = await screen.findByRole('dialog', { name: 'test-gauge.jpg' });
+    expect(await within(shown).findByRole('img', { name: 'test-gauge.jpg' })).toHaveAttribute('src', 'blob:shown');
+    expect(mockFetchFile).toHaveBeenCalledWith('f-7');
+    // Shown, not saved: nothing is downloaded until Download is pressed.
+    expect(mockDownload).not.toHaveBeenCalled();
+    expect(within(shown).getByRole('button', { name: 'Download' })).toBeEnabled();
   });
 
   it('closes a report signed on paper before from its scan, with a disposition for each part (ADR-059)', async () => {

@@ -22,6 +22,8 @@ import { api } from '../api/client';
 import { presentError } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { resumePath } from '../lib/recordDraft';
+import { fetchQualityFile } from '../api/qualityFile';
+import { FilePreview } from '../components/FilePreview';
 import type { DocumentSection } from '../lib/qualityRecords';
 import { useDocumentSections } from '../hooks/useDocumentSections';
 import { FORM_KINDS, itemOf, kindsInWords, placeRecords, unplacedKinds, type PlacingItem, type PlacingRecord } from '../lib/dataPackIndex';
@@ -85,6 +87,8 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
 }) {
   const [rows, setRows] = useState<Row[]>(() => toRows(startWithNew ? [...initial, blankItem()] : initial));
   const [newRow] = useState<number | null>(() => (startWithNew ? rows.at(-1)!.rowKey : null));
+  // A filed record with a single file is shown as that file, here, before anyone saves it.
+  const [previewing, setPreviewing] = useState<PlacingRecord | null>(null);
   // The rows there before: the item added for a record is the last row not among them, the one opened with or one
   // added in its place.
   const [startKeys] = useState(() => new Set(rows.filter((r) => r.rowKey !== newRow).map((r) => r.rowKey)));
@@ -135,7 +139,9 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
                       ? 'Not applicable: nothing under it goes in the pack.'
                       : placed.get(r)!.length > 0
                         ? <>Filed:{' '}{placed.get(r)!.map((x, n) => (
-                          <span key={x.id}>{n > 0 && '; '}{recordHref
+                          <span key={x.id}>{n > 0 && '; '}{recordHref && x.files === 1
+                            ? <button type="button" className="btn-link" title="Shows its file; download it from there" onClick={() => setPreviewing(x)}>{x.number} {x.title}</button>
+                            : recordHref
                             ? <Link to={recordHref(x.id)} target="_blank" rel="noreferrer" className="btn-link" title="Opens the record in a new tab">{x.number} {x.title}</Link>
                             : <span className="text-surface-800">{x.number} {x.title}</span>}</span>
                         ))}</>
@@ -160,6 +166,7 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
         <Button variant="ghost" onClick={cancel} disabled={saving}>Cancel</Button>
         <Button variant="primary" loading={saving} onClick={() => { let at = -1; if (startWithNew) rows.forEach((r, j) => { if (!startKeys.has(r.rowKey)) at = j; }); onSave(items(), at >= 0 ? at : null); }}>Save index</Button>
       </div>
+      {previewing && <FilePreview key={previewing.id} file={{ fileName: `${previewing.number} ${previewing.title}` }} load={() => singleFile(previewing.id)} onClose={() => setPreviewing(null)} />}
       {asPage && (
         <ConfirmDialog
           open={discarding || leavingTo !== null} onClose={() => { setDiscarding(false); setLeavingTo(null); }}
@@ -169,6 +176,14 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
       )}
     </div>
   );
+}
+
+/** A record's only file, as filed: found on the record, then fetched. */
+async function singleFile(recordId: string): Promise<{ blob: Blob; fileName: string }> {
+  const r = await api.get<{ files: Array<{ id: string; fileName: string }> }>(`/quality-records/${encodeURIComponent(recordId)}`);
+  const file = r.files[0];
+  if (!file) throw new Error('The record has no file now: open it from the Records tab.');
+  return { blob: await fetchQualityFile(file.id), fileName: file.fileName };
 }
 
 const blankItem = (): IndexItem => ({ name: '', fixed: null, applicable: true, defaultSection: null, defaultKinds: [] });

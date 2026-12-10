@@ -51,8 +51,8 @@ async function sendFile<T>(path: string, file: File, tooBig: string): Promise<T>
   return data as T;
 }
 
-/** Downloads a file the API serves (a printed form, a signed copy, a pack), under the name given. */
-export async function downloadFrom(path: string, fileName: string): Promise<void> {
+/** Fetches a file the API serves, as it is: to be shown, or saved. */
+export async function fetchFrom(path: string): Promise<Blob> {
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, { headers: auth(), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -60,7 +60,12 @@ export async function downloadFrom(path: string, fileName: string): Promise<void
     throw new Error(networkError(err, 'GET').message);
   }
   if (!res.ok) throw new Error(await errorMessage(res));
-  triggerDownload(await res.blob(), fileName);
+  return res.blob();
+}
+
+/** Downloads a file the API serves (a printed form, a signed copy, a pack), under the name given. */
+export async function downloadFrom(path: string, fileName: string): Promise<void> {
+  triggerDownload(await fetchFrom(path), fileName);
 }
 
 function apiError(code: string, message: string): ApiError {
@@ -71,6 +76,9 @@ function apiError(code: string, message: string): ApiError {
 export function uploadQualityFile(recordId: string, file: File): Promise<QualityFileInfo> {
   return sendFile(`/quality-records/${encodeURIComponent(recordId)}/files`, file, 'is larger than 10 MB. Attach a smaller copy.');
 }
+
+/** A record's file as it was filed, to be shown before anyone saves it. */
+export const fetchQualityFile = (fileId: string): Promise<Blob> => fetchFrom(`/quality-files/${encodeURIComponent(fileId)}`);
 
 /** Downloads the file as it was filed, under its own name. */
 export function downloadQualityFile(fileId: string, fileName: string): Promise<void> {

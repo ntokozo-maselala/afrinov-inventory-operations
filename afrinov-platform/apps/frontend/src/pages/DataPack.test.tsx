@@ -4,15 +4,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
-const { mockGet, mockPost, mockPatch, mockDel, mockDownload, mockDownloadFrom, mockUploadSigned, auth } = vi.hoisted(() => ({
-  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(), mockDownload: vi.fn(), mockDownloadFrom: vi.fn(), mockUploadSigned: vi.fn(),
+const { mockGet, mockPost, mockPatch, mockDel, mockDownload, mockDownloadFrom, mockUploadSigned, mockFetchFile, auth } = vi.hoisted(() => ({
+  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(), mockDownload: vi.fn(), mockDownloadFrom: vi.fn(), mockUploadSigned: vi.fn(), mockFetchFile: vi.fn(),
   auth: { id: 'u-qe', roles: ['QUALITY_ENGINEER'] as string[] },
 }));
 vi.mock('../api/client', () => ({
   api: { get: mockGet, post: mockPost, patch: mockPatch, del: mockDel },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
-vi.mock('../api/qualityFile', () => ({ downloadDataPack: mockDownload, downloadFrom: mockDownloadFrom, uploadSignedIndex: mockUploadSigned }));
+vi.mock('../api/qualityFile', () => ({ downloadDataPack: mockDownload, downloadFrom: mockDownloadFrom, uploadSignedIndex: mockUploadSigned, fetchQualityFile: mockFetchFile }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: auth.id, roles: auth.roles } }) }));
 
 const { DataPackPanel } = await import('./DataPack');
@@ -402,5 +402,26 @@ describe('What an index item takes automatically', () => {
     expect(screen.getByRole('listitem', { name: 'Item 1' })).toHaveTextContent(/Goes here automatically: documents in .+, Inspection reports$/);
     expect(screen.getByRole('listitem', { name: 'Item 2' })).toHaveTextContent(/Goes here automatically: documents in .+, Pressure tests$/);
     expect(screen.getByRole('listitem', { name: 'Item 3' })).toHaveTextContent('Goes here automatically: COCs');
+  });
+});
+
+describe('A filed record in the index editor', () => {
+  it('shows a record with a single file as that file, and opens one with more as the record', async () => {
+    mockGet.mockReset().mockImplementation(async (path: string) => (path === '/quality-records/r-1'
+      ? { id: 'r-1', files: [{ id: 'f-1', fileName: 'GA drawing.pdf' }] } : SECTIONS_LIST));
+    mockFetchFile.mockReset().mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }));
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:shown'), revokeObjectURL: vi.fn() });
+    const records = [
+      { id: 'r-1', number: 'DOC-1404-001', title: 'GA drawing', kind: 'DOCUMENT', status: 'FILED', section: 'DRAWING', indexItemKey: null, files: 1 },
+      { id: 'r-2', number: 'DOC-1404-002', title: 'Weld map', kind: 'DOCUMENT', status: 'FILED', section: 'DRAWING', indexItemKey: null, files: 2 },
+    ];
+    render(<MemoryRouter><IndexItemsEditor withApplicable initial={[item('k-d', 'Drawings', { defaultSection: 'DRAWING' })]} records={records} recordHref={(id) => `/r/${id}`} saving={false} onCancel={() => undefined} onSave={() => undefined} /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'DOC-1404-002 Weld map' })).toHaveAttribute('href', '/r/r-2');
+    fireEvent.click(screen.getByRole('button', { name: 'DOC-1404-001 GA drawing' }));
+    // Named by the file once found, and shown, not saved.
+    const shown = await screen.findByRole('dialog', { name: 'GA drawing.pdf' });
+    expect(within(shown).getByTitle('GA drawing.pdf, shown')).toHaveAttribute('src', 'blob:shown');
+    expect(mockFetchFile).toHaveBeenCalledWith('f-1');
+    expect(mockDownloadFrom).not.toHaveBeenCalled();
   });
 });

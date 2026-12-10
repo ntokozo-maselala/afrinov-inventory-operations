@@ -3,7 +3,7 @@
 // shows, as items change, what is filed under each and what would be left out.
 
 export interface PlacingItem { key?: string | null; fixed: string | null; applicable?: boolean; defaultSection: string | null; defaultKinds: string[] }
-export interface PlacingRecord { id: string; number: string; title: string; kind: string; status: string; section: string | null; indexItemKey?: string | null }
+export interface PlacingRecord { id: string; number: string; title: string; kind: string; status: string; section: string | null; indexItemKey?: string | null; /** How many files it has, as listed. */ files?: number }
 
 /** The forms an item takes by kind, in the order the editor offers them. */
 export const FORM_KINDS = [

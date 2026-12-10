@@ -25,7 +25,8 @@ import { Icon } from '../components/Icon';
 import { StaleDataNotice } from '../components/StaleDataNotice';
 import { useToast } from '../components/Toast';
 import { api } from '../api/client';
-import { downloadFrom, downloadQualityFile, uploadQualityFile, uploadRecordSignedCopy } from '../api/qualityFile';
+import { downloadFrom, fetchQualityFile, uploadQualityFile, uploadRecordSignedCopy } from '../api/qualityFile';
+import { FilePreview } from '../components/FilePreview';
 import { presentError } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDate, formatDateTime } from '../lib/format';
@@ -825,6 +826,8 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
   const navigate = useNavigate();
   const rec = useApi<QualityRecord>(`/quality-records/${encodeURIComponent(recordId)}`);
   const [acting, setActing] = useState<Acting>(null);
+  // A file shown before it is saved (opened from its name), with Download there.
+  const [previewing, setPreviewing] = useState<{ id: string; fileName: string } | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [effective, setEffective] = useState<'' | 'yes' | 'no'>('');
   const [satisfied, setSatisfied] = useState<'' | 'yes' | 'no'>('');
@@ -974,7 +977,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
             <ul className="divide-y divide-surface-100 text-sm">
               {r.files.map((file) => (
                 <li key={file.id} className="py-1 flex flex-wrap items-center gap-2">
-                  <button type="button" className="underline text-left" onClick={() => void downloadQualityFile(file.id, file.fileName).catch((e: Error) => setError(e.message))}>{file.fileName}</button>
+                  <button type="button" className="underline text-left" title="Shows the file; download it from there" onClick={() => setPreviewing(file)}>{file.fileName}</button>
                   {file.signedCopy && <Badge tone="success">Signed copy</Badge>}
                   <span className="text-xs text-surface-500">{formatSize(file.size)} · {file.uploadedBy.name}, {formatDateTime(file.uploadedAt)}</span>
                   {can.removeFile(file.uploadedBy.id) && <Button size="sm" variant="ghost" aria-label={`Remove ${file.fileName}`} onClick={() => void removeFile(file.id, file.fileName)}>Remove</Button>}
@@ -1078,6 +1081,8 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
               {can.withdraw && <Button size="sm" variant="ghost" onClick={() => setActing('withdraw')}>Withdraw</Button>}
             </div>
           )}
+
+          {previewing && <FilePreview key={previewing.id} file={previewing} load={() => fetchQualityFile(previewing.id)} onClose={() => setPreviewing(null)} />}
 
           {confirming && (
             <ConfirmDialog

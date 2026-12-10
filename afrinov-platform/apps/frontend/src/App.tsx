@@ -9,6 +9,7 @@ import { ChangePasswordScreen } from './components/PasswordForms';
 import { PROCUREMENT_ENABLED } from './config/features';
 import { applyTheme, getAppearance } from './hooks/useAppearance';
 import { isClientOnly } from './hooks/usePermissions';
+import { returnPath } from './lib/returnPath';
 
 function importPage(
   importFn: () => Promise<{ default: React.ComponentType<unknown> }>,
@@ -114,9 +115,8 @@ function PublicOnly({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   if (loading) return <AuthLoading />;
   if (user) {
-    const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
     // Where the sign-in page sends them too, so the two never race to different pages.
-    return <Navigate to={from && from !== '/login' ? from : (landingPath || '/')} replace />;
+    return <Navigate to={returnPath(location.state) ?? (landingPath || '/')} replace />;
   }
   return <>{children}</>;
 }
