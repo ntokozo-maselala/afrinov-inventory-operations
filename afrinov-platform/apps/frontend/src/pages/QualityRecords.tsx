@@ -367,7 +367,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
   const [section, setSection] = useState<DocumentSection | ''>(initial?.section ?? '');
   const [revision, setRevision] = useState(resumed?.revision ?? '');
   const [f, setF] = useState<Record<string, string>>(resumed?.fields ?? {});
-  const [lists, setLists] = useState<Record<string, string[]>>({});
+  const [lists, setLists] = useState<Record<string, string[]>>(resumed?.lists ?? {});
   const [files, setFiles] = useState<File[]>(resumed?.files ?? []);
   const [indexItemKey, setIndexItemKey] = useState(resumedItem ?? '');
   // Files brought back from before the index was edited: the file box can't show them, so they are listed.
@@ -434,7 +434,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
 
   /** ADR-080: puts the record aside and opens the index editor with a new item; saving there brings it back. */
   function addIndexItem() {
-    holdRecordDraft(projectNumber, { kind, stepId, title, revision, fields: f, files });
+    holdRecordDraft(projectNumber, { kind, stepId, title, revision, fields: f, lists, files });
     navigate(addItemPath(projectNumber));
   }
 
@@ -703,7 +703,8 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
             <Select id="rec-index" value={indexItemKey} onChange={chooseItem}>
               <option value="">By its section or kind</option>
               {fileUnderItems.map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}
-              {addsIndexItems && <option value={ADD_ITEM}>Add an item to the index…</option>}
+              {/* Not on a report: its readings, entered against a request, aren't put aside. */}
+              {addsIndexItems && !REPORT_KINDS.includes(kind) && <option value={ADD_ITEM}>Add an item to the index…</option>}
             </Select>
           </Field>
         )}

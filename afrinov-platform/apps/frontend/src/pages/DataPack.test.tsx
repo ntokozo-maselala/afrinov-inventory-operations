@@ -194,8 +194,8 @@ describe('Data pack index', () => {
     expect(link).toHaveAttribute('href', '/quality/AFRI-1404?tab=records&record=r-1');
     expect(link).toHaveAttribute('target', '_blank');
     expect(screen.getByLabelText('Item 4 filed')).toHaveTextContent('Not applicable: nothing under it goes in the pack.');
+    expect(screen.getByRole('listitem', { name: 'Item 4' })).toHaveTextContent('Goes here automatically: nothing while it is not applicable');
     expect(screen.getByRole('listitem', { name: 'Item 3' })).toHaveTextContent('Goes here automatically: documents in Drawings');
-    expect(screen.getByRole('listitem', { name: 'Item 4' })).toHaveTextContent('Goes here automatically: nothing: only what is filed under it by name');
     // No item takes any form on this index: every kind would be left out.
     expect(screen.getByText('NCRs, Concessions, Technical queries, COCs, Inspection reports and Pressure tests have no item on this index')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Change what item/ })).not.toBeInTheDocument();

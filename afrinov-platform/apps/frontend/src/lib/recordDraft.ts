@@ -9,6 +9,8 @@ export interface RecordDraft {
   title: string;
   revision: string;
   fields: Record<string, string>;
+  /** What is ticked: an NCR's sources, a concession's changes and what it affects. */
+  lists?: Record<string, string[]>;
   files: File[];
 }
 

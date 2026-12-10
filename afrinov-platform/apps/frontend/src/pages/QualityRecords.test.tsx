@@ -757,12 +757,13 @@ describe('Adding an index item from a new record', () => {
   it('offers it on the index item of a form too', async () => {
     renderWithEditor('/quality/AFRI-1404/records/new?kind=NCR');
     const form = await screen.findByRole('form', { name: 'New record' });
+    fireEvent.click(within(form).getByLabelText('Quality'));
     const pick = await within(form).findByLabelText(/Data pack index item/);
     await waitFor(() => expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['By its section or kind', 'Pickle and passivate', 'Add an item to the index…']));
     fireEvent.change(pick, { target: { value: '__add_item__' } });
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Add an item' }));
     expect(await screen.findByText('Landed on /quality/AFRI-1404/data-pack/index/edit?add=1&from=record')).toBeInTheDocument();
-    expect(takeRecordDraft('AFRI-1404')).toMatchObject({ kind: 'NCR' });
+    expect(takeRecordDraft('AFRI-1404')).toMatchObject({ kind: 'NCR', lists: { sources: ['QUALITY'] } });
   });
 
   it('comes back on browser Back too, without the address saying so', async () => {

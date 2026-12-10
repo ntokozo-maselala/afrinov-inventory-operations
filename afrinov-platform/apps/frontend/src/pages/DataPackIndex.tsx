@@ -178,6 +178,7 @@ const blankItem = (): IndexItem => ({ name: '', fixed: null, applicable: true, d
  * itemOf places them (an inspection report or pressure test with the section it falls back to on an older index).
  */
 function automatic<T extends PlacingItem>(r: T, all: T[], labelOf: (code: string | null | undefined) => string): string {
+  if (r.applicable === false) return 'nothing while it is not applicable';
   const forms = FORM_KINDS.filter((k) => itemOf(all, { kind: k.value, section: null, indexItemKey: null }) === r).map((k) => k.label);
   const parts = [...(r.defaultSection ? [`documents in ${labelOf(r.defaultSection)}`] : []), ...forms];
   return parts.length ? parts.join(', ') : 'nothing: only what is filed under it by name';
