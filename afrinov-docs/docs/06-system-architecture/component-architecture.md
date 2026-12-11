@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-003 updated=2026-12-11 by="Ntokozo Maselala" body=863be176c891 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-003 updated=2026-12-11 by="Ntokozo Maselala" body=9d9a8bd03f5b -->
 
 # Component Architecture (Inventory module example)
 
@@ -79,10 +79,10 @@ South African time and pricing it). Crews and the at-risk flag are in
 in the browser (`lib/projectReportExport.ts`). Job cards (ADR-073) add
 `job-card.routes.ts`, `job-card.service.ts` (the cards, clock times and
 absences), `job-card.rules.ts` (hours, lunch and the cut-off, with no database),
-`job-card.reports.ts` (who is busy, and why a schedule is late), `timesheet-report.ts` (the period's
-timesheets and hours for pay), `job-card-pdf.ts` (the printed cards) and
-`job-card.job.ts` (the five-minute tick); the plan's links and dates are in
-`operations/schedule-plan.service.ts`.
+`job-card.reports.ts` (who is busy, and why a schedule under way is late),
+`timesheet-report.ts` (the period's timesheets and hours for pay),
+`job-card-pdf.ts` (the printed cards) and `job-card.job.ts` (the five-minute
+tick); the plan's links and dates are in `operations/schedule-plan.service.ts`.
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/inventory/` — file list

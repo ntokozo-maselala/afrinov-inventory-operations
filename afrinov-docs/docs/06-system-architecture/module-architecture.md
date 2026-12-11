@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-11 by="Ntokozo Maselala" body=3ee70d730f4f -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-11 by="Ntokozo Maselala" body=c3b32d441486 -->
 
 # Module Architecture
 
@@ -70,9 +70,10 @@ at-risk flag are written through `operations`' `ProjectScheduleService`. An
 approved job card writes its person's hours left on `project_step_crew` itself,
 then moves the steps' progress and dates through `settleProgress` and
 `settlePlan` (`operations/schedule-plan.service.ts`); the job cards job marks a
-step done when Stores has received its order (ADR-073). A project's close reads its
-`timesheets` and job cards (a day or card with time on the project waiting stops it), and a Sales
-RFQ that is a current budget can't be cancelled. `data-exceptions/` reads
+step done when Stores has received its order (ADR-073). A project's close reads
+its `timesheets` and job cards (a day with time on the project not yet approved
+stops it, as does a card with its work on it not yet approved or closed, hours
+entered or not), and a Sales RFQ that is a current budget can't be cancelled. `data-exceptions/` reads
 the rows `migration/` writes. None of these moves stock.
 
 ## Module boundary rule

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-006 updated=2026-12-11 by="Ntokozo Maselala" body=6d79bcb595ed -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-006 updated=2026-12-11 by="Ntokozo Maselala" body=76923acf50a1 -->
 
 # Developer Onboarding
 
@@ -256,8 +256,8 @@ quotation as its budget (`../04-processes/project-control.md`, "Before the
 first day is recorded"; `../12-operations/deployment.md`, 7.5). In
 integration tests, `integration/project-control.real-http.test.ts` shows how
 a budget, crews and approved days are set up.
-`integration/job-cards.real-http.test.ts` does the same for job cards (ADR-073),
-which stay off until `projects.jobCardsFrom` is set.
+`integration/job-cards.real-http.test.ts` shows crews, clock times
+and approved job cards (ADR-073), which stay off until `projects.jobCardsFrom` is set.
 
 ### Backups
 The `backup` service of the Compose stack (`apps/backend/backup`, ADR-037)
