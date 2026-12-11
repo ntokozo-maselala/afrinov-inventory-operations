@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-002</b></td>
 <td align="center"><b><i>Bounded Contexts</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=2d300cbf9905 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-11 by="Ntokozo Maselala" body=993b628a1897 -->
 
 # Bounded Contexts
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality, Sales and job tracking added against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality, Sales and job tracking added against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 ```
 +----------------------------+
@@ -65,6 +65,9 @@
                                     | ProjectBudget (+labour)    |
                                     | Timesheet (+entries,       |
                                     |  events), WorkActivity     |
+                                    | JobCard (+lines), ClockTime|
+                                    |  ClockingPerson, Absence   |
+                                    |  (ADR-073)                 |
                                     | reads steps, crews, orders |
                                     |  and the ledger            |
                                     +----------------------------+
@@ -112,7 +115,9 @@ runs), `health/`.
   spend and material quantities. Crews (`project_step_crew`) and the
   at-risk flag live on Operations' steps and schedules; a project is
   completed or cancelled only once every day with time on it is approved
-  (ADR-060).
+  (ADR-060). A job card takes its work from Operations' steps, and approving it
+  posts a working day and moves those steps' progress (ADR-073); the plan's
+  links and dates stay in Operations (`schedule-plan.service.ts`).
 
 ## Deployment note
 These are logical boundaries within a single modular-monolith deployment

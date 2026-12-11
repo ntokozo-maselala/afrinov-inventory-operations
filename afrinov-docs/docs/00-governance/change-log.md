@@ -4,17 +4,18 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-002</b></td>
 <td align="center"><b><i>Documentation Change Log</i></b><br><i>Change Log</i></td>
-<td align="center"><sub>Last updated</sub><br><b>10/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-10 by="Sbonakaliso Ngcobo" body=8d9a455c36d0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-11 by="Sbonakaliso Ngcobo" body=6810f0965c4f -->
 
 # Documentation Change Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 | Date | Document(s) | Change | Author |
 |---|---|---|---|
+| 2026-12-11 | `00-governance/` (decision log's marker, glossary), `01-product/` (capability map, charter, roadmap, scope, journeys, personas, stakeholders), `02-business-analysis/` (process model, business and functional requirements, rules, gap analysis, traceability, to-be), `03-domain/` (aggregates, contexts, transactions, events, model, overview, entity catalog, state machines), `04-processes/project-control.md`, `06-system-architecture/` (overview, components, data, modules, system context), `07-data/` (audit model, schema), `10-security/` (access control, threat model), `11-testing/` (pyramid, traceability), `12-operations/` (backup, deployment, error handling), `13-project-management/` (onboarding, project control and tracking roadmaps), `14-validation/uat-plan.md`, `docs/backend/architecture/`, `docs/engineering/` (database assurance, testing guide), the READMEs, `task_context.md`, `workbook-replacement-roadmap.md`, `CHANGELOG.md`, `AGENTS.md` | Job cards (ADR-073), merged as PR #239, described wherever Project Control is: the card and its states, the HR role, clock times, absences, hours for pay, the plan's links, the lunch settings, migrations 100 to 104, the audit actions and the tests. Counts re-read from the code at 03c6d0a. | Engineering |
 | 2026-12-10 | `00-governance/decision-log.md` (ADR-082), `04-processes/quality-control.md` | The data pack index is signed off only once every applicable item has a record filed under it, and the data pack is generated only once nothing is missing; the Quality Engineer reviews the version, then approves it | Engineering |
 | 2026-12-10 | `00-governance/decision-log.md` (ADR-081), `04-processes/quality-control.md` | The index editor shows what each item takes as one line, read only ("Goes here automatically"; the section and form settings are no longer edited there), and the records filed under it; the editor and the Data pack tab warn when a kind of form has no item to go under (`unplaced` on `GET /projects/:projectNumber/data-pack`); the record form's index item list offers **Add an item to the index…**, returning to the record with the item chosen | Engineering |
 | 2026-12-10 | `00-governance/decision-log.md` (ADR-080), `04-processes/quality-control.md`, `AGENTS.md` | A hold point not yet released is no longer warned of: the note "Hold point … isn't released yet" is gone from Ready to sign, the sign-off dialog and the step's panel, and the plan no longer carries `holdBefore` | Engineering |

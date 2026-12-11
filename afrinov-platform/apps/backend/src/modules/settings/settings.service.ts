@@ -13,7 +13,7 @@ import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
 import { RolePermissions } from '../../shared/permissions.js';
 import { checkUnitOfMeasure } from '../../shared/units.js';
-import { parseClosedDays } from '../../shared/working-days.js';
+import { parseClosedDays, parseDay } from '../../shared/working-days.js';
 import { parseStepTemplates } from '../operations/project-schedule.rules.js';
 import { parseClock } from '../project-control/time-rules.js';
 
@@ -320,6 +320,9 @@ export const SETTING_CATALOG: readonly SettingDefinition[] = [
   // Project Control (ADR-060): capacity, and the overtime rules the owner set on 2 Dec 2026 (time-rules.ts).
   { key: 'projects.hoursPerDay', type: 'number', category: 'projects', description: "Hours in an ordinary working day. A person's capacity in a month is its working days (Monday to Friday, less closed days) times this. Planned hours above it show as overload.", default: 8, validate: RANGE(1, 24) },
   { key: 'projects.ordinaryDayStart', type: 'string', category: 'projects', description: 'When ordinary time starts on a weekday, as HH:MM. Time worked on a weekday before it is overtime.', default: '07:00', validate: CLOCK_BETWEEN('04:00', '12:00') },
+  // Lunch (ADR-073, amended 2026-12-09): taken off clocked time (job-card.rules.ts); keep the description in step with migration 104.
+  { key: 'projects.lunchFrom', type: 'string', category: 'projects', description: 'When lunch starts on a working day, as HH:MM. Lunch is taken off clocked time, only as far as someone was at work through it.', default: '12:00', validate: CLOCK_BETWEEN('10:00', '15:00') },
+  { key: 'projects.lunchMinutes', type: 'number', category: 'projects', description: 'How long lunch is, in minutes, from Lunch starts. 0 takes none off. A day already approved keeps the lunch it was approved with.', default: 60, validate: POS_INT(0, 120) },
   { key: 'projects.overtimeFrom', type: 'string', category: 'projects', description: 'When weekday overtime starts, as HH:MM. Time worked on a weekday from then on is overtime.', default: '17:00', validate: CLOCK_BETWEEN('12:00', '23:00') },
   { key: 'projects.overtimeUntil', type: 'string', category: 'projects', description: 'The latest weekday overtime runs to, as HH:MM (24:00 is midnight). A day with time after it, or past midnight, needs a note before it is submitted.', default: '24:00', validate: CLOCK_BETWEEN('17:00', '24:00') },
   { key: 'projects.weekdayOvertimeRate', type: 'number', category: 'projects', description: "What an hour of weekday overtime costs a project, as a multiple of the trade's hourly rate.", default: 1.5, validate: RANGE(1, 5) },
@@ -329,6 +332,8 @@ export const SETTING_CATALOG: readonly SettingDefinition[] = [
   { key: 'projects.publicHolidays', type: 'string', category: 'projects', description: 'Public holidays, one per line as YYYY-MM-DD with an optional note after it. Time worked on them is overtime at the public holiday rate. List them in Closed days too, for working-day counts.', default: '', validate: parsed(parseClosedDays) },
   { key: 'projects.dailyOvertimeLimit', type: 'number', category: 'projects', description: 'Overtime hours in one day above which the day is flagged for whoever approves it. The Basic Conditions of Employment Act allows 3.', default: 3, validate: RANGE(0, 24) },
   { key: 'projects.weeklyOvertimeLimit', type: 'number', category: 'projects', description: 'Overtime hours in one week, Monday to Sunday, above which the day is flagged for whoever approves it. The Basic Conditions of Employment Act allows 10.', default: 10, validate: RANGE(0, 168) },
+  // Job cards (ADR-073): off until a day is set.
+  { key: 'projects.jobCardsFrom', type: 'string', category: 'projects', description: 'The day job cards start, as YYYY-MM-DD. From then on, every worker and contractor with a trade gets a job card each working morning, and their timesheet is filled in beside it. Leave blank to record days by hand, on Job cards under Days without a card.', default: '', validate: (v: unknown) => (v === '' || (typeof v === 'string' && parseDay(v)) ? null : 'Must be a date as YYYY-MM-DD, or blank.') },
 ] as const;
 
 const CATALOG_BY_KEY: Map<string, SettingDefinition> = new Map(SETTING_CATALOG.map((s) => [s.key, s]));

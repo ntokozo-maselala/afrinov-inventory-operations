@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-002</b></td>
 <td align="center"><b><i>Database Schema</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=c3988f0d89b3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-11 by="Sbonakaliso Ngcobo" body=933a34bc1671 -->
 
 # Database Schema
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09; the Project Control section (ADR-060) at migration 20260101000090, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09; the Project Control section (ADR-060) at migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 PostgreSQL 16, defined in `afrinov-platform/apps/backend/prisma/schema.prisma`
 and created by the SQL migrations in `prisma/migrations/` (history in
@@ -28,7 +28,7 @@ Quantities and money are `DECIMAL(18,4)`.
 | `user_roles` (UserRole) | user_id, role_id | composite PK; cascade on delete |
 | `role_permissions` (RolePermission) | role_id, permission_id | composite PK; cascade on delete |
 
-`RoleName`: ADMIN, STORE_CONTROLLER, PROCUREMENT, APPROVER, TECHNICIAN, VIEWER, PROCUREMENT_MANAGER, DIRECTOR, CEO, WORKSHOP_MANAGER, SALES, QUALITY_ENGINEER, TIMEKEEPER (ADR-060, migration 88), CLIENT (ADR-061, migration 91).
+`RoleName`: ADMIN, STORE_CONTROLLER, PROCUREMENT, APPROVER, TECHNICIAN, VIEWER, PROCUREMENT_MANAGER, DIRECTOR, CEO, WORKSHOP_MANAGER, SALES, QUALITY_ENGINEER, TIMEKEEPER (ADR-060, migration 88), HR (ADR-073, migration 100), CLIENT (ADR-061, migration 91).
 
 ## Master data
 | Table (model) | Key columns | Constraints and notes |
@@ -118,6 +118,14 @@ ADR-060 (migrations 88, 89 and 90; 89 and 90 have tested rollbacks, 88 none, as 
 | `timesheets` (Timesheet) | recipient_id, work_date, status, clock_in, clock_out, note, recorded/submitted/decided by and at, return_reason, rules (JSON, at approval) | (recipient_id, work_date) unique; CHECKs: clock-out after clock-in within 24 h, a submitted or approved day has its clock-out, a returned one its reason, not null or blank (migration 90) |
 | `time_entries` (TimeEntry) | timesheet_id, starts_at, ends_at, minutes, step_id or activity_id, note, ordinary/weekday_overtime/saturday/sunday/holiday minutes, labour_rate_id, hourly_rate, cost | CHECKs: a step or an activity, not both; minutes = the times, whole minutes, within 24 h; the five categories add up to the minutes; money ≥ 0. Step and activity FK restrict; index (step_id, starts_at) |
 | `timesheet_events` (TimesheetEvent) | timesheet_id, seq, kind, actor_id, at, from_status, to_status, reason, snapshot (JSON) | (timesheet_id, seq) unique, seq ≥ 1; only added. A draft never submitted can be discarded: its events go with it (cascade), and its last state, without rates or costs, is kept in the audit log (`TIMESHEET_DISCARD`) |
+| `project_step_links` (ProjectStepLink, ADR-073, migration 101) | step_id, after_id | the step starts after the other finishes; the service refuses a circle. `project_steps` gains phase and order_id, `project_step_crew` hours_per_day and left_minutes |
+| `clock_times` (ClockTime, ADR-073, migration 101) | recipient_id, work_date, clock_in, clock_out, loaded_by_id (who loaded it) | one a person a day; no clock_out counts as zero |
+| `job_cards` (JobCard, ADR-073) | recipient_id, work_date, status (OPEN, SUBMITTED, RETURNED, APPROVED, CLOSED), day_minutes, day_off (migration 102), issued_at, due_at | one a person a day; day_off: started by its person for a weekend or other closed day |
+| `job_card_lines` (JobCardLine, ADR-073) | card_id, position, step_id or activity_id, added (migration 102), planned_minutes, worked_minutes, outcome (FINISHED, MORE_NEEDED, NOT_STARTED), left_minutes, reason | the planned work is fixed when issued; added: put on by its person; CHECK: a step or an activity, never both; at most one line per step or activity on a card |
+| `absences` (Absence, ADR-073, migration 102) | recipient_id, work_date, kind (LEAVE, SICK, ABSENT), marked_by_id | one a person a day; marked by HR, so no card goes out |
+| `clocking_people` (ClockingPerson, ADR-073, migration 103) | person_no, name, recipient_id, set_by_id | (person_no, name) unique; who someone in the clocking file is here, null when left out |
+
+Migration 104 adds no table: it inserts the two lunch settings, `projects.lunchFrom` and `projects.lunchMinutes`.
 
 ## Inventory ledger
 | Table (model) | Key columns | Constraints and notes |

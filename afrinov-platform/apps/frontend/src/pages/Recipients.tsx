@@ -312,7 +312,7 @@ function RecipientForm({ initial, onCancel, onSaved }: {
         </Select>
       </Field>
       {holdsPin(type) && (
-        <Field label="User account" htmlFor="rcp-user" help="If this person also signs in to the system. A slip they issue or lend to themselves then shows on the Dashboard." error={accounts.error ? "Couldn't load the accounts." : null}>
+        <Field label="User account" htmlFor="rcp-user" help="Links their sign-in, so they can fill in their own job card. A slip they issue or lend to themselves then shows on the Dashboard." error={accounts.error ? "Couldn't load the accounts." : null}>
           <Select id="rcp-user" value={userId} onChange={(e) => setUserId(e.target.value)}>
             <option value="">No account</option>
             {(Array.isArray(accounts.data) ? accounts.data : []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}

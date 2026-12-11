@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-011</b></td>
 <td align="center"><b><i>Process: Project Control</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-03 by="Ntokozo Maselala" body=ead987afb1cf -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-11 by="Ntokozo Maselala" body=573673748046 -->
 
 # Process: Project Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 How a job is measured against what Sales sold it for: the quotation the client
 ordered becomes the project's budget, the project manager plans a crew with
@@ -31,8 +31,9 @@ Schedules, baselines and the board are described in the
 | Director (`view:project_budget`, `accept:project_budget`, `approve:time`) | Sees budget, spend and margin; may accept a budget; approves a day the Workshop Manager recorded, or stands in for them; as `approve:time` also keeps the workshop activities, can add or switch one off |
 | CEO (`view:project_budget`, `view:time`) | Sees budget, spend and margin, timesheets and overtime |
 | Project manager (the project's `managerId`) | Plans each step's crew and hours, marks a job at risk; sees that project's budget and spend |
-| Workshop Manager (`record:time`, `approve:time`, `view:time`) | Records days; approves days someone else recorded (a timekeeper, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade |
-| Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`, `view:reports`) | Records each person's day and submits it; views reports |
+| Workshop Manager (`record:time`, `approve:time`, `view:time`, `manage:labour_rates`) | Until job cards start, records days; approves days someone else recorded (a timekeeper, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade and the labour rates (`manage:labour_rates`) |
+| Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`, `view:reports`) | Until job cards start, records each person's day and submits it; views reports |
+| HR (`HR`: `load:clock_times`, `view:time`) | Loads the clock times job cards are measured against (ADR-073) |
 | Store controller (`manage:recipients`) | Keeps the recipients list, a worker's trade among it |
 | Quality Engineer | Sees the plan, crew and hours like everyone; no rand; records no time (D12) |
 | Everyone signed in | Sees schedules, crews, hours and material quantities of any project |
@@ -65,12 +66,13 @@ capacity by month, overtime by person and project, the project report
    workers and contractors who will do it, each with planned hours. Planned
    hours are effort: a one-day step can hold two hours, a crew of four on one
    day thirty-two.
-3. **Each day is recorded.** On Timesheets, the day sheet lists everyone with
-   a trade. *Record* opens the person's day with the plan's suggestion laid
+3. **Each day is recorded.** On a job card (below), or, on a day without one
+   before job cards start, on Job cards →
+   Days without a card (once they start, nobody records another person's), which lists everyone with a trade and no card. *Record* opens the person's day with the plan's suggestion laid
    out from the ordinary start; the timekeeper types the clock-in and
    clock-out and what each stretch of time went on (a schedule step or a
    workshop activity), then submits it.
-4. **The Workshop Manager approves it.** *Waiting for approval* lists the
+4. **The Workshop Manager approves it.** *To approve* lists the
    days submitted. The Workshop Manager approves a day, or sends it back
    saying what to put right. Nobody decides on a day they recorded, changed
    or submitted, or on their own day: one the Workshop Manager recorded is
@@ -81,6 +83,55 @@ capacity by month, overtime by person and project, the project report
    the *Report* (on screen, or downloaded as Excel or PDF), the board's hours
    and forecast cost columns, *Project control* (every open job) and
    *Capacity* read what was recorded.
+
+## Job cards (ADR-073)
+
+From the date set in `projects.jobCardsFrom`, the plan gives each worker a job
+card every working morning, and the timesheet beside it replaces recording the
+day by hand.
+
+1. The project manager plans phases, steps, what must finish first, and each
+   person's hours a day.
+2. When the ordinary day starts, everyone active with a trade gets a card. A
+   card with too little work shows the hours not planned; with too much, that
+   it is overbooked.
+3. The worker fills in hours and whether each job is finished, on a phone.
+   Nobody else can fill it in or send it for them. A worker's account is linked to their name on Recipients. Work that isn't on the card is
+   added: any job under way, or a workshop activity. A card sent by mistake is
+   taken back until it is decided.
+4. HR (`load:clock_times`) uploads the clocking system's Excel file, or types the
+   clock times, and marks who is on leave, sick or absent: they get no card.
+   A timesheet sent before the clock times, booking more hours than they hold
+   less lunch, goes back to its person as they are loaded, with a new cut-off.
+5. The Workshop Manager or the Director agrees, or sends it back. The hours are
+   posted as the person's working day, the plan moves, and a late job says why.
+6. Work on a weekend or other closed day has no card in the morning. The worker
+   starts their own on *My job card*, chooses from the jobs they are on that can
+   be worked on, or adds other work, and says why; it is then sent and agreed as any other.
+   *Everyone* names those with no sign-in, who can't fill in their own.
+7. A card not sent by midnight at the end of the next working day closes at
+   zero. The Workshop Manager or the Director may reopen one.
+
+*Timesheets* lists every timesheet of a period and where it stands: approved,
+waiting for approval, sent back (with the reason), not sent yet or closed at
+zero. There is no outright rejection: one that is wrong is sent back, put right
+and sent again. Only approved hours count towards a project.
+
+**Hours for pay** are by person, from the clock times less lunch, whatever was
+booked or approved. On an ordinary weekday, clocking in early isn't paid unless
+approved work began then. Excel has them on their own sheet.
+
+Lunch, the ordinary start and the overtime times are set under **Settings,
+Projects**: *Lunch starts* and *Lunch minutes* (12:00 for an hour to begin with;
+0 takes none off). Lunch comes off only as far as someone was at work through
+it. A change applies to days not yet approved; an approved day keeps the rules
+it was approved with.
+
+A finished step that has to be done again is given more hours with **Rework** on
+the project's schedule.
+
+"Who is busy" shows each person's booked and unallocated hours, overtime on a
+day with idle hours, and anyone unallocated for seven days.
 
 ## Business rules
 
@@ -136,7 +187,7 @@ approved under.
 2. Give the timekeeper an account with the Timekeeper role (Settings → Users).
 3. List the year's public holidays in Settings → Projects, in Public holidays
    and in Closed days.
-4. Check the workshop activities on Timesheets → Workshop activities.
+4. Check the workshop activities on Job cards → Days without a card.
 5. Accept each running job's quotation as its budget, and plan the crews.
 
 ## What the figures can't show
@@ -145,6 +196,7 @@ approved under.
   accommodation, travel) are at budget, and material "spent" is what was
   received at the order's price.
 - Labour is priced at the quotation's rates and the overtime multipliers, not
-  at wages: Project Control is not payroll.
+  at wages: Project Control is not payroll. It gives the hours for pay, not the pay.
 - Workshop consumables from Stores are overhead, not project spend (D9).
-- Leave isn't recorded, so *Not recorded* is a prompt, not a rule.
+- HR marks leave, sickness and absence on working days only (step 4 of job
+  cards); a day nobody has marked or recorded is a prompt, not a rule.

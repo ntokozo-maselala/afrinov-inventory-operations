@@ -21,8 +21,8 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
   onCancel: () => void; onSaved: (schedule: ProjectSchedule, message: string) => void;
 }) {
   const people = useApi<Candidate[]>(`/projects/${encodeURIComponent(projectNumber)}/crew-candidates`);
-  const [rows, setRows] = useState<Array<{ recipientId: string; hours: string }>>(
-    (step.crew ?? []).map((c) => ({ recipientId: c.recipientId, hours: String(Number(c.plannedHours)) })),
+  const [rows, setRows] = useState<Array<{ recipientId: string; hours: string; perDay: string }>>(
+    (step.crew ?? []).map((c) => ({ recipientId: c.recipientId, hours: String(Number(c.plannedHours)), perDay: c.hoursPerDay ? String(Number(c.hoursPerDay)) : '' })),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,13 +33,18 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
   // Hours of the rows with a person, to the cent of an hour: floats add 0.1 + 0.2 as 0.30000000000000004.
   const total = Number(rows.filter((r) => r.recipientId).reduce((s, r) => s + (HOURS.test(r.hours) ? Number(r.hours) : 0), 0).toFixed(2));
 
+  const badDaily = (v: string) => v.trim() !== '' && (!HOURS.test(v) || Number(v) <= 0 || Number(v) > 24);
+
   async function save() {
     setError(null);
     const chosen = rows.filter((r) => r.recipientId);
-    if (rows.some((r) => !r.recipientId && r.hours.trim() !== '')) { setError('Choose a person for each set of hours, or clear the hours.'); return; }
+    if (rows.some((r) => !r.recipientId && (r.hours.trim() !== '' || r.perDay.trim() !== ''))) { setError('Choose a person for each set of hours, or clear the hours.'); return; }
     if (chosen.some((r) => !HOURS.test(r.hours) || Number(r.hours) <= 0)) { setError('Give each person their planned hours: more than 0, to 2 decimal places.'); return; }
     if (new Set(chosen.map((r) => r.recipientId)).size !== chosen.length) { setError('Each person is on the crew once: add their hours together.'); return; }
-    const body = { crew: chosen.map((r) => ({ recipientId: r.recipientId, plannedHours: Number(r.hours) })) };
+    if (chosen.some((r) => badDaily(r.perDay))) { setError('Hours a day are more than 0 and at most 24, or blank.'); return; }
+    // Hours a day go with every row once anyone has them, so clearing one clears it.
+    const daily = rows.some((r) => r.perDay.trim()) || (step.crew ?? []).some((c) => c.hoursPerDay);
+    const body = { crew: chosen.map((r) => ({ recipientId: r.recipientId, plannedHours: Number(r.hours), ...(daily ? { hoursPerDay: r.perDay.trim() ? Number(r.perDay) : null } : {}) })) };
     setBusy(true);
     try {
       const saved = await api.put<ProjectSchedule>(`/project-steps/${step.id}/crew`, body, { idempotencyKey: idem.keyFor({ stepId: step.id, ...body }) });
@@ -85,12 +90,77 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
                   invalid={r.hours !== '' && !HOURS.test(r.hours)}
                   onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, hours: e.target.value } : x)))} aria-label={`Planned hours for ${person?.name ?? 'this person'}`} />
               </Field>
+              <Field label={i === 0 ? 'Hours a day' : ''} htmlFor={`crew-daily-${i}`} className="w-28">
+                <Input id={`crew-daily-${i}`} inputMode="decimal" className="text-right font-mono" value={r.perDay} invalid={badDaily(r.perDay)}
+                  onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, perDay: e.target.value } : x)))} aria-label={`Hours a day for ${person?.name ?? 'this person'}`} />
+              </Field>
               <Button size="sm" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Take ${person?.name ?? 'this person'} off the crew`}><Icon.Trash size={12} /></Button>
             </div>
           );
         })}
-        <Button size="sm" variant="secondary" leadingIcon={<Icon.Plus size={12} />} onClick={() => setRows([...rows, { recipientId: '', hours: '' }])}>Add a person</Button>
+        <Button size="sm" variant="secondary" leadingIcon={<Icon.Plus size={12} />} onClick={() => setRows([...rows, { recipientId: '', hours: '', perDay: '' }])}>Add a person</Button>
+        <p className="text-xs text-surface-500">Hours a day go on the person’s job card. Left blank, their hours are spread evenly to the step’s end.</p>
         <p className="text-xs text-surface-500">Only workers and contractors with a trade can be on a crew: the trade prices their hours and decides which allowance they count against. Set it on Recipients.</p>
+        {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+/** Opening a finished step again: who redoes the work, the hours it needs, and why (ADR-073). */
+export function ReworkDialog({ projectNumber, step, onCancel, onSaved }: {
+  projectNumber: string; step: ScheduleStep; onCancel: () => void; onSaved: (schedule: ProjectSchedule, message: string) => void;
+}) {
+  const people = useApi<Candidate[]>(`/projects/${encodeURIComponent(projectNumber)}/crew-candidates`);
+  const [who, setWho] = useState('');
+  const [hours, setHours] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [bad, setBad] = useState<'who' | 'hours' | 'why' | null>(null);
+  const idem = useIdempotencyKey('project-step-rework');
+  const refuse = (field: 'who' | 'hours' | 'why', message: string) => { setBad(field); setError(message); };
+
+  async function save() {
+    setError(null);
+    setBad(null);
+    if (!who) return refuse('who', 'Choose who does the work.');
+    if (!HOURS.test(hours) || Number(hours) < 0.25 || Number(hours) > 999) return refuse('hours', 'Give the hours it needs, from 0.25 to 999.');
+    if (!reason.trim()) return refuse('why', 'Say why it has to be done again.');
+    const body = { recipientId: who, hours: Number(hours), reason: reason.trim() };
+    setBusy(true);
+    try {
+      const saved = await api.post<ProjectSchedule>(`/project-steps/${step.id}/rework`, body, { idempotencyKey: idem.keyFor({ stepId: step.id, ...body }) });
+      idem.confirm();
+      onSaved(saved, `${step.name} is open again for rework.`);
+    } catch (err) {
+      idem.resolve(err);
+      setError(errorToast(err).description ?? errorToast(err).title);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open onClose={onCancel} size="md" title={`Rework ${step.name}`}
+      description="Opens the finished step again. The work is on the person’s job card from the next morning."
+      footer={(
+        <>
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>Open for rework</Button>
+        </>
+      )}
+    >
+      <div className="space-y-3">
+        {people.error && <p className="text-sm text-danger-700" role="alert">{errorToast(people.error).title}</p>}
+        <Field label="Who does it" htmlFor="rework-who" required>
+          <Select id="rework-who" invalid={bad === 'who'} value={who} onChange={(e) => setWho(e.target.value)}>
+            <option value="">Choose a person…</option>
+            {(people.data ?? []).filter((p) => p.trade).map((p) => <option key={p.id} value={p.id}>{p.name} · {p.trade!.role}</option>)}
+          </Select>
+        </Field>
+        <Field label="Hours needed" htmlFor="rework-hours" required><Input id="rework-hours" invalid={bad === 'hours'} inputMode="decimal" className="w-32" value={hours} onChange={(e) => setHours(e.target.value)} /></Field>
+        <Field label="Why" htmlFor="rework-why" required><Textarea id="rework-why" invalid={bad === 'why'} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Weld failed inspection" /></Field>
         {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
       </div>
     </Modal>

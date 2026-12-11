@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-003</b></td>
 <td align="center"><b><i>Business Transaction Catalogue</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-09 by="Sbonakaliso Ngcobo" body=fe9a2f40fec1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-11 by="Sbonakaliso Ngcobo" body=c96230a91fbc -->
 
 # Business Transaction Catalogue
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows changed or added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09; Project Control on 2026-12-03 against 03de161
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows changed or added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09; Project Control on 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 Each transaction lists the API operation that implements it, or **Planned**
 when no code path exists. Purchase-order and goods-receipt operations are
@@ -102,8 +102,12 @@ registered unless `PROCUREMENT_ENABLED=false`.
 | Plan a step's crew and hours (the project's manager, or `manage:project_schedule`: Admin) | `PUT /project-steps/:id/crew` |
 | Mark a schedule at risk, or clear it | `PUT /project-schedules/:id/at-risk` |
 | Record a working day, change it, discard a draft never submitted | `POST /timesheets`, `PUT /timesheets/:id`, `DELETE /timesheets/:id` |
-| Submit a day; approve it, send it back, or reopen an approved one, with a reason | `POST /timesheets/:id/submit`, `…/approve`, `…/return`, `…/reopen` |
+| Submit a day recorded without a job card; approve it, send it back, or reopen an approved one, with a reason | `POST /timesheets/:id/submit`, `…/approve`, `…/return`, `…/reopen` |
 | Keep the workshop activities | `POST /work-activities`, `PATCH /work-activities/:id` |
+| Fill in and send one's own job card, take it back, or start one for a day off (ADR-073) | `PUT /job-cards/:id`, `POST /job-cards/:id/take-back`, `POST /job-cards/mine` |
+| Approve a job card's timesheet, send it back, or reopen one approved or closed, with a reason | `POST /job-cards/:id/approve`, `…/return`, `…/reopen` |
+| Load a day's clock times; say who someone in the clocking file is; mark leave, sickness or absence (HR) | `PUT /clock-times/:date`, `PUT /clocking-people`, `PUT /absences` |
+| Give a finished step more hours (rework) | `POST /project-steps/:id/rework` |
 
 ## Reporting
 | Transaction | API |

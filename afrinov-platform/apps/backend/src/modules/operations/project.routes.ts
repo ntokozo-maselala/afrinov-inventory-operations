@@ -73,6 +73,9 @@ export const addStepSchema = z.object({
   baselineEnd: day.nullable().optional(),
   assigneeId: z.uuid().nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
+  phase: z.string().max(60).nullable().optional(),
+  after: z.array(z.uuid()).max(60).optional(),
+  orderId: z.uuid().nullable().optional(),
   reason: z.string().max(500).optional(),
 });
 
@@ -88,6 +91,9 @@ export const updateStepSchema = z.object({
   progress: z.number().int().min(0).max(100).optional(),
   assigneeId: z.uuid().nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
+  phase: z.string().max(60).nullable().optional(),
+  after: z.array(z.uuid()).max(60).optional(),
+  orderId: z.uuid().nullable().optional(),
   shiftLaterBy: z.number().int().min(-260).max(260).optional(),
 });
 

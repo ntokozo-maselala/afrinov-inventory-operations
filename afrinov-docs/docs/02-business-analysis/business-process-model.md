@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-002</b></td>
 <td align="center"><b><i>Business Process Model (Overview)</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-002 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=9512f829d797 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-002 updated=2026-12-11 by="Ntokozo Maselala" body=4da0d390c7ab -->
 
 # Business Process Model (Overview)
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; process list against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; process list against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 Detailed versions of each process live in `04-processes/`. This is the map.
 
@@ -47,8 +47,9 @@ SUPPLIER                 STORES                    PROJECT / WORKSHOP
     plan, its records and the data pack; moves no stock (ADR-049 to ADR-059 and ADR-061 to ADR-072)
 11. Project Control (`04-processes/project-control.md`): a job's budget from
     the quotation the client ordered, crews, working days recorded and
-    approved, overtime, and hours and spend against the budget; moves no
-    stock (ADR-060)
+    approved, overtime, and hours and spend against the budget; and job
+    cards, each worker's day from the plan with their own timesheet (ADR-073);
+    moves no stock (ADR-060)
 
 ## Implemented sub-processes not in the original map
 - Stock count by location, posting differences as adjustments

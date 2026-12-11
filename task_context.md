@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-008</b></td>
 <td align="center"><b><i>Task Context</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-12-03 by="Ntokozo Maselala" body=0fcd47816a5d -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-12-11 by="Ntokozo Maselala" body=c8113f7aa2e3 -->
 
 # Task Context
 
@@ -45,7 +45,10 @@ sold for: its budget from the quotation the client ordered, crews, working
 days recorded by a timekeeper and approved by the Workshop Manager, overtime,
 and hours and spend against the budget (ADR-060,
 `afrinov-docs/docs/04-processes/project-control.md`). It is built; it is not
-payroll.
+payroll. Job cards (ADR-073, the same process document) are built too: from
+the day set in `projects.jobCardsFrom` (blank is off), each active worker
+and contractor with a trade, unless marked away, gets a card from the plan every
+working morning and sends their own timesheet beside it, which replaces the timekeeper recording days.
 
 ## Repository layout
 
@@ -99,8 +102,9 @@ database; CI runs them on every backend pull request.
   (ADR-006).
 - **Roles:** `ADMIN`, `STORE_CONTROLLER`, `PROCUREMENT`, `APPROVER` (view only),
   `TECHNICIAN`, `VIEWER`, `SALES` (sales RFQs), `QUALITY_ENGINEER` (each
-  project's quality file, ADR-049), `TIMEKEEPER` (records working days,
-  ADR-060), and those who sign orders:
+  project's quality file, ADR-049), `TIMEKEEPER` (records working days
+  until job cards start, ADR-060), `HR` (loads clock times, ADR-073), `CLIENT`
+  (a client's person, ADR-061), and those who sign orders:
   `PROCUREMENT_MANAGER`, `DIRECTOR`, `CEO`, `WORKSHOP_MANAGER` (ADR-030); the
   Workshop Manager, with the Director standing in, also approves project
   issues (ADR-043), quality plans (ADR-055) and working days (ADR-060).
@@ -149,6 +153,12 @@ database; CI runs them on every backend pull request.
   `time-rules.ts` from the `projects.*` settings; every figure is defined
   in `control.service.ts` (the budget's own in `budget.service.ts`), and
   rand is cut on the server (`controlViewer`).
+- **Job cards** (`job-card.*.ts` in the same module, ADR-073) are issued and
+  closed by `tickJobCards`, every five minutes. A card goes OPEN → SUBMITTED →
+  APPROVED, or RETURNED, or CLOSED at zero at its cut-off; only its own person
+  fills it in and sends it. Approving one posts the working day and moves the
+  plan. Hours for pay come from the clock times; lunch and overtime times are
+  settings, and an approved day keeps the ones it was approved with.
 - **Settings** come from `SETTING_CATALOG` in `settings.service.ts`. A key is
   added only with the code that reads it; one nothing reads is retired with a
   migration that deletes its row (ADR-035).

@@ -1,7 +1,7 @@
 import { useAuth } from '../auth';
 export { isClientOnly } from '../lib/clientRole';
 
-export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER' | 'CLIENT';
+export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER' | 'HR' | 'CLIENT';
 
 export function useHasRole(requiredRoles: RoleName | RoleName[]): boolean {
   const { user } = useAuth();
@@ -101,9 +101,10 @@ export const PERMISSION_ROLES = {
   'time:record': ['TIMEKEEPER', 'WORKSHOP_MANAGER'], // record:time
   // The server also asks for the Workshop Manager's or the Director's role, and never someone who recorded or changed the day.
   'time:approve': ['WORKSHOP_MANAGER', 'DIRECTOR'], // approve:time
-  'time:view': ['TIMEKEEPER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO'], // view:time
+  'time:view': ['TIMEKEEPER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'HR'], // view:time
+  'clock:load': ['HR'], // load:clock_times (job cards, ADR-073)
   // Capacity: the workshop, management, Sales and project managers (the server also lets anyone managing an open project in).
-  'capacity:view': ['TIMEKEEPER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'SALES'], // view:time, view:project_budget or accept:project_budget
+  'capacity:view': ['TIMEKEEPER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'SALES', 'HR'], // view:time, view:project_budget or accept:project_budget
   'trade:set': ['STORE_CONTROLLER', 'WORKSHOP_MANAGER'], // manage:recipients or manage:labour_rates
 } as const satisfies Record<string, readonly RoleName[]>;
 
@@ -126,6 +127,7 @@ const SERVER_GRANTS: Partial<Record<Permission, readonly string[]>> = {
   'time:view': ['view:time'],
   'time:record': ['record:time'],
   'time:approve': ['approve:time'],
+  'clock:load': ['load:clock_times'],
 };
 
 export function usePermissions(): { hasPermission: (permission: Permission | string) => boolean } {
