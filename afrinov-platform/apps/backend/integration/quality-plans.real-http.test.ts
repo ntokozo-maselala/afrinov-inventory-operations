@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer, clientPerson, signWholePlan } from './helpers.js';
+import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer, clientPerson, fileEvidence, signWholePlan } from './helpers.js';
 import { pdfText } from '../src/test-support/pdf-text.js';
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000077_quality_plans.sql');
@@ -34,6 +34,10 @@ const MIGRATION_80 = resolve(process.cwd(), 'prisma/migrations/20260101000080_qu
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000077_quality_plans/migration.sql');
 const ROLLBACK_98 = resolve(process.cwd(), 'prisma/rollbacks/20260101000098_sign_off_remarks.sql');
 const MIGRATION_98 = resolve(process.cwd(), 'prisma/migrations/20260101000098_sign_off_remarks/migration.sql');
+const ROLLBACK_107 = resolve(process.cwd(), 'prisma/rollbacks/20260101000107_step_send_backs.sql');
+const MIGRATION_107 = resolve(process.cwd(), 'prisma/migrations/20260101000107_step_send_backs/migration.sql');
+const ROLLBACK_109 = resolve(process.cwd(), 'prisma/rollbacks/20260101000109_send_backs_no_truncate.sql');
+const MIGRATION_109 = resolve(process.cwd(), 'prisma/migrations/20260101000109_send_backs_no_truncate/migration.sql');
 const ROLLBACK_85 = resolve(process.cwd(), 'prisma/rollbacks/20260101000085_quality_plan_send_back.sql');
 const MIGRATION_85 = resolve(process.cwd(), 'prisma/migrations/20260101000085_quality_plan_send_back/migration.sql');
 class LookedOnly extends Error {}
@@ -72,6 +76,7 @@ describe('Quality Control Plans over real HTTP', () => {
   const run = runId();
   const projectNumber = `AFRI-${parseInt(run, 16)}`;
   const closedProject = `AFRI-${parseInt(run, 16) + 1}`;
+  const bigProject = `AFRI-${parseInt(run, 16) + 2}`;
   let server: TestServer;
   let admin: ReturnType<typeof client>;
   let adminToken: string;
@@ -113,7 +118,7 @@ describe('Quality Control Plans over real HTTP', () => {
   });
 
   afterAll(async () => {
-    await prisma.qualityPlan.deleteMany({ where: { projectNumber: { in: [projectNumber, closedProject] } } });
+    await prisma.qualityPlan.deleteMany({ where: { projectNumber: { in: [projectNumber, closedProject, bigProject] } } });
     await server?.close();
   });
 
@@ -367,7 +372,8 @@ describe('Quality Control Plans over real HTTP', () => {
 
   it('signs each column by its role, only where the column has a check, once, and lets the signer take it back (ADR-061)', async () => {
     const steps = rev1.stages.flatMap((st) => st.steps);
-    const first = steps[0]!;
+    // The first step naming its verification document (the drawing).
+    const first = steps.find((st) => st.verificationDocument)!;
     const witnessed = steps.find((st) => st.clientCheck !== null)!;
     const noClient = steps.find((st) => st.clientCheck === null)!;
     const sign = (who: ReturnType<typeof client>, stepId: string, party: 'A' | 'B' | 'C') => who<Plan & ApiErrorBody>('POST', `/quality-plan-steps/${stepId}/sign-offs`, { party });
@@ -375,6 +381,13 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(before.cleared).toBe(0);
     expect(before.required).toBeGreaterThan(steps.length);
 
+    // ADR-074: a step naming its verification document is signed once a record of it, with its file, is on the step.
+    const bare = await sign(workshop, first.id, 'A');
+    expect(bare.status).toBe(409);
+    expect(bare.body.error.message).toContain(`names its verification document (${first.verificationDocument})`);
+    const waiting = (await workshop<{ stages: Array<{ steps: Array<{ id: string; waiting: Record<string, string> }> }> }>('GET', `/quality-plans/${rev1.id}`)).body;
+    expect(waiting.stages.flatMap((st) => st.steps).find((st) => st.id === first.id)!.waiting.A).toContain('verification document');
+    await fileEvidence(workshop, projectNumber, first);
     const a = await sign(workshop, first.id, 'A');
     expect(a.status).toBe(201);
     const signedStep = a.body.stages.flatMap((st) => st.steps).find((st) => st.id === first.id)!;
@@ -393,9 +406,20 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(c.status).toBe(400);
     expect(c.body.error.message).toContain('asks nothing of Client');
     expect((await sign(quality, witnessed.id, 'C')).status).toBe(403);
+    // The client waits for the record, then for the workshop's column A (ADR-074).
+    expect((await sign(customer.api, witnessed.id, 'C')).body.error.message).toContain('verification document');
+    await fileEvidence(workshop, projectNumber, witnessed);
+    const early = await sign(customer.api, witnessed.id, 'C');
+    expect(early.status).toBe(409);
+    expect(early.body.error.message).toContain('once the Afrinov Workshop has signed column A');
+    expect((await sign(workshop, witnessed.id, 'A')).status).toBe(201);
     expect((await sign(customer.api, witnessed.id, 'C')).status).toBe(201);
-    // Taken back only by whoever gave it.
+    // Taken back only by whoever gave it, and A not while B stands on it.
     expect((await quality('DELETE', `/quality-plan-steps/${first.id}/sign-offs/A`)).status).toBe(403);
+    const standing = await workshop<ApiErrorBody>('DELETE', `/quality-plan-steps/${first.id}/sign-offs/A`);
+    expect(standing.status).toBe(409);
+    expect(standing.body.error.message).toContain('column B');
+    expect((await quality('DELETE', `/quality-plan-steps/${first.id}/sign-offs/B`)).status).toBe(200);
     const back = await workshop<Plan>('DELETE', `/quality-plan-steps/${first.id}/sign-offs/A`);
     expect(back.status).toBe(200);
     expect(back.body.stages.flatMap((st) => st.steps).find((st) => st.id === first.id)!.signOffs.A).toBeUndefined();
@@ -406,6 +430,52 @@ describe('Quality Control Plans over real HTTP', () => {
     // The list carries the figure too.
     const listed = await quality<Array<{ id: string; progress: { cleared: number; required: number } }>>('GET', `/quality-plans?projectNumber=${projectNumber}`);
     expect(listed.body.find((p) => p.id === rev1.id)?.progress.cleared).toBe(2);
+  });
+
+  it('sends a step back to the workshop with what to put right, holds B on an open NCR, and keeps the only record of a signed step (ADR-074)', async () => {
+    const first = rev1.stages.flatMap((st) => st.steps).find((st) => st.verificationDocument)!;
+    const sign = (who: ReturnType<typeof client>, party: 'A' | 'B') => who<Plan & ApiErrorBody>('POST', `/quality-plan-steps/${first.id}/sign-offs`, { party });
+    const sendBack = (who: ReturnType<typeof client>, note: string) => who<Plan & ApiErrorBody & { stages: Array<{ steps: Array<{ id: string; sentBack: { note: string; by: { id: string } } | null }> }> }>('POST', `/quality-plan-steps/${first.id}/send-back`, { note });
+    const stepOf = (p: { stages: Array<{ steps: Array<{ id: string }> }> }) => p.stages.flatMap((st) => st.steps).find((st) => st.id === first.id)! as unknown as { signOffs: Record<string, unknown>; sentBack: { note: string; by: { id: string } } | null; openNcrs: string[]; records: Array<{ id: string; number: string; evidence: boolean; files: number }> };
+    expect((await sendBack(quality, 'Nothing signed yet')).status).toBe(409);
+    expect((await sign(workshop, 'A')).status).toBe(201);
+    expect((await sendBack(workshop, 'Not theirs to send')).status).toBe(403);
+    expect((await sendBack(quality, '   ')).status).toBe(400);
+    const sent = await sendBack(quality, 'The drawing filed is Rev 0: file the Rev 1 the client approved');
+    expect(sent.status).toBe(200);
+    expect(stepOf(sent.body).signOffs.A).toBeUndefined();
+    expect(stepOf(sent.body).sentBack).toMatchObject({ note: 'The drawing filed is Rev 0: file the Rev 1 the client approved', by: { id: qualityId } });
+    const kept = await prisma.qualityStepSendBack.findFirstOrThrow({ where: { stepId: first.id } });
+    expect(kept).toMatchObject({ signedById: workshopId, sentById: qualityId });
+    expect(await prisma.auditLogEntry.count({ where: { entityId: rev1.id, action: 'SEND_BACK_STEP' } })).toBe(1);
+    // Rows are only added.
+    await expect(prisma.qualityStepSendBack.update({ where: { id: kept.id }, data: { note: 'changed' } })).rejects.toThrow(/only added/);
+    await expect(prisma.qualityStepSendBack.delete({ where: { id: kept.id } })).rejects.toThrow(/only added/);
+    // Signed again, the note is no longer shown.
+    expect(stepOf((await sign(workshop, 'A')).body).sentBack).toBeNull();
+
+    // The only record of a signed step stays: neither withdrawn nor left without its file.
+    const evidence = stepOf((await quality<Plan>('GET', `/quality-plans/${rev1.id}`)).body).records.find((r) => r.evidence)!;
+    const withdrawn = await workshop<ApiErrorBody>('POST', `/quality-records/${evidence.id}/actions`, { action: 'WITHDRAW', note: 'Wrong drawing' });
+    expect(withdrawn.status).toBe(409);
+    expect(withdrawn.body.error.message).toContain('the only record of step');
+    const files = await prisma.qualityFile.findMany({ where: { recordId: evidence.id }, select: { id: true } });
+    expect(files).toHaveLength(1);
+    expect((await workshop('DELETE', `/quality-files/${files[0]!.id}`)).status).toBe(409);
+
+    // An NCR raised on the step holds B until it is closed (here, withdrawn); it is never evidence.
+    const ncr = await workshop<{ id: string; number: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'NCR', stepId: first.id, fields: { sources: ['MANUFACTURING'], description: 'Drawing revision does not match the order' } });
+    expect(ncr.status).toBe(201);
+    const held = await sign(quality, 'B');
+    expect(held.status).toBe(409);
+    expect(held.body.error.message).toContain(`${ncr.body.number} open`);
+    expect(stepOf((await quality<Plan>('GET', `/quality-plans/${rev1.id}`)).body).openNcrs).toEqual([ncr.body.number]);
+    expect((await workshop('POST', `/quality-records/${ncr.body.id}/actions`, { action: 'WITHDRAW', note: 'Raised against the wrong step' })).status).toBe(200);
+    expect((await sign(quality, 'B')).status).toBe(201);
+    // B stands: the step is no longer sent back, and A is taken back only after B.
+    expect((await sendBack(quality, 'Too late')).body.error.message).toContain('signed in column B');
+    expect((await quality('DELETE', `/quality-plan-steps/${first.id}/sign-offs/B`)).status).toBe(200);
+    expect((await workshop('DELETE', `/quality-plan-steps/${first.id}/sign-offs/A`)).status).toBe(200);
   });
 
   it("takes an optional remark of the signer's own with a clearance, printed with the plan, and gone when it is taken back (ADR-066)", async () => {
@@ -430,12 +500,74 @@ describe('Quality Control Plans over real HTTP', () => {
     expect((await workshop('DELETE', `${url}/A`)).status).toBe(200);
   });
 
+  it('signs several steps in one column at once, all or none (ADR-075)', async () => {
+    type HoldStep = { id: string; number: string; verificationDocument: string | null; workshopCheck: string | null; signOffs: Record<string, unknown> };
+    const read = async () => (await workshop<{ stages: Array<{ steps: HoldStep[] }> }>('GET', `/quality-plans/${rev1.id}`)).body.stages.flatMap((st) => st.steps);
+    const byNo = (steps: HoldStep[], n: string) => steps.find((st) => st.number === n)!;
+    let steps = await read();
+    const many = (who: ReturnType<typeof client>, party: string, ids: string[]) => who<ApiErrorBody & { stages: Array<{ steps: HoldStep[] }> }>('POST', `/quality-plans/${rev1.id}/sign-offs`, { party, stepIds: ids });
+    const easy = ['1.1', '1.3', '1.4'].map((n) => byNo(steps, n).id);
+    // A step naming its document with no record of it: none of them is signed.
+    const bare = steps.find((st) => st.verificationDocument && !st.signOffs.A && st.number.startsWith('2.'))!;
+    const refused = await many(workshop, 'A', [...easy, bare.id]);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.message).toContain(`Step ${bare.number} names its verification document`);
+    expect((await read()).filter((st) => easy.includes(st.id) && st.signOffs.A)).toHaveLength(0);
+    // Only the column's own signer, and only steps of this revision.
+    expect((await many(quality, 'A', easy)).status).toBe(403);
+    expect((await many(workshop, 'A', [rev0.stages[0]!.steps[0]!.id])).status).toBe(400);
+    expect((await many(workshop, 'A', [])).status).toBe(400);
+    const before = await prisma.auditLogEntry.count({ where: { entityId: rev1.id, action: 'SIGN' } });
+    const signed = await many(workshop, 'A', easy);
+    expect(signed.status).toBe(200);
+    steps = signed.body.stages.flatMap((st) => st.steps);
+    expect(easy.every((id) => steps.find((st) => st.id === id)!.signOffs.A)).toBe(true);
+    expect(await prisma.auditLogEntry.count({ where: { entityId: rev1.id, action: 'SIGN' } })).toBe(before + 3);
+    // No hold point is asked about: the plan carries no warning of one (ADR-080).
+    expect((await many(quality, 'B', [byNo(steps, '1.4').id])).status).toBe(200);
+    expect(byNo(await read(), '1.5')).not.toHaveProperty('holdBefore');
+  });
+
+  it('signs a whole plan of 2000 steps in one call, well inside its transaction (ADR-075)', async () => {
+    expect((await admin('POST', '/projects', { projectNumber: bigProject, name: `Large plan ${run}`, status: 'ACTIVE' })).status).toBe(201);
+    const draft = await quality<Plan>('POST', `/projects/${bigProject}/quality-plans`, { item: 'Large plan' }, { 'Idempotency-Key': `qcp-big-${run}` });
+    expect(draft.status).toBe(201);
+    // As many as a plan holds: 20 stages of 100 steps.
+    const stages = Array.from({ length: 20 }, (_, i) => ({
+      name: `Stage ${i + 1}`,
+      steps: Array.from({ length: 100 }, (_, j) => ({ description: `Step ${i + 1}.${j + 1}`, verificationDocument: null, dataBook: false, workshopCheck: 'S', qualityCheck: 'S', clientCheck: null, remarks: null })),
+    }));
+    expect((await quality('PATCH', `/quality-plans/${draft.body.id}`, { stages })).status).toBe(200);
+    expect((await workshop('POST', `/quality-plans/${draft.body.id}/approve`)).status).toBe(200);
+    const plan = (await quality<Plan>('GET', `/quality-plans/${draft.body.id}`)).body;
+    const ids = plan.stages.flatMap((st) => st.steps.map((s) => s.id));
+    expect(ids).toHaveLength(2000);
+    const started = Date.now();
+    const signed = await workshop<Plan>('POST', `/quality-plans/${plan.id}/sign-offs`, { party: 'A', stepIds: ids });
+    expect(signed.status).toBe(200);
+    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(await prisma.qualityPlanSignOff.count({ where: { step: { planId: plan.id }, party: 'A' } })).toBe(2000);
+    expect(await prisma.auditLogEntry.count({ where: { entityId: plan.id, action: 'SIGN' } })).toBe(2000);
+    // One more is refused whole, naming the step: all of them are signed already.
+    const again = await workshop<ApiErrorBody>('POST', `/quality-plans/${plan.id}/sign-offs`, { party: 'A', stepIds: ids.slice(0, 2) });
+    expect(again.status).toBe(409);
+    expect(again.body.error.message).toContain('Step 1.1 is already signed in column A');
+  });
+
   it('keeps the project open until every clearance on the plan in force is signed', async () => {
     const open = await admin<ApiErrorBody>('PATCH', `/projects/${projectNumber}`, { status: 'COMPLETED' });
     expect(open.status).toBe(409);
     expect(open.body.error.message).toContain('clearances still to sign');
     const current = (await quality<Plan>('GET', `/quality-plans/${rev1.id}`)).body;
-    const done = await signWholePlan<Plan>(current, { A: workshop, B: quality, C: customer.api });
+    // The client's person reaches the bulk sign through the fence (ADR-075), for column C only: 3.3, the step
+    // asking the client, signed earlier, is taken back and signed again that way.
+    const cStep = current.stages.flatMap((st) => st.steps).find((st) => st.clientCheck && st.signOffs.C)!;
+    expect((await customer.api('DELETE', `/quality-plan-steps/${cStep.id}/sign-offs/C`)).status).toBe(200);
+    expect((await customer.api('POST', `/quality-plans/${rev1.id}/sign-offs`, { party: 'A', stepIds: [cStep.id] })).status).toBe(403);
+    const bulk = await customer.api<Plan>('POST', `/quality-plans/${rev1.id}/sign-offs`, { party: 'C', stepIds: [cStep.id] });
+    expect(bulk.status).toBe(200);
+    expect(bulk.body.stages.flatMap((st) => st.steps).find((st) => st.id === cStep.id)!.signOffs.C).toBeDefined();
+    const done = await signWholePlan<Plan>((await quality<Plan>('GET', `/quality-plans/${rev1.id}`)).body, { A: workshop, B: quality, C: customer.api });
     expect(done.progress.cleared).toBe(done.progress.required);
     const sheet = await get(customer.token, `/quality-plans/${rev1.id}/print`);
     expect(sheet.status).toBe(200);
@@ -455,7 +587,7 @@ describe('Quality Control Plans over real HTTP', () => {
     const actions = await prisma.auditLogEntry.findMany({
       where: { entityType: 'QualityPlan', entityId: { in: [rev0.id, rev1.id, draft.body.id] } }, orderBy: { createdAt: 'asc' }, select: { action: true },
     });
-    expect(new Set(actions.map((a) => a.action))).toEqual(new Set(['CREATE', 'UPDATE', 'SEND_BACK', 'APPROVE', 'REVISE', 'DISCARD', 'SIGN', 'UNSIGN']));
+    expect(new Set(actions.map((a) => a.action))).toEqual(new Set(['CREATE', 'UPDATE', 'SEND_BACK', 'APPROVE', 'REVISE', 'DISCARD', 'SIGN', 'UNSIGN', 'SEND_BACK_STEP']));
   });
 
   it('keeps one draft and one approved plan per project in the database itself', async () => {
@@ -477,6 +609,36 @@ describe('Quality Control Plans over real HTTP', () => {
     // A plan of a closed project takes no more clearances, nor gives any back.
     const step = rev1.stages.flatMap((st) => st.steps)[0]!;
     expect((await workshop('DELETE', `/quality-plan-steps/${step.id}/sign-offs/A`)).status).toBe(409);
+  });
+
+  it('refuses a TRUNCATE of the send-backs too (migration 109)', async () => {
+    const attempt = prisma.$transaction(async (tx) => { await tx.$executeRawUnsafe('TRUNCATE "quality_step_send_backs"'); });
+    await expect(attempt).rejects.toThrow(/rows are only added/);
+  });
+
+  it('rolls migrations 109 and 107 back and forward again, inside a transaction it then undoes', async () => {
+    const table = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name = 'quality_step_send_backs'`)[0]!.n;
+    const guard = async (db: Pick<typeof prisma, '$queryRaw'>) =>
+      (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_trigger WHERE tgname = 'quality_step_send_backs_no_truncate'`)[0]!.n;
+    const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_109)) await tx.$executeRawUnsafe(statement);
+      expect(await guard(tx)).toBe(0);
+      for (const statement of statements(ROLLBACK_109)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_109)) await tx.$executeRawUnsafe(statement);
+      expect(await guard(tx)).toBe(1);
+      for (const statement of statements(ROLLBACK_109)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_107)) await tx.$executeRawUnsafe(statement);
+      expect(await table(tx)).toBe(0);
+      for (const statement of statements(ROLLBACK_107)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_107)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_109)) await tx.$executeRawUnsafe(statement);
+      expect(await table(tx)).toBe(1);
+      expect(await guard(tx)).toBe(1);
+      throw new LookedOnly();
+    }, { timeout: 30_000 });
+    await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+    expect(await table(prisma)).toBe(1);
   });
 
   it('rolls migration 98 back and forward again, inside a transaction it then undoes', async () => {
@@ -563,6 +725,8 @@ describe('Quality Control Plans over real HTTP', () => {
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE p.code IN ('view:quality', 'manage:quality')`)[0]!.n;
     const before = await grants(prisma);
     const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_109)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_107)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_92)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_87)) await tx.$executeRawUnsafe(statement);
@@ -584,6 +748,8 @@ describe('Quality Control Plans over real HTTP', () => {
       for (const statement of statements(MIGRATION_87)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_92)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_99)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_107)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_109)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(2);
       expect(await grants(tx)).toBeGreaterThanOrEqual(6);
       throw new LookedOnly();

@@ -31,11 +31,13 @@
 // Files are PDF, JPEG or PNG of at most 10 MB, recognised by their first bytes,
 // kept in the database. Every step of a record is a row of
 // quality_record_events, only added; each change also goes to the audit log.
-import { Prisma, QualityPlanStatus, type QualityDocumentSection, type QualityRecordKind, type QualityRecordStatus } from '@prisma/client';
+import { Prisma, QualityPlanStatus, type QualityRecordKind, type QualityRecordStatus } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
+import { DocumentSectionService } from './document-sections.service.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
 import { stepNumber } from './quality-steps.js';
+import { evidenceHoldRefusal, loadStepForSigning } from './step-evidence.js';
 import { printCoc, printConcession, printCylinderTest, printInspectionReport, printInspectionRequest, type InspectionPart } from './forms-pdf.js';
 import { MAX_CYCLES, TEST_TYPES, TEST_TYPE_LABEL, attemptsOf, checksOf, cylinderPages, forRetest, judge, testTypeOf, type CylinderSignatures, type TestAttempt, type TestSheet, type TestType } from './cylinder-test.js';
 import { ROW_LABEL, approvalsOf, rejectionOf, whyNot, whyNotReject, type Approvals, type ConcessionRow } from './concession-approvals.js';
@@ -46,11 +48,31 @@ import { failed, resultOf, signaturesOf, type Signatures } from './inspection-re
  * An applicable item of the index the pack is built from (its draft while one is being made, else the signed one),
  * not one of its fixed items: a record filed anywhere else would be left out of the pack.
  */
+/** The project's index being worked on: its draft, else the signed one; null before it has one. */
+const currentIndex = (projectNumber: string, tx: Prisma.TransactionClient) =>
+  tx.dataPackIndex.findFirst({ where: { projectNumber, status: { in: ['DRAFT', 'SIGNED'] } }, orderBy: [{ status: 'asc' }, { revision: 'desc' }], select: { items: true } });
+
 async function checkIndexItem(projectNumber: string, key: string, tx: Prisma.TransactionClient) {
-  const index = await tx.dataPackIndex.findFirst({ where: { projectNumber, status: { in: ['DRAFT', 'SIGNED'] } }, orderBy: [{ status: 'asc' }, { revision: 'desc' }], select: { items: true } });
-  const item = ((index?.items ?? []) as Array<{ key: string; fixed?: string | null; applicable?: boolean }>).find((i) => i.key === key);
+  const index = await currentIndex(projectNumber, tx);
+  const item = ((index?.items ?? []) as Array<{ key: string; fixed?: string | null; applicable?: boolean; defaultSection?: string | null }>).find((i) => i.key === key);
   if (!item || item.fixed) throw Errors.validation("That item is not on this project's data pack index");
   if (item.applicable === false) throw Errors.validation('That item of the index is marked not applicable: nothing is filed under it');
+  return item;
+}
+
+/**
+ * A document's section (ADR-079). With an index, a document is filed under one of its items and takes the item's
+ * section, or Other; before the project has an index, it is filed in a section from the shared list.
+ */
+async function documentSection(projectNumber: string, input: { section?: string | null; indexItemKey?: string | null }, tx: Prisma.TransactionClient): Promise<string> {
+  if (await currentIndex(projectNumber, tx)) {
+    if (!input.indexItemKey) throw Errors.validation('Choose the data pack index item the document is filed under');
+    const item = await checkIndexItem(projectNumber, input.indexItemKey, tx);
+    return item.defaultSection ?? 'OTHER';
+  }
+  if (input.indexItemKey) await checkIndexItem(projectNumber, input.indexItemKey, tx);
+  if (!input.section) throw Errors.validation('Choose the data pack section the document goes in');
+  return (await DocumentSectionService.check(input.section, tx)).code;
 }
 
 export const QUALITY_FILE_LIMIT = 10 * 1024 * 1024;
@@ -112,7 +134,7 @@ export interface CreateRecordInput {
   kind: QualityRecordKind;
   title?: string | null;
   stepId?: string | null;
-  section?: QualityDocumentSection | null;
+  section?: string | null;
   documentRevision?: string | null;
   fields?: Record<string, unknown>;
   /** The data pack index item it is filed under (ADR-053); null: by its section or kind. */
@@ -836,7 +858,8 @@ export const QualityRecordService = {
         if (live) throw Errors.conflict(`${live.number} is already prepared from ${q.number}: withdraw it to prepare another.`);
         request = { id: q.id, stepId: q.stepId, items: ((q.fields as Record<string, unknown>).items as RequestItem[] | undefined) ?? [] };
       }
-      if (input.indexItemKey) await checkIndexItem(projectNumber, input.indexItemKey, tx);
+      if (input.kind === 'DOCUMENT') input = { ...input, section: await documentSection(projectNumber, input, tx) };
+      else if (input.indexItemKey) await checkIndexItem(projectNumber, input.indexItemKey, tx);
       const actor = await tx.user.findUnique({ where: { id: actorId }, select: { name: true, phone: true } });
       const checked = checkedFields(input.kind, input, {
         orderNumber: plan?.clientOrderNumber ?? null, item: plan?.item ?? '', drawingNumber: plan?.drawingNumber ?? null, quantity: plan?.quantity ?? null, client: project.client,
@@ -929,12 +952,13 @@ export const QualityRecordService = {
   /** Files a record under another index item, or back under its section or kind (null), whatever its status. */
   async fileUnder(id: string, indexItemKey: string | null, actorId: string) {
     return prisma.$transaction(async (tx) => {
-      const r = await tx.qualityRecord.findUnique({ where: { id }, select: { projectNumber: true, indexItemKey: true } });
+      const r = await tx.qualityRecord.findUnique({ where: { id }, select: { projectNumber: true, kind: true, indexItemKey: true } });
       if (!r) throw Errors.notFound('Quality record');
       await lockProject(r.projectNumber, tx);
       if (!has(await rolesOf(actorId, tx), 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER')) throw Errors.forbidden('Records are filed by the Quality Engineer or the Workshop Manager.');
-      if (indexItemKey) await checkIndexItem(r.projectNumber, indexItemKey, tx);
-      await tx.qualityRecord.update({ where: { id }, data: { indexItemKey } });
+      const item = indexItemKey ? await checkIndexItem(r.projectNumber, indexItemKey, tx) : null;
+      // ADR-079: a document takes the section of the item it is filed under.
+      await tx.qualityRecord.update({ where: { id }, data: { indexItemKey, ...(item && r.kind === 'DOCUMENT' ? { section: item.defaultSection ?? 'OTHER' } : {}) } });
       await event(tx, id, actorId, 'FILE_UNDER', null, { from: r.indexItemKey, to: indexItemKey });
       return shape(await load(id, tx));
     });
@@ -974,6 +998,11 @@ export const QualityRecordService = {
           if (!note) throw Errors.validation('Say why it is withdrawn');
           const ownOpen = r.createdById === actorId && (OPEN_RECORD_STATUSES.includes(r.status) || r.status === 'FILED');
           if (!qe && !ownOpen) throw Errors.forbidden('A record is withdrawn by whoever raised it while it is open, or by the Quality Engineer.');
+          // ADR-074: the only evidence of a step already signed stays.
+          if (r.stepId) {
+            const held = evidenceHoldRefusal(r, await loadStepForSigning(r.stepId, tx), 'withdrawn');
+            if (held) throw Errors.invalidState(held);
+          }
           if (r.kind === 'INSPECTION_REQUEST') {
             const live = await tx.qualityRecord.findFirst({ where: { inspectionRequestId: id, status: { not: 'WITHDRAWN' } }, select: { number: true } });
             if (live) throw Errors.invalidState(`${live.number} is prepared from ${r.number}: withdraw the report first.`);
@@ -1190,20 +1219,20 @@ export const QualityRecordService = {
   /** Removes a file added by mistake: by whoever added it or the Quality Engineer, while the record is still open or filed. */
   async removeFile(fileId: string, actorId: string) {
     return prisma.$transaction(async (tx) => {
-      const f = await tx.qualityFile.findUnique({ where: { id: fileId }, select: { id: true, fileName: true, uploadedById: true, record: { select: { id: true, projectNumber: true, status: true, number: true } } } });
+      const f = await tx.qualityFile.findUnique({ where: { id: fileId }, select: { id: true, fileName: true, uploadedById: true, record: { select: { id: true, projectNumber: true, status: true, number: true, kind: true, stepId: true } } } });
       if (!f) throw Errors.notFound('File');
       await lockProject(f.record.projectNumber, tx);
       if (f.uploadedById !== actorId && !has(await rolesOf(actorId, tx), 'QUALITY_ENGINEER')) throw Errors.forbidden('A file is removed by whoever added it, or by the Quality Engineer.');
       if (!(OPEN_RECORD_STATUSES.includes(f.record.status) || f.record.status === 'FILED')) throw Errors.invalidState(`${f.record.number} is ${f.record.status.toLowerCase()}: its files are kept.`);
+      // ADR-074: a document's last file is the evidence it gives; the only evidence of a step already signed stays.
+      if (f.record.kind === 'DOCUMENT' && f.record.stepId && (await tx.qualityFile.count({ where: { recordId: f.record.id } })) === 1) {
+        const held = evidenceHoldRefusal(f.record, await loadStepForSigning(f.record.stepId, tx), 'left without its file');
+        if (held) throw Errors.invalidState(held);
+      }
       await tx.qualityFile.delete({ where: { id: fileId } });
       await event(tx, f.record.id, actorId, 'REMOVE_FILE', null, { fileId, fileName: f.fileName });
       return { id: fileId, removed: true as const };
     });
-  },
-
-  /** A request for inspection of a step not yet inspected (its report not closed), which its Quality and client clearances wait for (ADR-063). */
-  async openRequestOn(stepId: string, db: Prisma.TransactionClient): Promise<{ number: string } | null> {
-    return db.qualityRecord.findFirst({ where: { stepId, kind: 'INSPECTION_REQUEST', status: 'OPEN' }, select: { number: true }, orderBy: { createdAt: 'asc' } });
   },
 
   /** NCRs still open on a project (a project is completed only with none, ADR-051). */

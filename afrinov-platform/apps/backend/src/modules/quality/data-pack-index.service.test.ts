@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../../shared/db.js', () => ({ prisma: {} }));
 const { pdfText } = await import('../../test-support/pdf-text.js');
-const { checkedItems, itemOf, indexNumber, printIndex, itemsHashOf, initialAndSurname } = await import('./data-pack-index.service.js');
+const { checkedItems, itemOf, indexNumber, printIndex, itemsHashOf, initialAndSurname, unplacedKinds } = await import('./data-pack-index.service.js');
 
 const base = [
   { name: 'Index', fixed: 'INDEX' as const },
@@ -65,16 +65,17 @@ describe('signed off in the system (ADR-071)', () => {
     expect(initialAndSurname('Admin')).toBe('Admin');
   });
 
-  it('prints the sign-offs in the approval block, still on one page', async () => {
+  it('prints Afrinov Quality\'s sign-off in the approval block, still on one page, and no Workshop row (ADR-076)', async () => {
     const pdf = await printIndex({
       number: 'AFRI-02A-1404-06-05-01', revision: 1, projectNumber: 'AFRI-1404', description: 'Hot Air Distribution Outlet Manifold', orderNumber: '4500606170', items: checkedItems(base),
+      // A Workshop sign-off given under ADR-071 isn't printed.
       approvals: { WORKSHOP: { name: 'P. Mahlangu', date: '28/11/2026' }, QUALITY: { name: 'S. Dlamini', date: '27/11/2026' } },
     });
     const { PDFDocument } = await import('pdf-lib');
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
-    // Each signer and date, in the block.
     const text = pdfText(pdf);
-    for (const s of ['P. Mahlangu', '28/11/2026', 'S. Dlamini', '27/11/2026']) expect(text).toContain(s);
+    for (const s of ['Afrinov Quality', 'S. Dlamini', '27/11/2026', 'by Afrinov Quality']) expect(text).toContain(s);
+    for (const s of ['Afrinov Workshop', 'P. Mahlangu']) expect(text).not.toContain(s);
   });
 });
 
@@ -86,5 +87,30 @@ describe('the printed index', () => {
     // One page, as the paper index: the footer at the foot of the page starts no second one.
     const { PDFDocument } = await import('pdf-lib');
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+  });
+});
+
+describe('unplacedKinds (ADR-081)', () => {
+  it('names the kinds of form no applicable item takes', () => {
+    const items = checkedItems([
+      { name: 'Index', fixed: 'INDEX' }, { name: 'QCP', fixed: 'QCP' },
+      { name: 'Certificates', defaultKinds: ['COC'] },
+      { name: 'Queries', defaultKinds: ['NCR', 'CONCESSION', 'TECHNICAL_QUERY'], applicable: false },
+      // An inspection report and a pressure test also go with the section they fall back to.
+      { name: 'Reports', defaultSection: 'INSPECTION' }, { name: 'Tests', defaultSection: 'TEST' },
+    ]);
+    expect(unplacedKinds(items)).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY']);
+    expect(unplacedKinds(items.filter((i) => i.name !== 'Tests'))).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'CYLINDER_TEST']);
+  });
+
+  it("names a kind whose own item is not applicable, though the section it would fall back to is", () => {
+    const items = checkedItems([
+      { name: 'Index', fixed: 'INDEX' }, { name: 'QCP', fixed: 'QCP' },
+      { name: 'Everything else', defaultKinds: ['COC', 'NCR', 'CONCESSION', 'TECHNICAL_QUERY'] },
+      { name: 'Pressure tests', defaultKinds: ['CYLINDER_TEST'], applicable: false },
+      { name: 'Reports', defaultSection: 'INSPECTION', defaultKinds: ['INSPECTION_REPORT'] }, { name: 'Tests', defaultSection: 'TEST' },
+    ]);
+    // The pack places a pressure test under its own item, not applicable, so it is left out.
+    expect(unplacedKinds(items)).toEqual(['CYLINDER_TEST']);
   });
 });

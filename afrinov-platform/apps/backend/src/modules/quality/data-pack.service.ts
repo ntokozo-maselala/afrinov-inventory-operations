@@ -8,10 +8,10 @@
 // Before generating, the gaps are listed: an unsigned index, clearances on the
 // plan still to sign, an applicable item with nothing filed, a document with no
 // file, a data book step with no record, an NCR still open, a concession still
-// waiting, a record filed under an item the index no longer has as applicable. A pack can be generated with gaps, as a draft to check; each
+// waiting, a record filed under an item the index no longer has as applicable. A pack is generated only once
+// there are none, and every filed file can be read (ADR-082); each
 // generation is a new version, kept with the index it used. The Quality
-// Engineer approves the latest version only with no gaps (then or now, and no
-// file that could not be read), built from the
+// Engineer reviews it and approves the latest version only with no gaps still, built from the
 // signed index and the plan still in force, and nothing changed since; a
 // later approval supersedes it.
 import { Prisma, QualityPlanStatus } from '@prisma/client';
@@ -24,7 +24,7 @@ import { printQcp } from './qcp-pdf.js';
 import { qcpPrintFor } from './quality-plan.service.js';
 import { progressOf } from './quality-sign-offs.js';
 import { buildDataPackPdf, type PackFile, type PackRecord } from './data-pack-pdf.js';
-import { DataPackIndexService, indexNumber, itemOf, type IndexItem } from './data-pack-index.service.js';
+import { indexNumber, inPack, initialAndSurname, itemOf, paperDate, unplacedKinds, type IndexItem } from './data-pack-index.service.js';
 import { FORM_PAGES, SIGNED_FORMS } from './quality-record.service.js';
 import { signaturesOf } from './inspection-readings.js';
 import { approvalsOf, rejectionOf } from './concession-approvals.js';
@@ -43,9 +43,6 @@ const recordInclude = {
 
 type RecordRow = Prisma.QualityRecordGetPayload<{ include: typeof recordInclude }>;
 
-/** A record is in the pack unless withdrawn, rejected, or a concession still waiting. */
-// ADR-063: a request for inspection is a working record, never in the pack.
-const inPack = (r: RecordRow) => r.kind !== 'INSPECTION_REQUEST' && r.status !== 'WITHDRAWN' && r.status !== 'REJECTED' && !(r.kind === 'CONCESSION' && r.status !== 'APPROVED');
 
 async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
   const user = await db.user.findUnique({ where: { id: actorId }, select: { roles: { select: { role: { select: { name: true } } } } } });
@@ -70,7 +67,7 @@ async function gather(projectNumber: string, db: Prisma.TransactionClient | type
   });
   const indexes = await db.dataPackIndex.findMany({
     where: { projectNumber, status: { in: ['DRAFT', 'SIGNED'] } },
-    select: { id: true, revision: true, status: true, items: true, signOffs: { select: { party: true } } },
+    select: { id: true, revision: true, status: true, items: true, signOffs: { select: { party: true, signerName: true, signedAt: true } } },
     orderBy: { revision: 'desc' },
   });
   const index = indexes.find((i) => i.status === 'DRAFT') ?? indexes.find((i) => i.status === 'SIGNED') ?? null;
@@ -93,17 +90,20 @@ function itemsOf(g: Gathered) {
   return { items: items.map((i) => ({ ...i, records: placed.get(i.key) ?? [] })), outside };
 }
 
+/**
+ * A form not signed yet stays out of the pack and is a gap (ADR-078): a COC or pressure test until its
+ * signed copy is uploaded, an inspection report until its readings are submitted and signed.
+ */
+export const notSignedYet = (r: { kind: string; status: string; files: Array<{ signedCopy: boolean }> }) =>
+  (SIGNED_FORMS.includes(r.kind as (typeof SIGNED_FORMS)[number]) && !r.files.some((f) => f.signedCopy)) || (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN');
+
 /** What is missing before the pack can be approved. */
 function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): string[] {
   const gaps: string[] = [];
   if (!g.plan) return ['There is no approved quality plan.'];
   if (!g.index) return ['There is no data pack index yet: draft it from the template.'];
-  // ADR-071: signed off in the system, Quality then the Workshop; or, for a client who asks, on paper.
-  if (g.index.status !== 'SIGNED') {
-    gaps.push(g.index.signOffs.some((o) => o.party === 'QUALITY')
-      ? `Index Rev ${g.index.revision} awaits the Afrinov Workshop sign-off.`
-      : `Index Rev ${g.index.revision} is not signed off yet: Afrinov Quality signs it off, then Afrinov Workshop.`);
-  }
+  // ADR-076: signed off in the system by Afrinov Quality; or, for a client who asks, on paper.
+  if (g.index.status !== 'SIGNED') gaps.push(`Index Rev ${g.index.revision} is not signed off yet: the Quality Engineer signs it off as Afrinov Quality.`);
   // ADR-061: the plan is signed in the system, every column a step asks for.
   const { cleared, required } = progressOf(g.plan.steps);
   if (cleared < required) gaps.push(`Quality plan Rev ${g.plan.revision}: ${required - cleared} of ${required} clearances still to sign.`);
@@ -172,14 +172,18 @@ export const DataPackService = {
         records: i.records.map((r) => ({ id: r.id, number: r.number, title: r.title, kind: r.kind, files: r.files.length })),
       })),
       outside: outside.map((r) => ({ id: r.id, number: r.number, title: r.title, kind: r.kind })),
+      // ADR-081: kinds of form no applicable item takes, so a record of one would be left out.
+      unplaced: g.index ? unplacedKinds((g.index.items ?? []) as unknown as IndexItem[]) : [],
       gaps: gapsOf(g, itemsOf(g)),
       packs: packs.map(packView),
     };
   },
 
   /**
-   * Generates the next version from the plan in force and the index in use. Gaps don't stop a draft.
-   * @throws {ApiError} FORBIDDEN unless the Quality Engineer; INVALID_STATE without an approved plan or an index, or for a closed project.
+   * Generates the next version from the plan in force and the signed index, once nothing is missing (ADR-082): the
+   * version is a draft the Quality Engineer reviews, then approves.
+   * @throws {ApiError} FORBIDDEN unless the Quality Engineer; INVALID_STATE without an approved plan or an index, for a
+   * closed project, or while anything is missing (`details.gaps`).
    */
   async generate(projectNumber: string, actorId: string, within?: Prisma.TransactionClient) {
     return inTx(within, async (tx) => {
@@ -192,6 +196,8 @@ export const DataPackService = {
       const placed = itemsOf(g);
       const { items } = placed;
       const gaps = gapsOf(g, placed);
+      // ADR-082: generated only once nothing is missing, so every version is complete and ready to review.
+      if (gaps.length > 0) throw Errors.invalidState(`Close what is missing before the data pack is generated: ${gaps.slice(0, 3).join('; ')}${gaps.length > 3 ? ` and ${gaps.length - 3} more` : ''}.`, { gaps });
       const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
       const last = await tx.dataPack.aggregate({ where: { projectNumber }, _max: { version: true } });
       const version = (last._max.version ?? 0) + 1;
@@ -200,7 +206,7 @@ export const DataPackService = {
       const signedIndex = g.index.status === 'SIGNED'
         ? await tx.dataPackIndex.findUniqueOrThrow({ where: { id: g.index.id }, select: { signedFileName: true, signedContentType: true, signedData: true } })
         : null;
-      /** A COC, inspection report or concession not signed yet goes in as printed, so the pack shows what is to be signed. */
+      /** An inspection report or concession signed on screen, as the system prints it with its signatures. */
       const printed = async (r: RecordRow): Promise<PackFile> => {
         const f = r.fields as Record<string, unknown>;
         const s = (v: unknown) => (typeof v === 'string' ? v : null);
@@ -219,11 +225,14 @@ export const DataPackService = {
         // A concession approved on screen (ADR-062) prints with its approvals; one signed on paper before keeps its scan.
         if (!FORM_PAGES.includes(r.kind)) return all;
         const signed = all.filter((f) => f.signedCopy);
-        // The latest signed copy in place of the printed form, then the other files.
+        // Signed on paper: the latest signed copy alone, never the unsigned page it was printed from (ADR-078); signed on
+        // screen: the form as printed with its signatures. Then the other files.
         return [...(signed.length ? [signed.at(-1)!] : [await printed(r)]), ...all.filter((f) => !f.signedCopy)];
       };
       const filesOf = new Map<string, PackFile[]>();
-      for (const i of items) if (i.applicable) for (const r of i.records) filesOf.set(r.id, await packFiles(r));
+      // What goes in: each applicable item's records, less the forms not signed yet (listed as gaps).
+      const inThePack = items.map((i) => ({ ...i, records: i.records.filter((r) => !notSignedYet(r)) }));
+      for (const i of inThePack) if (i.applicable) for (const r of i.records) filesOf.set(r.id, await packFiles(r));
       const toPack = (r: RecordRow): PackRecord => ({
         number: r.number, kind: r.kind, title: r.title, status: r.status, section: r.section, documentRevision: r.documentRevision,
         fields: r.fields as Record<string, unknown>, raisedBy: r.createdBy.name, raisedAt: r.createdAt.toISOString(),
@@ -231,7 +240,7 @@ export const DataPackService = {
           ...r.events.map((e) => ({ label: 'Closed by', name: e.actor.name, at: e.at.toISOString() })),
         ],
         files: filesOf.get(r.id) ?? [],
-        // The COC, inspection report and concession are their own pages, printed or signed, not a list of fields.
+        // The COC, pressure test, inspection report and concession are their own pages, signed or printed, not a list of fields.
         replaceForm: FORM_PAGES.includes(r.kind),
       });
       const plan = g.plan;
@@ -244,21 +253,22 @@ export const DataPackService = {
         project: { number: projectNumber, name: g.project.name, client: g.project.client },
         index: {
           number: indexNumber(projectNumber), revision: g.index.revision,
-          signedCopy: signedIndex?.signedData ? { fileName: signedIndex.signedFileName ?? 'signed index', contentType: signedIndex.signedContentType ?? 'application/pdf', data: Buffer.from(signedIndex.signedData) } satisfies PackFile
-            // ADR-071: signed off in the system, the index as printed with the sign-offs.
-            : g.index.status === 'SIGNED' ? { fileName: `${indexNumber(projectNumber)}.pdf`, contentType: 'application/pdf', data: (await DataPackIndexService.print(g.index.id, tx)).pdf } satisfies PackFile
-            : null,
+          // Signed on paper: its scan. Otherwise the pack draws the form, with the sign-offs given so far (ADR-071).
+          signedCopy: signedIndex?.signedData ? { fileName: signedIndex.signedFileName ?? 'signed index', contentType: signedIndex.signedContentType ?? 'application/pdf', data: Buffer.from(signedIndex.signedData) } satisfies PackFile : null,
+          approvals: Object.fromEntries(g.index.signOffs.filter((o) => o.party === 'QUALITY').map((o) => [o.party, { name: initialAndSurname(o.signerName), date: paperDate(o.signedAt) }])),
         },
         plan: {
           number: qcpNumber(projectNumber), revision: plan.revision, item: plan.item, quantity: plan.quantity, clientOrderNumber: plan.clientOrderNumber,
           drawingNumber: plan.drawingNumber, drawingRevision: plan.drawingRevision, page: planPage, signed: planSigned,
         },
-        sections: items.map((i) => ({ key: i.key, label: i.name, fixed: i.fixed, applicable: i.applicable, records: i.records.map(toPack) })),
+        sections: inThePack.map((i) => ({ key: i.key, label: i.name, fixed: i.fixed, applicable: i.applicable, records: i.records.map(toPack) })),
       });
+      // A filed file that could not be read would leave a version that can never be approved: refuse it instead.
+      if (built.problems.length > 0) throw Errors.invalidState(`A file in the pack could not be read: ${built.problems.slice(0, 3).join('; ')}${built.problems.length > 3 ? ` and ${built.problems.length - 3} more` : ''}. Upload it again, then generate the pack.`, { gaps: built.problems });
       const created = await tx.dataPack.create({
         data: {
           projectNumber, planId: plan.id, indexId: g.index.id, version, generatedById: actorId, generatedAt,
-          sections: items.map((i) => ({ key: i.key, label: i.name, applicable: i.applicable, records: i.records.map((r) => r.number) })) as Prisma.InputJsonValue,
+          sections: inThePack.map((i) => ({ key: i.key, label: i.name, applicable: i.applicable, records: i.records.map((r) => r.number) })) as Prisma.InputJsonValue,
           gaps: [...gaps, ...built.problems] as Prisma.InputJsonValue,
           pageCount: built.pageCount, size: built.pdf.length, data: new Uint8Array(built.pdf),
         },

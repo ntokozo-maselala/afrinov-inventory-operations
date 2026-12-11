@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 interface ModalProps {
   open: boolean;
@@ -18,6 +18,32 @@ const sizes: Record<NonNullable<ModalProps['size']>, string> = {
   lg: 'max-w-2xl',
   xl: 'max-w-5xl',
 };
+
+// The dialogs open, newest last: Escape closes only the newest, so a file shown over a record closes alone.
+// Each leaves the list itself, as dialogs close in any order.
+const openDialogs: symbol[] = [];
+function stack(): { isTop: () => boolean; leave: () => void } {
+  const me = Symbol('dialog');
+  openDialogs.push(me);
+  return { isTop: () => openDialogs.at(-1) === me, leave: () => { const i = openDialogs.indexOf(me); if (i >= 0) openDialogs.splice(i, 1); } };
+}
+
+/**
+ * While open: Escape calls the latest onClose if this is the newest dialog, and the page doesn't scroll. It joins the
+ * list once when it opens (onClose read from a ref), so a dialog re-rendered beneath another doesn't jump above it.
+ */
+function useDialog(open: boolean, onClose: () => void) {
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const { isTop, leave } = stack();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && isTop()) close.current(); };
+    document.addEventListener('keydown', onKey);
+    const unlock = lockScroll();
+    return () => { document.removeEventListener('keydown', onKey); unlock(); leave(); };
+  }, [open]);
+}
 
 // The page's scroll, locked while any dialog (a Modal or a Drawer) is open. Counted, not saved per dialog: dialogs close in any order (a
 // record and the confirmation over it unmount together, the one beneath first), and the page scrolls again only once
@@ -39,13 +65,7 @@ function lockScroll(): () => void {
 export function Modal({ open, onClose, title, description, children, footer, size = 'md' }: ModalProps) {
   // Its own id: a dialog opened over another (a confirmation over a record) is named by its own title.
   const titleId = useId();
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    const unlock = lockScroll();
-    return () => { document.removeEventListener('keydown', onKey); unlock(); };
-  }, [open, onClose]);
+  useDialog(open, onClose);
 
   if (!open) return null;
   return (
@@ -81,14 +101,8 @@ const drawerWidth: Record<NonNullable<DrawerProps['width']>, string> = {
 
 export function Drawer({ open, onClose, title, description, children, footer, width = 'md' }: DrawerProps) {
   const titleId = useId();
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    // A drawer is a dialog too: the page beneath doesn't scroll, and a dialog closed over it doesn't free it.
-    const unlock = lockScroll();
-    return () => { document.removeEventListener('keydown', onKey); unlock(); };
-  }, [open, onClose]);
+  // A drawer is a dialog too: the page beneath doesn't scroll, and a dialog closed over it doesn't free it.
+  useDialog(open, onClose);
 
   if (!open) return null;
   return (

@@ -334,7 +334,16 @@ Use these forms; the older spellings still work but are deprecated or removed.
   request for inspection of the step is open (ADR-063). The print (`quality/qcp-pdf.ts`) shows each signer's
   initials and, at the foot, names, "Signed off in system", the date and `users.phone`.
   A project is completed only with no plan still a draft and every clearance
-  on the plan in force signed. On a revision's approval the step's records
+  on the plan in force signed. A step naming its verification document is
+  signed only with a record of it on the step, B and C only after A, B not
+  over an open NCR on it; the Quality Engineer may send a step back to A
+  (ADR-074): the rule is `signRefusal` in `quality/step-evidence.ts`, which the
+  plan also returns per step as `waiting`, so a new path that signs, or that
+  withdraws a record or removes a file, reads it there. Several steps are
+  signed at once through `QualityPlanService.signMany`, all or none, by the
+  same `signSteps` as one step (one read, one write); a hold point not released is neither refused nor warned of
+  (ADR-080, amending ADR-075). In integration tests
+  `signWholePlan` files the evidence it needs (`fileEvidence`). On a revision's approval the step's records
   follow it (`pairSteps`: same stage and description, in order). There is
   no migration 78; the workshop's permission is `contribute:quality`.
 - **Quality records go through `QualityRecordService` (ADR-051).** Each kind
@@ -373,9 +382,16 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
-  82, 81, 80, 77; 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
-  `QualityRecordKind` type, so after 80 is put back run 83, 93 and 96 again for its later values.
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 110, 109, 108, 107, 106, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  82, 81, 80, 77; 105, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
+  `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 105 again for their later values, then 110.
+  A document's section is a row of `quality_document_sections` (ADR-079,
+  migration 110), one list for every project: added while filing, kept by
+  the Quality Engineer (`DocumentSectionService`), retired and never
+  deleted; a new path choosing a section calls `DocumentSectionService.check`.
+  Once a project has an index, a document is filed under one of its items
+  and takes the item's section (`documentSection`); in integration tests
+  file one with `filedIn` (`integration/helpers.ts`).
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
   builds each version from the plan in force and the records (`data-pack-pdf.ts`:
   pdfkit for the pages the system draws, `pdf-lib` to merge filed PDFs and
@@ -384,15 +400,20 @@ Use these forms; the older spellings still work but are deprecated or removed.
   still to sign are a gap (ADR-061).
 - **The data pack holds what its index lists (ADR-053).** A project's index is
   copied from the built-in default (migration 82, not edited in the app,
-  ADR-057), edited, and signed off in the system (ADR-071): Afrinov Quality by
-  a Quality Engineer (locks the draft), then Afrinov Workshop by the Workshop
-  Manager or Director, two different people, each with a SHA-256 of the items
-  (`data_pack_index_sign_offs`); the Workshop may send it back. Uploading a
+  ADR-057), edited, and signed off in the system by a Quality Engineer alone,
+  as Afrinov Quality, which signs it (ADR-071, ADR-076), with a SHA-256 of the
+  items (`data_pack_index_sign_offs`); the Workshop doesn't sign it, send it
+  back or wait on it, and its sign-offs from before are kept but not printed
+  (migration 108 signed the drafts Quality had signed off). Uploading a
   stamped scan still signs it for a client who asks. A change after signing is
   a revision. Records go under an
   item by `index_item_key`, else by the item whose default section or kind
   matches (`itemOf` in `data-pack-index.service.ts`); a pack is approved only
-  from the signed index.
+  from the signed index. The index is signed (in the system or on paper) only
+  once every applicable item has a record filed (`unfilledItems`), and a pack
+  is generated only once `gapsOf` is empty, then reviewed and approved by the
+  Quality Engineer (ADR-082): in integration tests file under, or mark not
+  applicable, every item before signing, and sign the whole plan first.
 - **A client's person sees only their plans (ADR-061).** Someone whose only
   role is `CLIENT` holds no permissions and is given projects by an Admin
   (`client_project_access`, `clientProjects` on `/users`). The authentication
@@ -404,8 +425,9 @@ Use these forms; the older spellings still work but are deprecated or removed.
   COC prints from `quality/forms-pdf.ts`, as do the concession (QAS-003), the
   request for inspection (QAS-008) and the Dimensional Inspection Report, which are signed on screen
   (the logo is `afrinov-logo.ts`); the scan is a record file with
-  `signed_copy`, and in the pack the latest one replaces the drawn page, else
-  it is a gap (`SIGNED_FORMS`, now the COC only). A report signed on paper
+  `signed_copy`, and in the pack the latest one goes in alone, never the
+  unsigned page; without it a COC or pressure test stays out of the pack and
+  is a gap (`SIGNED_FORMS`, `notSignedYet`, ADR-078). A report signed on paper
   before ADR-064 still closes from its scan with a disposition per part (ADR-059).
 - **Project Control measures a job against what Sales sold it for (ADR-060).**
   A project's budget is an approved Sales RFQ accepted once the client orders

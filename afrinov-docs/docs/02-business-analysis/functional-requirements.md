@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-006</b></td>
 <td align="center"><b><i>Functional Requirements</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-11 by="Ntokozo Maselala" body=f99403b48129 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-11 by="Sbonakaliso Ngcobo" body=138d2c861ea2 -->
 
 # Functional Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project control section against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09; the Project control section against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 
@@ -96,7 +96,7 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 - **FR-QC-003** The system shall generate the client's data pack from the
   signed index, the plan and the records, list what is missing, and allow only
   a complete, current version to be approved. *(→ BR-015)*
-  *Status:* Implemented (ADR-052, ADR-053, ADR-057, ADR-071).
+  *Status:* Implemented (ADR-052, ADR-053, ADR-057, ADR-071, ADR-076).
 - **FR-QC-004** The system shall not let a project be completed while its plan
   is a draft, an NCR is open, or a clearance on the plan in force is still to sign.
   *(→ BR-015)*

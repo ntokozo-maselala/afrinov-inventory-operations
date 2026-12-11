@@ -1,6 +1,6 @@
 // Real-HTTP + real-database tests for a project's data pack (ADR-052, built
 // from its index, ADR-053): the items and their gaps, generating versions as
-// one PDF with the signed index, the plan (as printed, its clearances
+// one PDF with the signed index, only once nothing is missing (ADR-082), the plan (as printed, its clearances
 // signed in the system, ADR-061) and the filed documents in it, approving
 // only from a signed index and plan with no gaps and nothing changed since, and
 // the rollback of migration 81.
@@ -10,12 +10,13 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
-import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, signWholePlan, startServer, type TestServer } from './helpers.js';
+import { ADMIN_EMAIL, client, login, prisma, filedIn, requireAdminPassword, runId, signWholePlan, startServer, type TestServer } from './helpers.js';
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000081_data_packs.sql');
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000081_data_packs/migration.sql');
 // Rollbacks run newest first: the index (82) is named by packs.
 const ROLLBACK_82 = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
+const ROLLBACK_110 = resolve(process.cwd(), 'prisma/rollbacks/20260101000110_document_sections.sql');
 const ROLLBACK_99 = resolve(process.cwd(), 'prisma/rollbacks/20260101000099_index_sign_offs.sql');
 const MIGRATION_82 = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
 class LookedOnly extends Error {}
@@ -24,7 +25,7 @@ const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).
 interface Pack { id: string; version: number; status: string; pageCount: number; gaps: string[]; index: { revision: number; signed: boolean } | null; sections: Array<{ label: string; applicable: boolean; records: string[] }> }
 interface Item { key: string; name: string; fixed: string | null; applicable: boolean; defaultSection: string | null; defaultKinds: string[] }
 interface Index { id: string; revision: number; status: string; items: Item[] }
-interface Overview { number: string; index: { id: string; revision: number; status: string } | null; items: Array<{ name: string; applicable: boolean; records: Array<{ number: string }> }>; gaps: string[]; packs: Pack[] }
+interface Overview { number: string; index: { id: string; revision: number; status: string } | null; items: Array<{ name: string; applicable: boolean; records: Array<{ number: string }> }>; gaps: string[]; unplaced: string[]; packs: Pack[] }
 interface Step { id: string; number: string }
 interface Plan { id: string; stages: Array<{ steps: Step[] }> }
 interface ApiErrorBody { error: { code: string; message: string } }
@@ -58,12 +59,11 @@ describe('Data packs over real HTTP', () => {
   const generate = () => quality<Pack & ApiErrorBody>('POST', `/projects/${projectNumber}/data-packs`, {});
   /** The index's items with some made applicable or not, by name. */
   const withApplicable = (items: Item[], set: Record<string, boolean>) => items.map((i) => ({ ...i, applicable: set[i.name] ?? i.applicable }));
-  /** Saves the draft's items, then signs it: with an uploaded scan, or signed off in the system (ADR-071). */
+  /** Saves the draft's items, then signs it: with an uploaded scan, or signed off in the system by Afrinov Quality (ADR-076). */
   async function saveAndSign(draft: Index, items: Item[], inSystem = false) {
     expect((await quality('PATCH', `/data-pack-indexes/${draft.id}`, { items })).status).toBe(200);
     if (inSystem) {
       expect((await quality('POST', `/data-pack-indexes/${draft.id}/sign-offs`, { party: 'QUALITY' })).status).toBe(201);
-      expect((await workshop('POST', `/data-pack-indexes/${draft.id}/sign-offs`, { party: 'WORKSHOP' })).status).toBe(201);
     } else {
       expect((await post(qualityToken, `/data-pack-indexes/${draft.id}/signed-copy`, await onePagePdf(), 'Index signed.pdf')).status).toBe(200);
     }
@@ -105,45 +105,75 @@ describe('Data packs over real HTTP', () => {
     await server?.close();
   });
 
-  it('asks for an index before a pack, and holds what the signed index says', async () => {
+  it('asks for an index before a pack, and signs it only once every applicable item has something filed (ADR-082)', async () => {
     const none = await workshop<Overview>('GET', `/projects/${projectNumber}/data-pack`);
     expect(none.body).toMatchObject({ number: `AFRI-02A-${job}-06-05-14`, index: null, gaps: ['There is no data pack index yet: draft it from the template.'] });
     expect((await generate()).status).toBe(409);
     const drafted = await quality<Index>('POST', `/projects/${projectNumber}/data-pack-index`, {});
     expect(drafted.status).toBe(201);
     // Only the drawings apply on this job, for now.
-    await saveAndSign(drafted.body, drafted.body.items.map((i) => ({ ...i, applicable: !!i.fixed || i.name === 'Drawings' })));
+    const items = drafted.body.items.map((i) => ({ ...i, applicable: !!i.fixed || i.name === 'Drawings' }));
+    expect((await quality('PATCH', `/data-pack-indexes/${drafted.body.id}`, { items })).status).toBe(200);
+    // Nothing is filed under Drawings yet: not signed, in the system or on paper.
+    const early = await quality<ApiErrorBody>('POST', `/data-pack-indexes/${drafted.body.id}/sign-offs`, {});
+    expect(early.status).toBe(409);
+    expect(early.body.error.message).toContain('Nothing is filed under Drawings yet');
+    expect((await post(qualityToken, `/data-pack-indexes/${drafted.body.id}/signed-copy`, await onePagePdf(), 'Index signed.pdf')).status).toBe(409);
     const res = await workshop<Overview>('GET', `/projects/${projectNumber}/data-pack`);
-    expect(res.body.index).toMatchObject({ revision: 0, status: 'SIGNED' });
+    expect(res.body.index).toMatchObject({ revision: 0, status: 'DRAFT' });
     expect(res.body.items.filter((i) => i.applicable).map((i) => i.name)).toEqual(['Index', 'QCP – Quality Control Plan', 'Drawings']);
+    // ADR-081: with only the drawings applicable, no item takes any form: each kind would be left out.
+    expect(res.body.unplaced).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST']);
     expect(res.body.gaps).toEqual([
+      'Index Rev 0 is not signed off yet: the Quality Engineer signs it off as Afrinov Quality.',
       'Quality plan Rev 0: 6 of 6 clearances still to sign.',
       'Drawings: nothing filed', '1.1 Approval of Drawings: no record for the data book',
     ]);
   });
 
-  it('files the drawing for the data book step', async () => {
-    drawing = (await quality<{ id: string; number: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', section: 'DRAWING', title: 'GA drawing AFRI-05CB-032-D002 Rev 0', stepId: step('1.1').id })).body;
+  it('files the drawing for the data book step, and then signs the index', async () => {
+    drawing = (await quality<{ id: string; number: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', ...(await filedIn(quality, projectNumber, 'DRAWING')), title: 'GA drawing AFRI-05CB-032-D002 Rev 0', stepId: step('1.1').id })).body;
     expect((await post(qualityToken, `/quality-records/${drawing.id}/files`, await onePagePdf(), 'D002.pdf')).status).toBe(201);
     expect((await post(workshopToken, `/quality-records/${drawing.id}/files`, PNG, 'photo.png')).status).toBe(201);
+    const draft = (await quality<{ draft: Index }>('GET', `/projects/${projectNumber}/data-pack-index`)).body.draft!;
+    await saveAndSign(draft, draft.items);
+    expect(index).toMatchObject({ revision: 0, status: 'SIGNED' });
     const gaps = (await quality<Overview>('GET', `/projects/${projectNumber}/data-pack`)).body.gaps;
     expect(gaps).toEqual([expect.stringContaining('clearances still to sign')]);
   });
 
-  let v1: Pack;
-
-  it('generates a draft from a revised index not yet signed, with the gaps on it, as one PDF', async () => {
+  it('is not generated while anything is missing, and names what (ADR-082)', async () => {
+    expect((await workshop('POST', `/projects/${projectNumber}/data-packs`, {})).status).toBe(403);
+    const missing = await quality<ApiErrorBody & { error: { details: { gaps: string[] } } }>('POST', `/projects/${projectNumber}/data-packs`, {});
+    expect(missing.status).toBe(409);
+    expect(missing.body.error.message).toContain('Close what is missing before the data pack is generated');
+    expect(missing.body.error.details.gaps).toEqual([expect.stringContaining('Quality plan Rev 0: 6 of 6 clearances still to sign')]);
+    // A revision being drafted is itself missing until signed; and it isn't signed with an applicable item empty.
     const rev1 = (await quality<Index>('POST', `/data-pack-indexes/${index.id}/revisions`, {})).body;
     expect(rev1).toMatchObject({ revision: 1, status: 'DRAFT' });
     expect((await quality('PATCH', `/data-pack-indexes/${rev1.id}`, { items: withApplicable(rev1.items, { 'Dye Penetrant Test': true }) })).status).toBe(200);
-    expect((await workshop('POST', `/projects/${projectNumber}/data-packs`, {})).status).toBe(403);
+    expect((await quality('POST', `/data-pack-indexes/${rev1.id}/sign-offs`, {})).status).toBe(409);
+    const gaps = (await quality<Overview>('GET', `/projects/${projectNumber}/data-pack`)).body.gaps;
+    expect(gaps).toEqual([expect.stringContaining('Index Rev 1 is not signed off yet'), expect.stringContaining('clearances still to sign'), 'Dye Penetrant Test: nothing filed']);
+    expect(await prisma.dataPack.count({ where: { projectNumber } })).toBe(0);
+  });
+
+  let v1: Pack;
+
+  it('generates a complete version to review, as one PDF, and approves only the latest with nothing changed since', async () => {
+    const draft = (await quality<{ draft: Index }>('GET', `/projects/${projectNumber}/data-pack-index`)).body.draft!;
+    // Signed off in the system (ADR-071): the pack's index page is the index printed with the sign-offs.
+    await saveAndSign(draft, withApplicable(draft.items, { 'Dye Penetrant Test': false }), true);
+    expect(index).toMatchObject({ revision: 1, status: 'SIGNED' });
+    // Every column the plan asks for signed in the system (ADR-061): no client column on this plan.
+    await signWholePlan(plan as unknown as Parameters<typeof signWholePlan>[0], { A: workshop, B: quality, C: quality });
     const res = await generate();
     expect(res.status).toBe(201);
     v1 = res.body;
-    expect(v1).toMatchObject({ version: 1, status: 'DRAFT', index: { revision: 1, signed: false } });
-    expect(v1.gaps).toEqual([expect.stringContaining('Index Rev 1 is not signed off yet'), expect.stringContaining('Quality plan Rev 0: 6 of 6 clearances still to sign'), 'Dye Penetrant Test: nothing filed']);
+    // A draft to review: complete, nothing missing.
+    expect(v1).toMatchObject({ version: 1, status: 'DRAFT', gaps: [], index: { revision: 1, signed: true } });
     expect(v1.sections.find((s) => s.label === 'Drawings')).toMatchObject({ applicable: true, records: [drawing.number] });
-    // Cover, the index's divider and its page saying it is not signed, the plan's divider and the plan as printed for signing (one page),
+    // Cover, the index's divider and the index as signed off, the plan's divider and the plan as signed (one page),
     // the drawings' divider, the drawing's PDF and its photo.
     expect(v1.pageCount).toBe(8);
     const pdf = await download(workshopToken, v1.id);
@@ -152,34 +182,18 @@ describe('Data packs over real HTTP', () => {
     expect(doc.getPageCount()).toBe(8);
     expect(doc.getTitle()).toBe(`AFRI-02A-${job}-06-05-14 Data Pack, version 1`);
     expect((await download(storemanToken, v1.id)).status).toBe(403);
-    const gapped = await quality<ApiErrorBody>('POST', `/data-packs/${v1.id}/approve`);
-    expect(gapped.status).toBe(409);
-    expect(gapped.body.error.message).toContain('not signed off yet');
-  });
+    expect((await workshop('POST', `/data-packs/${v1.id}/approve`)).status).toBe(403);
+    expect((await admin('POST', `/data-packs/${v1.id}/approve`)).status).toBe(403);
 
-  it('approves only the latest version, from the signed index, with no gaps and nothing changed since', async () => {
-    const draft = (await quality<{ draft: Index }>('GET', `/projects/${projectNumber}/data-pack-index`)).body.draft!;
-    // Signed off in the system (ADR-071): the pack's index page is the index printed with the sign-offs.
-    await saveAndSign(draft, withApplicable(draft.items, { 'Dye Penetrant Test': false }), true);
-    expect(index).toMatchObject({ revision: 1, status: 'SIGNED' });
-    // Every column the plan asks for signed in the system (ADR-061): no client column on this plan.
-    await signWholePlan(plan as unknown as Parameters<typeof signWholePlan>[0], { A: workshop, B: quality, C: quality });
-    const v2 = (await generate()).body;
-    expect(v2).toMatchObject({ version: 2, gaps: [], index: { revision: 1, signed: true } });
-    // The index as signed off and the plan as signed: one page each.
-    expect(v2.pageCount).toBe(8);
-    expect((await quality('POST', `/data-packs/${v1.id}/approve`)).status).toBe(409);
-    expect((await workshop('POST', `/data-packs/${v2.id}/approve`)).status).toBe(403);
-    expect((await admin('POST', `/data-packs/${v2.id}/approve`)).status).toBe(403);
-
+    // Found on review: the drawing's revision. Filed, the version is stale; generated again, the new one is approved.
     expect((await post(qualityToken, `/quality-records/${drawing.id}/files`, await onePagePdf(), 'D002 Rev 1.pdf')).status).toBe(201);
-    const stale = await quality<ApiErrorBody>('POST', `/data-packs/${v2.id}/approve`);
+    const stale = await quality<ApiErrorBody>('POST', `/data-packs/${v1.id}/approve`);
     expect(stale.status).toBe(409);
     expect(stale.body.error.message).toContain('changed since');
-
-    const v3 = (await generate()).body;
-    expect(v3.pageCount).toBe(9);
-    const ok = await quality<Pack>('POST', `/data-packs/${v3.id}/approve`);
+    const v2 = (await generate()).body;
+    expect(v2.pageCount).toBe(9);
+    expect((await quality('POST', `/data-packs/${v1.id}/approve`)).status).toBe(409);
+    const ok = await quality<Pack>('POST', `/data-packs/${v2.id}/approve`);
     expect(ok.status).toBe(200);
     expect(ok.body.status).toBe('APPROVED');
   });
@@ -187,24 +201,25 @@ describe('Data packs over real HTTP', () => {
   it('issues the Certificate of Conformance, filed signed', async () => {
     const coc = await quality<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'COC', stepId: step('2.2').id });
     expect(coc.status).toBe(201);
-    // Signed and stamped on paper, the scan back in (ADR-054): the pack holds it in place of the printed page.
+    // Signed and stamped on paper, the scan back in (ADR-054): the pack holds it alone, never the unsigned printed page (ADR-078).
     expect((await post(qualityToken, `/quality-records/${coc.body.id}/signed-copy`, await onePagePdf(), 'COC signed.pdf')).status).toBe(201);
   });
 
   it('supersedes the approved pack when a later version is approved', async () => {
     const rev2 = (await quality<Index>('POST', `/data-pack-indexes/${index.id}/revisions`, {})).body;
     await saveAndSign(rev2, withApplicable(rev2.items, { 'Certificate of Conformance': true }));
-    const v4 = (await generate()).body;
-    expect(v4.gaps).toEqual([]);
-    expect((await quality('POST', `/data-packs/${v4.id}/approve`)).status).toBe(200);
+    const v3 = (await generate()).body;
+    expect(v3.gaps).toEqual([]);
+    expect((await quality('POST', `/data-packs/${v3.id}/approve`)).status).toBe(200);
     const all = (await quality<Overview>('GET', `/projects/${projectNumber}/data-pack`)).body.packs;
-    expect(all.map((p) => [p.version, p.status])).toEqual([[4, 'APPROVED'], [3, 'SUPERSEDED'], [2, 'DRAFT'], [1, 'DRAFT']]);
+    expect(all.map((p) => [p.version, p.status])).toEqual([[3, 'APPROVED'], [2, 'SUPERSEDED'], [1, 'DRAFT']]);
   });
 
   it('rolls migration 81 back and forward again, inside a transaction it then undoes', async () => {
     const table = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename = 'data_packs'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
+      for (const s of statements(ROLLBACK_110)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_82)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);

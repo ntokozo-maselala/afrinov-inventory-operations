@@ -6,6 +6,7 @@
 // locations and suppliers with a per-run suffix instead of relying on seed
 // data that other suites might move.
 import { randomBytes } from 'node:crypto';
+import { PDFDocument } from 'pdf-lib';
 import type { FastifyInstance } from 'fastify';
 import { buildServer, type BuildServerOptions } from '../src/server.js';
 import { prisma } from '../src/shared/db.js';
@@ -66,13 +67,15 @@ export interface ApiResponse<T> {
 export function client(port: number, token?: string) {
   return async function call<T = unknown>(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<ApiResponse<T>> {
     const headers: Record<string, string> = {};
-    if (body !== undefined) headers['content-type'] = 'application/json';
+    // Bytes go as they are, as a file is uploaded; anything else as JSON.
+    const raw = body instanceof Uint8Array;
+    if (body !== undefined) headers['content-type'] = raw ? 'application/octet-stream' : 'application/json';
     if (token) headers.authorization = `Bearer ${token}`;
     if (extraHeaders) Object.assign(headers, extraHeaders);
     const res = await fetch(`http://127.0.0.1:${port}/api/v1${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : raw ? new Uint8Array(body) : JSON.stringify(body),
     });
     const text = await res.text();
     return { status: res.status, body: (text ? JSON.parse(text) : null) as T, headers: res.headers };
@@ -236,16 +239,65 @@ export async function clientPerson(port: number, api: ReturnType<typeof client>,
   return { api: client(port, token), id: made.body.id, token };
 }
 
-type PlanToSign = { stages: Array<{ steps: Array<{ id: string; workshopCheck: string | null; qualityCheck: string | null; clientCheck: string | null; signOffs?: Partial<Record<'A' | 'B' | 'C', unknown>> }> }> };
+type PlanToSign = {
+  id: string;
+  stages: Array<{ steps: Array<{
+    id: string; number?: string; verificationDocument?: string | null; workshopCheck: string | null; qualityCheck: string | null; clientCheck: string | null;
+    signOffs?: Partial<Record<'A' | 'B' | 'C', unknown>>; records?: Array<{ evidence?: boolean }>;
+  }> }>;
+};
+
+/** A blank one-page PDF, as a filed document's file. */
+export async function tinyPdf(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  doc.addPage([595, 842]);
+  return doc.save();
+}
+
+/**
+ * Where a document is filed (ADR-079): under the index item taking that section, else the first item open to records,
+ * when the project has an index; in the section itself before it has one.
+ */
+export async function filedIn(api: ReturnType<typeof client>, projectNumber: string, section: string): Promise<{ section: string } | { indexItemKey: string }> {
+  const res = await api<{ draft: IndexItems | null; signed: IndexItems | null }>('GET', `/projects/${projectNumber}/data-pack-index`);
+  const items = (res.status === 200 ? res.body.draft ?? res.body.signed : null)?.items;
+  if (!items) return { section };
+  const open = items.filter((i) => !i.fixed && i.applicable);
+  const item = open.find((i) => i.defaultSection === section) ?? open[0];
+  if (!item) throw new Error(`${projectNumber}'s index has no item to file under`);
+  return { indexItemKey: item.key };
+}
+type IndexItems = { items: Array<{ key: string; fixed: string | null; applicable: boolean; defaultSection: string | null }> };
+
+/**
+ * Files a document of the step's verification document on it, with a file, as the Workshop Manager does before
+ * signing column A (ADR-074). Returns the record's id.
+ */
+export async function fileEvidence(api: ReturnType<typeof client>, projectNumber: string, step: { id: string; number?: string; verificationDocument?: string | null }): Promise<string> {
+  const made = await api<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', ...(await filedIn(api, projectNumber, 'OTHER')), title: `${step.verificationDocument ?? 'Record'} for step ${step.number ?? ''}`.trim(), stepId: step.id });
+  if (made.status !== 201) throw new Error(`Filing evidence for step ${step.id} failed with ${made.status}: ${JSON.stringify(made.body)}`);
+  const up = await api('POST', `/quality-records/${made.body.id}/files`, await tinyPdf(), { 'x-file-name': 'evidence.pdf' });
+  if (up.status !== 201) throw new Error(`Uploading evidence for step ${step.id} failed with ${up.status}: ${JSON.stringify(up.body)}`);
+  return made.body.id;
+}
 
 /**
  * Clears every column the plan in force asks for and isn't cleared yet (ADR-061): A by the Workshop Manager, B by
- * the Quality Engineer, C by the client's person. Returns the plan as the last sign-off answered.
+ * the Quality Engineer, C by the client's person. A step that names its verification document and has no record of it
+ * gets one first, filed by A's signer (ADR-074). Returns the plan as the last sign-off answered.
  */
-export async function signWholePlan<T>(plan: PlanToSign, signers: Record<'A' | 'B' | 'C', ReturnType<typeof client>>): Promise<T> {
+export async function signWholePlan<T>(given: Pick<PlanToSign, 'id'>, signers: Record<'A' | 'B' | 'C', ReturnType<typeof client>>): Promise<T> {
+  // As it stands now: the plan given may be from before records were filed or columns signed.
+  const read = await signers.A<PlanToSign & { projectNumber: string }>('GET', `/quality-plans/${given.id}`);
+  if (read.status !== 200) throw new Error(`Reading plan ${given.id} failed with ${read.status}`);
+  const plan = read.body;
   let last: unknown = plan;
   const column = { A: 'workshopCheck', B: 'qualityCheck', C: 'clientCheck' } as const;
   for (const step of plan.stages.flatMap((s) => s.steps)) {
+    const unsigned = (['A', 'B', 'C'] as const).some((p) => step[column[p]] !== null && !step.signOffs?.[p]);
+    if (unsigned && step.verificationDocument?.trim() && !step.records?.some((r) => r.evidence)) {
+      await fileEvidence(signers.A, plan.projectNumber, step);
+    }
     for (const party of ['A', 'B', 'C'] as const) {
       if (step[column[party]] === null || step.signOffs?.[party]) continue;
       const res = await signers[party]('POST', `/quality-plan-steps/${step.id}/sign-offs`, { party });

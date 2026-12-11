@@ -17,6 +17,8 @@ describe('the client fence (ADR-061)', () => {
       ['GET', '/api/v1/auth/me'], ['POST', '/api/v1/auth/logout'], ['GET', '/api/v1/quality-plans'],
       ['GET', '/api/v1/quality-plans/p-1'], ['GET', '/api/v1/quality-plans/p-1/print'], ['GET', '/api/v1/projects/AFRI-1404/quality-plans'],
       ['POST', '/api/v1/quality-plan-steps/s-1/sign-offs'], ['DELETE', '/api/v1/quality-plan-steps/s-1/sign-offs/C'],
+      // ADR-075: several steps of column C signed at once.
+      ['POST', '/api/v1/quality-plans/p-1/sign-offs'],
     ] as const) expect(await clientMayCall('u-1', method, path), `${method} ${path}`).toBe(true);
   });
 
@@ -32,6 +34,8 @@ describe('the client fence (ADR-061)', () => {
       ['GET', '/api/v1/quality-plans/waiting'], ['GET', '/api/v1/quality-plans/template'], ['POST', '/api/v1/quality-plans/p-1/approve'],
       ['PATCH', '/api/v1/quality-plans/p-1'], ['GET', '/api/v1/projects/AFRI-1404/quality-records'], ['GET', '/api/v1/projects/AFRI-1404/data-pack'],
       ['POST', '/api/v1/auth/me'], ['DELETE', '/api/v1/quality-plan-steps/s-1/sign-offs/X'],
+      // Sending a step back is the Quality Engineer's (ADR-074), and the bulk sign takes no sub-path.
+      ['POST', '/api/v1/quality-plan-steps/s-1/send-back'], ['POST', '/api/v1/quality-plans/p-1/sign-offs/C'], ['GET', '/api/v1/quality-plans/p-1/sign-offs'],
     ] as const) expect(await clientMayCall('u-1', method, path), `${method} ${path}`).toBe(false);
   });
 });

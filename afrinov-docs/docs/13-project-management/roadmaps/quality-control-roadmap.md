@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-019</b></td>
 <td align="center"><b><i>Afrinov OMS: Quality Control Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=dbeeb40cb44a -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-019 updated=2026-12-11 by="Sbonakaliso Ngcobo" body=833ef691c550 -->
 
 # Afrinov OMS: Quality Control Roadmap
 
@@ -37,7 +37,7 @@ Agreed on 26 Nov 2026. The data pack forms Afrinov fills on paper are printed fr
 
 | Step | What | Status |
 |---|---|---|
-| 5a | **Data pack index** (ADR-053): a built-in default list (AFRI-1404's index, not edited in the app since ADR-057); each project's index copied from it and edited for the job (items added, renamed, reordered, applicable or not); printed on Afrinov's index form, signed by the Workshop and Quality, stamped, and the scan uploaded, which is the pack's index page; a change after signing is a new revision; records filed under its items; the pack follows it, and is approved only from a signed index | Built |
+| 5a | **Data pack index** (ADR-053): a built-in default list (AFRI-1404's index, not edited in the app since ADR-057); each project's index copied from it and edited for the job (items added, renamed, reordered, applicable or not); signed off in the system by the Quality Engineer alone (ADR-071, ADR-076; before, printed, signed by the Workshop and Quality, stamped and the scan uploaded, which a client may still ask for); a change after signing is a new revision; records filed under its items; the pack follows it, and is approved only from a signed index | Built |
 | 5b | **Certificate of Conformance form**: the COC printed on its paper layout (`AFRI-02A-<job>-06-05-11`: order, certificate number, item, delivery address, drawing, quantity, Quality Representative, statement), signed and stamped, the signed copy uploaded and used in the pack in place of the drawn page. Issuing it in the system, against the approved plan, stays (ADR-054, ADR-056) | Built |
 | 5c | **Dimensional Inspection Report, step 1**: Quality enters the drawing (Internal: detail drawing; External: GA drawing), the parts and their features (nominal, tolerance, instrument, instrument ID); the system prints the sheet `AFRI-02A-<job>-06-05-07-02`; the floor writes the measured sizes, disposition and NCR reference, signs (created, reviewed, approved), and the scan is uploaded under Inspection Reports; the Quality Engineer closes it with each part's disposition (ADR-054). Since ADR-059: rows A to L to start, removable; print matched to the paper; entry screen laid out as the sheet | Built |
 | 5d | **Dimensional Inspection Report, step 2**: measured sizes typed in on screen, each checked against its tolerance (or marked PASS or FAIL where there is none); a reject raises an NCR with the reference filled in; signed off in the system (ADR-064). Instrument IDs are typed in, not yet linked to Tools for calibration | Built |
@@ -46,7 +46,7 @@ Agreed on 26 Nov 2026. The data pack forms Afrinov fills on paper are printed fr
 Before and after 5b and 5c:
 
 - **The logo:** done. The backend holds its own copy (ADR-054), on the forms, the pack cover and the index form.
-- **Paper or on-screen approval, per form:** the COC is signed on paper and its signed copy uploaded; the Dimensional Inspection Report is measured and signed on screen (ADR-064); the Hydraulic Cylinder Test is entered on screen and its release signed on paper (ADR-065); whoever clears a step may add a remark of their own (ADR-066); the pressure test takes the test picked for each item, single acting, double acting or mechanical seal, each on its own sheet (ADR-067); a Certificate of Conformance is dated, may name the part and says what it certifies, one per scope (ADR-068); a concession request is raised by the Quality Engineer (ADR-069), and a request for inspection by either the Workshop Manager or a Quality Engineer (ADR-070); the data pack index is signed off in the system, Quality then the Workshop, with paper kept for a client who asks (ADR-071); the QCP (ADR-061) and the concession (ADR-062) are approved in the system, and a Request for Inspection (ADR-063) is raised in the system ahead of each inspection report. The NCR and technical query stay approved on screen.
+- **Paper or on-screen approval, per form:** the COC is signed on paper and its signed copy uploaded; the Dimensional Inspection Report is measured and signed on screen (ADR-064); the Hydraulic Cylinder Test is entered on screen and its release signed on paper (ADR-065); whoever clears a step may add a remark of their own (ADR-066); the pressure test takes the test picked for each item, single acting, double acting or mechanical seal, each on its own sheet (ADR-067); a Certificate of Conformance is dated, may name the part and says what it certifies, one per scope (ADR-068); a concession request is raised by the Quality Engineer (ADR-069), and a request for inspection by either the Workshop Manager or a Quality Engineer (ADR-070); the data pack index is signed off in the system by the Quality Engineer alone, with paper kept for a client who asks (ADR-071, ADR-076); the QCP (ADR-061) and the concession (ADR-062) are approved in the system, and a Request for Inspection (ADR-063) is raised in the system ahead of each inspection report. The NCR and technical query stay approved on screen.
 - Other forms in AFRI-1404's folder that could follow: WPS and PQR.
 - A failed pressure test is retested until it passes, every attempt kept and printed for the client (ADR-072).
 

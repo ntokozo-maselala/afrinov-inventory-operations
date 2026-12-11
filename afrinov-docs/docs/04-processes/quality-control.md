@@ -4,23 +4,23 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=21f836802814 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-11 by="Sbonakaliso Ngcobo" body=5300fab57d49 -->
 
 # Process: Quality Control of a Project
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03
 
 Each project's quality file, kept in the platform instead of OneDrive's
 `05 - Quality` folders: the Quality Control Plan (QCP) that says what is
 checked at each step of the job, the records that prove each step, and the
 data pack the client receives at the end. The plan, the concession, the
 request for inspection and the inspection report are signed in the system
-(ADR-061 to ADR-064), and so is the data pack index (ADR-071); the COC and a pressure test's release are
+(ADR-061 to ADR-064), and so is the data pack index, by the Quality Engineer alone (ADR-071, ADR-076); the COC and a pressure test's release are
 printed, signed and stamped on paper, and their scans uploaded. Nothing here moves stock.
-Decisions: ADR-049 to ADR-059 and ADR-061 to ADR-072; the plan
+Decisions: ADR-049 to ADR-059 and ADR-061 to ADR-076; the plan
 and its status: the
 [Quality Control Roadmap](../13-project-management/roadmaps/quality-control-roadmap.md).
 
@@ -28,9 +28,9 @@ and its status: the
 
 | Role | What they do |
 |---|---|
-| Quality Engineer (`QUALITY_ENGINEER`: `view:quality`, `manage:quality`) | Drafts and revises plans; signs column B of the plan in force; raises records, raises concession requests (ADR-069) and requests inspections (ADR-070), and issues the COC; prepares inspection reports from requests, enters their readings, submits and reviews them; approves a concession's Quality or Engineering row; closes NCRs and technical queries; drafts the data pack index and signs it off as Afrinov Quality (ADR-071); generates and approves the data pack |
-| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; signs column A; raises records (not a concession request, the COC or an inspection report) and requests inspections; records an NCR's corrective action; releases a concession; approves an internal inspection report; signs off the data pack index as Afrinov Workshop, or sends it back (ADR-071) |
-| Director | Sees quality (`view:quality`); approves or sends back a plan, and signs off or sends back the data pack index, standing in for the Workshop Manager |
+| Quality Engineer (`QUALITY_ENGINEER`: `view:quality`, `manage:quality`) | Drafts and revises plans; inspects the records on each step and signs column B of the plan in force, or sends the step back to the workshop (ADR-074); raises records, raises concession requests (ADR-069) and requests inspections (ADR-070), and issues the COC; prepares inspection reports from requests, enters their readings, submits and reviews them; approves a concession's Quality or Engineering row; closes NCRs and technical queries; drafts the data pack index and alone signs it off, as Afrinov Quality (ADR-071, ADR-076); generates and approves the data pack |
+| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; files or checks the record of each step and signs column A (ADR-074); raises records (not a concession request, the COC or an inspection report) and requests inspections; records an NCR's corrective action; releases a concession; approves an internal inspection report. Doesn't sign the data pack index (ADR-076) |
+| Director | Sees quality (`view:quality`); approves or sends back a plan, standing in for the Workshop Manager; has no part in the data pack index, which the Quality Engineer alone signs off (ADR-076) |
 | CEO | Sees quality (`view:quality`) |
 | The project's manager | Sees the project's plan, records and pack from the project page, without `view:quality` |
 | Admin | Holds `manage:quality` and `contribute:quality`; approves a plan only by also holding the Workshop Manager or Director role (ADR-055) |
@@ -70,6 +70,38 @@ drawing. A COC needs an approved plan.
    column and initials (ADR-066). The plan shows how many
    clearances are signed. Columns B and C of a step wait while a request for
    inspection of it is open (ADR-063).
+   - **Evidence first (ADR-074).** A step that names its verification document
+     is signed only once a record of it is on the step: a document with a
+     file, a COC, an inspection report or a pressure test, not withdrawn or
+     rejected. The records on a step are listed under its verification
+     document, as links. A record is added on the Records tab (**New record**,
+     choosing the step), not from the plan, whose steps differ from job to job;
+     a step still waiting for one says so. An NCR is never evidence.
+   - **A, then B and C.** Where the step asks column A for anything, B and C
+     are signed only after A; A isn't taken back while B or C stands.
+   - **NCRs on the step.** **Raise NCR** on the step raises one against it (an
+     NCR from an inspection report or pressure test takes the report's step).
+     An open NCR shows in red and holds column B until it is closed; a closed
+     one shows in grey.
+   - **Send back** (`POST /quality-plan-steps/:id/send-back`, with a note): the
+     Quality Engineer, not satisfied with what A cleared, takes A's clearance
+     back while B and C are unsigned. The note shows on the step until A signs
+     again, and is kept in `quality_step_send_backs`.
+   - A record that is the only evidence of a signed step isn't withdrawn, nor a
+     document left without its last file. A sign-off that has to wait says why.
+     Steps signed before the rule keep their clearances.
+   - **Ready to sign (ADR-075).** **Ready to sign (N)** lists the steps a
+     person may sign now in their own columns, any kind of check; they tick the
+     ones they have checked (or Select all), may add a remark given with each,
+     and **Sign selected** signs them together
+     (`POST /quality-plans/:id/sign-offs`), all or none.
+   - **Hold points carry no warning** (ADR-080): a step after a hold point
+     not yet signed by everyone holding it is signed without a note of it.
+     What a step waits for is shown only where it is refused (its record,
+     column A first, an open NCR, a request for inspection).
+   - **A step's panel.** The step's number opens a panel beside the table with
+     its records, each column's check and signer, why one waits, and Sign-off
+     and Send back; the row keeps its own links.
 5. **Print** (`GET /quality-plans/:id/print`): the plan in force prints in
    Afrinov's paper layout with each signer's initials, and at the foot their
    names, "Signed off in system", the date and telephone.
@@ -108,9 +140,20 @@ drawing. A COC needs an approved plan.
      its revision, and may say in Remarks what it certifies; a job may have a
      certificate for each scope, e.g. trial assembly, seals, fasteners
      (ADR-068).
-   - **Document**: FILED, with its section (drawing, material certificate,
-     welding, NDE, inspection, stress relief, test, client signed, picture,
-     other) and revision.
+   - **Document**: FILED, with its section and revision (ADR-079). Once the
+     project has a data pack index, a document is filed under one of its
+     items open to records (**Data pack index item**, required) and takes
+     the item's section, or Other. Before then it is filed in a section of
+     the shared list, which starts with drawings, material certificates,
+     welding, NDE, pickling, inspection, stress relief, test, client signed,
+     pictures and other; **Add a section…** adds one for every project,
+     showing first any section with a like name. If the item it belongs
+     under isn't on the index, the Quality Engineer picks **Add an item to
+     the index…**: the record is put aside (its files too, in the open tab
+     only), the index editor opens with a new item to name, and saving
+     brings the record back with that item chosen. A signed index is asked
+     about first: the item goes on its next revision, started on saving and
+     signed again, while the signed one stays in force (ADR-081).
    - **Dimensional Inspection Report** (ADR-064): prepared by the Quality
      Engineer from an open request, its parts the request's items; the
      features to measure are added (rows A to L to start). The readings are
@@ -150,25 +193,50 @@ approve, queries and NCRs.
    the built-in default (AFRI-1404's items, migration 82; not edited in the
    app, ADR-057).
 2. **Edit for the job** (`PATCH /data-pack-indexes/:id`, its own page): items
-   added, renamed, reordered, marked applicable or not, and what each takes by
-   default (a document section or a form kind).
-3. **Sign off in the system** (`POST /data-pack-indexes/:id/sign-offs`,
-   ADR-071): Afrinov Quality first, by a Quality Engineer, which locks the
-   draft; then Afrinov Workshop, by the Workshop Manager or the Director
-   standing in, someone other than Quality's signer, which signs it. Each
-   keeps the name, role, an optional remark and a SHA-256 of the items. A
-   signer takes back their own while it is a draft
-   (`DELETE /data-pack-indexes/:id/sign-offs/:party`); the Workshop may send it
-   back with what to change (`POST /data-pack-indexes/:id/send-back`), which
-   takes back Quality's. Printed (`GET /data-pack-indexes/:id/print`) on
-   Afrinov's index form (`AFRI-02A-<job>-06-05-01`) with the names and dates,
-   it is the pack's index page. For a client who asks, a draft is still
-   printed blank, signed and stamped, and the scan uploaded
-   (`POST /data-pack-indexes/:id/signed-copy`), which signs it. A change after
-   signing is a revision (`POST /data-pack-indexes/:id/revisions`).
-4. **File records under it** (`PATCH /quality-records/:id/index-item`): a
+   added, renamed, reordered and marked applicable or not. What each takes by
+   default (a section of the shared list, or a form kind) comes from the
+   built-in default and isn't edited here; an item added for the job takes
+   only what is filed under it by name. Each item shows it as one line,
+   **Goes here automatically: …**, and below it the records filed under it
+   by number and title ("Nothing filed yet" if none), worked out as the items
+   are edited (ADR-081). A record clicked there opens, in a new tab so the
+   edits are kept; on the Data pack tab it opens on the Records tab. If a kind of form (NCR, concession, technical query, COC,
+   inspection report, pressure test) has no applicable item to go under, the
+   editor and the Data pack tab warn that a record of it would be left out of
+   the pack unless filed under an item by hand, from the record.
+
+   **The sections** (ADR-079, Quality → **Data pack sections**, the page
+   `/quality/sections`; the API is `/quality-document-sections`) are one list for every project. Whoever
+   files documents adds one; the Quality Engineer renames, orders, retires
+   and restores them, though a section named by the default index cannot be
+   retired. A section is never deleted: retired, it is no longer
+   offered and stays on the records and index items that name it. Two
+   sections never share a name, however it is spelt, and Other always
+   stays.
+3. **File records under it** (`PATCH /quality-records/:id/index-item`): a
    record goes under the item it names, else the item whose default section
-   or kind matches.
+   or kind matches. A document filed under another item takes that item's
+   section.
+4. **Sign off in the system** (`POST /data-pack-indexes/:id/sign-offs`,
+   ADR-071, ADR-076): once something is filed under every applicable item
+   (ADR-082; an item the job has nothing for is marked not applicable), the
+   Quality Engineer alone approves the index, as Afrinov Quality, which signs
+   it and supersedes the index signed before. Signed near the end of the job,
+   it states that the pack holds what it lists.
+   The sign-off keeps the name, role, an optional remark and a SHA-256 of the
+   items. There is no Workshop sign-off, send-back or take-back; Workshop
+   sign-offs given before stay on their indexes but aren't printed, and
+   migration 108 signed the drafts Quality had already signed off. Printed (`GET /data-pack-indexes/:id/print`) on
+   Afrinov's index form (`AFRI-02A-<job>-06-05-01`) with the names and dates,
+   it is the pack's index page; the Afrinov mark is faint and centred behind
+   each page, as on the paper form. In the pack the same form also gives what is
+   filed under each item and the page it starts on, greys an item that doesn't
+   apply, and, while the index isn't signed off, names who it waits for
+   (`index-pdf.ts`). For a client who asks, a draft is still
+   printed blank, signed and stamped, and the scan uploaded
+   (`POST /data-pack-indexes/:id/signed-copy`), which signs it, with the same
+   condition. A change after
+   signing is a revision (`POST /data-pack-indexes/:id/revisions`).
 
 ### 4. The data pack
 1. **See the gaps** (`GET /projects/:projectNumber/data-pack`, the Data pack
@@ -179,9 +247,13 @@ approve, queries and NCRs.
 2. **Generate** (`POST /projects/:projectNumber/data-packs`): the Quality
    Engineer builds a version as one PDF: cover, the signed index, the plan as
    printed with its clearances, a divider per item and
-   its records (drawn pages, signed copies in place of drawn forms, filed PDFs
-   and images merged), every page numbered. It may be generated with gaps, as
-   a draft to check.
+   its records (drawn pages, a form signed on paper as its latest signed copy
+   alone and one signed on screen as printed with its signatures, a form not
+   signed yet left out as a gap (ADR-078), filed PDFs
+   and images merged), every page numbered. Generated only once nothing is
+   missing (ADR-082): while anything is, the Data pack tab lists it and the
+   button waits. The version is a draft for the Quality Engineer to download
+   and review; anything found is put right and the pack generated again.
 3. **Approve** (`POST /data-packs/:id/approve`): only the latest version,
    with no gaps then or now, built from the signed index and the plan still in
    force, with nothing changed since. Anyone who sees the plan downloads a
@@ -214,12 +286,17 @@ log. No movement in the ledger.
 - Each record kind's statuses are held by a CHECK; its form's fields are
   checked by kind in the service.
 - A file's type is read from its first bytes, not from what the browser says.
+- A step naming its verification document is signed only with a record of it;
+  B and C only after A; B not over an open NCR on the step (ADR-074,
+  `step-evidence.ts`). Several steps signed at once are signed all or none,
+  each under the same rules (ADR-075). Send-backs are only added (a trigger refuses an update
+  or a direct delete, migration 107, and a TRUNCATE, migration 109).
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/quality/quality.routes.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/quality-plan.service.ts`, `qcp-template.ts`, `qcp-pdf.ts`
-- `afrinov-platform/apps/backend/src/modules/quality/quality-record.service.ts`, `forms-pdf.ts`, `concession-approvals.ts`, `inspection-readings.ts`, `cylinder-test.ts`, `quality-sign-offs.ts`
+- `afrinov-platform/apps/backend/src/modules/quality/quality-record.service.ts`, `forms-pdf.ts`, `concession-approvals.ts`, `inspection-readings.ts`, `cylinder-test.ts`, `quality-sign-offs.ts`, `step-evidence.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/data-pack-index.service.ts`, `data-pack.service.ts`, `data-pack-pdf.ts`
-- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000099_index_sign_offs/` (no 78 or 79)
+- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000099_index_sign_offs/` (no 78 or 79), and `20260101000105_pickling_section/` to `20260101000110_document_sections/` (100 to 104 belong to job cards)
 - `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `QualityRecords.tsx`, `DataPack.tsx`, `DataPackIndex.tsx`
 - `afrinov-platform/apps/backend/integration/quality-plans.real-http.test.ts`, `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`, `inspection-requests.real-http.test.ts`, `inspection-readings.real-http.test.ts`, `cylinder-tests.real-http.test.ts`, `data-pack-index.real-http.test.ts`, `data-packs.real-http.test.ts`

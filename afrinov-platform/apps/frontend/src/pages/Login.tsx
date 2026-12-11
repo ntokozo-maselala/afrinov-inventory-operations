@@ -23,6 +23,7 @@ import {
   isDemoCredentials,
 } from '../config/demoAuth';
 import { FRONTEND_ONLY, type ApiError } from '../api/client';
+import { returnPath } from '../lib/returnPath';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -113,9 +114,7 @@ export function Login() {
     setBusy(true);
     try {
       const result = await login(email, password);
-      const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
-      const target = from && from !== '/login' ? from : result.landingPath || '/';
-      nav(target, { replace: true });
+      nav(returnPath(location.state) ?? (result.landingPath || '/'), { replace: true });
     } catch (caught) {
       setErr(caught as ApiError);
     } finally {

@@ -9,6 +9,7 @@
 import PDFDocument from 'pdfkit';
 import { PDFDocument as PdfLibDocument, StandardFonts, rgb } from 'pdf-lib';
 import { logo, watermark } from './forms-pdf.js';
+import { drawIndexPage, type IndexPageInput } from './index-pdf.js';
 
 const A4 = { w: 595.28, h: 841.89 };
 const M = 48;
@@ -21,7 +22,7 @@ export interface PackRecord {
   number: string; kind: string; title: string; status: string; section: string | null; documentRevision: string | null;
   fields: Record<string, unknown>; raisedBy: string; raisedAt: string;
   approvals: Array<{ label: string; name: string; at: string }>; files: PackFile[];
-  /** Its files are the form itself (a COC or inspection report, printed or signed): no page of fields is drawn. */
+  /** Its first file is the form itself (its signed copy, or as printed when signed on screen), any others follow: no page of fields is drawn. */
   replaceForm?: boolean;
 }
 export interface PackInput {
@@ -33,8 +34,11 @@ export interface PackInput {
     /** The plan's page: its signed scan (signed), else the plan as printed for signing. */
     page: PackFile; signed: boolean;
   };
-  /** The index the pack follows: its signed scan, or none yet (a page saying so is drawn instead). */
-  index: { number: string; revision: number; signedCopy: PackFile | null };
+  /**
+   * The index the pack follows: its scan when signed on paper; otherwise drawn as the form, with the sign-offs given in
+   * the system so far (ADR-071), what is filed under each item and the page it starts on.
+   */
+  index: { number: string; revision: number; signedCopy: PackFile | null; approvals?: IndexPageInput['approvals'] };
   /** The index's items, in order; INDEX and QCP are drawn by the system. */
   sections: Array<{ key: string; label: string; fixed?: string | null; applicable: boolean; records: PackRecord[] }>;
 }
@@ -94,28 +98,17 @@ function cover(doc: PDFKit.PDFDocument, p: PackInput) {
   });
 }
 
-/** The index page when no signed copy is uploaded yet: the items with Applicable, marked as not signed. */
-function index(doc: PDFKit.PDFDocument, p: PackInput) {
-  doc.fillColor(MUTED).font('Helvetica').fontSize(9).text('QUALITY MANAGEMENT SYSTEM | Project Data Pack Index (Manufacturing)', M, M);
-  doc.moveDown(0.5).fillColor(INK).font('Helvetica-Bold').fontSize(16).text('Index');
-  doc.font('Helvetica-Bold').fontSize(10).fillColor('#b91c1c').text(`${p.index.number} Rev ${p.index.revision}: not yet signed. This page is replaced by the signed index once it is uploaded.`);
-  const head: Array<[string, string]> = [['Project', p.project.number], ['Project description', p.plan.item], ['Purchase order number', p.plan.clientOrderNumber ?? ''], ['Supplier', 'Afrinov (Pty) Ltd']];
-  doc.moveDown(0.5);
-  for (const [k, v] of head) doc.font('Helvetica').fontSize(10).fillColor(MUTED).text(`${k}: `, { continued: true }).fillColor(INK).text(v || '—');
-  doc.moveDown();
-  const x = [M, M + 40, M + 380];
-  let y = doc.y;
-  doc.font('Helvetica-Bold').fontSize(10).fillColor(INK);
-  doc.text('Item no', x[0]!, y).text('Description', x[1]!, y).text('Applicable', x[2]!, y);
-  y += 16;
-  doc.moveTo(M, y - 4).lineTo(A4.w - M, y - 4).strokeColor(RULE).stroke();
-  p.sections.forEach((s, i) => {
-    // A long item name wraps: the row is as tall as it needs.
-    doc.font('Helvetica').fontSize(10).fillColor(INK);
-    const rowHeight = Math.max(18, doc.heightOfString(s.label, { width: 330 }) + 4);
-    if (y + rowHeight > A4.h - M) { doc.addPage(); y = M; }
-    doc.text(`${i + 1}.`, x[0]!, y).text(s.label, x[1]!, y, { width: 330 }).text(s.applicable ? 'Applicable' : 'Not applicable', x[2]!, y);
-    y += rowHeight;
+/** The index page: the form, as printed on its own, with Filed and Page (index-pdf.ts). */
+function index(doc: PDFKit.PDFDocument, p: PackInput, pages: Map<string, number> | null) {
+  drawIndexPage(doc, {
+    number: p.index.number, revision: p.index.revision, projectNumber: p.project.number, description: p.plan.item, orderNumber: p.plan.clientOrderNumber,
+    approvals: p.index.approvals, pack: { number: p.packNumber, version: p.version },
+    rows: p.sections.map((s) => ({
+      name: s.label, applicable: s.applicable,
+      // The index and the plan are a document each; an item that doesn't apply has nothing filed.
+      filed: s.fixed ? 1 : s.applicable ? s.records.length : null,
+      page: pages?.get(s.key) ?? null,
+    })),
   });
 }
 
@@ -192,59 +185,78 @@ export async function buildDataPackPdf(p: PackInput): Promise<{ pdf: Buffer; pag
   out.setCreationDate(p.generatedAt);
   const problems: string[] = [];
 
-  const append = async (bytes: Buffer | Uint8Array) => {
+  const appendTo = async (doc: PdfLibDocument, bytes: Buffer | Uint8Array) => {
     const src = await PdfLibDocument.load(bytes, { ignoreEncryption: true });
-    const pages = await out.copyPages(src, src.getPageIndices());
-    pages.forEach((pg) => out.addPage(pg));
+    const pages = await doc.copyPages(src, src.getPageIndices());
+    pages.forEach((pg) => doc.addPage(pg));
   };
 
   /** A filed PDF's pages, or an image on a page of its own. */
-  const appendFile = async (f: PackFile) => {
-    if (f.contentType === 'application/pdf') { await append(f.data); return; }
-    const img = f.contentType === 'image/png' ? await out.embedPng(f.data) : await out.embedJpg(f.data);
-    const page = out.addPage([A4.w, A4.h]);
+  const appendFileTo = async (doc: PdfLibDocument, f: PackFile) => {
+    if (f.contentType === 'application/pdf') { await appendTo(doc, f.data); return; }
+    const img = f.contentType === 'image/png' ? await doc.embedPng(f.data) : await doc.embedJpg(f.data);
+    const page = doc.addPage([A4.w, A4.h]);
     const scale = Math.min((A4.w - 2 * M) / img.width, (A4.h - 2 * M - 20) / img.height, 1);
     const w = img.width * scale;
     const h = img.height * scale;
     page.drawImage(img, { x: (A4.w - w) / 2, y: (A4.h - h) / 2, width: w, height: h });
   };
 
-  await append(await draw((doc) => cover(doc, p)));
-  // The index page: the signed, stamped scan, as the paper pack has it.
-  await append(await draw((doc) => divider(doc, 'Index')));
-  let indexDone = false;
-  if (p.index.signedCopy) {
-    try { await appendFile(p.index.signedCopy); indexDone = true; } catch { problems.push(`${p.index.number}: the signed index could not be read`); }
-  }
-  if (!indexDone) await append(await draw((doc) => index(doc, p)));
-  await append(await draw((doc) => divider(doc, 'Quality Control Plan')));
-  // The plan as signed on paper and stamped; until it is uploaded, as printed for signing (a gap).
+  // The pages after the index are put together first, so the index can give the page each item starts on.
+  const rest = await PdfLibDocument.create();
+  const starts = new Map<string, number>(); // item key -> its first page in rest, from 0
+  const qcpKey = p.sections.find((s) => s.fixed === 'QCP')?.key;
+  if (qcpKey) starts.set(qcpKey, rest.getPageCount());
+  await appendTo(rest, await draw((doc) => divider(doc, 'Quality Control Plan')));
+  // The plan as printed with its clearances (ADR-061).
   try {
-    await appendFile(p.plan.page);
+    await appendFileTo(rest, p.plan.page);
   } catch {
     problems.push(`${p.plan.number}: the signed plan could not be read`);
-    await append(await draw((doc) => divider(doc, 'The signed plan could not be read: open it from the plan')));
+    await appendTo(rest, await draw((doc) => divider(doc, 'The signed plan could not be read: open it from the plan')));
   }
 
   for (const s of p.sections) {
     if (s.fixed || !s.applicable || s.records.length === 0) continue;
-    await append(await draw((doc) => divider(doc, s.label)));
+    starts.set(s.key, rest.getPageCount());
+    await appendTo(rest, await draw((doc) => divider(doc, s.label)));
     for (const r of s.records) {
-      if (r.kind !== 'DOCUMENT' && !r.replaceForm) await append(await draw((doc) => form(doc, r, p)));
+      if (r.kind !== 'DOCUMENT' && !r.replaceForm) await appendTo(rest, await draw((doc) => form(doc, r, p)));
       if (r.kind === 'DOCUMENT' && r.files.length === 0) {
-        await append(await draw((doc) => missing(doc, r, 'No file was filed for this document.')));
+        await appendTo(rest, await draw((doc) => missing(doc, r, 'No file was filed for this document.')));
         problems.push(`${r.number}: no file`);
       }
       for (const f of r.files) {
         try {
-          await appendFile(f);
+          await appendFileTo(rest, f);
         } catch {
           problems.push(`${r.number}: ${f.fileName} could not be read`);
-          await append(await draw((doc) => missing(doc, r, `${f.fileName} could not be read and is not included. Open it from the record.`)));
+          await appendTo(rest, await draw((doc) => missing(doc, r, `${f.fileName} could not be read and is not included. Open it from the record.`)));
         }
       }
     }
   }
+
+  await appendTo(out, await draw((doc) => cover(doc, p)));
+  await appendTo(out, await draw((doc) => divider(doc, 'Index')));
+  // Signed on paper: the stamped scan, as the paper pack has it. Otherwise the form, drawn twice: once to count its
+  // pages, then with the page each item starts on (the numbers don't change its length).
+  let indexDone = false;
+  if (p.index.signedCopy) {
+    try { await appendFileTo(out, p.index.signedCopy); indexDone = true; } catch { problems.push(`${p.index.number}: the signed index could not be read`); }
+  }
+  if (!indexDone) {
+    // The cover and the index's divider, as many pages as they came to; the divider is the last of them.
+    const before = out.getPageCount();
+    const indexKey = p.sections.find((s) => s.fixed === 'INDEX')?.key;
+    const counted = await PdfLibDocument.load(await draw((doc) => index(doc, p, null)));
+    const first = before + counted.getPageCount() + 1; // rest's first page, counted from 1
+    const pages = new Map([...starts].map(([k, i]) => [k, first + i] as const));
+    if (indexKey) pages.set(indexKey, before);
+    await appendTo(out, await draw((doc) => index(doc, p, pages)));
+  }
+  const copied = await out.copyPages(rest, rest.getPageIndices());
+  copied.forEach((pg) => out.addPage(pg));
 
   // Every page numbered, as the paper pack's footer.
   const font = await out.embedFont(StandardFonts.Helvetica);

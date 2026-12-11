@@ -3,7 +3,11 @@
 
 export type RecordKind = 'NCR' | 'CONCESSION' | 'TECHNICAL_QUERY' | 'COC' | 'DOCUMENT' | 'INSPECTION_REPORT' | 'INSPECTION_REQUEST' | 'CYLINDER_TEST';
 export type RecordStatus = 'OPEN' | 'CORRECTED' | 'CLOSED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'ANSWERED' | 'ISSUED' | 'FILED' | 'WITHDRAWN';
-export type DocumentSection = 'DRAWING' | 'MATERIAL_CERTIFICATE' | 'WELDING' | 'NDE' | 'INSPECTION' | 'STRESS_RELIEF' | 'TEST' | 'CLIENT_SIGNED' | 'PICTURE' | 'OTHER';
+/** A data pack section's code, from the shared list (ADR-079): DRAWING, MATERIAL_CERTIFICATE, … and any added since. */
+export type DocumentSection = string;
+
+/** GET /quality-document-sections: one list for every project, retired sections kept (active false). */
+export interface DocumentSectionRow { code: string; label: string; position: number; active: boolean }
 
 /** GET /projects/:projectNumber/quality-records */
 export interface RecordRow {
@@ -122,20 +126,46 @@ export const STATUS_TONE: Record<RecordStatus, 'warning' | 'success' | 'neutral'
   ANSWERED: 'info', ISSUED: 'success', FILED: 'neutral', WITHDRAWN: 'neutral',
 };
 
-/** The data pack sections, in the Index's order. */
-export const SECTIONS: Array<{ value: DocumentSection; label: string }> = [
-  { value: 'DRAWING', label: 'Drawings' },
-  { value: 'MATERIAL_CERTIFICATE', label: 'Material certificates' },
-  { value: 'WELDING', label: 'Welder qualifications, WPS and PQR' },
-  { value: 'NDE', label: 'NDE reports and procedures' },
-  { value: 'INSPECTION', label: 'Visual and dimensional reports' },
-  { value: 'STRESS_RELIEF', label: 'Stress relieve reports' },
-  { value: 'TEST', label: 'Trial assembly and test reports' },
-  { value: 'CLIENT_SIGNED', label: 'Client signed copies' },
-  { value: 'PICTURE', label: 'Pictures' },
-  { value: 'OTHER', label: 'Other' },
-];
-export const SECTION_LABEL = Object.fromEntries(SECTIONS.map((s) => [s.value, s.label])) as Record<DocumentSection, string>;
+/** A section's name as compared, as the server compares it: case, accents, spacing and punctuation ignored. */
+export const sectionKey = (label: string) => label.normalize('NFKD').toLowerCase().replace(/\p{Diacritic}/gu, '').replace(/[^\p{Letter}\p{Number}]+/gu, ' ').trim();
+
+// Words every kind of section has, which say nothing about which one it is.
+const COMMON = new Set(['and', 'the', 'of', 'for', 'to', 'in', 'on', 'a', 'report', 'reports', 'record', 'records', 'copy', 'copies', 'document', 'documents', 'sheet', 'sheets']);
+const stem = (w: string) => w.replace(/ies$/, 'y').replace(/([^s])s$/, '$1');
+const words = (label: string) => sectionKey(label).split(' ').filter((w) => w.length > 2 && !COMMON.has(w)).map(stem);
+
+function distance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]!;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const was = row[j]!;
+      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = was;
+    }
+  }
+  return row[b.length]!;
+}
+
+/**
+ * The sections a new name is like (ADR-079), so a section isn't added twice under two spellings: the same name, a
+ * name differing by a slip of the keys, one holding the other's words whole, or one sharing a word that tells sections apart ("Hardness" in "Hardness
+ * tests" and "Hardness reports"). Retired ones count too: restoring one beats adding it again.
+ */
+export function similarSections(label: string, sections: DocumentSectionRow[]): DocumentSectionRow[] {
+  const key = sectionKey(label);
+  if (key.length < 3) return [];
+  const mine = new Set(words(label));
+  return sections.filter((s) => {
+    const theirs = sectionKey(s.label);
+    if (theirs === key || distance(theirs, key) <= Math.min(2, Math.floor(key.length / 4))) return true;
+    // One name whole inside the other, word for word ("NDT" in "NDT reports", not "other" in "Another").
+    const within = (a: string, b: string) => ` ${b} `.includes(` ${a} `);
+    if (theirs.length >= 4 && (within(key, theirs) || within(theirs, key))) return true;
+    return words(s.label).some((w) => mine.has(w));
+  });
+}
 
 export const NCR_SOURCES = ['QUALITY', 'DESIGN', 'MANUFACTURING', 'PROCUREMENT', 'SUPPLY', 'COST', 'TIME', 'CONSTRUCTION', 'AUDIT', 'CUSTOMER', 'SAFETY', 'HEALTH', 'ENVIRONMENT', 'OTHER'] as const;
 export const CONCESSION_CHANGES = [

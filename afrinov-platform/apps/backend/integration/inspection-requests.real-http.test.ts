@@ -108,10 +108,11 @@ describe('Requests for inspection over real HTTP', () => {
   });
 
   it('holds the step\'s Quality clearance until the inspection is done, but not the workshop\'s', async () => {
+    // Step 1.1 names no verification document: the workshop signs A while the inspection waits.
+    expect((await sign(workshop, step('1.1').id, 'A')).status).toBe(201);
     const held = await sign(quality, step('1.1').id, 'B');
     expect(held.status).toBe(409);
     expect(held.body.error.message).toContain(`waits on ${request.number}`);
-    expect((await sign(workshop, step('1.1').id, 'A')).status).toBe(201);
   });
 
   let report: Rec;

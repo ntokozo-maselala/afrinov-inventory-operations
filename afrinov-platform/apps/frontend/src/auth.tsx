@@ -98,7 +98,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // render and the post-mount effect, and removes any need for a
   // `setTimeout`-style race fix on protected routes.
   const [user, setUser] = useState<AuthUser | null>(() => readPersistedSession()?.user ?? null);
-  const [loading, setLoading] = useState<boolean>(false);
+  // A tab opened from a link starts with the token (localStorage) but not the session (sessionStorage, per tab):
+  // it waits for the token to be checked rather than showing the sign-in page and losing the address.
+  const [loading, setLoading] = useState<boolean>(() => !FRONTEND_ONLY && !!getToken() && !readPersistedSession()?.user);
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const [landingPath, setLandingPath] = useState<string | null>(() => readPersistedSession()?.landingPath ?? null);
 

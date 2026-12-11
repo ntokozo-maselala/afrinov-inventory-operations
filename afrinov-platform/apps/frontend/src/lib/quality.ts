@@ -16,10 +16,25 @@ export interface QualityStep {
   qualityCheck: QualityCheck | null;
   clientCheck: QualityCheck | null;
   remarks: string | null;
-  /** Records on the step (ADR-051). */
-  records?: Array<{ id: string; kind: string; number: string; status: string; title: string }>;
+  /** Records on the step (ADR-051), with their files and whether each shows the step was done (ADR-074). */
+  records?: StepRecord[];
   /** Who cleared each column in the system, and when (ADR-061). */
   signOffs?: Partial<Record<QualityParty, SignOff>>;
+  /** The step names its verification document, so it is signed only with a record of it (ADR-074). */
+  needsEvidence?: boolean;
+  /** NCRs raised on the step and still open: they hold column B. */
+  openNcrs?: string[];
+  /** Why each column still to sign can't be yet, as the server words it (ADR-074, ADR-063). */
+  waiting?: Partial<Record<QualityParty, string>>;
+  /** Sent back to the Afrinov Workshop by the Quality Engineer, until column A is signed again (ADR-074). */
+  sentBack?: { note: string; by: { id: string; name: string }; at: string } | null;
+}
+
+export interface StepRecord {
+  id: string; kind: string; number: string; status: string; title: string;
+  files?: number;
+  /** A document with a file, a COC, an inspection report or a pressure test, not withdrawn or rejected. */
+  evidence?: boolean;
 }
 
 /** A plan's columns: A Afrinov Workshop, B Afrinov Quality Engineer, C Client. */
@@ -164,13 +179,6 @@ export interface WaitingPlan {
   id: string; projectNumber: string; projectName: string | null; client: string | null; number: string; revision: number; item: string;
   waitingFor: 'APPROVAL' | 'CHANGES'; createdBy: { id: string; name: string }; updatedAt: string;
   sentBack: { note: string; by: { id: string; name: string } | null; at: string } | null;
-}
-
-/** GET /data-pack-indexes/waiting (ADR-071): an index Quality has signed off, for the Workshop; one sent back, for Quality. */
-export interface WaitingIndex {
-  id: string; projectNumber: string; projectName: string | null; number: string; revision: number; waitingFor: 'SIGN_OFF' | 'CHANGES';
-  signOffs: Partial<Record<'QUALITY' | 'WORKSHOP', { by: { id: string; name: string }; at: string; remark: string | null }>>;
-  sentBack: { note: string; by: { id: string; name: string } | null; at: string } | null; updatedAt: string;
 }
 
 /** A plan's stages as PATCH /quality-plans/:id takes them. */
