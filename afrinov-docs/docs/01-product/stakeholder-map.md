@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-007</b></td>
 <td align="center"><b><i>Stakeholder Map</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-007 updated=2026-12-03 by="Ntokozo Maselala" body=5bb07f1e68dc -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-007 updated=2026-12-08 by="Ntokozo Maselala" body=9e3d4eb4fb4a -->
 
 # Stakeholder Map
 
@@ -22,7 +22,7 @@
 | Procurement/buyer (implicit — no dedicated sheet today) | Places orders with suppliers (`JHB Bolts`, `Hydroscand`, `SIEVERT`, etc.) informally | Buy the right quantity at the right time | No supplier master, no PO tracking, no visibility into what's already on order | Supplier master, PO lifecycle, goods receipt matching |
 | Quality (Quality Engineers) | Keep each project's QCP, NCRs, certificates and reports as files in OneDrive's `05 - Quality` folders; assemble the data pack by hand | Every job's quality file complete before the client's pack is released | No view of what is missing; forms re-typed for each job | Plan, records and a generated data pack (ADR-049 to ADR-059) |
 | Workshop Manager | Runs the workshop and its supervisors, one of whom signs column A of the plan on paper; approves each project's quality plan and the project material leaving the store | Work and material under control; plans that match the job | Approvals by paper and word of mouth | Issues to approve (ADR-043), quality plan approval (ADR-055), labour rates, working days to approve and the workshop activities (ADR-060) |
-| Timekeeper | Records each worker's day on paper today | Every day recorded, on the right step, the day it was worked | Hours re-typed and never set against the job | Timesheets: the day sheet with the plan's suggestion, submitted for approval (ADR-060) |
+| Timekeeper | Records each worker's day on paper today | Every day recorded, on the right step, the day it was worked | Hours re-typed and never set against the job | Until job cards start, records each day (ADR-060, ADR-073) |
 | Clients (external) | Receive the data pack and sign column C of the plan | A complete, signed data pack with the item | — | No sign-in; Quality uploads the copy the client signed |
 | Finance (future) | Not currently integrated | Know stock value, cost of materials issued to projects | Stock value only appears as a Dashboard/Stock Summary figure with no breakdown by transaction | Stock valuation reporting (future integration point) |
 | IT/Engineering (you) | Building and maintaining the system | Deliver a system that matches business intent, not just the old spreadsheet's shape | Ambiguous requirement ("study SAP") | Clear domain model and architecture docs (this set) |

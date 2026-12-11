@@ -73,7 +73,7 @@ const OPEN_ORDER_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'PARTIALLY
  * don't count.
  */
 async function closingBlockers(projectNumber: string, to: 'COMPLETED' | 'CANCELLED', db: Prisma.TransactionClient): Promise<ClosingBlocker[]> {
-  const [orders, rfqs, tools, waiting, issues, schedules, qualityPlan, ncrs, days] = await Promise.all([
+  const [orders, rfqs, tools, waiting, issues, schedules, qualityPlan, ncrs, days, cards] = await Promise.all([
     db.purchaseOrder.findMany({ where: { projectNumber, status: { in: [...OPEN_ORDER_STATUSES] } }, select: { id: true, number: true, status: true }, orderBy: { number: 'asc' } }),
     db.rfq.findMany({ where: { projectNumber, status: { in: ['DRAFT', 'SENT'] } }, select: { id: true, number: true, status: true }, orderBy: { number: 'asc' } }),
     toolsOutOn(db, { projectNumber }),
@@ -84,7 +84,9 @@ async function closingBlockers(projectNumber: string, to: 'COMPLETED' | 'CANCELL
     to === 'COMPLETED' ? QualityRecordService.openNcrs(projectNumber, db) : Promise.resolve(0),
     // ADR-060: working days with time on it, not yet decided. Either way: hours
     // approved after it closes would change a closed job's cost.
-    db.timesheet.count({ where: { status: { not: 'APPROVED' }, entries: { some: { step: { schedule: { projectNumber } } } } } }),
+    db.timesheet.count({ where: { status: { not: 'APPROVED' }, jobCard: null, entries: { some: { step: { schedule: { projectNumber } } } } } }),
+    // ADR-073: job cards with its work on them, not yet decided or closed.
+    db.jobCard.count({ where: { status: { in: ['OPEN', 'SUBMITTED', 'RETURNED'] }, lines: { some: { step: { schedule: { projectNumber } } } } } }),
   ]);
   const word = (s: string) => s.toLowerCase().replace('_', ' ');
   const blockers: ClosingBlocker[] = [
@@ -101,6 +103,7 @@ async function closingBlockers(projectNumber: string, to: 'COMPLETED' | 'CANCELL
   // ADR-051: a non-conformance still open isn't put right yet.
   if (ncrs > 0) blockers.push({ kind: 'QUALITY', text: `${ncrs} NCR${ncrs === 1 ? '' : 's'} still open: close ${ncrs === 1 ? 'it' : 'them'}` });
   if (days > 0) blockers.push({ kind: 'APPROVAL', text: `${days} timesheet${days === 1 ? '' : 's'} (a person's working day each) with time on it not approved yet: approve ${days === 1 ? 'it' : 'them'}, or move the time off it` });
+  if (cards > 0) blockers.push({ kind: 'APPROVAL', text: `${cards} job card${cards === 1 ? '' : 's'} with its work on ${cards === 1 ? 'it' : 'them'} not approved yet: approve ${cards === 1 ? 'it' : 'them'}, or wait for the cut-off` });
   return blockers;
 }
 

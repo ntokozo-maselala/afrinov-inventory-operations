@@ -19,9 +19,10 @@ import { StaleDataNotice } from '../components/StaleDataNotice';
 import { useToast } from '../components/Toast';
 import { ProjectStepForm } from '../components/ProjectStepForm';
 import { ProjectGantt } from '../components/ProjectGantt';
+import { ProjectBlocks } from '../components/ProjectBlocks';
 import { ProcurementStepNote, procurementStepOf } from '../components/ProcurementStep';
 import { RemoveStepDialog, ReplanDialog, ScheduleForm } from '../components/ProjectScheduleDialogs';
-import { AtRiskDialog, CrewDialog } from '../components/ProjectControlDialogs';
+import { AtRiskDialog, CrewDialog, ReworkDialog } from '../components/ProjectControlDialogs';
 import { ProjectControlPanel } from '../components/ProjectControlPanel';
 import { FRONTEND_ONLY } from '../api/client';
 import { hoursText, type ControlFigures } from '../lib/projectControl';
@@ -59,6 +60,7 @@ type Dialog =
   | { kind: 'status'; schedule: ProjectSchedule; to: ScheduleStatus }
   | { kind: 'next-month'; schedule: ProjectSchedule }
   | { kind: 'crew'; schedule: ProjectSchedule; step: ScheduleStep }
+  | { kind: 'rework'; schedule: ProjectSchedule; step: ScheduleStep }
   | { kind: 'at-risk'; schedule: ProjectSchedule };
 
 const STATUS_CHANGE: Record<ScheduleStatus, { verb: string; description: string }> = {
@@ -83,6 +85,10 @@ export function ProjectDetail() {
   // Everyone sees the chart, which shades the closed days; the step form counts working days with them.
   const closedDays = useApi<{ value: unknown }>('/settings/projects.closedDays');
   const closedSet = useMemo(() => parseClosedDays(closedDays.data?.value), [closedDays.data]);
+  // A finished step is reworked through job cards (ADR-073), which the demo build doesn't have.
+  const jobCards = useApi<{ value: unknown }>(canChange && !FRONTEND_ONLY ? '/settings/projects.jobCardsFrom' : null);
+  const startsOn = jobCards.data?.value;
+  const canRework = typeof startsOn === 'string' && startsOn !== '' && startsOn <= today();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
   // The control figures (ADR-060), once the project has a schedule; the demo build has none.
@@ -194,6 +200,7 @@ export function ProjectDetail() {
             key={s.id}
             schedule={s}
             canChange={canChange}
+            canRework={canRework}
             closedDays={closedSet}
             procurementPath={canSeeProcurement ? `/projects/${enc}/procurement?scheduleId=${encodeURIComponent(s.id)}` : null}
             projectClosed={closed}
@@ -205,6 +212,9 @@ export function ProjectDetail() {
       {/* Project Control (ADR-060): hours, spend, material and signals, cut by the server to what this person may see. */}
       {p && list.length > 0 && <ControlSection figures={figures} />}
 
+      {dialog?.kind === 'rework' && (
+        <ReworkDialog projectNumber={projectNumber} step={dialog.step} onCancel={() => setDialog(null)} onSaved={saved} />
+      )}
       {dialog?.kind === 'crew' && (
         <CrewDialog projectNumber={projectNumber} schedule={dialog.schedule} step={dialog.step} onCancel={() => setDialog(null)} onSaved={saved} />
       )}
@@ -223,6 +233,7 @@ export function ProjectDetail() {
           users={assignees.data ?? []}
           closedDays={closedSet}
           finishOn={dialog.finishOn}
+          ordersPath={canSeeProcurement ? `/projects/${enc}/procurement?scheduleId=${encodeURIComponent(dialog.schedule.id)}` : null}
           onCancel={() => setDialog(null)}
           onSaved={saved}
         />
@@ -256,8 +267,10 @@ export function ProjectDetail() {
 }
 
 /** One schedule: its totals, what can be done with it, and its steps. */
-function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procurementPath, onAction }: {
-  schedule: ProjectSchedule; canChange: boolean;
+interface StepDelay { stepId: string; stepName: string; daysLate: number; reasons: string[]; delays: string[] }
+
+function ScheduleCard({ schedule: s, canChange, canRework, projectClosed, closedDays, procurementPath, onAction }: {
+  schedule: ProjectSchedule; canChange: boolean; canRework: boolean;
   /** Completed, cancelled or archived: its schedules are only cancelled, never repeated. */
   projectClosed: boolean;
   closedDays: ReadonlySet<string>;
@@ -267,7 +280,10 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
 }) {
   // On a closed project the server only lets a schedule be cancelled.
   const editable = canChange && !projectClosed;
-  const [view, setView] = useState<'steps' | 'chart'>('steps');
+  const [view, setView] = useState<'steps' | 'chart' | 'blocks'>('steps');
+  // Why the job is late, from the timesheets (ADR-073).
+  const delays = useApi<StepDelay[]>(!FRONTEND_ONLY && s.status === 'ACTIVE' && (s.totals.lateStep || (s.totals.daysLate ?? 0) > 0) ? `/project-schedules/${encodeURIComponent(s.id)}/delays` : null);
+  const causes = Array.isArray(delays.data) ? delays.data : [];
   const procurementStep = procurementStepOf(s.steps);
   // Only open schedules ask: a done month's line would show today's orders against a closed job.
   const procurement = useApi<StepProcurement>(procurementStep && isOpenSchedule(s.status) ? procurementPath : null);
@@ -325,6 +341,22 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
         )}
       </header>
 
+      {delays.error && <p className="mb-3 text-sm text-danger-700" role="alert">What is making it late could not be loaded: {errorToast(delays.error).title}</p>}
+      {causes.length > 0 && (
+        <div className="mb-3 text-sm">
+          <h3 className="font-medium text-surface-800">What is making it late</h3>
+          <ul className="mt-1 space-y-1">
+            {causes.map((d) => (
+              <li key={d.stepId}>
+                <span className="font-medium">{d.stepName}</span>, {d.daysLate} working day{d.daysLate === 1 ? '' : 's'} late
+                {d.reasons.length > 0 && <>: {d.reasons.join('; ')}</>}.
+                {d.delays.length > 0 && <span className="text-surface-600"> Pushes out {d.delays.join(', ')}.</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {s.status === 'PLANNING' && unplanned.length > 0 && editable && (
         <Alert tone="info" title="Plan the dates, then start" className="mb-3">
           {unplanned.length === s.steps.length ? 'No step has its planned dates yet.' : `${unplanned.length} step${unplanned.length === 1 ? ' still needs its' : 's still need their'} planned start and end.`}
@@ -335,11 +367,14 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
         <div className="flex gap-1 mb-3" role="group" aria-label={`Show ${s.name} as`}>
           <Button size="sm" variant={view === 'steps' ? 'primary' : 'ghost'} aria-pressed={view === 'steps'} onClick={() => setView('steps')}>Steps</Button>
           <Button size="sm" variant={view === 'chart' ? 'primary' : 'ghost'} aria-pressed={view === 'chart'} onClick={() => setView('chart')}>Chart</Button>
+          <Button size="sm" variant={view === 'blocks' ? 'primary' : 'ghost'} aria-pressed={view === 'blocks'} onClick={() => setView('blocks')}>Blocks</Button>
         </div>
       )}
 
       {s.steps.length === 0 ? (
         <p className="text-sm text-surface-500">No steps yet.</p>
+      ) : view === 'blocks' ? (
+        <ProjectBlocks schedule={s} />
       ) : view === 'chart' ? (
         <ProjectGantt schedule={s} closedDays={closedDays} today={today()} />
       ) : (
@@ -370,7 +405,7 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
             </thead>
             <tbody>
               {s.steps.map((st) => (
-                <StepRow key={st.id} schedule={s} step={st} canChange={editable && open} onAction={onAction} closedDays={closedDays}
+                <StepRow key={st.id} schedule={s} step={st} canChange={editable && open} canRework={canRework} onAction={onAction} closedDays={closedDays}
                   procurement={st === procurementStep ? procurement.data : null} />
               ))}
             </tbody>
@@ -388,8 +423,8 @@ function ScheduleCard({ schedule: s, canChange, projectClosed, closedDays, procu
   );
 }
 
-function StepRow({ schedule, step: st, canChange, onAction, procurement, closedDays }: {
-  schedule: ProjectSchedule; step: ScheduleStep; canChange: boolean; onAction: (d: Dialog) => void;
+function StepRow({ schedule, step: st, canChange, canRework, onAction, procurement, closedDays }: {
+  schedule: ProjectSchedule; step: ScheduleStep; canChange: boolean; canRework: boolean; onAction: (d: Dialog) => void;
   /** For the Procurement step: the orders it stands on. */
   procurement?: StepProcurement | null;
   closedDays: ReadonlySet<string>;
@@ -412,6 +447,8 @@ function StepRow({ schedule, step: st, canChange, onAction, procurement, closedD
       <td className="py-2 pr-2 text-surface-500 text-num">{st.position}</td>
       <td className="py-2 pr-2">
         <div className="font-medium text-surface-900">{st.name}</div>
+        {st.phase && <div className="text-xs text-surface-500">{st.phase}</div>}
+        {(st.after ?? []).length > 0 && <div className="text-xs text-surface-500">After {schedule.steps.filter((x) => st.after!.includes(x.id)).map((x) => x.position).join(', ')}</div>}
         {st.notes && <div className="text-xs text-surface-500 mt-0.5">{st.notes}</div>}
         {procurement && (
           <ProcurementStepNote
@@ -464,6 +501,7 @@ function StepRow({ schedule, step: st, canChange, onAction, procurement, closedD
       {canChange && (
         <td className="py-2 text-right whitespace-nowrap">
           <Button size="sm" variant="secondary" onClick={() => onAction({ kind: 'step', schedule, step: st })} aria-label={`Update ${st.name}`}>Update</Button>
+          {canRework && st.done && schedule.status === 'ACTIVE' && <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'rework', schedule, step: st })} aria-label={`Rework ${st.name}`}>Rework</Button>}
           <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'crew', schedule, step: st })} aria-label={`Crew for ${st.name}`}>Crew</Button>
           <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'remove-step', schedule, step: st })} aria-label={`Remove ${st.name}`}><Icon.Trash size={12} /></Button>
         </td>

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-008</b></td>
 <td align="center"><b><i>Key User Journeys</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=3a19b1f47f26 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-08 by="Ntokozo Maselala" body=dee469730ace -->
 
 # Key User Journeys
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; journey 8 against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; journey 8 against 03de161, 2026-12-03, and its job cards against PR #239, 2026-12-08
 
 ## 1. Technician draws material for a job
 1. George needs 20x M16 bolts for project `AFRI-1325`.
@@ -111,12 +111,12 @@ month; the Stock used page filters by date range, project and recipient.
 2. The project's manager opens each schedule step's **Crew**, chooses the
    workers and contractors (each with a trade, set on Recipients) and their
    planned hours.
-3. Each day, on **Timesheets**, the timekeeper opens the day sheet: everyone
-   with a trade, and what the plan suggests for them. They record each
+3. Each worker sends their own job card. Until job cards start, the timekeeper opens **Job cards → Days without
+   a card**: everyone with a trade and no card, and what the plan suggests for them. They record each
    person's clock-in, clock-out and what each stretch went on, and submit it.
-4. The Workshop Manager approves the day on **Waiting for approval**, or sends
-   it back saying what to put right; a day the Workshop Manager recorded goes
-   to the Director, or to another Workshop Manager where there is one. Overtime is split and priced as it is approved.
+4. The Workshop Manager approves the day on **Job cards → To approve**, or sends
+   it back saying what to put right; the Workshop Manager's own day, or one they recorded,
+   changed or sent, goes to the Director, or to another Workshop Manager where there is one. Overtime is split and priced as it is approved.
 5. The manager, the Director and the CEO follow the job on its project page,
    the board and **Project control**: hours against the allowance, and for
    those who may see money, spend against the budget. The **Report**

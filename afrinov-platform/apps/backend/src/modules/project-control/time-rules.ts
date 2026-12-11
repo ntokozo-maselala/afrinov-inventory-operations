@@ -8,6 +8,8 @@
 //   Sunday    every minute overtime, at sundayRate (2)
 //   holiday   a day on projects.publicHolidays: every minute overtime, at
 //             publicHolidayRate (2), whatever weekday it falls on
+//   lunch     projects.lunchMinutes (60) from projects.lunchFrom (12:00), taken
+//             off clocked time only as far as it covers it (job-card.rules.ts)
 //
 // Each minute is judged by the South African day and time it falls in (UTC+2
 // all year, ADR-041), so a shift that crosses midnight is split there: Friday
@@ -38,6 +40,10 @@ export interface TimeRules {
   overtimeFrom: number;
   /** Minutes after midnight, up to 1440 (24:00): the latest weekday overtime runs to. */
   overtimeUntil: number;
+  /** Minutes after midnight: when lunch starts. */
+  lunchFrom: number;
+  /** How long lunch is, in minutes; 0 takes none off. */
+  lunchMinutes: number;
   /** Multipliers of the hourly rate, as decimal text. */
   rates: { weekdayOvertime: string; saturday: string; sunday: string; holiday: string };
   /** Public holidays, YYYY-MM-DD. */
@@ -59,7 +65,7 @@ export const EMPTY_SPLIT: TimeSplit = { ordinary: 0, weekdayOvertime: 0, saturda
 
 /** The settings the rules read, in the order Settings shows them. */
 export const TIME_RULE_KEYS = [
-  'projects.ordinaryDayStart', 'projects.overtimeFrom', 'projects.overtimeUntil',
+  'projects.ordinaryDayStart', 'projects.lunchFrom', 'projects.lunchMinutes', 'projects.overtimeFrom', 'projects.overtimeUntil',
   'projects.weekdayOvertimeRate', 'projects.saturdayRate', 'projects.sundayRate', 'projects.publicHolidayRate',
   'projects.publicHolidays', 'projects.dailyOvertimeLimit', 'projects.weeklyOvertimeLimit',
 ] as const;
@@ -91,6 +97,8 @@ export function readTimeRules(values: Record<string, unknown>): TimeRules {
     ordinaryStart: parseClock(values['projects.ordinaryDayStart']) ?? 7 * 60,
     overtimeFrom: parseClock(values['projects.overtimeFrom']) ?? 17 * 60,
     overtimeUntil: parseClock(values['projects.overtimeUntil']) ?? DAY_MINUTES,
+    lunchFrom: parseClock(values['projects.lunchFrom']) ?? 12 * 60,
+    lunchMinutes: Math.max(0, Math.round(num(values['projects.lunchMinutes'], 60))),
     rates: {
       weekdayOvertime: String(num(values['projects.weekdayOvertimeRate'], 1.5)),
       saturday: String(num(values['projects.saturdayRate'], 1.5)),
@@ -109,11 +117,29 @@ export function rulesRecord(rules: TimeRules) {
     ordinaryDayStart: clockText(rules.ordinaryStart),
     overtimeFrom: clockText(rules.overtimeFrom),
     overtimeUntil: clockText(rules.overtimeUntil),
+    lunchFrom: clockText(rules.lunchFrom),
+    lunchMinutes: rules.lunchMinutes,
     rates: rules.rates,
     publicHolidays: [...rules.holidays].sort(),
     dailyOvertimeLimitHours: rules.dailyLimitMinutes / 60,
     weeklyOvertimeLimitHours: rules.weeklyLimitMinutes / 60,
   };
+}
+
+/**
+ * The rules a day was approved under, which it keeps (`rulesRecord`), else
+ * those in force now. A day approved before lunch settings were introduced
+ * uses 12:00 for one hour.
+ */
+export function keptRules(kept: unknown, now: TimeRules): TimeRules {
+  if (!kept || typeof kept !== 'object') return now;
+  const k = kept as { ordinaryDayStart?: unknown; overtimeFrom?: unknown; overtimeUntil?: unknown; lunchFrom?: unknown; lunchMinutes?: unknown; publicHolidays?: unknown };
+  const values: Partial<Record<(typeof TIME_RULE_KEYS)[number], unknown>> = {
+    'projects.ordinaryDayStart': k.ordinaryDayStart, 'projects.overtimeFrom': k.overtimeFrom, 'projects.overtimeUntil': k.overtimeUntil,
+    'projects.lunchFrom': k.lunchFrom, 'projects.lunchMinutes': k.lunchMinutes,
+    'projects.publicHolidays': Array.isArray(k.publicHolidays) ? k.publicHolidays.join('\n') : '',
+  };
+  return readTimeRules(values);
 }
 
 /** The South African day (YYYY-MM-DD), weekday (0 Sunday) and minute of the day an instant falls in. */

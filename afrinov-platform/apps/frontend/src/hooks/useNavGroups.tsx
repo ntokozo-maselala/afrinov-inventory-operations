@@ -107,8 +107,8 @@ export function useNavGroups(): NavGroup[] {
       // The workshop: its people's days, their load, and the rates their hours are priced at.
       title: 'Production',
       items: [
-        // Each person's working day, recorded and approved (ADR-060).
-        { to: '/timesheets', label: 'Timesheets', icon: <Icon.Check />, permissions: ['time:view'] },
+        // Everyone's own work for the day, from the plan (ADR-073).
+        { to: '/job-cards', label: 'Job cards', icon: <Icon.Doc /> },
         { to: '/capacity', label: 'Capacity', icon: <Icon.Chart />, permissions: ['capacity:view'] },
         // The hourly selling rates Sales prices labour at; the Workshop Manager keeps them.
         ...(PROCUREMENT_ENABLED ? [{ to: '/labour-rates', label: 'Labour rates', icon: <Icon.Cash />, permissions: ['labourRates:view'] }] : []),

@@ -30,6 +30,15 @@ describe('validating a setting before it is saved', () => {
     expect(validateSetting(def('projects.overtimeFrom', 'string'), '17:75')).toBe('Must be a time as HH:MM, such as 17:00.');
   });
 
+  it('checks lunch: when it starts, and minutes from 0 to 120', () => {
+    expect(validateSetting(def('projects.lunchFrom', 'string'), '12:30')).toBeNull();
+    expect(validateSetting(def('projects.lunchFrom', 'string'), '09:00')).toBe('Must be from 10:00 to 15:00.');
+    expect(validateSetting(def('projects.lunchMinutes', 'number'), 0)).toBeNull();
+    expect(validateSetting(def('projects.lunchMinutes', 'number'), 30)).toBeNull();
+    expect(validateSetting(def('projects.lunchMinutes', 'number'), 121)).toBe('Must be between 0 and 120.');
+    expect(validateSetting(def('projects.lunchMinutes', 'number'), 30.5)).toBe('Must be a whole number.');
+  });
+
   it('still asks for whole numbers elsewhere', () => {
     expect(validateSetting(def('inventory.toolOverdueDays', 'number'), 1.5)).toBe('Must be a whole number.');
   });

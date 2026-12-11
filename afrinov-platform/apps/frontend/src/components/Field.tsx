@@ -40,7 +40,7 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export function Input({ invalid, className = '', ref, ...rest }: InputProps) {
-  return <input ref={ref} className={`input ${invalid ? 'input-error' : ''} ${className}`} {...rest} />;
+  return <input ref={ref} aria-invalid={invalid || undefined} className={`input ${invalid ? 'input-error' : ''} ${className}`} {...rest} />;
 }
 
 interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -49,7 +49,7 @@ interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
 }
 
 export function Textarea({ invalid, className = '', ref, ...rest }: TextareaProps) {
-  return <textarea ref={ref} className={`textarea ${invalid ? 'input-error' : ''} ${className}`} {...rest} />;
+  return <textarea ref={ref} aria-invalid={invalid || undefined} className={`textarea ${invalid ? 'input-error' : ''} ${className}`} {...rest} />;
 }
 
 interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
@@ -59,7 +59,7 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
 
 export function Select({ invalid, className = '', children, ref, ...rest }: SelectProps) {
   return (
-    <select ref={ref} className={`select ${invalid ? 'input-error' : ''} ${className}`} {...rest}>
+    <select ref={ref} aria-invalid={invalid || undefined} className={`select ${invalid ? 'input-error' : ''} ${className}`} {...rest}>
       {children}
     </select>
   );

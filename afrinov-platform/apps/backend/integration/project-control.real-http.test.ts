@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
+const JOB_CARDS_ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000101_job_cards.sql');
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000089_project_control.sql');
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000089_project_control/migration.sql');
 class LookedOnly extends Error {}
@@ -513,6 +514,8 @@ describe('Project Control over real HTTP', () => {
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE p.code IN ('record:time', 'approve:time', 'view:time', 'view:project_budget', 'accept:project_budget')`)[0]!.n;
     const before = await grants(prisma);
     const attempt = prisma.$transaction(async (tx) => {
+      // Rollbacks run newest first: job cards (101) stand on the timesheets.
+      for (const statement of statements(JOB_CARDS_ROLLBACK)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(0);
       expect(await grants(tx)).toBe(0);

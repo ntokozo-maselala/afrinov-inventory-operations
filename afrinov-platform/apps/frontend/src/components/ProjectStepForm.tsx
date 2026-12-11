@@ -15,7 +15,8 @@ import { useIdempotencyKey } from '../lib/idempotency';
 import { today } from '../lib/dates';
 import { expectedEnd, formatDay, stepDays } from '../lib/projectSchedule';
 import { workingDaysBetween } from '../lib/workingDays';
-import type { ProjectSchedule, ScheduleStep } from '../api/types';
+import { useApi } from '../hooks/useApi';
+import type { ProjectSchedule, ScheduleStep, StepProcurement } from '../api/types';
 
 interface Props {
   schedule: ProjectSchedule;
@@ -25,11 +26,13 @@ interface Props {
   closedDays: ReadonlySet<string>;
   /** Opens the step as finished on this day (the Procurement step once everything has arrived); still to be saved. */
   finishOn?: string;
+  /** Where the job's orders come from, for a step that waits for one; none for those who may not see them. */
+  ordersPath?: string | null;
   onCancel: () => void;
   onSaved: (schedule: ProjectSchedule, message: string) => void;
 }
 
-export function ProjectStepForm({ schedule, step, users, closedDays, finishOn, onCancel, onSaved }: Props) {
+export function ProjectStepForm({ schedule, step, users, closedDays, finishOn, ordersPath = null, onCancel, onSaved }: Props) {
   const started = schedule.status === 'ACTIVE';
   const adding = step === null;
   const idemAdd = useIdempotencyKey('add-project-step');
@@ -53,6 +56,12 @@ export function ProjectStepForm({ schedule, step, users, closedDays, finishOn, o
   const [notes, setNotes] = useState(step?.notes ?? '');
   const [position, setPosition] = useState(String(schedule.steps.length + 1));
   const [reason, setReason] = useState('');
+  // Job cards (ADR-073).
+  const [phase, setPhase] = useState(step?.phase ?? '');
+  const [after, setAfter] = useState<string[]>(step?.after ?? []);
+  const [orderId, setOrderId] = useState(step?.orderId ?? '');
+  const orders = useApi<StepProcurement>(ordersPath).data?.orders ?? [];
+  const phases = [...new Set(schedule.steps.map((s) => s.phase).filter((x): x is string => !!x))];
   const [moveLater, setMoveLater] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +116,12 @@ export function ProjectStepForm({ schedule, step, users, closedDays, finishOn, o
     setError(null);
     const problem = check();
     if (problem) { setError(problem); return; }
+    // Only what changed: an older step keeps what it has.
+    const plan = {
+      ...(phase.trim() !== (step?.phase ?? '') ? { phase: phase.trim() || null } : {}),
+      ...([...after].sort().join() !== [...(step?.after ?? [])].sort().join() ? { after } : {}),
+      ...(orderId !== (step?.orderId ?? '') ? { orderId: orderId || null } : {}),
+    };
     setBusy(true);
     try {
       let saved: ProjectSchedule;
@@ -119,12 +134,14 @@ export function ProjectStepForm({ schedule, step, users, closedDays, finishOn, o
           assigneeId: assigneeId || null,
           notes: notes.trim() || null,
           ...(started ? { reason: reason.trim() } : {}),
+          ...plan,
         };
         saved = await api.post<ProjectSchedule>(`/project-schedules/${schedule.id}/steps`, body, { idempotencyKey: idemAdd.keyFor({ scheduleId: schedule.id, ...body }) });
         idemAdd.confirm();
       } else {
         const body = started
           ? {
+            ...plan,
             name: name.trim(),
             forecastStart: forecastStart || null,
             forecastEnd: forecastEnd || null,
@@ -136,6 +153,7 @@ export function ProjectStepForm({ schedule, step, users, closedDays, finishOn, o
             ...(offerMove && moveLater ? { shiftLaterBy: shift } : {}),
           }
           : {
+            ...plan,
             name: name.trim(),
             baselineStart: baselineStart || null,
             baselineEnd: baselineEnd || null,
@@ -220,7 +238,7 @@ export function ProjectStepForm({ schedule, step, users, closedDays, finishOn, o
                   <Field label="Actual end" htmlFor="step-fend" help="When it is now due to finish.">
                     <Input id="step-fend" type="date" value={forecastEnd} onChange={(e) => setForecastEnd(e.target.value)} />
                   </Field>
-                  <Field label="Progress (%)" htmlFor="step-progress" help="0 to 99 until it is finished.">
+                  <Field label="Progress (%)" htmlFor="step-progress" help={step?.crew?.length ? 'With job cards on, it comes from the crew’s timesheets.' : '0 to 99 until it is finished.'}>
                     <Input id="step-progress" type="number" inputMode="numeric" min={0} max={99} step={5} value={progress} onChange={(e) => setProgress(e.target.value)} />
                   </Field>
                 </div>
@@ -240,6 +258,35 @@ export function ProjectStepForm({ schedule, step, users, closedDays, finishOn, o
           </fieldset>
         )}
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Phase" htmlFor="step-phase">
+            <Input id="step-phase" list="step-phases" value={phase} onChange={(e) => setPhase(e.target.value)} maxLength={60} />
+            <datalist id="step-phases">{phases.map((x) => <option key={x} value={x} />)}</datalist>
+          </Field>
+          {(orders.length > 0 || orderId) && (
+            <Field label="Waits for an order" htmlFor="step-order" help="Done when Stores has received all of it.">
+              <Select id="step-order" value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+                <option value="">No order</option>
+                {orderId && !orders.some((o) => o.id === orderId) && <option value={orderId}>The order chosen before</option>}
+                {orders.map((o) => <option key={o.id} value={o.id}>{o.number}</option>)}
+              </Select>
+            </Field>
+          )}
+        </div>
+        {schedule.steps.some((s) => s.id !== step?.id) && (
+          <fieldset>
+            <legend className="text-sm font-medium text-surface-700">Must finish first</legend>
+            <p className="text-xs text-surface-500 mb-1">This step starts the working day after, and moves when they do.</p>
+            <div className="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-x-3">
+              {schedule.steps.filter((s) => s.id !== step?.id).map((s) => (
+                <label key={s.id} className="flex items-center gap-2 text-sm py-0.5">
+                  <input type="checkbox" className="h-4 w-4" checked={after.includes(s.id)} onChange={(e) => setAfter(e.target.checked ? [...after, s.id] : after.filter((x) => x !== s.id))} />
+                  {s.position}. {s.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <Field label="Assigned to" htmlFor="step-assignee">
           <Select id="step-assignee" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
             <option value="">Nobody yet</option>

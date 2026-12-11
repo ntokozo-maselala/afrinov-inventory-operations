@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1534, frontend 1795)
+npm test               # both workspaces (backend 1597, frontend 1848)
 npm run build          # both workspaces
 ```
 
@@ -127,6 +127,10 @@ so the lockfile picks it up, then verify from a clean `npm ci`.
 - **`@prisma/config` → `effect` 3.22.4** — GHSA-7589-6fvf-x4pw (ReDoS, high);
   prisma 7.10.1 pins `effect` 3.20.0. Remove once a prisma release depends on
   `effect` ≥ 3.22.1 (`npm view @prisma/config@latest dependencies.effect`).
+- **`exceljs` → `unzipper` 0.12.5 and `glob` 14.0.8** — GHSA-2756-j7rr-9464 (zip
+  slip, high) and GHSA-c6wh-w8c3-cv3g (moderate); exceljs 4.4.0 asks for
+  `unzipper` ^0.10 and, through `archiver` 5, `glob` 7. Remove each once an
+  exceljs release no longer needs it.
 
 ### API conventions introduced by the current majors
 
@@ -369,8 +373,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
-  82, 81, 80, 77; 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  82, 81, 80, 77; 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
   `QualityRecordKind` type, so after 80 is put back run 83, 93 and 96 again for its later values.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
   builds each version from the plan in force and the records (`data-pack-pdf.ts`:
@@ -409,7 +413,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   (partial unique index), replaced only with a reason; a current budget's
   quotation isn't cancelled. A step's crew is store recipients with a trade
   (`recipients.labour_rate_id`), set through `ProjectScheduleService.setCrew`.
-  A working day (`timesheets`) is recorded by `record:time`, and approved only
+  A working day (`timesheets`) is recorded by `record:time` (once job cards start,
+  only one's own: `needOwnDay`), and approved only
   through `checkDecider`: the Workshop Manager or the Director, never anyone
   who recorded, changed or submitted it, nor the person themselves. Only
   APPROVED time counts as booked; RETURNED counts nowhere. Every figure is
@@ -422,6 +427,19 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `view:project_budget` or the project's own manager, cut on the server
   (`controlViewer`). In integration tests, see
   `integration/project-control.real-http.test.ts`.
+- **A job card comes from the plan (ADR-073).** On from `projects.jobCardsFrom`
+  (blank is off), `tickJobCards` (`project-control/job-card.job.ts`, every five
+  minutes) issues each worker's card, and closes one not sent by midnight at
+  the end of the next working day. Only its own person fills it in and sends
+  it. Its planned lines are fixed; its person may add others. Pay is the clocked
+  hours less lunch (`projects.lunchFrom`, `projects.lunchMinutes`, in the time rules), with none before a weekday's start unless approved work began then
+  (`paidSplit`); a job's cost is the booked ones. Hours left give the percentage,
+  never typed, and a crewed step's progress comes only from approved cards.
+  Approving posts the working day (`postJobCardDay`), changed after that
+  only by reopening the card. A path that changes a step's dates, links, crew
+  or progress ends with `settlePlan` (`schedule-plan.service.ts`), under the
+  schedule's row lock. `overlapping` sees only ledger writes: race cards with
+  `Promise.all`.
 - **A setting on the page has an effect.** Add a key to `SETTING_CATALOG` only
   with the code that reads it; one nothing reads is retired with a migration
   that deletes its row (ADR-035). A changed description needs a migration too:

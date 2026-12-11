@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-004</b></td>
 <td align="center"><b><i>Deployment</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-03 by="Ntokozo Maselala" body=97d94b6b0aff -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-08 by="Ntokozo Maselala" body=8d8aaef27131 -->
 
 # Deployment
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12; accounts (7.3), the import's kept data and Data to check (10.5) and upkeep against 6bcf296, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12; accounts (7.3), the import's kept data and Data to check (10.5) and upkeep against 6bcf296, 2026-12-02; the job cards steps of 7.5 against PR #239, 2026-12-08
 
 This is the step-by-step guide for putting Afrinov Inventory into production,
 from an empty server to the day the workbook is retired, and for looking after
@@ -361,7 +361,7 @@ the first day is recorded"), once the recipients are in:
 1. Give each worker and contractor their **trade** on Recipients (the store
    controller or the Workshop Manager). It prices their hours; without it
    they can't be put on a crew or have a day recorded.
-2. Check the **workshop activities** on Timesheets → Workshop activities
+2. Check the **workshop activities** on Job cards → Days without a card
    (maintenance, cleaning, training and so on), and add any the workshop uses.
 3. For each **running job**, Sales accepts the quotation the client ordered
    as its budget (Sales RFQ → Client ordered: accept as budget), and the

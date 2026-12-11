@@ -344,6 +344,10 @@ export interface ScheduleStep {
   crew?: CrewMember[];
   /** Σ the crew's planned hours, "0.00" for none. */
   plannedHours?: string;
+  /** Job cards (ADR-073): its part of the job, the steps that must finish before it, and the order it waits for. */
+  phase?: string | null;
+  after?: string[];
+  orderId?: string | null;
 }
 
 /** One person on a step's crew (ADR-060): a recipient with a trade, and their planned hours. */
@@ -353,6 +357,8 @@ export interface CrewMember {
   active: boolean;
   trade: { id: string; role: string } | null;
   plannedHours: string;
+  /** How many of them a day, for the job card (ADR-073); null spreads them to the step's end. */
+  hoursPerDay?: string | null;
 }
 
 /** The project manager's flag that a job is at risk, and why (ADR-060). */

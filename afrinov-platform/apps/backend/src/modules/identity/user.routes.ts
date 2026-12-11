@@ -7,7 +7,7 @@ import { newPasswordSchema } from './auth.routes.js';
 import { listSignIns, SIGN_IN_OUTCOMES } from './sign-in-log.js';
 import { Errors } from '../../shared/errors.js';
 
-const ROLE_NAMES = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER', 'CLIENT'] as const;
+const ROLE_NAMES = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER', 'HR', 'CLIENT'] as const;
 // A telephone, printed beside the person's name on the plans they sign (ADR-061).
 const phoneSchema = z.string().trim().max(30).nullable().optional();
 // For a client's person: the projects whose quality plans they see and sign (ADR-061).

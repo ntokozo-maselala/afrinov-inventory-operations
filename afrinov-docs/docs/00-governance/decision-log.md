@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>09/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=1df9ac7c4f3c -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-09 by="Ntokozo Maselala" body=03ad675af40b -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 103) against PR #239, 2026-12-08
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3108,3 +3108,115 @@ included.
 **Consequences:** The test record shows how the item came to pass, beside its
 NCR. The client sees the failures; the cylinders that passed first time are not
 re-dated by another's retest.
+
+### ADR-073 — Job cards from the plan, with the timesheet beside them
+**Date:** 2026-12-07 · **Status:** Accepted · Amends ADR-032, ADR-060
+
+**Context:** The Director asked on 7 Dec 2026 that each person start the day
+with a job card taken from the plan, and account for the day on a timesheet
+beside it, so idle time shows and the plan moves with what was done. The owner
+approved a prototype of it the same day. The aim is to start in January 2027,
+with the workshop.
+
+**Decision:**
+- **The plan links its steps.** A step may have a phase, the steps that must
+  finish first (`project_step_links`, a circle refused) and an order it waits
+  for; its dates follow from those before it. A crew member may have hours a
+  day. The plan shows as steps, a chart or blocks joined by arrows.
+- **A card each working morning.** From the day in `projects.jobCardsFrom`
+  (blank is off), everyone active with a trade gets one when the ordinary day
+  starts. Its work is fixed; more than the day holds is allowed and shown as
+  overbooked. It is filled in on a phone or printed and captured.
+- **The person says hours and whether it is finished**: yes, no with the hours
+  still needed, or not started. Percentages are worked out, never typed; a step
+  with a crew takes its progress from approved cards. Unallocated time is the
+  clocked time, less any lunch it covers, less the hours booked.
+- **HR loads clock times only** (`HR` role, `load:clock_times`). No clock-out
+  counts as zero until HR puts it right.
+- **Approval** is by the Workshop Manager or the Director, never of their own
+  or one they ever filled in, changed or sent, and the same for sending back and
+  reopening; it posts the day to Timesheets (ADR-060) and moves the
+  plan. A posted day changes only through its card.
+- **The cut-off** is midnight at the end of the next working day; a card not
+  sent then is closed at zero.
+- **Pay is left out**: overtime is still as ADR-060 has it, on a weekday before
+  `projects.ordinaryDayStart` (07:00 unless changed) or from
+  `projects.overtimeFrom` (17:00 unless changed). Booked hours start with ordinary
+  time when they fit before the clock-out, so clocking in early isn't by itself
+  overtime. A day that runs past midnight or the overtime window needs a
+  reason on its card, as on Timesheets (ADR-060).
+
+**Amended 2026-12-08:** the Timesheets page is gone, as people fill in their own
+on Job cards. Its overtime report, and recording a day without a card (cards go
+out on working days only), are tabs there; `/timesheets` leads there. The list
+of days not recorded is no longer shown. The working days themselves, and their
+API, stay: approved cards post to them. A worker also starts their own card for
+a weekend or other closed day (`POST /job-cards/mine`): its lines have nothing
+planned, which is how it is told apart (since 2026-12-08 by `day_off`, `extra` in the API), so it needs no hours and
+leaves no idle day. The Timekeeper role stays until every worker has a sign-in
+linked on Recipients, which *Everyone* on Job cards shows. Lunch (12:00 to 13:00)
+comes off only as far as the clocked time covers it, so a morning of 07:00 to
+11:00 is four hours, not three. The overtime report is now the foot of a
+*Timesheets* tab, which lists every timesheet of a period by status
+(`timesheetReport`).
+
+**Amended again 2026-12-08, after running the edge cases:**
+- **Hours for pay come from the clock times** (`paidSplit`), less lunch, with
+  overtime judged on them, card or no card. On an ordinary weekday, clocking in
+  before the ordinary start isn't paid unless approved work began then. A
+  project is still costed at the hours booked to it. This replaces "Pay is left
+  out" above: the system gives the hours, not the rand.
+- **Work not on the card can be added** by its person: a step of any job under
+  way, or a workshop activity. Someone not on the step's crew gives hours only.
+  Planned work can't be taken off. A card with nothing on it isn't sent.
+- **HR marks people away** (`absences`: leave, sick, absent): no card is made,
+  and it isn't idle time.
+- **A missing clock-out, or a late finish without a reason, no longer blocks.**
+  The first stops only the approval; a reason is asked for at sending, and an
+  approver sees when there isn't one.
+- **Clock times** still to come, or the same in and out, are refused; over
+  14 hours is confirmed.
+- **Cards missed while the server was off** are made when it is back, up to
+  seven days.
+- **Progress** is worked out again when the crew changes or a day without a card
+  is approved; a step reaches 100% only when everyone on it says it is finished.
+  **Rework** gives a finished step more hours, with a reason.
+- **A person takes back** a card they sent until it is decided. Hours on a
+  schedule cancelled since are still accepted. A difference of up to 15 minutes
+  needs no reason, and finished with no hours needs one.
+- **Only its own person fills in, sends or takes back a timesheet** (the owner,
+  8 Dec 2026). This replaces "printed and captured" above: someone with no
+  sign-in can't send one, so it closes at zero for the job, and their pay still
+  comes from the clock. The same holds for a day without a card once job
+  cards have started (`needOwnDay`): weekend work goes on the person's own card,
+  and a draft left from before can only be deleted.
+- A card for a day off is now marked `day_off` in the database, `extra` in the API.
+
+**Amended 2026-12-08: the clocking file.** HR uploads the clocking system's
+Person Authentication Record as it comes, in place of pasting lines. The browser
+reads it, so nothing of it but names, numbers and times reaches the server. A
+day runs from the first Check-In to the last Check Out or Overtime Out, as in
+HR's own summary; a check-out before the first check-in ends the night before. HR
+says once who each person is, by number and name together, as numbers have been
+given twice (`clocking_people`, migration 103). A gap in the file never undoes a saved time,
+and one that differs is saved only if HR ticks it.
+
+**Amended 2026-12-09: hours sent before the clock times.** A timesheet can be
+sent before HR loads the day. With more hours than the ordinary day, its person
+is asked to confirm them first. When HR loads clock times that hold fewer hours,
+less lunch, than it books, it goes back to its person at once, with a new
+cut-off counted from that day, rather than waiting for the approver to send it back.
+
+**Amended 2026-12-09: lunch is a setting.** When lunch starts and how long it
+is are *Lunch starts* and *Lunch minutes* under Settings, Projects
+(`projects.lunchFrom`, `projects.lunchMinutes`, migration 104), next to the
+ordinary start and overtime times, which already were. They start at 12:00 for
+an hour, as before; 0 minutes takes no lunch off. Lunch still comes off only as
+far as the clocked time covers it, for the hours a card may book, where they
+fall in the day, and the hours for pay. An approved day keeps the lunch it was
+approved with, as it keeps the overtime rules, so a change applies to days not
+yet approved.
+
+**Consequences:** Migrations 100 (the `HR` role value; no rollback), 101, 102,
+103 and 104 (rollbacks tested). Who approves office staff
+and managers is not decided.
