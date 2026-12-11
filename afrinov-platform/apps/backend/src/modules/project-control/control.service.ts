@@ -7,7 +7,8 @@
 //   hours booked       Σ approved time on the project's steps, by the trade it
 //                      was priced at
 //   hours pending      Σ time not yet approved: recorded (sent back left out),
-//                      and on job cards sent and waiting
+//                      and on job cards sent and waiting (with no trade, under
+//                      No trade and at no cost, until the person has one)
 //   hours left         per person and step, on a step not done: what they last
 //                      said is still needed, on a job card approved or waiting;
 //                      else planned less recorded, never below 0 (leftOf)
@@ -77,6 +78,9 @@ async function hoursPerDay(): Promise<number> {
   return typeof v === 'number' && v > 0 ? v : 8;
 }
 
+/** Where hours with no trade to count against are added up: a person whose trade was taken off. */
+const NO_TRADE = '';
+
 interface TimeRow {
   stepId: string;
   recipientId: string;
@@ -100,7 +104,7 @@ async function timeOnProject(projectNumber: string): Promise<TimeRow[]> {
   sentTime({ lines: { some: { step: { schedule: { projectNumber } } } } })]);
   return [
     ...rows.map((r) => ({ stepId: r.step_id, recipientId: r.recipient_id, labourRateId: r.labour_rate_id, status: r.status, minutes: Number(r.minutes), cost: D(r.cost) })),
-    ...sent.flatMap((l) => (l.stepId && l.projectNumber === projectNumber ? [{ stepId: l.stepId, recipientId: l.recipientId, labourRateId: l.labourRateId, status: 'SUBMITTED', minutes: l.minutes, cost: l.cost }] : [])),
+    ...sent.flatMap((l) => (l.stepId && l.projectNumber === projectNumber ? [{ stepId: l.stepId, recipientId: l.recipientId, labourRateId: l.labourRateId ?? NO_TRADE, status: 'SUBMITTED', minutes: l.minutes, cost: l.cost }] : [])),
   ];
 }
 
@@ -274,21 +278,22 @@ export const ControlService = {
     let leftCost = D(0);
     for (const s of stepRows) {
       for (const c of s.crew) {
-        if (c.tradeId) {
-          trade(c.tradeId).planned = trade(c.tradeId).planned.plus(c.planned);
-          trade(c.tradeId).forecast = trade(c.tradeId).forecast.plus(c.left);
-          leftCost = leftCost.plus(c.left.times(rateOf.get(c.tradeId)?.hourlyRate ?? 0));
-        }
+        // Someone who has left, with nothing planned or left, adds no row of their own.
+        if (!c.tradeId && c.planned.isZero() && c.left.isZero()) continue;
+        const t = trade(c.tradeId ?? NO_TRADE);
+        t.planned = t.planned.plus(c.planned);
+        t.forecast = t.forecast.plus(c.left);
+        leftCost = leftCost.plus(c.left.times(rateOf.get(c.tradeId ?? NO_TRADE)?.hourlyRate ?? 0));
       }
     }
     for (const t of trades.values()) t.forecast = t.forecast.plus(t.booked).plus(t.pending);
     const byTrade = [...trades.entries()].map(([id, t]) => ({
       labourRateId: id,
-      role: budget?.labour.find((l) => l.labourRateId === id)?.role ?? rateOf.get(id)?.role ?? '',
+      role: id === NO_TRADE ? 'No trade' : budget?.labour.find((l) => l.labourRateId === id)?.role ?? rateOf.get(id)?.role ?? '',
       allowed: h2(t.allowed), planned: h2(t.planned), booked: h2(t.booked), pending: h2(t.pending), forecast: h2(t.forecast),
       remaining: h2(t.allowed.minus(t.booked)),
-      overAllowance: budget ? t.forecast.gt(t.allowed) : false,
-      allowanceUsed: budget ? t.allowed.gt(0) ? t.booked.gte(t.allowed) : t.booked.gt(0) : false,
+      overAllowance: budget && id !== NO_TRADE ? t.forecast.gt(t.allowed) : false,
+      allowanceUsed: budget && id !== NO_TRADE ? t.allowed.gt(0) ? t.booked.gte(t.allowed) : t.booked.gt(0) : false,
     })).sort((a, b) => a.role.localeCompare(b.role));
     const sum = (pick: (t: { allowed: Prisma.Decimal; planned: Prisma.Decimal; booked: Prisma.Decimal; pending: Prisma.Decimal; forecast: Prisma.Decimal }) => Prisma.Decimal) =>
       [...trades.values()].reduce((s, t) => s.plus(pick(t)), D(0));

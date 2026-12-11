@@ -110,7 +110,7 @@ export function ProjectControlPanel({ figures: f, printing = false }: { figures:
             </table>
             <p className="text-xs text-surface-500 mt-2">
               Allowed is from the budget (hours × each line&apos;s quantity). Booked is approved time only. Not approved is time recorded, or on a job card sent, and still waiting.
-              Forecast adds both, and the hours left on steps not done: what each person last said is still needed, or what is left of their plan.
+              Forecast is booked plus not approved, plus the hours left on steps not done: what each person last said is still needed, or what is left of their plan.
             </p>
           </div>
         )}

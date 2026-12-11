@@ -837,7 +837,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/capacity', tag: 'Project Control', summary: "Get a month's capacity and load",
-    description: 'Capacity per person is the month\'s working days × projects.hoursPerDay; load is time recorded in the month, or on job cards sent and waiting, plus the hours left on each step (what each person last said is still needed, or what is left of their plan), spread over the step\'s remaining working days. '
+    description: 'Capacity per person is the month\'s working days × projects.hoursPerDay; load is time recorded in the month, plus time on job cards sent and waiting, plus the hours left on each step (what each person last said is still needed, or what is left of their plan), spread over the step\'s remaining working days. '
       + 'By trade too. With salesRfqId, start and end, a job not yet won adds its hours by role over those dates, and `fits` says whether every trade it needs has room. '
       + 'For view:time, manage:project_schedule, view:project_budget, accept:project_budget, or anyone managing an open project.',
     query: capacityQuerySchema, errors: [403, 404],
