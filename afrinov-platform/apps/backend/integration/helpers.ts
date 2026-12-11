@@ -255,7 +255,7 @@ export async function tinyPdf(): Promise<Uint8Array> {
 }
 
 /**
- * Where a document is filed (ADR-078): under the index item taking that section, else the first item open to records,
+ * Where a document is filed (ADR-079): under the index item taking that section, else the first item open to records,
  * when the project has an index; in the section itself before it has one.
  */
 export async function filedIn(api: ReturnType<typeof client>, projectNumber: string, section: string): Promise<{ section: string } | { indexItemKey: string }> {
@@ -271,7 +271,7 @@ type IndexItems = { items: Array<{ key: string; fixed: string | null; applicable
 
 /**
  * Files a document of the step's verification document on it, with a file, as the Workshop Manager does before
- * signing column A (ADR-073). Returns the record's id.
+ * signing column A (ADR-074). Returns the record's id.
  */
 export async function fileEvidence(api: ReturnType<typeof client>, projectNumber: string, step: { id: string; number?: string; verificationDocument?: string | null }): Promise<string> {
   const made = await api<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', ...(await filedIn(api, projectNumber, 'OTHER')), title: `${step.verificationDocument ?? 'Record'} for step ${step.number ?? ''}`.trim(), stepId: step.id });
@@ -284,7 +284,7 @@ export async function fileEvidence(api: ReturnType<typeof client>, projectNumber
 /**
  * Clears every column the plan in force asks for and isn't cleared yet (ADR-061): A by the Workshop Manager, B by
  * the Quality Engineer, C by the client's person. A step that names its verification document and has no record of it
- * gets one first, filed by A's signer (ADR-073). Returns the plan as the last sign-off answered.
+ * gets one first, filed by A's signer (ADR-074). Returns the plan as the last sign-off answered.
  */
 export async function signWholePlan<T>(given: Pick<PlanToSign, 'id'>, signers: Record<'A' | 'B' | 'C', ReturnType<typeof client>>): Promise<T> {
   // As it stands now: the plan given may be from before records were filed or columns signed.

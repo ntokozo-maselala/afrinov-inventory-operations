@@ -3,7 +3,7 @@
 
 export type RecordKind = 'NCR' | 'CONCESSION' | 'TECHNICAL_QUERY' | 'COC' | 'DOCUMENT' | 'INSPECTION_REPORT' | 'INSPECTION_REQUEST' | 'CYLINDER_TEST';
 export type RecordStatus = 'OPEN' | 'CORRECTED' | 'CLOSED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'ANSWERED' | 'ISSUED' | 'FILED' | 'WITHDRAWN';
-/** A data pack section's code, from the shared list (ADR-078): DRAWING, MATERIAL_CERTIFICATE, … and any added since. */
+/** A data pack section's code, from the shared list (ADR-079): DRAWING, MATERIAL_CERTIFICATE, … and any added since. */
 export type DocumentSection = string;
 
 /** GET /quality-document-sections: one list for every project, retired sections kept (active false). */
@@ -149,7 +149,7 @@ function distance(a: string, b: string): number {
 }
 
 /**
- * The sections a new name is like (ADR-078), so a section isn't added twice under two spellings: the same name, a
+ * The sections a new name is like (ADR-079), so a section isn't added twice under two spellings: the same name, a
  * name differing by a slip of the keys, one holding the other's words whole, or one sharing a word that tells sections apart ("Hardness" in "Hardness
  * tests" and "Hardness reports"). Retired ones count too: restoring one beats adding it again.
  */

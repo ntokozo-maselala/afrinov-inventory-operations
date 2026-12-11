@@ -33,12 +33,12 @@ const pack = (version: number, extra: Record<string, unknown> = {}) => ({
   id: `p-${version}`, version, status: 'DRAFT', pageCount: 7, size: 20480, gaps: [], index: { revision: 0, signed: true },
   generatedBy: { id: 'u-qe', name: 'M. Khoza' }, generatedAt: '2026-11-26T10:00:00.000Z', approvedBy: null, approvedAt: null, ...extra,
 });
-// The shared section list (ADR-078): a retired section is offered only where it is already chosen.
+// The shared section list (ADR-079): a retired section is offered only where it is already chosen.
 const SECTIONS_LIST = [
   { code: 'DRAWING', label: 'Drawings', position: 1, active: true }, { code: 'PICKLING', label: 'Pickling and passivation', position: 2, active: false },
   { code: 'HARDNESS', label: 'Hardness reports', position: 3, active: true }, { code: 'OTHER', label: 'Other', position: 4, active: true },
 ];
-// ADR-080: the project's records, placed under the items as the editor shows them.
+// ADR-081: the project's records, placed under the items as the editor shows them.
 const RECORDS = [
   { id: 'r-1', number: 'DOC-1404-001', title: 'GA drawing', kind: 'DOCUMENT', status: 'FILED', section: 'DRAWING', indexItemKey: null },
   { id: 'r-2', number: 'DOC-1404-002', title: 'Pickling certificate', kind: 'DOCUMENT', status: 'FILED', section: 'OTHER', indexItemKey: 'k-p' },
@@ -87,12 +87,12 @@ beforeEach(() => {
   mockUploadSigned.mockReset().mockResolvedValue({});
 });
 
-// ADR-075 (amending ADR-071): signed off in the system by the Quality Engineer alone, as Afrinov Quality.
+// ADR-076 (amending ADR-071): signed off in the system by the Quality Engineer alone, as Afrinov Quality.
 const signOff = (id: string, name: string, remark: string | null = null) => ({
   by: { id, name }, role: 'QUALITY_ENGINEER', roleLabel: 'Quality Engineer', initialAndSurname: name, at: '2026-11-28T09:00:00.000Z', remark,
 });
 
-describe('Data pack index signed off in the system by the Quality Engineer (ADR-075)', () => {
+describe('Data pack index signed off in the system by the Quality Engineer (ADR-076)', () => {
   it('has Afrinov Quality alone in the approval block, and its sign-off signs the index', async () => {
     indexes = { ...indexes, draft: indexRev('DRAFT') };
     renderPanel();
@@ -170,7 +170,7 @@ describe('Data pack index', () => {
     expect(within(index).queryByText(/no item on this index/)).not.toBeInTheDocument();
   });
 
-  it('warns when a kind of form has no item on the index to go under (ADR-080)', async () => {
+  it('warns when a kind of form has no item on the index to go under (ADR-081)', async () => {
     overview = { ...overview, unplaced: ['COC', 'CYLINDER_TEST'] };
     renderPanel();
     const index = await screen.findByRole('region', { name: 'Index' });
@@ -205,7 +205,7 @@ describe('Data pack index', () => {
     expect(screen.getByLabelText('Item 1 applicable')).toBeDisabled();
     fireEvent.click(screen.getByLabelText('Item 4 applicable'));
     fireEvent.change(screen.getByLabelText('Item 3 description'), { target: { value: 'GA drawings' } });
-    // ADR-080: what each item takes is a line, not edited here, with what is filed under it.
+    // ADR-081: what each item takes is a line, not edited here, with what is filed under it.
     expect(screen.getByLabelText('Item 3 filed')).toHaveTextContent('Filed: DOC-1404-001 GA drawing');
     // A filed record opens in a new tab, so the edits on the page are kept.
     const link = within(screen.getByLabelText('Item 3 filed')).getByRole('link', { name: 'DOC-1404-001 GA drawing' });
@@ -300,14 +300,14 @@ describe('Data pack index', () => {
 });
 
 describe('Data pack versions', () => {
-  it('generates only once nothing is missing (ADR-081)', async () => {
+  it('generates only once nothing is missing (ADR-082)', async () => {
     renderPanel();
     expect(await screen.findByRole('button', { name: 'Generate a new version' })).toBeDisabled();
     expect(screen.getByText('Generated once everything above is closed.')).toBeInTheDocument();
     expect(mockPost).not.toHaveBeenCalled();
   });
 
-  it('signs the index off only once every applicable item has something filed (ADR-081)', async () => {
+  it('signs the index off only once every applicable item has something filed (ADR-082)', async () => {
     indexes = { ...indexes, draft: indexRev('DRAFT') };
     overview = { ...overview, index: { id: 'ix-DRAFT', number: 'AFRI-02A-1404-06-05-01', revision: 1, status: 'DRAFT' } };
     renderPanel();
@@ -352,7 +352,7 @@ describe('Data pack versions', () => {
   });
 });
 
-// ADR-080: opened from a new record to add the item it goes under, then back to the record with the item chosen.
+// ADR-081: opened from a new record to add the item it goes under, then back to the record with the item chosen.
 const { useLocation } = await import('react-router-dom');
 describe('Index editor opened from a new record', () => {
   function Landed() { const l = useLocation(); return <p>Landed on {l.pathname}{l.search}</p>; }

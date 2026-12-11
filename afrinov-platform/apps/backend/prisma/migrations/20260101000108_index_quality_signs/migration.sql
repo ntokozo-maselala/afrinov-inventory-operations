@@ -1,4 +1,4 @@
--- ADR-075: the data pack index is approved by the Quality Engineer alone.
+-- ADR-076: the data pack index is approved by the Quality Engineer alone.
 --
 -- Afrinov Quality's sign-off now signs the index. A draft Quality had already
 -- signed off under ADR-071, waiting only for the Workshop, is signed by it

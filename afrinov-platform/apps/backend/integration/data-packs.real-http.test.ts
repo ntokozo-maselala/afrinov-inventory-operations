@@ -1,6 +1,6 @@
 // Real-HTTP + real-database tests for a project's data pack (ADR-052, built
 // from its index, ADR-053): the items and their gaps, generating versions as
-// one PDF with the signed index, only once nothing is missing (ADR-081), the plan (as printed, its clearances
+// one PDF with the signed index, only once nothing is missing (ADR-082), the plan (as printed, its clearances
 // signed in the system, ADR-061) and the filed documents in it, approving
 // only from a signed index and plan with no gaps and nothing changed since, and
 // the rollback of migration 81.
@@ -16,7 +16,7 @@ const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000081_data_pa
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000081_data_packs/migration.sql');
 // Rollbacks run newest first: the index (82) is named by packs.
 const ROLLBACK_82 = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
-const ROLLBACK_105 = resolve(process.cwd(), 'prisma/rollbacks/20260101000105_document_sections.sql');
+const ROLLBACK_110 = resolve(process.cwd(), 'prisma/rollbacks/20260101000110_document_sections.sql');
 const ROLLBACK_99 = resolve(process.cwd(), 'prisma/rollbacks/20260101000099_index_sign_offs.sql');
 const MIGRATION_82 = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
 class LookedOnly extends Error {}
@@ -59,7 +59,7 @@ describe('Data packs over real HTTP', () => {
   const generate = () => quality<Pack & ApiErrorBody>('POST', `/projects/${projectNumber}/data-packs`, {});
   /** The index's items with some made applicable or not, by name. */
   const withApplicable = (items: Item[], set: Record<string, boolean>) => items.map((i) => ({ ...i, applicable: set[i.name] ?? i.applicable }));
-  /** Saves the draft's items, then signs it: with an uploaded scan, or signed off in the system by Afrinov Quality (ADR-075). */
+  /** Saves the draft's items, then signs it: with an uploaded scan, or signed off in the system by Afrinov Quality (ADR-076). */
   async function saveAndSign(draft: Index, items: Item[], inSystem = false) {
     expect((await quality('PATCH', `/data-pack-indexes/${draft.id}`, { items })).status).toBe(200);
     if (inSystem) {
@@ -105,7 +105,7 @@ describe('Data packs over real HTTP', () => {
     await server?.close();
   });
 
-  it('asks for an index before a pack, and signs it only once every applicable item has something filed (ADR-081)', async () => {
+  it('asks for an index before a pack, and signs it only once every applicable item has something filed (ADR-082)', async () => {
     const none = await workshop<Overview>('GET', `/projects/${projectNumber}/data-pack`);
     expect(none.body).toMatchObject({ number: `AFRI-02A-${job}-06-05-14`, index: null, gaps: ['There is no data pack index yet: draft it from the template.'] });
     expect((await generate()).status).toBe(409);
@@ -122,7 +122,7 @@ describe('Data packs over real HTTP', () => {
     const res = await workshop<Overview>('GET', `/projects/${projectNumber}/data-pack`);
     expect(res.body.index).toMatchObject({ revision: 0, status: 'DRAFT' });
     expect(res.body.items.filter((i) => i.applicable).map((i) => i.name)).toEqual(['Index', 'QCP – Quality Control Plan', 'Drawings']);
-    // ADR-080: with only the drawings applicable, no item takes any form: each kind would be left out.
+    // ADR-081: with only the drawings applicable, no item takes any form: each kind would be left out.
     expect(res.body.unplaced).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST']);
     expect(res.body.gaps).toEqual([
       'Index Rev 0 is not signed off yet: the Quality Engineer signs it off as Afrinov Quality.',
@@ -142,7 +142,7 @@ describe('Data packs over real HTTP', () => {
     expect(gaps).toEqual([expect.stringContaining('clearances still to sign')]);
   });
 
-  it('is not generated while anything is missing, and names what (ADR-081)', async () => {
+  it('is not generated while anything is missing, and names what (ADR-082)', async () => {
     expect((await workshop('POST', `/projects/${projectNumber}/data-packs`, {})).status).toBe(403);
     const missing = await quality<ApiErrorBody & { error: { details: { gaps: string[] } } }>('POST', `/projects/${projectNumber}/data-packs`, {});
     expect(missing.status).toBe(409);
@@ -201,7 +201,7 @@ describe('Data packs over real HTTP', () => {
   it('issues the Certificate of Conformance, filed signed', async () => {
     const coc = await quality<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'COC', stepId: step('2.2').id });
     expect(coc.status).toBe(201);
-    // Signed and stamped on paper, the scan back in (ADR-054): the pack holds it alone, never the unsigned printed page (ADR-077).
+    // Signed and stamped on paper, the scan back in (ADR-054): the pack holds it alone, never the unsigned printed page (ADR-078).
     expect((await post(qualityToken, `/quality-records/${coc.body.id}/signed-copy`, await onePagePdf(), 'COC signed.pdf')).status).toBe(201);
   });
 
@@ -219,7 +219,7 @@ describe('Data packs over real HTTP', () => {
     const table = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_tables WHERE tablename = 'data_packs'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
-      for (const s of statements(ROLLBACK_105)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_110)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK_82)) await tx.$executeRawUnsafe(s);
       for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);

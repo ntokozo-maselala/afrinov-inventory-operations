@@ -56,7 +56,7 @@ interface IndexInUse { revision: number; items: IndexItemOption[] }
 /**
  * The project's index in use (its draft, else the signed one): whether it has one, and the items records can be
  * filed under, without the Index and QCP. `signedOnly` is the signed revision when no draft is open: adding an item
- * to it starts the next revision (ADR-080). `failed` is a load that failed: it says nothing of whether there is an index.
+ * to it starts the next revision (ADR-081). `failed` is a load that failed: it says nothing of whether there is an index.
  */
 function useProjectIndex(projectNumber: string): { loaded: boolean; failed: unknown; retry: () => void; hasIndex: boolean; items: IndexItemOption[]; signedOnly: IndexInUse | null } {
   // Not asked for until the project is known: a record's dialog learns it only once the record has loaded.
@@ -68,7 +68,7 @@ function useProjectIndex(projectNumber: string): { loaded: boolean; failed: unkn
   };
 }
 
-/** The choice in the index item list that opens the index editor with a new item (ADR-080). */
+/** The choice in the index item list that opens the index editor with a new item (ADR-081). */
 const ADD_ITEM = '__add_item__';
 const useIndexItems = (projectNumber: string) => useProjectIndex(projectNumber).items;
 
@@ -304,7 +304,7 @@ export function NewQualityRecord() {
     ...(params.get('request') ? { requestId: params.get('request')! } : {}),
   };
   const back = `/quality/${enc}?tab=records`;
-  // ADR-080: back from adding an index item, the record put aside, with the new item chosen.
+  // ADR-081: back from adding an index item, the record put aside, with the new item chosen.
   // Taken whether or not the address says so: browser Back from the index editor comes here without it.
   const [resumed] = useState(() => takeRecordDraft(projectNumber));
   const resumedItem = resumed ? params.get('item') : null;
@@ -349,7 +349,7 @@ export const COC_STATEMENT = 'This document certifies that the item(s) submitted
 /** Raises a record: its kind's form, the step it belongs to, and for a document its section and files. */
 export function NewRecordForm({ projectNumber, steps, initial, planInForce, resumed, resumedItem, onCancel, onCreated }: {
   projectNumber: string; steps: StepOption[]; initial?: NewRecordInitial; planInForce?: PlanFigures | null;
-  /** ADR-080: a record put aside to add an index item, and the item added for it. */
+  /** ADR-081: a record put aside to add an index item, and the item added for it. */
   resumed?: RecordDraft | null; resumedItem?: string | null;
   onCancel: () => void; onCreated: (r: QualityRecord) => void;
 }) {
@@ -386,7 +386,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
   const requestBlocked = kind === 'INSPECTION_REQUEST' && !planInForce;
   const index = useProjectIndex(projectNumber);
   const indexItems = index.items;
-  // ADR-078: with an index, a document is filed under one of its items, open to records, and takes its section.
+  // ADR-079: with an index, a document is filed under one of its items, open to records, and takes its section.
   const fileUnderItems = indexItems.filter((i) => i.applicable !== false);
   const sectionNames = useDocumentSections();
   const chosenItem = fileUnderItems.find((i) => i.key === indexItemKey);
@@ -433,7 +433,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
   useLeaveGuard(dirty, setLeavingTo);
   const cancel = () => (dirty ? setDiscarding(true) : onCancel());
 
-  /** ADR-080: puts the record aside and opens the index editor with a new item; saving there brings it back. */
+  /** ADR-081: puts the record aside and opens the index editor with a new item; saving there brings it back. */
   function addIndexItem() {
     holdRecordDraft(projectNumber, { kind, stepId, title, revision, fields: f, lists, files });
     navigate(addItemPath(projectNumber));

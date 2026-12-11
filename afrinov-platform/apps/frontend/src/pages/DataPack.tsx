@@ -1,7 +1,7 @@
 // A project's data pack (ADR-052) and its index (ADR-053). The index says what
 // the pack holds: drafted from the default, edited for the job, and signed off
 // in the system by a Quality Engineer alone, as Afrinov Quality, which signs it
-// (ADR-071, ADR-075). For a client who asks, it is still printed, signed and
+// (ADR-071, ADR-076). For a client who asks, it is still printed, signed and
 // stamped, and the scan uploaded. The pack follows the index in use; the Quality Engineer generates
 // a version (gaps don't stop a draft) and approves the latest one once nothing
 // is missing and the index is signed. Everyone who sees the plan can download.
@@ -52,7 +52,7 @@ export interface PackOverview {
   index: { id: string; number: string; revision: number; status: 'DRAFT' | 'SIGNED' } | null;
   items: Array<{ key: string; name: string; fixed: string | null; applicable: boolean; records: Array<{ id: string; number: string; title: string; kind: string; files: number }> }>;
   outside: Array<{ id: string; number: string; title: string; kind: string }>;
-  /** ADR-080: the kinds of form no applicable item takes. */
+  /** ADR-081: the kinds of form no applicable item takes. */
   unplaced?: string[];
   gaps: string[];
   packs: PackVersion[];
@@ -81,7 +81,7 @@ export function DataPackPanel({ projectNumber, closed, onOpenRecord, refresh = 0
   // Drafting, signing, generating and approving: the Quality Engineer's role, as the server asks.
   const isQe = (user?.roles ?? []).some((r) => r.toUpperCase() === 'QUALITY_ENGINEER');
   const canManage = isQe && hasPermission('quality:manage') && !closed;
-  // ADR-075: the Quality Engineer alone signs the index off, as Afrinov Quality.
+  // ADR-076: the Quality Engineer alone signs the index off, as Afrinov Quality.
   const [signing, setSigning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [approving, setApproving] = useState<PackVersion | null>(null);
@@ -137,10 +137,10 @@ export function DataPackPanel({ projectNumber, closed, onOpenRecord, refresh = 0
   if (overview.error && !overview.stale) return <ErrorState error={overview.error} onRetry={overview.reload} />;
   if (!o) return null;
   const latest = o.packs[0];
-  // ADR-081: a draft index is signed off only once every applicable item has something filed under it.
+  // ADR-082: a draft index is signed off only once every applicable item has something filed under it.
   const unfilled = current?.status === 'DRAFT' && o.index?.id === current.id ? o.items.filter((i) => !i.fixed && i.applicable && i.records.length === 0).map((i) => i.name) : [];
   const waitsForRecords = unfilled.length > 0;
-  // ADR-081: generated only once nothing is missing; the version is then reviewed and approved.
+  // ADR-082: generated only once nothing is missing; the version is then reviewed and approved.
   const canGenerate = o.hasPlan && !!current && o.gaps.length === 0;
   const columns: DataTableColumn<PackVersion>[] = [
     { key: 'version', header: 'Version', width: '6rem', render: (p) => <span className="text-num font-medium">v{p.version}</span> },
@@ -242,7 +242,7 @@ export function DataPackPanel({ projectNumber, closed, onOpenRecord, refresh = 0
                 <tr><th className="p-2 text-left" scope="col"><span className="sr-only">Party</span></th><th className="p-2 text-left" scope="col">Initial &amp; surname</th><th className="p-2 text-left" scope="col">Signature</th><th className="p-2 text-left" scope="col">Date</th><th className="p-2" scope="col"><span className="sr-only">Actions</span></th></tr>
               </thead>
               <tbody>
-                {/* ADR-075: the Quality Engineer alone approves the index; their sign-off signs it. */}
+                {/* ADR-076: the Quality Engineer alone approves the index; their sign-off signs it. */}
                 <tr className="border-t border-surface-200">
                   <th scope="row" className="p-2 text-left font-normal">Afrinov Quality</th>
                   <td className="p-2">{quality ? <span title={`${quality.by.name}, ${quality.roleLabel}`}>{quality.initialAndSurname}</span> : '—'}</td>
@@ -318,7 +318,7 @@ export function DataPackPanel({ projectNumber, closed, onOpenRecord, refresh = 0
   );
 }
 
-/** Signing off the index as Afrinov Quality (ADR-075): what the sign-off means, and a remark if wanted. */
+/** Signing off the index as Afrinov Quality (ADR-076): what the sign-off means, and a remark if wanted. */
 function IndexSignOffDialog({ revision, projectNumber, replaces, busy, onClose, onSign }: {
   revision: number; projectNumber: string; replaces: number | null; busy: boolean; onClose: () => void; onSign: (remark: string | null) => void;
 }) {

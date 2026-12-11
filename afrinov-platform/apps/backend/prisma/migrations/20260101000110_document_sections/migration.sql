@@ -1,4 +1,4 @@
--- The data pack's document sections become one list for every project (ADR-078),
+-- The data pack's document sections become one list for every project (ADR-079),
 -- in place of the fixed QualityDocumentSection type: the eleven sections it had,
 -- in the same order, and any added since by Quality or the workshop while filing.
 -- A section is retired, never deleted, while a record or an index item names it.

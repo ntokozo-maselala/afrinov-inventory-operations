@@ -53,7 +53,7 @@ export const updateQualityPlanSchema = z.object({
 export const reviseQualityPlanSchema = z.object({ note: z.string().max(1000) });
 
 export const QUALITY_RECORD_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'DOCUMENT', 'INSPECTION_REPORT', 'INSPECTION_REQUEST', 'CYLINDER_TEST'] as const;
-// A data pack section's code, from the shared list (ADR-078); the service checks it is on it.
+// A data pack section's code, from the shared list (ADR-079); the service checks it is on it.
 const sectionCode = z.string().regex(/^[A-Z][A-Z0-9_]{0,59}$/, 'That is not a data pack section');
 export const QUALITY_RECORD_ACTIONS = ['CORRECT', 'CLOSE', 'APPROVE', 'REJECT', 'ANSWER', 'WITHDRAW', 'MEASURE', 'SUBMIT', 'REVIEW', 'SEND_BACK'] as const;
 
@@ -150,14 +150,14 @@ export const signOffSchema = z.object({
   party: z.enum(['A', 'B', 'C']),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
 });
-// ADR-074: several steps of the plan in force signed in one column at once, with one optional remark.
+// ADR-075: several steps of the plan in force signed in one column at once, with one optional remark.
 export const signManySchema = z.object({
   party: z.enum(['A', 'B', 'C']),
   // As many as a plan holds: 20 stages of up to 100 steps.
   stepIds: z.array(z.uuid()).min(1, 'Choose the steps to sign').max(2000),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
 });
-// ADR-075: the index is approved by Afrinov Quality alone, with an optional remark.
+// ADR-076: the index is approved by Afrinov Quality alone, with an optional remark.
 export const indexSignOffSchema = z.object({
   party: z.literal('QUALITY', { error: 'The index is signed off by Afrinov Quality alone' }).default('QUALITY'),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
@@ -298,13 +298,13 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   // Taking back a clearance given by mistake: only whoever gave it.
   app.delete('/quality-plan-steps/:id/sign-offs/:party', { preHandler: [app.authenticate] }, async (req) => QualityPlanService.takeBack(idOf(req), partyOf(req), actorId(req)));
 
-  // ADR-074: several steps signed at once, all or none; the service checks the role, and for column C the project.
+  // ADR-075: several steps signed at once, all or none; the service checks the role, and for column C the project.
   app.post('/quality-plans/:id/sign-offs', { preHandler: [app.authenticate] }, async (req) => {
     const { party, stepIds, remark } = parse(signManySchema, req.body ?? {}, 'sign-offs');
     return QualityPlanService.signMany(idOf(req), party, stepIds, actorId(req), remark);
   });
 
-  // ADR-073: the Quality Engineer sends a step back to the workshop, taking back column A with what to put right.
+  // ADR-074: the Quality Engineer sends a step back to the workshop, taking back column A with what to put right.
   app.post('/quality-plan-steps/:id/send-back', { preHandler: [app.authenticate] }, async (req) => {
     const { note } = parse(reviseQualityPlanSchema, req.body ?? {}, 'send-back');
     return QualityPlanService.sendBackStep(idOf(req), note, actorId(req));
@@ -318,7 +318,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       .header('content-disposition', `attachment; filename="${fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"`).send(pdf);
   });
 
-  // ADR-078: the data pack's sections, one list for every project. Seen by anyone signed in (names only;
+  // ADR-079: the data pack's sections, one list for every project. Seen by anyone signed in (names only;
   // a project's manager reads its records without a quality permission; a client is fenced out); added by whoever files documents, kept by the Quality Engineer (the service checks roles).
   app.get('/quality-document-sections', { preHandler: [app.authenticate] }, async () => {
     return DocumentSectionService.list();
@@ -416,7 +416,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       .header('content-disposition', `attachment; filename="${fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"`).send(pdf);
   });
 
-  // ADR-075: signed off in the system by Afrinov Quality alone, which signs the index; the service checks the role.
+  // ADR-076: signed off in the system by Afrinov Quality alone, which signs the index; the service checks the role.
   app.post('/data-pack-indexes/:id/sign-offs', { preHandler: [app.authenticate] }, async (req, reply) => {
     const { remark } = parse(indexSignOffSchema, req.body ?? {}, 'sign-off');
     return reply.code(201).send(await DataPackIndexService.signOff(idOf(req), actorId(req), remark));

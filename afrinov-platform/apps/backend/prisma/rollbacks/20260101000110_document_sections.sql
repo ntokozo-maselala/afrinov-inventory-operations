@@ -1,4 +1,4 @@
--- Rollback of 20260101000105_document_sections.
+-- Rollback of 20260101000110_document_sections.
 --
 -- Puts the fixed QualityDocumentSection type back. A record naming a section
 -- added since (not one of the eleven) goes to OTHER, and a default index item

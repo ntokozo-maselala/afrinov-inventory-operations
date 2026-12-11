@@ -16,17 +16,17 @@ export interface QualityStep {
   qualityCheck: QualityCheck | null;
   clientCheck: QualityCheck | null;
   remarks: string | null;
-  /** Records on the step (ADR-051), with their files and whether each shows the step was done (ADR-073). */
+  /** Records on the step (ADR-051), with their files and whether each shows the step was done (ADR-074). */
   records?: StepRecord[];
   /** Who cleared each column in the system, and when (ADR-061). */
   signOffs?: Partial<Record<QualityParty, SignOff>>;
-  /** The step names its verification document, so it is signed only with a record of it (ADR-073). */
+  /** The step names its verification document, so it is signed only with a record of it (ADR-074). */
   needsEvidence?: boolean;
   /** NCRs raised on the step and still open: they hold column B. */
   openNcrs?: string[];
-  /** Why each column still to sign can't be yet, as the server words it (ADR-073, ADR-063). */
+  /** Why each column still to sign can't be yet, as the server words it (ADR-074, ADR-063). */
   waiting?: Partial<Record<QualityParty, string>>;
-  /** Sent back to the Afrinov Workshop by the Quality Engineer, until column A is signed again (ADR-073). */
+  /** Sent back to the Afrinov Workshop by the Quality Engineer, until column A is signed again (ADR-074). */
   sentBack?: { note: string; by: { id: string; name: string }; at: string } | null;
 }
 

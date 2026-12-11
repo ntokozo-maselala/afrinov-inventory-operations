@@ -65,7 +65,7 @@ describe('signed off in the system (ADR-071)', () => {
     expect(initialAndSurname('Admin')).toBe('Admin');
   });
 
-  it('prints Afrinov Quality\'s sign-off in the approval block, still on one page, and no Workshop row (ADR-075)', async () => {
+  it('prints Afrinov Quality\'s sign-off in the approval block, still on one page, and no Workshop row (ADR-076)', async () => {
     const pdf = await printIndex({
       number: 'AFRI-02A-1404-06-05-01', revision: 1, projectNumber: 'AFRI-1404', description: 'Hot Air Distribution Outlet Manifold', orderNumber: '4500606170', items: checkedItems(base),
       // A Workshop sign-off given under ADR-071 isn't printed.
@@ -90,7 +90,7 @@ describe('the printed index', () => {
   });
 });
 
-describe('unplacedKinds (ADR-080)', () => {
+describe('unplacedKinds (ADR-081)', () => {
   it('names the kinds of form no applicable item takes', () => {
     const items = checkedItems([
       { name: 'Index', fixed: 'INDEX' }, { name: 'QCP', fixed: 'QCP' },

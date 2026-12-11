@@ -1013,27 +1013,27 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/quality-plan-steps/:id/sign-offs', tag: 'Quality', summary: "Clear a step's column on the plan in force",
-    description: "Column A by the Workshop Manager, B by the Quality Engineer, C by a client's person given the project, by role, so an Admin signs only by holding one (ADR-061). Only a column with a check, once (409 when already cleared); only the plan in force of an open project; B and C only once any request for inspection of the step is inspected, its report closed (409 while it waits, ADR-063). A step that names its verification document is signed only once a record of it is on the step (a document with a file, a COC, an inspection report or a pressure test, not withdrawn or rejected); B and C only after A where the step asks A for anything; B not while an NCR on the step is open (409, ADR-073; the plan gives each step's reason in `waiting`). An optional remark of the signer's own, up to 500 characters, goes with the clearance and is printed in the plan's Remarks column (ADR-066). Answers with the plan. Audited.",
+    description: "Column A by the Workshop Manager, B by the Quality Engineer, C by a client's person given the project, by role, so an Admin signs only by holding one (ADR-061). Only a column with a check, once (409 when already cleared); only the plan in force of an open project; B and C only once any request for inspection of the step is inspected, its report closed (409 while it waits, ADR-063). A step that names its verification document is signed only once a record of it is on the step (a document with a file, a COC, an inspection report or a pressure test, not withdrawn or rejected); B and C only after A where the step asks A for anything; B not while an NCR on the step is open (409, ADR-074; the plan gives each step's reason in `waiting`). An optional remark of the signer's own, up to 500 characters, goes with the clearance and is printed in the plan's Remarks column (ADR-066). Answers with the plan. Audited.",
     body: signOffSchema, success: 201, errors: [400, 403, 404, 409],
   },
   {
     method: 'delete', path: '/quality-plan-steps/:id/sign-offs/:party', tag: 'Quality', summary: 'Take back a clearance given by mistake',
-    description: 'Only by whoever gave it, while the plan is in force and the project open (ADR-061); its remark goes with it (ADR-066). Column A not while B or C stands on it (409, ADR-073). Answers with the plan. Audited.',
+    description: 'Only by whoever gave it, while the plan is in force and the project open (ADR-061); its remark goes with it (ADR-066). Column A not while B or C stands on it (409, ADR-074). Answers with the plan. Audited.',
     errors: [400, 403, 404, 409],
   },
   {
     method: 'post', path: '/quality-plans/:id/sign-offs', tag: 'Quality', summary: 'Sign several steps of the plan in force in one column at once',
-    description: "As POST /quality-plan-steps/:id/sign-offs for each step, in the plan's order, all of them or none (ADR-074): a refusal names the first step it stops at. Any kind of check may be signed so; one optional remark goes with each clearance. A client's person signs column C of a project they were given. Answers with the plan. Each clearance is audited.",
+    description: "As POST /quality-plan-steps/:id/sign-offs for each step, in the plan's order, all of them or none (ADR-075): a refusal names the first step it stops at. Any kind of check may be signed so; one optional remark goes with each clearance. A client's person signs column C of a project they were given. Answers with the plan. Each clearance is audited.",
     body: signManySchema, errors: [400, 403, 404, 409],
   },
   {
     method: 'post', path: '/quality-plan-steps/:id/send-back', tag: 'Quality', summary: 'Send a step back to the workshop, saying what to put right',
-    description: "By the Quality Engineer (ADR-073): column A's clearance is taken back and kept, with the note, in quality_step_send_backs; the step shows the note until A is signed again. Only while A is signed and B and C are not, on the plan in force of an open project (409). Answers with the plan. Audited as SEND_BACK_STEP.",
+    description: "By the Quality Engineer (ADR-074): column A's clearance is taken back and kept, with the note, in quality_step_send_backs; the step shows the note until A is signed again. Only while A is signed and B and C are not, on the plan in force of an open project (409). Answers with the plan. Audited as SEND_BACK_STEP.",
     body: reviseQualityPlanSchema, errors: [400, 403, 404, 409],
   },
   {
     method: 'get', path: '/quality-document-sections', tag: 'Quality', summary: "The data pack's document sections",
-    description: 'One list for every project (ADR-078), in order, retired sections too (active false: kept for the records and index items naming them, not offered). Names only: anyone signed in, as the manager of a project files records without a quality permission; a client is fenced out.',
+    description: 'One list for every project (ADR-079), in order, retired sections too (active false: kept for the records and index items naming them, not offered). Names only: anyone signed in, as the manager of a project files records without a quality permission; a client is fenced out.',
     errors: [403],
   },
   {
@@ -1043,7 +1043,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'patch', path: '/quality-document-sections/:code', tag: 'Quality', summary: 'Rename, move, retire or restore a data pack section',
-    description: 'By the Quality Engineer (ADR-078). A section is never deleted: retired, it is no longer offered and stays on what names it. Other is never retired (409), nor a section the default index names, since every new index takes it (409); a name another section has is refused (409).',
+    description: 'By the Quality Engineer (ADR-079). A section is never deleted: retired, it is no longer offered and stays on what names it. Other is never retired (409), nor a section the default index names, since every new index takes it (409); a name another section has is refused (409).',
     permissions: [P.ManageQuality], body: updateDocumentSectionSchema, errors: [403, 404, 409],
   },
   {
@@ -1053,7 +1053,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/projects/:projectNumber/quality-records', tag: 'Quality', summary: 'Raise a quality record',
-    description: "Takes an Idempotency-Key. NCRs, queries and documents by the Quality Engineer or the Workshop Manager; a concession request by the Quality Engineer only (ADR-069); a COC by the Quality Engineer, only against the approved plan, with fields.issueDate (YYYY-MM-DD, today if not given), and optional fields.partNumber and fields.remarks (what it certifies, which names it; a job may have one per scope, ADR-068). A Request for Inspection (ADR-063) by the Workshop Manager or a Quality Engineer (ADR-070; fields.requestedAs records which, printed with the name), on a step (stepId) of the approved plan, with items, inspectionTypes and a proposedDate at least two days ahead (48 hours' notice); an inspection report by the Quality Engineer from an open request (inspectionRequestId), one at a time, its parts the request's items; a pressure test (ADR-065, ADR-067) likewise, only from a request ticking PRESSURE_TEST, one sheet per item, each with the test picked for it (fields.sheets[].testType: SINGLE_ACTING or DOUBLE_ACTING, with bore, rod, stroke, operating and test pressure and hydraulicFluid; or MECHANICAL_SEAL, with sealType, testPressure and testMedium); only the sections of the test picked are kept. A request asks for a pressure test by ticking PRESSURE_TEST and for the dimensional report by ticking anything else, and is closed once each is closed. Numbered NCR-<job>-001, CR-, TQ-, DOC-, RFI-, HCT-, and AFRI-COC-<job>. A document (ADR-078) is filed under an item of the project's data pack index (indexItemKey) and takes the item's section, or OTHER; before the project has an index, in an active section of the shared list (section). Needs manage:quality or contribute:quality.",
+    description: "Takes an Idempotency-Key. NCRs, queries and documents by the Quality Engineer or the Workshop Manager; a concession request by the Quality Engineer only (ADR-069); a COC by the Quality Engineer, only against the approved plan, with fields.issueDate (YYYY-MM-DD, today if not given), and optional fields.partNumber and fields.remarks (what it certifies, which names it; a job may have one per scope, ADR-068). A Request for Inspection (ADR-063) by the Workshop Manager or a Quality Engineer (ADR-070; fields.requestedAs records which, printed with the name), on a step (stepId) of the approved plan, with items, inspectionTypes and a proposedDate at least two days ahead (48 hours' notice); an inspection report by the Quality Engineer from an open request (inspectionRequestId), one at a time, its parts the request's items; a pressure test (ADR-065, ADR-067) likewise, only from a request ticking PRESSURE_TEST, one sheet per item, each with the test picked for it (fields.sheets[].testType: SINGLE_ACTING or DOUBLE_ACTING, with bore, rod, stroke, operating and test pressure and hydraulicFluid; or MECHANICAL_SEAL, with sealType, testPressure and testMedium); only the sections of the test picked are kept. A request asks for a pressure test by ticking PRESSURE_TEST and for the dimensional report by ticking anything else, and is closed once each is closed. Numbered NCR-<job>-001, CR-, TQ-, DOC-, RFI-, HCT-, and AFRI-COC-<job>. A document (ADR-079) is filed under an item of the project's data pack index (indexItemKey) and takes the item's section, or OTHER; before the project has an index, in an active section of the shared list (section). Needs manage:quality or contribute:quality.",
     body: createQualityRecordSchema, success: 201, errors: [403, 404, 409],
   },
   {
@@ -1082,12 +1082,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/projects/:projectNumber/data-pack', tag: 'Quality', summary: "A project's data pack: its index items and their records, gaps and versions",
-    description: "The index in use (its draft, else the signed one), the records under each item, records outside the pack, the kinds of form no applicable item takes (unplaced, ADR-080), what is missing, and every version generated. With view:quality, or for the project's own manager.",
+    description: "The index in use (its draft, else the signed one), the records under each item, records outside the pack, the kinds of form no applicable item takes (unplaced, ADR-081), what is missing, and every version generated. With view:quality, or for the project's own manager.",
     errors: [403, 404],
   },
   {
     method: 'post', path: '/projects/:projectNumber/data-packs', tag: 'Quality', summary: 'Generate the next version of the data pack',
-    description: 'Takes an Idempotency-Key. The Quality Engineer only, from the plan in force and the signed index, once nothing is missing (ADR-081): while anything is, it is refused with INVALID_STATE and the list in `details.gaps`, as it is when a filed file cannot be read. The version is a draft the Quality Engineer reviews, then approves. The plan\'s page is its signed copy once uploaded, else the plan as printed for signing.',
+    description: 'Takes an Idempotency-Key. The Quality Engineer only, from the plan in force and the signed index, once nothing is missing (ADR-082): while anything is, it is refused with INVALID_STATE and the list in `details.gaps`, as it is when a filed file cannot be read. The version is a draft the Quality Engineer reviews, then approves. The plan\'s page is its signed copy once uploaded, else the plan as printed for signing.',
     permissions: [P.ManageQuality], success: 201, errors: [404, 409],
   },
   {
@@ -1116,12 +1116,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/data-pack-indexes/:id/sign-offs', tag: 'Quality', summary: 'Sign off a draft index as Afrinov Quality, which signs it',
-    description: "ADR-075 (amending ADR-071): the Quality Engineer alone approves the index, once something is filed under every applicable item (ADR-081; else INVALID_STATE, the items in `details.items`). By role, so an Admin signs only by holding it. The sign-off keeps the signer's name and role, an optional remark up to 500 characters, and the SHA-256 of the items signed off; the index is signed and supersedes the one signed before, and changes only by a new revision. party, if given, is QUALITY. Answers with the index. Audited.",
+    description: "ADR-076 (amending ADR-071): the Quality Engineer alone approves the index, once something is filed under every applicable item (ADR-082; else INVALID_STATE, the items in `details.items`). By role, so an Admin signs only by holding it. The sign-off keeps the signer's name and role, an optional remark up to 500 characters, and the SHA-256 of the items signed off; the index is signed and supersedes the one signed before, and changes only by a new revision. party, if given, is QUALITY. Answers with the index. Audited.",
     body: indexSignOffSchema, success: 201, errors: [400, 403, 404, 409],
   },
   {
     method: 'post', path: '/data-pack-indexes/:id/signed-copy', tag: 'Quality', summary: 'Upload the signed, stamped index, which signs it',
-    description: "For a client who asks for the index signed on paper; otherwise it is signed off in the system (ADR-071). Like a sign-off, refused while an applicable item has nothing filed (ADR-081). The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required. Supersedes the index signed before; a sign-off begun in the system gives way to it.",
+    description: "For a client who asks for the index signed on paper; otherwise it is signed off in the system (ADR-071). Like a sign-off, refused while an applicable item has nothing filed (ADR-082). The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required. Supersedes the index signed before; a sign-off begun in the system gives way to it.",
     permissions: [P.ManageQuality], consumes: 'application/octet-stream', errors: [404, 409, 413, 415],
   },
   {

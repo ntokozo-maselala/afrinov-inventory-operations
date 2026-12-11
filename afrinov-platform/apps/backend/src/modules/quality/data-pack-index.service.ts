@@ -4,7 +4,7 @@
 // A default list of items is built in (migration 82, AFRI-1404's index); it
 // isn't edited in the app. Each project's index starts as a copy of it (Rev 0, a draft) and is edited for the job: items
 // added, renamed, reordered, marked applicable or not. It is signed off in the
-// system by the Quality Engineer alone (ADR-075, below); for a client who asks,
+// system by the Quality Engineer alone (ADR-076, below); for a client who asks,
 // it is still printed on Afrinov's form, signed and stamped, and the scan
 // uploaded, which signs it too. A signed index changes only by a new revision,
 // drafted beside it, which supersedes it once signed.
@@ -21,7 +21,7 @@
 // Afrinov OMS" and the dates. A signed copy uploaded still signs an index, for
 // a client who asks for one signed on paper.
 //
-// ADR-075: the Quality Engineer alone approves the index. Afrinov Quality's
+// ADR-076: the Quality Engineer alone approves the index. Afrinov Quality's
 // sign-off signs it and supersedes the index signed before; there is no
 // Workshop sign-off, send-back or take-back any more. Workshop sign-offs given
 // before stay on the indexes they signed, but are no longer printed.
@@ -70,7 +70,7 @@ async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof pr
 }
 
 /**
- * A sign-off's party. Only Afrinov Quality signs an index now (ADR-075); WORKSHOP is kept for the sign-offs
+ * A sign-off's party. Only Afrinov Quality signs an index now (ADR-076); WORKSHOP is kept for the sign-offs
  * given under ADR-071, which stay on the indexes they signed.
  */
 export type IndexParty = 'QUALITY' | 'WORKSHOP';
@@ -153,7 +153,7 @@ export function itemOf(items: IndexItem[], r: { kind: string; section: string | 
 }
 
 /**
- * The kinds of form no applicable item of the index takes (ADR-080): a record of one would be left out of the pack.
+ * The kinds of form no applicable item of the index takes (ADR-081): a record of one would be left out of the pack.
  * Read as the pack places them: itemOf over every item, so a kind whose own item is not applicable is left out
  * even when an applicable item of the section it would fall back to exists.
  */
@@ -169,7 +169,7 @@ export const inPack = (r: { kind: string; status: string }) =>
   r.kind !== 'INSPECTION_REQUEST' && r.status !== 'WITHDRAWN' && r.status !== 'REJECTED' && !(r.kind === 'CONCESSION' && r.status !== 'APPROVED');
 
 /**
- * The applicable items with nothing filed under them, placed as the pack places records (ADR-081): the index is signed
+ * The applicable items with nothing filed under them, placed as the pack places records (ADR-082): the index is signed
  * off only once there are none. A concession still waiting doesn't count as filed (it isn't in the pack, see inPack);
  * another form not signed yet does, and the pack still lists it as a gap.
  */
@@ -183,7 +183,7 @@ export async function unfilledItems(projectNumber: string, items: IndexItem[], d
   return items.filter((i) => !i.fixed && i.applicable && !filled.has(i.key)).map((i) => i.name);
 }
 
-/** Refuses to sign an index while an applicable item has nothing filed under it (ADR-081). */
+/** Refuses to sign an index while an applicable item has nothing filed under it (ADR-082). */
 async function checkAllFiled(idx: { projectNumber: string; revision: number; items: unknown }, tx: Prisma.TransactionClient) {
   const empty = await unfilledItems(idx.projectNumber, idx.items as unknown as IndexItem[], tx);
   if (empty.length === 0) return;
@@ -207,7 +207,7 @@ const view = (x: {
     id: x.id, number: indexNumber(x.projectNumber), projectNumber: x.projectNumber, revision: x.revision, status: x.status,
     items: x.items as IndexItem[], createdBy: x.createdBy, createdAt: x.createdAt.toISOString(), updatedAt: x.updatedAt.toISOString(),
     signedCopy: x.signedUploadedAt ? { fileName: x.signedFileName, contentType: x.signedContentType, size: x.signedSize, uploadedBy: x.signedUploadedBy, uploadedAt: x.signedUploadedAt.toISOString() } : null,
-    // Signed off in the system by Afrinov Quality (ADR-075), or signed on paper and its scan uploaded. Only
+    // Signed off in the system by Afrinov Quality (ADR-076), or signed on paper and its scan uploaded. Only
     // Quality's sign-off is shown: a Workshop sign-off given under ADR-071 stays in the database and the audit log.
     signOffs: signOffs.QUALITY ? { QUALITY: signOffs.QUALITY } : {},
     signedIn: x.status === 'DRAFT' ? null : x.signedUploadedAt ? 'PAPER' as const : signOffs.QUALITY ? 'SYSTEM' as const : null,
@@ -294,7 +294,7 @@ export const DataPackIndexService = {
         return { ...i, fixed: was ? was.fixed : null };
       });
       const checked = checkedItems(given, (i) => (i.key && before.has(i.key) ? i.key : randomUUID()));
-      // ADR-078: a section from the shared list; a retired one stays only on an item that already had it.
+      // ADR-079: a section from the shared list; a retired one stays only on an item that already had it.
       for (const c of checked) if (c.defaultSection) await DocumentSectionService.check(c.defaultSection, tx, before.get(c.key)?.defaultSection === c.defaultSection);
       const removed = [...before.values()].filter((b) => !checked.some((c) => c.key === b.key));
       if (removed.length > 0) {
@@ -359,7 +359,7 @@ export const DataPackIndexService = {
 
   /**
    * The index on Afrinov's form. A draft prints with the approval block empty, to sign on paper; an index signed off in
-   * the system prints with Afrinov Quality's name, "Signed off in system" and the date (ADR-071, ADR-075). One signed
+   * the system prints with Afrinov Quality's name, "Signed off in system" and the date (ADR-071, ADR-076). One signed
    * on paper is its scan, and a superseded one isn't printed again as if new.
    */
   async print(id: string, db: Prisma.TransactionClient | typeof prisma = prisma) {
@@ -388,10 +388,10 @@ export const DataPackIndexService = {
   },
 
   /**
-   * Signs a draft in the system as Afrinov Quality (ADR-071, ADR-075): a Quality Engineer alone approves the index.
+   * Signs a draft in the system as Afrinov Quality (ADR-071, ADR-076): a Quality Engineer alone approves the index.
    * The sign-off keeps the signer's name and role, the remark, and the SHA-256 of the items signed off; the index is
    * signed, supersedes the index signed before, and changes only by a new revision.
-   * @throws {ApiError} FORBIDDEN unless a Quality Engineer; INVALID_STATE unless a draft, or while an applicable item has nothing filed (ADR-081).
+   * @throws {ApiError} FORBIDDEN unless a Quality Engineer; INVALID_STATE unless a draft, or while an applicable item has nothing filed (ADR-082).
    */
   async signOff(id: string, actorId: string, remark?: string | null) {
     const note = remark?.trim() || null;

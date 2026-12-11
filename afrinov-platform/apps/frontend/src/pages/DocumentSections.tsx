@@ -1,4 +1,4 @@
-// The data pack's sections (ADR-078): one list for every project. Chosen, and
+// The data pack's sections (ADR-079): one list for every project. Chosen, and
 // added, while filing a document before the project has an index, and as an
 // index item's "Takes by default"; kept here by the Quality Engineer, who
 // renames, orders, retires and restores them. A section is never deleted.

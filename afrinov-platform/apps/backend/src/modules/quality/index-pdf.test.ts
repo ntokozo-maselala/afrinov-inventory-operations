@@ -81,7 +81,7 @@ describe('the index in the data pack', () => {
     expect(text).not.toContain('once it is uploaded');
   });
 
-  it('prints Afrinov Quality\'s sign-off once signed, with nothing awaited (ADR-075)', async () => {
+  it('prints Afrinov Quality\'s sign-off once signed, with nothing awaited (ADR-076)', async () => {
     const text = pdfText((await pack({ QUALITY: { name: 'S. Dlamini', date: '05/12/2026' } })).pdf);
     for (const s of ['S. Dlamini', '05/12/2026', 'Signed off in system']) expect(text).toContain(s);
     expect(text).not.toContain('Awaiting sign-off');

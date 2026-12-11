@@ -161,7 +161,7 @@ describe("A project's records", () => {
     const dialog = await screen.findByRole('form', { name: 'New record' });
     fireEvent.change(within(dialog).getByLabelText(/^Kind/), { target: { value: 'DOCUMENT' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'File document' }));
-    // ADR-078: the project has an index, so the document is filed under one of its items open to records.
+    // ADR-079: the project has an index, so the document is filed under one of its items open to records.
     expect(await within(dialog).findByText('Choose the data pack index item the document is filed under.')).toBeInTheDocument();
     const item = within(dialog).getByLabelText(/^Data pack index item/);
     expect(within(item).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose…', 'Pickle and passivate', 'Add an item to the index…']);
@@ -181,7 +181,7 @@ describe("A project's records", () => {
     expect(await screen.findByText('Landed on /quality/AFRI-1404?tab=records&record=r-2')).toBeInTheDocument();
   });
 
-  it('files a document in a section before the project has an index, adding one not on the list (ADR-078)', async () => {
+  it('files a document in a section before the project has an index, adding one not on the list (ADR-079)', async () => {
     const base = mockGet.getMockImplementation()!;
     mockGet.mockImplementation(async (path: string) => (path === '/projects/AFRI-1404/data-pack-index' ? { signed: null, draft: null } : base(path)));
     renderRoutes('/quality/AFRI-1404/records/new?kind=DOCUMENT');
@@ -735,7 +735,7 @@ describe('A record', () => {
   });
 });
 
-// ADR-080: an item the document should go under, added to the index from the record form, and the record kept.
+// ADR-081: an item the document should go under, added to the index from the record form, and the record kept.
 const { holdRecordDraft, takeRecordDraft } = await import('../lib/recordDraft');
 describe('Adding an index item from a new record', () => {
   function renderWithEditor(path: string) {

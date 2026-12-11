@@ -1,4 +1,4 @@
-// Where records go in a data pack index (ADR-053, ADR-080), as the server reads it
+// Where records go in a data pack index (ADR-053, ADR-081), as the server reads it
 // (itemOf and unplacedKinds in data-pack-index.service.ts), so the index editor
 // shows, as items change, what is filed under each and what would be left out.
 

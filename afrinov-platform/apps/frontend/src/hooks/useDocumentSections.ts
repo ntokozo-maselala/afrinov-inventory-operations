@@ -1,4 +1,4 @@
-// The data pack's sections (ADR-078): one list for every project, kept on the
+// The data pack's sections (ADR-079): one list for every project, kept on the
 // server, read by the record form, the index editor and the records' labels.
 import { useApi } from './useApi';
 import type { DocumentSectionRow } from '../lib/qualityRecords';

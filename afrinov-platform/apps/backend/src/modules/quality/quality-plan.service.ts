@@ -83,7 +83,7 @@ const withDetail = {
     include: {
       records: { select: { id: true, kind: true, number: true, status: true, title: true, _count: { select: { files: true } } }, orderBy: { createdAt: 'asc' } },
       signOffs: { select: signOffSelect },
-      // The latest send-back to the Afrinov Workshop (ADR-073); shown until column A is signed again.
+      // The latest send-back to the Afrinov Workshop (ADR-074); shown until column A is signed again.
       sendBacks: { select: { note: true, sentAt: true, sentBy: { select: { id: true, name: true } } }, orderBy: { sentAt: 'desc' }, take: 1 },
     },
   },
@@ -154,14 +154,14 @@ function stepView(s: PlanWithDetail['steps'][number]) {
     qualityCheck: s.qualityCheck,
     clientCheck: s.clientCheck,
     remarks: s.remarks,
-    // Records on the step (ADR-051), each with its files and whether it is evidence of the step (ADR-073).
+    // Records on the step (ADR-051), each with its files and whether it is evidence of the step (ADR-074).
     records,
     needsEvidence: needsEvidence(s),
     openNcrs: records.filter(isOpenNcr).map((r) => r.number),
-    // Why each column still to sign can't be yet, by the step's own state (ADR-073); the role is checked on signing.
+    // Why each column still to sign can't be yet, by the step's own state (ADR-074); the role is checked on signing.
     waiting: Object.fromEntries(PARTIES.filter((p) => s[PARTY_COLUMN[p]] !== null && !signing.signed.includes(p))
       .flatMap((p) => { const why = signRefusal(signing, p); return why ? [[p, why]] : []; })) as Partial<Record<QualityParty, string>>,
-    // Sent back to the Afrinov Workshop, until column A is signed again (ADR-073).
+    // Sent back to the Afrinov Workshop, until column A is signed again (ADR-074).
     sentBack: last && (!a || a.signedAt < last.sentAt) ? { note: last.note, by: last.sentBy, at: last.sentAt.toISOString() } : null,
     // Who cleared each column, and when (ADR-061); the phone stays on the server, for the print.
     signOffs: Object.fromEntries(s.signOffs.map((o) => [o.party, { by: { id: o.signedBy.id, name: o.signedBy.name }, initials: initialsOf(o.signedBy.name), at: o.signedAt.toISOString(), remark: o.remark }])) as Partial<Record<QualityParty, { by: { id: string; name: string }; initials: string; at: string; remark: string | null }>>,
@@ -227,7 +227,7 @@ function refuseUnlessInForce(plan: { status: QualityPlanStatus; revision: number
 
 /**
  * Signs one column of one step of the locked plan (ADR-061): only a column with a check, once; its evidence first, B and
- * C after A, B with no NCR open on it (ADR-073); B and C once its inspection is done (ADR-063). Audited on the plan.
+ * C after A, B with no NCR open on it (ADR-074); B and C once its inspection is done (ADR-063). Audited on the plan.
  */
 type PlanStep = { id: string; stageNo: number; position: number; workshopCheck: QualityCheck | null; qualityCheck: QualityCheck | null; clientCheck: QualityCheck | null };
 
@@ -242,8 +242,8 @@ function signError(step: PlanStep, party: QualityParty, held: StepForSigning & {
 
 /**
  * Signs one column of the given steps of the locked plan, all or none, in the plan's order so a refusal names the first
- * step it stops at (ADR-061, ADR-074): only a column with a check, once; its evidence first, B and C after A, B with no
- * NCR open on it (ADR-073); B and C once its inspection is done (ADR-063). The steps are read in one query and the
+ * step it stops at (ADR-061, ADR-075): only a column with a check, once; its evidence first, B and C after A, B with no
+ * NCR open on it (ADR-074); B and C once its inspection is done (ADR-063). The steps are read in one query and the
  * sign-offs written together, so a whole plan signs well inside the transaction. Audited on the plan, a line a step.
  */
 async function signSteps(
@@ -717,7 +717,7 @@ export const QualityPlanService = {
   },
 
   /**
-   * Signs several steps of the plan in force in one column at once (ADR-074), each as `signOff` would, with the same
+   * Signs several steps of the plan in force in one column at once (ADR-075), each as `signOff` would, with the same
    * remark if one is given: all of them or none. Any kind of check may be signed so.
    * @throws {ApiError} as `signOff`, naming the step refused; VALIDATION_ERROR for a step not on the plan, or none given.
    */
@@ -746,7 +746,7 @@ export const QualityPlanService = {
       const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { id: true, signedById: true, remark: true } });
       if (!existing) throw Errors.notFound('Sign-off');
       if (existing.signedById !== actorId) throw Errors.forbidden('A clearance is taken back only by whoever gave it.');
-      // ADR-073: B and C were signed on the strength of A.
+      // ADR-074: B and C were signed on the strength of A.
       const after = takeBackRefusal((await loadStepForSigning(stepId, tx))!, party);
       if (after) throw Errors.invalidState(after);
       // Only while they may still sign the column: a client's person no longer given the project, or anyone whose role
@@ -759,7 +759,7 @@ export const QualityPlanService = {
   },
 
   /**
-   * Sends a step back to the Afrinov Workshop (ADR-073): the Quality Engineer, not satisfied with what column A cleared,
+   * Sends a step back to the Afrinov Workshop (ADR-074): the Quality Engineer, not satisfied with what column A cleared,
    * takes A's clearance back with a note of what to put right. Only while B is unsigned (and C, which follows A). Kept in
    * quality_step_send_backs with the clearance it took back, and audited on the plan.
    * @throws {ApiError} FORBIDDEN unless the Quality Engineer; VALIDATION_ERROR without a note; INVALID_STATE unless the

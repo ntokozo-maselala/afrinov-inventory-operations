@@ -1,10 +1,10 @@
--- Rollback of 20260101000103_index_quality_signs.
+-- Rollback of 20260101000108_index_quality_signs.
 --
 -- An index signed by Afrinov Quality alone (no Workshop sign-off, no signed
 -- copy uploaded) is a draft again, awaiting the Workshop as under ADR-071, and
 -- the latest index before it on that project with a Workshop sign-off or a
 -- signed copy uploaded is signed again; one Quality signed alone stays
--- superseded. This also returns to draft any index signed by Quality alone after migration 103, as
+-- superseded. This also returns to draft any index signed by Quality alone after migration 108, as
 -- the code it goes back to signs only with the Workshop. No stock data is
 -- touched.
 

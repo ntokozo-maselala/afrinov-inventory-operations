@@ -82,7 +82,7 @@ export function QualityPlans() {
         description="Each project's Quality Control Plan: the steps it is made in and who checks each one. Once approved, each step is signed here by the workshop, Quality and the client."
         actions={(
           <>
-            {/* ADR-078: the shared list of data pack sections. */}
+            {/* ADR-079: the shared list of data pack sections. */}
             <Button variant="secondary" onClick={() => navigate('/quality/sections')}>Data pack sections</Button>
             {canDraft && <Button variant="primary" leadingIcon={<Icon.Plus size={14} />} onClick={() => setCreating(true)}>New plan</Button>}
           </>
@@ -220,7 +220,7 @@ export function ProjectQuality() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   // ADR-066: the step and column being signed, asked for an optional remark first.
   const [toSign, setToSign] = useState<{ stepId: string; party: QualityParty } | null>(null);
-  // ADR-073: the step the Quality Engineer is sending back to the workshop, and a record opened from the plan.
+  // ADR-074: the step the Quality Engineer is sending back to the workshop, and a record opened from the plan.
   const [toSendBack, setToSendBack] = useState<string | null>(null);
   // The record to open on the Records tab (from the link's ?record=), opened once:
   // choosing a tab clears it, so coming back to Records later doesn't open it again.
@@ -285,7 +285,7 @@ export function ProjectQuality() {
     }
   }
 
-  /** Signs several steps in one column at once, all or none (ADR-074). */
+  /** Signs several steps in one column at once, all or none (ADR-075). */
   async function signMany(party: QualityParty, stepIds: string[], remark: string | null): Promise<boolean> {
     if (!shown) return false;
     setBusy(true);
@@ -517,7 +517,7 @@ function SendBackDialog({ plan, onClose, onSent }: { plan: QualityPlan; onClose:
   );
 }
 
-/** Sends a step back to the Afrinov Workshop (ADR-073): column A's clearance is taken back with what to put right. */
+/** Sends a step back to the Afrinov Workshop (ADR-074): column A's clearance is taken back with what to put right. */
 function StepSendBackDialog({ step, onClose, onSent }: { step: QualityStep; onClose: () => void; onSent: () => void }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -579,20 +579,20 @@ function SignDialog({ stepLabel, party, busy, onClose, onSign }: { stepLabel: st
 interface Signing {
   parties: QualityParty[]; userId: string; busy: boolean; projectNumber: string;
   onSign: (stepId: string, party: QualityParty) => void; onTakeBack: (stepId: string, party: QualityParty) => void;
-  /** ADR-073: the Quality Engineer sends a step back to the workshop. */
+  /** ADR-074: the Quality Engineer sends a step back to the workshop. */
   onSendBack: (stepId: string) => void;
-  /** ADR-074: several steps signed in one column at once; true once signed. */
+  /** ADR-075: several steps signed in one column at once; true once signed. */
   onSignMany: (party: QualityParty, stepIds: string[], remark: string | null) => Promise<boolean>;
 }
 
 const COLUMN_OF: Record<QualityParty, 'workshopCheck' | 'qualityCheck' | 'clientCheck'> = { A: 'workshopCheck', B: 'qualityCheck', C: 'clientCheck' };
 
-/** The steps a party may sign now: asked of them, not signed, nothing holding it (ADR-074). */
+/** The steps a party may sign now: asked of them, not signed, nothing holding it (ADR-075). */
 function readyFor(plan: QualityPlan, party: QualityParty): QualityStep[] {
   return plan.stages.flatMap((st) => st.steps).filter((s) => s[COLUMN_OF[party]] !== null && !s.signOffs?.[party] && !s.waiting?.[party]);
 }
 
-/** Ready to sign (ADR-074): the steps this person may sign now, ticked and signed together, any kind of check. */
+/** Ready to sign (ADR-075): the steps this person may sign now, ticked and signed together, any kind of check. */
 function ReadyToSign({ plan, signing, onClose }: { plan: QualityPlan; signing: Signing; onClose: () => void }) {
   const parties = signing.parties.filter((p) => readyFor(plan, p).length > 0);
   const [chosenParty, setParty] = useState<QualityParty | undefined>(parties[0]);
@@ -656,7 +656,7 @@ function ReadyToSign({ plan, signing, onClose }: { plan: QualityPlan; signing: S
   );
 }
 
-/** One step of the plan in force, side by side with the table (ADR-074): its records, columns and what waits. */
+/** One step of the plan in force, side by side with the table (ADR-075): its records, columns and what waits. */
 function StepPanel({ step, signing, onOpenRecord, onClose }: { step: QualityStep; signing?: Signing; onOpenRecord?: (id: string) => void; onClose: () => void }) {
   return (
     <Drawer open onClose={onClose} width="md" title={`Step ${step.number}`} description={step.description}>
@@ -698,7 +698,7 @@ function StepPanel({ step, signing, onOpenRecord, onClose }: { step: QualityStep
             );
           })}
         </ul>
-        {/* ADR-073: the Quality Engineer sends it back while A is signed and B and C are not, whether or not B asks anything. */}
+        {/* ADR-074: the Quality Engineer sends it back while A is signed and B and C are not, whether or not B asks anything. */}
         {signing?.parties.includes('B') && step.signOffs?.A && !step.signOffs?.B && !step.signOffs?.C && (
           <button type="button" className="text-xs text-surface-600 underline hover:text-danger-700 mt-1" disabled={signing.busy} onClick={() => signing.onSendBack(step.id)}>Send back to the workshop</button>
         )}
@@ -781,7 +781,7 @@ function PlanView({ plan, signing, onOpenRecord }: { plan: QualityPlan; signing?
   );
 }
 
-/** A step's verification document, with the records on it (ADR-073): what shows it was done, and its NCRs. */
+/** A step's verification document, with the records on it (ADR-074): what shows it was done, and its NCRs. */
 function StepRecords({ step, signing, onOpenRecord }: { step: QualityStep; signing?: Signing; onOpenRecord?: (id: string) => void }) {
   const records = (step.records ?? []).filter((r) => r.status !== 'WITHDRAWN');
   const evidence = records.some((r) => r.evidence);
@@ -851,7 +851,7 @@ function StageRows({ stage, signed, signing, onOpenRecord, onOpenStep }: { stage
             const off = s.signOffs?.[col];
             const asked = s[party.key] !== null;
             const mine = !!signing?.parties.includes(col);
-            // ADR-073: why it can't be signed yet, as the server words it.
+            // ADR-074: why it can't be signed yet, as the server words it.
             const waiting = s.waiting?.[col];
             // Column A is taken back only while nothing stands on it.
             const standsOnA = col === 'A' && !!(s.signOffs?.B || s.signOffs?.C);
@@ -1110,7 +1110,7 @@ function ReviseDialog({ plan, onClose, onSaved }: { plan: QualityPlan; onClose: 
 /**
  * Approvals (/quality/waiting): plans to approve for the Workshop Manager and the Director, plans sent back for
  * those who draft (ADR-055), and records waiting for a decision. The data pack index waits on nobody: the Quality
- * Engineer alone signs it off (ADR-075).
+ * Engineer alone signs it off (ADR-076).
  */
 export function QualityWaiting() {
   const { hasPermission } = usePermissions();

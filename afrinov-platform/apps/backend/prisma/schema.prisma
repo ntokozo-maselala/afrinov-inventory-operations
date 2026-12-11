@@ -762,7 +762,7 @@ model QualityPlanSignOff {
   @@map("quality_plan_sign_offs")
 }
 
-// A step sent back to the Afrinov Workshop by the Quality Engineer (ADR-073): column A's clearance is taken back with
+// A step sent back to the Afrinov Workshop by the Quality Engineer (ADR-074): column A's clearance is taken back with
 // a note of what to put right, and kept here as it stood. Rows are only added; the step shows the latest until A signs again.
 model QualityStepSendBack {
   id           String   @id @default(uuid())
@@ -2303,7 +2303,7 @@ enum QualityRecordStatus {
 }
 
 // The data pack section a document goes in, as the Index lists them.
-// The data pack's document sections (ADR-078): one list for every project, the
+// The data pack's document sections (ADR-079): one list for every project, the
 // eleven it started with and any added since, by Quality or the workshop while
 // filing. Retired, never deleted: a record or an index item may still name one.
 // Labels are unique whatever their case (quality_document_sections_label_ci_key).

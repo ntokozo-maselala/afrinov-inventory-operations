@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { codeOf, sectionKey } from './document-sections.service.js';
 
-describe('data pack sections (ADR-078)', () => {
+describe('data pack sections (ADR-079)', () => {
   it('compares names whatever their case, spacing or punctuation', () => {
     expect(sectionKey('  Hardness   Reports ')).toBe(sectionKey('hardness reports'));
     expect(sectionKey('NDE reports & procedures')).toBe(sectionKey('NDE reports, procedures'));

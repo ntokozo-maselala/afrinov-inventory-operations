@@ -1,4 +1,4 @@
-// The data pack's document sections (ADR-078): one list for every project, in
+// The data pack's document sections (ADR-079): one list for every project, in
 // place of the fixed eleven. Whoever files documents (the Quality Engineer or
 // the Workshop Manager) adds a section while filing; the Quality Engineer
 // renames, orders, retires and restores them. A section is never deleted: a

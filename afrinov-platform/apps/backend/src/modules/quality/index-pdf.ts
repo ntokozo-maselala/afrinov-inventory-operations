@@ -1,6 +1,6 @@
 // The data pack index on Afrinov's form (AFRI-02A-0000-06-05-01 Index), drawn one way for both its uses:
 // - printed on its own (`printIndexPdf`): the form to sign, the approval block empty, or with the sign-offs given in
-//   the system (ADR-071; Afrinov Quality alone since ADR-075);
+//   the system (ADR-071; Afrinov Quality alone since ADR-076);
 // - inside the data pack (`drawIndexPage`, ADR-052/053): the same form, with how many records are filed under each
 //   item and the page each starts on, and who is still to sign off while the index isn't signed.
 // Both carry the Afrinov mark faint behind each page, centred, as the paper form has it.
@@ -35,7 +35,7 @@ const FADED = '#94a3b8';
 const AMBER = '#b45309';
 const RED = '#E3001B';
 const BOTTOM = 712; // the table and the approval block stay above the foot of the page
-// ADR-075: the Quality Engineer alone approves the index.
+// ADR-076: the Quality Engineer alone approves the index.
 const SIGNERS: Array<[IndexSigner, string]> = [['QUALITY', 'Afrinov Quality']];
 
 type Align = 'left' | 'center';

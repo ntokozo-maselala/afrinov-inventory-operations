@@ -61,7 +61,7 @@ async function checkIndexItem(projectNumber: string, key: string, tx: Prisma.Tra
 }
 
 /**
- * A document's section (ADR-078). With an index, a document is filed under one of its items and takes the item's
+ * A document's section (ADR-079). With an index, a document is filed under one of its items and takes the item's
  * section, or Other; before the project has an index, it is filed in a section from the shared list.
  */
 async function documentSection(projectNumber: string, input: { section?: string | null; indexItemKey?: string | null }, tx: Prisma.TransactionClient): Promise<string> {
@@ -957,7 +957,7 @@ export const QualityRecordService = {
       await lockProject(r.projectNumber, tx);
       if (!has(await rolesOf(actorId, tx), 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER')) throw Errors.forbidden('Records are filed by the Quality Engineer or the Workshop Manager.');
       const item = indexItemKey ? await checkIndexItem(r.projectNumber, indexItemKey, tx) : null;
-      // ADR-078: a document takes the section of the item it is filed under.
+      // ADR-079: a document takes the section of the item it is filed under.
       await tx.qualityRecord.update({ where: { id }, data: { indexItemKey, ...(item && r.kind === 'DOCUMENT' ? { section: item.defaultSection ?? 'OTHER' } : {}) } });
       await event(tx, id, actorId, 'FILE_UNDER', null, { from: r.indexItemKey, to: indexItemKey });
       return shape(await load(id, tx));
@@ -998,7 +998,7 @@ export const QualityRecordService = {
           if (!note) throw Errors.validation('Say why it is withdrawn');
           const ownOpen = r.createdById === actorId && (OPEN_RECORD_STATUSES.includes(r.status) || r.status === 'FILED');
           if (!qe && !ownOpen) throw Errors.forbidden('A record is withdrawn by whoever raised it while it is open, or by the Quality Engineer.');
-          // ADR-073: the only evidence of a step already signed stays.
+          // ADR-074: the only evidence of a step already signed stays.
           if (r.stepId) {
             const held = evidenceHoldRefusal(r, await loadStepForSigning(r.stepId, tx), 'withdrawn');
             if (held) throw Errors.invalidState(held);
@@ -1224,7 +1224,7 @@ export const QualityRecordService = {
       await lockProject(f.record.projectNumber, tx);
       if (f.uploadedById !== actorId && !has(await rolesOf(actorId, tx), 'QUALITY_ENGINEER')) throw Errors.forbidden('A file is removed by whoever added it, or by the Quality Engineer.');
       if (!(OPEN_RECORD_STATUSES.includes(f.record.status) || f.record.status === 'FILED')) throw Errors.invalidState(`${f.record.number} is ${f.record.status.toLowerCase()}: its files are kept.`);
-      // ADR-073: a document's last file is the evidence it gives; the only evidence of a step already signed stays.
+      // ADR-074: a document's last file is the evidence it gives; the only evidence of a step already signed stays.
       if (f.record.kind === 'DOCUMENT' && f.record.stepId && (await tx.qualityFile.count({ where: { recordId: f.record.id } })) === 1) {
         const held = evidenceHoldRefusal(f.record, await loadStepForSigning(f.record.stepId, tx), 'left without its file');
         if (held) throw Errors.invalidState(held);

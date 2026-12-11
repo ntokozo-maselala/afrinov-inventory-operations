@@ -1,4 +1,4 @@
-// ADR-078: the data pack's sections, one list for every project, kept by the
+// ADR-079: the data pack's sections, one list for every project, kept by the
 // Quality Engineer: renamed, moved, retired and restored, never deleted.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';

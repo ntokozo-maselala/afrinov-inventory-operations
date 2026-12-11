@@ -9,7 +9,7 @@
 // plan still to sign, an applicable item with nothing filed, a document with no
 // file, a data book step with no record, an NCR still open, a concession still
 // waiting, a record filed under an item the index no longer has as applicable. A pack is generated only once
-// there are none, and every filed file can be read (ADR-081); each
+// there are none, and every filed file can be read (ADR-082); each
 // generation is a new version, kept with the index it used. The Quality
 // Engineer reviews it and approves the latest version only with no gaps still, built from the
 // signed index and the plan still in force, and nothing changed since; a
@@ -91,7 +91,7 @@ function itemsOf(g: Gathered) {
 }
 
 /**
- * A form not signed yet stays out of the pack and is a gap (ADR-077): a COC or pressure test until its
+ * A form not signed yet stays out of the pack and is a gap (ADR-078): a COC or pressure test until its
  * signed copy is uploaded, an inspection report until its readings are submitted and signed.
  */
 export const notSignedYet = (r: { kind: string; status: string; files: Array<{ signedCopy: boolean }> }) =>
@@ -102,7 +102,7 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
   const gaps: string[] = [];
   if (!g.plan) return ['There is no approved quality plan.'];
   if (!g.index) return ['There is no data pack index yet: draft it from the template.'];
-  // ADR-075: signed off in the system by Afrinov Quality; or, for a client who asks, on paper.
+  // ADR-076: signed off in the system by Afrinov Quality; or, for a client who asks, on paper.
   if (g.index.status !== 'SIGNED') gaps.push(`Index Rev ${g.index.revision} is not signed off yet: the Quality Engineer signs it off as Afrinov Quality.`);
   // ADR-061: the plan is signed in the system, every column a step asks for.
   const { cleared, required } = progressOf(g.plan.steps);
@@ -172,7 +172,7 @@ export const DataPackService = {
         records: i.records.map((r) => ({ id: r.id, number: r.number, title: r.title, kind: r.kind, files: r.files.length })),
       })),
       outside: outside.map((r) => ({ id: r.id, number: r.number, title: r.title, kind: r.kind })),
-      // ADR-080: kinds of form no applicable item takes, so a record of one would be left out.
+      // ADR-081: kinds of form no applicable item takes, so a record of one would be left out.
       unplaced: g.index ? unplacedKinds((g.index.items ?? []) as unknown as IndexItem[]) : [],
       gaps: gapsOf(g, itemsOf(g)),
       packs: packs.map(packView),
@@ -180,7 +180,7 @@ export const DataPackService = {
   },
 
   /**
-   * Generates the next version from the plan in force and the signed index, once nothing is missing (ADR-081): the
+   * Generates the next version from the plan in force and the signed index, once nothing is missing (ADR-082): the
    * version is a draft the Quality Engineer reviews, then approves.
    * @throws {ApiError} FORBIDDEN unless the Quality Engineer; INVALID_STATE without an approved plan or an index, for a
    * closed project, or while anything is missing (`details.gaps`).
@@ -196,7 +196,7 @@ export const DataPackService = {
       const placed = itemsOf(g);
       const { items } = placed;
       const gaps = gapsOf(g, placed);
-      // ADR-081: generated only once nothing is missing, so every version is complete and ready to review.
+      // ADR-082: generated only once nothing is missing, so every version is complete and ready to review.
       if (gaps.length > 0) throw Errors.invalidState(`Close what is missing before the data pack is generated: ${gaps.slice(0, 3).join('; ')}${gaps.length > 3 ? ` and ${gaps.length - 3} more` : ''}.`, { gaps });
       const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
       const last = await tx.dataPack.aggregate({ where: { projectNumber }, _max: { version: true } });
@@ -225,7 +225,7 @@ export const DataPackService = {
         // A concession approved on screen (ADR-062) prints with its approvals; one signed on paper before keeps its scan.
         if (!FORM_PAGES.includes(r.kind)) return all;
         const signed = all.filter((f) => f.signedCopy);
-        // Signed on paper: the latest signed copy alone, never the unsigned page it was printed from (ADR-077); signed on
+        // Signed on paper: the latest signed copy alone, never the unsigned page it was printed from (ADR-078); signed on
         // screen: the form as printed with its signatures. Then the other files.
         return [...(signed.length ? [signed.at(-1)!] : [await printed(r)]), ...all.filter((f) => !f.signedCopy)];
       };

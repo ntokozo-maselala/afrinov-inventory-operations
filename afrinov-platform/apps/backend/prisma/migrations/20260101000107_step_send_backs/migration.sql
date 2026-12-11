@@ -1,4 +1,4 @@
--- ADR-073: a step of the plan in force is signed only with its evidence, B and
+-- ADR-074: a step of the plan in force is signed only with its evidence, B and
 -- C after A, and the Quality Engineer may send a step back to the Afrinov
 -- Workshop: column A's clearance is taken back with a note of what to put
 -- right. Each send-back is kept here as it stood, with the clearance it took

@@ -141,7 +141,7 @@ describe('Quality forms over real HTTP', () => {
     const drafted = (await quality<Index>('POST', `/projects/${projectNumber}/data-pack-index`, {})).body;
     const items = drafted.items.map((i) => ({ ...i, applicable: !!i.fixed || ['Inspection Reports', 'Certificate of Conformance'].includes(i.name) }));
     expect((await quality('PATCH', `/data-pack-indexes/${drafted.id}`, { items })).status).toBe(200);
-    // The COC not signed yet still counts as filed under its item: the index is signed off (ADR-081).
+    // The COC not signed yet still counts as filed under its item: the index is signed off (ADR-082).
     expect((await quality('POST', `/data-pack-indexes/${drafted.id}/sign-offs`, {})).status).toBe(201);
     // The NCR the rejected part raised is closed here, its own steps tested in quality-records: the plan and the pack wait on it.
     await prisma.qualityRecord.updateMany({ where: { projectNumber, kind: 'NCR' }, data: { status: 'CLOSED' } });
@@ -149,7 +149,7 @@ describe('Quality forms over real HTTP', () => {
     const over = await quality<{ items: Array<{ name: string; records: Array<{ number: string }> }>; gaps: string[] }>('GET', `/projects/${projectNumber}/data-pack`);
     expect(over.body.items.find((i) => i.name === 'Inspection Reports')?.records.map((r) => r.number)).toEqual([report.number]);
     expect(over.body.gaps).toEqual([`${coc.number}: signed copy not uploaded`]);
-    // Not generated while it is missing (ADR-081): an unsigned form never goes in, not even as a draft (ADR-077).
+    // Not generated while it is missing (ADR-082): an unsigned form never goes in, not even as a draft (ADR-078).
     const held = await quality<ApiErrorBody & { error: { details: { gaps: string[] } } }>('POST', `/projects/${projectNumber}/data-packs`, {});
     expect(held.status).toBe(409);
     expect(held.body.error.details.gaps).toEqual([`${coc.number}: signed copy not uploaded`]);

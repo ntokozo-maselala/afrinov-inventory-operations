@@ -37,7 +37,7 @@ export interface IndexItem {
   defaultKinds: string[];
 }
 
-/** The index's approval row: Afrinov Quality alone signs it off (ADR-075, amending ADR-071). */
+/** The index's approval row: Afrinov Quality alone signs it off (ADR-076, amending ADR-071). */
 export type IndexParty = 'QUALITY';
 export interface IndexSignOff { by: { id: string; name: string }; role: string; roleLabel: string; initialAndSurname: string; at: string; remark: string | null }
 
@@ -50,7 +50,7 @@ export interface DataPackIndex {
   items: Required<IndexItem>[];
   createdBy: { id: string; name: string };
   signedCopy: { fileName: string; contentType: string; size: number; uploadedBy: { name: string } | null; uploadedAt: string } | null;
-  /** ADR-075: Afrinov Quality's sign-off in the system, which signs the index, and how it was signed. */
+  /** ADR-076: Afrinov Quality's sign-off in the system, which signs the index, and how it was signed. */
   signOffs?: Partial<Record<IndexParty, IndexSignOff>>;
   signedIn?: 'SYSTEM' | 'PAPER' | null;
 }
@@ -76,9 +76,9 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
   initial: IndexItem[]; withApplicable: boolean; saving: boolean; onCancel: () => void;
   /** The items, and where the item it was opened to add now stands (null if taken out again). */
   onSave: (items: IndexItem[], newAt: number | null) => void;
-  /** ADR-080: opened from a record to add an item, which starts below the others, ready to name. */
+  /** ADR-081: opened from a record to add an item, which starts below the others, ready to name. */
   startWithNew?: boolean;
-  /** ADR-080: the project's records, to show what each item holds as it is edited. */
+  /** ADR-081: the project's records, to show what each item holds as it is edited. */
   records?: PlacingRecord[];
   /** Where a filed record opens: in a new tab, so the edits on this page are kept. */
   recordHref?: (id: string) => string;
@@ -92,7 +92,7 @@ export function IndexItemsEditor({ initial, withApplicable, saving, onCancel, on
   // The rows there before: the item added for a record is the last row not among them, the one opened with or one
   // added in its place.
   const [startKeys] = useState(() => new Set(rows.filter((r) => r.rowKey !== newRow).map((r) => r.rowKey)));
-  // ADR-080: what an item takes automatically is shown as a line, not edited here.
+  // ADR-081: what an item takes automatically is shown as a line, not edited here.
   const sections = useDocumentSections();
   const placed = records ? placeRecords(rows, records) : null;
   const unplaced = unplacedKinds(rows);
@@ -215,7 +215,7 @@ export function EditDataPackIndex() {
   const { user } = useAuth();
   const { hasPermission } = usePermissions();
   const enc = encodeURIComponent(projectNumber);
-  // ADR-080: opened from a new record to add an item; saving, or cancelling, goes back to the record.
+  // ADR-081: opened from a new record to add an item; saving, or cancelling, goes back to the record.
   const forRecord = params.get('add') === '1' && params.get('from') === 'record';
   const back = `/quality/${enc}?tab=pack`;
   const reviseKey = useIdempotencyKey('data-pack-index-revise');

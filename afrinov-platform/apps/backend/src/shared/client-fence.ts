@@ -21,7 +21,7 @@ const RULES: Rule[] = [
   { method: 'GET', path: new RegExp(`^${P}/projects/([^/]+)/quality-plans$`) },
   // The project's name and client, for the plan's page: only a project they were given.
   { method: 'GET', path: new RegExp(`^${P}/projects/([^/]+)$`), project: (m) => decodeURIComponent(m[1]!) },
-  // Signing column C, step by step or several at once (ADR-074, the project checked as they sign), and taking back
+  // Signing column C, step by step or several at once (ADR-075, the project checked as they sign), and taking back
   // their own clearance.
   { method: 'POST', path: new RegExp(`^${P}/quality-plan-steps/[^/]+/sign-offs$`) },
   { method: 'POST', path: new RegExp(`^${P}/quality-plans/[^/]+/sign-offs$`) },

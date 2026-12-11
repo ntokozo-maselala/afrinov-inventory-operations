@@ -11,7 +11,7 @@
 
 # Business Transaction Catalogue
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows changed or added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-073 to ADR-075 (migrations to 104) against PR #237, 2026-12-09; Project Control on 2026-12-03 against 03de161
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rows changed or added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09; Project Control on 2026-12-03 against 03de161
 
 Each transaction lists the API operation that implements it, or **Planned**
 when no code path exists. Purchase-order and goods-receipt operations are
@@ -87,11 +87,11 @@ registered unless `PROCUREMENT_ENABLED=false`.
 | Draft a Quality Control Plan from the template, edit it, discard a draft | `POST /projects/:projectNumber/quality-plans`, `PATCH /quality-plans/:id`, `DELETE /quality-plans/:id` |
 | Approve a plan, or send it back with a note (Workshop Manager, Director) | `POST /quality-plans/:id/approve`, `POST /quality-plans/:id/send-back` |
 | Revise an approved plan, with a reason | `POST /quality-plans/:id/revisions` |
-| Sign a step's column of the plan in force, or several steps at once (ADR-074), take a clearance back, send a step back to the workshop (ADR-073); print the plan | `POST /quality-plan-steps/:id/sign-offs`, `POST /quality-plans/:id/sign-offs`, `DELETE /quality-plan-steps/:id/sign-offs/:party`, `POST /quality-plan-steps/:id/send-back`, `GET /quality-plans/:id/print` |
+| Sign a step's column of the plan in force, or several steps at once (ADR-075), take a clearance back, send a step back to the workshop (ADR-074); print the plan | `POST /quality-plan-steps/:id/sign-offs`, `POST /quality-plans/:id/sign-offs`, `DELETE /quality-plan-steps/:id/sign-offs/:party`, `POST /quality-plan-steps/:id/send-back`, `GET /quality-plans/:id/print` |
 | Raise a record (NCR, concession, technical query, COC, document, request for inspection, inspection report, hydraulic cylinder test), edit it, file it under an index item (all but a request for inspection, which isn't in the data pack) | `POST /projects/:projectNumber/quality-records`, `PATCH /quality-records/:id`, `PATCH /quality-records/:id/index-item` |
 | Move a record on (correct, close, approve, reject, answer, withdraw; measure, submit, review, approve and send back an inspection report; measure, submit and send back a cylinder test, with retests) | `POST /quality-records/:id/actions` |
 | Add or remove a record's file; upload a COC's signed copy or a cylinder test's signed release | `POST /quality-records/:id/files`, `DELETE /quality-files/:id`, `POST /quality-records/:id/signed-copy` |
-| Draft, edit, print and revise the data pack index; sign it off in the system (the Quality Engineer alone, ADR-075), or upload a copy signed on paper | `POST /projects/:projectNumber/data-pack-index`, `PATCH /data-pack-indexes/:id`, `GET /data-pack-indexes/:id/print`, `POST /data-pack-indexes/:id/sign-offs`, `POST /data-pack-indexes/:id/signed-copy`, `POST /data-pack-indexes/:id/revisions` |
+| Draft, edit, print and revise the data pack index; sign it off in the system (the Quality Engineer alone, ADR-076), or upload a copy signed on paper | `POST /projects/:projectNumber/data-pack-index`, `PATCH /data-pack-indexes/:id`, `GET /data-pack-indexes/:id/print`, `POST /data-pack-indexes/:id/sign-offs`, `POST /data-pack-indexes/:id/signed-copy`, `POST /data-pack-indexes/:id/revisions` |
 | Generate a data pack version, approve it | `POST /projects/:projectNumber/data-packs`, `POST /data-packs/:id/approve` |
 
 ## Project Control

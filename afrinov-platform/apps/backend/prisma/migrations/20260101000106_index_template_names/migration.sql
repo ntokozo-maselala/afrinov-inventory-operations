@@ -3,7 +3,7 @@
 --   not "Concession Report", which hid the NCRs and technical queries filed
 --   under it from the client reading the index;
 -- - "Pickle and passivate" takes records of the Pickling and passivation
---   section (migration 100); before, nothing could reach it but a record filed
+--   section (migration 105); before, nothing could reach it but a record filed
 --   under it by hand.
 -- Only the default changes: each project's index keeps what it was drafted or
 -- signed with, and a new draft takes these. Data only, no schema.

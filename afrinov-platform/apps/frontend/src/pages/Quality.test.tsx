@@ -350,7 +350,7 @@ describe('The plan in force, signed in the system', () => {
     expect(within(table).queryByRole('button', { name: 'Sign-off 1.1 column A' })).not.toBeInTheDocument();
   });
 
-  // ADR-073: a step naming its verification document is signed with a record of it, B after A, B not over an open NCR.
+  // ADR-074: a step naming its verification document is signed with a record of it, B after A, B not over an open NCR.
   describe('with the records that show each step was done', () => {
     const drawing = (extra: Record<string, unknown> = {}) => step('s-2', '1.2', 'Approval of Drawings', 'R', 'H', {
       verificationDocument: 'Drawing', dataBook: true, needsEvidence: true, records: [], openNcrs: [],
@@ -454,7 +454,7 @@ describe('The plan in force, signed in the system', () => {
     });
   });
 
-  // ADR-074: several steps signed at once, a step opened beside the table, a hold point not released warned of.
+  // ADR-075: several steps signed at once, a step opened beside the table, a hold point not released warned of.
   describe('several steps at once, and hold points', () => {
     beforeEach(() => {
       auth.id = 'u-wm';
@@ -514,7 +514,7 @@ describe('The plan in force, signed in the system', () => {
       expect(within(drawer).getByLabelText('Select all (2)')).toBeInTheDocument();
     });
 
-    it('signs a step after a hold point not yet released, with no warning of it (ADR-079)', async () => {
+    it('signs a step after a hold point not yet released, with no warning of it (ADR-080)', async () => {
       plans = { approved: approved({ stages: [
         { stageNo: 2, name: 'Material Control', steps: [step('s-2', '2.1', 'Traceability', 'S', 'H', { signOffs: signedA })] },
         { stageNo: 3, name: 'Workshop Fabrication', steps: [step('s-3', '3.1', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W' })] },

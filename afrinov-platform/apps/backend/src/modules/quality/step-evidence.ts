@@ -1,4 +1,4 @@
-// What a step of the plan in force needs before each column is signed (ADR-073), on top of the check in the column
+// What a step of the plan in force needs before each column is signed (ADR-074), on top of the check in the column
 // (ADR-061) and the role of whoever signs:
 // - a step that names a verification document is signed only once a record of it is on the step: a document with a
 //   file, a certificate of conformance, an inspection report or a pressure test, not withdrawn or rejected; an NCR is
@@ -74,7 +74,7 @@ export function takeBackRefusal(step: { number: string; signed: QualityParty[] }
 
 /**
  * Why the record may not be withdrawn (or, a document, lose its last file), or null: it is the only evidence of a
- * step that names its verification document and is signed in any column, whether signed before ADR-073 or after. A
+ * step that names its verification document and is signed in any column, whether signed before ADR-074 or after. A
  * step with no signature, or that names no verification document, doesn't hold it.
  */
 export function evidenceHoldRefusal(record: Pick<StepRecord, 'id' | 'number'>, step: StepForSigning | null, after: 'withdrawn' | 'left without its file'): string | null {
@@ -109,7 +109,7 @@ export async function loadStepForSigning(stepId: string, db: Prisma.TransactionC
 }
 
 /**
- * Several steps as the rule reads them, in one query (ADR-074's bulk sign), with who signed each column already
+ * Several steps as the rule reads them, in one query (ADR-075's bulk sign), with who signed each column already
  * signed. Inside the caller's transaction, which holds the project's row.
  */
 export async function loadStepsForSigning(stepIds: string[], db: Prisma.TransactionClient): Promise<Map<string, StepForSigning & { signedBy: Partial<Record<QualityParty, string>> }>> {
