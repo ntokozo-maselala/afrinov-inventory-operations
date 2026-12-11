@@ -518,6 +518,79 @@ describe('Job cards on a real working day', () => {
     }
   });
 
+  describe("the project's figures", () => {
+    interface Control {
+      hours: { booked: string; pending: string; forecast: string; byTrade: Array<{ labourRateId: string; pending: string; forecast: string }> };
+      steps: Array<{ stepId: string; crew: Array<{ recipientId: string; booked: string; pending: string; left: string; forecast: string }> }>;
+      spend: { labour: { booked: string; pending: string; forecast: string } };
+      signals: Array<{ kind: string; text: string }>;
+    }
+    const control = async (projectNumber: string, api: Api = admin) => (await api<Control>('GET', `/projects/${projectNumber}/control`)).body;
+    const person = (c: Control, stepId: string, id: string) => c.steps.find((s) => s.stepId === stepId)!.crew.find((x) => x.recipientId === id)!;
+    const load = async (month: string, id: string) => Number((await wm<{ people: Array<{ recipientId: string; load: string }> }>('GET', `/capacity?month=${month}`)).body.people.find((p) => p.recipientId === id)!.load);
+
+    it('forecast the hours people say are left, and count a sent card as not approved', async () => {
+      const w = await worker();
+      const j = await job([{ name: 'Weld', crew: [{ recipientId: w.id, plannedHours: 16, hoursPerDay: 8 }] }]);
+      const id = j.step('Weld');
+      const { hourlyRate } = await prisma.labourRate.findUniqueOrThrow({ where: { id: rate } });
+      const rand = (hours: number) => hourlyRate.times(hours).toFixed(2);
+
+      await agreed(w, MON, [[8, 'MORE_NEEDED', 12, 'Frame out of true']]);
+      expect(person(await control(j.projectNumber), id, w.id)).toMatchObject({ booked: '8.00', pending: '0.00', left: '12.00', forecast: '20.00' });
+      expect((await control(j.projectNumber)).spend.labour).toEqual({ booked: rand(8), pending: '0.00', forecast: rand(20) });
+      const notApproved = async () => (await admin<{ daysNotApproved: number }>('GET', '/overtime?month=2026-03')).body.daysNotApproved;
+      const before = await notApproved();
+
+      const card = await open(w.id, TUE);
+      const told: Told[] = [[10, 'MORE_NEEDED', 2, 'Stayed on to catch up']];
+      await fill(w.api, card, told, { send: false });
+      expect((await control(j.projectNumber)).hours.pending, 'saved, not sent').toBe('0.00');
+      expect((await fill(w.api, card, told)).body.status).toBe('SUBMITTED');
+      const sent = await control(j.projectNumber);
+      expect(person(sent, id, w.id)).toMatchObject({ booked: '8.00', pending: '10.00', left: '2.00', forecast: '20.00' });
+      expect(sent.hours).toMatchObject({ booked: '8.00', pending: '10.00', forecast: '20.00' });
+      expect(sent.hours.byTrade.find((x) => x.labourRateId === rate)).toMatchObject({ pending: '10.00', forecast: '20.00' });
+      // With no clock times yet: nine ordinary hours and one of overtime.
+      expect(sent.spend.labour).toEqual({ booked: rand(8), pending: rand(10.5), forecast: rand(20.5) });
+      expect(sent.signals.find((s) => s.kind === 'TIME_WAITING')?.text).toMatch(/^1 timesheet /);
+      expect((await control(j.projectNumber, w.api)).spend, 'no rand for the worker').toBeNull();
+      expect(await load('2026-03', w.id)).toBe(18);
+      expect(await notApproved()).toBe(before + 1);
+
+      await clock(TUE, w.id, '07:00', '18:00');
+      expect((await approve(card)).status).toBe(200);
+      const done = await control(j.projectNumber);
+      expect(person(done, id, w.id)).toMatchObject({ booked: '18.00', pending: '0.00', left: '2.00', forecast: '20.00' });
+      expect(done.spend.labour).toEqual({ booked: rand(18.5), pending: '0.00', forecast: rand(20.5) });
+      expect(await notApproved()).toBe(before);
+      // The two hours left are ahead of them, this month or on its first working day after.
+      const now = new Date();
+      const months = [0, 1].map((m) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + m, 1)).toISOString().slice(0, 7));
+      expect((await load(months[0]!, w.id)) + (await load(months[1]!, w.id))).toBe(2);
+
+      // Reopened and sent again, it counts once.
+      expect((await wm('POST', `/job-cards/${card.id}/reopen`, { reason: 'Check the hours' })).status).toBe(200);
+      expect(person(await control(j.projectNumber), id, w.id)).toMatchObject({ booked: '8.00', pending: '0.00', left: '12.00' });
+      expect((await fill(w.api, card, told)).body.status).toBe('SUBMITTED');
+      expect(person(await control(j.projectNumber), id, w.id)).toMatchObject({ booked: '8.00', pending: '10.00', left: '2.00', forecast: '20.00' });
+    });
+
+    it('take the newest word on a job, and nothing more from someone who has finished', async () => {
+      const [a, b] = [await worker(), await worker()];
+      const j = await job([{ name: 'Fit', crew: [a, b].map((x) => ({ recipientId: x.id, plannedHours: 16, hoursPerDay: 8 })) }]);
+      const id = j.step('Fit');
+      // Finished early, though the other hasn't.
+      await agreed(a, MON, [[4, 'FINISHED', null, 'Quicker than planned']]);
+      expect(person(await control(j.projectNumber), id, a.id)).toMatchObject({ booked: '4.00', left: '0.00', forecast: '4.00' });
+      // Monday's still waits when Tuesday's is approved: Tuesday's is the newer word.
+      const first = await open(b.id, MON);
+      expect((await fill(b.api, first, [[8, 'MORE_NEEDED', 10, 'Slow start']])).body.status).toBe('SUBMITTED');
+      await agreed(b, TUE, [[8, 'MORE_NEEDED', 3, 'Got going']]);
+      expect(person(await control(j.projectNumber), id, b.id)).toMatchObject({ booked: '8.00', pending: '8.00', left: '3.00', forecast: '19.00' });
+    });
+  });
+
   it('migration 104 rolls back', async () => {
     await expect(prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe(readFileSync(resolve(process.cwd(), 'prisma/rollbacks/20260101000104_lunch_settings.sql'), 'utf8'));

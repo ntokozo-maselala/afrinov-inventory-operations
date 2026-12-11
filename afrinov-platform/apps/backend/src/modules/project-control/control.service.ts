@@ -6,14 +6,16 @@
 //   hours planned      Σ the crew's planned hours, by each person's trade now
 //   hours booked       Σ approved time on the project's steps, by the trade it
 //                      was priced at
-//   hours pending      Σ time recorded and not yet approved (sent back left out)
-//   hours forecast     per person and step: on a step not done, the larger of
-//                      what is planned and what is recorded; on a done step,
-//                      what is recorded; plus time by people off the crew
+//   hours pending      Σ time not yet approved: recorded (sent back left out),
+//                      and on job cards sent and waiting
+//   hours left         per person and step, on a step not done: what they last
+//                      said is still needed, on a job card approved or waiting;
+//                      else planned less recorded, never below 0 (leftOf)
+//   hours forecast     booked + pending + left
 //   labour booked      Σ the approved time's cost: the trade's rate at
 //                      approval, each overtime category at its multiplier
-//   labour forecast    booked + pending cost + what is left of each plan at
-//                      the person's trade rate now (ordinary time)
+//   labour forecast    booked + pending cost + the hours left at the person's
+//                      trade rate now (ordinary time)
 //   material received  Σ received quantity × the line's discounted price, in
 //                      rand at the order's locked rate, every order not
 //                      cancelled (supplier returns have lowered it already)
@@ -38,12 +40,14 @@ import { saMonthRange, saToday } from '../../shared/dates.js';
 import { dayKey, isWorkingDay, parseClosedDays, parseDay } from '../../shared/working-days.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { lineMoney } from '../procurement/po-pricing.js';
+import { leftOf } from '../operations/schedule-plan.service.js';
 import { ProjectScheduleService } from '../operations/project-schedule.service.js';
 import { QualityPlanService } from '../quality/quality-plan.service.js';
 import { QualityRecordService } from '../quality/quality-record.service.js';
 import { progressOf } from '../quality/quality-sign-offs.js';
 import { SalesRfqService } from '../sales/sales-rfq.service.js';
 import { ProjectBudgetService, budgetView, labourByRole } from './budget.service.js';
+import { sentLeft, sentTime, workKey } from './job-card.sent.js';
 import { EMPTY_SPLIT, addSplits, overtimeMinutesOf, type TimeSplit } from './time-rules.js';
 
 const D = (v: Prisma.Decimal | number | string | null | undefined) => new Prisma.Decimal(v ?? 0);
@@ -82,9 +86,9 @@ interface TimeRow {
   cost: Prisma.Decimal;
 }
 
-/** Time recorded on a project's steps, by step, person, trade and status (sent back left out). */
+/** Time on a project's steps, by step, person, trade and status: recorded (sent back left out), and on job cards sent and waiting. */
 async function timeOnProject(projectNumber: string): Promise<TimeRow[]> {
-  const rows = await prisma.$queryRaw<Array<{ step_id: string; recipient_id: string; labour_rate_id: string; status: string; minutes: bigint; cost: Prisma.Decimal }>>`
+  const [rows, sent] = await Promise.all([prisma.$queryRaw<Array<{ step_id: string; recipient_id: string; labour_rate_id: string; status: string; minutes: bigint; cost: Prisma.Decimal }>>`
     SELECT e."step_id", t."recipient_id", e."labour_rate_id", t."status"::text AS "status",
            SUM(e."minutes")::bigint AS "minutes", SUM(e."cost") AS "cost"
     FROM "time_entries" e
@@ -92,8 +96,12 @@ async function timeOnProject(projectNumber: string): Promise<TimeRow[]> {
     JOIN "project_steps" st ON st."id" = e."step_id"
     JOIN "project_schedules" s ON s."id" = st."schedule_id"
     WHERE s."project_number" = ${projectNumber} AND t."status" <> 'RETURNED'
-    GROUP BY e."step_id", t."recipient_id", e."labour_rate_id", t."status"`;
-  return rows.map((r) => ({ stepId: r.step_id, recipientId: r.recipient_id, labourRateId: r.labour_rate_id, status: r.status, minutes: Number(r.minutes), cost: D(r.cost) }));
+    GROUP BY e."step_id", t."recipient_id", e."labour_rate_id", t."status"`,
+  sentTime({ lines: { some: { step: { schedule: { projectNumber } } } } })]);
+  return [
+    ...rows.map((r) => ({ stepId: r.step_id, recipientId: r.recipient_id, labourRateId: r.labour_rate_id, status: r.status, minutes: Number(r.minutes), cost: D(r.cost) })),
+    ...sent.flatMap((l) => (l.stepId && l.projectNumber === projectNumber ? [{ stepId: l.stepId, recipientId: l.recipientId, labourRateId: l.labourRateId, status: 'SUBMITTED', minutes: l.minutes, cost: l.cost }] : [])),
+  ];
 }
 
 /** The project's orders, valued as the figures above define. */
@@ -214,6 +222,12 @@ export const ControlService = {
     ]);
     const rateOf = new Map(rates.map((r) => [r.id, r]));
     const steps = schedules.flatMap((s) => s.steps.map((st) => ({ schedule: s, step: st })));
+    const stepIds = steps.map((x) => x.step.id);
+    const [crews, said] = await Promise.all([
+      prisma.projectStepCrew.findMany({ where: { stepId: { in: stepIds } }, select: { stepId: true, recipientId: true, plannedHours: true, leftMinutes: true } }),
+      sentLeft(stepIds),
+    ]);
+    const crewOf = new Map(crews.map((c) => [workKey(c.stepId, c.recipientId), c]));
     const people = await prisma.recipient.findMany({
       where: { id: { in: [...new Set([...time.map((t) => t.recipientId), ...steps.flatMap((x) => x.step.crew.map((c) => c.recipientId))])] } },
       select: { id: true, name: true, labourRateId: true },
@@ -230,9 +244,10 @@ export const ControlService = {
         const mine = onStep.filter((t) => t.recipientId === id);
         const booked = hrs(mine.filter((t) => t.status === 'APPROVED').reduce((s, t) => s + t.minutes, 0));
         const pending = hrs(mine.filter((t) => t.status !== 'APPROVED').reduce((s, t) => s + t.minutes, 0));
-        const recorded = booked.plus(pending);
-        const forecast = open ? Prisma.Decimal.max(planned, recorded) : recorded;
-        const left = Prisma.Decimal.max(D(0), forecast.minus(recorded));
+        const key = workKey(step.id, id);
+        const c = crewOf.get(key);
+        const left = open && c ? hrs(said.get(key) ?? leftOf(c, mine.reduce((s, t) => s + t.minutes, 0))) : D(0);
+        const forecast = booked.plus(pending).plus(left);
         return {
           recipientId: id, name: personOf.get(id)?.name ?? '', onCrew: step.crew.some((c) => c.recipientId === id),
           tradeId: personOf.get(id)?.labourRateId ?? null,
@@ -335,9 +350,11 @@ export const ControlService = {
     }
 
     const materials = await materialsAccountability(projectNumber);
-    const waiting = await prisma.timesheet.count({
-      where: { status: { in: ['DRAFT', 'SUBMITTED'] }, entries: { some: { step: { schedule: { projectNumber } } } } },
-    });
+    const onProject = { step: { schedule: { projectNumber } } };
+    const waiting = (await Promise.all([
+      prisma.timesheet.count({ where: { status: { in: ['DRAFT', 'SUBMITTED'] }, entries: { some: onProject } } }),
+      prisma.jobCard.count({ where: { status: 'SUBMITTED', lines: { some: { ...onProject, workedMinutes: { gt: 0 } } } } }),
+    ])).reduce((a, b) => a + b);
 
     const signals: Signal[] = [];
     for (const s of schedules) {
@@ -426,7 +443,8 @@ export const ControlService = {
 //   capacity, per person per month  working days (Monday to Friday, less closed
 //                                    days) × projects.hoursPerDay
 //   load, per person per month       time recorded in the month (sent back left
-//                                    out) + what is left of each plan, spread
+//                                    out) or on job cards sent and waiting +
+//                                    the hours left on each step, as above, spread
 //                                    evenly over the step's working days from
 //                                    today (or its start, if later) to its end
 //   by trade                         the people of the trade added up; a job not
@@ -489,11 +507,14 @@ export const CapacityService = {
       GROUP BY t."recipient_id", s."project_number"`;
     for (const r of recorded) add(r.recipient_id, r.project_number ?? '', 'recorded', hrs(Number(r.minutes)));
 
-    // What is left of each plan on steps not done, of schedules being planned or under way.
+    const sent = await sentTime({});
+    for (const l of sent) if (l.workDate >= first && l.workDate <= last) add(l.recipientId, l.projectNumber ?? '', 'recorded', hrs(l.minutes));
+
+    // What is left on steps not done, of schedules being planned or under way.
     const crew = await prisma.projectStepCrew.findMany({
       where: { step: { progress: { lt: 100 }, schedule: { status: { in: ['PLANNING', 'ACTIVE'] } } } },
       select: {
-        recipientId: true, plannedHours: true,
+        recipientId: true, plannedHours: true, leftMinutes: true,
         step: { select: { id: true, baselineStart: true, baselineEnd: true, forecastStart: true, forecastEnd: true, schedule: { select: { projectNumber: true } } } },
       },
     });
@@ -502,9 +523,12 @@ export const CapacityService = {
       FROM "time_entries" e JOIN "timesheets" t ON t."id" = e."timesheet_id"
       WHERE t."status" <> 'RETURNED' AND e."step_id" IS NOT NULL
       GROUP BY e."step_id", t."recipient_id"`;
-    const done = new Map(everRecorded.map((r) => [`${r.step_id}:${r.recipient_id}`, hrs(Number(r.minutes))]));
+    const done = new Map(everRecorded.map((r) => [workKey(r.step_id, r.recipient_id), Number(r.minutes)]));
+    const said = await sentLeft([...new Set(crew.map((c) => c.step.id))]);
+    for (const l of sent) if (l.stepId) done.set(workKey(l.stepId, l.recipientId), (done.get(workKey(l.stepId, l.recipientId)) ?? 0) + l.minutes);
     for (const c of crew) {
-      const left = D(c.plannedHours).minus(done.get(`${c.step.id}:${c.recipientId}`) ?? 0);
+      const key = workKey(c.step.id, c.recipientId);
+      const left = hrs(said.get(key) ?? leftOf(c, done.get(key) ?? 0));
       if (left.lte(0)) continue;
       const startDay = dayKey(c.step.forecastStart ?? c.step.baselineStart ?? parseDay(today)!);
       const endDay = dayKey(c.step.forecastEnd ?? c.step.baselineEnd ?? parseDay(today)!);
@@ -582,7 +606,8 @@ export const OvertimeService = {
   /**
    * Approved time in a month, by the day the shift began: by person and by
    * project, each category in hours, overtime in all, and for those who may
-   * see it, the cost. Days not yet approved are counted, not added.
+   * see it, the cost. Days not yet approved, and job cards sent and waiting, are
+   * counted, not added.
    */
   async month(month: string, viewer: { seesMoney: boolean }) {
     const { first, last } = saMonthRange(month);
@@ -626,7 +651,12 @@ export const OvertimeService = {
       projectNumber: k || null, hours: asHours(g.split), cost: viewer.seesMoney ? money(g.cost) : null,
     })).sort((a, b) => (a.projectNumber ?? '~').localeCompare(b.projectNumber ?? '~'));
     const total = rows.reduce((s, r) => addSplits(s, splitOfRow(r)), EMPTY_SPLIT);
-    const notApproved = await prisma.timesheet.count({ where: { status: { not: 'APPROVED' }, workDate: { gte: parseDay(first)!, lte: parseDay(last)! } } });
+    const workDate = { gte: parseDay(first)!, lte: parseDay(last)! };
+    const notApproved = (await Promise.all([
+      prisma.timesheet.count({ where: { status: { not: 'APPROVED' }, workDate } }),
+      // One reopened and sent again has its day among those.
+      prisma.jobCard.count({ where: { status: 'SUBMITTED', timesheetId: null, workDate } }),
+    ])).reduce((a, b) => a + b);
     return { month, total: asHours(total), byPerson, byProject, daysNotApproved: notApproved };
   },
 };
