@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-006</b></td>
 <td align="center"><b><i>Functional Requirements</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=68e0eccdab67 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-11 by="Ntokozo Maselala" body=f99403b48129 -->
 
 # Functional Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project control section against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project control section against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 
@@ -162,6 +162,40 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   while a day with time on it is not approved, nor a step with time on it be
   removed. *(→ BR-018)*
   *Status:* Implemented.
+
+## Job cards
+- **FR-JC-001** The system shall let a step have a phase, the steps that must
+  finish first and an order it waits for, work its dates out from them, and
+  refuse a circle. *(→ BR-019)*
+  *Status:* Implemented (ADR-073, `schedule-plan.service.ts`).
+- **FR-JC-002** From the start day set, the system shall give every active
+  worker and contractor with a trade a card when an ordinary working day starts,
+  with their planned work and hours, unless they are marked away; and make good
+  up to seven days missed while it was off. *(→ BR-019)*
+  *Status:* Implemented (ADR-073, `job-card.job.ts`).
+- **FR-JC-003** The system shall let only its own person fill in, send and take
+  back a card: hours, whether each job is finished, and work added. They may
+  start their own card for a weekend or other closed day. *(→ BR-019)*
+  *Status:* Implemented (ADR-073, `JobCardService`).
+- **FR-JC-004** The system shall have the Workshop Manager or the Director, never
+  the card's own person or anyone who filled it in, approve, send back or reopen
+  a card; approval posts the working day and moves the plan. *(→ BR-019)*
+  *Status:* Implemented (ADR-073).
+- **FR-JC-005** The system shall close at zero a card not sent by midnight at the
+  end of the next working day. *(→ BR-019)*
+  *Status:* Implemented (ADR-073).
+- **FR-JC-006** The system shall take clock times from HR, from the clocking
+  system's file or typed, and leave, sickness and absence; and send back a sent
+  timesheet that books more than the clock times hold less lunch. *(→ BR-019)*
+  *Status:* Implemented (ADR-073).
+- **FR-JC-007** The system shall work out each person's hours for pay from the
+  clock times, less lunch, split by the overtime rules, with lunch and overtime
+  times set in Settings → Projects and kept with each approved day. *(→ BR-019)*
+  *Status:* Implemented (ADR-073, `paidSplit`, `keptRules`).
+- **FR-JC-008** The system shall list every timesheet of a period by where it
+  stands, on screen and in Excel, and show who is busy, idle or unallocated.
+  *(→ BR-019)*
+  *Status:* Implemented (ADR-073).
 
 ## Identity & Access
 - **FR-SEC-001** The system shall require authentication for any operation

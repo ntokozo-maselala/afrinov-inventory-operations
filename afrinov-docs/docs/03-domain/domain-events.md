@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-004</b></td>
 <td align="center"><b><i>Domain Events</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-004 updated=2026-12-03 by="Ntokozo Maselala" body=cdc43c46e5f6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-004 updated=2026-12-11 by="Ntokozo Maselala" body=1845d2107116 -->
 
 # Domain Events
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 Business-meaningful things that happened — the vocabulary the system should
 think and log in, independent of any particular messaging technology.
@@ -46,7 +46,9 @@ Project Control, added since this table was written, dispatch no events.
 Quality records keep each step in `quality_record_events` and the audit log.
 A working day keeps its steps in `timesheet_events` only; Project Control's
 audit log entries are for budgets, crews, the at-risk flag, workshop
-activities and a discarded draft (`07-data/audit-model.md`).
+activities and a discarded draft (`07-data/audit-model.md`). Job cards (ADR-073)
+dispatch none either; what people do on one, clock times and absences go on the
+audit log.
 
 ## Note on implementation weight
 At Afrinov's current scale, these events do not require a message broker.

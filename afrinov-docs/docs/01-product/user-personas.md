@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-009</b></td>
 <td align="center"><b><i>User Personas</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-08 by="Ntokozo Maselala" body=3dbcca7915f9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-11 by="Ntokozo Maselala" body=49f782d07aa2 -->
 
 # User Personas
 
-**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality Engineer, Workshop Manager and Administrator against 6bcf296, 2026-12-02; Timekeeper and the Workshop Manager's working days against 03de161, 2026-12-03, and their job cards against PR #239, 2026-12-08
+**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality Engineer, Workshop Manager and Administrator against 6bcf296, 2026-12-02; Timekeeper and the Workshop Manager's working days against 03de161, 2026-12-03, and their job cards against PR #239, 2026-12-08; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 ## Store Controller — "Nomvula"
 **Responsible for:** keeping the Main sheets/system accurate; the closest
@@ -89,6 +89,20 @@ activity, without re-typing paper timesheets.
 **Needs:** a day sheet listing everyone with a trade and what the plan
 suggests for them, a quick way to record clock times and stretches. *Status:* implemented (`TIMEKEEPER` role,
 ADR-060; starts on Job cards when that is their only role, or with HR, and the start page is by role; `04-processes/project-control.md`).
+
+## Workshop worker
+**Responsible for:** the work on their job card, and their own timesheet.
+**Goals:** know the day's work each morning; account for the day on a phone.
+**Needs:** My job card: the planned work, a place for hours and "Is it
+finished?", a way to add other work or a weekend, and the reason when one is
+sent back. *Status:* implemented (ADR-073), off until a start day is set;
+needs an account linked to their name on Recipients.
+
+## HR
+**Responsible for:** clock times, and who is on leave, sick or absent.
+**Goals:** load a day in one upload; hours for pay that follow the clock.
+**Needs:** Job cards → Clock times and Timesheets, with its Excel file.
+*Status:* implemented (`HR` role, ADR-073).
 
 ## Business Owner / Manager
 **Responsible for:** oversight, decisions on scope and investment.

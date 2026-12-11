@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-007</b></td>
 <td align="center"><b><i>Entity Catalog</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=5ac03d31c83e -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-11 by="Ntokozo Maselala" body=9f8ba5ba9d19 -->
 
 # Entity Catalog
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Supplier, order lines and the entities added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control entities on 2026-12-03 against 03de161
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Supplier, order lines and the entities added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control entities on 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 For every entity: purpose, owner (domain), key attributes, lifecycle,
 source in the AS-IS system, mutability, and auditability. Column-level
@@ -307,6 +307,35 @@ reconciliation runs.
 - **Lifecycle:** five seeded; added and switched off by whoever approves
   days; one on recorded days keeps its name and is never deleted.
 - **Auditable:** yes (CREATE, UPDATE).
+
+## JobCard / JobCardLine
+- **Purpose:** one person's work for a working day from the plan, with their
+  timesheet beside it (ADR-073).
+- **Attributes:** recipient, work date (unique together), status (OPEN,
+  SUBMITTED, RETURNED, APPROVED, CLOSED), the ordinary day's minutes, whether it
+  is for a day off, issued at, due at, filled in, sent and decided by, when sent
+  and decided, return reason, the working day it posted. Lines: a step or an
+  activity (not both), planned and worked minutes, outcome (FINISHED,
+  MORE_NEEDED, NOT_STARTED), minutes left, reason, and whether its person added it.
+- **Lifecycle:** see `state-machines.md`.
+- **Auditable:** yes (JOB_CARD_STARTED, _SAVED, _SENT, _TAKEN_BACK, _APPROVED,
+  _RETURNED, _REOPENED).
+
+## ClockTime / ClockingPerson / Absence
+- **Purpose:** what HR loads: a person's clock-in and clock-out, who a name and
+  number in the clocking file is, and leave, sickness or absence (ADR-073).
+- **Attributes:** clock time: recipient, date, in, out (none counts as zero),
+  loaded by. Clocking person: number and name (unique together), recipient or
+  none when left out. Absence: recipient, date, kind (LEAVE, SICK, ABSENT).
+- **AS-IS source:** clock times and people, the clocking system's Person
+  Authentication Record; absences, marked by HR.
+- **Auditable:** yes: CLOCK_TIMES, ABSENCE and ABSENCE_CLEARED on `Recipient`,
+  CLOCKING_PERSON on `ClockingPerson`.
+
+## ProjectStepLink
+- **Purpose:** a step starts after another finishes (ADR-073).
+- **Attributes:** step, the step it waits for; never itself, and the service
+  refuses a circle. A step may also have a phase and an order it waits for.
 
 ## Tool (Material subtype behaviour)
 - **Purpose:** a Material in the Tools category with check-out tracking.

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-009</b></td>
 <td align="center"><b><i>Afrinov Inventory Platform: Workbook Replacement Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-009 updated=2026-12-03 by="Ntokozo Maselala" body=d0ed0c1d61d6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-009 updated=2026-12-11 by="Ntokozo Maselala" body=a1783845d7c5 -->
 
 # Afrinov Inventory Platform: Workbook Replacement Roadmap
 
@@ -275,7 +275,7 @@ Built since, outside the stock workbook's scope: job tracking (ADR-032,
 `afrinov-docs/docs/13-project-management/roadmaps/project-tracking-roadmap.md`),
 Sales RFQs (no roadmap of their own), Quality Control (ADR-049 to ADR-059,
 `afrinov-docs/docs/13-project-management/roadmaps/quality-control-roadmap.md`),
-and Project Control (ADR-060,
+and Project Control with job cards (ADR-060, ADR-073,
 `afrinov-docs/docs/13-project-management/roadmaps/project-control-roadmap.md`).
 
 ## Data migration

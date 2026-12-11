@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-004</b></td>
 <td align="center"><b><i>Product Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=351b652aafe3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-004 updated=2026-12-11 by="Ntokozo Maselala" body=b48085eea154 -->
 
 # Product Roadmap
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; milestones 4 and 7, Job tracking, Quality control and Sales against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; milestones 4 and 7, Job tracking, Quality control and Sales against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 This sequencing follows the document dependency chain in
 `13-project-management/development-workflow.md`: understand the business
@@ -101,6 +101,14 @@ for a token or an export. See
 `13-project-management/roadmaps/project-control-roadmap.md` and
 `04-processes/project-control.md`.
 
+## Job cards
+Each worker's day taken from the plan, with their own timesheet beside it:
+linked steps, a card each working morning, clock times from HR, approval that
+posts the day and moves the plan, and hours for pay (ADR-073).
+*Status:* built and merged (PR #239), off until the start day is set in
+Settings → Projects; the aim is January 2027, with the workshop. Who approves
+office staff and managers is not decided.
+
 ## Sales
 Sales RFQs that price a job for a client, from Procurement's quotes and the
 labour rates, with the quotation PDF.
@@ -109,6 +117,6 @@ labour rates, with the quotation PDF.
 ## Future / candidate modules (not scheduled)
 Document management, fixed-asset register (Office Device List), scrap
 tracking, finance/GL integration, payroll, the rest of full project
-management (step dependencies, milestones, resource levelling; budgets came
-with Project Control), CRM. For Quality: an incoming check at Receive stock with material
+management (milestones, resource levelling; budgets came with Project Control
+and step dependencies with job cards), CRM. For Quality: an incoming check at Receive stock with material
 certificates (5e), and instrument IDs linked to Tools for calibration.

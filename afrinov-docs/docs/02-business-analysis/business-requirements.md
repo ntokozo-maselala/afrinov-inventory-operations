@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-003</b></td>
 <td align="center"><b><i>Business Requirements</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-003 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=7e3bffc9b1a0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-003 updated=2026-12-11 by="Ntokozo Maselala" body=962536dc4f7c -->
 
 # Business Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-004, BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; BR-018 against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; BR-004, BR-013 and BR-015 to BR-017 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; BR-018 against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 Written in business language, independent of implementation.
 
@@ -100,6 +100,13 @@ it took, with the workshop's load to judge whether another job fits.
 client ordered, crews, working days recorded and approved, overtime by the
 owner's rules, the Project control overview, the project report and Capacity.
 It is not payroll; the ClickUp import waits for a token or an export.
+
+**BR-019** The organisation must be able to tell each worker what to do each
+working day from the plan, have them account for that day, and see idle time and
+the plan's progress from what was done (the Director, 7 Dec 2026).
+*Status:* Implemented (ADR-073): job cards, their timesheets, clock times from
+HR, hours for pay, and steps that wait for others. Off until the start day is
+set in Settings → Projects.
 
 Implementation status is traced to code and tests in
 `requirements-traceability-matrix.md` and `11-testing/test-traceability.md`.

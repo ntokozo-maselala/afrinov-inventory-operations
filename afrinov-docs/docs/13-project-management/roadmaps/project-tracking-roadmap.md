@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-014</b></td>
 <td align="center"><b><i>Afrinov Inventory Platform: Project Tracking Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-014 updated=2026-12-03 by="Ntokozo Maselala" body=fe9a57e4e0ea -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-014 updated=2026-12-11 by="Ntokozo Maselala" body=6c9b6cc68be6 -->
 
 # Afrinov Inventory Platform: Project Tracking Roadmap
 
@@ -17,7 +17,7 @@ Nov 7, 2026 · Sbonakaliso Ngcobo
 
 Six phases that bring job tracking into the platform, aligned with the **03 Projects Tracking Schedule** workbook. Before 2026 a project manager kept that workbook: one sheet per month, each job broken into steps (Kick-off, Engineering, Procurement, Manufacturing, FAT, Packaging, Data Pack, Delivery, Postmortem, Closure), each step with planned and actual dates, the person assigned, % complete and a day-by-day chart. The team now uses ClickUp, which the business says holds the same things, and plans to move away from it. In the app, each project holds one or more schedules of steps, managers keep them up to date, the chart and a board of open jobs show what is late, and the Procurement step reads the project's orders and deliveries, which neither the workbook nor ClickUp could.
 
-This goes against the current scope: `01-product/product-scope.md` lists production scheduling and full project management as out of scope, and `01-product/capability-map.md` lists project management as "Future or never". Phase 0 changes both and records the decision as **ADR-032**. It stays job tracking: no budgets, step dependencies or resource levelling. *Since then:* ADR-060 (Project Control) amends ADR-032: each step has a crew with planned hours and a schedule can be marked at risk, and budgets, working days and overtime are added beside job tracking (`project-control-roadmap.md`, `04-processes/project-control.md`); step dependencies, milestones and resource levelling stay out.
+This goes against the current scope: `01-product/product-scope.md` lists production scheduling and full project management as out of scope, and `01-product/capability-map.md` lists project management as "Future or never". Phase 0 changes both and records the decision as **ADR-032**. It stays job tracking: no budgets, step dependencies or resource levelling. *Since then:* ADR-060 (Project Control) amends ADR-032: each step has a crew with planned hours and a schedule can be marked at risk, and budgets, working days and overtime are added beside job tracking (`project-control-roadmap.md`, `04-processes/project-control.md`); step dependencies, milestones and resource levelling stay out. *And since ADR-073 (job cards):* a step may have a phase and wait for other steps or an order, so dependencies are in; milestones and resource levelling still stay out.
 
 **Status:** Phases 0 to 4 merged: 0 and 1 (#163, #164), 2 (#166, with review fixes in #170), 3 (#167) and 4 (#169); a fix for orders closed short followed (#177). Phase 5 not started. Every question was decided on 7 Nov 2026: the business answered the main ones and left the rest to engineering (marked "Engineering" under Decisions). Progress is tracked in the **Project Tracking — Implementation Tracker** Claude doc.
 
@@ -90,7 +90,7 @@ Size S. Docs only.
 
 *Built on `feature/project-tracking-0`.* The product roadmap gained a Job tracking section too, and the change log an entry.
 
-- [x] **0.1 The scope.** Move job tracking into scope in `01-product/product-scope.md`, and update the project-management row of `01-product/capability-map.md`, saying what stays out (budgets, step dependencies, resource levelling).
+- [x] **0.1 The scope.** Move job tracking into scope in `01-product/product-scope.md`, and update the project-management row of `01-product/capability-map.md`, saying what stays out (budgets, step dependencies, resource levelling; as decided then, the first two being built since, by ADR-060 and ADR-073).
 - [x] **0.2 ADR-032.** Record in `00-governance/decision-log.md` that job tracking moves from ClickUp into the platform, with the decisions above. Add this roadmap to `docs/README.md` among the specialist plans.
 
 **Done when:**
@@ -290,7 +290,7 @@ Found by reading all six month sheets (about 45 jobs) and confirmed with the wor
 - **Reminders** by email or in the app for steps due or late, once mail or notifications are set up on the server.
 - **The Dashboard's "Your project steps" notice,** taken off on 2026-11-09 at the business's request. To bring it back, restore it in `pages/Dashboard.tsx` and its two tests in `Dashboard.test.tsx` from commit `13a168f` (Phase 3); `GET /my-project-steps` is unchanged. Decide first whether it returns as the notice or as a card in the top row, since a full-width notice pushes the stock figures down on the store's Dashboard.
 - **People updating their own steps**, not only managers.
-- **Step dependencies, budgets and resource levelling**, if full project management is ever brought into scope.
+- **Resource levelling and milestones**, if full project management is ever brought into scope. Budgets came with ADR-060, and step dependencies with ADR-073.
 - **Time booked against steps**, which overlaps with the Manhours workbook.
 
 ## Before each pull request

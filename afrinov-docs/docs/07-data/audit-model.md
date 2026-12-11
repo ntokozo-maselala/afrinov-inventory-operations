@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-001</b></td>
 <td align="center"><b><i>Audit Model</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=8b3e0fb8cc4c -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-11 by="Ntokozo Maselala" body=9241c6c8c776 -->
 
 # Audit Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control rows against 03de161, 2026-12-03, and the Labour rates row against bddf4d8 (PR #235), 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control rows against 03de161, 2026-12-03, and the Labour rates row against bddf4d8 (PR #235), 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 Two records answer "who changed what, when":
 
@@ -46,6 +46,9 @@ Two records answer "who changed what, when":
 | Crews and at risk | STEP_CREW (the crew before and after), AT_RISK and AT_RISK_CLEARED on the schedule (ADR-060) |
 | Working days | TIMESHEET_DISCARD on `Timesheet` (ADR-060): a draft never submitted, deleted, keeps its last state here, without rates or costs. A day's other steps are not audit actions: they are rows of its own history table, `timesheet_events`, whose kinds are RECORDED, CHANGED, SUBMITTED, RETURNED, APPROVED and REOPENED, each with a snapshot (rates and costs shown only with `view:project_budget`). Those rows are only added, except that discarding a draft deletes them with it (cascade) |
 | Workshop activities | CREATE and UPDATE on `WorkActivity` (ADR-060) |
+| Job cards | JOB_CARD_STARTED (a day off), JOB_CARD_SAVED, JOB_CARD_SENT, JOB_CARD_TAKEN_BACK, JOB_CARD_APPROVED, JOB_CARD_RETURNED (`byClockTimes` when HR's clock times sent it back) and JOB_CARD_REOPENED on `JobCard` (ADR-073). A card issued, or closed at its cut-off, by the system is not audited |
+| Clock times and absences | CLOCK_TIMES, ABSENCE and ABSENCE_CLEARED on `Recipient`; CLOCKING_PERSON on `ClockingPerson` (ADR-073) |
+| Rework | STEP_REWORK on the schedule (ADR-073) |
 | Labour rates | CREATE and UPDATE on `LabourRate`, holding the hourly rate. `GET /audit` hides them from anyone who may not read the rates (`manage:labour_rates` or `view:sales_rfq`) |
 | Settings | SETTING_UPDATE, SETTING_BULK_UPDATE, SETTING_RESET (one section; `after.section`). Switching off a two-person check keeps `after.reason` (ADR-039) |
 

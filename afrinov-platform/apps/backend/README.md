@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DEV-002</b></td>
 <td align="center"><b><i>@afrinov/backend</i></b><br><i>Developer Guide</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DEV-002 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=3401f98214da -->
+<!-- /afrinov:document-control id=AFRI-OMS-DEV-002 updated=2026-12-11 by="Ntokozo Maselala" body=e7d3c447caa0 -->
 
 # @afrinov/backend
 
@@ -262,7 +262,8 @@ src/
     sales/             Sales RFQs, their quotation, labour rates
     quality/           Quality plans, records, the data pack index and data pack, and their PDFs (ADR-049)
     project-control/   Budgets, working days and workshop activities, the overtime rules, every
-                       project figure, capacity, overtime and the overview (ADR-060)
+                       project figure, capacity, overtime and the overview (ADR-060); job cards,
+                       clock times and hours for pay (ADR-073)
     migration/         Reading and checking the stock workbook; mapping refresh; opening-balance
                        import; reconciliation; item codes, location aliases and data exceptions (ADR-048)
     data-exceptions/   The Data to check API
@@ -307,6 +308,7 @@ needs an `Authorization: Bearer <token>` header, using the token returned by
 | Projects and recipients | `/projects` (with `/:projectNumber/schedules` and `/leftovers`), `/project-schedules`, `/project-steps`, `/project-board`, `/my-project-steps`, `/recipients` |
 | Quality | `/quality-plans` (with `/waiting`, `/template`, `/:id`, `/:id/approve`, `/:id/send-back`, `/:id/revisions`, `/:id/print`); `/projects/:projectNumber/quality-plans`; `/quality-plan-steps/:id/sign-offs` (and `DELETE …/sign-offs/:party`); `/projects/:projectNumber/quality-records`; `/quality-records/waiting`, `/quality-records/:id` (with `/actions`, `/files`, `/signed-copy`, `/print`, `/index-item`); `/quality-files/:id`; `GET`/`POST /projects/:projectNumber/data-pack-index`; `/data-pack-indexes/waiting`, `/data-pack-indexes/:id` (with `/revisions`, `/print`, `/signed-copy`, `/sign-offs`, `DELETE /sign-offs/:party`, `/send-back`); `GET /projects/:projectNumber/data-pack`, `POST /projects/:projectNumber/data-packs`; `/data-packs/:id/approve`, `/data-packs/:id/pdf` |
 | Project Control | `/sales-rfqs/:id/accept-budget` (unless `PROCUREMENT_ENABLED=false`); `/projects/:projectNumber/budget`, `/control`, `/crew-candidates`; `/project-steps/:id/crew`; `/project-schedules/:id/at-risk`; `/project-control/overview`; `/capacity`; `/overtime`; `/timesheets` (with `/day/:date`, `/missing`, `/waiting`, `/bookable-steps`, `/:id`, `/:id/history`, `/:id/submit`, `/:id/approve`, `/:id/return`, `/:id/reopen`); `/work-activities`; `/trades`; `/recipients/:id/trade` |
+| Job cards | `/job-cards` (with `/mine`, `/work`, `/waiting`, `/day/:date`, `/day/:date/print`, `/busy/:date`, `/timesheets`, `/timesheets/export`, `/:id`, `/:id/take-back`, `/:id/approve`, `/:id/return`, `/:id/reopen`); `/clock-times/:date`; `/clocking-people`; `/absences`; `/project-schedules/:id/delays`; `/project-steps/:id/rework` |
 | Data to check | `/data-exceptions` (with `/summary`) |
 | Month close, backups | `/month-closes`, `/backups/status` |
 | Reports | `/reports/current-stock`, `/reports/movement-history`, `/reports/stock-status`, `/reports/stock-value`, `/reports/low-stock`, `/reports/reorder-list/export`, `/reports/project-consumption/:projectNumber`, `/reports/consumption` (+ `/export`), `/reports/month-end` (+ `/export`), `/reports/inventory` (+ `/export`) |

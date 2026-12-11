@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-007</b></td>
 <td align="center"><b><i>Error Handling and User Feedback</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-007 updated=2026-11-26 by="Ntokozo Maselala" body=0f549b692b3e -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-007 updated=2026-12-11 by="Ntokozo Maselala" body=a41586962449 -->
 
 # Error Handling and User Feedback
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** working tree, 2026-10-29
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** working tree, 2026-10-29; the job cards row against 03c6d0a, 2026-12-11
 
 This document is the operating guide for how the platform behaves when
 something goes wrong: the error taxonomy, the backend contract, the frontend
@@ -229,6 +229,7 @@ backend contract respectively.
 | Stock floor refused by the database | A path skipped its balance check; constraint `inventory_balances_quantity_non_negative` (ADR-047) | 422 | Server's own wording: not enough stock, nothing saved | Change the request; report the request id as a defect | `error`, event `stock-floor-refused` | `errors.test.ts`, `server.database-refusals.test.ts`, `stock-floor.real-http.test.ts` |
 | Stock figures drifted | A stored balance no longer equals its ledger, or an issue doesn't add up; found by the daily reconciliation (ADR-047) | — | Admins: Dashboard **Stock check** card, list in Settings → Data & backup | Report as a defect with the list | `error`, event `ledger-drift` (count and first 10) | `stock-reconciliation.real-http.test.ts`, `stock-reconciliation.job.test.ts`, `SettingsStockCheck.test.tsx` |
 | Stock check could not run | The daily reconciliation failed (database unreachable, timeout) | — | Admins: **Stock check** card "Failed" ("Late" when the database itself is unreachable, as no failed run can be saved then) | Tried again at the next hourly tick, as a failure is not the day's check; check the log | `error`, event `stock-check-failed` (each hour while it keeps failing) | `stock-reconciliation.test.ts`, `stock-reconciliation.job.test.ts`, `stock-reconciliation.real-http.test.ts` |
+| Job cards not brought up to date | The five-minute tick failed (database unreachable, timeout); cards may go out or close late (ADR-073) | — | Nothing on screen | Tried again at the next tick, which also issues the cards of working days missed, up to seven days back | `error`, event `job-cards-failed` | None yet: the catch in `startJobCards` is untested |
 | Deadlock or write conflict | PostgreSQL rolled the transaction back (40P01/40001) | 409 | Server's own wording: nothing saved, try again | Retry with the same idempotency key | `error`, event `transaction-conflict` | `errors.test.ts`, `server.database-refusals.test.ts` |
 | Unexpected defect | Unhandled throw | 500 | "Something didn't go as expected" + reference | Retry; contact admin | `error` with stack + requestId | `errors.test.ts`, `server.test.ts` |
 | Render failure | Component throws | — | Boundary fallback | "Try again" | diagnostics `boundary:<name>` | `ErrorBoundary.test.tsx` |
