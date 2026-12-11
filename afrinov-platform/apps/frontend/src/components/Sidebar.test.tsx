@@ -497,4 +497,12 @@ describe('New purchase order in the menu', () => {
     const items = useNavGroups().flatMap((g) => g.items);
     expect(items.filter((i) => isNavItemActive(i, '/stock/orders/new')).map((i) => i.label)).toEqual(['Order stock']);
   });
+
+  // A page whose address only begins like another's is its own (ADR-043).
+  it('lights only Issues to approve on its page, not Issue stock', () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    const items = useNavGroups().flatMap((g) => g.items);
+    expect(items.filter((i) => isNavItemActive(i, '/stock/issue-approvals')).map((i) => i.label)).toEqual(['Issues to approve']);
+    expect(items.filter((i) => isNavItemActive(i, '/stock/issue')).map((i) => i.label)).toEqual(['Issue stock']);
+  });
 });
