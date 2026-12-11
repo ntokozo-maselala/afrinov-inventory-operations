@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-11 by="Ntokozo Maselala" body=77415b42b13c -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-11 by="Ntokozo Maselala" body=79aad68e38f8 -->
 
 # Changelog
 
@@ -24,6 +24,12 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Fixed
 
+- A job's forecast hours and cost, and **Capacity**, now use the hours people
+  say are still needed on their job cards. They used the plan alone, so a job
+  running over read too low.
+- **Not approved** hours and cost on a project now include job cards sent and
+  waiting for approval, which showed only once approved. So do the warning of
+  time waiting and the count of days not approved beside the month's overtime.
 - The API document (`/api/docs`) lists the 400 that `GET /timesheets/day/:date`
   answers for a date that isn't a real YYYY-MM-DD day. The route already
   refused it; only the document left it out. Found by the API collection run

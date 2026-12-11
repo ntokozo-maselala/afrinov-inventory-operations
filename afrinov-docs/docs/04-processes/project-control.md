@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-11 by="Ntokozo Maselala" body=573673748046 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-11 by="Ntokozo Maselala" body=0f5a91d96ec7 -->
 
 # Process: Project Control
 
@@ -149,7 +149,8 @@ day with idle hours, and anyone unallocated for seven days.
 | PC-R10 | A person's days never overlap each other (a night shift into the next day) | `checkDay` |
 | PC-R11 | A day is submitted only with its clock-out and at least one stretch, and a note when it runs past midnight or the overtime window | `TimesheetService.submit`; CHECK `timesheets_submitted_check` |
 | PC-R12 | A day is decided only by the Workshop Manager or the Director, never by anyone who recorded, changed or submitted it, nor the person whose day it is | `checkDecider` |
-| PC-R13 | Only approved time counts as booked; sent-back time counts nowhere | `control.service.ts` |
+| PC-R13 | Only approved time counts as booked; sent-back time counts nowhere. A job card sent and waiting counts as not approved, as a recorded day does | `control.service.ts`, `job-card.sent.ts` |
+| PC-R27 | Forecast hours = booked + not approved + left. On a step not done, left is what the person last said is still needed, on a job card approved or waiting; else planned less recorded | `ControlService.project`, `sentLeft`, `leftOf` |
 | PC-R14 | Overtime: weekday before the ordinary start or from the overtime start, all Saturday, Sunday and public holiday time; each at its multiplier | `time-rules.ts` `splitTime`, `splitCost` |
 | PC-R15 | A minute is judged by the South African day and time it falls in; a shift is split at midnight | `localParts` (UTC+2, ADR-041) |
 | PC-R16 | Times are to the minute and never rounded; money is rounded half up to cents once per stretch | `splitCost`; CHECK `time_entries_times_check` |
@@ -161,7 +162,7 @@ day with idle hours, and anyone unallocated for seven days.
 | PC-R22 | Material issued and returned are quantities only, never added to cost | `materialsAccountability` (ADR-043) |
 | PC-R23 | Other costs and delivery are shown at budget and marked not tracked | `ControlService.project` (D8) |
 | PC-R24 | Rand figures only for `view:project_budget` or the project's own manager; margin also needs `view:sales_rfq` | `controlViewer`, server-side |
-| PC-R25 | Capacity per person per month = working days × `projects.hoursPerDay`; load = recorded + what is left of each plan spread over the step's remaining working days | `CapacityService.month` |
+| PC-R25 | Capacity per person per month = working days × `projects.hoursPerDay`; load = recorded, or on job cards sent and waiting, + the hours left (PC-R27) spread over the step's remaining working days | `CapacityService.month` |
 | PC-R26 | Every step of a day is kept, only added. A draft never submitted may be discarded (recorded for the wrong person or day): its events go with it, and its last state, without rates or costs, stays in the audit log | `timesheet_events`; `TimesheetService.discard` |
 
 ## Settings (Settings → Projects)

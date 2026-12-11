@@ -56,7 +56,7 @@ export function Capacity() {
     <div>
       <PageHeader
         title="Capacity"
-        description="Each person's load in a month against what they can give: the month's working days (Monday to Friday, less closed days) × the hours in a working day. Load is time recorded plus what is left of each plan, spread over the step's remaining working days."
+        description="Each person's load in a month against what they can give: the month's working days (Monday to Friday, less closed days) × the hours in a working day. Load is time recorded, or on job cards sent and waiting, plus the hours left on each step, spread over the step's remaining working days."
       />
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <Button size="sm" variant="ghost" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Month before"><Icon.ChevronLeft size={14} /></Button>

@@ -53,7 +53,7 @@ export function reportFile(f: ControlFigures): ReportFile {
     },
     {
       heading: 'Hours by trade',
-      note: 'Allowed is from the budget (hours × each line\'s quantity). Booked is approved time only. Forecast adds what is left of each person\'s plan on steps not done.',
+      note: 'Allowed is from the budget (hours × each line\'s quantity). Booked is approved time only. Not approved is time recorded, or on a job card sent, and still waiting. Forecast adds both, and the hours left on steps not done: what each person last said is still needed, or what is left of their plan.',
       columns: [{ header: 'Trade', kind: 'text' }, { header: 'Allowed', kind: 'hours' }, { header: 'Planned', kind: 'hours' }, { header: 'Booked', kind: 'hours' }, { header: 'Not approved', kind: 'hours' }, { header: 'Forecast', kind: 'hours' }, { header: 'Left of allowance', kind: 'hours' }],
       rows: f.hours.byTrade.map((t) => [t.role + (t.overAllowance ? ' (over allowance)' : ''), num(t.allowed), num(t.planned), num(t.booked), num(t.pending), num(t.forecast), num(t.remaining)]),
       totals: f.hours.byTrade.length ? [['Total', num(f.hours.allowed), num(f.hours.planned), num(f.hours.booked), num(f.hours.pending), num(f.hours.forecast), null]] : undefined,
