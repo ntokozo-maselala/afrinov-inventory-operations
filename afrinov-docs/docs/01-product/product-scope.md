@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-11 by="Ntokozo Maselala" body=1c1b595f5cb9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-11 by="Ntokozo Maselala" body=ddde23295ba8 -->
 
 # Product Scope
 
@@ -81,9 +81,9 @@
 ## Out of scope (v1) — explicitly deferred
 - **Finance/accounting integration** (GL postings, costing methods beyond
   simple stock value).
-- **Payroll / HR** — no pay is worked out and no HR record kept. Job cards give
-  the hours for pay from the clock times, and HR marks leave, sickness and
-  absence only so that no card goes out (ADR-073).
+- **Payroll / HR** — no pay is worked out and no employee file kept. Job cards
+  keep clock times, and days of leave, sickness and absence, only to give the
+  hours for pay and so that no card goes to someone who is away (ADR-073).
 - **CRM / sales order management.** Pricing a job (Sales RFQs) is in scope;
   managing clients, leads and sales orders is not.
 - **Client access beyond the plan.** A client account (the Client role,

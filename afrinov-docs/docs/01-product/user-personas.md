@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-11 by="Ntokozo Maselala" body=8689e73fc6f6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-11 by="Ntokozo Maselala" body=49f782d07aa2 -->
 
 # User Personas
 
@@ -95,8 +95,8 @@ ADR-060; starts on Job cards when that is their only role, or with HR, and the s
 **Goals:** know the day's work each morning; account for the day on a phone.
 **Needs:** My job card: the planned work, a place for hours and "Is it
 finished?", a way to add other work or a weekend, and the reason when one is
-sent back. *Status:* implemented (ADR-073); needs an account linked to their
-name on Recipients.
+sent back. *Status:* implemented (ADR-073), off until a start day is set;
+needs an account linked to their name on Recipients.
 
 ## HR
 **Responsible for:** clock times, and who is on leave, sick or absent.

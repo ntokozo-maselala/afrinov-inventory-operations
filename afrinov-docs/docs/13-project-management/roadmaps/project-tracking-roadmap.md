@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-014 updated=2026-12-11 by="Ntokozo Maselala" body=961914a7ee20 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-014 updated=2026-12-11 by="Ntokozo Maselala" body=6c9b6cc68be6 -->
 
 # Afrinov Inventory Platform: Project Tracking Roadmap
 
@@ -90,7 +90,7 @@ Size S. Docs only.
 
 *Built on `feature/project-tracking-0`.* The product roadmap gained a Job tracking section too, and the change log an entry.
 
-- [x] **0.1 The scope.** Move job tracking into scope in `01-product/product-scope.md`, and update the project-management row of `01-product/capability-map.md`, saying what stays out (budgets, step dependencies, resource levelling).
+- [x] **0.1 The scope.** Move job tracking into scope in `01-product/product-scope.md`, and update the project-management row of `01-product/capability-map.md`, saying what stays out (budgets, step dependencies, resource levelling; as decided then, the first two being built since, by ADR-060 and ADR-073).
 - [x] **0.2 ADR-032.** Record in `00-governance/decision-log.md` that job tracking moves from ClickUp into the platform, with the decisions above. Add this roadmap to `docs/README.md` among the specialist plans.
 
 **Done when:**
@@ -290,7 +290,7 @@ Found by reading all six month sheets (about 45 jobs) and confirmed with the wor
 - **Reminders** by email or in the app for steps due or late, once mail or notifications are set up on the server.
 - **The Dashboard's "Your project steps" notice,** taken off on 2026-11-09 at the business's request. To bring it back, restore it in `pages/Dashboard.tsx` and its two tests in `Dashboard.test.tsx` from commit `13a168f` (Phase 3); `GET /my-project-steps` is unchanged. Decide first whether it returns as the notice or as a card in the top row, since a full-width notice pushes the stock figures down on the store's Dashboard.
 - **People updating their own steps**, not only managers.
-- **Step dependencies, budgets and resource levelling**, if full project management is ever brought into scope.
+- **Resource levelling and milestones**, if full project management is ever brought into scope. Budgets came with ADR-060, and step dependencies with ADR-073.
 - **Time booked against steps**, which overlaps with the Manhours workbook.
 
 ## Before each pull request

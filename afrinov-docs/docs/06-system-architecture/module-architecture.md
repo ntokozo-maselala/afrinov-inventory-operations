@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-11 by="Ntokozo Maselala" body=be5ff6d2c9d6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-11 by="Ntokozo Maselala" body=3ee70d730f4f -->
 
 # Module Architecture
 
@@ -66,9 +66,12 @@ quantities), `quality` (a plan's completion blocker, open NCRs, the plan in
 force and the latest data pack, for the report's Quality panel) and
 `settings` (the overtime rules, hours per day and closed days). It writes
 its own tables and shared audit rows (`audit_log_entries`); crews and the
-at-risk flag are written through `operations`' `ProjectScheduleService`, and an
-approved job card moves steps through its `settlePlan` (ADR-073); a project's close reads its
-`timesheets` (a day with time on the project waiting stops it), and a Sales
+at-risk flag are written through `operations`' `ProjectScheduleService`. An
+approved job card writes its person's hours left on `project_step_crew` itself,
+then moves the steps' progress and dates through `settleProgress` and
+`settlePlan` (`operations/schedule-plan.service.ts`); the job cards job marks a
+step done when Stores has received its order (ADR-073). A project's close reads its
+`timesheets` and job cards (a day or card with time on the project waiting stops it), and a Sales
 RFQ that is a current budget can't be cancelled. `data-exceptions/` reads
 the rows `migration/` writes. None of these moves stock.
 

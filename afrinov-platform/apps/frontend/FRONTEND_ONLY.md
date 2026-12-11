@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DEV-003 updated=2026-12-11 by="Ntokozo Maselala" body=14e913b97925 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DEV-003 updated=2026-12-11 by="Ntokozo Maselala" body=3dc6cb87b44c -->
 
 # Frontend-only development mode
 
-*Last verified against code: 4e6d76f, 2026-10-09; the Project Control paragraph against 03de161 (PR #235), 2026-12-03.*
+*Last verified against code: 4e6d76f, 2026-10-09; the Project Control paragraph against 03de161 (PR #235), 2026-12-03, and its Job cards against 03c6d0a (PR #239), 2026-12-11.*
 
 Use this mode when you want to **inspect the UI without running the backend or
 database**. The frontend starts up, authenticates as a development user, and

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-11 by="Ntokozo Maselala" body=64337df226eb -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-11 by="Ntokozo Maselala" body=ecb0e5743b2d -->
 
 # Aggregate Model
 
@@ -55,12 +55,13 @@ ProjectBudget (aggregate root)  -- one current per project (partial unique index
                                    superseded instead; only the client's order number is corrected in place
    |-- ProjectBudgetLabour[]       (hours and cost per trade, frozen with it)
    (ProjectStep.crew: ProjectStepCrew[] belongs to the Project aggregate, set whole by setCrew)
-Timesheet (aggregate root)      -- one per person per day; changed only as DRAFT or RETURNED
+Timesheet (aggregate root)      -- one per person per day; changed only as DRAFT or RETURNED,
+                                   or written APPROVED by a job card's approval (below)
    |-- TimeEntry[]                 (replaced together on save; each priced and split by minute)
    |-- TimesheetEvent[]            (added to only; a snapshot per step)
 WorkActivity (single-entity aggregate; made inactive, never deleted)
-JobCard (aggregate root)        -- one per person per day; its planned lines fixed when issued; posts a Timesheet when approved
-   |-- JobCardLine[]               (a step or an activity; those its person added marked)
+JobCard (aggregate root)        -- one per person per day; its planned lines fixed when issued; approving it writes its Timesheet
+   |-- JobCardLine[]               (a step or an activity; `added` is true on those its person added)
 ClockTime, Absence              -- one per person per day each, from HR
 ClockingPerson                  -- who a name and number in the clocking file is
    (ProjectStep.after: ProjectStepLink[] belongs to the Project aggregate)
@@ -82,7 +83,9 @@ quantity), marks the receipt POSTED and sets the order to
 PARTIALLY_RECEIVED or RECEIVED. (`PurchaseOrderService.receive`, receive
 everything outstanding, which also wrote inventory rows directly, is retired
 by ADR-039.)
-`GoodsReceived` is dispatched afterwards but has no handler (TD-007). The
+`GoodsReceived` is dispatched afterwards but has no handler (TD-007).
+Approving a job card likewise writes its Timesheet, and its steps' progress,
+in the same transaction (`postJobCardDay`, `settleProgress`, ADR-073). The
 "balance changes only via transactions" rule (ADR-002) does hold: every
 balance write is a recompute from the ledger.
 

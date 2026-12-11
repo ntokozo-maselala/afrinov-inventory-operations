@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-004 updated=2026-12-11 by="Ntokozo Maselala" body=4d95f37697dd -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-004 updated=2026-12-11 by="Ntokozo Maselala" body=1845d2107116 -->
 
 # Domain Events
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 Business-meaningful things that happened — the vocabulary the system should
 think and log in, independent of any particular messaging technology.

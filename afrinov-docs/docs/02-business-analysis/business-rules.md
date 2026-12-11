@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-11 by="Ntokozo Maselala" body=b77746de85ff -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-11 by="Ntokozo Maselala" body=a5fa1edf5711 -->
 
 # Business Rules
 
@@ -47,7 +47,7 @@ column says how the platform implements each rule today.
 | (new, no ID) | Only approved time counts | ADR-060 | Booked hours and labour spend count APPROVED days; a project isn't completed or cancelled while any day with time on it (draft, submitted or sent back) is not approved |
 | (new, no ID) | Only its own person fills in, sends or takes back a timesheet | Owner, 8 Dec 2026 (ADR-073) | `needOwn` on the card; `needOwnDay` on a day without one once job cards start |
 | (new, no ID) | A timesheet not sent by midnight at the end of the next working day counts as zero for the job | ADR-073 | `tickJobCards` closes the card; the Workshop Manager or the Director may reopen it |
-| (new, no ID) | A step's percentage is worked out from the hours left, never typed, and a crewed step moves only with approved cards | ADR-073 | `settlePlan`; 100% only once everyone on the step says it is finished |
+| (new, no ID) | Once job cards start, a crewed step's percentage is worked out from approved time and the hours left, never typed; a step with no crew keeps its typed one | ADR-073 | `settleProgress`; 100% only once everyone on the step says it is finished, or Stores has received the order it waits for |
 | (new, no ID) | Hours for pay come from the clock, less lunch; clocking in early on a weekday isn't paid unless approved work began then | ADR-073 | `paidSplit`; lunch and overtime times are settings, kept with an approved day |
 | (new, no ID) | Rand figures of a job go only to management and its own manager | ADR-060 | Cut on the server (`controlViewer`): `view:project_budget` or the project's manager; margin also needs `view:sales_rfq` |
 

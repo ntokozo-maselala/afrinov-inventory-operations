@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-020 updated=2026-12-11 by="Ntokozo Maselala" body=28070dc61dfb -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-020 updated=2026-12-11 by="Ntokozo Maselala" body=a4fd1d2534b9 -->
 
 # Project Control Roadmap
 
@@ -40,7 +40,7 @@ baselines and the board come from the
 | P4 | Monthly capacity by person and trade; "can we take this job?" | Built |
 | P5 | Project report (screen, Excel, PDF), at-risk flag, hours and budget columns on the board, Project control overview | Built |
 | P6 | Moving off ClickUp: cut-over and import | Not started: the import waits for a ClickUp token or export (D7) |
-| P7 | Job cards from the plan, with the timesheet beside them; step dependencies; clock times and hours for pay (ADR-073, asked for by the Director on 7 Dec 2026) | Built and merged (PR #239); off until `projects.jobCardsFrom` is set |
+| P7 | Job cards from the plan, with the timesheet beside them; step dependencies; clock times and hours for pay (ADR-073, asked for by the Director on 7 Dec 2026) | Built and merged (PR #239). Job cards are off until `projects.jobCardsFrom` is set; step dependencies work without it |
 
 ## Requirements and where they are met
 

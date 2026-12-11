@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-11 by="Ntokozo Maselala" body=53071cacf144 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-11 by="Ntokozo Maselala" body=9f8ba5ba9d19 -->
 
 # Entity Catalog
 
@@ -327,8 +327,10 @@ reconciliation runs.
 - **Attributes:** clock time: recipient, date, in, out (none counts as zero),
   loaded by. Clocking person: number and name (unique together), recipient or
   none when left out. Absence: recipient, date, kind (LEAVE, SICK, ABSENT).
-- **AS-IS source:** the clocking system's Person Authentication Record.
-- **Auditable:** yes (CLOCK_TIMES, CLOCKING_PERSON, ABSENCE, ABSENCE_CLEARED).
+- **AS-IS source:** clock times and people, the clocking system's Person
+  Authentication Record; absences, marked by HR.
+- **Auditable:** yes: CLOCK_TIMES, ABSENCE and ABSENCE_CLEARED on `Recipient`,
+  CLOCKING_PERSON on `ClockingPerson`.
 
 ## ProjectStepLink
 - **Purpose:** a step starts after another finishes (ADR-073).

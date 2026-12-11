@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-11 by="Ntokozo Maselala" body=30f438682838 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-11 by="Ntokozo Maselala" body=7365229569a6 -->
 
 # Domain Model
 
@@ -79,8 +79,11 @@ ProjectStep *----* ProjectStep (ProjectStepLink: starts after)
   job's budget, crews and working days (ADR-060); see `entity-catalog.md`.
   A recipient who is a worker or contractor may have a trade
   (`labour_rate_id`).
-- **JobCard, JobCardLine, ClockTime, Absence, ClockingPerson, ProjectStepLink**:
-  each worker's day from the plan (ADR-073); see `entity-catalog.md`.
+- **JobCard, JobCardLine**: a worker's day from the plan, and each piece of work
+  on it (ADR-073). **ClockTime**: a person's clock-in and clock-out for a day.
+  **Absence**: a day they are on leave, sick or absent. **ClockingPerson**: who
+  someone in the clocking file is. **ProjectStepLink**: a step that starts after
+  another finishes. See `entity-catalog.md`.
 - **GoodsReceipt**: id, number `GR-YYYY-NNNN`, optional PO, supplier,
   delivery/invoice reference, status, lines (material, location, quantity,
   optional PO line), received-by, received-at.

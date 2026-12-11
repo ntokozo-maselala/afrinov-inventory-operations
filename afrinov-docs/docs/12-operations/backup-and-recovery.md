@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-11 by="Ntokozo Maselala" body=1dc7600e1942 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-11 by="Ntokozo Maselala" body=863e30c48767 -->
 
 # Backup & Recovery
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-037), 2026-11-11; table count and files in the database against 6bcf296, 2026-12-02; table count after Project Control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-037), 2026-11-11; table count and files in the database against 6bcf296, 2026-12-02; table count after Project Control against 03de161, 2026-12-03; table count after job cards against 03c6d0a, 2026-12-11
 
 Once the workbook is retired, the database is the only record of stock, so it
 is backed up every evening, copied off the server, and a restore is tested

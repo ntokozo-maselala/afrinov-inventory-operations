@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-12-11 by="Ntokozo Maselala" body=6613cbf00b39 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-12-11 by="Ntokozo Maselala" body=c8113f7aa2e3 -->
 
 # Task Context
 
@@ -46,9 +46,9 @@ days recorded by a timekeeper and approved by the Workshop Manager, overtime,
 and hours and spend against the budget (ADR-060,
 `afrinov-docs/docs/04-processes/project-control.md`). It is built; it is not
 payroll. Job cards (ADR-073, the same process document) are built too: from
-the day set in `projects.jobCardsFrom` (blank is off), each worker gets a card
-from the plan every working morning and sends their own timesheet beside it,
-which replaces the timekeeper recording days.
+the day set in `projects.jobCardsFrom` (blank is off), each active worker
+and contractor with a trade, unless marked away, gets a card from the plan every
+working morning and sends their own timesheet beside it, which replaces the timekeeper recording days.
 
 ## Repository layout
 

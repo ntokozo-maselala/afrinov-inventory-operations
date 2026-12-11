@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-11 by="Ntokozo Maselala" body=3d605502dfa7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-11 by="Ntokozo Maselala" body=a91588e6508d -->
 
 # Glossary
 
@@ -70,7 +70,7 @@ idea, that's noted — this becomes the AS-IS → TO-BE terminology bridge.
 | Project budget | What a job was sold for, frozen from the approved Sales RFQ the client ordered: labour, material, other costs and delivery at cost (excl. VAT and markup), the hours each trade is allowed, and the client's order number; one current per project, superseded only with a reason (ADR-060) | The quotation in the job file |
 | Crew | The workers and contractors (store recipients with a trade) planned on a schedule step, each with planned hours (ADR-060) | ClickUp assignees |
 | Trade | A worker's or contractor's role on the Labour rates list: it prices their hours and decides which allowance they count against (ADR-060) | — |
-| Timekeeper | The role that records each person's working day and submits it, until job cards start (`TIMEKEEPER`, ADR-060) | Paper timesheets |
+| Timekeeper | The role that records each person's working day and submits it (`TIMEKEEPER`, ADR-060). Once job cards start nobody records another person's, and the role stays until every worker has a sign-in linked on Recipients (ADR-073) | Paper timesheets |
 | Job card | One person's work for one working day, taken from the plan each morning, with their timesheet beside it; OPEN, SUBMITTED, RETURNED, APPROVED or CLOSED (ADR-073) | — |
 | Clock times | A person's clock-in and clock-out for a day, loaded by HR from the clocking system's file or typed (ADR-073) | The clocking system's Person Authentication Record |
 | Hours for pay | A day's clocked hours less lunch; on an ordinary weekday none before the ordinary start unless approved work began then (ADR-073) | HR's own summary |

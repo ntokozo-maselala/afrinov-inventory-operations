@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-11 by="Ntokozo Maselala" body=f6810807a7f3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-11 by="Ntokozo Maselala" body=39ec9cef8569 -->
 
 # Deployment
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12; accounts (7.3), the import's kept data and Data to check (10.5) and upkeep against 6bcf296, 2026-12-02; the job cards steps of 7.5 against PR #239, 2026-12-08
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12; accounts (7.3), the import's kept data and Data to check (10.5) and upkeep against 6bcf296, 2026-12-02; the job cards steps of 7.5 against PR #239, 2026-12-08; the job cards settings, accounts and checklist of Part 7 against 03c6d0a, 2026-12-11
 
 This is the step-by-step guide for putting Afrinov Inventory into production,
 from an empty server to the day the workbook is retired, and for looking after
@@ -328,10 +328,11 @@ sign-in of the account ends.
 the roles their job needs (the store controller, Procurement, the signers,
 technicians, Sales, the **Workshop Manager**, who approves project issues,
 quality plans and working days, the **Quality Engineers**, who keep each
-project's quality file (`04-processes/quality-control.md`), and the
+project's quality file (`04-processes/quality-control.md`), the
 **Timekeeper**, who records each worker's day until job cards start
-(`04-processes/project-control.md`), **HR**, who loads the clock times, and each
-worker who will send their own job card). Give the **second Admin** the Admin role now; until then
+(`04-processes/project-control.md`), and **HR**, who loads the clock times). Each
+worker or contractor who will send their own job card also needs a sign-in,
+linked to their name on Recipients. Give the **second Admin** the Admin role now; until then
 Settings → Users and the Dashboard warn. The password you type for each new
 account is a starting one: the person signs in with it once and must choose
 their own, so nobody else knows it. Tell them the starting password in
@@ -375,7 +376,7 @@ the first day is recorded"), once the recipients are in:
 - [ ] A second person given the store controller role
 - [ ] Recipients and PINs (or noted for Part 10)
 - [ ] Timekeeper account created
-- [ ] For job cards: HR account created, each worker's account linked to their name on Recipients, lunch and overtime times confirmed, then the start day set in Settings → Projects (or noted for after Part 10)
+- [ ] For job cards: HR account created, the account of each worker and contractor with a trade linked to their name on Recipients, lunch and overtime times confirmed, then the start day set in Settings → Projects (or noted for after Part 10)
 - [ ] Public holidays in both Public holidays and Closed days
 - [ ] Trades on Recipients, workshop activities checked, running jobs' budgets accepted (or noted for after Part 10)
 

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-11 by="Ntokozo Maselala" body=a73e84afb141 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-002 updated=2026-12-11 by="Ntokozo Maselala" body=993b628a1897 -->
 
 # Bounded Contexts
 
@@ -66,7 +66,8 @@
                                     | Timesheet (+entries,       |
                                     |  events), WorkActivity     |
                                     | JobCard (+lines), ClockTime|
-                                    |  Absence (ADR-073)         |
+                                    |  ClockingPerson, Absence   |
+                                    |  (ADR-073)                 |
                                     | reads steps, crews, orders |
                                     |  and the ledger            |
                                     +----------------------------+

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-11-008 updated=2026-12-11 by="Ntokozo Maselala" body=cd726c1f93f8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-11-008 updated=2026-12-11 by="Ntokozo Maselala" body=93e04ed535eb -->
 
 # Test Traceability
 
@@ -37,7 +37,7 @@ Requirement → code → tests that exist today. Paths are under
 | BR-016 | FR-MIG-001, FR-MIG-002 | `src/modules/migration/`, `src/modules/data-exceptions/` | `src/modules/migration/workbook-memory.test.ts`, `src/modules/migration/mapping-refresh.test.ts`, `integration/workbook-memory.real-http.test.ts`, `integration/opening-balances.real-http.test.ts`, `integration/data-exceptions.real-http.test.ts`, `frontend/src/lib/packs.test.ts`, `frontend/src/components/MaterialForm.test.tsx`, `frontend/src/pages/DataToCheck.test.tsx` | Implemented (ADR-048) |
 | BR-017 | FR-OPS-001 | `src/modules/operations/project-schedule.service.ts`, `project-schedule.rules.ts` | `src/modules/operations/project-schedule.rules.test.ts`, `integration/project-schedules.real-http.test.ts`, `frontend/src/pages/ProjectDetail.test.tsx`, `frontend/src/pages/ProjectBoard.test.tsx` | Implemented (ADR-032) |
 | BR-018 | FR-PC-001 to FR-PC-007 | `src/modules/project-control/`, `operations/project-schedule.service.ts` (crews, at risk) | `src/modules/project-control/time-rules.test.ts` (the overtime split, pricing and flags), `src/modules/operations/project.service.test.ts` (closing while a day waits), `src/modules/audit/audit.routes.test.ts` (budget entries hidden), `integration/project-control.real-http.test.ts` (budget, crews, working days, overtime, who decides, rights per role, capacity, closing, the review fixes, and the rollbacks of migrations 89 and 90), `frontend/src/lib/projectControl.test.ts`, `frontend/src/lib/projectReportExport.test.ts`, `frontend/src/pages/Timesheets.test.tsx`, `frontend/src/pages/ProjectDetail.test.tsx`, `frontend/src/pages/ProjectBoard.test.tsx`, `frontend/src/hooks/useSettings.test.ts`, `frontend/src/pages/Login.test.tsx` and `frontend/src/App.landing.test.tsx` (the Timekeeper lands on Timesheets) | Implemented (ADR-060) |
-| BR-019 | FR-JC-001 to FR-JC-008 | `src/modules/project-control/job-card.*.ts`, `timesheet-report.ts`, `src/modules/operations/schedule-plan.service.ts` | `src/modules/project-control/job-card.rules.test.ts`, `integration/job-cards.real-http.test.ts`, `integration/job-card-edge-cases.real-http.test.ts`, `frontend/src/lib/jobCards.test.ts`, `frontend/src/pages/JobCards.test.tsx` | Implemented (ADR-073) |
+| BR-019 | FR-JC-001 to FR-JC-008 | `src/modules/project-control/job-card.*.ts`, `src/modules/project-control/timesheet-report.ts`, `src/modules/operations/schedule-plan.service.ts`, `src/modules/operations/schedule-plan.rules.ts` | `src/modules/project-control/job-card.rules.test.ts`, `src/modules/operations/schedule-plan.rules.test.ts`, `integration/job-cards.real-http.test.ts`, `integration/job-card-edge-cases.real-http.test.ts`, `frontend/src/lib/jobCards.test.ts`, `frontend/src/pages/JobCards.test.tsx` | Implemented (ADR-073); off until a start day is set |
 
 Update as each requirement is implemented and tested — this table links
 `02-business-analysis/business-requirements.md` to the actual test suite.

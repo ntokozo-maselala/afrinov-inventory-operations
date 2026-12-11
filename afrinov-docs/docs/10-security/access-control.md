@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-001 updated=2026-12-11 by="Ntokozo Maselala" body=7112920da0e2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-001 updated=2026-12-11 by="Ntokozo Maselala" body=5c5fbfa3f148 -->
 
 # Access Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; quality and Data to check against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03, and the labour rate audit guard against bddf4d8 (PR #235), 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; quality and Data to check against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03, and the labour rate audit guard against bddf4d8 (PR #235), 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 See `08-api/authorization.md` for the role table. Implementation notes:
 - *Intended:* deny-by-default, so an endpoint with no explicit permission
@@ -58,11 +58,12 @@ See `08-api/authorization.md` for the role table. Implementation notes:
 - A working day is decided only by the Workshop Manager or the Director, never
   by whoever recorded, changed or submitted it, nor the person whose day it is
   (`checkDecider`); Admin decides only by holding one of those roles. A job card
-  is decided the same way, and only its own person, by the account linked to
-  their name on Recipients, fills it in, sends it or takes it back (ADR-073).
+  is decided the same way. It is filled in, sent and taken back only by its own
+  person, signed in with the account linked to their name on Recipients (ADR-073).
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/shared/authorization.ts`
+- `afrinov-platform/apps/backend/src/modules/project-control/job-card.service.ts` (`needOwn`, `checkDecider`)
 - `afrinov-platform/apps/backend/src/modules/inventory/material.routes.ts` — reads with authentication only
 - `afrinov-platform/apps/backend/src/modules/inventory/inventory.routes.ts`
 - `afrinov-platform/apps/backend/src/shared/permissions.ts`

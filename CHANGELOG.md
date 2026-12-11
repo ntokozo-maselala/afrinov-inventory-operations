@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-11 by="Ntokozo Maselala" body=81b85e70cc1b -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-11 by="Ntokozo Maselala" body=77415b42b13c -->
 
 # Changelog
 
@@ -166,7 +166,8 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   the plan, and fills in their own **timesheet** beside it on a phone: the hours,
   and whether each job is finished. A step may now have a phase, steps that must
   finish first and an order it waits for, and a crew member hours a day. The
-  Workshop Manager or the Director approves, sends back or reopens; approving
+  Workshop Manager or the Director approves, sends back or reopens, never their
+  own card or one they filled in or sent; approving
   posts the working day and moves the plan. A card not sent by midnight at the
   end of the next working day closes at zero. A new **HR** role uploads the
   clocking system's Excel file or types clock times, and marks leave, sickness

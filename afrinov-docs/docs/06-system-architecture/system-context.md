@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-11 by="Ntokozo Maselala" body=c7c7e8f0d44f -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-11 by="Ntokozo Maselala" body=6a87b4af8fa0 -->
 
 # System Context
 
@@ -64,5 +64,7 @@ is built.
 ## Evidence
 - `afrinov-platform/apps/frontend/src/api/client.ts:57-68` — browser calls `/api/v1`
 - `afrinov-platform/apps/backend/src/server.ts:246-278` — modules behind one server; procurement gated
+- `afrinov-platform/apps/backend/src/modules/project-control/job-card.routes.ts` — job cards and clock times
+- `afrinov-platform/apps/frontend/src/lib/clockFile.ts` — the clocking file, read in the browser
 - `afrinov-platform/apps/backend/scripts/import-workbook.ts:1-18`
 - `afrinov-platform/apps/backend/src/modules/reporting/reporting.routes.ts:66-198` — exports

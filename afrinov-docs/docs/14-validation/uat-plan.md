@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-14-006 updated=2026-12-11 by="Ntokozo Maselala" body=944ac0eda75a -->
+<!-- /afrinov:document-control id=AFRI-OMS-14-006 updated=2026-12-11 by="Ntokozo Maselala" body=ad603042ff95 -->
 
 # UAT Plan
 
@@ -43,7 +43,7 @@ project page, the report and the overtime report agree with the paper
 timesheets for that week, and a store controller who is not that project's
 manager sees no rand.
 
-Job cards (ADR-073) need a test day set as the start in Settings → Projects, a
+Journey 8's job cards (ADR-073) also need a test day set as the start in Settings → Projects, a
 plan with linked steps, two or three workers with linked accounts filling in
 their own on their phones, HR uploading that day's clocking file, and the
 Workshop Manager approving one and sending one back. Accept it when the plan's

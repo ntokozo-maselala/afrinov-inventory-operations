@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-11 by="Ntokozo Maselala" body=69c9f86c1dd0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-003 updated=2026-12-11 by="Ntokozo Maselala" body=728ab5487d98 -->
 
 # Business Transaction Catalogue
 
@@ -102,10 +102,10 @@ registered unless `PROCUREMENT_ENABLED=false`.
 | Plan a step's crew and hours (the project's manager, or `manage:project_schedule`: Admin) | `PUT /project-steps/:id/crew` |
 | Mark a schedule at risk, or clear it | `PUT /project-schedules/:id/at-risk` |
 | Record a working day, change it, discard a draft never submitted | `POST /timesheets`, `PUT /timesheets/:id`, `DELETE /timesheets/:id` |
-| Submit a day; approve it, send it back, or reopen an approved one, with a reason | `POST /timesheets/:id/submit`, `…/approve`, `…/return`, `…/reopen` |
+| Submit a day recorded without a job card; approve it, send it back, or reopen an approved one, with a reason | `POST /timesheets/:id/submit`, `…/approve`, `…/return`, `…/reopen` |
 | Keep the workshop activities | `POST /work-activities`, `PATCH /work-activities/:id` |
 | Fill in and send one's own job card, take it back, or start one for a day off (ADR-073) | `PUT /job-cards/:id`, `POST /job-cards/:id/take-back`, `POST /job-cards/mine` |
-| Approve a timesheet, send it back, or reopen one approved or closed, with a reason | `POST /job-cards/:id/approve`, `…/return`, `…/reopen` |
+| Approve a job card's timesheet, send it back, or reopen one approved or closed, with a reason | `POST /job-cards/:id/approve`, `…/return`, `…/reopen` |
 | Load a day's clock times; say who someone in the clocking file is; mark leave, sickness or absence (HR) | `PUT /clock-times/:date`, `PUT /clocking-people`, `PUT /absences` |
 | Give a finished step more hours (rework) | `POST /project-steps/:id/rework` |
 

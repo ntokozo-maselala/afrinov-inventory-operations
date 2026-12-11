@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-11 by="Ntokozo Maselala" body=926964cfde12 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-11 by="Ntokozo Maselala" body=f87a2055e50f -->
 
 # State Machines
 
@@ -120,7 +120,8 @@ done or cancelled (ADR-032) and, for Quality, no plan still a draft, no NCR
 open and every clearance on the plan in force signed (ADR-051, ADR-061);
 cancelling doesn't. Both need every working day with time on the
 project approved: a draft, submitted or sent-back day stops it until it is
-approved or its time is moved off (ADR-060). Closing it needs close:project or being its
+approved or its time is moved off (ADR-060), and every job card with its work
+on it approved or closed (ADR-073). Closing it needs close:project or being its
 manager (ADR-039). `GET /projects/:projectNumber/closing-check` lists what stands in the way
 (`closingBlockers` in `project.service.ts`).
 
@@ -198,9 +199,10 @@ SUBMITTED -> RETURNED         (sent back with a reason, or by HR's clock times h
 OPEN, RETURNED -> CLOSED      (at its cut-off, at zero)
 APPROVED, CLOSED -> RETURNED  (reopened with a reason)
 ```
-Approved, sent back and reopened only by the Workshop Manager or the Director,
-never by its own person or anyone who filled it in or sent it. Sending back or
-reopening counts the cut-off again from that day; reopening an approved card
+Approved, sent back by hand and reopened only by the Workshop Manager or the
+Director, never by its own person or anyone who filled it in or sent it; the
+system itself sends one back when HR loads clock times holding fewer hours than
+it books. Sending back or reopening counts the cut-off again from that day; reopening an approved card
 reopens the working day it posted, and only while its schedules are active. It
 can't be approved without a clock-out. What people do on one is on the audit
 log; closing at the cut-off isn't.

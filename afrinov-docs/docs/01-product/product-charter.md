@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-12-11 by="Ntokozo Maselala" body=fc2499a772f5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-002 updated=2026-12-11 by="Ntokozo Maselala" body=826351b44504 -->
 
 # Product Charter
 
@@ -87,6 +87,7 @@ Sales quotation the client ordered, plans a crew on each step, records each
 person's timesheet with its overtime, and sets the job's planned and booked
 hours and its spend against that budget. Sales, Quality and Project Control
 are modules of their own; job tracking sits in the Operations context, in
-`operations/` (`03-domain/bounded-contexts.md`). Job cards (ADR-073) then give
-each worker the day's work from the plan, and move the plan with the
-timesheets approved.
+`operations/` (`03-domain/bounded-contexts.md`). Job cards (ADR-073), built and
+off until a start day is set in Settings → Projects (the aim is January 2027,
+with the workshop), give each worker the day's work from the plan, and move the
+plan as each card is approved.
