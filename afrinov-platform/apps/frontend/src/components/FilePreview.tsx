@@ -68,7 +68,7 @@ export function FilePreview({ file, load, onClose }: {
       open onClose={onClose} size="xl" title={name}
       footer={<>
         <Button variant="secondary" onClick={onClose}>Close</Button>
-        {pdf && <Button variant="secondary" onClick={() => frame.current?.contentWindow?.print()}>Print</Button>}
+        {pdf && <Button variant="secondary" onClick={() => { if (ready?.url) printPdf(frame.current, ready.url); }}>Print</Button>}
         <Button
           variant="primary" disabled={!ready}
           onClick={() => { if (ready) triggerDownload(ready.blob, name); }}
@@ -86,4 +86,19 @@ export function FilePreview({ file, load, onClose }: {
       )}
     </Modal>
   );
+}
+
+/**
+ * Prints the PDF shown in the frame. A browser that downloads PDFs instead of showing them leaves the frame on a page
+ * it won't let us print (a cross-origin SecurityError): then the PDF opens in a tab of its own, where the browser
+ * prints it, or saves it, its own way.
+ */
+export function printPdf(frame: HTMLIFrameElement | null, url: string): void {
+  try {
+    const win = frame?.contentWindow;
+    if (!win) throw new Error('no frame');
+    win.print();
+  } catch {
+    window.open(url, '_blank', 'noopener');
+  }
 }

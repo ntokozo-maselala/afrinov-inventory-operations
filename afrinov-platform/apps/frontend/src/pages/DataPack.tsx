@@ -6,7 +6,7 @@
 // a version (gaps don't stop a draft) and approves the latest one once nothing
 // is missing and the index is signed. Everyone who sees the plan can download.
 // The server decides every rule.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { useAuth } from '../auth';
@@ -96,8 +96,14 @@ export function DataPackPanel({ projectNumber, closed, onOpenRecord, refresh = 0
   const signOffs = current?.signOffs ?? {};
   const quality = signOffs.QUALITY;
   const reload = () => { overview.reload(); indexes.reload(); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (refresh > 0) reload(); }, [refresh]);
+  // Reloads when a record changes while the panel is open; a panel opened later already loads it fresh.
+  const refreshSeen = useRef(refresh);
+  useEffect(() => {
+    if (refresh === refreshSeen.current) return;
+    refreshSeen.current = refresh;
+    reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refresh]);
 
   /** Runs an action; true once it succeeded, so a dialog stays open, with what was typed, when it fails. */
   async function act(fn: () => Promise<unknown>, done: string, key?: ReturnType<typeof useIdempotencyKey>): Promise<boolean> {

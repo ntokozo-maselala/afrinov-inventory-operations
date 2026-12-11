@@ -398,6 +398,7 @@ describe('The plan in force, signed in the system', () => {
       mockGet.mockImplementation((path: string) => (path === '/quality-records/r-1' ? new Promise(() => {}) : base(path)));
       fireEvent.click(within(table).getByRole('button', { name: '✓ DOC-1404-001' }));
       await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/quality-records/r-1'));
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Plan', hidden: true })).toHaveAttribute('aria-selected', 'true');
       expect(screen.getByRole('tab', { name: 'Records', hidden: true })).toHaveAttribute('aria-selected', 'false');
     });

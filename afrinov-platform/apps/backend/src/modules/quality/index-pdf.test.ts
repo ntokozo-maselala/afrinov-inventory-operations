@@ -70,7 +70,7 @@ describe('the index in the data pack', () => {
     // The cover and each divider have theirs; the index page's is the faint one centred across the page (drawn on
     // each of the pack's two passes: one to count the pages, one with them).
     const index = vi.mocked(watermark).mock.calls.filter(([, cx, , h, o]) => cx === 595.28 / 2 && h === 560 && o === 0.2);
-    expect(index.length).toBeGreaterThan(0);
+    expect(index).toHaveLength(2);
   });
 
   it('says it awaits Afrinov Quality while not signed off, and no longer that a scan replaces it', async () => {

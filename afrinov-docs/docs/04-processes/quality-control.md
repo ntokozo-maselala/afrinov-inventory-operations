@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>10/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-10 by="Sbonakaliso Ngcobo" body=f05b1743bbf8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-11 by="Sbonakaliso Ngcobo" body=7994888a6a4b -->
 
 # Process: Quality Control of a Project
 
@@ -228,8 +228,8 @@ approve, queries and NCRs.
    sign-offs given before stay on their indexes but aren't printed, and
    migration 103 signed the drafts Quality had already signed off. Printed (`GET /data-pack-indexes/:id/print`) on
    Afrinov's index form (`AFRI-02A-<job>-06-05-01`) with the names and dates,
-   and the Afrinov mark faint and centred behind each page as the paper form has
-   it, it is the pack's index page. In the pack the same form also gives what is
+   it is the pack's index page; the Afrinov mark is faint and centred behind
+   each page, as on the paper form. In the pack the same form also gives what is
    filed under each item and the page it starts on, greys an item that doesn't
    apply, and, while the index isn't signed off, names who it waits for
    (`index-pdf.ts`). For a client who asks, a draft is still

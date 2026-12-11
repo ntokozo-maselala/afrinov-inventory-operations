@@ -139,6 +139,23 @@ describe('Data pack index signed off in the system by the Quality Engineer (ADR-
   });
 });
 
+describe('Data pack tab after a record changes', () => {
+  // A change to a record (counted in refresh) reloads the tab while it is open; a tab opened later loads once.
+  it('loads once when opened after a change, and again only when another change comes', async () => {
+    const panel = (refresh: number) => (
+      <MemoryRouter initialEntries={['/quality/AFRI-1404?tab=pack']}>
+        <ToastProvider><DataPackPanel projectNumber="AFRI-1404" closed={false} refresh={refresh} onOpenRecord={opened} /></ToastProvider>
+      </MemoryRouter>
+    );
+    const overviewCalls = () => mockGet.mock.calls.filter(([p]) => p === '/projects/AFRI-1404/data-pack').length;
+    const { rerender } = render(panel(2));
+    expect(await screen.findByRole('region', { name: 'Index' })).toBeInTheDocument();
+    await waitFor(() => expect(overviewCalls()).toBe(1));
+    rerender(panel(3));
+    await waitFor(() => expect(overviewCalls()).toBe(2));
+  });
+});
+
 describe('Data pack index', () => {
   it('shows the signed index, the records under each item, and what is outside the pack', async () => {
     renderPanel();

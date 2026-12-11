@@ -227,7 +227,10 @@ export function ProjectQuality() {
   const [openRecord, setOpenRecord] = useState<string | null>(() => params.get('record'));
   // A record opened from the plan or the data pack opens where it was clicked, never on another tab;
   // a change to it refreshes what that tab shows.
-  const [recordHere, setRecordHere] = useState<string | null>(null);
+  // Held with its project, so going to another project never leaves this one's record open over it.
+  const [recordAt, setRecordAt] = useState<{ projectNumber: string; id: string } | null>(null);
+  const recordHere = recordAt?.projectNumber === projectNumber ? recordAt.id : null;
+  const setRecordHere = (id: string | null) => setRecordAt(id ? { projectNumber, id } : null);
   const [packChanged, setPackChanged] = useState(0);
   const [tab, setTab] = useState<'plan' | 'records' | 'pack'>(() => (params.get('tab') === 'records' ? 'records' : params.get('tab') === 'pack' ? 'pack' : 'plan'));
   const pickTab = (t: 'plan' | 'records' | 'pack') => { setOpenRecord(null); setRecordHere(null); setTab(t); };
