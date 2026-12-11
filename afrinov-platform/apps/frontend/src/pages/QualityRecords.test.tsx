@@ -710,6 +710,7 @@ describe('A record', () => {
     // Shown, not saved: nothing is downloaded until Download is pressed.
     expect(mockDownload).not.toHaveBeenCalled();
     expect(within(shown).getByRole('button', { name: 'Download' })).toBeEnabled();
+    expect(within(shown).queryByRole('button', { name: 'Print' })).not.toBeInTheDocument();
   });
 
   it('closes a report signed on paper before from its scan, with a disposition for each part (ADR-059)', async () => {

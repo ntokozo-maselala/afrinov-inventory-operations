@@ -18,6 +18,7 @@ vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: auth.id, roles: auth.r
 const { DataPackPanel } = await import('./DataPack');
 const { EditDataPackIndex, IndexItemsEditor } = await import('./DataPackIndex');
 const { ToastProvider } = await import('../components/Toast');
+const { PDF_VIEW } = await import('../components/FilePreview');
 const { MemoryRouter, Routes, Route } = await import('react-router-dom');
 
 const item = (key: string, name: string, extra: Record<string, unknown> = {}) => ({ key, name, fixed: null, applicable: true, defaultSection: null, defaultKinds: [], ...extra });
@@ -143,7 +144,7 @@ describe('Data pack index', () => {
     renderPanel();
     const index = await screen.findByRole('region', { name: 'Index' });
     expect(within(index).getByText('Signed')).toBeInTheDocument();
-    // Each record under its item by number and title, opened on the Records tab when clicked.
+    // Each record under its item by number and title, opened over this tab when clicked.
     fireEvent.click(within(index).getByRole('button', { name: 'DOC-1404-001 GA drawing' }));
     expect(opened).toHaveBeenCalledWith('r-1');
     expect(within(index).getByText('No records filed under this item yet')).toBeInTheDocument();
@@ -420,7 +421,8 @@ describe('A filed record in the index editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'DOC-1404-001 GA drawing' }));
     // Named by the file once found, and shown, not saved.
     const shown = await screen.findByRole('dialog', { name: 'GA drawing.pdf' });
-    expect(within(shown).getByTitle('GA drawing.pdf, shown')).toHaveAttribute('src', 'blob:shown');
+    expect(within(shown).getByTitle('GA drawing.pdf, shown')).toHaveAttribute('src', `blob:shown${PDF_VIEW}`);
+    expect(within(shown).getByRole('button', { name: 'Print' })).toBeInTheDocument();
     expect(mockFetchFile).toHaveBeenCalledWith('f-1');
     expect(mockDownloadFrom).not.toHaveBeenCalled();
   });

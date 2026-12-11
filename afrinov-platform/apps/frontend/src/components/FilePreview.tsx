@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { Button } from './Button';
 import { Skeleton } from './Skeleton';
@@ -8,6 +8,12 @@ import { triggerDownload } from '../api/exportReport';
 /** What can be shown: the types a quality file may be (the server types each from its first bytes). */
 const SHOWN = ['application/pdf', 'image/jpeg', 'image/png'] as const;
 type Shown = (typeof SHOWN)[number];
+
+/**
+ * The browser's own PDF toolbar is hidden (Chromium and Edge read this; Firefox ignores it): it carries the
+ * browser's extras, an AI summary and a cloud drive, which have no place here. Download and Print are the dialog's.
+ */
+export const PDF_VIEW = '#toolbar=0&navpanes=0&view=FitH';
 
 /** The file's type, as served, else from its name; null for anything else, which is never shown. */
 export function shownType(served: string, fileName: string): Shown | null {
@@ -20,8 +26,8 @@ export function shownType(served: string, fileName: string): Shown | null {
 }
 
 /**
- * A file shown before it is saved, as a mail client shows an attachment: a PDF in the browser's own viewer, a
- * picture as it is, and Download to keep a copy. Fetched with the person's sign-in, then shown from memory; the
+ * A file shown before it is saved, as a mail client shows an attachment: a PDF in the browser's own viewer
+ * without its toolbar, a picture as it is, Print for a PDF, and Download to keep a copy. Fetched with the person's sign-in, then shown from memory; the
  * copy is rebuilt with a type from the list, so a file can never be shown as a page of the app.
  *
  * The app's pages carry no Content-Security-Policy today; if one is added it needs `frame-src blob:` and
@@ -55,11 +61,14 @@ export function FilePreview({ file, load, onClose }: {
   }, [attempt]);
 
   const ready = state && 'blob' in state ? state : null;
+  const frame = useRef<HTMLIFrameElement>(null);
+  const pdf = !!ready?.url && ready.type === 'application/pdf';
   return (
     <Modal
       open onClose={onClose} size="xl" title={name}
       footer={<>
         <Button variant="secondary" onClick={onClose}>Close</Button>
+        {pdf && <Button variant="secondary" onClick={() => frame.current?.contentWindow?.print()}>Print</Button>}
         <Button
           variant="primary" disabled={!ready}
           onClick={() => { if (ready) triggerDownload(ready.blob, name); }}
@@ -69,10 +78,10 @@ export function FilePreview({ file, load, onClose }: {
       {!state && <Skeleton h={480} />}
       {state && 'error' in state && <ErrorState error={state.error} onRetry={() => { setState(null); setAttempt((n) => n + 1); }} />}
       {ready && !ready.url && <p className="text-sm text-surface-600">This file can&apos;t be shown here: download it to open it.</p>}
-      {ready?.url && ready.type === 'application/pdf' && (
-        <iframe src={ready.url} title={`${name}, shown`} className="w-full h-[70vh] rounded border border-surface-200 bg-surface-50" />
+      {ready?.url && pdf && (
+        <iframe ref={frame} src={`${ready.url}${PDF_VIEW}`} title={`${name}, shown`} className="w-full h-[70vh] rounded border border-surface-200 bg-surface-50" />
       )}
-      {ready?.url && ready.type !== 'application/pdf' && (
+      {ready?.url && !pdf && (
         <img src={ready.url} alt={name} className="max-w-full max-h-[70vh] mx-auto object-contain" />
       )}
     </Modal>

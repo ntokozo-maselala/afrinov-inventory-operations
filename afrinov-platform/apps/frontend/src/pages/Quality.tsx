@@ -222,11 +222,15 @@ export function ProjectQuality() {
   const [toSign, setToSign] = useState<{ stepId: string; party: QualityParty } | null>(null);
   // ADR-073: the step the Quality Engineer is sending back to the workshop, and a record opened from the plan.
   const [toSendBack, setToSendBack] = useState<string | null>(null);
-  // The record to open on the Records tab (from the plan, or the link's ?record=), opened once:
+  // The record to open on the Records tab (from the link's ?record=), opened once:
   // choosing a tab clears it, so coming back to Records later doesn't open it again.
   const [openRecord, setOpenRecord] = useState<string | null>(() => params.get('record'));
+  // A record opened from the plan or the data pack opens where it was clicked, never on another tab;
+  // a change to it refreshes what that tab shows.
+  const [recordHere, setRecordHere] = useState<string | null>(null);
+  const [packChanged, setPackChanged] = useState(0);
   const [tab, setTab] = useState<'plan' | 'records' | 'pack'>(() => (params.get('tab') === 'records' ? 'records' : params.get('tab') === 'pack' ? 'pack' : 'plan'));
-  const pickTab = (t: 'plan' | 'records' | 'pack') => { setOpenRecord(null); setTab(t); };
+  const pickTab = (t: 'plan' | 'records' | 'pack') => { setOpenRecord(null); setRecordHere(null); setTab(t); };
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   // The columns this person signs on the plan in force (ADR-061); a client's person sees the plan alone.
@@ -383,7 +387,7 @@ export function ProjectQuality() {
           <Button size="sm" role="tab" aria-selected={tab === 'pack'} variant={tab === 'pack' ? 'primary' : 'secondary'} onClick={() => pickTab('pack')}>Data pack</Button>
         </div>
       )}
-      {shown && !editing && !client && tab === 'pack' && <DataPackPanel projectNumber={projectNumber} closed={closed} onOpenRecord={(id) => { setOpenRecord(id); setTab('records'); }} />}
+      {shown && !editing && !client && tab === 'pack' && <DataPackPanel projectNumber={projectNumber} closed={closed} refresh={packChanged} onOpenRecord={setRecordHere} />}
       {shown && !editing && !client && tab === 'records' && (
         <RecordsPanel
           projectNumber={projectNumber} closed={closed} onChanged={plans.reload} initialOpen={openRecord ?? undefined}
@@ -392,12 +396,18 @@ export function ProjectQuality() {
       {shown && !editing && (tab === 'plan' || client) && (
         <PlanView
           plan={shown}
-          // A record on a step opens on the Records tab; a client's person sees the plan alone.
-          onOpenRecord={client ? undefined : (id) => { setOpenRecord(id); setTab('records'); }}
+          // A record on a step opens over the plan; a client's person sees the plan alone.
+          onOpenRecord={client ? undefined : setRecordHere}
           signing={shown.status === 'APPROVED' && !closed ? {
             parties: signs, userId: user?.id ?? '', busy, projectNumber,
             onSign: (id, party) => setToSign({ stepId: id, party }), onTakeBack: (id, party) => void sign(id, party, true), onSendBack: setToSendBack, onSignMany: signMany,
           } : undefined}
+        />
+      )}
+      {recordHere && !client && (tab === 'plan' || tab === 'pack') && (
+        <RecordDialog
+          key={recordHere} recordId={recordHere} onClose={() => setRecordHere(null)}
+          onChanged={() => { plans.reload(); setPackChanged((n) => n + 1); }}
         />
       )}
       {shown && toSign && (() => {

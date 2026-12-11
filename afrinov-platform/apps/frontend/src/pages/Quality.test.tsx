@@ -374,7 +374,7 @@ describe('The plan in force, signed in the system', () => {
       expect(within(table).getByRole('link', { name: 'Raise NCR' })).toHaveAttribute('href', '/quality/AFRI-1404/records/new?kind=NCR&step=s-2');
     });
 
-    it('lists the records on the step as links to them, an open NCR in red, and opens one on the Records tab', async () => {
+    it('lists the records on the step as links to them, an open NCR in red, and opens one over the plan, staying on it', async () => {
       plans = { approved: withStep(drawing({
         records: [
           { id: 'r-1', kind: 'DOCUMENT', number: 'DOC-1404-001', status: 'FILED', title: 'GA drawing', files: 1, evidence: true },
@@ -393,12 +393,13 @@ describe('The plan in force, signed in the system', () => {
       expect(within(table).getByRole('button', { name: 'Sign-off 1.2 column B' })).toBeDisabled();
       // Why column B waits, on the step itself.
       expect(within(table).getByText('Step 1.2 has NCR-1404-001 open: column B is signed once it is closed.')).toBeInTheDocument();
-      // The record opens over the Records tab (left loading here).
+      // The record opens over the plan (left loading here), not on the Records tab.
       const base = mockGet.getMockImplementation()!;
       mockGet.mockImplementation((path: string) => (path === '/quality-records/r-1' ? new Promise(() => {}) : base(path)));
       fireEvent.click(within(table).getByRole('button', { name: '✓ DOC-1404-001' }));
       await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/quality-records/r-1'));
-      expect(screen.getByRole('tab', { name: 'Records', hidden: true })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', { name: 'Plan', hidden: true })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', { name: 'Records', hidden: true })).toHaveAttribute('aria-selected', 'false');
     });
 
     it('lets the Quality Engineer send a step back to the workshop, only with what to put right', async () => {
