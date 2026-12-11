@@ -2,12 +2,12 @@
 // them: their hours are not approved yet, and what they say is still needed is
 // the newest word on it. A card posts no time until it is approved, so a card
 // is counted here or as time recorded, never both.
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { dayKey } from '../../shared/working-days.js';
 import { atWorkMinutes, layOut } from './job-card.rules.js';
 import { cardKey, clocksFor, type Clock } from './job-card.service.js';
-import { EMPTY_SPLIT, addSplits, localInstant, splitCost, splitTime, type TimeRules } from './time-rules.js';
+import { localInstant, splitCost, splitTime, type TimeRules } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 
 export interface SentTime {
@@ -15,7 +15,8 @@ export interface SentTime {
   stepId: string | null;
   projectNumber: string | null;
   recipientId: string;
-  labourRateId: string;
+  /** Null with no trade: the hours wait, with no price, until the person has one. */
+  labourRateId: string | null;
   workDate: string;
   minutes: number;
   cost: Prisma.Decimal;
@@ -32,7 +33,7 @@ function layOutSent<T>(workDate: string, clock: Clock | undefined, rules: TimeRu
   return layOut(start, new Date(start.getTime() + (total + rules.lunchMinutes) * 60_000), workDate, rules, worked);
 }
 
-/** The hours on sent cards, priced as approving them now would. */
+/** The hours on sent cards, priced as approving them now would. With no trade a card can't be approved, but its hours still wait. */
 export async function sentTime(where: Prisma.JobCardWhereInput): Promise<SentTime[]> {
   const cards = await prisma.jobCard.findMany({
     where: { ...where, status: 'SUBMITTED' },
@@ -44,15 +45,14 @@ export async function sentTime(where: Prisma.JobCardWhereInput): Promise<SentTim
   if (!cards.length) return [];
   const [clocks, rules] = await Promise.all([clocksFor(prisma, cards), timeRules()]);
   return cards.flatMap((c) => {
-    // With no trade it can't be approved, and has no price.
     const rate = c.recipient.labourRate;
-    if (!rate) return [];
     const workDate = dayKey(c.workDate);
     const worked = c.lines.filter((l) => l.workedMinutes).map((l) => ({ minutes: l.workedMinutes!, what: l.id }));
     const stretches = layOutSent(workDate, clocks.get(cardKey(c.recipientId, c.workDate)), rules, worked);
     return c.lines.filter((l) => l.workedMinutes).map((l) => ({
-      stepId: l.stepId, projectNumber: l.step?.schedule.projectNumber ?? null, recipientId: c.recipientId, labourRateId: rate.id, workDate, minutes: l.workedMinutes!,
-      cost: splitCost(stretches.filter((s) => s.what === l.id).reduce((x, s) => addSplits(x, splitTime(s.start, s.end, rules)), EMPTY_SPLIT), rate.hourlyRate, rules),
+      stepId: l.stepId, projectNumber: l.step?.schedule.projectNumber ?? null, recipientId: c.recipientId, labourRateId: rate?.id ?? null, workDate, minutes: l.workedMinutes!,
+      // Rounded once per stretch (PC-R16), as approving them does.
+      cost: stretches.filter((s) => s.what === l.id).reduce((x, s) => x.plus(splitCost(splitTime(s.start, s.end, rules), rate?.hourlyRate ?? 0, rules)), new Prisma.Decimal(0)),
     }));
   });
 }
