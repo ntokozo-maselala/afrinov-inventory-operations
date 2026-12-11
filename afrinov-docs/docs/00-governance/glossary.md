@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-005</b></td>
 <td align="center"><b><i>Glossary</i></b><br><i>Governance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=c61e6762bd04 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-11 by="Ntokozo Maselala" body=3d605502dfa7 -->
 
 # Glossary
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; terms added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control terms 2026-12-03 against 03de161
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; terms added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control terms 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 Terms are defined the way they are used **in this documentation and target
 system**. Where the current spreadsheet uses a different word for the same
@@ -70,7 +70,12 @@ idea, that's noted — this becomes the AS-IS → TO-BE terminology bridge.
 | Project budget | What a job was sold for, frozen from the approved Sales RFQ the client ordered: labour, material, other costs and delivery at cost (excl. VAT and markup), the hours each trade is allowed, and the client's order number; one current per project, superseded only with a reason (ADR-060) | The quotation in the job file |
 | Crew | The workers and contractors (store recipients with a trade) planned on a schedule step, each with planned hours (ADR-060) | ClickUp assignees |
 | Trade | A worker's or contractor's role on the Labour rates list: it prices their hours and decides which allowance they count against (ADR-060) | — |
-| Timekeeper | The role that records each person's working day and submits it (`TIMEKEEPER`, ADR-060) | Paper timesheets |
+| Timekeeper | The role that records each person's working day and submits it, until job cards start (`TIMEKEEPER`, ADR-060) | Paper timesheets |
+| Job card | One person's work for one working day, taken from the plan each morning, with their timesheet beside it; OPEN, SUBMITTED, RETURNED, APPROVED or CLOSED (ADR-073) | — |
+| Clock times | A person's clock-in and clock-out for a day, loaded by HR from the clocking system's file or typed (ADR-073) | The clocking system's Person Authentication Record |
+| Hours for pay | A day's clocked hours less lunch; on an ordinary weekday none before the ordinary start unless approved work began then (ADR-073) | HR's own summary |
+| Unallocated time | Clocked time less lunch, less the hours booked on the card (ADR-073) | — |
+| Cut-off | Midnight at the end of the next working day, when a job card not sent closes at zero (ADR-073) | — |
 | Working day (timesheet) | One person's day: clock-in, clock-out and stretches on schedule steps or workshop activities; DRAFT, SUBMITTED, RETURNED or APPROVED, with every step kept (ADR-060) | Paper timesheet |
 | Workshop activity | What time not on a project goes on: maintenance, cleaning, training, waiting (ADR-060) | — |
 | Overtime | Weekday time before the ordinary start (default 07:00) or from the overtime start (default 17:00), and all Saturday, Sunday and public holiday time, priced at its multiplier of the trade's rate; settings in Settings → Projects (ADR-060) | — |

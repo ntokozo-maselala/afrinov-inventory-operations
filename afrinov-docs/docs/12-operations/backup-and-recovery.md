@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-002</b></td>
 <td align="center"><b><i>Backup &amp; Recovery</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-03 by="Ntokozo Maselala" body=cfe72e10c8da -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-11 by="Ntokozo Maselala" body=1dc7600e1942 -->
 
 # Backup & Recovery
 
@@ -197,8 +197,9 @@ backup and signs it off.
   size of the scans and packs uploaded, rather than the few megabytes a day
   above.
 - Project Control's seven tables (ADR-060, migrations 89 and 90) are in every
-  backup like the rest; the schema now has 73 tables, well above the
-  `BACKUP_MIN_TABLES` floor of 30. Working days add a few rows a person a
+  backup like the rest; job cards (ADR-073)
+  added six more, and the schema now has 80 tables besides Prisma's own, well
+  above the `BACKUP_MIN_TABLES` floor of 30. Working days add a few rows a person a
   day, so they don't change the size of a backup noticeably.
 
 ## Evidence

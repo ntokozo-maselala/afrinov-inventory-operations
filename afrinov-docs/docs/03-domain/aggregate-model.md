@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-001</b></td>
 <td align="center"><b><i>Aggregate Model</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=aeea3b57e3a5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-11 by="Ntokozo Maselala" body=64337df226eb -->
 
 # Aggregate Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control's on 2026-12-03 against 03de161
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control's on 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 Aggregates define transactional consistency boundaries — what must be
 saved together, atomically. In the code each boundary is one Prisma
@@ -59,6 +59,11 @@ Timesheet (aggregate root)      -- one per person per day; changed only as DRAFT
    |-- TimeEntry[]                 (replaced together on save; each priced and split by minute)
    |-- TimesheetEvent[]            (added to only; a snapshot per step)
 WorkActivity (single-entity aggregate; made inactive, never deleted)
+JobCard (aggregate root)        -- one per person per day; its planned lines fixed when issued; posts a Timesheet when approved
+   |-- JobCardLine[]               (a step or an activity; those its person added marked)
+ClockTime, Absence              -- one per person per day each, from HR
+ClockingPerson                  -- who a name and number in the clocking file is
+   (ProjectStep.after: ProjectStepLink[] belongs to the Project aggregate)
 ```
 
 Racks were folded into Location (a Location of type Rack) and are no longer an

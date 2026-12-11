@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-005</b></td>
 <td align="center"><b><i>Product Scope</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=e470240489c7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-005 updated=2026-12-11 by="Ntokozo Maselala" body=1c1b595f5cb9 -->
 
 # Product Scope
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; in-scope list against 6bcf296, 2026-12-02 · validate with business owner before architecture sign-off; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; in-scope list against 6bcf296, 2026-12-02 · validate with business owner before architecture sign-off; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 ## In scope (v1)
 - **Material master** — one record per trackable item, with category
@@ -61,6 +61,10 @@
   report. *Built (ADR-060, `04-processes/project-control.md`,
   `13-project-management/roadmaps/project-control-roadmap.md`); the ClickUp
   import waits for a token or export.*
+- **Job cards** — each worker's work for the day from the plan, with their own
+  timesheet beside it; clock times, leave, sickness and absence from HR; hours
+  for pay. *Built (ADR-073, `04-processes/project-control.md`); off until the
+  start day is set in Settings → Projects.*
 - **Sales pricing** — Sales RFQs that price a job for a client from the
   Procurement RFQ quotes and the labour rates, and the quotation PDF. *Built,
   with procurement on.*
@@ -77,8 +81,9 @@
 ## Out of scope (v1) — explicitly deferred
 - **Finance/accounting integration** (GL postings, costing methods beyond
   simple stock value).
-- **Payroll / HR** — the Employees list is used only as an issue/receive
-  actor reference, not an HR record.
+- **Payroll / HR** — no pay is worked out and no HR record kept. Job cards give
+  the hours for pay from the clock times, and HR marks leave, sickness and
+  absence only so that no card goes out (ADR-073).
 - **CRM / sales order management.** Pricing a job (Sales RFQs) is in scope;
   managing clients, leads and sales orders is not.
 - **Client access beyond the plan.** A client account (the Client role,
@@ -90,9 +95,10 @@
   out of scope.
 - **Manufacturing execution / production scheduling** — machine loading,
   work orders and shop-floor sequencing. Job tracking (above) records a job's
-  steps and dates; it does not schedule the workshop.
-- **Full project management** — step dependencies, milestones and resource
-  levelling (ADR-060). Project Control (in scope, above) is not payroll:
+  steps and dates, and job cards (ADR-073) hand out the day's work from them;
+  neither loads machines or sequences the shop floor.
+- **Full project management** — milestones and resource levelling (ADR-060;
+  step dependencies came in with ADR-073). Project Control (in scope, above) is not payroll:
   labour is priced at the quotation's rates, and it records no supplier
   invoices.
 - **Office/fixed-asset register** (`Office Device List`) — different lifecycle

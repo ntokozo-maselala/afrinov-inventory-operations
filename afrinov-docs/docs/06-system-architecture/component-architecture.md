@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-003</b></td>
 <td align="center"><b><i>Component Architecture (Inventory module example)</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-003 updated=2026-12-03 by="Ntokozo Maselala" body=d6489e43ccf7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-003 updated=2026-12-11 by="Ntokozo Maselala" body=d499d6cd9f17 -->
 
 # Component Architecture (Inventory module example)
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; file list against 6bcf296, 2026-12-02; project-control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; file list against 6bcf296, 2026-12-02; project-control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 The inventory module as it exists in
 `afrinov-platform/apps/backend/src/modules/inventory/` (tests omitted):
@@ -76,7 +76,13 @@ project's hours, spend, margin, material and signals; the overview;
 overtime rules read from the `projects.*` settings, splitting each minute in
 South African time and pricing it). Crews and the at-risk flag are in
 `operations/project-schedule.service.ts`; the report's Excel and PDF are made
-in the browser (`lib/projectReportExport.ts`).
+in the browser (`lib/projectReportExport.ts`). Job cards (ADR-073) add
+`job-card.routes.ts`, `job-card.service.ts` (the cards, clock times and
+absences), `job-card.rules.ts` (hours, lunch and the cut-off, with no database),
+`job-card.reports.ts` (who is busy), `timesheet-report.ts` (the period's
+timesheets and hours for pay), `job-card-pdf.ts` (the printed cards) and
+`job-card.job.ts` (the five-minute tick); the plan's links and dates are in
+`operations/schedule-plan.service.ts`.
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/inventory/` — file list

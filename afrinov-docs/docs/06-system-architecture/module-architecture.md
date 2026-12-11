@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-007</b></td>
 <td align="center"><b><i>Module Architecture</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=fd5cd5427cd5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-11 by="Ntokozo Maselala" body=be5ff6d2c9d6 -->
 
 # Module Architecture
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; project-control against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; project-control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 ```
 afrinov-platform/apps/backend/
@@ -28,7 +28,8 @@ afrinov-platform/apps/backend/
 │   │   ├── sales/            # Sales RFQs, their costing and quotation, labour rates
 │   │   ├── quality/          # quality plans, records, data pack index and data pack; their PDFs (ADR-049)
 │   │   ├── project-control/  # budgets, timesheets, workshop activities, overtime rules, every
-│   │   │                     #   project figure, capacity and the overview (ADR-060)
+│   │   │                     #   project figure, capacity and the overview (ADR-060); job cards,
+│   │   │                     #   clock times and hours for pay (ADR-073)
 │   │   ├── reporting/        # reports and Excel/PDF exports; month close writes its own records
 │   │   ├── settings/         # typed settings catalog and its API
 │   │   ├── audit/            # GET /audit, /activity
@@ -65,7 +66,8 @@ quantities), `quality` (a plan's completion blocker, open NCRs, the plan in
 force and the latest data pack, for the report's Quality panel) and
 `settings` (the overtime rules, hours per day and closed days). It writes
 its own tables and shared audit rows (`audit_log_entries`); crews and the
-at-risk flag are written through `operations`' `ProjectScheduleService`; a project's close reads its
+at-risk flag are written through `operations`' `ProjectScheduleService`, and an
+approved job card moves steps through its `settlePlan` (ADR-073); a project's close reads its
 `timesheets` (a day with time on the project waiting stops it), and a Sales
 RFQ that is a current budget can't be cancelled. `data-exceptions/` reads
 the rows `migration/` writes. None of these moves stock.

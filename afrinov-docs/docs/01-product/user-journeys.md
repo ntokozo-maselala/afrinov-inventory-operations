@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-008</b></td>
 <td align="center"><b><i>Key User Journeys</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-08 by="Ntokozo Maselala" body=dee469730ace -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-008 updated=2026-12-11 by="Ntokozo Maselala" body=19f71af7bab9 -->
 
 # Key User Journeys
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; journey 8 against 03de161, 2026-12-03, and its job cards against PR #239, 2026-12-08
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; journeys 6 and 7 against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; journey 8 against 03de161, 2026-12-03, and its job cards against PR #239, 2026-12-08; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 ## 1. Technician draws material for a job
 1. George needs 20x M16 bolts for project `AFRI-1325`.
@@ -131,4 +131,4 @@ the July workbook and are illustrative.
 - `afrinov-platform/apps/frontend/src/pages/IssueStock.tsx`, `afrinov-platform/apps/frontend/src/pages/ReceiveStock.tsx`, `afrinov-platform/apps/frontend/src/pages/MonthEnd.tsx`
 - `afrinov-platform/apps/backend/src/modules/inventory/inventory.routes.ts:10-18,35-44`
 - `afrinov-platform/apps/frontend/src/pages/DataToCheck.tsx`, `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `afrinov-platform/apps/frontend/src/pages/DataPack.tsx`
-- `afrinov-platform/apps/frontend/src/pages/Timesheets.tsx`, `afrinov-platform/apps/frontend/src/pages/ProjectControl.tsx`, `afrinov-platform/apps/frontend/src/pages/ProjectReport.tsx`, `afrinov-platform/apps/frontend/src/pages/Capacity.tsx`
+- `afrinov-platform/apps/frontend/src/pages/JobCards.tsx`, `afrinov-platform/apps/frontend/src/pages/Timesheets.tsx` (its tabs on Job cards), `afrinov-platform/apps/frontend/src/pages/ProjectControl.tsx`, `afrinov-platform/apps/frontend/src/pages/ProjectReport.tsx`, `afrinov-platform/apps/frontend/src/pages/Capacity.tsx`

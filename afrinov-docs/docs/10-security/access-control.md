@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-10-001</b></td>
 <td align="center"><b><i>Access Control</i></b><br><i>Security</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-001 updated=2026-12-03 by="Ntokozo Maselala" body=026934270edc -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-001 updated=2026-12-11 by="Ntokozo Maselala" body=7112920da0e2 -->
 
 # Access Control
 
@@ -57,7 +57,9 @@ See `08-api/authorization.md` for the role table. Implementation notes:
   `manage:labour_rates` or `view:sales_rfq` (ADR-060).
 - A working day is decided only by the Workshop Manager or the Director, never
   by whoever recorded, changed or submitted it, nor the person whose day it is
-  (`checkDecider`); Admin decides only by holding one of those roles.
+  (`checkDecider`); Admin decides only by holding one of those roles. A job card
+  is decided the same way, and only its own person, by the account linked to
+  their name on Recipients, fills it in, sends it or takes it back (ADR-073).
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/shared/authorization.ts`

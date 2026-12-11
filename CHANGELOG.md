@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-010</b></td>
 <td align="center"><b><i>Changelog</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-03 by="Ntokozo Maselala" body=6053f8adb77d -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-11 by="Ntokozo Maselala" body=81b85e70cc1b -->
 
 # Changelog
 
@@ -160,6 +160,26 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   trades on Recipients, the timekeeper's account, the public holidays (in
   Public holidays and in Closed days) and each running job's budget. The
   ClickUp import waits for a token or an export.
+- **Job cards** (ADR-073, amends ADR-032 and ADR-060, PR #239): from the day set
+  in Settings → Projects (`projects.jobCardsFrom`; blank, the default, is off),
+  every worker and contractor with a trade gets a card each working morning from
+  the plan, and fills in their own **timesheet** beside it on a phone: the hours,
+  and whether each job is finished. A step may now have a phase, steps that must
+  finish first and an order it waits for, and a crew member hours a day. The
+  Workshop Manager or the Director approves, sends back or reopens; approving
+  posts the working day and moves the plan. A card not sent by midnight at the
+  end of the next working day closes at zero. A new **HR** role uploads the
+  clocking system's Excel file or types clock times, and marks leave, sickness
+  and absence; hours for pay come from the clock times. A timesheet booking more
+  hours than its clock times hold goes back to its person as HR loads them.
+  **Job cards** replaces the Timesheets page (`/timesheets` leads there).
+  *Lunch starts* and *Lunch minutes* (12:00 and 60) join the overtime times in
+  Settings; an approved day keeps the rules it was approved with.
+  Upgrade: run migrations `20260101000100` (the `HR` role value) to
+  `20260101000104`: six tables, the `load:clock_times` permission and three
+  settings. 101 to 104 have tested rollbacks; 100 has none. No card goes out
+  until the start day is set: first link each worker's account on Recipients,
+  and give HR its role.
 - After sign-in, a timekeeper or technician lands on their own start page by
   default (unless Settings → General sends everyone to one page, or the
   sign-in followed a link to another page); the sign-in page and the sign-in
@@ -186,6 +206,8 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   and roadmap `13-project-management/roadmaps/project-control-roadmap.md`
   describe Project Control; the specification set, the READMEs and the
   orientation describe it too.
+- ADR-073, its process and the specification set describe job cards; the test,
+  migration and table counts are brought up to date.
 
 ### Tests
 

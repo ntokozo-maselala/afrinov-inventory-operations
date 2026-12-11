@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-006</b></td>
 <td align="center"><b><i>Developer Onboarding</i></b><br><i>Project Management</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-006 updated=2026-12-03 by="Ntokozo Maselala" body=a9f2b9f71ab7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-006 updated=2026-12-11 by="Ntokozo Maselala" body=e4f5cae438c0 -->
 
 # Developer Onboarding
 
@@ -255,7 +255,9 @@ Public holidays and in Closed days), and have Sales accept each running job's
 quotation as its budget (`../04-processes/project-control.md`, "Before the
 first day is recorded"; `../12-operations/deployment.md`, 7.5). In
 integration tests, `integration/project-control.real-http.test.ts` shows how
-a budget, crews and approved days are set up.
+a budget, crews and approved days are set up, and
+`integration/job-cards.real-http.test.ts` job cards (ADR-073), which stay off
+until `projects.jobCardsFrom` is set.
 
 ### Backups
 The `backup` service of the Compose stack (`apps/backend/backup`, ADR-037)

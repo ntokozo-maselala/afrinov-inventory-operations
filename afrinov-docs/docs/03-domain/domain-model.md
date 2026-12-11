@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-005</b></td>
 <td align="center"><b><i>Domain Model</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=f51dba0f03b9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-005 updated=2026-12-11 by="Ntokozo Maselala" body=30f438682838 -->
 
 # Domain Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Rack, PurchaseOrder and the quality and import concepts against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control concepts against 03de161, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Material, Rack, PurchaseOrder and the quality and import concepts against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control concepts against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 ## Core concepts and relationships
 ```
@@ -47,6 +47,9 @@ Project 1----* ProjectBudget (one current) 0..1----1 SalesRfq (a quotation is at
 ProjectStep 1----* ProjectStepCrew *----1 Recipient *----0..1 LabourRate (trade)
 Recipient 1----* Timesheet (one per day) 1----* TimeEntry *----0..1 ProjectStep, *----0..1 WorkActivity
 Timesheet 1----* TimesheetEvent
+Recipient 1----* JobCard (one per day) 1----* JobCardLine *----0..1 ProjectStep, *----0..1 WorkActivity; JobCard 0..1----0..1 Timesheet
+Recipient 1----* ClockTime (one per day); Recipient 1----* Absence (one per day)
+ProjectStep *----* ProjectStep (ProjectStepLink: starts after)
 ```
 
 ## Key attributes
@@ -76,6 +79,8 @@ Timesheet 1----* TimesheetEvent
   job's budget, crews and working days (ADR-060); see `entity-catalog.md`.
   A recipient who is a worker or contractor may have a trade
   (`labour_rate_id`).
+- **JobCard, JobCardLine, ClockTime, Absence, ClockingPerson, ProjectStepLink**:
+  each worker's day from the plan (ADR-073); see `entity-catalog.md`.
 - **GoodsReceipt**: id, number `GR-YYYY-NNNN`, optional PO, supplier,
   delivery/invoice reference, status, lines (material, location, quantity,
   optional PO line), received-by, received-at.
@@ -103,7 +108,7 @@ one dated opening-balance RECEIPT per item and location
 (`07-data/migration-strategy.md`).
 
 ## Evidence
-- `afrinov-platform/apps/backend/prisma/schema.prisma:102-475`; Project Control's models from `model ProjectBudget` (line 473) to `model TimesheetEvent` (line 648)
+- `afrinov-platform/apps/backend/prisma/schema.prisma:102-475`; Project Control's models from `model ProjectBudget` (line 473) to `model TimesheetEvent` (line 648) at 03de161, and job cards' from `model ProjectStepLink` to `model JobCardLine` at 03c6d0a
 - `afrinov-platform/apps/backend/src/modules/procurement/procurement.service.ts:1095` — `generatePONumber`, `formatPONumber`
 - `afrinov-platform/apps/backend/src/modules/quality/` — QualityPlan, QualityRecord, DataPackIndex, DataPack services
 - `afrinov-platform/apps/backend/src/modules/project-control/` — budget, timesheet, work activity and control services

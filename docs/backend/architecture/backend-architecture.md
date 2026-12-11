@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-BE-002</b></td>
 <td align="center"><b><i>Backend architecture</i></b><br><i>Backend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-03 by="Ntokozo Maselala" body=4108ff1c7b06 -->
+<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-11 by="Ntokozo Maselala" body=413919b3c331 -->
 
 # Backend architecture
 
@@ -80,7 +80,7 @@ flowchart LR
   SVC --> DB
   AUTH --> DB
   DB --> PG[("PostgreSQL 16")]
-  MIG["Prisma schema + 23 migrations<br/>seed and operator scripts"] --> PG
+  MIG["Prisma schema + 104 migrations<br/>seed and operator scripts"] --> PG
   DOC["OpenAPI document and Swagger UI"] -. "enabled by config" .-> SRV
   EV["In-process domain events"] -. "no runtime handlers found" .-> SVC
   CI["GitHub Actions checks + Postgres integration"] --> RT
@@ -96,7 +96,7 @@ not run in this environment.
 The module names mounted by `server.ts` are `identity`, `inventory`,
 `procurement`, `sales`, `operations`, `quality`, `project-control`,
 `reporting`, `settings`, `audit`, `backups`, `data-exceptions`, and
-`health` (re-checked against `03de161` on 2026-12-03). Project Control's
+`health` (re-checked against `03c6d0a` on 2026-12-11). Project Control's
 budget acceptance (`/sales-rfqs/:id/accept-budget`) is registered only with
 procurement on, as the Sales RFQs are. `migration` contains file/workbook helpers but is
 not mounted as an HTTP module. Procurement route registration is conditional:
@@ -111,7 +111,7 @@ RFQ, purchase-order, goods-receipt and Sales endpoints are omitted when
 | `sales` | Sales RFQs, their quotation PDF, labour rates | Reads the project's Procurement RFQ quotes and the labour rates; writes nothing in procurement |
 | `operations` | Projects, their schedules of steps, recipients and PINs | Inventory movement validation and reporting references; a project's close reads open orders, RFQs, loans, write-offs and issue requests and its timesheets not approved (ADR-060), and, to complete it (not to cancel it), its schedules and quality file |
 | `quality` | Quality plans, records and files, data pack index and data pack, their PDFs | Reads projects and users' roles; moves no stock; files kept in PostgreSQL |
-| `project-control` | Budgets, working days, workshop activities, overtime rules, project figures, capacity, overtime report, overview (ADR-060) | Freezes an approved Sales RFQ; records time on operations' steps; reads orders and the ledger for spend and material; a project's close reads its unapproved days; moves no stock |
+| `project-control` | Budgets, working days, workshop activities, overtime rules, project figures, capacity, overtime report, overview (ADR-060); job cards, clock times, absences and hours for pay (ADR-073) | Freezes an approved Sales RFQ; records time on operations' steps; reads orders and the ledger for spend and material; a project's close reads its unapproved days; an approved job card moves operations' steps; moves no stock |
 | `reporting` | Current stock, movement, value, consumption, month-end, exports; month close | Queries across inventory, project, procurement, settings and identity tables; month close writes its own records |
 | `settings` | Typed settings, defaults, cache | Used by inventory, procurement and reports |
 | `audit` | Audit and activity reads | Feature writes persist audit rows through Prisma |

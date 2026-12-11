@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-001</b></td>
 <td align="center"><b><i>Business Capability Map</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-001 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=67879aa2a470 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-001 updated=2026-12-11 by="Ntokozo Maselala" body=1d60ed0d8e87 -->
 
 # Business Capability Map
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; map and statuses against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control row against PR #234, 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; map and statuses against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control row against PR #234, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 ```
                               AFRINOV OPERATIONS
@@ -61,7 +61,9 @@
 | Finance/GL integration | Strategic | Future | Not built |
 | Job tracking (schedules, steps, chart, board of open jobs) | Supporting | Yes | Implemented, phases 0 to 4 (ADR-032, `13-project-management/roadmaps/project-tracking-roadmap.md`); moving off ClickUp not started |
 | Project Control (budgets, crews, timesheets and overtime, capacity, project report) | Supporting | Yes | Implemented (ADR-060, `13-project-management/roadmaps/project-control-roadmap.md`); the ClickUp import waits for a token or export |
-| Step dependencies, milestones, resource levelling | External / not this system | Future or never | Not built (ADR-060) |
+| Job cards (daily work from the plan, own timesheet, clock times, hours for pay) | Supporting | Yes | Implemented (ADR-073, `04-processes/project-control.md`); off until a start day is set |
+| Step dependencies (what must finish first) | Supporting | Yes | Implemented (ADR-073) |
+| Milestones, resource levelling | External / not this system | Future or never | Not built (ADR-060) |
 | Payroll/HR | External | Never (this system) | Not built |
 
 Status per `03-domain/business-transactions.md` and

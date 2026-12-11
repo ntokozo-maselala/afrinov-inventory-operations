@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-020</b></td>
 <td align="center"><b><i>Project Control Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>06/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-020 updated=2026-12-06 by="Sbonakaliso Ngcobo" body=f42a5d81006a -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-020 updated=2026-12-11 by="Ntokozo Maselala" body=28070dc61dfb -->
 
 # Project Control Roadmap
 
-**Status:** IN REVIEW · **Owner:** Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02
+**Status:** IN REVIEW · **Owner:** Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 What the projects meeting of 25 November 2026 asked for, and what was built
 on 2 December 2026 on the owner's order and answers (ADR-060). The process is
@@ -40,6 +40,7 @@ baselines and the board come from the
 | P4 | Monthly capacity by person and trade; "can we take this job?" | Built |
 | P5 | Project report (screen, Excel, PDF), at-risk flag, hours and budget columns on the board, Project control overview | Built |
 | P6 | Moving off ClickUp: cut-over and import | Not started: the import waits for a ClickUp token or export (D7) |
+| P7 | Job cards from the plan, with the timesheet beside them; step dependencies; clock times and hours for pay (ADR-073, asked for by the Director on 7 Dec 2026) | Built and merged (PR #239); off until `projects.jobCardsFrom` is set |
 
 ## Requirements and where they are met
 
@@ -86,9 +87,9 @@ Verification: **IT** `integration/project-control.real-http.test.ts` (real HTTP,
 
 | # | The sources | Decided by | Outcome |
 |---|---|---|---|
-| X1 | The page's crew sheet: the Workshop Manager confirms hours per step, no clock times, no approval (D4). The directive: clock-in/out, submission, approval, rejection | Owner, 2 Dec | A timekeeper records clock times and stretches; the Workshop Manager approves |
+| X1 | The page's crew sheet: the Workshop Manager confirms hours per step, no clock times, no approval (D4). The directive: clock-in/out, submission, approval, rejection | Owner, 2 Dec | A timekeeper records clock times and stretches; the Workshop Manager approves. Once job cards start (ADR-073), each worker sends their own and HR loads the clock times |
 | X2 | The page: overtime is load over 100% (D6). The directive: weekday after 17:00, Saturday 1.5×, Sunday 2×, "verify" | Owner, 2 Dec | Owner's rules, each a setting; public holidays 2× |
-| X3 | The directive: dependencies and milestones. The page and ADR-032: out | Owner, 2 Dec | Out; recorded in ADR-060 |
+| X3 | The directive: dependencies and milestones. The page and ADR-032: out | Owner, 2 Dec | Out; recorded in ADR-060. Dependencies came in with ADR-073, 7 Dec; milestones stay out |
 | X4 | The pack: ClickUp import a Must (BR-015). ADR-032: not imported. The page: import open jobs (D7) | Owner, 2 Dec | Deferred until a token or export exists |
 | X5 | The pack: a Finance role | Page (D3) | No Finance role: rand to `view:project_budget` |
 | X6 | The pack: FR-005, RULE-003, AC-005 (a "contract" record) | Page | Void: "contract" is "Gantt chart" misheard |
@@ -101,7 +102,8 @@ Verification: **IT** `integration/project-control.real-http.test.ts` (real HTTP,
   the project figures for each open job). Fine for tens of jobs; for hundreds,
   aggregate in SQL.
 - **Capacity spreads a plan evenly** over the step's remaining working days;
-  it doesn't level resources or know leave.
+  it doesn't level resources or know leave, though HR marks leave for job
+  cards (ADR-073).
 - **The demo build** (frontend only) shows a notice where Project Control
   would be: its in-memory API has no figures to offer.
 - **ClickUp** stays the record of hours until its cut-over (P6).

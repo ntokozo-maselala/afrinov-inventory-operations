@@ -4,16 +4,17 @@
 <td width="104" align="center"><img src="../../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-BE-005</b></td>
 <td align="center"><b><i>Backend system inventory</i></b><br><i>Backend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-BE-005 updated=2026-12-03 by="Ntokozo Maselala" body=78d1d144791c -->
+<!-- /afrinov:document-control id=AFRI-OMS-BE-005 updated=2026-12-11 by="Ntokozo Maselala" body=faec22b4191e -->
 
 # Backend system inventory
 
 **Evidence date:** 2026-10-23; the module rows, runtime dependencies and
 timers re-checked against `6bcf296` on 2026-12-02, and the module rows and
-migration count against `03de161` on 2026-12-03. This
+migration count against `03de161` on 2026-12-03; the project control row,
+migration count and timers again against `03c6d0a` on 2026-12-11. This
 inventory describes the code in
 [`afrinov-platform/apps/backend`](../../../afrinov-platform/apps/backend/).
 
@@ -54,7 +55,7 @@ for environment behavior.
 | `src/modules/operations/` | Projects, their schedules of steps (job tracking), and issue recipients with their counter PINs. |
 | `src/modules/sales/` | Sales RFQs, their costing and quotation PDF, and labour rates; conditional on `PROCUREMENT_ENABLED`. |
 | `src/modules/quality/` | Quality Control (ADR-049 to ADR-059): plans, records, the data pack index and data pack, and the PDFs drawn for them (pdfkit, merged with `pdf-lib`). Takes uploads as `application/octet-stream`, up to 10 MB, in a scope of its own. |
-| `src/modules/project-control/` | Project Control (ADR-060): budgets from an approved Sales RFQ, working days and their events, workshop activities, the overtime rules (`time-rules.ts`), and every project figure, capacity, the overtime report and the overview (`control.service.ts`). Rand is cut on the server (`controlViewer`). |
+| `src/modules/project-control/` | Project Control (ADR-060): budgets from an approved Sales RFQ, working days and their events, workshop activities, the overtime rules (`time-rules.ts`), and every project figure, capacity, the overtime report and the overview (`control.service.ts`). Rand is cut on the server (`controlViewer`). Job cards (ADR-073, `job-card.*.ts`): cards from the plan, clock times, absences and hours for pay. |
 | `src/modules/data-exceptions/` | The Data to check API over the rows the workbook import writes (ADR-048). |
 | `src/modules/backups/` | Reads `backup_runs` for the Dashboard and Settings (ADR-037). |
 | `src/modules/reporting/` | Stock and movement reports, consumption and month-end calculations, CSV/XLSX/PDF-oriented exports. Uses data from Prisma and inventory helpers. |
@@ -66,18 +67,20 @@ for environment behavior.
 | `src/openapi/document.ts` | Static OpenAPI document assembled from route schemas/operations and conditionally served by Swagger plugins. |
 | `scripts/` | Admin password rotation, diagnostics, workbook/supplier imports, and rack/location conversion. Several scripts write to the `DATABASE_URL` database. |
 | `integration/` | Real-socket API tests against a real PostgreSQL database; rows are left behind and are isolated by random suffixes, not rolled back. |
-| `prisma/schema.prisma`, `prisma/migrations/`, `prisma/rollbacks/` | PostgreSQL schema definition, 90 ordered SQL migration folders at `03de161`, and tested rollback scripts for most migrations from 73 on (ADR-047; none for 76, 83 or 88, each of which adds an enum value Postgres can't remove). |
+| `prisma/schema.prisma`, `prisma/migrations/`, `prisma/rollbacks/` | PostgreSQL schema definition, 104 ordered SQL migration folders at `03c6d0a`, and tested rollback scripts for most migrations from 73 on (ADR-047; none for 76, 83, 88, 91, 93, 96 or 100, each of which adds an enum value Postgres can't remove). |
 
 The module folders organize a **modular monolith**, not separately deployable
 services. There is no queue, job scheduler library, remote service client,
 blob store, external authentication provider, or metrics/tracing client in
-this backend's runtime dependency graph. Two in-process timers started from
+this backend's runtime dependency graph. Three in-process timers started from
 `server.ts` stand in for a scheduler: a prune sweep, run at start-up and then hourly (`setInterval`), that removes
 expired idempotency keys, removes slip signatures and photos past
 `inventory.receiptImageKeepMonths` (the confirmation stays), and removes
-sign-in log rows older than 12 months; and the stock reconciliation job,
+sign-in log rows older than 12 months; the stock reconciliation job,
 which ticks at start-up and hourly and runs the stock check once a day
-(ADR-047). Excel and PDF libraries (exceljs, pdfkit, and `pdf-lib` for
+(ADR-047); and the job cards job, which ticks at start-up and every five
+minutes, issuing the morning's cards and closing those past their cut-off
+(ADR-073). Excel and PDF libraries (exceljs, pdfkit, and `pdf-lib` for
 merging the quality data pack's filed PDFs and images) produce files
 in-process. Reports and exports are built in memory and sent straight to the
 client, not stored; what is stored, in PostgreSQL rather than on disk, is
