@@ -4,22 +4,23 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-10-004</b></td>
 <td align="center"><b><i>Authorization Model</i></b><br><i>Security</i></td>
-<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-004 updated=2026-12-08 by="Ntokozo Maselala" body=fdf996c21afa -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-004 updated=2026-12-14 by="Ntokozo Maselala" body=0b2e922fdbb0 -->
 
 # Authorization Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; permission count and role-based decisions against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 and 101) against PR #239, 2026-12-08
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; permission count and role-based decisions against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 and 101) against PR #239, 2026-12-08; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14
 
 Permission = (action, resource-type), written `action:resource`, e.g.
-`create:purchase_order`, `approve:purchase_order`, `issue:inventory`; 52
+`create:purchase_order`, `approve:purchase_order`, `issue:inventory`; 53
 codes are defined, among them `view:quality`, `manage:quality` and
 `contribute:quality` (ADR-049, ADR-056), `manage:data_exceptions`
 (ADR-048), and `view:project_budget`, `accept:project_budget`,
 `record:time`, `approve:time` and `view:time` (ADR-060), and
-`load:clock_times` (ADR-073).
+`load:clock_times` (ADR-073), and `view:workload` (ADR-074): without it, whoever
+manages an open project sees who is busy, and anyone else only themselves.
 
 A few decisions also depend on the person, not only on a permission: a
 purchase order's signers by role and value (ADR-030); a project issue

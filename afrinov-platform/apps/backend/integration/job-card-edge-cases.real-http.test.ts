@@ -69,6 +69,8 @@ describe('Job cards on a real working day', () => {
   }
   const tick = (day: string) => tickJobCards(new Date(`${day}T05:30:00Z`));
   const cardOf = async (id: string, day: string) => (await wm<{ cards: Card[] }>('GET', `/job-cards/day/${day}`)).body.cards.find((c) => c.recipient.id === id)!;
+  /** Their row on Who is busy for a day, as the Workshop Manager sees it. */
+  const busyOf = async (id: string, day: string) => (await wm<{ people: Array<{ totals: { unallocatedMinutes: number; provisional: boolean; overtimeMinutes: number }; unallocatedDays: number }> }>('GET', `/job-cards/workload?from=${day}&to=${day}&recipientId=${id}`)).body.people[0];
   /** Their card for a day, open to be filled in. */
   async function open(id: string, day: string) {
     await tick(day);
@@ -242,6 +244,8 @@ describe('Job cards on a real working day', () => {
     expect(pay(busy.id)).toMatchObject({ days: 1, minutes: 720, split: { ordinary: 540, weekdayOvertime: 180 } });
     expect(report.rows.find((r) => r.recipient.id === busy.id && r.workDate === MON)).toMatchObject({ minutes: 360, paidMinutes: 720, overtimeMinutes: 180 });
     expect(pay(early.id)).toMatchObject({ minutes: 600, split: { ordinary: 480, weekdayOvertime: 120 } });
+    // Who is busy has the same overtime as Timesheets.
+    expect([(await busyOf(early.id, MON))!.totals.overtimeMinutes, (await busyOf(busy.id, MON))!.totals.overtimeMinutes]).toEqual([120, 180]);
     // Never sent, so closed at zero for the job, and still paid.
     expect(report.rows.find((r) => r.recipient.id === idle.id && r.workDate === MON)).toMatchObject({ status: 'CLOSED', minutes: 0, unallocatedMinutes: 540, provisional: false, paidMinutes: 540 });
     expect(pay(away.id)).toMatchObject({ days: 0, leave: 2 });
@@ -249,6 +253,10 @@ describe('Job cards on a real working day', () => {
     const some = await timesheetReport({ from: MON, to: WED, status: 'APPROVED' });
     expect(some.rows.some((r) => r.recipient.id === idle.id)).toBe(false);
     expect(some.pay.find((p) => p.recipient.id === idle.id)?.minutes).toBe(540);
+    // Reopened, the early start is no longer approved, on either page.
+    expect((await wm('POST', `/job-cards/${tenHours.id}/reopen`, { reason: 'Check the start' })).status).toBe(200);
+    const again = (await timesheetReport({ from: MON, to: MON })).rows.find((r) => r.recipient.id === early.id)!;
+    expect([again.overtimeMinutes, (await busyOf(early.id, MON))!.totals.overtimeMinutes]).toEqual([0, 0]);
   });
 
   it('unallocated time is settled by sending and the clock times, and moves neither pay nor the project', async () => {
@@ -258,7 +266,7 @@ describe('Job cards on a real working day', () => {
     const figures = async (id: string) => {
       const row = (await timesheetReport({ from: MON, to: MON, recipientId: id })).rows[0]!;
       const card = await cardOf(id, MON);
-      const onBusy = (await wm<{ people: Array<{ recipient: { id: string } }> }>('GET', `/job-cards/busy/${MON}`)).body.people.find((p) => p.recipient.id === id);
+      const onBusy = (await busyOf(id, MON))!.totals;
       // The card, Who is busy and Timesheets say the same.
       const { unallocatedMinutes, provisional } = row;
       expect(card).toMatchObject({ unallocatedMinutes, provisional });
@@ -300,8 +308,7 @@ describe('Job cards on a real working day', () => {
     expect(await cardOf(w.id, MON)).toBeUndefined();
     await tick(TUE);
     expect(await cardOf(w.id, TUE)).toBeUndefined();
-    const busy = await wm<{ people: Array<{ recipient: { id: string } }> }>('GET', `/job-cards/busy/${TUE}`);
-    expect(busy.body.people.some((p) => p.recipient.id === w.id)).toBe(false);
+    expect(await busyOf(w.id, TUE)).toBeUndefined();
     await clock(WED, w.id, '07:00', '16:00');
     expect(await prisma.absence.count({ where: { recipientId: w.id, workDate: new Date(WED) } })).toBe(0);
     expect((await mark('SICK', WED, WED)).status, 'clocked in').toBe(409);
@@ -497,8 +504,7 @@ describe('Job cards on a real working day', () => {
     expect((await cardOf(w.id, sat)).lines.map((l) => [l.stepName, l.plannedMinutes])).toEqual([['A', 240], ['B', 120]]);
     for (const hours of [6, null]) await expect(give('A', hours, at('06:10'))).rejects.toThrow(/already on .* job card/);
     await prisma.jobCard.updateMany({ where, data: { status: 'SUBMITTED' } });
-    const busy = await wm<{ people: Array<{ recipient: { id: string }; unallocatedDays: number }> }>('GET', `/job-cards/busy/${sat}`);
-    expect(busy.body.people.find((p) => p.recipient.id === w.id)!.unallocatedDays).toBe(0);
+    expect((await busyOf(w.id, sat))!.unallocatedDays).toBe(0);
   });
 
   it('weekend work on a job finished or cancelled since, or by someone taken off it, does not go out', async () => {
@@ -892,8 +898,7 @@ describe('Job cards on a real working day', () => {
       expect([w.id, idle.id].map((id) => times.find((p) => p.recipient.id === id)!.atWorkMinutes)).toEqual([510, 480]);
       // And Who is busy counts its overtime by the times it was approved with.
       await overtimeFrom('15:00');
-      const busy = await wm<{ people: Array<{ recipient: { id: string }; overtimeMinutes: number; unallocatedMinutes: number }> }>('GET', `/job-cards/busy/${MON}`);
-      expect(busy.body.people.find((p) => p.recipient.id === w.id)).toMatchObject({ overtimeMinutes: 0, unallocatedMinutes: 0 });
+      expect((await busyOf(w.id, MON))!.totals).toMatchObject({ overtimeMinutes: 0, unallocatedMinutes: 0 });
       await overtimeFrom('17:00');
       const report = await timesheetReport({ from: MON, to: MON });
       const row = (id: string) => report.rows.find((r) => r.recipient.id === id);

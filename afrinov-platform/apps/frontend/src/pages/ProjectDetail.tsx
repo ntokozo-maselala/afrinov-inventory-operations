@@ -31,7 +31,7 @@ import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { PROJECT_STATUS_TONE, projectStatusLabel, type ProjectStatus } from '../lib/projectStatus';
 import {
-  SCHEDULE_STATUS_LABEL, SCHEDULE_STATUS_TONE, actualOf, canChangeSchedules, formatDay, isOpenSchedule, latenessOf, stepDays, stepVariance,
+  SCHEDULE_STATUS_LABEL, SCHEDULE_STATUS_TONE, actualOf, canChangeSchedules, crewText, formatDay, isOpenSchedule, latenessOf, stepDays, stepVariance,
 } from '../lib/projectSchedule';
 import { parseClosedDays } from '../lib/workingDays';
 import { today } from '../lib/dates';
@@ -466,9 +466,9 @@ function StepRow({ schedule, step: st, canChange, canRework, onAction, procureme
       </td>
       <td className="py-2 pr-2">
         {st.assignee?.name ?? <span className="text-surface-400">Nobody yet</span>}
-        {(st.crew ?? []).length > 0 && (
+        {(st.crewCount ?? st.crew?.length ?? 0) > 0 && (
           <div className="text-xs text-surface-600 mt-0.5" aria-label={`Crew of ${st.name}`}>
-            {(st.crew ?? []).map((c) => `${c.name} ${hoursText(c.plannedHours)}`).join(', ')}
+            {crewText((st.crew ?? []).map((c) => `${c.name} ${hoursText(c.plannedHours)}`), st.crewCount)}
             <span className="text-surface-500"> · {hoursText(st.plannedHours)} planned</span>
           </div>
         )}

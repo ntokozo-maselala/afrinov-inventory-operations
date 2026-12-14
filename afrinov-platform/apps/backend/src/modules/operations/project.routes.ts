@@ -6,6 +6,7 @@ import { PermissionCode } from '../../shared/permissions.js';
 import { requirePermission, userHasPermission } from '../../shared/authorization.js';
 import { Errors } from '../../shared/errors.js';
 import { idempotentMutation } from '../../shared/idempotency.js';
+import { workloadViewer } from '../project-control/workload-scope.js';
 
 const projectStatusEnum = z.enum(PROJECT_STATUSES as [ProjectStatus, ...ProjectStatus[]]);
 
@@ -181,7 +182,8 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
   });
 
   // ── Schedules and steps ────────────────────────────────────────────────
-  // Anyone signed in can see them; only the project's manager and Admin change them.
+  // Anyone signed in can see them; only the project's manager and Admin change them. The names on
+  // a crew are cut to what the reader may see (ADR-074).
   app.get('/project-step-templates', { preHandler: [app.authenticate] }, async () => ProjectScheduleService.templates());
 
   // The board of open jobs, and the signed-in user's own steps (Phase 3).
@@ -194,7 +196,7 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
 
   app.get('/projects/:projectNumber/schedules', { preHandler: [app.authenticate] }, async (req) => {
     const projectNumber = decodeURIComponent((req.params as { projectNumber: string }).projectNumber);
-    return ProjectScheduleService.listForProject(projectNumber);
+    return ProjectScheduleService.listForProject(projectNumber, await workloadViewer(req));
   });
 
   app.post('/projects/:projectNumber/schedules', { preHandler: [app.authenticate] }, async (req, reply) => {
@@ -213,7 +215,7 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
   });
 
   app.get('/project-schedules/:id', { preHandler: [app.authenticate] }, async (req) => {
-    return ProjectScheduleService.get((req.params as { id: string }).id);
+    return ProjectScheduleService.get((req.params as { id: string }).id, await workloadViewer(req));
   });
 
   app.patch('/project-schedules/:id', { preHandler: [app.authenticate] }, async (req) => {

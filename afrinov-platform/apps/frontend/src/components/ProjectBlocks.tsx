@@ -2,7 +2,7 @@
 // right of the steps that must finish before it, so what waits for what, and
 // what can run side by side, reads at a glance.
 import type { ProjectSchedule, ScheduleStep } from '../api/types';
-import { formatSpan } from '../lib/projectSchedule';
+import { crewText, formatSpan } from '../lib/projectSchedule';
 import { today } from '../lib/dates';
 
 const W = 200;
@@ -73,7 +73,7 @@ export function ProjectBlocks({ schedule }: { schedule: ProjectSchedule }) {
                   style={{ left: x(s.id), top: y(s.id), width: W, height: H }}>
                   <div className="font-medium text-sm text-surface-900 truncate" title={s.name}>{s.position}. {s.name}</div>
                   <div className="text-surface-600">{start || end ? formatSpan(start, end) : 'No dates yet'}</div>
-                  <div className="text-surface-500 truncate">{[s.phase, (s.crew ?? []).map((c) => c.name).join(', ') || 'Nobody yet'].filter(Boolean).join(' · ')}</div>
+                  <div className="text-surface-500 truncate">{[s.phase, crewText((s.crew ?? []).map((c) => c.name), s.crewCount) || 'Nobody yet'].filter(Boolean).join(' · ')}</div>
                   <div className={`absolute bottom-2 left-2 ${late ? 'text-warning-700' : 'text-surface-600'}`}>{s.done ? 'Finished' : `${s.progress}% done`}{late && ', late'}</div>
                   {waits.length > 0 && <span className="sr-only">After {waits.join(', ')}</span>}
                 </li>

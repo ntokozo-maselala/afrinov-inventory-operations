@@ -50,6 +50,7 @@ import { SalesRfqService } from '../sales/sales-rfq.service.js';
 import { ProjectBudgetService, budgetView, labourByRole } from './budget.service.js';
 import { sentLeft, sentTime, workKey } from './job-card.sent.js';
 import { EMPTY_SPLIT, addSplits, overtimeMinutesOf, type TimeSplit } from './time-rules.js';
+import { EVERYONE, inScope, type WorkloadScope } from './workload-scope.js';
 
 const D = (v: Prisma.Decimal | number | string | null | undefined) => new Prisma.Decimal(v ?? 0);
 const hrs = (minutes: number | Prisma.Decimal) => D(minutes).dividedBy(60);
@@ -66,6 +67,8 @@ export interface ControlViewer {
   seesSales: boolean;
   /** view:quality, or the project's own manager: the quality section. */
   seesQuality: boolean;
+  /** Whose names and hours they see on its crews (ADR-074); of the rest, how many people and their hours together. */
+  crews: WorkloadScope;
 }
 
 async function closedDays(): Promise<ReadonlySet<string>> {
@@ -219,7 +222,8 @@ export const ControlService = {
     const project = await prisma.project.findUnique({ where: { projectNumber }, select: { projectNumber: true, name: true, client: true, status: true, active: true, managerId: true, manager: { select: { id: true, name: true } } } });
     if (!project) throw Errors.notFound('Project');
     const [{ schedules, totals }, budget, time, rates] = await Promise.all([
-      ProjectScheduleService.listForProject(projectNumber),
+      // Everyone's hours count here; the names are cut from the answer below.
+      ProjectScheduleService.listForProject(projectNumber, EVERYONE),
       ProjectBudgetService.current(projectNumber),
       timeOnProject(projectNumber),
       prisma.labourRate.findMany({ select: { id: true, role: true, hourlyRate: true } }),
@@ -397,7 +401,8 @@ export const ControlService = {
         booked: h2(s.crew.reduce((x, c) => x.plus(c.booked), D(0))),
         pending: h2(s.crew.reduce((x, c) => x.plus(c.pending), D(0))),
         forecast: h2(s.crew.reduce((x, c) => x.plus(c.forecast), D(0))),
-        crew: s.crew.map((c) => ({
+        crewCount: s.crew.length,
+        crew: s.crew.filter((c) => inScope(viewer.crews, c.recipientId)).map((c) => ({
           recipientId: c.recipientId, name: c.name, onCrew: c.onCrew, trade: c.tradeId ? rateOf.get(c.tradeId)?.role ?? null : null,
           planned: h2(c.planned), booked: h2(c.booked), pending: h2(c.pending), forecast: h2(c.forecast), left: h2(c.left),
         })),
@@ -421,12 +426,12 @@ export const ControlService = {
    * forecast. Built from the same definitions, OVERVIEW_PARALLEL projects at
    * a time, so the board waits for the slowest of a few, not the sum of all.
    */
-  async overview(viewer: Omit<ControlViewer, 'seesQuality'>) {
+  async overview(viewer: Omit<ControlViewer, 'seesQuality' | 'crews'>) {
     const board = await ProjectScheduleService.board();
     const projectNumbers = [...new Set(board.map((b) => b.projectNumber))];
     const one = async (projectNumber: string) => {
       const isManager = board.find((b) => b.projectNumber === projectNumber)?.manager?.id === viewer.id;
-      const c = await ControlService.project(projectNumber, { ...viewer, seesMoney: viewer.seesMoney || isManager, seesQuality: false });
+      const c = await ControlService.project(projectNumber, { ...viewer, seesMoney: viewer.seesMoney || isManager, seesQuality: false, crews: { all: false, recipientId: null } });
       return {
         projectNumber, name: c.project.name, manager: c.project.manager, progress: c.schedule.progress, daysLate: c.schedule.daysLate,
         forecastEnd: c.schedule.forecastEnd, daysPastDue: c.schedule.daysPastDue,

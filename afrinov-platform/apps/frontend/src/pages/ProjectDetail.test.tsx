@@ -59,7 +59,7 @@ const CONTROL = {
     byTrade: [{ labourRateId: 'ga', role: 'General Assistants', allowed: '96.00', planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00', remaining: '56.00', overAllowance: true, allowanceUsed: false }],
   },
   steps: [{ stepId: 's2', scheduleId: 'sch-1', scheduleName: 'Main', name: 'Manufacturing', done: false, planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00',
-    crew: [{ recipientId: 'r-1', name: 'Sipho', onCrew: true, trade: 'General Assistants', planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00', left: '62.00' }] }],
+    crewCount: 1, crew: [{ recipientId: 'r-1', name: 'Sipho', onCrew: true, trade: 'General Assistants', planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00', left: '62.00' }] }],
   spend: null,
   margin: null,
   materials: { items: [], byRecipient: [] },
@@ -413,6 +413,13 @@ describe('ProjectDetail', () => {
     fireEvent.change(within(dialog).getByLabelText('Planned hours for Sipho'), { target: { value: '12.5' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save crew' }));
     await waitFor(() => expect(mockPut).toHaveBeenCalledWith('/project-steps/s1/crew', { crew: [{ recipientId: 'r-1', plannedHours: 12.5 }] }, { idempotencyKey: expect.any(String) }));
+  });
+
+  it('says how many people are on a step to someone who may not see their names', async () => {
+    auth.user = { id: 'u-other', roles: ['TECHNICIAN'] };
+    scheduleList = [{ ...active(), steps: [{ ...active().steps[0]!, crew: [], crewCount: 3, plannedHours: '24.00' }] }];
+    renderPage();
+    expect((await screen.findAllByLabelText(/^Crew of /))[0]).toHaveTextContent('3 people · 24 h planned');
   });
 
   it('gives out weekend work to the crew, on a closed day only, retry-safe', async () => {

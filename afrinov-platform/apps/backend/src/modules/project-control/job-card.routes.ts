@@ -9,6 +9,8 @@ import { parseDay } from '../../shared/working-days.js';
 import { idempotentMutation } from '../../shared/idempotency.js';
 import { JobCardService, type CardActor } from './job-card.service.js';
 import { JobCardReports } from './job-card.reports.js';
+import { MAX_WORKLOAD_DAYS, workload } from './workload.service.js';
+import { workloadScope, workloadViewer } from './workload-scope.js';
 import { timesheetReport, timesheetXlsx, type TimesheetFilter } from './timesheet-report.js';
 import { jobCardsPdf } from './job-card-pdf.js';
 
@@ -33,6 +35,13 @@ export const timesheetReportQuerySchema = z.object({
   to: day,
   status: z.enum(['OPEN', 'SUBMITTED', 'RETURNED', 'APPROVED', 'CLOSED']).optional(),
   recipientId: z.uuid().optional(),
+});
+export const workloadQuerySchema = z.object({
+  from: day,
+  to: day,
+  /** One person, for those who see everyone; anyone else gets their own whoever they ask for. */
+  recipientId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).max(1000).optional(),
 });
 export const jobCardReasonSchema = z.object({ reason: z.string().min(1).max(500) });
 export const clockTimesSchema = z.object({
@@ -59,11 +68,21 @@ const dateOf = (req: FastifyRequest) => {
   return d.data;
 };
 
+function checkRange(q: { from: string; to: string }, most: number): void {
+  if (q.to < q.from) throw Errors.validation('The period ends on or after the day it starts.');
+  if (parseDay(q.to)!.getTime() - parseDay(q.from)!.getTime() >= most * 86_400_000) throw Errors.validation(`Ask for at most ${most} days at a time.`);
+}
+
 function reportFilter(req: FastifyRequest): TimesheetFilter {
   const q = parse(timesheetReportQuerySchema, req.query, 'timesheet filter');
-  if (q.to < q.from) throw Errors.validation('The period ends on or after the day it starts.');
-  if (parseDay(q.to)!.getTime() - parseDay(q.from)!.getTime() >= MAX_REPORT_DAYS * 86_400_000) throw Errors.validation(`Ask for at most ${MAX_REPORT_DAYS} days at a time.`);
+  checkRange(q, MAX_REPORT_DAYS);
   return q;
+}
+
+/** Everyone's cards and timesheets of a day: who is busy, and their clock times with it (ADR-074). */
+async function requireEveryone(req: FastifyRequest): Promise<void> {
+  await requirePermission(req, PermissionCode.ViewWorkload);
+  await requirePermission(req, PermissionCode.ViewTime);
 }
 
 async function cardActor(req: FastifyRequest): Promise<CardActor> {
@@ -74,15 +93,19 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
   const signedIn = { preHandler: [app.authenticate] };
 
   // Anyone's own card: whose it is comes from the account, never the request.
-  app.get('/job-cards/mine', signedIn, async (req) => JobCardService.mine(await cardActor(req)));
+  app.get('/job-cards/mine', signedIn, async (req) => ({
+    ...await JobCardService.mine(await cardActor(req)),
+    /** Who is busy shows them everyone, not only themselves. */
+    seesWorkload: (await workloadScope(await workloadViewer(req))).all,
+  }));
 
   app.get('/job-cards/day/:date', signedIn, async (req) => {
-    await requirePermission(req, PermissionCode.ViewTime);
+    await requireEveryone(req);
     return JobCardService.day(dateOf(req), await cardActor(req));
   });
 
   app.get('/job-cards/day/:date/print', signedIn, async (req, reply) => {
-    await requirePermission(req, PermissionCode.ViewTime);
+    await requireEveryone(req);
     const date = dateOf(req);
     const { cards } = await JobCardService.day(date, await cardActor(req));
     if (!cards.length) throw Errors.notFound('Job cards for that day');
@@ -90,13 +113,15 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/job-cards/waiting', signedIn, async (req) => {
-    await requirePermission(req, PermissionCode.ViewTime);
+    await requireEveryone(req);
     return JobCardService.waiting(await cardActor(req));
   });
 
-  app.get('/job-cards/busy/:date', signedIn, async (req) => {
-    await requirePermission(req, PermissionCode.ViewTime);
-    return JobCardReports.busy(dateOf(req));
+  // Who is busy: anyone signed in may ask; whose rows come back is the server's answer, not the request's.
+  app.get('/job-cards/workload', signedIn, async (req) => {
+    const q = parse(workloadQuerySchema, req.query, 'range');
+    checkRange(q, MAX_WORKLOAD_DAYS);
+    return workload(q, await workloadScope(await workloadViewer(req)), await userHasPermission(req, PermissionCode.ViewTime));
   });
 
   // Every timesheet of a period, approved or not.

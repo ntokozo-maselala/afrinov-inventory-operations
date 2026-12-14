@@ -238,7 +238,7 @@ export function ProjectStepForm({ schedule, step, users, closedDays, finishOn, o
                   <Field label="Actual end" htmlFor="step-fend" help="When it is now due to finish.">
                     <Input id="step-fend" type="date" value={forecastEnd} onChange={(e) => setForecastEnd(e.target.value)} />
                   </Field>
-                  <Field label="Progress (%)" htmlFor="step-progress" help={step?.crew?.length ? 'With job cards on, it comes from the crew’s timesheets.' : '0 to 99 until it is finished.'}>
+                  <Field label="Progress (%)" htmlFor="step-progress" help={step?.crewCount ?? step?.crew?.length ? 'With job cards on, it comes from the crew’s timesheets.' : '0 to 99 until it is finished.'}>
                     <Input id="step-progress" type="number" inputMode="numeric" min={0} max={99} step={5} value={progress} onChange={(e) => setProgress(e.target.value)} />
                   </Field>
                 </div>

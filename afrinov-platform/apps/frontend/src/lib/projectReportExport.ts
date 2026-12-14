@@ -4,6 +4,7 @@
 // margin, quality) is left out of the file too. One table definition feeds both
 // files, so they can't disagree.
 import { nothingFlagged, type ControlFigures } from './projectControl';
+import { crewText } from './projectSchedule';
 
 export type CellKind = 'text' | 'hours' | 'money' | 'qty';
 
@@ -62,7 +63,15 @@ export function reportFile(f: ControlFigures): ReportFile {
     {
       heading: 'Hours by step and person',
       columns: [{ header: 'Step', kind: 'text' }, { header: 'Person', kind: 'text' }, { header: 'Trade', kind: 'text' }, { header: 'Planned', kind: 'hours' }, { header: 'Booked', kind: 'hours' }, { header: 'Not approved', kind: 'hours' }, { header: 'Forecast', kind: 'hours' }],
-      rows: f.steps.flatMap((s) => s.crew.map((c) => [`${s.name} (${s.scheduleName})`, c.name + (c.onCrew ? '' : ' (not on crew)'), c.trade ?? '', num(c.planned), num(c.booked), num(c.pending), num(c.forecast)])),
+      // People the server didn't name are one row, with the rest of the step's hours (ADR-074).
+      rows: f.steps.flatMap((s) => {
+        const step = `${s.name} (${s.scheduleName})`;
+        const named = s.crew.map((c) => [step, c.name + (c.onCrew ? '' : ' (not on crew)'), c.trade ?? '', num(c.planned), num(c.booked), num(c.pending), num(c.forecast)]);
+        const unnamed = s.crewCount - s.crew.length;
+        if (unnamed <= 0) return named;
+        const rest = (k: 'planned' | 'booked' | 'pending' | 'forecast') => Math.round((Number(s[k]) - s.crew.reduce((n, c) => n + Number(c[k]), 0)) * 100) / 100;
+        return [...named, [step, named.length ? `and ${crewText([], unnamed)} more` : crewText([], unnamed), '', rest('planned'), rest('booked'), rest('pending'), rest('forecast')]];
+      }),
       empty: 'No crew planned and no time recorded yet.',
     },
   ];

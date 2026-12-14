@@ -42,6 +42,8 @@ enum RoleName {
   TIMEKEEPER
   // Loads clock-in and clock-out times from the clocking system (ADR-073).
   HR
+  // Sees everyone's job cards, timesheets and who is busy, and changes nothing (ADR-074).
+  SUPERVISOR
   // A client's person: signs column C of the plans of the projects they are given, and sees nothing else (ADR-061).
   CLIENT
 }

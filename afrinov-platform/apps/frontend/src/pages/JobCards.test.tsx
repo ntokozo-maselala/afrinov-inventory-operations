@@ -32,11 +32,23 @@ const timesheets = [
 ];
 let mine: unknown;
 let settled = 180;
+/** Who is busy, for the range asked for: one person's day, with clock times where `time` says they are seen. */
+let time = true;
+const workload = (path: string) => {
+  const q = new URLSearchParams(path.split('?')[1]);
+  const figures = { plannedMinutes: 360, workedMinutes: 300, unallocatedMinutes: 180, provisional: false, varianceMinutes: -60, overbookedMinutes: 0, ...(time ? { overtimeMinutes: 60, noClockOut: false } : {}) };
+  return {
+    from: q.get('from'), to: q.get('to'), scope: 'all', by: 'day', nextPage: q.get('page') ? null : 2,
+    people: [{ recipient: sipho, totals: figures, unallocatedDays: 7, unallocatedFlag: true, periods: [{ ...figures, from: '2026-12-07', to: '2026-12-07', status: 'SUBMITTED', projected: false }] }],
+    totals: { ...figures, people: 1, settledUnallocatedMinutes: settled, provisionalPeople: settled ? 0 : 1 },
+  };
+};
 let waiting: unknown[];
 
 beforeEach(() => {
   auth.roles = ['VIEWER'];
   settled = 180;
+  time = true;
   mine = { person: sipho, startsOn: '2026-12-01', cards: [card()] };
   waiting = [];
   get.mockReset().mockImplementation(async (path: string) => {
@@ -47,7 +59,7 @@ beforeEach(() => {
     if (path.startsWith('/job-cards/timesheets?')) return { from: '2026-12-01', to: '2026-12-07', rows: timesheets, pay: [{ recipient: { id: 'Lerato', name: 'Lerato', trade: null }, days: 1, minutes: 600, split: { ordinary: 540, weekdayOvertime: 60, saturday: 0, sunday: 0, holiday: 0 }, noClockOut: 1, leave: 0, sick: 0, absent: 0 }] };
     if (path === '/job-cards/c1') return card({ status: 'SUBMITTED', canFill: false, canDecide: true });
     if (path.startsWith('/clock-times/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, clockIn: null, clockOut: null, atWorkMinutes: null, locked: false }] };
-    if (path.startsWith('/job-cards/busy/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, status: 'SUBMITTED', sent: true, plannedMinutes: 360, bookedMinutes: 300, unallocatedMinutes: 180, provisional: false, varianceMinutes: -60, overbookedMinutes: 0, overtimeMinutes: 60, noClockOut: false, unallocatedDays: 7, unallocatedFlag: true }], totals: { bookedMinutes: 300, unallocatedMinutes: 180, settledUnallocatedMinutes: settled, provisionalPeople: settled ? 0 : 1, overtimeMinutes: 60 } };
+    if (path.startsWith('/job-cards/workload?')) return workload(path);
     if (path !== '/job-cards/day/2026-12-07') throw new Error(`Unexpected GET ${path}`);
     return { workDate: '2026-12-07', startsOn: '2026-12-01', workingDay: true, dayMinutes: 480, cards: [card({ overbookedMinutes: 120 })], preview: null, clocksMissing: 1 };
   });
@@ -58,10 +70,45 @@ const show = () => render(<MemoryRouter><ToastProvider><JobCards /></ToastProvid
 const cell = (what: string) => screen.findByLabelText(`${what}, AFRI-1 Cutting`);
 
 describe('Job cards', () => {
-  it('shows a worker only their own card', async () => {
+  const tabs = () => screen.getAllByRole('tab').map((t) => t.textContent);
+
+  it('shows a worker only their own card and their own week', async () => {
     show();
     expect(await screen.findByText('Cutting')).toBeInTheDocument();
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(tabs()).toEqual(['My job card', 'My week']);
+    fireEvent.click(screen.getByRole('tab', { name: 'My week' }));
+    const table = await screen.findByRole('table', { name: 'My week' });
+    expect(get).toHaveBeenCalledWith('/job-cards/workload?from=2026-12-07&to=2026-12-13');
+    expect(table).toHaveTextContent('Waiting for approval');
+    expect(table).toHaveTextContent('−1 h');
+    expect(table).not.toHaveTextContent(/overtime/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Week before' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/job-cards/workload?from=2026-11-30&to=2026-12-06'));
+  });
+
+  it.each([
+    ['SUPERVISOR', 'Everyone', ['My job card', 'Everyone', 'Timesheets', 'Who is busy', 'Days without a card']],
+    ['WORKSHOP_MANAGER', 'Everyone', ['My job card', 'Everyone', 'To approve', 'Timesheets', 'Who is busy', 'Days without a card']],
+    ['HR', 'Clock times', ['My job card', 'Timesheets', 'Clock times', 'My week']],
+  ])('gives %s their tabs, opening on %s', async (role, first, expected) => {
+    auth.roles = [role];
+    show();
+    expect(tabs()).toEqual(expected);
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(first);
+    await screen.findAllByText(/Sipho/);
+  });
+
+  it("shows a project's manager who is busy, with nothing of clock times", async () => {
+    mine = { person: null, startsOn: '2026-12-01', cards: [], seesWorkload: true };
+    time = false;
+    show();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Who is busy' }));
+    expect(tabs()).toEqual(['My job card', 'Who is busy']);
+    expect(await screen.findByText(/5 h worked, 3 h unallocated$/)).toBeInTheDocument();
+    expect(screen.queryByText(/overtime/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More people' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/job-cards/workload?from=2026-12-07&to=2026-12-07&page=2'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'More people' })).toBeDisabled());
   });
 
   it('shows what is worked as it is typed, with unallocated by the plan until it is sent, and sends it', async () => {

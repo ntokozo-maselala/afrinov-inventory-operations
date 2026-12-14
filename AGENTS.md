@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1641, frontend 1920)
+npm test               # both workspaces (backend 1652, frontend 1935)
 npm run build          # both workspaces
 ```
 
@@ -373,8 +373,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
-  82, 81, 80, 77; 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  82, 81, 80, 77; 107, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
   `QualityRecordKind` type, so after 80 is put back run 83, 93 and 96 again for its later values.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
   builds each version from the plan in force and the records (`data-pack-pdf.ts`:
@@ -446,6 +446,13 @@ Use these forms; the older spellings still work but are deprecated or removed.
   or progress ends with `settlePlan` (`schedule-plan.service.ts`), under the
   schedule's row lock. `overlapping` sees only ledger writes: race cards with
   `Promise.all`.
+- **The server decides whose work a person sees (ADR-074).** `workloadScope`
+  (`project-control/workload-scope.ts`) is the one answer: everyone's with
+  `view:workload` or managing an open project, else their own, never the person a
+  request names. A route that returns a crew's names or hours cuts them by
+  `crewScope` and gives the rest `crewCount` and the total; `ProjectScheduleService`
+  asks for a reader, so `EVERYONE` is passed only where the caller cuts the answer
+  itself. Clock times and overtime also need `view:time`. `SUPERVISOR` only reads.
 - **A setting on the page has an effect.** Add a key to `SETTING_CATALOG` only
   with the code that reads it; one nothing reads is retired with a migration
   that deletes its row (ADR-035). A changed description needs a migration too:

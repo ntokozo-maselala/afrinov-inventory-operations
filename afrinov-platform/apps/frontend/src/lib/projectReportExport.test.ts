@@ -15,7 +15,7 @@ const base: ControlFigures = {
     byTrade: [{ labourRateId: 'ga', role: 'General Assistants', allowed: '96.00', planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00', remaining: '56.00', overAllowance: true, allowanceUsed: false }],
   },
   steps: [{ stepId: 'x', scheduleId: 's', scheduleName: 'Main', name: 'Welding', done: false, planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00',
-    crew: [{ recipientId: 'r', name: 'Sipho', onCrew: true, trade: 'General Assistants', planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00', left: '62.00' }] }],
+    crewCount: 1, crew: [{ recipientId: 'r', name: 'Sipho', onCrew: true, trade: 'General Assistants', planned: '102.00', booked: '40.00', pending: '0.00', forecast: '102.00', left: '62.00' }] }],
   spend: null,
   margin: null,
   materials: { items: [], byRecipient: [] },
@@ -31,6 +31,18 @@ describe('the project report as a file', () => {
     expect(r.lines.some((l) => /left out of this copy/.test(l))).toBe(true);
     expect(r.sections[2]!.rows[0]).toEqual(['General Assistants (over allowance)', 96, 102, 40, 0, 102, 56]);
     expect(r.notes).toEqual(['Other costs are shown at budget.']);
+  });
+
+  it("gives a step's hours with how many people, where the server left a name out", () => {
+    const rows = (over: object) => reportFile({ ...base, steps: [{ ...base.steps[0]!, ...over }] }).sections[3]!.rows;
+    expect(rows({})).toEqual([['Welding (Main)', 'Sipho', 'General Assistants', 102, 40, 0, 102]]);
+    expect(rows({ crewCount: 3, crew: [] })).toEqual([['Welding (Main)', '3 people', '', 102, 40, 0, 102]]);
+    // Their own row stays, and the others' hours are what is left of the step's.
+    expect(rows({ crewCount: 3, planned: '150.00', booked: '50.50', forecast: '160.00' })).toEqual([
+      ['Welding (Main)', 'Sipho', 'General Assistants', 102, 40, 0, 102],
+      ['Welding (Main)', 'and 2 people more', '', 48, 10.5, 0, 58],
+    ]);
+    expect(rows({ crewCount: 0, crew: [] })).toEqual([]);
   });
 
   it('adds spend and margin for those the server sent them to', () => {

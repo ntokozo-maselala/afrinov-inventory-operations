@@ -102,6 +102,7 @@ describe('useNavGroups', () => {
     ['SALES', ['Job cards', 'Capacity', 'Labour rates']],
     ['TIMEKEEPER', ['Job cards', 'Capacity']],
     ['HR', ['Job cards', 'Capacity']],
+    ['SUPERVISOR', ['Job cards', 'Capacity']],
     ['STORE_CONTROLLER', ['Job cards']],
   ])('shows %s what they may use under Production', (role, expected) => {
     signedIn.roles = [role];

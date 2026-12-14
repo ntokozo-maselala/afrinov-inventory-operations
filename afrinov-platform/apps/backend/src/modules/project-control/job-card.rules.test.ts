@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import type { JobCardStatus } from '@prisma/client';
 import { parseDay } from '../../shared/working-days.js';
-import { atWorkMinutes, cardTotals, cutOff, dayHoldUp, dayShare, layOut, lineProblem, paidSplit, percentDone, type LineFacts } from './job-card.rules.js';
+import { atWorkMinutes, cardTotals, cutOff, dayHoldUp, dayShare, layOut, lineProblem, paidSplit, percentDone, periodOf, periodSize, type LineFacts } from './job-card.rules.js';
 import { localInstant, localTimeText, readTimeRules } from './time-rules.js';
 
 const none = new Set<string>();
@@ -12,6 +12,23 @@ const std = readTimeRules({});
 const half = readTimeRules({ 'projects.lunchFrom': '12:30', 'projects.lunchMinutes': 30 });
 const noLunch = readTimeRules({ 'projects.lunchMinutes': 0 });
 const at = (hhmm: string, day = '2026-12-07') => localInstant(day, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)));
+
+describe('splitting a range for Who is busy', () => {
+  it.each([['2026-12-01', '2026-12-14', 'day'], ['2026-12-01', '2026-12-15', 'week'], ['2026-01-01', '2026-04-10', 'week'], ['2026-01-01', '2026-04-11', 'month']])('%s to %s goes by %s', (from, to, by) => {
+    expect(periodSize(from, to)).toBe(by);
+  });
+  it.each([
+    // A Monday and a Sunday of one week, across a year's end; then weeks and months cut to the range.
+    ['2026-12-28', 'week', '2026-12-28', '2027-01-03'],
+    ['2027-01-03', 'week', '2026-12-28', '2027-01-03'],
+    ['2026-12-02', 'week', '2026-12-01', '2026-12-06'],
+    ['2028-02-10', 'month', '2028-02-01', '2028-02-29'],
+    ['2028-06-01', 'month', '2028-06-01', '2028-06-15'],
+    ['2026-12-28', 'day', '2026-12-28', '2026-12-28'],
+  ] as const)('%s by %s is %s to %s', (day, by, from, to) => {
+    expect(periodOf(day, by, '2026-12-01', '2028-06-15')).toEqual({ from, to });
+  });
+});
 
 describe('the cut-off', () => {
   it.each([

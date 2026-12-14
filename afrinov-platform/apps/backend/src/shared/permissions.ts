@@ -91,6 +91,10 @@ export const PermissionCode = {
   ApproveTime: 'approve:time',
   // Seeing timesheets, clock times and overtime by person.
   ViewTime: 'view:time',
+  // Seeing everyone's work: who is busy, the day's job cards, and the names on
+  // crews (ADR-074). Without it, whoever manages an open project sees who is
+  // busy, and anyone else their own (workload-scope.ts).
+  ViewWorkload: 'view:workload',
   // Loading clock-in and clock-out times from the clocking system: HR (ADR-073).
   LoadClockTimes: 'load:clock_times',
 } as const;
@@ -162,12 +166,12 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
   PROCUREMENT_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewReports],
   DIRECTOR: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ApproveSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports,
     // Project Control (ADR-060): budgets and spend, accepting a budget, and standing in to approve a day.
-    PermissionCode.ViewProjectBudget, PermissionCode.AcceptProjectBudget, PermissionCode.ApproveTime, PermissionCode.ViewTime],
+    PermissionCode.ViewProjectBudget, PermissionCode.AcceptProjectBudget, PermissionCode.ApproveTime, PermissionCode.ViewTime, PermissionCode.ViewWorkload],
   CEO: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports,
-    PermissionCode.ViewProjectBudget, PermissionCode.ViewTime],
+    PermissionCode.ViewProjectBudget, PermissionCode.ViewTime, PermissionCode.ViewWorkload],
   WORKSHOP_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ManageLabourRates, PermissionCode.ViewQuality, PermissionCode.ContributeQuality, PermissionCode.ViewReports,
     // Records the crew's days, and approves those a timekeeper recorded (ADR-060).
-    PermissionCode.RecordTime, PermissionCode.ApproveTime, PermissionCode.ViewTime],
+    PermissionCode.RecordTime, PermissionCode.ApproveTime, PermissionCode.ViewTime, PermissionCode.ViewWorkload],
   // Owns each project's Quality Control Plan (ADR-049): drafts it, and signs its column B (ADR-061).
   QUALITY_ENGINEER: [PermissionCode.ViewQuality, PermissionCode.ManageQuality, PermissionCode.ViewReports],
   // A client's person (ADR-061): no permissions. They see the plans of the projects an Admin gives them and sign
@@ -184,8 +188,10 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
     PermissionCode.AcceptProjectBudget,
   ],
   // Records each worker's day for the Workshop Manager to approve (ADR-060).
-  TIMEKEEPER: [PermissionCode.RecordTime, PermissionCode.ViewTime, PermissionCode.ViewReports],
-  // Loads clock times for the job cards (ADR-073); never the hours worked.
+  TIMEKEEPER: [PermissionCode.RecordTime, PermissionCode.ViewTime, PermissionCode.ViewWorkload, PermissionCode.ViewReports],
+  // Sees everyone's job cards, timesheets and who is busy (ADR-074); records, approves and gives out nothing.
+  SUPERVISOR: [PermissionCode.ViewTime, PermissionCode.ViewWorkload],
+  // Loads clock times for the job cards (ADR-073); never the hours worked, and not who is busy (ADR-074).
   HR: [PermissionCode.LoadClockTimes, PermissionCode.ViewTime],
   TECHNICIAN: [
     PermissionCode.IssueInventory,

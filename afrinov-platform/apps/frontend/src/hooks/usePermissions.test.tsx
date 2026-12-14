@@ -206,15 +206,17 @@ describe('usePermissions — the role check sheet', () => {
     // The Director stands in for the Workshop Manager on project issues (ADR-043).
     // ADR-060: budgets and spend, accepting a budget, and standing in to approve a working day.
     DIRECTOR: ['orders:approve', 'orders:view', 'sales:view', 'sales:approve', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:waiting',
-      'budget:view', 'budget:accept', 'time:approve', 'time:view', 'capacity:view'],
-    CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view', 'quality:view', 'budget:view', 'time:view', 'capacity:view'],
+      'budget:view', 'budget:accept', 'time:approve', 'time:view', 'workload:view', 'capacity:view'],
+    CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view', 'quality:view', 'budget:view', 'time:view', 'workload:view', 'capacity:view'],
     // The Workshop Manager keeps the labour rates.
     WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:draft', 'quality:waiting',
       // ADR-060: records the crew's days, approves those a timekeeper recorded, sets a worker's trade.
-      'time:record', 'time:approve', 'time:view', 'capacity:view', 'trade:set'],
+      'time:record', 'time:approve', 'time:view', 'workload:view', 'capacity:view', 'trade:set'],
     // Records each worker's day for the Workshop Manager to approve (ADR-060).
-    TIMEKEEPER: ['time:record', 'time:view', 'capacity:view'],
-    // Loads the clock times job cards are measured against (ADR-073).
+    TIMEKEEPER: ['time:record', 'time:view', 'workload:view', 'capacity:view'],
+    // Sees everyone's days and changes nothing (ADR-074).
+    SUPERVISOR: ['time:view', 'workload:view', 'capacity:view'],
+    // Loads the clock times job cards are measured against (ADR-073); not who is busy (ADR-074).
     HR: ['clock:load', 'time:view', 'capacity:view'],
     // Owns each project's Quality Control Plan (ADR-049), the records and the data pack; signs column B (ADR-061).
     QUALITY_ENGINEER: ['quality:view', 'quality:manage', 'quality:draft', 'quality:waiting'],
