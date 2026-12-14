@@ -254,11 +254,11 @@ function rangeBar(which) {
   const { r, a, b } = period(which);
   const text = r === 'day' ? nice(a, { weekday: 'long', day: 'numeric', month: 'long' }) : r === 'month' ? nice(a, { month: 'long', year: 'numeric' }) : `${nice(a)} to ${nice(b)}`;
   return `<div class="bar"><div role="group" aria-label="Period">${['day', 'week', 'month', 'custom'].map((x) => `<button class="btn sm ${x === r ? 'p' : 'g'}" aria-pressed="${x === r}" data-range="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join(' ')}</div>
-  ${r === 'custom' ? `<label>From<input class="in" type="date" id="cf" value="${a}"></label><label>To<input class="in" type="date" id="ct" value="${b}" min="${a}"></label><button class="btn sm g" data-three>Last 3 months</button>`
+  ${r === 'custom' ? `<label>From<input class="in" type="date" id="cf" max="9999-12-31" value="${a}"></label><label>To<input class="in" type="date" id="ct" max="9999-12-31" value="${b}" min="${a}"></label><button class="btn sm g" data-three>Last 3 months</button>`
     : `<button class="btn sm g" data-move="-1" aria-label="Earlier">‹</button><strong class="mid">${text}</strong><button class="btn sm g" data-move="1" aria-label="Later">›</button>`}
   ${which === 'busy' ? '<button class="btn sm g" data-ahead>Week ahead</button>' : ''}</div>`;
 }
-const dayPick = () => `<div class="bar"><button class="btn sm g" data-day="-1" aria-label="Day before">‹</button><label>Day<input class="in" type="date" id="dayp" value="${st.day}"></label><button class="btn sm g" data-day="1" aria-label="Day after">›</button></div>`;
+const dayPick = () => `<div class="bar"><button class="btn sm g" data-day="-1" aria-label="Day before">‹</button><label>Day<input class="in" type="date" id="dayp" max="9999-12-31" value="${st.day}"></label><button class="btn sm g" data-day="1" aria-label="Day after">›</button></div>`;
 const empty = (d) => `<div class="card pad"><h2>No job cards here</h2><p class="sub">${CLOSED[d] ? `${CLOSED[d]}: the workshop is closed.` : 'The sample project runs from 7 to 18 December 2026.'}</p></div>`;
 
 // ── My job card ─────────────────────────────────────────────────────────

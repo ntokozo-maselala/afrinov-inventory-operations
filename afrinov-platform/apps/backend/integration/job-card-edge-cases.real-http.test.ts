@@ -485,6 +485,21 @@ describe('Job cards on a real working day', () => {
     expect((await give(admin)).status).toBe(200);
   });
 
+  it('taking someone off a crew waits for cards going out', async () => {
+    const w = await worker();
+    const j = await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 8 }] }]);
+    let done = false;
+    let off: ReturnType<typeof admin> | undefined;
+    // Held as a tick holds it while it gives out cards.
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
+      off = admin('PUT', `/project-steps/${j.step('A')}/crew`, { crew: [] }).then((r) => { done = true; return r; });
+      await new Promise((r) => setTimeout(r, 700));
+      expect(done).toBe(false);
+    });
+    expect((await off!).status).toBe(200);
+  });
+
   it('weekend work is refused where it could not be done or would change a plan', async () => {
     const [w, stranger] = [await worker(), await worker()];
     const j = await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 8 }] }, { name: 'B', crew: [{ recipientId: w.id, plannedHours: 8 }] }]);
@@ -517,6 +532,11 @@ describe('Job cards on a real working day', () => {
     const res = await record('2026-03-14');
     expect([res.status, res.body.error.message]).toEqual([409, expect.stringMatching(/Job cards cover this day/)]);
     expect((await record('2025-12-30')).status, 'a day before they started').toBe(201);
+    // One recorded before the start date was set says so.
+    await from('');
+    expect((await record('2026-03-14')).status).toBe(201);
+    await from('2026-01-01');
+    expect((await record('2026-03-14')).body.error.message).toMatch(/already recorded/);
   });
 
   it('a report covers at most 92 days', async () => {

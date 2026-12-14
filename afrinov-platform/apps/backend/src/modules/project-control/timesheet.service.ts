@@ -523,14 +523,14 @@ export const TimesheetService = {
     if (workDate > saToday()) throw Errors.validation("A day is recorded once it has begun, not ahead.");
     const person = await personFor(tx, input.recipientId);
     await needOwnDay(tx, person, actor);
-    // From then on, work is only what a manager gave out (ADR-074): weekends too.
-    const cardsFrom = await jobCardsFrom(tx);
-    if (cardsFrom && workDate >= cardsFrom) throw Errors.conflict(`Job cards cover this day, so no hours are recorded without one. The project's manager gives out the work.`);
     // An inactive person isn't on the day sheet, so no new day is recorded for them;
     // a day recorded before they were made inactive can still be corrected.
     if (!person.active) throw Errors.validation(`${person.name} is inactive, so no new working day is recorded for them.`);
     const existing = await tx.timesheet.findUnique({ where: { recipientId_workDate: { recipientId: input.recipientId, workDate: parseDay(workDate)! } }, select: { id: true } });
     if (existing) throw Errors.conflict(`${person.name}'s day of ${workDate} is already recorded: open it instead.`, { timesheetId: existing.id });
+    // From then on, work is only what a manager gave out (ADR-074): weekends too.
+    const cardsFrom = await jobCardsFrom(tx);
+    if (cardsFrom && workDate >= cardsFrom) throw Errors.conflict(`Job cards cover this day, so no hours are recorded without one. The project's manager gives out the work.`);
     // Shared with the morning's cards (job-card.job.ts), so nobody gets a card and a day both.
     await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(hashtext('afrinov:job-cards'))::text`;
     if (await tx.jobCard.findUnique({ where: { recipientId_workDate: { recipientId: input.recipientId, workDate: parseDay(workDate)! } }, select: { id: true } })) {

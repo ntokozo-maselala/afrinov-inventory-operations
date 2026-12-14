@@ -26,11 +26,13 @@ const MAX_RANGE_DAYS = 62;
 
 /** Puts newly planned work on today's cards at once. The plan is saved and the answer sent by then, so a failure is only logged: the next tick tries again. */
 async function newWorkOnCards(req: FastifyRequest): Promise<void> {
-  try {
-    await addNewWork();
-    await giveOutDayOffWork();
-  } catch (err) {
-    req.log.error({ event: 'job-cards-failed', err }, 'New work could not be put on job cards');
+  // Each on its own, so one failing doesn't hold up the other.
+  for (const put of [addNewWork, giveOutDayOffWork]) {
+    try {
+      await put();
+    } catch (err) {
+      req.log.error({ event: 'job-cards-failed', err }, 'New work could not be put on job cards');
+    }
   }
 }
 

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-14 by="Ntokozo Maselala" body=de9e67d10788 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-14 by="Ntokozo Maselala" body=86e8d7ecdd2f -->
 
 # Document Register
 
@@ -27,7 +27,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-01-001 | [Business Capability Map](../../afrinov-docs/docs/01-product/capability-map.md) | Product | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-01-002 | [Product Charter](../../afrinov-docs/docs/01-product/product-charter.md) | Product | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-01-003 | [Product & Architecture Principles](../../afrinov-docs/docs/01-product/product-principles.md) | Product | 26/11/2026 | Ntokozo Maselala |

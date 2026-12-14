@@ -117,7 +117,7 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
       {card.plannedUnallocatedMinutes < 0 && <p className="text-sm text-danger-700 mb-3">Overbooked by {hours(-card.plannedUnallocatedMinutes)}: more work is planned than the day holds.</p>}
       {card.plannedUnallocatedMinutes > 0 && editable && <p className="text-sm text-warning-700 mb-3">{hours(card.plannedUnallocatedMinutes)} of this day has no planned work. Ask your manager for work: what they give you shows here.</p>}
 
-      {on.length === 0 ? <p className="text-sm text-surface-500">Nothing was allocated to you.{editable && ' Your manager gives out work. If there is none, send the card as it is.'}</p> : (
+      {on.length === 0 ? <p className="text-sm text-surface-500">{editable ? 'Nothing was allocated to you. Your manager gives out work. If there is none, send the card as it is.' : 'Nothing was allocated.'}</p> : (
         <div role="table" aria-label="Job card and timesheet" className="text-sm">
           <div role="row" className="hidden lg:grid grid-cols-[minmax(0,2fr)_5rem_6rem_15rem_5rem_minmax(0,2fr)] gap-3 pb-1 text-surface-500 border-b border-surface-200">
             {['Job', 'Planned', 'Worked (h)', 'Is it finished?', 'Your part', card.extra ? 'Why on a day off' : 'Reason, if different'].map((h) => <span role="columnheader" key={h}>{h}</span>)}

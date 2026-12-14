@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=78bc65cb95fc -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=4987ba3ba7bc -->
 
 # Process: Project Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) at step 1 of the job card changes, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14
 
 How a job is measured against what Sales sold it for: the quotation the client
 ordered becomes the project's budget, the project manager plans a crew with
@@ -30,7 +30,7 @@ Schedules, baselines and the board are described in the
 | Sales (`accept:project_budget`) | Accepts the approved quotation the client ordered as the project's budget, with the client's order number; asks Capacity whether a quotation fits |
 | Director (`view:project_budget`, `accept:project_budget`, `approve:time`) | Sees budget, spend and margin; may accept a budget; approves a day the Workshop Manager recorded, or stands in for them; as `approve:time` also keeps the workshop activities, can add or switch one off |
 | CEO (`view:project_budget`, `view:time`) | Sees budget, spend and margin, timesheets and overtime |
-| Project manager (the project's `managerId`) | Plans each step's crew and hours, marks a job at risk; sees that project's budget and spend |
+| Project manager (the project's `managerId`) | Plans each step's crew and hours, gives out weekend and closed-day work (as Admin may), marks a job at risk; sees that project's budget and spend |
 | Workshop Manager (`record:time`, `approve:time`, `view:time`, `manage:labour_rates`) | Until job cards start, records days; approves days someone else recorded (a timekeeper, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade and the labour rates (`manage:labour_rates`) |
 | Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`, `view:reports`) | Until job cards start, records each person's day and submits it; views reports |
 | HR (`HR`: `load:clock_times`, `view:time`) | Loads the clock times job cards are measured against (ADR-073) |
@@ -148,7 +148,7 @@ day with idle hours, and anyone unallocated for seven days.
 | PC-R05 | A crew member is an active worker or contractor with a trade; planned hours > 0, to 2 places | `ProjectScheduleService.setCrew`; CHECK `project_step_crew_hours_check` |
 | PC-R06 | Only the project's manager or Admin changes a crew or the at-risk flag | `lockSchedule` / `projectFor` |
 | PC-R28 | Only the project's manager or Admin gives out weekend or closed-day work, to people on the step's crew, at most 24 hours a person a day, until the day's cut-off; what is on a card doesn't change | `ProjectScheduleService.setDayOffWork`; CHECK `day_off_work_minutes_check` |
-| PC-R29 | Nobody adds work to a card or takes it off, starts a card, or records a day without one from the job card start date on | `PUT /job-cards/:id`; `TimesheetService.create` |
+| PC-R29 | Nobody adds work to a card or takes it off, starts a card, or records a day without one from the job card start date on | `PUT /job-cards/:id`; cards are made only by `tickJobCards` and `giveOutDayOffWork`, with no route to start one; `TimesheetService.create` |
 | PC-R07 | One day per person and date; clock-in on that date; a shift lasts at most 24 hours | Unique `timesheets_recipient_id_work_date_key`; CHECK `timesheets_clock_check`; `checkDay` |
 | PC-R08 | Stretches lie inside the clock times, never overlap, and are on a step or an activity, not both | `checkDay`; CHECK `time_entries_target_check` |
 | PC-R09 | Time is booked only to steps of started schedules (or done since) of open projects | `checkDay`, project row held `FOR SHARE` |

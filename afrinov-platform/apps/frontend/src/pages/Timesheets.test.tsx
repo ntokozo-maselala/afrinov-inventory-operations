@@ -79,7 +79,7 @@ describe('Days without a job card', () => {
     expect(await screen.findByText('Job cards cover this day')).toBeInTheDocument();
   });
 
-  it("records nobody else's earlier day once job cards have started", async () => {
+  it("records nobody else's day before the start date to someone who may not", async () => {
     canRecord = false;
     cardDay = { ...cardDay, startsOn: '2026-12-01', workingDay: false };
     renderPage();

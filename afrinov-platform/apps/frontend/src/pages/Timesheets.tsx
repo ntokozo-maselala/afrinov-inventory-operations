@@ -1,7 +1,7 @@
 // The working days kept beside job cards (ADR-060, ADR-073), shown on Job cards:
 // a day nobody has a card for (a weekend, a public holiday, or before job cards
 // started). Until job cards start, the timekeeper or the Workshop Manager records
-// it; after that nobody records another person's. Someone else approves it; and the month's overtime. The server splits and prices the time.
+// it; from the start date on no day is recorded without a card (ADR-074). Someone else approves it; and the month's overtime. The server splits and prices the time.
 import { useMemo, useState } from 'react';
 import { useApi } from '../hooks/useApi';
 import { Button } from '../components/Button';

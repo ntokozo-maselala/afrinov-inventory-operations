@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=3954d30e61bb -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=24f59576646b -->
 
 # Changelog
 
@@ -21,14 +21,6 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 [`release-process.md`](afrinov-docs/docs/13-project-management/release-process.md).
 
 ## Unreleased
-
-### Changed
-
-- Only a project's manager or an Admin gives out work (ADR-074). **Add work** and
-  the weekend card a worker started are gone from **My job card**, and a card with
-  nothing on it can be sent. Weekend and holiday work is given out with
-  **Weekend** beside a step on the project's page (migration 105).
-- From the job card start date, no hours are recorded without a card.
 
 ### Fixed
 
@@ -68,6 +60,16 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Changed
 
+- Only a project's manager or an Admin gives out work (ADR-074). **Add work** and
+  the weekend card a worker started are gone from **My job card**, and a card with
+  nothing on it can be sent. Weekend and holiday work is given out with
+  **Weekend** beside a step on the project's page.
+- From the job card start date, no hours are recorded without a card.
+  API: `POST /job-cards/mine` and `GET /job-cards/work` are gone; `PUT /job-cards/:id`
+  answers **400** to `added` or `removed`; `PUT /project-steps/:id/day-off-work` is
+  new; `POST /timesheets` answers **409** for a day from the start date on.
+
+  Upgrade: run migration `20260101000105`. It adds one table and changes no rows.
 - `docker-compose.yml` publishes the database and the API on `127.0.0.1` only, as
   the production overlay already did. A developer stack is no longer reachable
   from other machines; use an SSH tunnel. Running containers keep their old ports

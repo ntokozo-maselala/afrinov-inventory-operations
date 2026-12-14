@@ -861,6 +861,8 @@ export const ProjectScheduleService = {
    */
   async setCrew(stepId: string, input: CrewInput, actor: ScheduleActor, tx?: Tx): Promise<ScheduleView> {
     return inTx(tx, async (tx) => {
+      // First, as giving out cards does (job-card.job.ts), so no card goes out to someone while they are taken off.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
       const { schedule, project, step } = await lockStep(tx, stepId, actor);
       refuseClosedProject(project, CHANGES_NOTHING);
       refuseUnlessOpen(schedule);

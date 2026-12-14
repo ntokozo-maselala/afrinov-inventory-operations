@@ -147,6 +147,7 @@ export async function giveOutDayOffWork(now = new Date()): Promise<{ issued: num
       await tx.$queryRaw`SELECT 1 FROM "projects" WHERE "project_number" = ${p} FOR SHARE`;
     }
     const work = (await tx.dayOffWork.findMany({
+      // Someone added to Recipients after the day still gets it: their manager says they worked.
       where: { workDate, step: OPEN_STEP, recipient: CARD_PEOPLE },
       include: { step: { select: { crew: { select: { recipientId: true } } } } },
       orderBy: [{ workDate: 'asc' }, { step: { schedule: { projectNumber: 'asc' } } }, { step: { position: 'asc' } }],
@@ -213,10 +214,14 @@ export async function tickJobCards(now = new Date()): Promise<JobCardTick> {
     }
   }
   if (missing) did.issued += await issue(today, now);
-  did.added = await addNewWork(now);
-  const off = await giveOutDayOffWork(now);
-  did.issued += off.issued;
-  did.added += off.added;
+  try {
+    did.added = await addNewWork(now);
+  } finally {
+    // Even if that failed: weekend work doesn't wait for it.
+    const off = await giveOutDayOffWork(now);
+    did.issued += off.issued;
+    did.added += off.added;
+  }
   return did;
 }
 
