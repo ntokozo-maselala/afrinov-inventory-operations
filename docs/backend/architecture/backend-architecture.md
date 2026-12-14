@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-14 by="Ntokozo Maselala" body=101ce1da32b2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-14 by="Ntokozo Maselala" body=68199e92a045 -->
 
 # Backend architecture
 
@@ -80,7 +80,7 @@ flowchart LR
   SVC --> DB
   AUTH --> DB
   DB --> PG[("PostgreSQL 16")]
-  MIG["Prisma schema + 108 migrations<br/>seed and operator scripts"] --> PG
+  MIG["Prisma schema + 109 migrations<br/>seed and operator scripts"] --> PG
   DOC["OpenAPI document and Swagger UI"] -. "enabled by config" .-> SRV
   EV["In-process domain events"] -. "no runtime handlers found" .-> SVC
   CI["GitHub Actions checks + Postgres integration"] --> RT

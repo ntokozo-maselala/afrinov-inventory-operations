@@ -598,10 +598,10 @@ describe('Job cards on a real working day', () => {
     expect((await record('2026-03-14')).body.error.message).toMatch(/already recorded/);
   });
 
-  it('a report covers at most 92 days', async () => {
+  it('a report covers at most 184 days', async () => {
     const get = (to: string) => wm('GET', `/job-cards/timesheets?from=2026-03-01&to=${to}`);
-    expect((await get('2026-05-31')).status).toBe(200);
-    expect((await get('2026-06-01')).status).toBe(400);
+    expect((await get('2026-08-31')).status).toBe(200);
+    expect((await get('2026-09-01')).status).toBe(400);
   });
 
   it('a job cancelled while its cards are out still takes the hours worked', async () => {

@@ -225,6 +225,7 @@ export const DEFAULT_STEP_TEMPLATES = [
 
 const CURRENCIES = ['ZAR', 'USD', 'EUR', 'GBP'] as const;
 // 'by-role': each role where it works (technicians on Issue stock, everyone else on the Dashboard).
+const WEEK_DAYS = ['all', 'working'] as const;
 const LANDING_PAGES = ['by-role', 'dashboard', 'inventory', 'issue-stock', 'receive-stock', 'low-stock', 'movements', 'purchase-orders'] as const;
 const THEMES = ['system', 'light', 'dark'] as const;
 const DENSITIES = ['comfortable', 'compact'] as const;
@@ -334,6 +335,8 @@ export const SETTING_CATALOG: readonly SettingDefinition[] = [
   { key: 'projects.weeklyOvertimeLimit', type: 'number', category: 'projects', description: 'Overtime hours in one week, Monday to Sunday, above which the day is flagged for whoever approves it. The Basic Conditions of Employment Act allows 10.', default: 10, validate: RANGE(0, 168) },
   // Keep the description in step with migration 106.
   { key: 'projects.jobCardCutOff', type: 'string', category: 'projects', description: 'When a job card not sent closes at zero hours: a time on the next working day, as HH:MM (24:00 is midnight at the end of it). Cards already out keep their deadline.', default: '24:00', validate: CLOCK_BETWEEN('06:00', '24:00') },
+  // Keep the description in step with migration 109.
+  { key: 'projects.weekDays', type: 'enum', category: 'projects', description: 'The days a week shows on Job cards: all seven, or Monday to Friday only. Hours on a hidden day still count in the totals.', default: 'all', enumOptions: WEEK_DAYS, validate: ENUM(WEEK_DAYS) },
   // Job cards (ADR-073): off until a day is set.
   { key: 'projects.jobCardsFrom', type: 'string', category: 'projects', description: 'The day job cards start, as YYYY-MM-DD. From then on, every worker and contractor with a trade gets a job card each working morning, and their timesheet is filled in beside it. Leave blank to record days by hand, on Job cards under Days without a card.', default: '', validate: (v: unknown) => (v === '' || (typeof v === 'string' && parseDay(v)) ? null : 'Must be a date as YYYY-MM-DD, or blank.') },
 ] as const;

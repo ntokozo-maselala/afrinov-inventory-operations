@@ -479,6 +479,8 @@ export function SettingsProjects() {
   const closedDays = items.find((s) => s.key === 'projects.closedDays');
   // Job cards (ADR-073): the day they start, blank keeping them off, and when an unsent one closes.
   const jobCards = ['projects.jobCardsFrom', 'projects.jobCardCutOff'].flatMap((key) => items.find((s) => s.key === key) ?? []);
+  // The days a week shows on Job cards (ADR-074).
+  const weekDays = items.find((s) => s.key === 'projects.weekDays');
   return (
     <SectionPanel title="Projects" description="What a project's schedules start from, and which days don't count as working days. Changes apply to schedules from now on.">
       {templates && (
@@ -494,6 +496,7 @@ export function SettingsProjects() {
       {jobCards.map((def) => (
         <TextField key={def.key} def={def} value={(draft[def.key] as string) ?? ''} onChange={(v) => setDraft(def.key, v)} error={errors[def.key] ?? null} />
       ))}
+      {weekDays && <EnumField def={weekDays} value={(draft[weekDays.key] as string) ?? 'all'} onChange={(v) => setDraft(weekDays.key, v)} error={errors[weekDays.key] ?? null} />}
       {items.some((s) => s.key === 'projects.ordinaryDayStart') && (
         <h3 className="text-sm font-semibold text-surface-800 pt-2">Working time and overtime</h3>
       )}

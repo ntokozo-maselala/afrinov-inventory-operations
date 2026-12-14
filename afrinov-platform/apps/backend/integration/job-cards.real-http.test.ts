@@ -348,7 +348,8 @@ describe('Job cards over real HTTP', () => {
 
   it('lists every timesheet with where it stands', async () => {
     interface Row { kind: string; workDate: string; status: string; minutes: number; overtimeMinutes: number | null; decidedBy: string | null; note: string | null; recipient: { id: string } }
-    const list = async (q: string) => (await wm<{ rows: Row[] }>('GET', `/job-cards/timesheets?from=2026-02-01&to=2026-02-28${q}`)).body.rows.filter((r) => [sipho.id, lerato].includes(r.recipient.id));
+    // Asked for by person: the list comes 100 at a time, and other suites' cards share the database.
+    const list = async (q: string, people = [sipho.id, lerato]) => (await Promise.all(people.map(async (id) => (await wm<{ rows: Row[] }>('GET', `/job-cards/timesheets?from=2026-02-01&to=2026-02-28&recipientId=${id}${q}`)).body.rows))).flat();
     const all = await list('');
     const mon = all.find((r) => r.recipient.id === sipho.id && r.workDate === MON);
     expect(mon).toMatchObject({ kind: 'CARD', status: 'APPROVED', minutes: 180, unallocatedMinutes: 300, provisional: false, paidMinutes: 480, overtimeMinutes: 0, decidedBy: `workshop ${run}` });
@@ -357,7 +358,7 @@ describe('Job cards over real HTTP', () => {
     const closed = await list('&status=CLOSED');
     expect(closed.length).toBeGreaterThan(0);
     expect(closed.every((r) => r.status === 'CLOSED' && r.minutes === 0)).toBe(true);
-    expect((await list(`&recipientId=${sipho.id}`)).every((r) => r.recipient.id === sipho.id)).toBe(true);
+    expect((await list('', [sipho.id])).every((r) => r.recipient.id === sipho.id)).toBe(true);
     // One sent back, with its reason, until it is sent again.
     const back = await prisma.jobCard.findFirstOrThrow({ where: { recipientId: lerato, status: 'CLOSED' } });
     expect((await wm('POST', `/job-cards/${back.id}/reopen`, { reason: 'Was at work' })).status).toBe(200);

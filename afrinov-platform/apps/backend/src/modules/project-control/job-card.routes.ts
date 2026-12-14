@@ -9,12 +9,14 @@ import { parseDay } from '../../shared/working-days.js';
 import { idempotentMutation } from '../../shared/idempotency.js';
 import { JobCardService, type CardActor } from './job-card.service.js';
 import { JobCardReports } from './job-card.reports.js';
-import { MAX_WORKLOAD_DAYS, workload } from './workload.service.js';
+import { workload } from './workload.service.js';
 import { workloadScope, workloadViewer } from './workload-scope.js';
 import { timesheetReport, timesheetXlsx, type TimesheetFilter } from './timesheet-report.js';
 import { jobCardsPdf } from './job-card-pdf.js';
 
 const day = z.string().refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && parseDay(v) !== null, 'A date that exists, as YYYY-MM-DD');
+/** The longest range Who is busy, Everyone and Timesheets are asked for at once. */
+const MAX_RANGE_DAYS = 184;
 const hours = z.number().min(0).max(24).nullable();
 export const jobCardSaveSchema = z.object({
   lines: z.array(z.object({
@@ -29,12 +31,12 @@ export const jobCardSaveSchema = z.object({
   /** Why the day ran past midnight or the overtime window; left out, it stays as it was. */
   lateReason: z.string().max(500).nullable().optional(),
 });
-const MAX_REPORT_DAYS = 92;
 export const timesheetReportQuerySchema = z.object({
   from: day,
   to: day,
   status: z.enum(['OPEN', 'SUBMITTED', 'RETURNED', 'APPROVED', 'CLOSED']).optional(),
   recipientId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).max(1000).optional(),
 });
 export const workloadQuerySchema = z.object({
   from: day,
@@ -68,14 +70,14 @@ const dateOf = (req: FastifyRequest) => {
   return d.data;
 };
 
-function checkRange(q: { from: string; to: string }, most: number): void {
+function checkRange(q: { from: string; to: string }): void {
   if (q.to < q.from) throw Errors.validation('The period ends on or after the day it starts.');
-  if (parseDay(q.to)!.getTime() - parseDay(q.from)!.getTime() >= most * 86_400_000) throw Errors.validation(`Ask for at most ${most} days at a time.`);
+  if (parseDay(q.to)!.getTime() - parseDay(q.from)!.getTime() >= MAX_RANGE_DAYS * 86_400_000) throw Errors.validation(`Ask for at most ${MAX_RANGE_DAYS} days at a time.`);
 }
 
 function reportFilter(req: FastifyRequest): TimesheetFilter {
   const q = parse(timesheetReportQuerySchema, req.query, 'timesheet filter');
-  checkRange(q, MAX_REPORT_DAYS);
+  checkRange(q);
   return q;
 }
 
@@ -120,19 +122,21 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
   // Who is busy: anyone signed in may ask; whose rows come back is the server's answer, not the request's.
   app.get('/job-cards/workload', signedIn, async (req) => {
     const q = parse(workloadQuerySchema, req.query, 'range');
-    checkRange(q, MAX_WORKLOAD_DAYS);
+    checkRange(q);
     return workload(q, await workloadScope(await workloadViewer(req)), await userHasPermission(req, PermissionCode.ViewTime));
   });
 
   // Every timesheet of a period, approved or not.
   app.get('/job-cards/timesheets', signedIn, async (req) => {
     await requirePermission(req, PermissionCode.ViewTime);
-    return timesheetReport(reportFilter(req));
+    const filter = reportFilter(req);
+    return timesheetReport({ ...filter, page: filter.page ?? 1 });
   });
 
   app.get('/job-cards/timesheets/export', signedIn, async (req, reply) => {
     await requirePermission(req, PermissionCode.ViewTime);
-    const report = await timesheetReport(reportFilter(req));
+    // All of them, whatever page is on screen.
+    const report = await timesheetReport({ ...reportFilter(req), page: undefined });
     return reply.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .header('Content-Disposition', `attachment; filename="timesheets-${report.from}-to-${report.to}.xlsx"`)
       .header('Cache-Control', 'no-store')

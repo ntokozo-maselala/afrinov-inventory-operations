@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=e1181e869ac4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=ff415441634b -->
 
 # Process: Project Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14
 
 How a job is measured against what Sales sold it for: the quotation the client
 ordered becomes the project's budget, the project manager plans a crew with
@@ -132,7 +132,9 @@ day by hand.
 *Timesheets* lists every timesheet of a period and where it stands: approved,
 waiting for approval, sent back (with the reason), not sent yet or closed at
 zero. There is no outright rejection: one that is wrong is sent back, put right
-and sent again. Only approved hours count towards a project.
+and sent again. Only approved hours count towards a project. They come 100 at a
+time, newest first; the counts beside each status and the hours for pay are for
+all the dates chosen, and Excel has every row.
 
 **Hours for pay** are by person, from the clock times less lunch, whatever was
 booked or approved. On an ordinary weekday, clocking in early isn't paid unless
@@ -165,8 +167,14 @@ hours planned, shown on a card waiting for approval or approved, and is never ad
 to it. Neither changes pay.
 
 "Who is busy" shows each person's worked and unallocated hours, overtime on a
-day with unallocated hours, and anyone with nothing worked for seven days, for a
-day or a week, Monday to Sunday. Days to come show what the plan gives if everything
+day with unallocated hours, and anyone with nothing worked for seven days. *Everyone*,
+*Who is busy* and *Timesheets* are each for a day, a week (Monday to Sunday), a month
+or any dates (at most 184 days, both ends counted), with a button for the last three months. Over more
+than two weeks *Who is busy* adds up by week, and over more than 100 days by month. A
+person's name opens their week, and a day of it their job card, for those who see
+timesheets. An Admin can have a week show Monday to Friday only (**Settings,
+Projects**, *Days a week shows*): hours on a Saturday or Sunday still count in the
+totals, and the page says what was on them. Days to come show what the plan gives if everything
 goes to plan: each day's hours are taken off what is left, so it is least sure at the
 end of the week. They are provisional and worked out afresh each time; nothing is
 given out until the morning. Someone away gets no hours that day, and theirs wait for
@@ -202,6 +210,7 @@ Who sees what on Job cards (ADR-074); the server decides, whatever is asked for:
 | PC-R32 | A clock-out before the clock-in is refused unless HR says it is a night shift, ending the next morning; equal times always are | `JobCardService.setClockTimes`, `checkClock` |
 | PC-R34 | Who is busy returns everyone only to holders of `view:workload` and whoever manages an open project; anyone else gets their own rows, whoever they ask for. A crew's names and hours follow the same rule, plus whoever plans that project; others get the count and the total | `workloadScope`, `crewScope` |
 | PC-R35 | Days to come are the plan walked forward by the rule the morning's cards go by; at most 184 days from today, and asking writes nothing | `planAhead`, `walkPlan`, `dayWork` |
+| PC-R36 | A range is at most 184 days, and its figures are its days' added up, whichever days a week shows; the counts by status and the hours for pay cover the whole range, whatever page is listed | `checkRange`; `cardDays`, `otherDays`, `timesheetReport`, `workload` |
 | PC-R07 | One day per person and date; clock-in on that date; a shift lasts at most 24 hours | Unique `timesheets_recipient_id_work_date_key`; CHECK `timesheets_clock_check`; `checkDay` |
 | PC-R08 | Stretches lie inside the clock times, never overlap, and are on a step or an activity, not both | `checkDay`; CHECK `time_entries_target_check` |
 | PC-R09 | Time is booked only to steps of started schedules (or done since) of open projects | `checkDay`, project row held `FOR SHARE` |

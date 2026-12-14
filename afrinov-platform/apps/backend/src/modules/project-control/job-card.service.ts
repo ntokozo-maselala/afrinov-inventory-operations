@@ -84,7 +84,7 @@ export async function clocksFor(db: Db, cards: ReadonlyArray<{ recipientId: stri
 }
 
 /** The rules each card's hours are judged by: an approved card's are those it was approved under, kept with its day. */
-export async function rulesOfCards(db: Db, cards: ReadonlyArray<{ status: JobCardStatus; timesheetId: string | null }>, now: TimeRules) {
+async function rulesOfCards(db: Db, cards: ReadonlyArray<{ status: JobCardStatus; timesheetId: string | null }>, now: TimeRules) {
   const ids = cards.flatMap((c) => (c.status === 'APPROVED' && c.timesheetId ? [c.timesheetId] : []));
   const kept = ids.length ? await db.timesheet.findMany({ where: { id: { in: ids } }, select: { id: true, rules: true } }) : [];
   const byId = new Map(kept.map((t) => [t.id, keptRules(t.rules, now)]));
