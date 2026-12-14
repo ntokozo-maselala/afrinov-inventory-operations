@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-14 by="Ntokozo Maselala" body=8e5ba56ff17d -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-14 by="Ntokozo Maselala" body=ceac1ef6241e -->
 
 # Document Register
 
@@ -221,7 +221,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-BE-014 | [Authentication incident investigation](../backend/security/authentication-incident-report.md) | Backend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-BE-015 | [Verification and test strategy](../backend/testing/verification-and-test-strategy.md) | Backend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-DEV-001 | [Afrinov Platform — Implementation](../../afrinov-platform/README.md) | Developer Guide | 03/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-DEV-002 | [@afrinov/backend](../../afrinov-platform/apps/backend/README.md) | Developer Guide | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-DEV-002 | [@afrinov/backend](../../afrinov-platform/apps/backend/README.md) | Developer Guide | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-DEV-003 | [Frontend-only development mode](../../afrinov-platform/apps/frontend/FRONTEND_ONLY.md) | Developer Guide | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-DOC-002 | [Document Control](README.md) | Index | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-DOC-003 | [Afrinov Documentation Style Guide](STYLE_GUIDE.md) | Style Guide | 26/11/2026 | Ntokozo Maselala |

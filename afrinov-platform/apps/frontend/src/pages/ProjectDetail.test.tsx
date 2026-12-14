@@ -416,6 +416,7 @@ describe('ProjectDetail', () => {
   });
 
   it('says how many people are on a step to someone who may not see their names', async () => {
+    auth.user = { id: 'u-other', roles: ['TECHNICIAN'] };
     scheduleList = [{ ...active(), steps: [{ ...active().steps[0]!, crew: [], crewCount: 3, plannedHours: '24.00' }] }];
     renderPage();
     expect((await screen.findAllByLabelText(/^Crew of /))[0]).toHaveTextContent('3 people · 24 h planned');

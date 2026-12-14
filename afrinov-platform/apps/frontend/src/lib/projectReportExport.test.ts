@@ -36,7 +36,12 @@ describe('the project report as a file', () => {
   it("gives a step's hours with how many people, where the server left a name out", () => {
     const rows = (over: object) => reportFile({ ...base, steps: [{ ...base.steps[0]!, ...over }] }).sections[3]!.rows;
     expect(rows({})).toEqual([['Welding (Main)', 'Sipho', 'General Assistants', 102, 40, 0, 102]]);
-    expect(rows({ crewCount: 3 })).toEqual([['Welding (Main)', '3 people', '', 102, 40, 0, 102]]);
+    expect(rows({ crewCount: 3, crew: [] })).toEqual([['Welding (Main)', '3 people', '', 102, 40, 0, 102]]);
+    // Their own row stays, and the others' hours are what is left of the step's.
+    expect(rows({ crewCount: 3, planned: '150.00', booked: '50.50', forecast: '160.00' })).toEqual([
+      ['Welding (Main)', 'Sipho', 'General Assistants', 102, 40, 0, 102],
+      ['Welding (Main)', 'and 2 people more', '', 48, 10.5, 0, 58],
+    ]);
     expect(rows({ crewCount: 0, crew: [] })).toEqual([]);
   });
 

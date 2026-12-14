@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=c0fdaf3da7cf -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=43a7034bd601 -->
 
 # Process: Project Control
 
@@ -172,7 +172,7 @@ Who sees what on Job cards (ADR-074); the server decides, whatever is asked for:
 | | Who is busy | Everyone, Days without a card | Timesheets |
 |---|---|---|---|
 | Supervisor, Workshop Manager, Director, CEO, Timekeeper, Admin | Everyone | Yes | Yes |
-| A project's manager, while one of theirs is open | Everyone, without clock times and overtime | No | No |
+| A project's manager, while one of theirs is open | Everyone; clock times and overtime only with `view:time` as well | No | No |
 | HR | Their own, as *My week* | No | Yes |
 | Anyone else with a job card | Their own, as *My week* | No | No |
 | A client's person | No | No | No |

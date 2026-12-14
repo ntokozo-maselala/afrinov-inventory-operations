@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=5b0ad668150b -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=6ae776d51c2f -->
 
 # Functional Requirements
 
@@ -208,7 +208,7 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   that day's cut-off; each gets a card that day with it. *(→ BR-019)*
   *Status:* Implemented (ADR-074, `ProjectScheduleService.setDayOffWork`).
 - **FR-JC-010** The system shall show who is busy to those who see everyone's work
-  and to whoever manages an open project, and to anyone else only their own week;
+  and to whoever manages an open project, and to anyone else only their own days;
   and give the names and hours on a crew only to them, whoever plans the project and
   the person themselves. *(→ BR-019)*
   *Status:* Implemented (ADR-074, `workloadScope`, `crewScope`).

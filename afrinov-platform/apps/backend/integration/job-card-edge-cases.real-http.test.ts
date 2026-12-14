@@ -244,6 +244,8 @@ describe('Job cards on a real working day', () => {
     expect(pay(busy.id)).toMatchObject({ days: 1, minutes: 720, split: { ordinary: 540, weekdayOvertime: 180 } });
     expect(report.rows.find((r) => r.recipient.id === busy.id && r.workDate === MON)).toMatchObject({ minutes: 360, paidMinutes: 720, overtimeMinutes: 180 });
     expect(pay(early.id)).toMatchObject({ minutes: 600, split: { ordinary: 480, weekdayOvertime: 120 } });
+    // Who is busy has the same overtime as Timesheets.
+    expect([(await busyOf(early.id, MON))!.totals.overtimeMinutes, (await busyOf(busy.id, MON))!.totals.overtimeMinutes]).toEqual([120, 180]);
     // Never sent, so closed at zero for the job, and still paid.
     expect(report.rows.find((r) => r.recipient.id === idle.id && r.workDate === MON)).toMatchObject({ status: 'CLOSED', minutes: 0, unallocatedMinutes: 540, provisional: false, paidMinutes: 540 });
     expect(pay(away.id)).toMatchObject({ days: 0, leave: 2 });

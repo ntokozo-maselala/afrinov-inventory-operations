@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-14 by="Ntokozo Maselala" body=3d534e44ae0d -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-14 by="Ntokozo Maselala" body=6de27005be39 -->
 
 # User Personas
 
@@ -100,8 +100,8 @@ ADR-060; starts on Job cards when that is their only role, or with HR, and the s
 ## Workshop worker
 **Responsible for:** the work on their job card, and their own timesheet.
 **Goals:** know the day's work each morning; account for the day on a phone.
-**Needs:** My week, their own days; and My job card: the planned work, a place for hours and "Is it
-finished?", and the reason when one is sent back. Work, a weekend's too, comes
+**Needs:** My week (their own days) and My job card (the planned work, a place for hours and "Is it
+finished?", and the reason when one is sent back). Work, a weekend's too, comes
 only from the project's manager or an Admin (ADR-074). *Status:* implemented (ADR-073), off until a start day is set;
 needs an account linked to their name on Recipients.
 

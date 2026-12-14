@@ -9,7 +9,7 @@ import { prisma } from '../../shared/db.js';
 import { saDayOf } from '../../shared/dates.js';
 import { dayKey, parseDay } from '../../shared/working-days.js';
 import { cardKey, holdUp } from './job-card.service.js';
-import { atWorkMinutes, cardTotals, dayHoldUp, paidSplit } from './job-card.rules.js';
+import { approvedStart, atWorkMinutes, cardTotals, dayHoldUp, paidSplit } from './job-card.rules.js';
 import { EMPTY_SPLIT, addSplits, keptRules, localTimeText, overtimeMinutesOf, totalMinutes, type TimeRules, type TimeSplit } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 
@@ -56,8 +56,7 @@ type Clock = { clockIn: Date; clockOut: Date | null };
 /** What a day's clock times pay; `posted` is its approved working day. */
 function payOf(clock: Clock | undefined, posted: { rules: unknown; entries: ReadonlyArray<{ startsAt: Date }> } | null, now: TimeRules): Pick<TimesheetRow, 'clock' | 'paid' | 'paidMinutes' | 'overtimeMinutes'> {
   if (!clock) return { clock: null, paid: null, paidMinutes: null, overtimeMinutes: null };
-  const starts = posted?.entries.map((e) => e.startsAt.getTime()) ?? [];
-  const paid = paidSplit(clock, keptRules(posted?.rules, now), starts.length ? new Date(Math.min(...starts)) : null);
+  const paid = paidSplit(clock, keptRules(posted?.rules, now), approvedStart(posted?.entries));
   return {
     clock: { in: localTimeText(clock.clockIn).slice(11), out: clock.clockOut ? localTimeText(clock.clockOut).slice(11) : null },
     paid, paidMinutes: totalMinutes(paid), overtimeMinutes: overtimeMinutesOf(paid),

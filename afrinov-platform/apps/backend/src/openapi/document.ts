@@ -837,7 +837,7 @@ export const OPERATIONS: Operation[] = [
     method: 'get', path: '/projects/:projectNumber/control', tag: 'Project Control', summary: "Get a project's control figures",
     description: 'Schedule totals; hours allowed, planned, booked (approved), pending and forecast, by trade and by step and person; material quantities received, issued, returned and held; '
       + 'signals; and what the figures can\'t show. spend (budget against forecast cost) only for view:project_budget or the project\'s own manager; margin with view:sales_rfq too; '
-      + "quality for view:quality or the project's own manager. Each step's hours are whole; the people behind them are cut as on a schedule, with `crewCount`. Each figure's definition is in control.service.ts.",
+      + "quality for view:quality or the project's own manager. Each step's hours count everyone on it; the people behind them are cut as on a schedule, with `crewCount`. Each figure's definition is in control.service.ts.",
     errors: [404],
   },
   {
@@ -946,10 +946,10 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/job-cards/workload', tag: 'Timesheets', summary: 'Who is busy over a range',
-    description: "Hours planned, worked and unallocated by person, at most 184 days and 50 people a page (`nextPage`). `by` is the server's choice: days up to 14, weeks up to 100, months beyond; the periods are those with a card. "
+    description: "Minutes planned, worked and unallocated by person, at most 184 days and 50 people a page (`nextPage`). `by` is the server's choice: days up to 14, weeks up to 100, months beyond; the periods are those with a card. "
       + "`scope` says whose rows came back: `all` for holders of `view:workload` and whoever manages an open project, otherwise `own`, whatever `recipientId` asks for. "
       + "`provisional` until each timesheet is sent and HR's clock times are in: the plan and the standard day stand in. `unallocatedDays` is the days in a row with nothing worked on a job (flagged at 7). "
-      + '`overtimeMinutes` and `noClockOut` only for holders of `view:time`.',
+      + '`overtimeMinutes` (the overtime paid, as on Timesheets) and `noClockOut` only for holders of `view:time`.',
     query: workloadQuerySchema, errors: [400],
   },
   {

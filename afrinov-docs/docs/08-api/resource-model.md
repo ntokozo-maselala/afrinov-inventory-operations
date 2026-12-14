@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-14 by="Ntokozo Maselala" body=7861a45868e9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-14 by="Ntokozo Maselala" body=6f7dc88c35c2 -->
 
 # Resource Model
 
@@ -77,7 +77,7 @@ permission is required (see `authorization.md`).
 | Report: MonthEnd | derived | `GET /reports/month-end` and `/export` (.xlsx) (month `YYYY-MM`) — view:reports |
 | Report: Inventory | derived | `GET /reports/inventory` and `/export` (`format=xlsx` or `format=pdf`) — view:reports |
 | Setting | `settings` | `GET /settings`, `/settings/values`, `/settings/:key` — auth; `PUT /settings/:key`, `PATCH /settings`, `POST /settings/reset` — ADMIN role and manage:settings |
-| AuditLogEntry | `audit_log_entries` | `GET /audit` (entityType, entityId, limit) — view:audit_log; `GET /activity`, `/activity/actors` (Movements' other changes) — view:audit_log |
+| AuditLogEntry | `audit_log_entries` | `GET /audit` (entityType, entityId, limit) — view:audit_log, leaving out job cards, recorded days and crew changes for someone without view:workload who manages no open project (ADR-074); `GET /activity`, `/activity/actors` (Movements' other changes) — view:audit_log |
 | MonthClose (ADR-041) | `month_closes`, `month_close_prices` | `GET /month-closes` — view:reports; `POST /month-closes` (close a month that is over), `POST /month-closes/:month/reopen` (reason) — manage:settings |
 | SignInEvent | `sign_in_events` | `GET /sign-ins` — manage:users; kept 12 months (ADR-039) |
 | BackupRun, StockReconciliationRun | `backup_runs`, `stock_reconciliation_runs` | `GET /backups/status`, `GET /stock-reconciliation/status` — manage:settings (read only: the backup service and the daily stock check write them; ADR-037, ADR-047) |

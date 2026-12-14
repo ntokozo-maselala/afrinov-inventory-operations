@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-14 by="Ntokozo Maselala" body=3fa607a87e62 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-14 by="Ntokozo Maselala" body=9c4a99c38344 -->
 
 # Database Schema
 
@@ -28,7 +28,7 @@ Quantities and money are `DECIMAL(18,4)`.
 | `user_roles` (UserRole) | user_id, role_id | composite PK; cascade on delete |
 | `role_permissions` (RolePermission) | role_id, permission_id | composite PK; cascade on delete |
 
-`RoleName`: ADMIN, STORE_CONTROLLER, PROCUREMENT, APPROVER, TECHNICIAN, VIEWER, PROCUREMENT_MANAGER, DIRECTOR, CEO, WORKSHOP_MANAGER, SALES, QUALITY_ENGINEER, TIMEKEEPER (ADR-060, migration 88), HR (ADR-073, migration 100), CLIENT (ADR-061, migration 91).
+`RoleName`: ADMIN, STORE_CONTROLLER, PROCUREMENT, APPROVER, TECHNICIAN, VIEWER, PROCUREMENT_MANAGER, DIRECTOR, CEO, WORKSHOP_MANAGER, SALES, QUALITY_ENGINEER, TIMEKEEPER (ADR-060, migration 88), HR (ADR-073, migration 100), SUPERVISOR (ADR-074, migration 107), CLIENT (ADR-061, migration 91).
 
 ## Master data
 | Table (model) | Key columns | Constraints and notes |
@@ -127,7 +127,7 @@ ADR-060 (migrations 88, 89 and 90; 89 and 90 have tested rollbacks, 88 none, as 
 
 Migration 104 adds no table: it inserts the two lunch settings, `projects.lunchFrom` and `projects.lunchMinutes`.
 Migration 106 adds `job_cards.late_reason`, optional text, and the setting `projects.jobCardCutOff`, starting at 24:00.
-Migration 107 adds the role name SUPERVISOR, and migration 108 the permission `view:workload`, the role and their grants (ADR-074); neither adds a table.
+Migration 107 adds the role name SUPERVISOR, and migration 108 the permission `view:workload`, the role and their grants (ADR-074); neither adds a table. 107 has no rollback; 108's deletes the Supervisor role and takes it off whoever holds it, so give them another role first.
 
 ## Inventory ledger
 | Table (model) | Key columns | Constraints and notes |

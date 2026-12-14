@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-12-14 by="Ntokozo Maselala" body=502e8a885924 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-008 updated=2026-12-14 by="Ntokozo Maselala" body=92929b6448f4 -->
 
 # Task Context
 
@@ -103,8 +103,8 @@ database; CI runs them on every backend pull request.
 - **Roles:** `ADMIN`, `STORE_CONTROLLER`, `PROCUREMENT`, `APPROVER` (view only),
   `TECHNICIAN`, `VIEWER`, `SALES` (sales RFQs), `QUALITY_ENGINEER` (each
   project's quality file, ADR-049), `TIMEKEEPER` (records working days
-  until job cards start, ADR-060), `HR` (loads clock times, ADR-073), `SUPERVISOR` (sees job cards and who is
-  busy, changes nothing, ADR-074), `CLIENT`
+  until job cards start, ADR-060), `HR` (loads clock times, ADR-073), `SUPERVISOR` (sees everyone's job cards,
+  timesheets and who is busy, changes nothing, ADR-074), `CLIENT`
   (a client's person, ADR-061), and those who sign orders:
   `PROCUREMENT_MANAGER`, `DIRECTOR`, `CEO`, `WORKSHOP_MANAGER` (ADR-030); the
   Workshop Manager, with the Director standing in, also approves project

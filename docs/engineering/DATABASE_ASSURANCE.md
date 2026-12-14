@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-12-14 by="Ntokozo Maselala" body=5ffdf9f84627 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-12-14 by="Ntokozo Maselala" body=ff2060c07108 -->
 
 # Database assurance
 
@@ -321,8 +321,10 @@ person adds to a card; `20260101000103_clocking_people` adds that table; and
 `20260101000105_day_off_work` (ADR-074) adds the weekend work a project's manager or an Admin gives out; and
 `20260101000106_late_reason_and_cut_off` adds an optional column to `job_cards` and a setting. No stock, order or quality row
 changes. `20260101000107_supervisor_role` adds an enum value, on its own and with no rollback, and
-`20260101000108_view_workload` a permission, a role and their grants (ADR-074). Rollbacks run newest first, 108, then 106 to 101; each is tested in
-`job-cards.real-http.test.ts` or `job-card-edge-cases.real-http.test.ts`.
+`20260101000108_view_workload` a permission, a role and their grants (ADR-074). Rollbacks run newest first, 108, then 106 to 101; 108's is tested in
+`who-sees-whom.real-http.test.ts`, the others in `job-cards.real-http.test.ts` or `job-card-edge-cases.real-http.test.ts`.
+108's rollback deletes the Supervisor role and takes it off whoever holds it, so give them another role first; Prisma still
+lists 108 as applied, so run its own script again before a version that reads `view:workload`, or nobody sees who is busy.
 
 ## Backup, restore and rollback
 

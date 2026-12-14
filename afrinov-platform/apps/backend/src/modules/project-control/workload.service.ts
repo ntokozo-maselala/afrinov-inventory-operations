@@ -4,9 +4,9 @@
 // out in `cardTotals`; this only adds them up.
 import { prisma } from '../../shared/db.js';
 import { dayKey, parseDay } from '../../shared/working-days.js';
-import { UNALLOCATED_DAYS_FLAG, cardTotals, isTold, periodOf, periodSize } from './job-card.rules.js';
+import { UNALLOCATED_DAYS_FLAG, approvedStart, cardTotals, isTold, paidSplit, periodOf, periodSize } from './job-card.rules.js';
 import { cardKey, clocksFor, rulesOfCards } from './job-card.service.js';
-import { localInstant, overtimeMinutesOf, splitTime } from './time-rules.js';
+import { overtimeMinutesOf } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 import { inScope, type WorkloadScope } from './workload-scope.js';
 
@@ -50,6 +50,7 @@ export async function workload(q: WorkloadQuery, scope: WorkloadScope, seesTime:
       recipientId: true, workDate: true, status: true, dayMinutes: true, dayOff: true, timesheetId: true,
       recipient: { select: { id: true, name: true, labourRate: { select: { role: true } } } },
       lines: { select: { plannedMinutes: true, workedMinutes: true } },
+      timesheet: { select: { entries: { select: { startsAt: true } } } },
     },
     orderBy: [{ recipient: { name: 'asc' } }, { recipientId: 'asc' }, { workDate: 'asc' }],
   });
@@ -60,12 +61,11 @@ export async function workload(q: WorkloadQuery, scope: WorkloadScope, seesTime:
     // An approved card goes by the rules it was approved under, for its hours and its overtime.
     const kept = judgedBy(c);
     const t = cardTotals(c, clock, kept);
-    // Clocking in early isn't overtime: it counts from the ordinary start.
-    const start = clock && new Date(Math.max(clock.clockIn.getTime(), localInstant(dayKey(c.workDate), kept.ordinaryStart).getTime()));
     return {
       planned: t.plannedMinutes, worked: isTold(c.status) ? t.bookedMinutes : 0, variance: t.varianceMinutes,
       unallocated: t.unallocatedMinutes, overbooked: t.overbookedMinutes, provisional: t.provisional,
-      overtime: clock?.clockOut && start && clock.clockOut > start ? overtimeMinutesOf(splitTime(start, clock.clockOut, kept)) : 0,
+      // As Timesheets has it: the overtime that is paid.
+      overtime: clock ? overtimeMinutesOf(paidSplit(clock, kept, approvedStart(c.timesheet?.entries))) : 0,
       noClockOut: !!clock && !clock.clockOut,
     };
   };

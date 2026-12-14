@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-14 by="Ntokozo Maselala" body=9ccc6f4ca31d -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-14 by="Ntokozo Maselala" body=1167dc4cd60f -->
 
 # Authorization
 
@@ -60,7 +60,9 @@ Notes on the table, against the original proposal:
   `approve:write_off`.
 - Who is busy (`GET /job-cards/workload`) and the crews on a schedule answer any
   signed-in person but a client's, cut to what they may see: everyone with
-  `view:workload` or managing an open project, otherwise themselves
+  `view:workload` or managing an open project, otherwise themselves, or nobody
+  if no person is linked to their account. A crew is shown whole to the project's own
+  manager too, open or not, and to anyone with `manage:project_schedule`
   (`workload-scope.ts`, ADR-074).
 - Setting an item's unit cost needs `edit:unit_cost` (Admin, Procurement), and
   a change needs a reason (system audit C1, C3).

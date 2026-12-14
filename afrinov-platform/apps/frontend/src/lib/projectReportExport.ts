@@ -63,8 +63,15 @@ export function reportFile(f: ControlFigures): ReportFile {
     {
       heading: 'Hours by step and person',
       columns: [{ header: 'Step', kind: 'text' }, { header: 'Person', kind: 'text' }, { header: 'Trade', kind: 'text' }, { header: 'Planned', kind: 'hours' }, { header: 'Booked', kind: 'hours' }, { header: 'Not approved', kind: 'hours' }, { header: 'Forecast', kind: 'hours' }],
-      // Someone who may not see the names has the step's hours, and how many people they are (ADR-074).
-      rows: f.steps.flatMap((s) => (s.crew.length < s.crewCount ? [[`${s.name} (${s.scheduleName})`, crewText([], s.crewCount), '', num(s.planned), num(s.booked), num(s.pending), num(s.forecast)]] : s.crew.map((c) => [`${s.name} (${s.scheduleName})`, c.name + (c.onCrew ? '' : ' (not on crew)'), c.trade ?? '', num(c.planned), num(c.booked), num(c.pending), num(c.forecast)]))),
+      // People the server didn't name are one row, with the rest of the step's hours (ADR-074).
+      rows: f.steps.flatMap((s) => {
+        const step = `${s.name} (${s.scheduleName})`;
+        const named = s.crew.map((c) => [step, c.name + (c.onCrew ? '' : ' (not on crew)'), c.trade ?? '', num(c.planned), num(c.booked), num(c.pending), num(c.forecast)]);
+        const unnamed = s.crewCount - s.crew.length;
+        if (unnamed <= 0) return named;
+        const rest = (k: 'planned' | 'booked' | 'pending' | 'forecast') => Math.round((Number(s[k]) - s.crew.reduce((n, c) => n + Number(c[k]), 0)) * 100) / 100;
+        return [...named, [step, named.length ? `and ${crewText([], unnamed)} more` : crewText([], unnamed), '', rest('planned'), rest('booked'), rest('pending'), rest('forecast')]];
+      }),
       empty: 'No crew planned and no time recorded yet.',
     },
   ];

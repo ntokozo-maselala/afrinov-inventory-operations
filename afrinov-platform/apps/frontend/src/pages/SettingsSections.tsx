@@ -574,7 +574,7 @@ const ROLE_LABEL: Record<RoleName, string> = {
   DIRECTOR: 'Director',
   CEO: 'CEO',
   WORKSHOP_MANAGER: 'Workshop Manager',
-  SUPERVISOR: 'Supervisor (sees job cards and who is busy)',
+  SUPERVISOR: "Supervisor (sees everyone's job cards, timesheets and who is busy; changes nothing)",
   SALES: 'Sales',
   QUALITY_ENGINEER: 'Quality Engineer',
   TIMEKEEPER: 'Timekeeper',

@@ -96,7 +96,12 @@ describe('Who sees whom over real HTTP', () => {
     const { api, token } = await user(role);
     const everyone = EVERYONE.includes(role);
     const time = everyone || role === 'HR';
-    const status = async (path: string) => (await fetch(`http://127.0.0.1:${server.port}/api/v1${path}`, { headers: { Authorization: `Bearer ${token}` } })).status;
+    const status = async (path: string) => {
+      const res = await fetch(`http://127.0.0.1:${server.port}/api/v1${path}`, { headers: { Authorization: `Bearer ${token}` } });
+      // Read to the end: an answer left unread holds its connection, and the server can't close.
+      await res.arrayBuffer();
+      return res.status;
+    };
 
     const w = await busy(api, `&recipientId=${colleague.id}`);
     expect([w.scope, ours(w)]).toEqual(everyone ? ['all', [colleague.id]] : ['own', []]);

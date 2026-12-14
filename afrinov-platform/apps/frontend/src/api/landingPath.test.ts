@@ -38,6 +38,7 @@ describe('landingPathFor', () => {
     expect(landingPathFor('by-role', ['TIMEKEEPER', 'HR'])).toBe('/job-cards');
     expect(landingPathFor('by-role', ['SUPERVISOR'])).toBe('/job-cards');
     expect(landingPathFor('by-role', ['SUPERVISOR', 'STORE_CONTROLLER'])).toBe('/');
+    expect(landingPathFor('by-role', ['SUPERVISOR', 'TECHNICIAN'])).toBe('/');
     expect(landingPathFor('by-role', ['TIMEKEEPER', 'STORE_CONTROLLER'])).toBe('/');
     expect(landingPathFor('dashboard', ['TIMEKEEPER'])).toBe('/');
   });

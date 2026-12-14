@@ -89,7 +89,7 @@ describe('GET /api/v1/audit', () => {
     expect(sql).toContain(`a.entity_type <> 'LabourRate'`);
     // Whose hours they are, on cards, recorded days and crews (ADR-074).
     expect(sql).toContain(`a.entity_type NOT IN ('JobCard', 'Timesheet')`);
-    expect(sql).toContain(`'STEP_CREW'`);
+    expect(sql).toContain(`NOT (a.entity_type = 'ProjectSchedule' AND a.action IN ('STEP_UPDATE', 'STEP_REMOVE', 'STEP_CREW', 'STEP_REWORK', 'DAY_OFF_WORK'))`);
     expect(sql).toContain('po.project_number IS NOT NULL');
     expect(sql).not.toContain('po.project_number IS NULL)');
   });
