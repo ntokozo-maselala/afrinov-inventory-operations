@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-003</b></td>
 <td align="center"><b><i>Database assurance</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-12-11 by="Ntokozo Maselala" body=1596cd1c0dca -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-12-14 by="Ntokozo Maselala" body=584405fccd0b -->
 
 # Database assurance
 
@@ -50,7 +50,7 @@ and the recovery considerations for the migration added in this workstream.
 
 ## Schema and migration state
 
-- 104 migrations (at 03c6d0a, 2026-12-11), applied in order, on a clean
+- 105 migrations (2026-12-14), applied in order, on a clean
   PostgreSQL 16 database.
 - `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma`
   returns an **empty** diff against a freshly migrated database, i.e. the
@@ -317,8 +317,9 @@ to itself, a returned card with its reason and an approved one linked to
 a timesheet and naming who decided (that the timesheet is that person's, for
 that day, is the service's rule, not the database's). `20260101000102_job_card_fixes` adds `absences` and work a
 person adds to a card; `20260101000103_clocking_people` adds that table; and
-`20260101000104_lunch_settings` adds two settings. No stock, order or quality row
-changes. Rollbacks run newest first, 104 to 101; each is tested in
+`20260101000104_lunch_settings` adds two settings; and
+`20260101000105_day_off_work` (ADR-074) adds the weekend work a project's manager gives out. No stock, order or quality row
+changes. Rollbacks run newest first, 105 to 101; each is tested in
 `job-cards.real-http.test.ts` or `job-card-edge-cases.real-http.test.ts`.
 
 ## Backup, restore and rollback

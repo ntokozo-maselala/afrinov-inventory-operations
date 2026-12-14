@@ -22,21 +22,9 @@ export const jobCardSaveSchema = z.object({
     leftHours: z.number().min(0).max(9999).nullable(),
     reason: z.string().max(500).nullable(),
   })).max(60),
-  /** Work not on the card, put on it: a step or a workshop activity. */
-  added: z.array(z.object({
-    stepId: z.uuid().nullable(),
-    activityId: z.uuid().nullable(),
-    workedHours: hours,
-    outcome: z.enum(['FINISHED', 'MORE_NEEDED', 'NOT_STARTED']).nullable(),
-    leftHours: z.number().min(0).max(9999).nullable(),
-    reason: z.string().max(500).nullable(),
-  })).max(20).optional(),
-  /** Work added before, taken off again. */
-  removed: z.array(z.uuid()).max(60).optional(),
   /** Send it for approval, not only save it. */
   send: z.boolean(),
 });
-export const dayOffSchema = z.object({ workDate: day, stepIds: z.array(z.uuid()).max(60) });
 const MAX_REPORT_DAYS = 92;
 export const timesheetReportQuerySchema = z.object({
   from: day,
@@ -86,22 +74,6 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
   // Anyone's own card: whose it is comes from the account, never the request.
   app.get('/job-cards/mine', signedIn, async (req) => JobCardService.mine(await cardActor(req)));
 
-  // Their own work on a weekend or other closed day, which no morning's card covers.
-  app.post('/job-cards/mine', signedIn, async (req, reply) => {
-    const body = parse(dayOffSchema, req.body, 'day off');
-    const actor = await cardActor(req);
-    return idempotentMutation(req, reply, 'POST /job-cards/mine', async (tx) => {
-      const run = (t: NonNullable<typeof tx>) => JobCardService.startDayOff(body.workDate, body.stepIds, actor, t);
-      return { statusCode: 201, body: tx ? await run(tx) : await prisma.$transaction(run) };
-    });
-  });
-
-  app.get('/job-cards/work', signedIn, async (req) => {
-    // Only for someone with a card of their own to fill in.
-    if (!(await prisma.recipient.count({ where: { userId: userId(req), jobCards: { some: { status: { in: ['OPEN', 'RETURNED'] } } } } }))) throw Errors.forbidden();
-    return JobCardService.workToAdd();
-  });
-
   app.get('/job-cards/day/:date', signedIn, async (req) => {
     await requirePermission(req, PermissionCode.ViewTime);
     return JobCardService.day(dateOf(req), await cardActor(req));
@@ -145,10 +117,14 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
   // Their own only; the service decides.
   app.put('/job-cards/:id', signedIn, async (req, reply) => {
     const id = param(req, 'id');
+    // Refused, not ignored: a page opened before ADR-074 mustn't seem to have saved work (I-2).
+    if (['added', 'removed'].some((k) => Object.hasOwn((req.body ?? {}) as object, k))) {
+      throw Errors.validation("Work can't be added to a card or taken off it: the project's manager gives it out. Load the page again.");
+    }
     const body = parse(jobCardSaveSchema, req.body, 'timesheet');
     const actor = await cardActor(req);
     return idempotentMutation(req, reply, 'PUT /job-cards/:id', async (tx) => {
-      const run = (t: NonNullable<typeof tx>) => JobCardService.save(id, body.lines, body.send, actor, t, new Date(), { added: body.added ?? [], removed: body.removed ?? [] });
+      const run = (t: NonNullable<typeof tx>) => JobCardService.save(id, body.lines, body.send, actor, t);
       return { statusCode: 200, body: tx ? await run(tx) : await prisma.$transaction(run) };
     });
   });

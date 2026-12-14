@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-11-007</b></td>
 <td align="center"><b><i>Test Pyramid</i></b><br><i>Testing</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-11-007 updated=2026-12-11 by="Ntokozo Maselala" body=1d73339c1efe -->
+<!-- /afrinov:document-control id=AFRI-OMS-11-007 updated=2026-12-14 by="Ntokozo Maselala" body=0d609ada3828 -->
 
 # Test Pyramid
 
@@ -21,7 +21,7 @@
     /  Integration           \  actual: 55 files, 600 tests, real PostgreSQL
    /----------------------------\
   /  Unit (many)                 \ actual: backend 107 files / 1613 tests;
- /--------------------------------\        frontend 166 files / 1880 tests
+ /--------------------------------\        frontend 166 files / 1882 tests
 ```
 Most tests at the bottom (fast, numerous), fewest at the top. Counts are
 from local runs of the code now at commit 03c6d0a, in December 2026:

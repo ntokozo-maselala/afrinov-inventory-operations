@@ -415,6 +415,25 @@ describe('ProjectDetail', () => {
     await waitFor(() => expect(mockPut).toHaveBeenCalledWith('/project-steps/s1/crew', { crew: [{ recipientId: 'r-1', plannedHours: 12.5 }] }, { idempotencyKey: expect.any(String) }));
   });
 
+  it('gives out weekend work to the crew, on a closed day only, retry-safe', async () => {
+    const crew = [{ recipientId: 'r-1', name: 'Sipho', active: true, trade: { id: 'ga', role: 'General Assistants' }, plannedHours: '20.00' }];
+    scheduleList = [{ ...active(), steps: [{ ...active().steps[0]!, crew }] }];
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Weekend work for Engineering' }));
+    const dialog = await screen.findByRole('dialog');
+    const give = () => fireEvent.click(within(dialog).getByRole('button', { name: 'Give out the work' }));
+    expect(new Date(within(dialog).getByLabelText<HTMLInputElement>(/^Day/).value).getUTCDay() % 6).toBe(0);
+    fireEvent.change(within(dialog).getByLabelText(/^Day/), { target: { value: '2030-01-07' } });
+    fireEvent.change(within(dialog).getByLabelText('Hours for Sipho'), { target: { value: '5' } });
+    give();
+    expect(await within(dialog).findByText(/is a working day/)).toBeInTheDocument();
+    expect(mockPut).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText(/^Day/), { target: { value: '2030-01-05' } });
+    fireEvent.change(within(dialog).getByLabelText('Hours for Sipho'), { target: { value: '4.5' } });
+    give();
+    await waitFor(() => expect(mockPut).toHaveBeenCalledWith('/project-steps/s1/day-off-work', { workDate: '2030-01-05', people: [{ recipientId: 'r-1', hours: 4.5 }] }, { idempotencyKey: expect.any(String) }));
+  });
+
   it('marks a schedule at risk only with the reason', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Mark at risk' }));

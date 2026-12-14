@@ -43,7 +43,6 @@ beforeEach(() => {
     if (path === '/timesheets/waiting') return [];
     if (path.startsWith('/overtime')) return { total: none, daysNotApproved: 0, byPerson: [], byProject: [] };
     if (path.startsWith('/job-cards/timesheets?')) return { from: '2026-12-01', to: '2026-12-07', rows: timesheets, pay: [{ recipient: { id: 'Lerato', name: 'Lerato', trade: null }, days: 1, minutes: 600, split: { ordinary: 540, weekdayOvertime: 60, saturday: 0, sunday: 0, holiday: 0 }, noClockOut: 1, leave: 0, sick: 0, absent: 0 }] };
-    if (path === '/job-cards/work') return { steps: [{ stepId: 's9', stepName: 'Painting', projectNumber: 'AFRI-2', crew: [] }], activities: [{ id: 'a9', name: 'Training' }] };
     if (path === '/job-cards/c1') return card({ status: 'SUBMITTED', canFill: false, canDecide: true });
     if (path.startsWith('/clock-times/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, clockIn: null, clockOut: null, atWorkMinutes: null, locked: false }] };
     if (path.startsWith('/job-cards/busy/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, status: 'SUBMITTED', sent: true, plannedMinutes: 360, bookedMinutes: 300, unallocatedMinutes: 180, overtimeMinutes: 60, noClockOut: false, idleDays: 7, idleFlag: true }], totals: { notPlannedMinutes: 120, bookedMinutes: 300, unallocatedMinutes: 180, overtimeMinutes: 60 } };
@@ -88,13 +87,14 @@ describe('Job cards', () => {
     expect(screen.getByText('Welding: put in the hours worked, or 0.')).toBeInTheDocument();
   });
 
-  it('starts a card for a day off on the jobs chosen', async () => {
-    mine = { person: sipho, startsOn: '2026-12-01', cards: [], daysOff: { days: ['2026-12-06'], work: [{ stepId: 's1', stepName: 'Cutting', projectNumber: 'AFRI-1' }] } };
+  it('offers no way to give yourself work, or take any off', async () => {
+    const line = card().lines[0]!;
+    mine = { person: sipho, startsOn: '2026-12-01', cards: [card({ plannedUnallocatedMinutes: 120, lines: [line, { ...line, id: 'l0', stepName: 'Painting', added: true }] })] };
     show();
-    expect(await screen.findByText(/^Sunday/)).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('AFRI-1 Cutting'));
-    fireEvent.click(screen.getByRole('button', { name: 'Start the card', hidden: true }));
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/job-cards/mine', { workDate: '2026-12-06', stepIds: ['s1'] }, { idempotencyKey: expect.any(String) }));
+    expect(await screen.findByText(/Ask your manager for work/)).toBeInTheDocument();
+    expect(screen.getByText('Painting')).toBeInTheDocument();
+    for (const name of [/add work/i, /take off/i, /start the card/i]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    expect(screen.queryByText(/weekend or public holiday/)).not.toBeInTheDocument();
   });
 
   it('keeps what was typed when the server refuses it', async () => {
@@ -106,20 +106,12 @@ describe('Job cards', () => {
     expect(await cell('Hours worked')).toHaveValue('7');
   });
 
-  it('adds work that is not on the card, and takes it off again', async () => {
+  it('sends a card nothing was allocated to', async () => {
     mine = { person: sipho, startsOn: '2026-12-01', cards: [card({ lines: [], plannedMinutes: 0 })] };
     show();
-    const add = async (id: string) => {
-      fireEvent.click(await screen.findByRole('button', { name: 'Add work' }));
-      await screen.findByRole('option', { name: id === 'a9' ? 'Training' : 'Painting' });
-      fireEvent.change(screen.getByLabelText('Work to add'), { target: { value: id } });
-    };
-    await add('a9');
-    await add('s9');
-    fireEvent.click(screen.getByRole('button', { name: 'Take off, AFRI-2 Painting' }));
-    fireEvent.change(screen.getByLabelText('Hours worked, Training'), { target: { value: '3' } });
+    expect(await screen.findByText(/Nothing was allocated to you/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [], added: [{ stepId: null, activityId: 'a9', workedHours: 3, outcome: null, leftHours: null, reason: null }] }, { idempotencyKey: expect.any(String) }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [] }, { idempotencyKey: expect.any(String) }));
   });
 
   it('asks before sending more hours than the day while the clock times are not in', async () => {

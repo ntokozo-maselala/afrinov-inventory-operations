@@ -22,7 +22,7 @@
 // FOR UPDATE and refuses while any of its time waits for approval).
 import { Prisma, type TimesheetEventKind, type TimesheetStatus } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
-import { jobCardsOn, settleSteps } from '../operations/schedule-plan.service.js';
+import { jobCardsFrom, jobCardsOn, settleSteps } from '../operations/schedule-plan.service.js';
 import { Errors } from '../../shared/errors.js';
 import { saToday } from '../../shared/dates.js';
 import { isWorkingDay, parseClosedDays, parseDay, dayKey } from '../../shared/working-days.js';
@@ -523,6 +523,9 @@ export const TimesheetService = {
     if (workDate > saToday()) throw Errors.validation("A day is recorded once it has begun, not ahead.");
     const person = await personFor(tx, input.recipientId);
     await needOwnDay(tx, person, actor);
+    // From then on, work is only what a manager gave out (ADR-074): weekends too.
+    const cardsFrom = await jobCardsFrom(tx);
+    if (cardsFrom && workDate >= cardsFrom) throw Errors.conflict(`Job cards cover this day, so no hours are recorded without one. The project's manager gives out the work.`);
     // An inactive person isn't on the day sheet, so no new day is recorded for them;
     // a day recorded before they were made inactive can still be corrected.
     if (!person.active) throw Errors.validation(`${person.name} is inactive, so no new working day is recorded for them.`);

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-BE-002</b></td>
 <td align="center"><b><i>Backend architecture</i></b><br><i>Backend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-11 by="Ntokozo Maselala" body=ab12ad7a2eee -->
+<!-- /afrinov:document-control id=AFRI-OMS-BE-002 updated=2026-12-14 by="Ntokozo Maselala" body=46d3a7515a88 -->
 
 # Backend architecture
 
@@ -80,7 +80,7 @@ flowchart LR
   SVC --> DB
   AUTH --> DB
   DB --> PG[("PostgreSQL 16")]
-  MIG["Prisma schema + 104 migrations<br/>seed and operator scripts"] --> PG
+  MIG["Prisma schema + 105 migrations<br/>seed and operator scripts"] --> PG
   DOC["OpenAPI document and Swagger UI"] -. "enabled by config" .-> SRV
   EV["In-process domain events"] -. "no runtime handlers found" .-> SVC
   CI["GitHub Actions checks + Postgres integration"] --> RT

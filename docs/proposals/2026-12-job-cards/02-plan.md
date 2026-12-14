@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-013 updated=2026-12-14 by="Ntokozo Maselala" body=812d848d70bd -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-013 updated=2026-12-14 by="Ntokozo Maselala" body=865f8bb48b20 -->
 
 # Job cards review: the plan
 
@@ -87,8 +87,7 @@ Pull request #243 holds the change that was waiting (`addNewWork`, `pc/job-card.
 plan gains during the day joins today's unsent cards. Steps 1 and 7 build on it, and it touches
 files that steps 1 to 8 also change.
 
-- **Do:** run its tests, commit it on its own branch with its document changes, and merge it.
-  This folder goes in with it or on a branch of its own.
+- **Done:** merged on 14 December 2026, with this folder.
 - **Before step 1:** record the test counts and the type-check of `main`, as the baseline for
   every later step.
 

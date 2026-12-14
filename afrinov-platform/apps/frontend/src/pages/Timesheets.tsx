@@ -52,9 +52,9 @@ export function NoCardTab({ canRecord, canApprove }: { canRecord: boolean; canAp
   // The day before's answers stay until the new ones come.
   const ready = sheet.data?.workDate === date && cards.data?.workDate === date && (!sheet.error || sheet.stale) && (!cards.error || cards.stale);
   const carded = new Set(cards.data?.cards.map((c) => c.recipient.id));
-  // Today's cards may still be going out.
-  const cardsToCome = !!cards.data?.workingDay && !!cards.data.startsOn && cards.data.startsOn <= date && date >= today();
-  const rows = ready ? sheet.data!.people.filter((p) => !carded.has(p.recipient.id) && (p.timesheet || (p.canRecord && !cardsToCome))) : [];
+  // From the start date on, cards cover every day: work on any other is the manager's to give out (ADR-074).
+  const covered = !!cards.data?.startsOn && cards.data.startsOn <= date;
+  const rows = ready ? sheet.data!.people.filter((p) => !carded.has(p.recipient.id) && (p.timesheet || (p.canRecord && !covered))) : [];
   const ownOnly = !!sheet.data?.people.some((p) => !p.canRecord);
   const recorded = rows.filter((r) => r.timesheet).length;
   return (
@@ -74,10 +74,10 @@ export function NoCardTab({ canRecord, canApprove }: { canRecord: boolean; canAp
       {cards.error && !cards.stale && <ErrorState error={cards.error} onRetry={cards.reload} />}
       {cards.stale && !sheet.stale && <StaleDataNotice error={cards.error} onRetry={cards.reload} />}
       {!ready && !sheet.error && !cards.error && <Skeleton h={200} />}
-      {ready && rows.length === 0 && (ownOnly
-        ? <EmptyState title="No day recorded without a card" description="Each person records their own weekend and holiday work, on My job card." />
-        : carded.size > 0 || cardsToCome
-        ? <EmptyState title="Everyone's day is on a job card" description="Record only weekends, public holidays and other days without a card here." />
+      {ready && rows.length === 0 && (covered
+        ? <EmptyState title="Job cards cover this day" description="No hours are recorded without one. The project's manager gives out weekend and holiday work, on the project's page." />
+        : ownOnly
+        ? <EmptyState title="No day recorded without a card" description="Job cards have started, so each person records only their own." />
         : <EmptyState title="Nobody to record" description="Days are recorded for active workers and contractors with a trade. Give each their trade on Recipients." />
       )}
       {ready && rows.length > 0 && (

@@ -9,6 +9,8 @@ import { useApi } from '../hooks/useApi';
 import { api } from '../api/client';
 import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
+import { today } from '../lib/dates';
+import { formatDay } from '../lib/projectSchedule';
 import type { ProjectSchedule, ScheduleStep } from '../api/types';
 
 interface Candidate { id: string; name: string; type: string; trade: { id: string; role: string } | null }
@@ -101,6 +103,75 @@ export function CrewDialog({ projectNumber, schedule, step, onCancel, onSaved }:
         <Button size="sm" variant="secondary" leadingIcon={<Icon.Plus size={12} />} onClick={() => setRows([...rows, { recipientId: '', hours: '', perDay: '' }])}>Add a person</Button>
         <p className="text-xs text-surface-500">Hours a day go on the person’s job card. Left blank, their hours are spread evenly to the step’s end.</p>
         <p className="text-xs text-surface-500">Only workers and contractors with a trade can be on a crew: the trade prices their hours and decides which allowance they count against. Set it on Recipients.</p>
+        {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+const isDayOff = (day: string, closed: ReadonlySet<string>) => closed.has(day) || [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay());
+/** Today if it is a weekend or closed day, else the next that is. */
+function nextDayOff(closed: ReadonlySet<string>): string {
+  let day = today();
+  while (!isDayOff(day, closed)) day = new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  return day;
+}
+
+/** Giving out a step's work for a weekend or other closed day (ADR-074): who of its crew, and their hours. */
+export function DayOffWorkDialog({ step, closedDays, onCancel, onSaved }: {
+  step: ScheduleStep; closedDays: ReadonlySet<string>; onCancel: () => void; onSaved: (schedule: ProjectSchedule, message: string) => void;
+}) {
+  const given = (day: string) => Object.fromEntries((step.dayOffWork ?? []).filter((w) => w.workDate === day).map((w) => [w.recipientId, String(Number(w.hours))]));
+  const [day, setDay] = useState(() => nextDayOff(closedDays));
+  const [hours, setHours] = useState<Record<string, string>>(() => given(day));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const idem = useIdempotencyKey('project-step-day-off');
+  const crew = step.crew ?? [];
+  const other = [...new Set((step.dayOffWork ?? []).map((w) => w.workDate))].filter((d) => d !== day && d >= today()).sort();
+  const bad = (v: string) => v.trim() !== '' && (!HOURS.test(v.trim()) || Number(v) < 0.25 || Number(v) > 24);
+
+  async function save() {
+    setError(null);
+    if (!isDayOff(day, closedDays)) { setError(`${formatDay(day)} is a working day: its cards come from the plan. Change the crew instead.`); return; }
+    if (crew.some((c) => bad(hours[c.recipientId] ?? ''))) { setError('Hours are from 0.25 to 24, or blank for nobody.'); return; }
+    const body = { workDate: day, people: crew.filter((c) => hours[c.recipientId]?.trim()).map((c) => ({ recipientId: c.recipientId, hours: Number(hours[c.recipientId]) })) };
+    setBusy(true);
+    try {
+      const saved = await api.put<ProjectSchedule>(`/project-steps/${step.id}/day-off-work`, body, { idempotencyKey: idem.keyFor({ stepId: step.id, ...body }) });
+      idem.confirm();
+      onSaved(saved, body.people.length ? `${step.name}: work given out for ${formatDay(day)}.` : `${step.name}: nobody works on ${formatDay(day)}.`);
+    } catch (err) {
+      idem.resolve(err);
+      setError(errorToast(err).description ?? errorToast(err).title);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open onClose={onCancel} size="md" title={`Weekend or closed-day work on ${step.name}`}
+      description="Each person gets a job card that day with these hours on it. Once a card is out, what is on it doesn’t change."
+      footer={(
+        <>
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>Give out the work</Button>
+        </>
+      )}
+    >
+      <div className="space-y-3">
+        <Field label="Day" htmlFor="day-off-day" required help="A weekend, public holiday or other closed day. One just past can be put in until its deadline.">
+          <Input id="day-off-day" type="date" className="w-48" value={day} onChange={(e) => { if (e.target.value) { setDay(e.target.value); setHours(given(e.target.value)); } }} />
+        </Field>
+        {crew.map((c) => (
+          <div key={c.recipientId} className="flex items-center gap-3">
+            <label htmlFor={`day-off-${c.recipientId}`} className="flex-1 text-sm">{c.name}{c.trade ? <span className="text-surface-500"> · {c.trade.role}</span> : null}</label>
+            <Input id={`day-off-${c.recipientId}`} inputMode="decimal" placeholder="Hours" className="w-28 text-right font-mono" value={hours[c.recipientId] ?? ''} invalid={bad(hours[c.recipientId] ?? '')}
+              onChange={(e) => setHours({ ...hours, [c.recipientId]: e.target.value })} aria-label={`Hours for ${c.name}`} />
+          </div>
+        ))}
+        {other.length > 0 && <p className="text-xs text-surface-500">Also given out: {other.map(formatDay).join(', ')}.</p>}
+        <p className="text-xs text-surface-500">Only people on the step’s crew are listed. Add someone under Crew first.</p>
         {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
       </div>
     </Modal>

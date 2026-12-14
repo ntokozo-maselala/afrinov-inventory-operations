@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=35db13645274 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=3954d30e61bb -->
 
 # Changelog
 
@@ -22,10 +22,18 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ## Unreleased
 
+### Changed
+
+- Only a project's manager or an Admin gives out work (ADR-074). **Add work** and
+  the weekend card a worker started are gone from **My job card**, and a card with
+  nothing on it can be sent. Weekend and holiday work is given out with
+  **Weekend** beside a step on the project's page (migration 105).
+- From the job card start date, no hours are recorded without a card.
+
 ### Fixed
 
 - Work given to someone after their job card went out that morning now shows on
-  the card, until they send the timesheet.
+  the card, until they send the timesheet or its cut-off passes.
 - A job's forecast hours and cost, and **Capacity**, now use the hours people
   say are still needed on their job cards. They used the larger of the plan and
   the hours booked, so a job running over read too low.

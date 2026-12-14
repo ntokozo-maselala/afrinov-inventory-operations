@@ -64,7 +64,7 @@ export interface LineFacts {
   outcome: Outcome | null;
   leftMinutes: number | null;
   reason: string | null;
-  /** Started by the person for a day off, so nothing was planned. */
+  /** On a weekend or other closed day. */
   extra?: boolean;
   /** Only its hours are asked for: an activity, or a job of someone else's they helped on. */
   hoursOnly?: boolean;
@@ -76,7 +76,6 @@ export interface LineFacts {
 export function lineProblem(l: LineFacts): string | null {
   if (l.workedMinutes === null) return `${l.name}: put in the hours worked, or 0.`;
   if (l.hoursOnly) {
-    if (l.workedMinutes <= 0) return `${l.name}: put in the hours worked, or take it off.`;
     return l.extra && !l.reason?.trim() ? `${l.name}: say why it was done on a day off.` : null;
   }
   if (!l.outcome) return `${l.name}: say whether it is finished.`;

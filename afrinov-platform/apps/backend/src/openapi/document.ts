@@ -41,9 +41,9 @@ import {
   reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, signOffSchema, indexSignOffSchema,
 } from '../modules/quality/quality.routes.js';
 import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema, setTradeSchema } from '../modules/operations/recipient.routes.js';
-import { absenceSchema, clockTimesSchema, clockingPeopleSchema, dayOffSchema, jobCardReasonSchema, jobCardSaveSchema, timesheetReportQuerySchema } from '../modules/project-control/job-card.routes.js';
+import { absenceSchema, clockTimesSchema, clockingPeopleSchema, jobCardReasonSchema, jobCardSaveSchema, timesheetReportQuerySchema } from '../modules/project-control/job-card.routes.js';
 import {
-  acceptBudgetSchema, activityCreateSchema, activityListQuerySchema, activityUpdateSchema, atRiskSchema, budgetOrderRefSchema, capacityQuerySchema, createDaySchema, crewSchema, reworkSchema,
+  acceptBudgetSchema, activityCreateSchema, activityListQuerySchema, activityUpdateSchema, atRiskSchema, budgetOrderRefSchema, capacityQuerySchema, createDaySchema, crewSchema, dayOffWorkSchema, reworkSchema,
   dayBodySchema, decisionReasonSchema, monthQuerySchema, rangeQuerySchema, timesheetListQuerySchema,
 } from '../modules/project-control/project-control.routes.js';
 import { confirmationSchema } from '../modules/inventory/receipt.routes.js';
@@ -811,6 +811,13 @@ export const OPERATIONS: Operation[] = [
     body: crewSchema, errors: [403, 404, 409],
   },
   {
+    method: 'put', path: '/project-steps/:id/day-off-work', tag: 'Project Control', summary: "Give out a step's weekend or closed-day work",
+    description: "Everyone on the step that day, and their hours: the list replaces the day's, and empty clears it. Their job cards go out when the day begins, or at once if it has. "
+      + 'Refused for a working day, a day past its deadline, someone not on the crew or a finished step (400), and for someone marked away, or whose card has been sent or already holds it (409). '
+      + "Only the project's manager or Admin (manage:project_schedule). Returns the schedule. Retry-safe with an Idempotency-Key header.",
+    body: dayOffWorkSchema, errors: [400, 403, 404, 409],
+  },
+  {
     method: 'post', path: '/project-steps/:id/rework', tag: 'Project Control', summary: 'Open a finished step again for rework',
     description: "Who redoes it, the hours it needs, and why. Only the project's manager or Admin (manage:project_schedule). Returns the schedule. Retry-safe with an Idempotency-Key header.",
     body: reworkSchema, errors: [400, 403, 404, 409],
@@ -884,7 +891,7 @@ export const OPERATIONS: Operation[] = [
     method: 'post', path: '/timesheets', tag: 'Timesheets', summary: "Record a person's working day",
     description: 'A draft: clock-in on the work date, clock-out (may be after midnight, within 24 hours; null while missing), and stretches inside them, each on a step of a started '
       + 'schedule of an open project or on a workshop activity, not overlapping. Times are South African, to the minute. Each stretch is split by the overtime rules and priced at the person\'s trade. '
-      + 'One day per person and date (409). Once job cards have started, only your own (403). Retry-safe with an Idempotency-Key header.',
+      + 'One day per person and date (409). Not for a day from the job card start date on: cards cover it (409). Retry-safe with an Idempotency-Key header.',
     permissions: [P.RecordTime], body: createDaySchema, success: 201, errors: [404, 409],
   },
   {
@@ -918,16 +925,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/job-cards/mine', tag: 'Timesheets', summary: "My job cards",
-    description: "The signed-in person's own cards, the ten newest. `person` is null when no recipient is linked to their account; `startsOn` is when job cards start (null while off); `daysOff` is the weekends and closed days they can still record work on, and the jobs to choose from.",
-  },
-  {
-    method: 'post', path: '/job-cards/mine', tag: 'Timesheets', summary: 'Start my own card for a day off',
-    description: "For work on a weekend or other closed day, by the signed-in person, on jobs they are on that can be worked on now, until the cut-off. It is then filled in and approved as any other. Retry-safe with an Idempotency-Key header.",
-    body: dayOffSchema, success: 201, errors: [400, 409],
-  },
-  {
-    method: 'get', path: '/job-cards/work', tag: 'Timesheets', summary: 'List work that can be added to a job card',
-    description: 'Every job under way, and the workshop activities in use. For whoever has a job card.', errors: [403],
+    description: "The signed-in person's own cards, the ten newest. `person` is null when no recipient is linked to their account; `startsOn` is when job cards start (null while off).",
   },
   {
     method: 'get', path: '/job-cards/day/:date', tag: 'Timesheets', summary: "List a day's job cards",
@@ -966,7 +964,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'put', path: '/job-cards/:id', tag: 'Timesheets', summary: "Fill in the timesheet beside a job card",
-    description: "Your own only, until the cut-off: midnight at the end of the next working day. `added` puts work on the card that the plan did not, and `removed` takes it off again. With `send`, every line needs its hours, whether it is finished, and a reason when it was more than 15 minutes from the plan. Retry-safe with an Idempotency-Key header.",
+    description: "Your own only, until the cut-off: midnight at the end of the next working day. Work can't be added to it or taken off it: `added` and `removed` are refused (400), as only the project's manager gives out work. A card with nothing on it can be sent. With `send`, every line needs its hours, whether it is finished, and a reason when it was more than 15 minutes from the plan. Retry-safe with an Idempotency-Key header.",
     body: jobCardSaveSchema, errors: [400, 403, 404, 409],
   },
   {

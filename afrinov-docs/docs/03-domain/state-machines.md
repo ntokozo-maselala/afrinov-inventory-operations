@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-008</b></td>
 <td align="center"><b><i>State Machines</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-11 by="Ntokozo Maselala" body=f87a2055e50f -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-14 by="Ntokozo Maselala" body=abe6871ef935 -->
 
 # State Machines
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the working day and budget machines against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the working day and budget machines against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) at step 1 of the job card changes, 2026-12-14
 
 ## Purchase Order
 Seven states (ADR-007; migration `20260101000004` mapped the old ones):
@@ -191,7 +191,7 @@ draft and its events, and writes TIMESHEET_DISCARD to the audit log.
 
 ## Job card (ADR-073)
 ```
-(issued by the plan, or started by its person for a day off) OPEN
+(issued from the plan, or from the work given out for a day off) OPEN
 OPEN, RETURNED -> SUBMITTED   (sent by its own person)
 SUBMITTED -> OPEN             (taken back by its person, until decided)
 SUBMITTED -> APPROVED         (posts the working day and moves the plan)

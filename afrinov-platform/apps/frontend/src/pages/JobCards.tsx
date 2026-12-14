@@ -26,7 +26,7 @@ import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { today } from '../lib/dates';
 import { formatDay } from '../lib/projectSchedule';
-import { ABSENCE_LABEL, LONG_SHIFT_HOURS, shiftMinutes, type AbsenceKind, CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, type ClockDay, type DaysOff, type JobCard, type JobCardBusy, type CardStatus, type JobCardDay, type MyJobCards, type TimesheetReport } from '../lib/jobCards';
+import { ABSENCE_LABEL, LONG_SHIFT_HOURS, shiftMinutes, type AbsenceKind, CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, type ClockDay, type JobCard, type JobCardBusy, type CardStatus, type JobCardDay, type MyJobCards, type TimesheetReport } from '../lib/jobCards';
 
 type Tab = 'mine' | 'day' | 'waiting' | 'clock' | 'busy' | 'timesheets' | 'nocard';
 
@@ -116,9 +116,8 @@ function MineTab() {
       {(d) => (
         <>
           <NotStarted startsOn={d.startsOn} />
-          {d.daysOff && d.daysOff.days.length > 0 && <DayOffForm key={d.daysOff.days.join()} off={d.daysOff} onStarted={mine.reload} />}
           {!d.person && <EmptyState title="No job card for this sign-in" description="Ask the store to link your account to your name on Recipients." />}
-          {d.person && d.cards.length === 0 && <EmptyState title="No job card yet" description="Yours appears here in the morning of each working day." />}
+          {d.person && d.cards.length === 0 && <EmptyState title="No job card yet" description="Yours appears here in the morning of each working day, and of a weekend or holiday your manager gives you work for." />}
           <div className="space-y-6">
             {d.cards.map((c, i) => (i === 0 || c.canFill || c.canTakeBack
               ? <JobCardSheet key={c.id} card={c} onSaved={mine.reload} onRefused={mine.reload} />
@@ -133,56 +132,6 @@ function MineTab() {
         </>
       )}
     </Loaded>
-  );
-}
-
-/** Starting their own card for work on a weekend or public holiday. */
-function DayOffForm({ off, onStarted }: { off: DaysOff; onStarted: () => void }) {
-  const toast = useToast();
-  const idem = useIdempotencyKey('job-card-day-off');
-  const [workDate, setWorkDate] = useState(off.days[0]!);
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-
-  async function start() {
-    const body = { workDate, stepIds: chosen };
-    setBusy(true);
-    try {
-      await api.post('/job-cards/mine', body, { idempotencyKey: idem.keyFor(body) });
-      idem.confirm();
-      toast.success('Started. Fill it in below, then send it.');
-      onStarted();
-    } catch (err) {
-      idem.resolve(err);
-      const t = errorToast(err);
-      toast.error(t.title, t.description);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <details className="surface-card p-4 mb-6">
-      <summary className="font-medium cursor-pointer">Worked on a weekend or public holiday?</summary>
-        <div className="mt-3 space-y-3 max-w-xl">
-          <Field label="Day" htmlFor="day-off">
-            <Select id="day-off" value={workDate} onChange={(e) => setWorkDate(e.target.value)}>
-              {off.days.map((d) => <option key={d} value={d}>{new Intl.DateTimeFormat('en-ZA', { weekday: 'long', timeZone: 'UTC' }).format(new Date(d))}, {formatDay(d)}</option>)}
-            </Select>
-          </Field>
-          {off.work.length > 0 && <fieldset className="space-y-2">
-            <legend className="text-sm font-medium mb-1">What did you work on?</legend>
-            {off.work.map((w) => (
-              <label key={w.stepId} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={chosen.includes(w.stepId)} onChange={(e) => setChosen(e.target.checked ? [...chosen, w.stepId] : chosen.filter((x) => x !== w.stepId))} />
-                {w.projectNumber} {w.stepName}
-              </label>
-            ))}
-          </fieldset>}
-          <p className="text-sm text-surface-600">Anything else you can add once the card is started.</p>
-          <Button variant="primary" loading={busy} onClick={() => void start()}>Start the card</Button>
-        </div>
-    </details>
   );
 }
 
