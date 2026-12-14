@@ -19,6 +19,7 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { DaysWaiting, NoCardTab, OvertimeTab } from './Timesheets';
 import { JobCardSheet } from '../components/JobCardSheet';
+import { Unallocated } from '../components/Unallocated';
 import { ClockUpload } from '../components/ClockUpload';
 import { api, FRONTEND_ONLY } from '../api/client';
 import { downloadFrom } from '../api/qualityFile';
@@ -26,7 +27,7 @@ import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { today } from '../lib/dates';
 import { formatDay } from '../lib/projectSchedule';
-import { ABSENCE_LABEL, LONG_SHIFT_HOURS, shiftMinutes, type AbsenceKind, CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, type ClockDay, type JobCard, type JobCardBusy, type CardStatus, type JobCardDay, type MyJobCards, type TimesheetReport } from '../lib/jobCards';
+import { ABSENCE_LABEL, LONG_SHIFT_HOURS, shiftMinutes, type AbsenceKind, CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, overUnder, type ClockDay, type JobCard, type JobCardBusy, type CardStatus, type JobCardDay, type MyJobCards, type TimesheetReport } from '../lib/jobCards';
 
 type Tab = 'mine' | 'day' | 'waiting' | 'clock' | 'busy' | 'timesheets' | 'nocard';
 
@@ -125,7 +126,8 @@ function MineTab() {
                 <div key={c.id} className="flex flex-wrap items-center gap-3 text-sm border-b border-surface-100 pb-2">
                   <span className="font-medium">{formatDay(c.workDate)}</span>
                   <Badge tone={CARD_STATUS_TONE[c.status]}>{CARD_STATUS_LABEL[c.status]}</Badge>
-                  <span className="text-surface-600">{hours(c.bookedMinutes)} booked, {hours(c.unallocatedMinutes)} unallocated</span>
+                  <span className="text-surface-600">{hours(c.bookedMinutes)} worked</span>
+                  <span className="text-surface-600">Unallocated <Unallocated minutes={c.unallocatedMinutes} provisional={c.provisional} /></span>
                 </div>
               )))}
           </div>
@@ -158,20 +160,20 @@ function DayTab() {
               <NotStarted startsOn={d.startsOn} />
               {!!d.noSignIn?.length && <Alert tone="warning" title={`${d.noSignIn.length} ${d.noSignIn.length === 1 ? 'person has' : 'people have'} no sign-in`} className="mb-4">They can’t fill in their job card, and nobody else can for them: {d.noSignIn.join(', ')}. Create an account for each in Settings, under Users, then choose it as their user account on <Link className="underline" to="/recipients">Recipients</Link>.</Alert>}
               {!!d.absent?.length && <Alert tone="info" title="Away" className="mb-4">{d.absent.map((a) => `${a.name} (${ABSENCE_LABEL[a.kind].toLowerCase()})`).join(', ')}</Alert>}
-              {d.clocksMissing > 0 && <Alert tone="warning" title="Waiting for HR" className="mb-4">Clock times are missing for {d.clocksMissing} {d.clocksMissing === 1 ? 'person' : 'people'}, so their timesheets can’t be approved.</Alert>}
+              {d.clocksMissing > 0 && <Alert tone="warning" title="Waiting for HR" className="mb-4">Clock times are missing for {d.clocksMissing} {d.clocksMissing === 1 ? 'person' : 'people'}, so their timesheets can’t be approved, and their unallocated time is provisional.</Alert>}
               {!d.cards.length && !d.preview && <EmptyState title="No job cards for this day" description={d.workingDay ? 'None were issued.' : 'Not a working day.'} />}
               {!d.cards.length && d.preview && (
                 <>
                   <p className="text-sm text-surface-600 mb-2">Not issued yet. This is what the plan would put on them.</p>
                   <div className="overflow-x-auto surface-card">
                     <table className="w-full text-sm" aria-label={`Planned for ${date}`}>
-                      <thead><tr className="text-left text-surface-500 border-b border-surface-200"><th className="py-2 px-3">Person</th><th className="py-2 px-2">Work</th><th className="py-2 px-3 text-right">Not planned</th></tr></thead>
+                      <thead><tr className="text-left text-surface-500 border-b border-surface-200"><th className="py-2 px-3">Person</th><th className="py-2 px-2">Work</th><th className="py-2 px-3 text-right">Unallocated</th></tr></thead>
                       <tbody>
                         {d.preview.map((p) => (
                           <tr key={p.recipient.id} className="border-b border-surface-100 align-top">
                             <td className="py-2 px-3 font-medium">{p.recipient.name}</td>
-                            <td className="py-2 px-2">{p.lines.length ? p.lines.map((l) => `${l.projectNumber} ${l.stepName} ${hours(l.plannedMinutes)}`).join('; ') : <span className="text-warning-700">Nothing planned</span>}</td>
-                            <td className="py-2 px-3 text-right"><Unplanned minutes={d.dayMinutes - p.plannedMinutes} /></td>
+                            <td className="py-2 px-2">{p.lines.length ? p.lines.map((l) => `${l.projectNumber} ${l.stepName} ${hours(l.plannedMinutes)}`).join('; ') : <span className="text-warning-700">Nothing allocated</span>}{p.overbookedMinutes > 0 && <> <Badge tone="danger">Overbooked {hours(p.overbookedMinutes)}</Badge></>}</td>
+                            <td className="py-2 px-3 text-right"><Unallocated minutes={p.unallocatedMinutes} provisional /></td>
                           </tr>
                         ))}
                       </tbody>
@@ -184,8 +186,8 @@ function DayTab() {
                   <table className="w-full text-sm" aria-label={`Job cards for ${date}`}>
                     <thead>
                       <tr className="text-left text-surface-500 border-b border-surface-200">
-                        <th className="py-2 px-3">Person</th><th className="py-2 px-2">Timesheet</th><th className="py-2 px-2 text-right">Planned</th><th className="py-2 px-2 text-right">Not planned</th>
-                        <th className="py-2 px-2 text-right">Booked</th><th className="py-2 px-2 text-right">Unallocated</th><th className="py-2 px-3" />
+                        <th className="py-2 px-3">Person</th><th className="py-2 px-2">Timesheet</th><th className="py-2 px-2 text-right">Planned</th><th className="py-2 px-2 text-right">Worked</th>
+                        <th className="py-2 px-2 text-right">Over or under plan</th><th className="py-2 px-2 text-right">Unallocated</th><th className="py-2 px-3" />
                       </tr>
                     </thead>
                     <tbody>
@@ -194,11 +196,11 @@ function DayTab() {
                         return (
                           <tr key={c.id} className="border-b border-surface-100">
                             <td className="py-2 px-3"><span className="font-medium">{c.recipient.name}</span> <span className="text-xs text-surface-500">{c.recipient.trade}</span></td>
-                            <td className="py-2 px-2"><Badge tone={CARD_STATUS_TONE[c.status]}>{CARD_STATUS_LABEL[c.status]}</Badge></td>
-                            <td className="py-2 px-2 text-right text-num">{hours(c.plannedMinutes)}</td>
-                            <td className="py-2 px-2 text-right"><Unplanned minutes={c.plannedUnallocatedMinutes} /></td>
+                            <td className="py-2 px-2"><Badge tone={CARD_STATUS_TONE[c.status]}>{CARD_STATUS_LABEL[c.status]}</Badge>{c.clock && !c.clock.out && <> <Badge tone="warning">No clock-out</Badge></>}</td>
+                            <td className="py-2 px-2 text-right text-num">{hours(c.plannedMinutes)}{c.overbookedMinutes > 0 && <div><Badge tone="danger">Overbooked {hours(c.overbookedMinutes)}</Badge></div>}</td>
                             <td className="py-2 px-2 text-right text-num">{told ? hours(c.bookedMinutes) : '—'}</td>
-                            <td className="py-2 px-2 text-right text-num">{told ? hours(c.unallocatedMinutes) : '—'}</td>
+                            <td className="py-2 px-2 text-right text-num">{overUnder(c.varianceMinutes)}</td>
+                            <td className="py-2 px-2 text-right"><Unallocated minutes={c.unallocatedMinutes} provisional={c.provisional} /></td>
                             <td className="py-2 px-3 text-right"><Button size="sm" variant="secondary" onClick={() => setOpenId(c.id)} aria-label={`Open ${c.recipient.name}'s job card`}>Open</Button></td>
                           </tr>
                         );
@@ -270,7 +272,7 @@ function TimesheetsTab() {
                     <thead>
                       <tr className="text-left text-surface-500 border-b border-surface-200">
                         <th className="py-2 px-3">Day</th><th className="py-2 px-2">Person</th><th className="py-2 px-2">Status</th><th className="py-2 px-2">Work</th>
-                        <th className="py-2 px-2 text-right">Job hours</th><th className="py-2 px-2">Clocked</th><th className="py-2 px-2 text-right">For pay</th><th className="py-2 px-2 text-right">Overtime</th><th className="py-2 px-2">Decided by</th><th className="py-2 px-3" />
+                        <th className="py-2 px-2 text-right">Job hours</th><th className="py-2 px-2 text-right">Unallocated</th><th className="py-2 px-2">Clocked</th><th className="py-2 px-2 text-right">For pay</th><th className="py-2 px-2 text-right">Overtime</th><th className="py-2 px-2">Decided by</th><th className="py-2 px-3" />
                       </tr>
                     </thead>
                     <tbody>
@@ -281,6 +283,7 @@ function TimesheetsTab() {
                           <td className="py-2 px-2">{r.status ? <Badge tone={CARD_STATUS_TONE[r.status]}>{CARD_STATUS_LABEL[r.status]}</Badge> : <Badge tone="neutral">{r.absence ? ABSENCE_LABEL[r.absence] : 'No job card'}</Badge>}{r.note && <p className="text-xs text-surface-600 mt-1">{r.note}</p>}</td>
                           <td className="py-2 px-2">{r.work.length ? r.work.map((w) => <div key={w.what}>{w.what}{w.minutes > 0 && `, ${hours(w.minutes)}`}</div>) : '—'}</td>
                           <td className="py-2 px-2 text-right text-num">{r.absence ? '—' : hours(r.minutes)}</td>
+                          <td className="py-2 px-2 text-right">{r.unallocatedMinutes === null ? '—' : <Unallocated minutes={r.unallocatedMinutes} provisional={r.provisional} />}</td>
                           <td className="py-2 px-2 whitespace-nowrap text-num">{r.clock ? `${r.clock.in}–${r.clock.out ?? 'no out'}` : '—'}</td>
                           <td className="py-2 px-2 text-right text-num">{r.paidMinutes === null ? '—' : hours(r.paidMinutes)}</td>
                           <td className="py-2 px-2 text-right text-num">{r.overtimeMinutes === null ? '—' : hours(r.overtimeMinutes)}</td>
@@ -312,7 +315,7 @@ function PayTable({ pay }: { pay: TimesheetReport['pay'] }) {
   return (
     <div className="pt-4 space-y-2">
       <h2 className="text-base font-semibold">Hours for pay</h2>
-      <p className="text-sm text-surface-600">From the clock times, less lunch, whether or not they were booked to a job. Coming in before the day starts isn’t counted, unless work from then was approved.</p>
+      <p className="text-sm text-surface-600">From the clock times, less lunch, whether or not they were worked on a job. Coming in before the day starts isn’t counted, unless work from then was approved.</p>
       <div className="overflow-x-auto surface-card">
         <table className="w-full text-sm" aria-label="Hours for pay">
           <thead>
@@ -351,11 +354,6 @@ function CardModal({ id, onClose, onDone }: { id: string; onClose: () => void; o
       </Loaded>
     </Modal>
   );
-}
-
-function Unplanned({ minutes }: { minutes: number }) {
-  if (minutes < 0) return <span className="text-num font-medium text-danger-700">Overbooked {hours(-minutes)}</span>;
-  return <span className={`text-num ${minutes > 0 ? 'font-medium text-warning-700' : 'text-surface-500'}`}>{hours(minutes)}</span>;
 }
 
 /** Agreeing a timesheet, sending it back, or reopening one; nothing for those who may not. */
@@ -553,7 +551,7 @@ function AwayForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
         <Field label="Last day" htmlFor="away-to"><Input id="away-to" type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
         <Button variant="secondary" loading={busy} disabled={!who} onClick={() => void save()}>Save</Button>
       </div>
-      <p className="text-sm text-surface-600 mt-2">They get no job card for those days, and aren’t counted as idle.</p>
+      <p className="text-sm text-surface-600 mt-2">They get no job card for those days, and none of their time counts as unallocated.</p>
     </details>
   );
 }
@@ -568,36 +566,38 @@ function BusyTab() {
         {(d) => (d.workDate !== date ? <Skeleton h={160} /> : d.people.length === 0 ? <EmptyState title="No job cards for this day" /> : (
           <>
             <dl className="flex flex-wrap gap-x-10 gap-y-3 mb-4">
-              {([['Booked to jobs', d.totals.bookedMinutes], ['Unallocated', d.totals.unallocatedMinutes], ['Not planned that morning', d.totals.notPlannedMinutes], ['Overtime clocked', d.totals.overtimeMinutes]] as const).map(([label, m]) => (
-                <div key={label}><dt className="text-sm text-surface-500">{label}</dt><dd className="text-2xl font-semibold text-num">{hours(m)}</dd></div>
+              {([['Worked on jobs', d.totals.bookedMinutes], ['Unallocated', d.totals.unallocatedMinutes], ['Overtime clocked', d.totals.overtimeMinutes]] as const).map(([label, m]) => (
+                <div key={label}><dt className="text-sm text-surface-500">{label}</dt><dd className="text-2xl font-semibold text-num">{hours(m)}{label === 'Unallocated' && d.totals.provisionalPeople > 0 && <> <Badge tone="neutral">{d.totals.provisionalPeople === d.people.length ? 'Provisional' : 'Partly provisional'}</Badge></>}</dd></div>
               ))}
             </dl>
-            {d.totals.overtimeMinutes > 0 && d.totals.unallocatedMinutes > 0 && (
-              <Alert tone="warning" title="Overtime on a day with idle hours" className="mb-4">{hours(d.totals.overtimeMinutes)} of overtime was clocked, with {hours(d.totals.unallocatedMinutes)} unallocated.</Alert>
+            {d.totals.overtimeMinutes > 0 && d.totals.settledUnallocatedMinutes > 0 && (
+              <Alert tone="warning" title="Overtime on a day with unallocated hours" className="mb-4">{hours(d.totals.overtimeMinutes)} of overtime was clocked, with {hours(d.totals.settledUnallocatedMinutes)} unallocated.</Alert>
             )}
             <ul className="space-y-3" aria-label={`Who was busy on ${date}`}>
               {d.people.map((p) => {
-                const full = Math.max(p.bookedMinutes + p.unallocatedMinutes, p.plannedMinutes, 480);
+                const full = Math.max((p.sent ? p.bookedMinutes : p.plannedMinutes) + p.unallocatedMinutes, 480);
                 return (
                   <li key={p.recipient.id} className="grid grid-cols-1 sm:grid-cols-[11rem_1fr_18rem] gap-x-4 gap-y-1 items-center text-sm">
                     <div><span className="font-medium">{p.recipient.name}</span> <span className="text-xs text-surface-500">{p.recipient.trade}</span></div>
                     <div className="flex h-5 rounded bg-surface-100 overflow-hidden" aria-hidden="true">
-                      {p.sent ? <>
-                        <div className="bg-success-500" style={{ width: `${(p.bookedMinutes / full) * 100}%` }} />
-                        <div className="bg-danger-500" style={{ width: `${(p.unallocatedMinutes / full) * 100}%` }} />
-                      </> : <div className="bg-surface-400" style={{ width: `${(p.plannedMinutes / full) * 100}%` }} />}
+                      {p.sent
+                        ? <div className="bg-success-500" style={{ width: `${(p.bookedMinutes / full) * 100}%` }} />
+                        : <div className="bg-surface-400" style={{ width: `${(p.plannedMinutes / full) * 100}%` }} />}
+                      <div className="bg-danger-500" style={{ width: `${(p.unallocatedMinutes / full) * 100}%` }} />
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span>{p.sent ? `${hours(p.bookedMinutes)} booked, ${hours(p.unallocatedMinutes)} unallocated` : `${hours(p.plannedMinutes)} planned, timesheet not sent`}{p.overtimeMinutes > 0 && `, ${hours(p.overtimeMinutes)} overtime`}</span>
+                      <span>{p.sent ? `${hours(p.bookedMinutes)} worked` : `${hours(p.plannedMinutes)} planned, timesheet not sent`}, {hours(p.unallocatedMinutes)} unallocated{p.overtimeMinutes > 0 && `, ${hours(p.overtimeMinutes)} overtime`}</span>
+                      {p.provisional && <Badge tone="neutral">Provisional</Badge>}
+                      {p.overbookedMinutes > 0 && <Badge tone="danger">Overbooked {hours(p.overbookedMinutes)}</Badge>}
                       {p.status === 'CLOSED' && <Badge tone="danger">Closed at zero</Badge>}
-                      {p.idleFlag && <Badge tone="danger">{p.idleDays} days unallocated</Badge>}
+                      {p.unallocatedFlag && <Badge tone="danger">{p.unallocatedDays} days unallocated</Badge>}
                       {p.noClockOut && <Badge tone="warning">No clock-out</Badge>}
                     </div>
                   </li>
                 );
               })}
             </ul>
-            <p className="text-xs text-surface-500 mt-4">Green is booked to jobs, red is unallocated, grey is planned with the timesheet still to come. Plan people’s hours on <Link className="text-brand-600 hover:underline" to="/projects/board">their projects</Link>.</p>
+            <p className="text-xs text-surface-500 mt-4">Green is worked on jobs, grey is planned with the timesheet still to come, red is unallocated. Plan people’s hours on <Link className="text-brand-600 hover:underline" to="/projects/board">their projects</Link>.</p>
           </>
         ))}
       </Loaded>

@@ -240,7 +240,7 @@ describe('Job cards on a real working day', () => {
     expect(report.rows.find((r) => r.recipient.id === busy.id && r.workDate === MON)).toMatchObject({ minutes: 360, paidMinutes: 720, overtimeMinutes: 180 });
     expect(pay(early.id)).toMatchObject({ minutes: 600, split: { ordinary: 480, weekdayOvertime: 120 } });
     // Never sent, so closed at zero for the job, and still paid.
-    expect(report.rows.find((r) => r.recipient.id === idle.id && r.workDate === MON)).toMatchObject({ status: 'CLOSED', minutes: 0, paidMinutes: 540 });
+    expect(report.rows.find((r) => r.recipient.id === idle.id && r.workDate === MON)).toMatchObject({ status: 'CLOSED', minutes: 0, unallocatedMinutes: 540, provisional: false, paidMinutes: 540 });
     expect(pay(away.id)).toMatchObject({ days: 0, leave: 2 });
     // Narrowing the list doesn't narrow the pay.
     const some = await timesheetReport({ from: MON, to: WED, status: 'APPROVED' });
@@ -248,11 +248,42 @@ describe('Job cards on a real working day', () => {
     expect(some.pay.find((p) => p.recipient.id === idle.id)?.minutes).toBe(540);
   });
 
+  it('unallocated time is settled by sending and the clock times, and moves neither pay nor the project', async () => {
+    const [full, part] = [await worker(), await worker()];
+    const j = await job([{ name: 'A', crew: [full, part].map((x) => ({ recipientId: x.id, plannedHours: 20, hoursPerDay: 5 })) }]);
+    const booked = async () => (await admin<{ hours: { booked: string } }>('GET', `/projects/${j.projectNumber}/control`)).body.hours.booked;
+    const figures = async (id: string) => {
+      const row = (await timesheetReport({ from: MON, to: MON, recipientId: id })).rows[0]!;
+      const card = await cardOf(id, MON);
+      const onBusy = (await wm<{ people: Array<{ recipient: { id: string } }> }>('GET', `/job-cards/busy/${MON}`)).body.people.find((p) => p.recipient.id === id);
+      // The card, Who is busy and Timesheets say the same.
+      const { unallocatedMinutes, provisional } = row;
+      expect(card).toMatchObject({ unallocatedMinutes, provisional });
+      expect(onBusy).toMatchObject({ unallocatedMinutes, provisional });
+      return [unallocatedMinutes, provisional];
+    };
+    const [a, b] = [await open(full.id, MON), await open(part.id, MON)];
+    expect(await figures(full.id)).toEqual([180, true]);
+    await fill(full.api, a, [[8, 'MORE_NEEDED', 12, 'Harder than planned']]);
+    await fill(part.api, b, [[2, 'MORE_NEEDED', 18, 'Waited for the crane']]);
+    expect([await figures(full.id), await figures(part.id)]).toEqual([[0, true], [360, true]]);
+    expect(Number(await booked()), 'sent, not approved (I-8)').toBe(0);
+    for (const x of [full, part]) await clock(MON, x.id, '07:00', '16:00');
+    expect([await figures(full.id), await figures(part.id)]).toEqual([[0, false], [360, false]]);
+    expect(await cardOf(part.id, MON)).toMatchObject({ varianceMinutes: -180, lines: [expect.objectContaining({ varianceMinutes: -180 })] });
+    for (const c of [a, b]) expect((await approve(c)).status).toBe(200);
+    expect(Number(await booked())).toBe(10);
+    const { pay } = await timesheetReport({ from: MON, to: MON });
+    const of = (id: string) => pay.find((p) => p.recipient.id === id)!;
+    expect(of(full.id).split).toEqual(of(part.id).split);
+    expect([of(full.id).minutes, of(part.id).minutes]).toEqual([480, 480]);
+  });
+
   it('someone clocked in with no card is still paid', async () => {
     const w = await worker();
     await clock('2026-03-07', w.id, '07:00', '12:00');
     const { rows, pay } = await timesheetReport({ from: '2026-03-07', to: '2026-03-07', recipientId: w.id });
-    expect(rows).toMatchObject([{ kind: 'CLOCK', status: null, paidMinutes: 300, overtimeMinutes: 300 }]);
+    expect(rows).toMatchObject([{ kind: 'CLOCK', status: null, unallocatedMinutes: 300, provisional: false, paidMinutes: 300, overtimeMinutes: 300 }]);
     expect(pay).toMatchObject([{ minutes: 300, split: { saturday: 300 } }]);
   });
 
@@ -417,7 +448,7 @@ describe('Job cards on a real working day', () => {
     expect(await step(j.step('A'))).toMatchObject({ progress: 100, actualEnd: new Date(MON) });
   });
 
-  it('weekend work goes out on its day, once, with its hours, and is never an idle day', async () => {
+  it('weekend work goes out on its day, once, with its hours, and never counts as a day with no work', async () => {
     const w = await worker();
     const j = await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 20, hoursPerDay: 8 }] }, { name: 'B', crew: [{ recipientId: w.id, plannedHours: 20 }] }]);
     const sat = '2026-03-07';
@@ -436,7 +467,7 @@ describe('Job cards on a real working day', () => {
     await tickJobCards(at('05:35'));
     const card = await cardOf(w.id, sat);
     expect(card.lines.map((l) => [l.stepName, l.plannedMinutes, l.added])).toEqual([['A', 240, false]]);
-    expect(card).toMatchObject({ extra: true, plannedUnallocatedMinutes: 0 });
+    expect(card).toMatchObject({ extra: true, overbookedMinutes: 0, unallocatedMinutes: 0, provisional: true });
     // It closes when Monday does.
     expect((await prisma.jobCard.findFirstOrThrow({ where })).dueAt.toISOString()).toBe('2026-03-09T22:00:00.000Z');
     // More work joins it until it is sent; what is on it stays.
@@ -445,8 +476,8 @@ describe('Job cards on a real working day', () => {
     expect((await cardOf(w.id, sat)).lines.map((l) => [l.stepName, l.plannedMinutes])).toEqual([['A', 240], ['B', 120]]);
     for (const hours of [6, null]) await expect(give('A', hours, at('06:10'))).rejects.toThrow(/already on .* job card/);
     await prisma.jobCard.updateMany({ where, data: { status: 'SUBMITTED' } });
-    const busy = await wm<{ people: Array<{ recipient: { id: string }; idleDays: number }> }>('GET', `/job-cards/busy/${sat}`);
-    expect(busy.body.people.find((p) => p.recipient.id === w.id)!.idleDays).toBe(0);
+    const busy = await wm<{ people: Array<{ recipient: { id: string }; unallocatedDays: number }> }>('GET', `/job-cards/busy/${sat}`);
+    expect(busy.body.people.find((p) => p.recipient.id === w.id)!.unallocatedDays).toBe(0);
   });
 
   it('weekend work on a job finished or cancelled since, or by someone taken off it, does not go out', async () => {
@@ -659,7 +690,7 @@ describe('Job cards on a real working day', () => {
     expect((await fill(w.api, card, [[10, 'MORE_NEEDED', 30, 'Stayed late']])).body.status).toBe('SUBMITTED');
     expect((await clock(MON, w.id, '07:00', '16:00')).status).toBe(200);
     const back = await cardOf(w.id, MON);
-    expect(back).toMatchObject({ status: 'RETURNED', returnReason: expect.stringMatching(/10 h booked, but only 8 h clocked/) });
+    expect(back).toMatchObject({ status: 'RETURNED', returnReason: expect.stringMatching(/10 h worked, but only 8 h clocked/) });
     expect(new Date((back as Card & { dueAt: string }).dueAt).getTime()).toBeGreaterThan(Date.now());
     // Put right, it is sent again and approved.
     expect((await fill(w.api, back, [[8, 'MORE_NEEDED', 32]])).body.status).toBe('SUBMITTED');

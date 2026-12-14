@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-013 updated=2026-12-14 by="Ntokozo Maselala" body=865f8bb48b20 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-013 updated=2026-12-14 by="Ntokozo Maselala" body=ebaca920ae88 -->
 
 # Job cards review: the plan
 
@@ -92,6 +92,8 @@ files that steps 1 to 8 also change.
   every later step.
 
 ## 4. Step 1, C-2a: only a manager allocates
+
+**Done:** merged on 14 December 2026 (pull request #244).
 
 ### Behaviour
 
@@ -202,8 +204,11 @@ It is never added to Unallocated.
 | `pc/timesheet-report.ts` | An Unallocated column in the rows and the Excel export, with "Provisional" beside it |
 | `fe/pages/JobCards.tsx`, `fe/components/JobCardSheet.tsx`, `fe/lib/jobCards.ts` | Every place in 00-as-is.md section 6. "Booked" becomes "Worked" where the card isn't approved yet (I-8) |
 
-The sheet works the figure out again as a person types (`JobCardSheet.tsx:99-100`). It keeps
-doing so through one function in `fe/lib/jobCards.ts`, tested with the server's examples.
+The sheet used to work the figure out again as a person typed. Built as the approved prototype
+has it instead: the server's figure, by the plan until the card is sent, so there is one function
+in all. On their own card, the person typing sees hours worked and
+over or under plan follow what they type. The server's variance, which everyone else sees, stays
+blank until the card is sent.
 
 **Migration:** none. No unallocated figure is stored. **Settings:** none;
 `projects.hoursPerDay` is the standard day.

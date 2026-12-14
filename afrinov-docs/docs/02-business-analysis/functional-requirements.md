@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=ae59c52ec151 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=7c2c668c014e -->
 
 # Functional Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project control section against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project control section against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14
 
 Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 
@@ -193,9 +193,9 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   times set in Settings → Projects and kept with each approved day. *(→ BR-019)*
   *Status:* Implemented (ADR-073, `paidSplit`, `keptRules`).
 - **FR-JC-008** The system shall list every timesheet of a period by where it
-  stands, on screen and in Excel, and show who is busy, idle or unallocated.
-  *(→ BR-019)*
-  *Status:* Implemented (ADR-073).
+  stands, on screen and in Excel, and show who is busy and their unallocated
+  time, marked provisional until it is settled. *(→ BR-019)*
+  *Status:* Implemented (ADR-073, ADR-074, `cardTotals`).
 - **FR-JC-009** The system shall let only the project's manager or Admin give out
   a step's work for a weekend or other closed day, to people on its crew, until
   that day's cut-off; each gets a card that day with it. *(→ BR-019)*

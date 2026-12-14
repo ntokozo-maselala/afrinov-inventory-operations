@@ -1,6 +1,7 @@
 // The rules of job cards that need no database (ADR-073): a card's cut-off,
-// what a timesheet line needs, how much of a step is done, and where the hours
-// fall in the day.
+// what a timesheet line needs, its hours and what is unallocated, how much of a
+// step is done, and where the hours fall in the day.
+import type { JobCardStatus } from '@prisma/client';
 import { addWorkingDays, dayKey, isWorkingDay, parseDay, type ClosedDays } from '../../shared/working-days.js';
 import { EMPTY_SPLIT, addSplits, localInstant, localParts, splitTime, type TimeRules, type TimeSplit } from './time-rules.js';
 
@@ -10,8 +11,8 @@ export type Lunch = Pick<TimeRules, 'lunchFrom' | 'lunchMinutes'>;
 export const REASON_TOLERANCE = 15;
 /** A shift longer than this is checked with whoever loads it. */
 export const LONG_SHIFT_MINUTES = 14 * 60;
-/** Days in a row with nothing booked before the Director is shown it. */
-export const IDLE_DAYS_FLAG = 7;
+/** Days in a row with nothing worked on a job before the Director is shown it. */
+export const UNALLOCATED_DAYS_FLAG = 7;
 
 export type Outcome = 'FINISHED' | 'MORE_NEEDED' | 'NOT_STARTED';
 
@@ -36,6 +37,38 @@ export function atWorkMinutes(clock: { clockIn: Date; clockOut: Date | null }, l
   const { clockIn, clockOut } = clock;
   const off = lunchWithin(clockIn, clockOut, localParts(clockIn).day, lunch);
   return Math.max(0, Math.round((clockOut.getTime() - clockIn.getTime() - off) / 60_000));
+}
+
+/** Sent, or closed at zero: what was worked is told, so the plan no longer stands in for it. */
+export const isTold = (status: JobCardStatus): boolean => status === 'SUBMITTED' || status === 'APPROVED' || status === 'CLOSED';
+
+/** Worked against planned, above 0 when over: null until it is sent, and for a card closed at zero. */
+export const varianceOf = (status: JobCardStatus, planned: number, worked: number): number | null =>
+  (status === 'SUBMITTED' || status === 'APPROVED' ? worked - planned : null);
+
+/**
+ * A card's hours: the one definition of each, Unallocated above all (ADR-074).
+ * Unallocated is the time clocked, less lunch, less the hours worked on the
+ * card; until it is sent, less the hours planned. Until HR loads the clock
+ * times the standard day stands in for them. It is provisional until both are
+ * in. Nothing of pay reads it.
+ */
+export function cardTotals(c: { status: JobCardStatus; dayMinutes: number; dayOff: boolean; lines: ReadonlyArray<{ plannedMinutes: number; workedMinutes: number | null }> }, clock: { clockIn: Date; clockOut: Date | null } | undefined, lunch: Lunch) {
+  const planned = c.lines.reduce((n, l) => n + l.plannedMinutes, 0);
+  const worked = c.status === 'CLOSED' ? 0 : c.lines.reduce((n, l) => n + (l.workedMinutes ?? 0), 0);
+  const told = isTold(c.status);
+  // A day off asks for no hours.
+  const atWork = clock ? atWorkMinutes(clock, lunch) : c.dayOff ? 0 : c.dayMinutes;
+  return {
+    plannedMinutes: planned,
+    /** Planned beyond the standard day; never on a day off, which has none. */
+    overbookedMinutes: c.dayOff ? 0 : Math.max(0, planned - c.dayMinutes),
+    atWorkMinutes: atWork,
+    bookedMinutes: worked,
+    varianceMinutes: varianceOf(c.status, planned, worked),
+    unallocatedMinutes: Math.max(0, atWork - (told ? worked : planned)),
+    provisional: !clock || !told,
+  };
 }
 
 /**

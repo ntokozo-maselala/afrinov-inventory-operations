@@ -7,24 +7,24 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-11-007 updated=2026-12-14 by="Ntokozo Maselala" body=6e86b7848ca1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-11-007 updated=2026-12-14 by="Ntokozo Maselala" body=4cd59c20d889 -->
 
 # Test Pyramid
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 1b6cec1, 2026-11-24; counts at PR #244, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 1b6cec1, 2026-11-24; counts at PR #245, 2026-12-14
 
 ```
         /  E2E (few)  \        target: issue stock, receive against PO, low-stock alert
        /----------------\      actual: 3 files, 8 tests (sign-in, sign-out, failures); run in CI
       / API / Contract    \    actual: integration suites call the real HTTP API;
      /----------------------\          OpenAPI test checks documented = registered routes
-    /  Integration           \  actual: 55 files, 613 tests, real PostgreSQL
+    /  Integration           \  actual: 55 files, 614 tests, real PostgreSQL
    /----------------------------\
-  /  Unit (many)                 \ actual: backend 107 files / 1613 tests;
- /--------------------------------\        frontend 166 files / 1882 tests
+  /  Unit (many)                 \ actual: backend 107 files / 1630 tests;
+ /--------------------------------\        frontend 166 files / 1886 tests
 ```
 Most tests at the bottom (fast, numerous), fewest at the top. Counts are
-from local runs of the code now in PR #244, on 14 December 2026:
+from local runs of the code now in PR #245, on 14 December 2026:
 `npm test` in `afrinov-platform/`, the integration suite on a fresh
 migrated and seeded database, and `npx playwright test`. Counts move with
 every feature; run the suites rather than trusting these.

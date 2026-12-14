@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1613, frontend 1882)
+npm test               # both workspaces (backend 1630, frontend 1886)
 npm run build          # both workspaces
 ```
 
@@ -436,7 +436,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   under the `afrinov:job-cards` lock, taken before any row. Work planned that
   day joins today's card until it is sent or closed (`addNewWork`, never inside a plan's transaction). Pay is the clocked
   hours less lunch (`projects.lunchFrom`, `projects.lunchMinutes`, in the time rules), with none before a weekday's start unless approved work began then
-  (`paidSplit`); a job's cost is the booked ones. Hours left give the percentage,
+  (`paidSplit`); a job's cost is the booked ones. A card's unallocated time is worked out only in `cardTotals`
+  (`job-card.rules.ts`), never on the frontend (a day without a card: `timesheet-report.ts`), and has no other name. Hours left give the percentage,
   never typed, and a crewed step's progress comes only from approved cards.
   Approving posts the working day (`postJobCardDay`), changed after that
   only by reopening the card. A path that changes a step's dates, links, crew

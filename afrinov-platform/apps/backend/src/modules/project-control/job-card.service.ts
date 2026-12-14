@@ -7,8 +7,8 @@
 //    └─cut-off─▶ CLOSED (zero hours; an approver can reopen it)
 //
 // The person says how long each job took and whether it is finished; the
-// system works out the rest. Time not booked to a job is unallocated, never
-// typed: clocked by HR, less lunch, less booked. Approving a card posts its day
+// system works out the rest. Time not worked on the card is unallocated, never
+// typed (`cardTotals`): clocked by HR, less lunch, less worked. Approving a card posts its day
 // as a timesheet (ADR-060), so hours and cost count as they always have, and
 // moves the plan. The card's row is held FOR UPDATE for every change to it or
 // to the clock times it is judged by. What happens by itself (issuing, the
@@ -20,7 +20,7 @@ import { Errors } from '../../shared/errors.js';
 import { saDayOf, saToday } from '../../shared/dates.js';
 import { dayKey, isWorkingDay, parseDay, type ClosedDays } from '../../shared/working-days.js';
 import { approvedMinutes, jobCardsFrom, leftOf, planSettings, settlePlan, settleProgress } from '../operations/schedule-plan.service.js';
-import { LONG_SHIFT_MINUTES, atWorkMinutes, cutOff, dayShare, hoursText, layOut, lineProblem, percentDone, type Lunch, type Outcome } from './job-card.rules.js';
+import { LONG_SHIFT_MINUTES, atWorkMinutes, cardTotals, cutOff, dayShare, hoursText, layOut, lineProblem, percentDone, varianceOf, type Lunch, type Outcome } from './job-card.rules.js';
 import { PEOPLE_TYPES, TIME_APPROVER_ROLES, postJobCardDay, reopenJobCardDay, rolesOf, timeRules } from './timesheet.service.js';
 import { clockText, dayFlags, keptRules, localInstant, localTimeText, parseClock, type TimeRules } from './time-rules.js';
 
@@ -85,25 +85,6 @@ export async function clocksFor(db: Db, cards: ReadonlyArray<{ recipientId: stri
   return new Map(rows.map((r) => [cardKey(r.recipientId, r.workDate), r]));
 }
 
-/** A card's hours: the one definition, read by the card, the approval and Who is busy. */
-export function cardTotals(c: { status: JobCardStatus; dayMinutes: number; dayOff: boolean; lines: ReadonlyArray<{ plannedMinutes: number; workedMinutes: number | null }> }, clock: Clock | undefined, lunch: Lunch) {
-  const planned = c.lines.reduce((n, l) => n + l.plannedMinutes, 0);
-  const closed = c.status === 'CLOSED';
-  const booked = closed ? 0 : c.lines.reduce((n, l) => n + (l.workedMinutes ?? 0), 0);
-  // A day off asks for no hours.
-  const day = c.dayOff ? 0 : c.dayMinutes;
-  // Until HR has loaded the day, the ordinary day stands in for it.
-  const atWork = closed || !clock ? day : atWorkMinutes(clock, lunch);
-  return {
-    plannedMinutes: planned,
-    /** Below 0: overbooked; never on a day off, which has no hours to fill. */
-    plannedUnallocatedMinutes: c.dayOff ? 0 : day - planned,
-    atWorkMinutes: atWork,
-    bookedMinutes: booked,
-    unallocatedMinutes: Math.max(0, atWork - booked),
-  };
-}
-
 /** The rules each card's hours are judged by: an approved card's are those it was approved under, kept with its day. */
 export async function rulesOfCards(db: Db, cards: ReadonlyArray<{ status: JobCardStatus; timesheetId: string | null }>, now: TimeRules) {
   const ids = cards.flatMap((c) => (c.status === 'APPROVED' && c.timesheetId ? [c.timesheetId] : []));
@@ -118,7 +99,7 @@ export function holdUp(c: Parameters<typeof cardTotals>[0], clock: Clock | undef
   if (!clock) return "HR hasn't loaded the clock times yet.";
   if (!clock.clockOut) return 'No clock-out: the day counts as zero until HR puts it right.';
   const t = cardTotals(c, clock, lunch);
-  return t.bookedMinutes > t.atWorkMinutes ? `${hoursText(t.bookedMinutes)} booked, but only ${hoursText(t.atWorkMinutes)} clocked less lunch. Send it back.` : null;
+  return t.bookedMinutes > t.atWorkMinutes ? `${hoursText(t.bookedMinutes)} worked, but only ${hoursText(t.atWorkMinutes)} clocked less lunch. Send it back.` : null;
 }
 
 /** Whether the day runs past midnight, or the overtime window, with no reason given on any job. */
@@ -221,6 +202,8 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
           projectName: l.step ? l.step.schedule.project.name : 'Not a project',
           plannedMinutes: l.plannedMinutes,
           workedMinutes: l.workedMinutes,
+          /** Over the plan above 0; null until it is sent. */
+          varianceMinutes: varianceOf(c.status, l.plannedMinutes, l.workedMinutes ?? 0),
           outcome: l.outcome,
           leftMinutes: l.leftMinutes,
           reason: l.reason,
@@ -403,13 +386,15 @@ export const JobCardService = {
     const rows = await prisma.jobCard.findMany({ where: { workDate: day }, include: CARD_INCLUDE, orderBy: { recipient: { name: 'asc' } } });
     const cards = await viewsOf(prisma, rows, actor);
     const workingDay = isWorkingDay(day, closed);
-    let preview: Array<{ recipient: { id: string; name: string; trade: string | null }; plannedMinutes: number; lines: Array<{ stepId: string; stepName: string; projectNumber: string; plannedMinutes: number }> }> | null = null;
+    let preview: Array<{ recipient: { id: string; name: string; trade: string | null }; plannedMinutes: number; unallocatedMinutes: number; overbookedMinutes: number; lines: Array<{ stepId: string; stepName: string; projectNumber: string; plannedMinutes: number }> }> | null = null;
     if (workDate >= saToday() && rows.length === 0 && workingDay) {
       const people = await prisma.recipient.findMany({ where: { ...CARD_PEOPLE, absences: { none: { workDate: day } } }, select: { id: true, name: true, labourRate: { select: { role: true } } }, orderBy: { name: 'asc' } });
-      const work = await workFor(prisma, workDate, closed, dayMinutes);
+      const [work, rules] = await Promise.all([workFor(prisma, workDate, closed, dayMinutes), timeRules()]);
       preview = people.map((p) => {
         const lines = work.filter((w) => w.recipientId === p.id).map((w) => ({ stepId: w.stepId, stepName: w.stepName, projectNumber: w.projectNumber, plannedMinutes: w.minutes }));
-        return { recipient: { id: p.id, name: p.name, trade: p.labourRate?.role ?? null }, plannedMinutes: lines.reduce((n, l) => n + l.plannedMinutes, 0), lines };
+        // As the card will read when it goes out.
+        const t = cardTotals({ status: 'OPEN', dayMinutes, dayOff: false, lines: lines.map((l) => ({ ...l, workedMinutes: null })) }, undefined, rules);
+        return { recipient: { id: p.id, name: p.name, trade: p.labourRate?.role ?? null }, plannedMinutes: t.plannedMinutes, unallocatedMinutes: t.unallocatedMinutes, overbookedMinutes: t.overbookedMinutes, lines };
       });
     }
     const absent = await prisma.absence.findMany({ where: { workDate: day }, select: { kind: true, recipient: { select: { name: true } } }, orderBy: { recipient: { name: 'asc' } } });
@@ -642,7 +627,7 @@ export const JobCardService = {
         // A timesheet sent before the clock times came, with more hours than they hold, goes back to its person at once.
         const booked = card?.lines.reduce((n, l) => n + (l.workedMinutes ?? 0), 0) ?? 0;
         if (card?.status === 'SUBMITTED' && clockIn && clockOut && booked > atWorkMinutes({ clockIn, clockOut }, rules)) {
-          const why = `${hoursText(booked)} booked, but only ${hoursText(atWorkMinutes({ clockIn, clockOut }, rules))} clocked less lunch. Put the hours right and send it again.`;
+          const why = `${hoursText(booked)} worked, but only ${hoursText(atWorkMinutes({ clockIn, clockOut }, rules))} clocked less lunch. Put the hours right and send it again.`;
           const { closed } = await planSettings(tx);
           await tx.jobCard.update({ where: { id: card.id }, data: { status: 'RETURNED', returnReason: why, decidedById: actorId, decidedAt: now, dueAt: cutOff(saDayOf(now), closed) } });
           await tx.auditLogEntry.create({ data: { actorId, action: 'JOB_CARD_RETURNED', entityType: 'JobCard', entityId: card.id, before: { status: 'SUBMITTED' }, after: { status: 'RETURNED', reason: why, byClockTimes: true } } });

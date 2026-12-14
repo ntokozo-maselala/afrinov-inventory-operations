@@ -1,7 +1,7 @@
 // One job card with the timesheet beside it (ADR-073): the plan, locked, then
 // hours worked, whether it is finished, and why if it went differently. A line
-// is a row on a wide screen and a block on a phone. Unallocated time fills
-// itself in; the server has the last word on it once HR loads the clock times.
+// is a row on a wide screen and a block on a phone. Unallocated is the
+// server's figure: by the plan until it is sent, then by the hours worked.
 import { useState } from 'react';
 import { Alert } from './Alert';
 import { Button } from './Button';
@@ -12,7 +12,8 @@ import { api } from '../api/client';
 import { errorToast, presentError } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDay } from '../lib/projectSchedule';
-import { CARD_STATUS_LABEL, CARD_STATUS_TONE, OUTCOME_LABEL, dueText, hours, linesBody, ownPart, type JobCard, type JobCardLine, type LineDraft, type Outcome } from '../lib/jobCards';
+import { Unallocated } from './Unallocated';
+import { CARD_STATUS_LABEL, CARD_STATUS_TONE, OUTCOME_LABEL, dueText, hours, linesBody, overUnder, ownPart, readHours, type JobCard, type JobCardLine, type LineDraft, type Outcome } from '../lib/jobCards';
 
 interface Props {
   card: JobCard;
@@ -58,8 +59,12 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
   const set = (i: number, change: Partial<LineDraft>) => { setChecking(false); setLines(lines.map((l, j) => (j === i ? { ...l, ...change } : l))); };
 
   const closed = card.status === 'CLOSED';
-  const booked = closed ? 0 : lines.reduce((n, l) => n + (Number(l.worked.replace(',', '.')) || 0) * 60, 0);
-  const unallocated = editable ? Math.max(0, card.atWorkMinutes - booked) : card.unallocatedMinutes;
+  // As it is typed; once sent, the server's.
+  const typed = lines.map((l) => readHours(l.worked));
+  const worked = editable ? typed.reduce<number>((n, h) => n + Math.round((h ?? 0) * 60), 0) : card.bookedMinutes;
+  const told = editable ? typed.some((h) => h !== null && h !== undefined) : card.status !== 'OPEN' && card.status !== 'RETURNED';
+  const variance = !told || closed ? null : editable ? worked - card.plannedMinutes : card.varianceMinutes;
+  const less = card.status === 'OPEN' || card.status === 'RETURNED' ? 'planned, until it is sent' : 'worked';
 
   async function takeBack() {
     setError(null);
@@ -81,7 +86,7 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
   async function save(send: boolean, sure = false) {
     setError(null);
     setChecking(false);
-    if (send && !sure && !card.clock && !card.extra && booked > card.dayMinutes) { setChecking(true); return; }
+    if (send && !sure && !card.clock && !card.extra && worked > card.dayMinutes) { setChecking(true); return; }
     const read = linesBody(on, lines);
     if ('problem' in read) { setError(read.problem); return; }
     const body = { send, lines: read.lines };
@@ -114,8 +119,7 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
       </header>
       {card.status === 'RETURNED' && <p className="text-sm text-danger-700 mb-3">Sent back: {card.returnReason}</p>}
       {closed && <p className="text-sm text-danger-700 mb-3">{card.extra ? 'It wasn’t sent in time, so none of its hours count.' : 'No timesheet was sent in time, so it stands at zero hours and the work was not done.'}</p>}
-      {card.plannedUnallocatedMinutes < 0 && <p className="text-sm text-danger-700 mb-3">Overbooked by {hours(-card.plannedUnallocatedMinutes)}: more work is planned than the day holds.</p>}
-      {card.plannedUnallocatedMinutes > 0 && editable && <p className="text-sm text-warning-700 mb-3">{hours(card.plannedUnallocatedMinutes)} of this day has no planned work. Ask your manager for work: what they give you shows here.</p>}
+      {card.overbookedMinutes > 0 && <p className="text-sm text-danger-700 mb-3">Overbooked by {hours(card.overbookedMinutes)}: more work is planned than the day holds.</p>}
 
       {on.length === 0 ? <p className="text-sm text-surface-500">{editable ? 'Nothing was allocated to you. Your manager gives out work. If there is none, send the card as it is.' : 'Nothing was allocated.'}</p> : (
         <div role="table" aria-label="Job card and timesheet" className="text-sm">
@@ -153,19 +157,23 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
         </div>
       )}
 
-      <p className="mt-3 text-sm">
-        <span className="font-medium">Unallocated: {hours(unallocated)}.</span>{' '}
-        <span className="text-surface-600">
-          {closed ? '' : card.clock
-            ? card.clock.out ? `Clocked ${card.clock.in.slice(11)} to ${card.clock.out.slice(11)}, ${card.lunch ? `less any lunch (${card.lunch.from} to ${card.lunch.to}), ` : ''}less the hours booked.` : 'No clock-out: the day counts as zero until HR puts it right.'
-            : card.extra ? 'HR hasn’t loaded the clock times yet.' : `HR hasn’t loaded the clock times, so a ${hours(card.dayMinutes)} day is used for now.`}
-        </span>
+      <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        {([['Planned', hours(card.plannedMinutes)], ['Worked', told ? hours(worked) : '—'], ['Over or under plan', overUnder(variance)]] as const).map(([name, value]) => (
+          <div key={name}><dt className="text-surface-500">{name}</dt><dd className="font-medium text-num">{value}</dd></div>
+        ))}
+        <div><dt className="text-surface-500">Unallocated</dt><dd className="font-medium"><Unallocated minutes={card.unallocatedMinutes} provisional={card.provisional} /></dd></div>
+      </dl>
+      <p className="mt-1 text-sm text-surface-600">
+        {card.clock
+          ? card.clock.out ? `Unallocated is the time clocked, ${card.clock.in.slice(11)} to ${card.clock.out.slice(11)}, ${card.lunch ? `less any lunch (${card.lunch.from} to ${card.lunch.to}), ` : ''}less the hours ${less}.` : 'No clock-out: the day counts as zero until HR puts it right.'
+          : card.extra ? 'HR hasn’t loaded the clock times yet.' : `HR hasn’t loaded the clock times, so Unallocated is the ${hours(card.dayMinutes)} day less the hours ${less}.`}
+        {editable && card.unallocatedMinutes > 0 && on.length > 0 && ' Ask your manager for work: what they give you shows here.'}
       </p>
       {error && <p className="text-sm text-danger-700 mt-2" role="alert">{error}</p>}
       {card.canTakeBack && !readOnly && <div className="mt-3"><Button variant="secondary" loading={busy} onClick={() => void takeBack()}>Take back to change it</Button></div>}
       {editable && checking && (
         <Alert tone="warning" title="Your clock times aren’t in yet" className="mt-3">
-          <p>{hours(booked)} is more than the {hours(card.dayMinutes)} day. If the clocking system shows less, less lunch, it comes back to you to put right.</p>
+          <p>{hours(worked)} is more than the {hours(card.dayMinutes)} day. If the clocking system shows less, less lunch, it comes back to you to put right.</p>
           <div className="flex gap-2 mt-2">
             <Button size="sm" variant="secondary" loading={busy} onClick={() => void save(true, true)}>They are right, send it</Button>
             <Button size="sm" variant="ghost" onClick={() => setChecking(false)}>Change them</Button>
