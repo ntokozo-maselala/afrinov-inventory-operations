@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=a61e53d58607 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=4f1825617b83 -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3292,3 +3292,17 @@ work on a day off.
 A late project will have fewer reasons to explain it: those given on work that took
 longer, and cards never sent. Migration 106; its rollback drops the late reasons from
 the cards and the setting, and an approved day keeps its own in its note.
+
+**Amended 2026-12-14 (typed clock times, and night shifts said, not guessed):**
+ADR-073 took a clock-out at or before the clock-in as the next morning's, so a
+mistyped time became a night at work.
+- **A clock-out before the clock-in is refused unless HR says it is a night shift**
+  (`night` for each person on `PUT /clock-times/:date`), on the screen and on the
+  server. It is never assumed, not even where the clocking file shows the morning
+  after. Night shifts saved before read back as night shifts.
+- **Times are typed as 0700, 700, 7:00 or 07:00** and become 07:00; Tab goes down the
+  times in, then the times out, then to Save. The server still takes HH:MM alone.
+- Equal times, times still to come and over 14 hours are treated as before.
+
+No migration. A page left open over the release can't save a night shift until it
+is reloaded.

@@ -988,12 +988,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/clock-times/:date', tag: 'Timesheets', summary: "Get a day's clock times",
-    description: "With view:time or load:clock_times.",
+    description: "With view:time or load:clock_times. `night`: the clock-out is the next morning's.",
     errors: [400, 403],
   },
   {
     method: 'put', path: '/clock-times/:date', tag: 'Timesheets', summary: "Load a day's clock times",
-    description: "For the people listed; a null clock-in removes one. A clock-out at or before the clock-in is the next morning's. Times still to come are refused, and a shift over 14 hours unless `long` confirms it. Refused for a timesheet already approved.",
+    description: "For the people listed; a null clock-in removes one. Times are HH:MM, from 00:00 to 23:59. A clock-out before the clock-in is refused unless `night` says it is the next morning's, and one equal to it always is. Times still to come are refused, and a shift over 14 hours unless `long` confirms it. Refused for a timesheet already approved.",
     permissions: [P.LoadClockTimes], body: clockTimesSchema, errors: [400, 403, 409],
   },
   {

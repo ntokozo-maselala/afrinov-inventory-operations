@@ -388,9 +388,27 @@ describe('Job cards on a real working day', () => {
     // Into tomorrow morning, which hasn't come.
     expect((await clock(today, w.id, '00:00', '23:59')).body.error.message).toMatch(/hasn't come yet/);
     expect((await clock(MON, w.id, '07:00', '07:00')).body.error.message).toMatch(/same/);
-    expect((await clock(MON, w.id, '16:00', '07:00')).body.error.message).toMatch(/15 h/);
+    expect((await clock(MON, w.id, '16:00', '07:00', { night: true })).body.error.message).toMatch(/15 h/);
     expect(await prisma.clockTime.count({ where: { recipientId: w.id } })).toBe(0);
-    expect((await clock(MON, w.id, '16:00', '07:00', { long: true })).status).toBe(200);
+    expect((await clock(MON, w.id, '16:00', '07:00', { long: true, night: true })).status).toBe(200);
+  });
+
+  it('takes a time out before the time in only as a night shift HR says it is', async () => {
+    const w = await worker();
+    const kept = async () => (await hr<{ people: Array<{ recipient: { id: string }; clockIn: string; clockOut: string; night: boolean }> }>('GET', `/clock-times/${MON}`)).body.people.find((p) => p.recipient.id === w.id);
+    for (const more of [{}, { night: false }, { long: true }]) {
+      const res = await clock(MON, w.id, '22:00', '06:00', more);
+      expect([res.status, res.body.error.message]).toEqual([400, expect.stringMatching(/: the time out is before the time in\. Fix it, or say it is a night shift\.$/)]);
+    }
+    expect((await clock(MON, w.id, '07:00', '07:00', { night: true })).status, 'the same time is never a whole day').toBe(400);
+    for (const time of ['24:00', '0700', '7:00']) expect((await clock(MON, w.id, time, null)).status, time).toBe(400);
+    expect(await prisma.clockTime.count({ where: { recipientId: w.id } })).toBe(0);
+    expect((await clock(MON, w.id, '22:00', '06:00', { night: true })).status).toBe(200);
+    expect(await kept()).toMatchObject({ clockIn: '22:00', clockOut: '06:00', night: true });
+    // Said of an ordinary day, it changes nothing.
+    expect((await clock(MON, w.id, '07:00', '16:00', { night: true })).status).toBe(200);
+    expect(await kept()).toMatchObject({ clockOut: '16:00', night: false, atWorkMinutes: 480 });
+    expect((await wm('PUT', `/clock-times/${MON}`, { people: [{ recipientId: w.id, clockIn: '22:00', clockOut: '06:00', night: true }] })).status).toBe(403);
   });
 
   it('someone who has left can have their last day clocked and approved', async () => {
@@ -661,7 +679,7 @@ describe('Job cards on a real working day', () => {
     await fill(w.api, card, [[4.25, 'FINISHED'], [2, 'FINISHED', null, 'Quicker than planned']], { send: false });
     const { userId } = await prisma.recipient.findUniqueOrThrow({ where: { id: w.id } });
     await prisma.jobCard.update({ where: { id: card.id }, data: { status: 'SUBMITTED', submittedById: userId, submittedAt: new Date() } });
-    await clock(MON, w.id, '18:00', '02:00');
+    await clock(MON, w.id, '18:00', '02:00', { night: true });
     expect(await cardOf(w.id, MON)).toMatchObject({ lateWithNoReason: true, lines: [{ reason: null }, { reason: 'Quicker than planned' }] });
     expect((await approve(card)).status).toBe(200);
     expect((await prisma.timesheet.findFirstOrThrow({ where: { recipientId: w.id } })).note).toBe('Approved with no reason given for running late. On its jobs: Quicker than planned');
@@ -722,7 +740,7 @@ describe('Job cards on a real working day', () => {
     const w = await worker();
     await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 40, hoursPerDay: 7 }] }]);
     const card = await open(w.id, MON);
-    await clock(MON, w.id, '22:00', '06:00');
+    await clock(MON, w.id, '22:00', '06:00', { night: true });
     expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33]])).body.error.message).toMatch(/say why it ran late/);
     // Once for the day: the reason on a job doesn't stand for it.
     expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33, 'Waited for steel']])).status).toBe(400);
@@ -738,7 +756,7 @@ describe('Job cards on a real working day', () => {
     expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33]], { send: false, lateReason: null })).body).toMatchObject({ lateReason: null });
     await clock(MON, w.id, null, null);
     expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33]])).status).toBe(200);
-    await clock(MON, w.id, '22:00', '06:00');
+    await clock(MON, w.id, '22:00', '06:00', { night: true });
     expect((await cardOf(w.id, MON)).lateWithNoReason).toBe(true);
     expect((await approve(card)).status).toBe(200);
     expect(await note()).toMatch(/no reason given/);

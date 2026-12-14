@@ -195,20 +195,94 @@ describe('Job cards', () => {
     const save = await screen.findByRole('button', { name: 'Save clock times' });
     expect(save).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Time in, Sipho'), { target: { value: '16:00' } });
+    const night = () => fireEvent.click(screen.getByRole('button', { name: 'Night shift, Sipho, ends 07:00 on 08 Dec 2026' }));
     fireEvent.change(screen.getByLabelText('Time out, Sipho'), { target: { value: '07:00' } });
+    // Out before in is a question, not the next morning: nothing is saved until it is answered.
+    fireEvent.click(save);
+    expect(screen.getByText('Nothing is saved yet')).toBeInTheDocument();
+    const out = screen.getByLabelText<HTMLInputElement>('Time out, Sipho');
+    expect(out).toHaveFocus();
+    expect([out.selectionStart, out.selectionEnd], 'selected, so typing again replaces it').toEqual([0, 5]);
+    night();
+    expect(screen.queryByText('Nothing is saved yet')).not.toBeInTheDocument();
     fireEvent.click(save);
     expect(screen.getByText(/Sipho, 15 h/)).toBeInTheDocument();
     // Changed after the warning, they are checked again.
     fireEvent.change(screen.getByLabelText('Time out, Sipho'), { target: { value: '07:30' } });
     expect(screen.queryByRole('button', { name: 'They are right, save' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Time out, Sipho'), { target: { value: '07:00' } });
+    night();
     fireEvent.click(save);
     expect(put).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'They are right, save' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/clock-times/2026-12-07', { people: [{ recipientId: 'r1', clockIn: '16:00', clockOut: '07:00', long: true }] }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/clock-times/2026-12-07', { people: [{ recipientId: 'r1', clockIn: '16:00', clockOut: '07:00', night: true, long: true }] }));
     fireEvent.change(await screen.findByLabelText('Person away'), { target: { value: 'r2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }));
     await waitFor(() => expect(put).toHaveBeenCalledWith('/absences', { recipientId: 'r2', kind: 'LEAVE', from: '2026-12-07', to: '2026-12-07' }));
+  });
+
+  describe('typing the clock times', () => {
+    const at = (id: string, name: string, more = {}) => ({ recipient: { id, name, trade: null }, clockIn: null, clockOut: null, night: false, atWorkMinutes: null, locked: false, ...more });
+    const open = async (people: unknown[]) => {
+      auth.roles = ['HR'];
+      get.mockImplementation(async () => ({ workDate: '2026-12-07', people }));
+      put.mockResolvedValue({});
+      show();
+      await screen.findByRole('button', { name: 'Save clock times' });
+    };
+    const box = (which: string, name: string) => screen.getByLabelText(`Time ${which}, ${name}`);
+    const type = (which: string, name: string, value: string) => { box(which, name).focus(); fireEvent.input(box(which, name), { target: { value } }); };
+    const tab = (shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey });
+
+    it('goes down the times in, then the times out, then to Save, past whoever is approved', async () => {
+      await open([at('a', 'Ann'), at('b', 'Ben', { clockIn: '07:00', clockOut: '16:00', atWorkMinutes: 480, locked: true }), at('c', 'Cam')]);
+      type('in', 'Ann', '0700'); tab();
+      expect(box('in', 'Ann')).toHaveValue('07:00');
+      expect(box('in', 'Cam')).toHaveFocus();
+      type('in', 'Cam', '700'); tab();
+      expect(box('out', 'Ann')).toHaveFocus();
+      tab(true);
+      expect(box('in', 'Cam')).toHaveFocus();
+      tab(); type('out', 'Ann', '1600'); tab();
+      type('out', 'Cam', '200'); tab();
+      // The question his time raised comes before Save.
+      const night = screen.getByRole('button', { name: 'Night shift, Cam, ends 02:00 on 08 Dec 2026' });
+      expect(night).toHaveFocus();
+      tab();
+      const save = screen.getByRole('button', { name: 'Save clock times' });
+      expect(save).toHaveFocus();
+      fireEvent.click(save);
+      expect(put).not.toHaveBeenCalled();
+      fireEvent.click(night);
+      expect(screen.getByText(/Night shift, ends 02:00 on 08 Dec 2026/)).toBeInTheDocument();
+      fireEvent.click(save);
+      fireEvent.click(await screen.findByRole('button', { name: 'They are right, save' }));
+      await waitFor(() => expect(put).toHaveBeenCalledWith('/clock-times/2026-12-07', { people: [
+        { recipientId: 'a', clockIn: '07:00', clockOut: '16:00' },
+        { recipientId: 'c', clockIn: '07:00', clockOut: '02:00', night: true, long: true },
+      ] }));
+    });
+
+    it('keeps what isn’t a time in its box, and says so once it is left', async () => {
+      await open([at('a', 'Ann')]);
+      type('in', 'Ann', '2515');
+      expect(screen.queryByText(/isn’t a time/)).not.toBeInTheDocument();
+      fireEvent.blur(box('in', 'Ann'));
+      expect(screen.getByText(/Time in isn’t a time from 00:00 to 23:59/)).toBeInTheDocument();
+      expect(box('in', 'Ann')).toHaveValue('2515');
+      expect(box('in', 'Ann')).toHaveAttribute('aria-invalid', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'Save clock times' }));
+      expect(put).not.toHaveBeenCalled();
+    });
+
+    it('doesn’t ask again about a night shift already saved, until its times change', async () => {
+      await open([at('a', 'Ann', { clockIn: '18:00', clockOut: '02:00', night: true, atWorkMinutes: 480 })]);
+      expect(screen.getByText(/Night shift, ends 02:00 on 08 Dec 2026/)).toBeInTheDocument();
+      type('out', 'Ann', '0200'); fireEvent.blur(box('out', 'Ann'));
+      expect(screen.getByRole('button', { name: 'Save clock times' })).toBeDisabled();
+      type('out', 'Ann', '0300'); fireEvent.blur(box('out', 'Ann'));
+      expect(screen.getByRole('button', { name: /^Night shift, Ann/ })).toBeInTheDocument();
+    });
   });
 
   it('says so when the account is nobody on Recipients', async () => {

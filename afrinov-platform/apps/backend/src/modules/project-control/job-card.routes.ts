@@ -36,7 +36,7 @@ export const timesheetReportQuerySchema = z.object({
 });
 export const jobCardReasonSchema = z.object({ reason: z.string().min(1).max(500) });
 export const clockTimesSchema = z.object({
-  people: z.array(z.object({ recipientId: z.uuid(), clockIn: z.string().max(5).nullable(), clockOut: z.string().max(5).nullable(), long: z.boolean().optional() })).max(500),
+  people: z.array(z.object({ recipientId: z.uuid(), clockIn: z.string().max(5).nullable(), clockOut: z.string().max(5).nullable(), long: z.boolean().optional(), night: z.boolean().optional() })).max(500),
 });
 
 export const clockingPeopleSchema = z.object({

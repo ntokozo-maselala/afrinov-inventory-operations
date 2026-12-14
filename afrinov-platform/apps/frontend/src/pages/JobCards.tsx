@@ -21,6 +21,8 @@ import { DaysWaiting, NoCardTab, OvertimeTab } from './Timesheets';
 import { JobCardSheet } from '../components/JobCardSheet';
 import { Unallocated } from '../components/Unallocated';
 import { ClockUpload } from '../components/ClockUpload';
+import { ClockInput, ClockProblem, nightText, tabDownClocks } from '../components/ClockInput';
+import { checkClock, readClock, typeClock, type ClockDraft } from '../lib/clockTime';
 import { api, FRONTEND_ONLY } from '../api/client';
 import { downloadFrom } from '../api/qualityFile';
 import { errorToast } from '../lib/errorPresentation';
@@ -442,23 +444,42 @@ function ClockTab() {
 
 function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
   const toast = useToast();
-  const [rows, setRows] = useState(() => Object.fromEntries(day.people.map((p) => [p.recipient.id, { in: p.clockIn ?? '', out: p.clockOut ?? '' }])));
+  const [rows, setRows] = useState(() => Object.fromEntries(day.people.map((p) => [p.recipient.id, { in: p.clockIn ?? '', out: p.clockOut ?? '', night: !!p.night } as ClockDraft])));
   const [busy, setBusy] = useState(false);
   /** Who has a long shift, waiting to be confirmed. */
   const [long, setLong] = useState<string[]>([]);
+  /** Who has something to put right, once saving was tried. */
+  const [held, setHeld] = useState<string[]>([]);
+  /** The box being typed in: it isn't called wrong until it is left. */
+  const [typing, setTyping] = useState<string | null>(null);
   // Only what was changed here is saved: someone else may have loaded the rest meanwhile.
-  const changed = day.people.filter((p) => !p.locked && ((p.clockIn ?? '') !== rows[p.recipient.id]!.in || (p.clockOut ?? '') !== rows[p.recipient.id]!.out));
-  const isLong = (id: string) => { const r = rows[id]!; return !!r.in && !!r.out && shiftMinutes(r.in, r.out) > LONG_SHIFT_HOURS * 60; };
+  const changed = day.people.filter((p) => !p.locked && ((p.clockIn ?? '') !== readClock(rows[p.recipient.id]!.in) || (p.clockOut ?? '') !== readClock(rows[p.recipient.id]!.out)));
+  const isChanged = (id: string) => changed.some((p) => p.recipient.id === id);
+  const atWork = (id: string) => { const c = checkClock(rows[id]!); return c.ok && c.in && c.out ? shiftMinutes(c.in, c.out, c.night) : 0; };
+  const isLong = (id: string) => atWork(id) > LONG_SHIFT_HOURS * 60;
   // A time changed after the warning is checked again.
-  const set = (id: string, k: 'in' | 'out', v: string) => { setLong([]); setRows({ ...rows, [id]: { ...rows[id]!, [k]: v } }); };
+  const put = (id: string, row: ClockDraft) => { setLong([]); setHeld([]); setRows((was) => ({ ...was, [id]: row })); };
+  const set = (id: string, k: 'in' | 'out', v: string) => put(id, typeClock(rows[id]!, k, v));
 
   async function save(sure = false) {
+    const open = changed.flatMap((p) => { const c = checkClock(rows[p.recipient.id]!); return c.ok ? [] : [{ p, box: c.box }]; });
+    if (open.length) {
+      setHeld(open.map(({ p }) => p.recipient.name));
+      // Selected, so typing again replaces what is there.
+      const first = document.getElementById(`clock-${open[0]!.box}-${open[0]!.p.recipient.id}`) as HTMLInputElement | null;
+      first?.focus();
+      first?.select();
+      return;
+    }
     const check = changed.filter((p) => isLong(p.recipient.id));
-    if (check.length && !sure) { setLong(check.map((p) => `${p.recipient.name}, ${hours(shiftMinutes(rows[p.recipient.id]!.in, rows[p.recipient.id]!.out))}`)); return; }
+    if (check.length && !sure) { setLong(check.map((p) => `${p.recipient.name}, ${hours(atWork(p.recipient.id))}`)); return; }
     setLong([]);
     setBusy(true);
     try {
-      const people = changed.map((p) => ({ recipientId: p.recipient.id, clockIn: rows[p.recipient.id]!.in || null, clockOut: rows[p.recipient.id]!.out || null, ...(isLong(p.recipient.id) ? { long: true } : {}) }));
+      const people = changed.flatMap((p) => {
+        const c = checkClock(rows[p.recipient.id]!);
+        return c.ok ? [{ recipientId: p.recipient.id, clockIn: c.in || null, clockOut: c.out || null, ...(c.night ? { night: true } : {}), ...(isLong(p.recipient.id) ? { long: true } : {}) }] : [];
+      });
       await api.put(`/clock-times/${day.workDate}`, { people });
       toast.success('Clock times saved.');
       onSaved();
@@ -471,23 +492,33 @@ function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
   }
 
   return (
-    <>
+    <div onKeyDown={tabDownClocks}>
       <div className="overflow-x-auto surface-card">
         <table className="w-full text-sm" aria-label={`Clock times for ${day.workDate}`}>
-          <thead><tr className="text-left text-surface-500 border-b border-surface-200"><th className="py-2 px-3">Person</th><th className="py-2 px-2">Time in</th><th className="py-2 px-2">Time out</th><th className="py-2 px-3">Saved hours, less any lunch</th></tr></thead>
+          <thead><tr className="text-left text-surface-500 border-b border-surface-200"><th className="py-2 px-3">Person</th><th className="py-2 px-2">Time in</th><th className="py-2 px-2">Time out</th><th className="py-2 px-3 min-w-48">Saved hours, less any lunch</th></tr></thead>
           <tbody>
             {day.people.map((p) => {
-              const r = rows[p.recipient.id]!;
+              const id = p.recipient.id;
+              const r = rows[id]!;
+              const c = checkClock(r);
+              const wrong = !p.locked && isChanged(id) && !c.ok && typing !== `${id} ${c.box}` ? c : null;
+              const box = (k: 'in' | 'out', name: string) => (
+                <td className="py-2 px-2" onInput={() => setTyping(`${id} ${k}`)} onBlur={() => setTyping(null)}>
+                  <ClockInput id={`clock-${k}-${id}`} stop={k} disabled={p.locked || busy} value={r[k]} onChange={(v) => set(id, k, v)} label={`${name}, ${p.recipient.name}`} invalid={wrong?.box === k} describedBy={`clock-state-${id}`} />
+                </td>
+              );
               return (
                 <tr key={p.recipient.id} className="border-b border-surface-100">
                   <td className="py-2 px-3"><span className="font-medium">{p.recipient.name}</span> <span className="text-xs text-surface-500">{p.recipient.trade}</span></td>
-                  <td className="py-2 px-2"><Input type="time" className="w-32" disabled={p.locked} value={r.in} onChange={(e) => set(p.recipient.id, 'in', e.target.value)} aria-label={`Time in, ${p.recipient.name}`} /></td>
-                  <td className="py-2 px-2"><Input type="time" className="w-32" disabled={p.locked} value={r.out} onChange={(e) => set(p.recipient.id, 'out', e.target.value)} aria-label={`Time out, ${p.recipient.name}`} /></td>
-                  <td className="py-2 px-3">
+                  {box('in', 'Time in')}
+                  {box('out', 'Time out')}
+                  <td className="py-2 px-3" id={`clock-state-${id}`} aria-live="polite">
                     {p.locked ? <span className="text-surface-500">{hours(p.atWorkMinutes ?? 0)}, approved</span>
+                      : wrong ? <ClockProblem check={wrong} day={day.workDate} name={p.recipient.name} stop="out" onNight={() => { put(id, { ...r, night: true }); document.getElementById(`clock-out-${id}`)?.focus(); }} />
                       : p.absence && !r.in ? <Badge tone="info">{ABSENCE_LABEL[p.absence]}</Badge>
                       : r.in && !r.out ? <Badge tone="warning">No clock-out: counts as zero</Badge>
-                        : p.atWorkMinutes === null ? '—' : hours(p.atWorkMinutes)}
+                        : isChanged(id) ? <span className="text-surface-500">{c.ok && c.night ? `${nightText(c.out, day.workDate)}. ` : ''}{r.in || r.out ? 'Not saved yet' : 'Cleared, not saved yet'}</span>
+                          : p.atWorkMinutes === null ? '—' : `${hours(p.atWorkMinutes)}${p.night ? `. ${nightText(p.clockOut!, day.workDate)}` : ''}`}
                   </td>
                 </tr>
               );
@@ -495,6 +526,7 @@ function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
           </tbody>
         </table>
       </div>
+      {held.length > 0 && <Alert tone="warning" title="Nothing is saved yet" className="mt-4"><p>Check {held.join(', ')}: what to put right is beside {held.length === 1 ? 'the name' : 'each name'}.</p></Alert>}
       {long.length > 0 && (
         <Alert tone="warning" title={`Over ${LONG_SHIFT_HOURS} hours at work`} className="mt-4">
           <p>{long.join('; ')}. Are the times the right way round?</p>
@@ -504,8 +536,11 @@ function ClockForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
           </div>
         </Alert>
       )}
-      <div className="mt-4"><Button variant="primary" loading={busy} disabled={changed.length === 0} onClick={() => void save()}>Save clock times</Button></div>
-    </>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button variant="primary" loading={busy} disabled={changed.length === 0} onClick={() => void save()} data-clock-stop="save">Save clock times</Button>
+        <span className="text-sm text-surface-600">Type 0700 or 07:00. Tab goes down to the next person, then to the times out.</span>
+      </div>
+    </div>
   );
 }
 

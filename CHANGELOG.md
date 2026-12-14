@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=00b00ff775ea -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=b9a94ad81a1b -->
 
 # Changelog
 
@@ -60,6 +60,12 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Changed
 
+- HR types clock times as 0700, 700, 7:00 or 07:00, and Tab goes down the times in, then
+  the times out, then to Save. A time out before the time in, typed or from the clocking
+  file, is no longer taken as the next morning's: HR fixes it or says it is a night shift,
+  and nothing is saved until then (ADR-074). API: `PUT /clock-times/:date` refuses a
+  clock-out before the clock-in without `night: true`, and `GET` returns `night`.
+  Upgrade: no migration; pages left open must be reloaded to save a night shift.
 - A job card asks for a reason only on a job that took longer than planned, from the
   first minute, and the box says so (ADR-074). Work done in less time, not started,
   or still needing hours no longer needs one, and work on a day off follows the same
