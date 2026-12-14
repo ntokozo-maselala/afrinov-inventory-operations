@@ -898,6 +898,31 @@ describe('Job cards on a real working day', () => {
     });
   });
 
+  it('weekend work is given out by the deadline of a card already out, not one set since', async () => {
+    const cutOff = (value: string) => prisma.setting.updateMany({ where: { key: 'projects.jobCardCutOff' }, data: { value } });
+    const [w, none] = [await worker(), await worker()];
+    const crew = [w, none].map((p) => ({ recipientId: p.id, plannedHours: 20 }));
+    const j = await job([{ name: 'A', crew }, { name: 'B', crew }]);
+    const { id: adminId } = await prisma.user.findUniqueOrThrow({ where: { email: ADMIN_EMAIL } });
+    const sat = '2026-03-14';
+    const give = (name: string, recipientId: string, now: string) => ProjectScheduleService.setDayOffWork(j.step(name),
+      { workDate: sat, people: [{ recipientId, hours: 2 }] }, { id: adminId, manageAll: true }, undefined, new Date(now));
+    try {
+      await cutOff('12:00');
+      await give('A', w.id, '2026-03-12T08:00:00Z');
+      await tickJobCards(new Date(`${sat}T05:30:00Z`));
+      expect((await cardOf(w.id, sat)).lines).toHaveLength(1);
+      // Later since: their card still closed at noon on Monday, so more work would never reach it.
+      await cutOff('24:00');
+      await expect(give('B', w.id, '2026-03-16T10:01:00Z')).rejects.toThrow(/deadline for 2026-03-14 has passed/);
+      // Someone with no card has the new deadline.
+      await give('B', none.id, '2026-03-16T10:01:00Z');
+      await expect(give('A', none.id, '2026-03-16T22:00:00Z')).rejects.toThrow(/deadline for 2026-03-14 has passed/);
+    } finally {
+      await cutOff('24:00');
+    }
+  });
+
   it('migration 106 rolls back, leaving the cards', async () => {
     const before = await prisma.jobCard.count();
     await expect(prisma.$transaction(async (tx) => {

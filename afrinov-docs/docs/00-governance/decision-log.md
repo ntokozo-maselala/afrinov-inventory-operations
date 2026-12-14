@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=206ae7db53cd -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=a61e53d58607 -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.

@@ -821,7 +821,7 @@ export async function postJobCardDay(tx: Tx, card: {
   stretches: Array<{ stepId: string | null; activityId: string | null; start: Date; end: Date; note: string | null }>;
   /** Why the day ran late, as its person said; kept as the note of a day that does. */
   lateReason: string | null;
-  /** The reasons on its jobs: kept beside a missing late reason, which one sent before migration 106 gave there. */
+  /** The reasons on its jobs. With no late reason they are added to the note that says so: before migration 106 a late day's reason was given there. */
   reasons: string[]; filledById: string; deciderId: string;
 }): Promise<string> {
   const person = await personFor(tx, card.recipientId);

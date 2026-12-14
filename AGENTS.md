@@ -429,10 +429,10 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `integration/project-control.real-http.test.ts`.
 - **A job card comes from the plan (ADR-073).** On from `projects.jobCardsFrom`
   (blank is off), `tickJobCards` (`project-control/job-card.job.ts`, every five
-  minutes) issues each worker's card, and closes one not sent by midnight at
-  the end of the next working day. Only its own person fills it in and sends
-  it. A line needs a reason only over plan (`lineProblem`), and a day that runs late one of
-  its own (`late_reason`); a deadline is always `cutOff(day, closed, cutOffAt)` with
+  minutes) issues each worker's card, and closes one not sent by
+  `projects.jobCardCutOff` (24:00) on the next working day. Only its own person fills it in and sends
+  it. A line needs a reason only over plan (`lineProblem`), and a day that runs late needs
+  its own `late_reason`; a deadline is always `cutOff(day, closed, cutOffAt)` with
   `planSettings` (`projects.jobCardCutOff`). Only the project's manager or Admin gives out work (ADR-074): never add a path by which
   someone gives themselves any. Weekend work is `day_off_work` (`setDayOffWork`, `giveOutDayOffWork`),
   under the `afrinov:job-cards` lock, taken before any row. Work planned that

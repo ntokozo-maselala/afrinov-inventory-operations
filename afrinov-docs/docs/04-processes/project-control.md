@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=effe351ca591 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=425ec62199ee -->
 
 # Process: Project Control
 
@@ -102,7 +102,8 @@ day by hand.
    out work (ADR-074). A card with nothing on it is sent as it is.
    A job that took longer than planned needs a reason, from the first minute; any
    other line may have a note. A day that ran past midnight or the overtime hours
-   needs one reason of its own. One sent by
+   needs one reason of its own when HR's clock times are in; sent before that, the
+   approver is told if it is missing. One sent by
    mistake is taken back until it is decided.
 4. HR (`load:clock_times`) uploads the clocking system's Excel file, or types the
    clock times, and marks who is on leave, sick or absent: they get no card.
