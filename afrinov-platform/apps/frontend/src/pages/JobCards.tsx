@@ -1,6 +1,7 @@
 // Job cards (ADR-073): a person's work for the day from the plan, with their
-// timesheet beside it. Everyone sees their own; the workshop and management
-// see everyone's; HR loads the clock times; the Workshop Manager agrees them.
+// timesheet beside it. Everyone sees their own, card and week; the workshop and
+// management see everyone's, and a project's manager who is busy (ADR-074); HR
+// loads the clock times; the Workshop Manager agrees them.
 // Hours, percentages and unallocated time are worked out on the server.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -29,14 +30,18 @@ import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { today } from '../lib/dates';
 import { formatDay } from '../lib/projectSchedule';
-import { ABSENCE_LABEL, LONG_SHIFT_HOURS, shiftMinutes, type AbsenceKind, CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, overUnder, type ClockDay, type JobCard, type JobCardBusy, type CardStatus, type JobCardDay, type MyJobCards, type TimesheetReport } from '../lib/jobCards';
+import { ABSENCE_LABEL, LONG_SHIFT_HOURS, shiftMinutes, type AbsenceKind, CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, overUnder, type ClockDay, type JobCard, type CardStatus, type JobCardDay, type MyJobCards, type TimesheetReport, type Workload } from '../lib/jobCards';
 
 type Tab = 'mine' | 'day' | 'waiting' | 'clock' | 'busy' | 'timesheets' | 'nocard';
 
 export function JobCards() {
   const { hasPermission } = usePermissions();
   const sees = hasPermission('time:view');
+  // Everyone's days. Without it, only who is busy, and only for whoever manages an open project: the server says.
+  const everyone = sees && hasPermission('workload:view');
   const loads = hasPermission('clock:load');
+  const mine = useApi<MyJobCards>(FRONTEND_ONLY ? null : '/job-cards/mine');
+  const seesWorkload = hasPermission('workload:view') || !!mine.data?.seesWorkload;
   const [tab, setTab] = useState<Tab | null>(null);
   if (FRONTEND_ONLY) {
     return (
@@ -48,26 +53,24 @@ export function JobCards() {
   }
   const tabs: Array<[Tab, string, boolean]> = [
     ['mine', 'My job card', true],
-    ['day', 'Everyone', sees],
+    ['day', 'Everyone', everyone],
     ['waiting', 'To approve', hasPermission('time:approve')],
     ['timesheets', 'Timesheets', sees],
     ['clock', 'Clock times', loads],
-    ['busy', 'Who is busy', sees],
-    ['nocard', 'Days without a card', sees],
+    ['busy', seesWorkload ? 'Who is busy' : 'My week', true],
+    ['nocard', 'Days without a card', everyone],
   ];
-  const first: Tab = loads && !hasPermission('time:approve') ? 'clock' : sees ? 'day' : 'mine';
+  const first: Tab = loads && !hasPermission('time:approve') ? 'clock' : everyone ? 'day' : sees ? 'timesheets' : 'mine';
   const open = tab ?? first;
   return (
     <div>
       <PageHeader title="Job cards" description="The day's work from the plan, and the timesheet beside it." />
-      {sees || loads ? (
-        <div className="flex flex-wrap gap-1 mb-4" role="tablist" aria-label="Job cards">
-          {tabs.filter(([, , show]) => show).map(([id, label]) => (
-            <Button key={id} size="sm" role="tab" aria-selected={open === id} variant={open === id ? 'primary' : 'ghost'} onClick={() => setTab(id)}>{label}</Button>
-          ))}
-        </div>
-      ) : null}
-      {open === 'mine' && <MineTab />}
+      <div className="flex flex-wrap gap-1 mb-4" role="tablist" aria-label="Job cards">
+        {tabs.filter(([, , show]) => show).map(([id, label]) => (
+          <Button key={id} size="sm" role="tab" aria-selected={open === id} variant={open === id ? 'primary' : 'ghost'} onClick={() => { setTab(id); if (id === 'mine' && open !== 'mine') mine.reload(); }}>{label}</Button>
+        ))}
+      </div>
+      {open === 'mine' && <MineTab mine={mine} />}
       {open === 'day' && <DayTab />}
       {open === 'waiting' && (
         <>
@@ -76,7 +79,7 @@ export function JobCards() {
         </>
       )}
       {open === 'clock' && <ClockTab />}
-      {open === 'busy' && <BusyTab />}
+      {open === 'busy' && (seesWorkload ? <BusyTab /> : <MyWeekTab />)}
       {open === 'timesheets' && <TimesheetsTab />}
       {open === 'nocard' && <NoCardTab canRecord={hasPermission('time:record')} canApprove={hasPermission('time:approve')} />}
     </div>
@@ -85,12 +88,14 @@ export function JobCards() {
 
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-function DayPicker({ date, onChange, max }: { date: string; onChange: (d: string) => void; max?: string }) {
+/** A day, with a step back and on: a day, or with `week` seven. */
+function DayPicker({ date, onChange, max, week }: { date: string; onChange: (d: string) => void; max?: string; week?: boolean }) {
+  const [by, what] = week ? [7, 'Week'] : [1, 'Day'];
   return (
     <div className="flex items-end gap-2">
-      <Button size="sm" variant="ghost" onClick={() => onChange(addDays(date, -1))} aria-label="Day before"><Icon.ChevronLeft size={14} /></Button>
-      <Field label="Day" htmlFor="card-day"><Input id="card-day" type="date" value={date} max={max} onChange={(e) => e.target.value && onChange(e.target.value)} /></Field>
-      <Button size="sm" variant="ghost" onClick={() => onChange(addDays(date, 1))} disabled={!!max && date >= max} aria-label="Day after"><Icon.ChevronRight size={14} /></Button>
+      <Button size="sm" variant="ghost" onClick={() => onChange(addDays(date, -by))} aria-label={`${what} before`}><Icon.ChevronLeft size={14} /></Button>
+      <Field label={week ? 'Week of' : 'Day'} htmlFor="card-day"><Input id="card-day" type="date" value={date} max={max} onChange={(e) => e.target.value && onChange(e.target.value)} /></Field>
+      <Button size="sm" variant="ghost" onClick={() => onChange(addDays(date, by))} disabled={!!max && date >= max} aria-label={`${what} after`}><Icon.ChevronRight size={14} /></Button>
     </div>
   );
 }
@@ -112,8 +117,7 @@ function NotStarted({ startsOn }: { startsOn: string | null }) {
   return <Alert tone="info" title={startsOn ? `Job cards start on ${formatDay(startsOn)}` : "Job cards haven't started"} className="mb-4">{startsOn ? 'Until then, days are recorded under Days without a card.' : 'An administrator sets the start date in Settings, under Projects.'}</Alert>;
 }
 
-function MineTab() {
-  const mine = useApi<MyJobCards>('/job-cards/mine');
+function MineTab({ mine }: { mine: ReturnType<typeof useApi<MyJobCards>> }) {
   return (
     <Loaded from={mine}>
       {(d) => (
@@ -593,48 +597,106 @@ function AwayForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
 
 function BusyTab() {
   const [date, setDate] = useState(today());
-  const day = useApi<JobCardBusy>(`/job-cards/busy/${date}`);
+  const [page, setPage] = useState(1);
+  const day = useApi<Workload>(`/job-cards/workload?from=${date}&to=${date}${page > 1 ? `&page=${page}` : ''}`);
   return (
     <section>
-      <div className="mb-4"><DayPicker date={date} onChange={setDate} /></div>
+      <div className="mb-4"><DayPicker date={date} onChange={(d) => { setDate(d); setPage(1); }} /></div>
       <Loaded from={day}>
-        {(d) => (d.workDate !== date ? <Skeleton h={160} /> : d.people.length === 0 ? <EmptyState title="No job cards for this day" /> : (
+        {(d) => (d.from !== date ? <Skeleton h={160} /> : d.people.length === 0 ? <EmptyState title="No job cards for this day" /> : (
           <>
             <dl className="flex flex-wrap gap-x-10 gap-y-3 mb-4">
-              {([['Worked on jobs', d.totals.bookedMinutes], ['Unallocated', d.totals.unallocatedMinutes], ['Overtime clocked', d.totals.overtimeMinutes]] as const).map(([label, m]) => (
-                <div key={label}><dt className="text-sm text-surface-500">{label}</dt><dd className="text-2xl font-semibold text-num">{hours(m)}{label === 'Unallocated' && d.totals.provisionalPeople > 0 && <> <Badge tone="neutral">{d.totals.provisionalPeople === d.people.length ? 'Provisional' : 'Partly provisional'}</Badge></>}</dd></div>
+              {([['Worked on jobs', d.totals.workedMinutes], ['Unallocated', d.totals.unallocatedMinutes], ['Overtime clocked', d.totals.overtimeMinutes]] as const).map(([label, m]) => m !== undefined && (
+                <div key={label}><dt className="text-sm text-surface-500">{label}</dt><dd className="text-2xl font-semibold text-num">{hours(m)}{label === 'Unallocated' && d.totals.provisionalPeople > 0 && <> <Badge tone="neutral">{d.totals.provisionalPeople === d.totals.people ? 'Provisional' : 'Partly provisional'}</Badge></>}</dd></div>
               ))}
             </dl>
-            {d.totals.overtimeMinutes > 0 && d.totals.settledUnallocatedMinutes > 0 && (
+            {!!d.totals.overtimeMinutes && d.totals.settledUnallocatedMinutes > 0 && (
               <Alert tone="warning" title="Overtime on a day with unallocated hours" className="mb-4">{hours(d.totals.overtimeMinutes)} of overtime was clocked, with {hours(d.totals.settledUnallocatedMinutes)} unallocated.</Alert>
             )}
             <ul className="space-y-3" aria-label={`Who was busy on ${date}`}>
-              {d.people.map((p) => {
-                const full = Math.max((p.sent ? p.bookedMinutes : p.plannedMinutes) + p.unallocatedMinutes, 480);
+              {d.people.map(({ recipient, unallocatedDays, unallocatedFlag, periods }) => {
+                const p = periods[0]!;
+                const sent = p.status !== 'OPEN' && p.status !== 'RETURNED';
+                const full = Math.max((sent ? p.workedMinutes : p.plannedMinutes) + p.unallocatedMinutes, 480);
                 return (
-                  <li key={p.recipient.id} className="grid grid-cols-1 sm:grid-cols-[11rem_1fr_18rem] gap-x-4 gap-y-1 items-center text-sm">
-                    <div><span className="font-medium">{p.recipient.name}</span> <span className="text-xs text-surface-500">{p.recipient.trade}</span></div>
+                  <li key={recipient.id} className="grid grid-cols-1 sm:grid-cols-[11rem_1fr_18rem] gap-x-4 gap-y-1 items-center text-sm">
+                    <div><span className="font-medium">{recipient.name}</span> <span className="text-xs text-surface-500">{recipient.trade}</span></div>
                     <div className="flex h-5 rounded bg-surface-100 overflow-hidden" aria-hidden="true">
-                      {p.sent
-                        ? <div className="bg-success-500" style={{ width: `${(p.bookedMinutes / full) * 100}%` }} />
+                      {sent
+                        ? <div className="bg-success-500" style={{ width: `${(p.workedMinutes / full) * 100}%` }} />
                         : <div className="bg-surface-400" style={{ width: `${(p.plannedMinutes / full) * 100}%` }} />}
                       <div className="bg-danger-500" style={{ width: `${(p.unallocatedMinutes / full) * 100}%` }} />
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span>{p.sent ? `${hours(p.bookedMinutes)} worked` : `${hours(p.plannedMinutes)} planned, timesheet not sent`}, {hours(p.unallocatedMinutes)} unallocated{p.overtimeMinutes > 0 && `, ${hours(p.overtimeMinutes)} overtime`}</span>
+                      <span>{sent ? `${hours(p.workedMinutes)} worked` : `${hours(p.plannedMinutes)} planned, timesheet not sent`}, {hours(p.unallocatedMinutes)} unallocated{!!p.overtimeMinutes && `, ${hours(p.overtimeMinutes)} overtime`}</span>
                       {p.provisional && <Badge tone="neutral">Provisional</Badge>}
                       {p.overbookedMinutes > 0 && <Badge tone="danger">Overbooked {hours(p.overbookedMinutes)}</Badge>}
                       {p.status === 'CLOSED' && <Badge tone="danger">Closed at zero</Badge>}
-                      {p.unallocatedFlag && <Badge tone="danger">{p.unallocatedDays} days unallocated</Badge>}
+                      {unallocatedFlag && <Badge tone="danger">{unallocatedDays} days unallocated</Badge>}
                       {p.noClockOut && <Badge tone="warning">No clock-out</Badge>}
                     </div>
                   </li>
                 );
               })}
             </ul>
+            {(page > 1 || d.nextPage) && (
+              <div className="flex items-center gap-2 mt-4 text-sm">
+                <Button size="sm" variant="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous people</Button>
+                <Button size="sm" variant="secondary" disabled={!d.nextPage} onClick={() => setPage(d.nextPage!)}>More people</Button>
+                <span className="text-surface-500">{d.totals.people} people. The figures above are for all of them.</span>
+              </div>
+            )}
             <p className="text-xs text-surface-500 mt-4">Green is worked on jobs, grey is planned with the timesheet still to come, red is unallocated. Plan people’s hours on <Link className="text-brand-600 hover:underline" to="/projects/board">their projects</Link>.</p>
           </>
         ))}
+      </Loaded>
+    </section>
+  );
+}
+
+/** Someone's own week, Monday to Sunday: the server sends nobody else's, whatever is asked for (ADR-074). */
+function MyWeekTab() {
+  const [date, setDate] = useState(today());
+  const monday = addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
+  const week = useApi<Workload>(`/job-cards/workload?from=${monday}&to=${addDays(monday, 6)}`);
+  return (
+    <section>
+      <div className="mb-4"><DayPicker date={date} onChange={setDate} week /></div>
+      <Loaded from={week}>
+        {(d) => {
+          if (d.from !== monday) return <Skeleton h={160} />;
+          const me = d.people[0];
+          if (!me) return <EmptyState title="No job cards this week" description="Your days appear here once you have a card." />;
+          const row = (f: (typeof me)['totals']) => (
+            <>
+              <td className="py-2 px-1 text-right text-num">{hours(f.plannedMinutes)}</td>
+              <td className="py-2 px-1 text-right text-num">{hours(f.workedMinutes)}</td>
+              <td className="py-2 px-1 text-right text-num">{overUnder(f.varianceMinutes)}</td>
+              <td className="py-2 pl-1 text-right"><Unallocated minutes={f.unallocatedMinutes} provisional={f.provisional} /></td>
+            </>
+          );
+          return (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm" aria-label="My week">
+                <thead>
+                  <tr className="text-left text-surface-500 border-b border-surface-200">
+                    <th className="py-2 pr-1">Day</th><th className="py-2 px-1 text-right">Planned</th><th className="py-2 px-1 text-right">Worked</th>
+                    <th className="py-2 px-1 text-right">Over or under</th><th className="py-2 pl-1 text-right">Unallocated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {me.periods.map((p) => (
+                    <tr key={p.from} className="border-b border-surface-100">
+                      <td className="py-2 pr-1"><div className="whitespace-nowrap">{formatDay(p.from)}</div>{p.status && <Badge tone={CARD_STATUS_TONE[p.status]}>{CARD_STATUS_LABEL[p.status]}</Badge>}</td>
+                      {row(p)}
+                    </tr>
+                  ))}
+                  <tr className="font-medium"><td className="py-2 pr-1">Week</td>{row(me.totals)}</tr>
+                </tbody>
+              </table>
+            </div>
+          );
+        }}
       </Loaded>
     </section>
   );

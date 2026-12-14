@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=c9584a47e316 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=e04812039b25 -->
 
 # Changelog
 
@@ -60,6 +60,19 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Changed
 
+- Who sees whom on Job cards (ADR-074). A new **Supervisor** role sees everyone's job
+  cards, timesheets and who is busy, and changes nothing. Whoever manages an open project
+  sees who is busy, without clock times. A worker sees their own days under **My week**,
+  and the server sends them nobody else's. HR keeps Timesheets and Clock times, and loses
+  Everyone, Who is busy and Days without a card. The names and hours on a project's crews
+  go only to those who see who is busy, plan the project or are on it; others see how many
+  people and their hours together, and the audit log leaves those entries out for them.
+  API: `GET /job-cards/workload` (a range) replaces `GET /job-cards/busy/:date`;
+  `/job-cards/day/:date` and `/job-cards/waiting` need the new `view:workload` as well as
+  `view:time`; schedules and project control return `crewCount`. Upgrade: run migrations
+  `20260101000107` and `20260101000108`, then give each supervisor the role in Settings →
+  Users. Tell HR, and anyone in stores or sales who reads crew names on a project, the day
+  before.
 - A day recorded without a job card waits for HR's clock times, as a job card does
   (ADR-074). It can't be approved until they are in with a clock-out, nor while its
   hours are more than they hold less lunch or fall outside them, and **To approve** says

@@ -29,6 +29,7 @@ import {
 } from './project-schedule.rules.js';
 import { inOrder } from './schedule-plan.rules.js';
 import { cutOff } from '../project-control/job-card.rules.js';
+import { EVERYONE, crewScope, inScope, type WorkloadScope, type WorkloadViewer } from '../project-control/workload-scope.js';
 import { approvedMinutes, jobCardsFrom, jobCardsOn, planSettings, settlePlan, settleSteps } from './schedule-plan.service.js';
 
 type Tx = Prisma.TransactionClient;
@@ -166,7 +167,8 @@ function facts(s: StepRow): StepFacts {
   };
 }
 
-function stepView(s: StepRow) {
+/** A step, with the names and hours of its crew that the reader may see (X-7, ADR-074). */
+function stepView(s: StepRow, crews: WorkloadScope) {
   return {
     id: s.id,
     position: s.position,
@@ -184,7 +186,9 @@ function stepView(s: StepRow) {
     phase: s.phase,
     after: s.after.map((a) => a.afterId),
     orderId: s.orderId,
-    crew: s.crew.map((c) => ({
+    /** Everyone on it, named below or not. */
+    crewCount: s.crew.length,
+    crew: s.crew.filter((c) => inScope(crews, c.recipientId)).map((c) => ({
       recipientId: c.recipientId,
       name: c.recipient.name,
       active: c.recipient.active,
@@ -193,7 +197,7 @@ function stepView(s: StepRow) {
       hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null,
     })),
     /** Work given out for weekends and other closed days (ADR-074). */
-    dayOffWork: s.dayOffWork.map((w) => ({ workDate: dayKey(w.workDate), recipientId: w.recipientId, name: w.recipient.name, hours: new Prisma.Decimal(w.minutes).div(60).toFixed(2) })),
+    dayOffWork: s.dayOffWork.filter((w) => inScope(crews, w.recipientId)).map((w) => ({ workDate: dayKey(w.workDate), recipientId: w.recipientId, name: w.recipient.name, hours: new Prisma.Decimal(w.minutes).div(60).toFixed(2) })),
     plannedHours: s.crew.reduce((sum, c) => sum.plus(c.plannedHours), new Prisma.Decimal(0)).toFixed(2),
   };
 }
@@ -223,7 +227,7 @@ const atRiskOf = (s: { atRiskReason: string | null; atRiskAt: Date | null }) =>
 const totalsOf = (s: ScheduleRow, today: Date, closed: ClosedDays) =>
   scheduleTotals(s.steps.map(facts), { dueDate: s.dueDate, today, closed, started: s.status === 'ACTIVE' });
 
-function scheduleView(s: ScheduleRow, today: Date, closed: ClosedDays): ScheduleView {
+function scheduleView(s: ScheduleRow, today: Date, closed: ClosedDays, crews: WorkloadScope): ScheduleView {
   return {
     id: s.id,
     projectNumber: s.projectNumber,
@@ -234,7 +238,7 @@ function scheduleView(s: ScheduleRow, today: Date, closed: ClosedDays): Schedule
     atRisk: atRiskOf(s),
     createdAt: s.createdAt.toISOString(),
     updatedAt: s.updatedAt.toISOString(),
-    steps: s.steps.map(stepView),
+    steps: s.steps.map((x) => stepView(x, crews)),
     totals: totalsOf(s, today, closed),
   };
 }
@@ -440,9 +444,10 @@ async function renumber(tx: Tx, ordered: Array<{ id: string; position: number }>
   }
 }
 
+/** A schedule just changed, for whoever changed it: they plan the project, so they see its crews. */
 async function view(tx: Tx, scheduleId: string): Promise<ScheduleView> {
   const row = await tx.projectSchedule.findUniqueOrThrow({ where: { id: scheduleId }, include: SCHEDULE_INCLUDE });
-  return scheduleView(row, todayInSouthAfrica(), await closedDays(tx));
+  return scheduleView(row, todayInSouthAfrica(), await closedDays(tx), EVERYONE);
 }
 
 const cleanPhase = (phase: string | null | undefined) => {
@@ -478,9 +483,11 @@ const baselines = (steps: StepRow[]) =>
   steps.map((s) => ({ id: s.id, name: s.name, baselineStart: iso(s.baselineStart), baselineEnd: iso(s.baselineEnd) }));
 
 export const ProjectScheduleService = {
-  async listForProject(projectNumber: string): Promise<{ schedules: ScheduleView[]; totals: ProjectScheduleTotals }> {
-    const project = await prisma.project.findUnique({ where: { projectNumber }, select: { projectNumber: true } });
+  /** A project's schedules; whose names their crews show is the caller's to say. */
+  async listForProject(projectNumber: string, reader: WorkloadViewer | WorkloadScope): Promise<{ schedules: ScheduleView[]; totals: ProjectScheduleTotals }> {
+    const project = await prisma.project.findUnique({ where: { projectNumber }, select: { managerId: true } });
     if (!project) throw Errors.notFound('Project');
+    const crews = 'all' in reader ? reader : await crewScope(reader, project.managerId);
     const rows = await prisma.projectSchedule.findMany({
       where: { projectNumber },
       include: SCHEDULE_INCLUDE,
@@ -491,14 +498,14 @@ export const ProjectScheduleService = {
     // Open schedules first, then the rest, each in the order they were added.
     const rank = (s: ScheduleRow) => (OPEN.includes(s.status) ? 0 : 1);
     const sorted = [...rows].sort((a, b) => rank(a) - rank(b));
-    const views = sorted.map((s) => scheduleView(s, today, closed));
+    const views = sorted.map((s) => scheduleView(s, today, closed, crews));
     return { schedules: views, totals: projectTotals(rows, views, today, closed) };
   },
 
-  async get(scheduleId: string): Promise<ScheduleView> {
-    const row = await prisma.projectSchedule.findUnique({ where: { id: scheduleId }, include: SCHEDULE_INCLUDE });
+  async get(scheduleId: string, viewer: WorkloadViewer): Promise<ScheduleView> {
+    const row = await prisma.projectSchedule.findUnique({ where: { id: scheduleId }, include: { ...SCHEDULE_INCLUDE, project: { select: { managerId: true } } } });
     if (!row) throw Errors.notFound('Schedule');
-    return scheduleView(row, todayInSouthAfrica(), await closedDays());
+    return scheduleView(row, todayInSouthAfrica(), await closedDays(), await crewScope(viewer, row.project.managerId));
   },
 
   /**
@@ -827,7 +834,7 @@ export const ProjectScheduleService = {
       }
 
       await settlePlan(tx, schedule.id);
-      await audit(tx, actor.id, schedule.id, 'STEP_UPDATE', { stepId, ...stepView(step) }, {
+      await audit(tx, actor.id, schedule.id, 'STEP_UPDATE', { stepId, ...stepView(step, EVERYONE) }, {
         stepId, ...input, ...(moved.length ? { movedSteps: moved } : {}),
       });
       return view(tx, schedule.id);
@@ -848,7 +855,7 @@ export const ProjectScheduleService = {
       await tx.projectStep.delete({ where: { id: stepId } });
       await renumber(tx, schedule.steps.filter((s) => s.id !== stepId));
       await settlePlan(tx, schedule.id);
-      await audit(tx, actor.id, schedule.id, 'STEP_REMOVE', { stepId, ...stepView(step) }, { reason });
+      await audit(tx, actor.id, schedule.id, 'STEP_REMOVE', { stepId, ...stepView(step, EVERYONE) }, { reason });
       return view(tx, schedule.id);
     });
   },

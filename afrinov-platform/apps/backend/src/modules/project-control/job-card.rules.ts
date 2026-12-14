@@ -141,6 +141,23 @@ export function percentDone(worked: number, left: number): number {
   return left <= 0 ? 100 : Math.min(99, Math.round((100 * worked) / (worked + left)));
 }
 
+/** How Who is busy splits a range: by day up to 14 days, by week up to 100, by month beyond. */
+export type PeriodSize = 'day' | 'week' | 'month';
+export function periodSize(from: string, to: string): PeriodSize {
+  const days = (parseDay(to)!.getTime() - parseDay(from)!.getTime()) / 86_400_000 + 1;
+  return days <= 14 ? 'day' : days <= 100 ? 'week' : 'month';
+}
+
+/** The day, week (Monday to Sunday) or month a day falls in, kept within the range. */
+export function periodOf(day: string, by: PeriodSize, from: string, to: string): { from: string; to: string } {
+  const d = parseDay(day)!;
+  const at = (y: number, m: number, date: number) => dayKey(new Date(Date.UTC(y, m, date)));
+  const [y, m, date] = [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()];
+  const monday = date - ((d.getUTCDay() + 6) % 7);
+  const [start, end] = by === 'day' ? [day, day] : by === 'week' ? [at(y, m, monday), at(y, m, monday + 6)] : [at(y, m, 1), at(y, m + 1, 0)];
+  return { from: start < from ? from : start, to: end > to ? to : end };
+}
+
 /** What a person has planned on a step for one day: their hours a day, or what is left over the days remaining. */
 export function dayShare(left: number, perDay: number | null, day: Date, end: Date, dayMinutes: number, closed: ClosedDays): number {
   if (left <= 0) return 0;

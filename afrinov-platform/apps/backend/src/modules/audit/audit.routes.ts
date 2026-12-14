@@ -10,6 +10,7 @@ import { requirePermission, userHasPermission } from '../../shared/authorization
 import { PermissionCode } from '../../shared/permissions.js';
 import { pageLimit } from '../../shared/paging.js';
 import { ActivityService } from './activity.service.js';
+import { workloadScope, workloadViewer } from '../project-control/workload-scope.js';
 
 export const auditQuerySchema = z.object({
   entityType: z.string().optional(),
@@ -47,6 +48,12 @@ export async function auditRoutes(app: FastifyInstance): Promise<void> {
     // A labour rate's entries hold its hourly selling rate: seen by whoever may read the rates (GET /labour-rates).
     if (!(await userHasPermission(req, PermissionCode.ManageLabourRates)) && !(await userHasPermission(req, PermissionCode.ViewSalesRfq))) {
       conditions.push(Prisma.sql`a.entity_type <> 'LabourRate'`);
+    }
+    // Job cards, recorded days and the changes to a schedule's crews hold people's names and hours: for whoever
+    // sees everyone's work (ADR-074), as on the schedule itself.
+    if (!(await workloadScope(await workloadViewer(req))).all) {
+      conditions.push(Prisma.sql`a.entity_type NOT IN ('JobCard', 'Timesheet')`);
+      conditions.push(Prisma.sql`NOT (a.entity_type = 'ProjectSchedule' AND a.action IN ('STEP_UPDATE', 'STEP_REMOVE', 'STEP_CREW', 'STEP_REWORK', 'DAY_OFF_WORK'))`);
     }
     if (!seesStores && !seesProjects) {
       conditions.push(Prisma.sql`a.entity_type <> 'PurchaseOrder'`);

@@ -335,18 +335,15 @@ describe('Job cards over real HTTP', () => {
   });
 
   it('shows the Director who is busy', async () => {
-    const res = await wm<{ people: Array<{ recipient: { id: string }; bookedMinutes: number; unallocatedMinutes: number; overtimeMinutes: number; unallocatedDays: number; unallocatedFlag: boolean }> }>('GET', `/job-cards/busy/${MON}`);
-    const of = (id: string) => res.body.people.find((p) => p.recipient.id === id);
-    expect(of(sipho.id)).toMatchObject({ bookedMinutes: 180, unallocatedMinutes: 300, overtimeMinutes: 0, provisional: false, varianceMinutes: -60, unallocatedFlag: false });
-    expect(of(lerato)).toMatchObject({ bookedMinutes: 300, unallocatedMinutes: 300, overtimeMinutes: 60 });
-    expect((await sipho.api('GET', `/job-cards/busy/${MON}`)).status).toBe(403);
+    const of = async (id: string, day = MON) => (await wm<{ people: object[] }>('GET', `/job-cards/workload?from=${day}&to=${day}&recipientId=${id}`)).body.people[0];
+    expect(await of(sipho.id)).toMatchObject({ totals: { workedMinutes: 180, unallocatedMinutes: 300, overtimeMinutes: 0, provisional: false, varianceMinutes: -60 }, unallocatedFlag: false });
+    expect(await of(lerato)).toMatchObject({ totals: { workedMinutes: 300, unallocatedMinutes: 300, overtimeMinutes: 60 } });
     // Seven days closed at zero in a row are flagged.
     for (let d = 9; d <= 19; d++) {
       const date = new Date(`2026-02-${String(d).padStart(2, '0')}T00:00:00Z`);
       if (date.getUTCDay() % 6) await prisma.jobCard.create({ data: { recipientId: lerato, workDate: date, dayMinutes: 480, status: 'CLOSED', dueAt: date } });
     }
-    const none = await wm<{ people: Array<{ recipient: { id: string }; unallocatedDays: number; unallocatedFlag: boolean }> }>('GET', '/job-cards/busy/2026-02-19');
-    expect(none.body.people.find((p) => p.recipient.id === lerato)).toMatchObject({ unallocatedDays: 9, unallocatedFlag: true });
+    expect(await of(lerato, '2026-02-19')).toMatchObject({ unallocatedDays: 9, unallocatedFlag: true });
   });
 
   it('lists every timesheet with where it stands', async () => {

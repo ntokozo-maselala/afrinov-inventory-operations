@@ -4,6 +4,7 @@
 // margin, quality) is left out of the file too. One table definition feeds both
 // files, so they can't disagree.
 import { nothingFlagged, type ControlFigures } from './projectControl';
+import { crewText } from './projectSchedule';
 
 export type CellKind = 'text' | 'hours' | 'money' | 'qty';
 
@@ -62,7 +63,8 @@ export function reportFile(f: ControlFigures): ReportFile {
     {
       heading: 'Hours by step and person',
       columns: [{ header: 'Step', kind: 'text' }, { header: 'Person', kind: 'text' }, { header: 'Trade', kind: 'text' }, { header: 'Planned', kind: 'hours' }, { header: 'Booked', kind: 'hours' }, { header: 'Not approved', kind: 'hours' }, { header: 'Forecast', kind: 'hours' }],
-      rows: f.steps.flatMap((s) => s.crew.map((c) => [`${s.name} (${s.scheduleName})`, c.name + (c.onCrew ? '' : ' (not on crew)'), c.trade ?? '', num(c.planned), num(c.booked), num(c.pending), num(c.forecast)])),
+      // Someone who may not see the names has the step's hours, and how many people they are (ADR-074).
+      rows: f.steps.flatMap((s) => (s.crew.length < s.crewCount ? [[`${s.name} (${s.scheduleName})`, crewText([], s.crewCount), '', num(s.planned), num(s.booked), num(s.pending), num(s.forecast)]] : s.crew.map((c) => [`${s.name} (${s.scheduleName})`, c.name + (c.onCrew ? '' : ' (not on crew)'), c.trade ?? '', num(c.planned), num(c.booked), num(c.pending), num(c.forecast)]))),
       empty: 'No crew planned and no time recorded yet.',
     },
   ];

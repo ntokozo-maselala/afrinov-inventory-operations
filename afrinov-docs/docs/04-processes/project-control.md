@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=000695693a44 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=c0fdaf3da7cf -->
 
 # Process: Project Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14
 
 How a job is measured against what Sales sold it for: the quotation the client
 ordered becomes the project's budget, the project manager plans a crew with
@@ -28,15 +28,16 @@ Schedules, baselines and the board are described in the
 | Role | What they do |
 |---|---|
 | Sales (`accept:project_budget`) | Accepts the approved quotation the client ordered as the project's budget, with the client's order number; asks Capacity whether a quotation fits |
-| Director (`view:project_budget`, `accept:project_budget`, `approve:time`) | Sees budget, spend and margin; may accept a budget; approves a day the Workshop Manager recorded, or stands in for them; as `approve:time` also keeps the workshop activities, can add or switch one off |
-| CEO (`view:project_budget`, `view:time`) | Sees budget, spend and margin, timesheets and overtime |
-| Project manager (the project's `managerId`) | Plans each step's crew and hours, gives out weekend and closed-day work (as Admin may), marks a job at risk; sees that project's budget and spend |
-| Workshop Manager (`record:time`, `approve:time`, `view:time`, `manage:labour_rates`) | Until job cards start, records days; approves days someone else recorded (a timekeeper, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade and the labour rates (`manage:labour_rates`) |
-| Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`, `view:reports`) | Until job cards start, records each person's day and submits it; views reports |
-| HR (`HR`: `load:clock_times`, `view:time`) | Loads the clock times job cards are measured against (ADR-073) |
+| Director (`view:project_budget`, `accept:project_budget`, `approve:time`, `view:time`, `view:workload`) | Sees budget, spend and margin; may accept a budget; approves a day the Workshop Manager recorded, or stands in for them; as `approve:time` also keeps the workshop activities, can add or switch one off |
+| CEO (`view:project_budget`, `view:time`, `view:workload`) | Sees budget, spend and margin, job cards, timesheets, overtime and who is busy |
+| Project manager (the project's `managerId`) | Plans each step's crew and hours, gives out weekend and closed-day work (as Admin may), marks a job at risk; sees that project's budget and spend, and, while a project of theirs is open, who is busy, without clock times (ADR-074) |
+| Workshop Manager (`record:time`, `approve:time`, `view:time`, `view:workload`, `manage:labour_rates`) | Until job cards start, records days; approves days someone else recorded (a timekeeper, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade and the labour rates (`manage:labour_rates`) |
+| Supervisor (`SUPERVISOR`: `view:time`, `view:workload`) | Sees everyone's job cards, timesheets and who is busy; approves, gives out, records and loads nothing (ADR-074) |
+| Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`, `view:workload`, `view:reports`) | Until job cards start, records each person's day and submits it; views reports |
+| HR (`HR`: `load:clock_times`, `view:time`) | Loads the clock times job cards are measured against (ADR-073); sees timesheets, not who is busy (ADR-074) |
 | Store controller (`manage:recipients`) | Keeps the recipients list, a worker's trade among it |
-| Quality Engineer | Sees the plan, crew and hours like everyone; no rand; records no time (D12) |
-| Everyone signed in | Sees schedules, crews, hours and material quantities of any project |
+| Quality Engineer | Sees the plan and hours like everyone; no rand; records no time (D12) |
+| Everyone signed in but clients | Sees schedules, each step's hours and how many people are on it, and material quantities of any project; a crew's names only where they see who is busy, plan the project or are on it; their own week under *My week* (ADR-074) |
 
 Admin holds every permission, but approves a day only by holding the Workshop
 Manager's or the Director's role, as for project issues (ADR-043).
@@ -166,6 +167,16 @@ to it. Neither changes pay.
 "Who is busy" shows each person's worked and unallocated hours, overtime on a
 day with unallocated hours, and anyone with nothing worked for seven days.
 
+Who sees what on Job cards (ADR-074); the server decides, whatever is asked for:
+
+| | Who is busy | Everyone, Days without a card | Timesheets |
+|---|---|---|---|
+| Supervisor, Workshop Manager, Director, CEO, Timekeeper, Admin | Everyone | Yes | Yes |
+| A project's manager, while one of theirs is open | Everyone, without clock times and overtime | No | No |
+| HR | Their own, as *My week* | No | Yes |
+| Anyone else with a job card | Their own, as *My week* | No | No |
+| A client's person | No | No | No |
+
 ## Business rules
 
 | ID | Rule | Where it is enforced |
@@ -180,6 +191,7 @@ day with unallocated hours, and anyone with nothing worked for seven days.
 | PC-R29 | Nobody adds work to a card or takes it off, starts a card, or records a day without one from the job card start date on | `PUT /job-cards/:id`; cards are made only by `tickJobCards` and `giveOutDayOffWork`, with no route to start one; `TimesheetService.create` |
 | PC-R30 | Worked + unallocated = clocked less lunch, once a card is sent or closed, HR's times are in and the hours fit them; provisional until then; no effect on pay | `cardTotals` |
 | PC-R32 | A clock-out before the clock-in is refused unless HR says it is a night shift, ending the next morning; equal times always are | `JobCardService.setClockTimes`, `checkClock` |
+| PC-R34 | Who is busy returns everyone only to holders of `view:workload` and whoever manages an open project; anyone else gets their own rows, whoever they ask for. A crew's names and hours follow the same rule, plus whoever plans that project; others get the count and the total | `workloadScope`, `crewScope` |
 | PC-R07 | One day per person and date; clock-in on that date; a shift lasts at most 24 hours | Unique `timesheets_recipient_id_work_date_key`; CHECK `timesheets_clock_check`; `checkDay` |
 | PC-R08 | Stretches lie inside the clock times, never overlap, and are on a step or an activity, not both | `checkDay`; CHECK `time_entries_target_check` |
 | PC-R09 | Time is booked only to steps of started schedules (or done since) of open projects | `checkDay`, project row held `FOR SHARE` |

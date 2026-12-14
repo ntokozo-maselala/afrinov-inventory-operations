@@ -15,6 +15,7 @@ import { ProjectScheduleService, type ScheduleActor } from '../operations/projec
 import { ProjectBudgetService, budgetView } from './budget.service.js';
 import { TimesheetService, type TimeActor } from './timesheet.service.js';
 import { WorkActivityService } from './work-activity.service.js';
+import { crewScope, managesOpenProject, workloadViewer } from './workload-scope.js';
 import { addNewWork, giveOutDayOffWork } from './job-card.job.js';
 import { CapacityService, ControlService, OvertimeService, type ControlViewer } from './control.service.js';
 
@@ -107,7 +108,7 @@ async function managerOf(projectNumber: string): Promise<string | null> {
   return p.managerId;
 }
 
-/** What this person may see of a project: its own manager sees its money and quality. */
+/** What this person may see of a project: its own manager sees its money and quality, and whoever sees who is busy its crews. */
 async function controlViewer(req: FastifyRequest, projectNumber: string): Promise<ControlViewer> {
   const id = actorId(req);
   const [money, sales, quality, manager] = await Promise.all([
@@ -117,7 +118,8 @@ async function controlViewer(req: FastifyRequest, projectNumber: string): Promis
     managerOf(projectNumber),
   ]);
   const own = manager === id;
-  return { id, seesMoney: money || own, seesSales: sales, seesQuality: quality || own };
+  const crews = await crewScope(await workloadViewer(req), manager);
+  return { id, seesMoney: money || own, seesSales: sales, seesQuality: quality || own, crews };
 }
 
 /**
@@ -129,8 +131,7 @@ async function requireCapacityRight(req: FastifyRequest): Promise<void> {
   for (const p of [PermissionCode.ViewTime, PermissionCode.ManageProjectSchedule, PermissionCode.ViewProjectBudget, PermissionCode.AcceptProjectBudget]) {
     if (await userHasPermission(req, p)) return;
   }
-  const manages = await prisma.project.count({ where: { managerId: actorId(req), active: true } });
-  if (manages > 0) return;
+  if (await managesOpenProject(actorId(req))) return;
   throw Errors.forbidden('Capacity is for the workshop, management, Sales and project managers.');
 }
 

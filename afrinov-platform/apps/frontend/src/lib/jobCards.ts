@@ -94,7 +94,13 @@ export interface JobCard {
   canReopen: boolean;
 }
 
-export interface MyJobCards { person: { id: string; name: string } | null; startsOn: string | null; cards: JobCard[] }
+export interface MyJobCards {
+  person: { id: string; name: string } | null;
+  startsOn: string | null;
+  cards: JobCard[];
+  /** Who is busy shows them everyone, not only themselves (ADR-074). */
+  seesWorkload?: boolean;
+}
 
 export interface JobCardDay {
   workDate: string;
@@ -114,13 +120,25 @@ export interface ClockDay {
   people: Array<{ recipient: Person; clockIn: string | null; clockOut: string | null; /** It ends the next morning. */ night?: boolean; atWorkMinutes: number | null; locked: boolean; absence?: AbsenceKind | null }>;
 }
 
-export interface JobCardBusy {
-  workDate: string;
+/** Days added up: one person's, or everyone's. Overtime and clock-outs only for those who see time. */
+export interface WorkloadFigures {
+  plannedMinutes: number; workedMinutes: number; varianceMinutes: number | null; unallocatedMinutes: number; overbookedMinutes: number; provisional: boolean;
+  overtimeMinutes?: number; noClockOut?: boolean;
+}
+
+/** Who is busy over a range (ADR-074): whose rows these are is the server's answer, in `scope`. */
+export interface Workload {
+  from: string;
+  to: string;
+  scope: 'all' | 'own';
+  by: 'day' | 'week' | 'month';
   people: Array<{
-    recipient: Person; status: CardStatus; sent: boolean; plannedMinutes: number; bookedMinutes: number; unallocatedMinutes: number; provisional: boolean;
-    varianceMinutes: number | null; overbookedMinutes: number; overtimeMinutes: number; noClockOut: boolean; unallocatedDays: number; unallocatedFlag: boolean;
+    recipient: Person; totals: WorkloadFigures; unallocatedDays: number; unallocatedFlag: boolean;
+    /** `status` only by day: each is then one card. */
+    periods: Array<WorkloadFigures & { from: string; to: string; status: CardStatus | null; projected: boolean }>;
   }>;
-  totals: { bookedMinutes: number; unallocatedMinutes: number; settledUnallocatedMinutes: number; provisionalPeople: number; overtimeMinutes: number };
+  totals: WorkloadFigures & { people: number; settledUnallocatedMinutes: number; provisionalPeople: number };
+  nextPage: number | null;
 }
 
 /** A timesheet of a period, wherever it stands: a job card, or a day recorded without one. */

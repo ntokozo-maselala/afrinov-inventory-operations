@@ -20,6 +20,9 @@ vi.mock('../../shared/db.js', () => ({
           return [{ role: { permissions: codes.map((c) => ({ permission: { code: c } })) } }];
         },
       },
+      // Nobody here manages a project or has a job card (workload-scope.ts).
+      project: { count: async () => 0 },
+      recipient: { findUnique: async () => null },
       $queryRaw: queryRaw,
     };
   },
@@ -84,6 +87,9 @@ describe('GET /api/v1/audit', () => {
     expect(sql).toContain(`a.entity_type <> 'SalesRfq'`);
     expect(sql).toContain(`a.entity_type <> 'ProjectBudget'`);
     expect(sql).toContain(`a.entity_type <> 'LabourRate'`);
+    // Whose hours they are, on cards, recorded days and crews (ADR-074).
+    expect(sql).toContain(`a.entity_type NOT IN ('JobCard', 'Timesheet')`);
+    expect(sql).toContain(`'STEP_CREW'`);
     expect(sql).toContain('po.project_number IS NOT NULL');
     expect(sql).not.toContain('po.project_number IS NULL)');
   });

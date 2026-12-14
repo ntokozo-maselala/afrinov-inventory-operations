@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-09-004</b></td>
 <td align="center"><b><i>Information Architecture</i></b><br><i>Frontend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>08/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-08 by="Ntokozo Maselala" body=1d1995e27a88 -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-14 by="Ntokozo Maselala" body=87cdbf275147 -->
 
 # Information Architecture
 
@@ -52,7 +52,7 @@ Sales
  `- Sales RFQ                     /sales-rfqs             (sales:view; unless VITE_PROCUREMENT_ENABLED=false)
 
 Production                        (shown even with no entries)
- |- Job cards                     /job-cards              (everyone but clients, ADR-073; the start page by role of someone only Timekeeper or HR; /timesheets leads here)
+ |- Job cards                     /job-cards              (everyone but clients, ADR-073; the start page by role of someone only Timekeeper, HR or Supervisor; /timesheets leads here)
  |- Capacity                      /capacity               (capacity:view; a project's manager finds it on Project control)
  `- Labour rates                  /labour-rates           (labourRates:view; unless VITE_PROCUREMENT_ENABLED=false)
 

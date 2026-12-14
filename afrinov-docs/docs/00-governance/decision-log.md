@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=9fcc244a5ec9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=ea6768014eeb -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3319,3 +3319,27 @@ without a job card was approved on the clock times typed with it. Now, as a card
 Days approved before are left as they are, and HR can still load times for them
 once. No migration. While job cards are switched off, HR loads times for every day
 recorded by hand.
+
+**Amended 2026-12-14 (who sees whom):** `view:time` opened everyone's cards, hours
+and clock times together, so HR saw who was busy, a project's manager and a
+supervisor saw nothing, a worker couldn't see their own week, and the names and
+planned hours on every schedule's crews went to anyone signed in.
+- **Seeing everyone's work is a permission of its own**, `view:workload`: Admin,
+  Workshop Manager, Director, CEO, Timekeeper and the new `SUPERVISOR` role.
+  *Everyone*, *To approve* and *Days without a card* need it with `view:time`. HR
+  keeps Timesheets, which they pay from, and Clock times.
+- **Whoever manages an open project sees who is busy**, all of it but clock times and
+  overtime, until their last one closes. Anyone else sees their own week.
+- **The server decides whose rows come back** (`workloadScope`): someone who sees only
+  their own gets their own, whoever they ask for. `GET /job-cards/workload` takes a
+  range and replaces `GET /job-cards/busy/:date`.
+- **Names and hours on a crew** go to those who see who is busy, whoever plans that
+  project, and the person themselves. Everyone else has how many people are on the
+  step and their hours together, on the schedule, in Project control and its report.
+  The audit log leaves those entries, job cards and recorded days out for them too.
+- **A Supervisor only looks**: they approve, give out, record and load nothing.
+
+Capacity stays as it was, open to those who plan work or take it on, with its names.
+Migration 107 adds the role's name, which can't be taken back; 108 the permission,
+the role and its grants. 108's rollback deletes the role, so anyone who was only a
+Supervisor is left with none: give them another first.

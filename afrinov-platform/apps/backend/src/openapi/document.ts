@@ -41,7 +41,7 @@ import {
   reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, signOffSchema, indexSignOffSchema,
 } from '../modules/quality/quality.routes.js';
 import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema, setTradeSchema } from '../modules/operations/recipient.routes.js';
-import { absenceSchema, clockTimesSchema, clockingPeopleSchema, jobCardReasonSchema, jobCardSaveSchema, timesheetReportQuerySchema } from '../modules/project-control/job-card.routes.js';
+import { absenceSchema, clockTimesSchema, clockingPeopleSchema, jobCardReasonSchema, jobCardSaveSchema, timesheetReportQuerySchema, workloadQuerySchema } from '../modules/project-control/job-card.routes.js';
 import {
   acceptBudgetSchema, activityCreateSchema, activityListQuerySchema, activityUpdateSchema, atRiskSchema, budgetOrderRefSchema, capacityQuerySchema, createDaySchema, crewSchema, dayOffWorkSchema, reworkSchema,
   dayBodySchema, decisionReasonSchema, monthQuerySchema, rangeQuerySchema, timesheetListQuerySchema,
@@ -732,7 +732,8 @@ export const OPERATIONS: Operation[] = [
     method: 'get', path: '/projects/:projectNumber/schedules', tag: 'Projects', summary: "List a project's schedules",
     description: 'Open schedules first. Each has its steps and its totals, worked out from the steps: start, planned and forecast end, '
       + 'progress weighted by planned working days, daysLate (working days the forecast end is after the planned end; negative when early), '
-      + 'daysPastDue, the current step and the first late step. `totals` covers the open schedules.',
+      + 'daysPastDue, the current step and the first late step. `totals` covers the open schedules. '
+      + 'Names and hours on a crew go only to those who see who is busy (view:workload, or managing an open project), whoever plans the project, and the person themselves; `crewCount` and `plannedHours` to everyone.',
     errors: [404],
   },
   {
@@ -746,7 +747,8 @@ export const OPERATIONS: Operation[] = [
     description: "Every active user's id and name, for those who may change the project's schedules (its manager or Admin), who don't all hold view:users.",
     permissions: [P.ManageProjectSchedule], errors: [403, 404],
   },
-  { method: 'get', path: '/project-schedules/:id', tag: 'Projects', summary: 'Get a schedule', errors: [404] },
+  { method: 'get', path: '/project-schedules/:id', tag: 'Projects', summary: 'Get a schedule',
+    description: 'Names and hours on a crew go only to those who see who is busy (view:workload, or managing an open project), whoever plans the project, and the person themselves; `crewCount` and `plannedHours` to everyone.', errors: [404] },
   {
     method: 'patch', path: '/project-schedules/:id', tag: 'Projects', summary: 'Change a schedule, or move it on',
     description: 'Status: Planning to Active once every step has its planned start and end (the plan is then locked, and each step’s '
@@ -835,7 +837,7 @@ export const OPERATIONS: Operation[] = [
     method: 'get', path: '/projects/:projectNumber/control', tag: 'Project Control', summary: "Get a project's control figures",
     description: 'Schedule totals; hours allowed, planned, booked (approved), pending and forecast, by trade and by step and person; material quantities received, issued, returned and held; '
       + 'signals; and what the figures can\'t show. spend (budget against forecast cost) only for view:project_budget or the project\'s own manager; margin with view:sales_rfq too; '
-      + "quality for view:quality or the project's own manager. Each figure's definition is in control.service.ts.",
+      + "quality for view:quality or the project's own manager. Each step's hours are whole; the people behind them are cut as on a schedule, with `crewCount`. Each figure's definition is in control.service.ts.",
     errors: [404],
   },
   {
@@ -925,27 +927,30 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/job-cards/mine', tag: 'Timesheets', summary: "My job cards",
-    description: "The signed-in person's own cards, the ten newest. `person` is null when no recipient is linked to their account; `startsOn` is when job cards start (null while off).",
+    description: "The signed-in person's own cards, the ten newest. `person` is null when no recipient is linked to their account; `startsOn` is when job cards start (null while off). `seesWorkload` says whether Who is busy shows them everyone or only themselves.",
   },
   {
     method: 'get', path: '/job-cards/day/:date', tag: 'Timesheets', summary: "List a day's job cards",
     description: "Everyone's cards for a day, with their timesheets. Before they are issued, `preview` is what the plan would put on them.",
-    permissions: [P.ViewTime], errors: [400, 403],
+    permissions: [P.ViewTime, P.ViewWorkload], errors: [400, 403],
   },
   {
     method: 'get', path: '/job-cards/day/:date/print', tag: 'Timesheets', summary: "Print a day's job cards",
     description: "One person to a page, with blanks to fill in by hand.",
-    permissions: [P.ViewTime], produces: ['application/pdf'], errors: [400, 403, 404],
+    permissions: [P.ViewTime, P.ViewWorkload], produces: ['application/pdf'], errors: [400, 403, 404],
   },
   {
     method: 'get', path: '/job-cards/waiting', tag: 'Timesheets', summary: "List timesheets waiting for approval",
     description: "Oldest first. `holdUp` says why one cannot be approved yet, such as clock times HR has not loaded.",
-    permissions: [P.ViewTime], errors: [403],
+    permissions: [P.ViewTime, P.ViewWorkload], errors: [403],
   },
   {
-    method: 'get', path: '/job-cards/busy/:date', tag: 'Timesheets', summary: "Who is busy on a day",
-    description: "Hours worked and unallocated by person (`provisional` until the timesheet is sent and HR's clock times are in: the plan and the standard day stand in), overtime clocked, and days in a row with nothing worked on a job (flagged at 7).",
-    permissions: [P.ViewTime], errors: [400, 403],
+    method: 'get', path: '/job-cards/workload', tag: 'Timesheets', summary: 'Who is busy over a range',
+    description: "Hours planned, worked and unallocated by person, at most 184 days and 50 people a page (`nextPage`). `by` is the server's choice: days up to 14, weeks up to 100, months beyond; the periods are those with a card. "
+      + "`scope` says whose rows came back: `all` for holders of `view:workload` and whoever manages an open project, otherwise `own`, whatever `recipientId` asks for. "
+      + "`provisional` until each timesheet is sent and HR's clock times are in: the plan and the standard day stand in. `unallocatedDays` is the days in a row with nothing worked on a job (flagged at 7). "
+      + '`overtimeMinutes` and `noClockOut` only for holders of `view:time`.',
+    query: workloadQuerySchema, errors: [400],
   },
   {
     method: 'get', path: '/job-cards/timesheets', tag: 'Timesheets', summary: "Every timesheet of a period",

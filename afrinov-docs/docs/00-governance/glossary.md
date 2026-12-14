@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-14 by="Ntokozo Maselala" body=598c1b65109b -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-14 by="Ntokozo Maselala" body=cc5d48c184ca -->
 
 # Glossary
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; terms added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control terms 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; the Timekeeper row (ADR-074) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; terms added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control terms 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; the Timekeeper row (ADR-074) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14
 
 Terms are defined the way they are used **in this documentation and target
 system**. Where the current spreadsheet uses a different word for the same
@@ -71,6 +71,7 @@ idea, that's noted — this becomes the AS-IS → TO-BE terminology bridge.
 | Crew | The workers and contractors (store recipients with a trade) planned on a schedule step, each with planned hours (ADR-060) | ClickUp assignees |
 | Trade | A worker's or contractor's role on the Labour rates list: it prices their hours and decides which allowance they count against (ADR-060) | — |
 | Timekeeper | The role that records each person's working day and submits it (`TIMEKEEPER`, ADR-060). Once job cards start they record only their own days, and only those before the start date: from then on no day is recorded without a card (ADR-074), and the role stays until every worker has a sign-in linked on Recipients (ADR-073) | Paper timesheets |
+| Supervisor | The role that sees everyone's job cards, timesheets and who is busy, and changes nothing (`SUPERVISOR`, ADR-074) | Workshop supervisors |
 | Job card | One person's work for one working day, taken from the plan each morning, with their timesheet beside it; OPEN, SUBMITTED, RETURNED, APPROVED or CLOSED (ADR-073) | — |
 | Clock times | A person's clock-in and clock-out for a day, loaded by HR from the clocking system's file or typed (ADR-073) | The clocking system's Person Authentication Record |
 | Hours for pay | A day's clocked hours less lunch; on an ordinary weekday none before the ordinary start unless approved work began then (ADR-073) | HR's own summary |
