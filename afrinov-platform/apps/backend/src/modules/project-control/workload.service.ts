@@ -65,7 +65,7 @@ export async function workload(q: WorkloadQuery, scope: WorkloadScope, seesTime:
       planned: t.plannedMinutes, worked: isTold(c.status) ? t.bookedMinutes : 0, variance: t.varianceMinutes,
       unallocated: t.unallocatedMinutes, overbooked: t.overbookedMinutes, provisional: t.provisional,
       // As Timesheets has it: the overtime that is paid.
-      overtime: clock ? overtimeMinutesOf(paidSplit(clock, kept, approvedStart(c.timesheet?.entries))) : 0,
+      overtime: clock ? overtimeMinutesOf(paidSplit(clock, kept, approvedStart(c.status === 'APPROVED' ? c.timesheet?.entries : undefined))) : 0,
       noClockOut: !!clock && !clock.clockOut,
     };
   };

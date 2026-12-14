@@ -253,6 +253,10 @@ describe('Job cards on a real working day', () => {
     const some = await timesheetReport({ from: MON, to: WED, status: 'APPROVED' });
     expect(some.rows.some((r) => r.recipient.id === idle.id)).toBe(false);
     expect(some.pay.find((p) => p.recipient.id === idle.id)?.minutes).toBe(540);
+    // Reopened, the early start is no longer approved, on either page.
+    expect((await wm('POST', `/job-cards/${tenHours.id}/reopen`, { reason: 'Check the start' })).status).toBe(200);
+    const again = (await timesheetReport({ from: MON, to: MON })).rows.find((r) => r.recipient.id === early.id)!;
+    expect([again.overtimeMinutes, (await busyOf(early.id, MON))!.totals.overtimeMinutes]).toEqual([0, 0]);
   });
 
   it('unallocated time is settled by sending and the clock times, and moves neither pay nor the project', async () => {
