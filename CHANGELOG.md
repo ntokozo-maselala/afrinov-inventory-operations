@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=b2d213f87f24 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=00b00ff775ea -->
 
 # Changelog
 
@@ -69,7 +69,9 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 - When an unsent card closes is now a setting, **Settings, Projects**: a time on the
   next working day, 24:00 (midnight at its end) as before until an Admin changes it.
   API: `PUT /job-cards/:id` takes `lateReason`, and cards return `lateReason` and
-  `mayRunLate`. Migration 106.
+  `mayRunLate`. Upgrade: run migration `20260101000106` (it adds `job_cards.late_reason`
+  and the setting `projects.jobCardCutOff`) before starting the new backend, and tell
+  workers the day before, as what their card asks changes.
 - **Unallocated** means one thing on job cards, Who is busy, Timesheets, the printed
   card and Excel: the hours clocked less lunch, less the hours worked (ADR-074).
   Until a card is sent the hours planned stand in, and until HR loads the clock
