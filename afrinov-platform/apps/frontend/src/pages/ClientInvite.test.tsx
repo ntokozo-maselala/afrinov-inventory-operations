@@ -1,7 +1,7 @@
 // ADR-085: the page an invite link opens. It shows what the client's person is
 // invited to sign, makes their account (or takes their password) and opens the plan.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const { mockPost, mockAccept, mockLogout, auth } = vi.hoisted(() => ({
@@ -92,8 +92,7 @@ describe('The invite link (ADR-085)', () => {
     expect(screen.getByLabelText(/Choose a password/)).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Accept and open the plan' })).toBeEnabled();
     // When the first finishes, it doesn't take the person to its plan.
-    finish({ user: { id: 'u-c' }, landingPath: '/quality/AFRI-1421' });
-    await new Promise((r) => setTimeout(r, 0));
+    await act(async () => { finish({ user: { id: 'u-c' }, landingPath: '/quality/AFRI-1421' }); });
     expect(screen.queryByText('Plan page')).not.toBeInTheDocument();
   });
 
