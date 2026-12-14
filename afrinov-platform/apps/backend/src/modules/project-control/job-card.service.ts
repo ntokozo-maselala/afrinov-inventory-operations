@@ -518,7 +518,7 @@ export const JobCardService = {
   async clockTimes(workDate: string) {
     const day = parseDay(workDate)!;
     const person = { select: { id: true, name: true, labourRate: { select: { role: true } } } } as const;
-    const [rules, people, rows, approved, absences, gone, daysApproved] = await Promise.all([
+    const [rules, people, rows, approved, absences, gone, posted] = await Promise.all([
       timeRules(),
       prisma.recipient.findMany({ where: CARD_PEOPLE, ...person, orderBy: { name: 'asc' } }),
       prisma.clockTime.findMany({ where: { workDate: day }, include: { recipient: person } }),
@@ -526,7 +526,7 @@ export const JobCardService = {
       prisma.absence.findMany({ where: { workDate: day } }),
       // Someone who has left since is there while they have a card, or a day recorded without one, that day.
       prisma.recipient.findMany({ where: { NOT: CARD_PEOPLE, OR: [{ jobCards: { some: { workDate: day } } }, { timesheets: { some: { workDate: day } } }] }, ...person, orderBy: { name: 'asc' } }),
-      prisma.timesheet.findMany({ where: { workDate: day, status: 'APPROVED', jobCard: null }, select: { recipientId: true } }),
+      prisma.timesheet.findMany({ where: { workDate: day, status: 'APPROVED' }, select: { recipientId: true, rules: true, jobCard: { select: { id: true } } } }),
     ]);
     const all = [...people, ...gone];
     for (const r of rows) if (!all.some((p) => p.id === r.recipientId)) all.push(r.recipient);
@@ -534,16 +534,18 @@ export const JobCardService = {
       workDate,
       people: all.map((p) => {
         const r = rows.find((x) => x.recipientId === p.id);
+        const agreed = posted.find((t) => t.recipientId === p.id);
         return {
           recipient: { id: p.id, name: p.name, trade: p.labourRate?.role ?? null },
           clockIn: r ? localTimeText(r.clockIn).slice(11) : null,
           clockOut: r?.clockOut ? localTimeText(r.clockOut).slice(11) : null,
           /** A night shift: it ends the next morning. */
           night: !!r?.clockOut && localTimeText(r.clockOut).slice(0, 10) > workDate,
-          atWorkMinutes: r ? atWorkMinutes(r, rules) : null,
+          /** An approved day's by the lunch it was approved with. */
+          atWorkMinutes: r ? atWorkMinutes(r, agreed ? keptRules(agreed.rules, rules) : rules) : null,
           absence: absences.find((x) => x.recipientId === p.id)?.kind ?? null,
           /** Their timesheet is approved, so the times stay. */
-          locked: approved.some((c) => c.recipientId === p.id) || (!!r?.clockOut && daysApproved.some((t) => t.recipientId === p.id)),
+          locked: approved.some((c) => c.recipientId === p.id) || (!!r?.clockOut && !!agreed && !agreed.jobCard),
         };
       }),
     };

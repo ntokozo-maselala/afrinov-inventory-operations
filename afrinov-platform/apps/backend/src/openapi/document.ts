@@ -993,7 +993,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'put', path: '/clock-times/:date', tag: 'Timesheets', summary: "Load a day's clock times",
-    description: "For the people listed; a null clock-in removes one. Times are HH:MM, from 00:00 to 23:59. A clock-out before the clock-in is refused unless `night` is true, which makes it the next morning's. Equal times are always refused. Times still to come are refused, and a shift over 14 hours unless `long` confirms it. Refused for a timesheet already approved, and for a day approved without a job card on times already loaded.",
+    description: "For the people listed; a null clock-in removes one. Times are HH:MM, from 00:00 to 23:59. A clock-out before the clock-in is refused unless `night` is true, which makes it the next morning's. Equal times are always refused. Times still to come are refused, and a shift over 14 hours unless `long` confirms it. Refused while the day's job card is approved, or its day recorded without one is, unless that day was approved before any clock-out was loaded.",
     permissions: [P.LoadClockTimes], body: clockTimesSchema, errors: [400, 403, 409],
   },
   {

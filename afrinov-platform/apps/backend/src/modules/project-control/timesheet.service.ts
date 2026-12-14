@@ -529,7 +529,7 @@ export const TimesheetService = {
       take: 500,
     });
     const rules = await timeRules();
-    const [week, clocks] = [await weekOvertimeOf(prisma, rows), await hrClocks(prisma, rows)];
+    const [week, clocks] = await Promise.all([weekOvertimeOf(prisma, rows), hrClocks(prisma, rows)]);
     return Promise.all(rows.map((t) => dayView(prisma, t, rules, actor, week.get(t.id), clocks)));
   },
 
@@ -748,7 +748,7 @@ export const TimesheetService = {
       list.push({ stepId: c.step.id, stepName: c.step.name, scheduleName: c.step.schedule.name, projectNumber: c.step.schedule.projectNumber, hours: per.toFixed(2), leftHours: left.toFixed(2) });
       suggestions.set(c.recipientId, list);
     }
-    const [week, clocks] = [await weekOvertimeOf(prisma, recorded), await hrClocks(prisma, recorded)];
+    const [week, clocks] = await Promise.all([weekOvertimeOf(prisma, recorded), hrClocks(prisma, recorded)]);
     const decides = await decidableIds(prisma, recorded, actor.id);
     const view = async (t: DayRow) => ({ ...(await dayView(prisma, t, rules, actor, week.get(t.id), clocks)), canDecide: decides.has(t.id) });
     const cardsOn = await jobCardsOn();
@@ -835,7 +835,7 @@ export const TimesheetService = {
     const rows = await prisma.timesheet.findMany({ where: { status: 'SUBMITTED' }, include: DAY_INCLUDE, orderBy: [{ workDate: 'asc' }, { submittedAt: 'asc' }], take: 500 });
     const decides = await decidableIds(prisma, rows, actor.id);
     const rules = await timeRules();
-    const [week, clocks] = [await weekOvertimeOf(prisma, rows), await hrClocks(prisma, rows)];
+    const [week, clocks] = await Promise.all([weekOvertimeOf(prisma, rows), hrClocks(prisma, rows)]);
     return Promise.all(rows.map(async (t) => ({
       ...(await dayView(prisma, t, rules, actor, week.get(t.id), clocks)),
       canDecide: decides.has(t.id),

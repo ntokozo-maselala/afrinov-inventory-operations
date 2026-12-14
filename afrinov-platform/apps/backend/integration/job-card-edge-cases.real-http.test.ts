@@ -887,6 +887,9 @@ describe('Job cards on a real working day', () => {
       await lunch('12:00', 60);
       // The approved card shows the lunch it was approved with, as its pay does.
       expect(await cardOf(w.id, MON)).toMatchObject({ status: 'APPROVED', atWorkMinutes: 510, lunch: { from: '12:30', to: '13:00' } });
+      // So does Clock times, for HR; someone not approved goes by the lunch in force.
+      const times = (await hr<{ people: Array<{ recipient: { id: string }; atWorkMinutes: number }> }>('GET', `/clock-times/${MON}`)).body.people;
+      expect([w.id, idle.id].map((id) => times.find((p) => p.recipient.id === id)!.atWorkMinutes)).toEqual([510, 480]);
       // And Who is busy counts its overtime by the times it was approved with.
       await overtimeFrom('15:00');
       const busy = await wm<{ people: Array<{ recipient: { id: string }; overtimeMinutes: number; unallocatedMinutes: number }> }>('GET', `/job-cards/busy/${MON}`);
