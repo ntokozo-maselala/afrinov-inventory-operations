@@ -7,6 +7,7 @@ import { saDayOf, saToday } from '../../shared/dates.js';
 import { addWorkingDays, dayKey, parseClosedDays, parseDay, type ClosedDays } from '../../shared/working-days.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { percentDone } from '../project-control/job-card.rules.js';
+import { parseClock } from '../project-control/time-rules.js';
 import { expectedDates, plannedDates, type PlanStep } from './schedule-plan.rules.js';
 
 type Tx = Prisma.TransactionClient;
@@ -23,11 +24,13 @@ export async function jobCardsOn(tx?: Tx, today = saToday()): Promise<boolean> {
   return from !== null && from <= today;
 }
 
-export async function planSettings(tx?: Tx): Promise<{ closed: ClosedDays; dayMinutes: number }> {
-  const [closed, hours] = await Promise.all([
+/** `cutOffAt`: when an unsent job card closes on the next working day, in minutes after midnight. */
+export async function planSettings(tx?: Tx): Promise<{ closed: ClosedDays; dayMinutes: number; cutOffAt: number }> {
+  const [closed, hours, cutOff] = await Promise.all([
     SettingsService.getValue<string>('projects.closedDays', tx), SettingsService.getValue<number>('projects.hoursPerDay', tx),
+    SettingsService.getValue<string>('projects.jobCardCutOff', tx),
   ]);
-  return { closed: parseClosedDays(typeof closed === 'string' ? closed : '').days, dayMinutes: Math.round((typeof hours === 'number' ? hours : 8) * 60) };
+  return { closed: parseClosedDays(typeof closed === 'string' ? closed : '').days, dayMinutes: Math.round((typeof hours === 'number' ? hours : 8) * 60), cutOffAt: parseClock(cutOff) ?? 1440 };
 }
 
 /** Approved minutes on steps, keyed "stepId:recipientId". */

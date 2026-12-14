@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-12-14 by="Ntokozo Maselala" body=875460f3fcc9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-003 updated=2026-12-14 by="Ntokozo Maselala" body=ab42690db1a0 -->
 
 # Database assurance
 
@@ -50,7 +50,7 @@ and the recovery considerations for the migration added in this workstream.
 
 ## Schema and migration state
 
-- 105 migrations (2026-12-14), applied in order, on a clean
+- 106 migrations (2026-12-14), applied in order, on a clean
   PostgreSQL 16 database.
 - `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma`
   returns an **empty** diff against a freshly migrated database, i.e. the
@@ -306,7 +306,7 @@ schema names it in a comment). No stock, order or quality row changes.
 Rollbacks run newest first: 90, then 89; both are tested inside an undone
 transaction in `project-control.real-http.test.ts`.
 
-**Job cards (migrations 100 to 105).** Migration `20260101000100_hr_role` adds
+**Job cards (migrations 100 to 106).** Migration `20260101000100_hr_role` adds
 the `HR` value to `RoleName` on its own and has no rollback. Migration
 `20260101000101_job_cards` (ADR-073) adds four tables (`project_step_links`,
 `clock_times`, `job_cards`, `job_card_lines`), two columns each on
@@ -317,9 +317,10 @@ to itself, a returned card with its reason and an approved one linked to
 a timesheet and naming who decided (that the timesheet is that person's, for
 that day, is the service's rule, not the database's). `20260101000102_job_card_fixes` adds `absences` and work a
 person adds to a card; `20260101000103_clocking_people` adds that table; and
-`20260101000104_lunch_settings` adds two settings; and
-`20260101000105_day_off_work` (ADR-074) adds the weekend work a project's manager or an Admin gives out. No stock, order or quality row
-changes. Rollbacks run newest first, 105 to 101; each is tested in
+`20260101000104_lunch_settings` adds two settings;
+`20260101000105_day_off_work` (ADR-074) adds the weekend work a project's manager or an Admin gives out; and
+`20260101000106_late_reason_and_cut_off` adds an optional column to `job_cards` and a setting. No stock, order or quality row
+changes. Rollbacks run newest first, 106 to 101; each is tested in
 `job-cards.real-http.test.ts` or `job-card-edge-cases.real-http.test.ts`.
 
 ## Backup, restore and rollback

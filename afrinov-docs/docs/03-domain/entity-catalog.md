@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-14 by="Ntokozo Maselala" body=cb6ac917a3d1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-007 updated=2026-12-14 by="Ntokozo Maselala" body=67ccdaed9536 -->
 
 # Entity Catalog
 
@@ -323,7 +323,7 @@ reconciliation runs.
 - **Attributes:** recipient, work date (unique together), status (OPEN,
   SUBMITTED, RETURNED, APPROVED, CLOSED), the ordinary day's minutes, whether it
   is for a day off, issued at, due at, filled in, sent and decided by, when sent
-  and decided, return reason, the working day it posted. Lines: a step or an
+  and decided, return reason, why the day ran late, the working day it posted. Lines: a step or an
   activity (not both), planned and worked minutes, outcome (FINISHED,
   MORE_NEEDED, NOT_STARTED), minutes left, reason, and whether its person added it (before ADR-074).
 - **Lifecycle:** see `state-machines.md`.

@@ -1,19 +1,19 @@
 // One job card with the timesheet beside it (ADR-073): the plan, locked, then
-// hours worked, whether it is finished, and why if it went differently. A line
+// hours worked, whether it is finished, and why if it took longer. A line
 // is a row on a wide screen and a block on a phone. Unallocated is the
 // server's figure: by the plan until it is sent, then by the hours worked.
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Alert } from './Alert';
 import { Button } from './Button';
 import { Badge } from './Badge';
-import { Input, Select } from './Field';
+import { Field, Input, Select } from './Field';
 import { useToast } from './Toast';
 import { api } from '../api/client';
 import { errorToast, presentError } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDay } from '../lib/projectSchedule';
 import { Unallocated } from './Unallocated';
-import { CARD_STATUS_LABEL, CARD_STATUS_TONE, OUTCOME_LABEL, dueText, hours, linesBody, overUnder, ownPart, readHours, type JobCard, type JobCardLine, type LineDraft, type Outcome } from '../lib/jobCards';
+import { CARD_STATUS_LABEL, CARD_STATUS_TONE, OUTCOME_LABEL, dueText, hours, linesBody, minutesOver, overUnder, ownPart, readHours, type JobCard, type JobCardLine, type LineDraft, type Outcome } from '../lib/jobCards';
 
 interface Props {
   card: JobCard;
@@ -42,6 +42,8 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
   const editable = card.canFill && !readOnly;
   const [lines, setLines] = useState<LineDraft[]>(() => card.lines.map(draftOf));
   const [on, setOn] = useState<JobCardLine[]>(card.lines);
+  const [late, setLate] = useState(card.lateReason ?? '');
+  const lateId = useId();
   const [seen, setSeen] = useState(card.lines);
   if (seen !== card.lines) {
     setSeen(card.lines);
@@ -64,6 +66,8 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
   const worked = editable ? typed.reduce<number>((n, h) => n + Math.round((h ?? 0) * 60), 0) : card.bookedMinutes;
   const told = editable ? typed.some((h) => h !== null && h !== undefined) : card.status !== 'OPEN' && card.status !== 'RETURNED';
   const variance = !told || closed ? null : editable ? worked - card.plannedMinutes : card.varianceMinutes;
+  // Before HR's clock times are in, more hours than the day may mean a late finish.
+  const asksLate = editable && (!!card.mayRunLate || !!late || (!card.clock && !card.extra && worked > card.dayMinutes));
   const less = card.status === 'OPEN' || card.status === 'RETURNED' ? 'planned, until it is sent' : 'worked';
 
   async function takeBack() {
@@ -87,9 +91,9 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
     setError(null);
     setChecking(false);
     if (send && !sure && !card.clock && !card.extra && worked > card.dayMinutes) { setChecking(true); return; }
-    const read = linesBody(on, lines);
+    const read = linesBody(on, lines, send);
     if ('problem' in read) { setError(read.problem); return; }
-    const body = { send, lines: read.lines };
+    const body = { send, lines: read.lines, lateReason: late.trim() || null };
     setBusy(true);
     try {
       await api.put(`/job-cards/${card.id}`, body, { idempotencyKey: idem.keyFor({ id: card.id, ...body }) });
@@ -106,7 +110,6 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
     }
   }
 
-  const why = (l: JobCardLine) => (card.extra ? 'Why on a day off' : l.hoursOnly ? 'Note' : 'Reason, if different');
   const label = (i: number, what: string) => [what, `${on[i]!.projectNumber} ${on[i]!.stepName}`.trim()].join(', ');
   return (
     <article className={bare ? '' : 'surface-card p-4'} aria-label={`Job card for ${formatDay(card.workDate)}`}>
@@ -124,10 +127,12 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
       {on.length === 0 ? <p className="text-sm text-surface-500">{editable ? 'Nothing was allocated to you. Your manager gives out work. If there is none, send the card as it is.' : 'Nothing was allocated.'}</p> : (
         <div role="table" aria-label="Job card and timesheet" className="text-sm">
           <div role="row" className="hidden lg:grid grid-cols-[minmax(0,2fr)_5rem_6rem_15rem_5rem_minmax(0,2fr)] gap-3 pb-1 text-surface-500 border-b border-surface-200">
-            {['Job', 'Planned', 'Worked (h)', 'Is it finished?', 'Your part', card.extra ? 'Why on a day off' : 'Reason, if different'].map((h) => <span role="columnheader" key={h}>{h}</span>)}
+            {['Job', 'Planned', 'Worked (h)', 'Is it finished?', 'Your part', 'Reason'].map((h) => <span role="columnheader" key={h}>{h}</span>)}
           </div>
           {on.map((l, i) => {
             const v = lines[i]!;
+            const over = editable ? minutesOver(l, v) : 0;
+            const overId = `${lateId}-${l.id}`;
             const part = l.hoursOnly ? null : editable ? ownPart(l, v) : l.partDone;
             return (
               <div role="row" key={l.id} className="grid grid-cols-2 lg:grid-cols-[minmax(0,2fr)_5rem_6rem_15rem_5rem_minmax(0,2fr)] gap-x-3 gap-y-2 py-3 border-b border-surface-100 items-center">
@@ -148,7 +153,11 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
                 </div>
                 <div role="cell" className="text-num font-medium">{part === null ? '' : <><span className="lg:hidden text-surface-500 font-normal">Your part </span>{part}%</>}</div>
                 <div role="cell" className="col-span-2 lg:col-span-1">{editable
-                  ? <Input maxLength={500} placeholder={why(l)} value={v.reason} onChange={(e) => set(i, { reason: e.target.value })} aria-label={label(i, why(l))} />
+                  ? <>
+                    <Input maxLength={500} placeholder={over > 0 ? 'Why did it take longer?' : 'Note, if you want one'} value={v.reason} onChange={(e) => set(i, { reason: e.target.value })}
+                      aria-label={label(i, over > 0 ? 'Reason, required' : 'Note, optional')} required={over > 0} invalid={over > 0 && !v.reason.trim()} aria-describedby={over > 0 ? overId : undefined} />
+                    {over > 0 && <p id={overId} className="mt-1 text-xs text-danger-700">{hours(over)} over plan: a reason is required</p>}
+                  </>
                   : l.reason}
                 </div>
               </div>
@@ -169,6 +178,14 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
           : card.extra ? 'HR hasn’t loaded the clock times yet.' : `HR hasn’t loaded the clock times, so Unallocated is the ${hours(card.dayMinutes)} day less the hours ${less}.`}
         {editable && card.unallocatedMinutes > 0 && on.length > 0 && ' Ask your manager for work: what they give you shows here.'}
       </p>
+      {asksLate && (
+        <div className="mt-3 max-w-xl">
+          <Field label="Why the day ran late" htmlFor={lateId} help="Needed once for the day when it runs past midnight or the overtime hours.">
+            <Input id={lateId} maxLength={500} value={late} onChange={(e) => { setChecking(false); setLate(e.target.value); }} />
+          </Field>
+        </div>
+      )}
+      {!editable && card.lateReason && <p className="mt-2 text-sm">Why the day ran late: {card.lateReason}</p>}
       {error && <p className="text-sm text-danger-700 mt-2" role="alert">{error}</p>}
       {card.canTakeBack && !readOnly && <div className="mt-3"><Button variant="secondary" loading={busy} onClick={() => void takeBack()}>Take back to change it</Button></div>}
       {editable && checking && (

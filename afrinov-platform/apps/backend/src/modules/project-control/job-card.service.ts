@@ -102,10 +102,10 @@ export function holdUp(c: Parameters<typeof cardTotals>[0], clock: Clock | undef
   return t.bookedMinutes > t.atWorkMinutes ? `${hoursText(t.bookedMinutes)} worked, but only ${hoursText(t.atWorkMinutes)} clocked less lunch. Send it back.` : null;
 }
 
-/** Whether the day runs past midnight, or the overtime window, with no reason given on any job. */
-function lateWithNoReason(workDate: string, lines: ReadonlyArray<{ workedMinutes: number | null; reason: string | null }>, clock: Clock | undefined, rules: TimeRules): boolean {
-  if (!clock?.clockOut || lines.some((l) => l.reason)) return false;
-  const worked = lines.filter((l) => l.workedMinutes).map((l) => ({ minutes: l.workedMinutes!, what: null }));
+/** Whether a day with these hours worked runs past midnight, or the overtime window: it needs one reason, apart from its jobs'. */
+function runsLate(workDate: string, minutes: ReadonlyArray<number | null>, clock: Clock | undefined, rules: TimeRules): boolean {
+  if (!clock?.clockOut) return false;
+  const worked = minutes.flatMap((m) => (m ? [{ minutes: m, what: null }] : []));
   return worked.length > 0 && dayFlags(workDate, layOut(clock.clockIn, clock.clockOut, workDate, rules, worked), rules, 0, clock.clockOut).noteNeeded;
 }
 
@@ -223,8 +223,12 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
       returnReason: c.returnReason,
       holdUp: holdUp(c, clock, rules),
       canFill: (c.status === 'OPEN' || c.status === 'RETURNED') && c.dueAt > now && own,
-      /** Runs past midnight with no reason given. */
-      lateWithNoReason: c.status === 'SUBMITTED' && lateWithNoReason(dayKey(c.workDate), c.lines, clock, rules),
+      /** Why the day ran past midnight or the overtime window. */
+      lateReason: c.lateReason,
+      /** It may need that reason: it would, with every hour clocked worked. */
+      mayRunLate: clock !== undefined && runsLate(dayKey(c.workDate), [atWorkMinutes(clock, rules)], clock, rules),
+      /** Runs late with no reason given. */
+      lateWithNoReason: c.status === 'SUBMITTED' && !c.lateReason && runsLate(dayKey(c.workDate), c.lines.map((l) => l.workedMinutes), clock, rules),
       canTakeBack: c.status === 'SUBMITTED' && own,
       canDecide: approver && !hands && c.status === 'SUBMITTED',
       canReopen: approver && !hands && (c.status === 'APPROVED' || c.status === 'CLOSED'),
@@ -261,7 +265,7 @@ const said = (lines: ReadonlyArray<{ stepId: string | null; activityId: string |
 
 async function audit(tx: Tx, actorId: string, action: string, c: CardRow, after: Prisma.InputJsonValue): Promise<void> {
   await tx.auditLogEntry.create({
-    data: { actorId, action, entityType: 'JobCard', entityId: c.id, before: { status: c.status, lines: said(c.lines) }, after },
+    data: { actorId, action, entityType: 'JobCard', entityId: c.id, before: { status: c.status, lines: said(c.lines), lateReason: c.lateReason }, after },
   });
 }
 
@@ -417,8 +421,8 @@ export const JobCardService = {
     return viewsOf(prisma, rows, actor);
   },
 
-  /** Saves the timesheet beside a card, and sends it for approval when `send`. */
-  async save(id: string, lines: LineInput[], send: boolean, actor: CardActor, tx: Tx, now = new Date()): Promise<JobCardView> {
+  /** Saves the timesheet beside a card, and sends it for approval when `send`. A late reason left out stays as it was. */
+  async save(id: string, { lines, send, lateReason: typed }: { lines: LineInput[]; send: boolean; lateReason?: string | null | undefined }, actor: CardActor, tx: Tx, now = new Date()): Promise<JobCardView> {
     const c = await held(tx, id);
     needOwn(c, actor, 'Only the person whose timesheet it is fills it in and sends it.');
     needStatus(c, ['OPEN', 'RETURNED'], 'filled in');
@@ -431,17 +435,10 @@ export const JobCardService = {
         ? { ...l, ...lineData(g) }
         : l;
     });
+    const lateReason = typed === undefined ? c.lateReason : typed?.trim() || null;
     if (send) {
-      const booked = await approvedMinutes(tx, stepLines(next).map((l) => l.stepId));
       for (const l of next) {
-        const crew = onCrew(l, c.recipientId);
-        const problem = lineProblem({
-          ...l,
-          name: lineName(l),
-          extra: c.dayOff,
-          hoursOnly: hoursOnly(l, c.recipientId),
-          neededBefore: crew ? leftOf(crew, booked.get(`${l.stepId}:${c.recipientId}`) ?? 0) : l.plannedMinutes,
-        });
+        const problem = lineProblem({ ...l, name: lineName(l), hoursOnly: hoursOnly(l, c.recipientId) });
         if (problem) throw Errors.validation(problem);
       }
       const clock = (await clocksFor(tx, [c])).get(cardKey(c.recipientId, c.workDate));
@@ -449,16 +446,16 @@ export const JobCardService = {
       // A missing clock-out is HR's to put right: it holds the approval, not the sending.
       const rules = await timeRules(tx);
       if (clock?.clockOut && total > atWorkMinutes(clock, rules)) throw Errors.validation(`${hoursText(total)} is more than the ${hoursText(atWorkMinutes(clock, rules))} clocked, less lunch.`);
-      if (lateWithNoReason(dayKey(c.workDate), next, clock, rules)) throw Errors.validation('The day runs late: give the reason beside one of its jobs.');
+      if (!lateReason && runsLate(dayKey(c.workDate), next.map((l) => l.workedMinutes), clock, rules)) throw Errors.validation('The day runs past midnight or the overtime hours: say why it ran late.');
     }
     for (const l of next) {
       await tx.jobCardLine.update({ where: { id: l.id }, data: { workedMinutes: l.workedMinutes, outcome: l.outcome, leftMinutes: l.leftMinutes, reason: l.reason } });
     }
     await tx.jobCard.update({
       where: { id },
-      data: { filledById: actor.id, ...(send ? { status: 'SUBMITTED' as const, submittedById: actor.id, submittedAt: now } : {}) },
+      data: { filledById: actor.id, lateReason, ...(send ? { status: 'SUBMITTED' as const, submittedById: actor.id, submittedAt: now } : {}) },
     });
-    await audit(tx, actor.id, send ? 'JOB_CARD_SENT' : 'JOB_CARD_SAVED', c, { lines: said(next) });
+    await audit(tx, actor.id, send ? 'JOB_CARD_SENT' : 'JOB_CARD_SAVED', c, { lines: said(next), lateReason });
     return viewOne(tx, id, actor);
   },
 
@@ -467,7 +464,8 @@ export const JobCardService = {
     const c = await held(tx, id);
     needOwn(c, actor, 'Only the person whose timesheet it is takes it back.');
     needStatus(c, ['SUBMITTED'], 'taken back');
-    const due = cutOff(saDayOf(now), (await planSettings(tx)).closed);
+    const { closed, cutOffAt } = await planSettings(tx);
+    const due = cutOff(saDayOf(now), closed, cutOffAt);
     await tx.jobCard.update({ where: { id }, data: { status: 'OPEN', submittedAt: null, dueAt: due > c.dueAt ? due : c.dueAt } });
     await audit(tx, actor.id, 'JOB_CARD_TAKEN_BACK', c, { status: 'OPEN' });
     return viewOne(tx, id, actor);
@@ -488,7 +486,7 @@ export const JobCardService = {
       timesheetId: c.timesheetId, recipientId: c.recipientId, workDate, clockIn: clock!.clockIn, clockOut: clock!.clockOut!,
       stretches: layOut(clock!.clockIn, clock!.clockOut!, workDate, rules, worked)
         .map((s) => ({ stepId: s.what.stepId, activityId: s.what.activityId, start: s.start, end: s.end, note: s.what.reason })),
-      reasons: c.lines.flatMap((l) => (l.reason ? [l.reason] : [])), filledById: c.submittedById!, deciderId: actor.id,
+      lateReason: c.lateReason, reasons: c.lines.flatMap((l) => (l.reason ? [l.reason] : [])), filledById: c.submittedById!, deciderId: actor.id,
     });
     await tx.jobCard.update({ where: { id }, data: { status: 'APPROVED', timesheetId, decidedById: actor.id, decidedAt: now, returnReason: null } });
     await audit(tx, actor.id, 'JOB_CARD_APPROVED', c, { status: 'APPROVED', timesheetId });
@@ -510,10 +508,10 @@ export const JobCardService = {
       if (stopped) throw Errors.invalidState(`${stopped.name} is ${stopped.status.toLowerCase()}, so its approved time stays as it is.`);
       await reopenJobCardDay(tx, c.timesheetId!, why, actor.id);
     }
-    const { closed } = await planSettings(tx);
+    const { closed, cutOffAt } = await planSettings(tx);
     await tx.jobCard.update({
       where: { id },
-      data: { status: 'RETURNED', returnReason: why, decidedById: actor.id, decidedAt: now, dueAt: cutOff(saDayOf(now), closed) },
+      data: { status: 'RETURNED', returnReason: why, decidedById: actor.id, decidedAt: now, dueAt: cutOff(saDayOf(now), closed, cutOffAt) },
     });
     await audit(tx, actor.id, reopening ? 'JOB_CARD_REOPENED' : 'JOB_CARD_RETURNED', c, { status: 'RETURNED', reason: why });
     if (c.status === 'APPROVED') await movePlan(tx, c, now);
@@ -628,8 +626,8 @@ export const JobCardService = {
         const booked = card?.lines.reduce((n, l) => n + (l.workedMinutes ?? 0), 0) ?? 0;
         if (card?.status === 'SUBMITTED' && clockIn && clockOut && booked > atWorkMinutes({ clockIn, clockOut }, rules)) {
           const why = `${hoursText(booked)} worked, but only ${hoursText(atWorkMinutes({ clockIn, clockOut }, rules))} clocked less lunch. Put the hours right and send it again.`;
-          const { closed } = await planSettings(tx);
-          await tx.jobCard.update({ where: { id: card.id }, data: { status: 'RETURNED', returnReason: why, decidedById: actorId, decidedAt: now, dueAt: cutOff(saDayOf(now), closed) } });
+          const { closed, cutOffAt } = await planSettings(tx);
+          await tx.jobCard.update({ where: { id: card.id }, data: { status: 'RETURNED', returnReason: why, decidedById: actorId, decidedAt: now, dueAt: cutOff(saDayOf(now), closed, cutOffAt) } });
           await tx.auditLogEntry.create({ data: { actorId, action: 'JOB_CARD_RETURNED', entityType: 'JobCard', entityId: card.id, before: { status: 'SUBMITTED' }, after: { status: 'RETURNED', reason: why, byClockTimes: true } } });
         }
         await tx.auditLogEntry.create({

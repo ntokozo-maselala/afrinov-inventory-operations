@@ -833,6 +833,8 @@ model JobCard {
   decidedById   String?       @map("decided_by_id")
   decidedAt     DateTime?     @map("decided_at")
   returnReason  String?       @map("return_reason")
+  // Why the day ran past midnight or the overtime window, apart from its jobs' reasons (migration 106).
+  lateReason    String?       @map("late_reason")
   // The working day posted when it was first approved.
   timesheetId   String?       @unique @map("timesheet_id")
   updatedAt     DateTime      @updatedAt @map("updated_at")

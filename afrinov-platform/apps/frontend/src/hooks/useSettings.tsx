@@ -92,6 +92,7 @@ const PROJECT_NUMBER_RANGES: Record<string, readonly [number, number]> = {
 const PROJECT_CLOCK_RANGES: Record<string, readonly [string, string]> = {
   'projects.ordinaryDayStart': ['04:00', '12:00'],
   'projects.lunchFrom': ['10:00', '15:00'],
+  'projects.jobCardCutOff': ['06:00', '24:00'],
   'projects.overtimeFrom': ['12:00', '23:00'],
   'projects.overtimeUntil': ['17:00', '24:00'],
 };

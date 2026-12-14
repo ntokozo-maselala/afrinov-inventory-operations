@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=7c2c668c014e -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=823d4c6534cd -->
 
 # Functional Requirements
 
@@ -175,15 +175,18 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   *Status:* Implemented (ADR-073, `job-card.job.ts`).
 - **FR-JC-003** The system shall let only its own person fill in, send and take
   back a card: hours, and whether each job is finished. They can't add work to
-  it, take any off or start a card. *(→ BR-019)*
+  it, take any off or start a card. To send it, they give a reason for each job
+  that took longer than planned, and one for a day that ran past midnight or the
+  overtime window. *(→ BR-019)*
   *Status:* Implemented (ADR-073, ADR-074, `JobCardService`).
 - **FR-JC-004** The system shall have the Workshop Manager or the Director, never
   the card's own person or anyone who filled it in, approve, send back or reopen
   a card; approval posts the working day and moves the plan. *(→ BR-019)*
   *Status:* Implemented (ADR-073).
-- **FR-JC-005** The system shall close at zero a card not sent by midnight at the
-  end of the next working day. *(→ BR-019)*
-  *Status:* Implemented (ADR-073).
+- **FR-JC-005** The system shall close at zero a card not sent by the time set in
+  Settings → Projects on the next working day: midnight at its end to begin with.
+  *(→ BR-019)*
+  *Status:* Implemented (ADR-073, ADR-074, `cutOff`).
 - **FR-JC-006** The system shall take clock times from HR, from the clocking
   system's file or typed, and leave, sickness and absence; and send back a sent
   timesheet that books more than the clock times hold less lunch. *(→ BR-019)*

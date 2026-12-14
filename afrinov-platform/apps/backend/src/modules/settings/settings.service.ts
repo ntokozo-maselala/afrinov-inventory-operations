@@ -333,6 +333,8 @@ export const SETTING_CATALOG: readonly SettingDefinition[] = [
   { key: 'projects.dailyOvertimeLimit', type: 'number', category: 'projects', description: 'Overtime hours in one day above which the day is flagged for whoever approves it. The Basic Conditions of Employment Act allows 3.', default: 3, validate: RANGE(0, 24) },
   { key: 'projects.weeklyOvertimeLimit', type: 'number', category: 'projects', description: 'Overtime hours in one week, Monday to Sunday, above which the day is flagged for whoever approves it. The Basic Conditions of Employment Act allows 10.', default: 10, validate: RANGE(0, 168) },
   // Job cards (ADR-073): off until a day is set.
+  // Keep the description in step with migration 106.
+  { key: 'projects.jobCardCutOff', type: 'string', category: 'projects', description: 'When a job card not sent closes at zero hours: a time on the next working day, as HH:MM (24:00 is midnight at the end of it). Cards already out keep their deadline.', default: '24:00', validate: CLOCK_BETWEEN('06:00', '24:00') },
   { key: 'projects.jobCardsFrom', type: 'string', category: 'projects', description: 'The day job cards start, as YYYY-MM-DD. From then on, every worker and contractor with a trade gets a job card each working morning, and their timesheet is filled in beside it. Leave blank to record days by hand, on Job cards under Days without a card.', default: '', validate: (v: unknown) => (v === '' || (typeof v === 'string' && parseDay(v)) ? null : 'Must be a date as YYYY-MM-DD, or blank.') },
 ] as const;
 

@@ -138,7 +138,10 @@ describe('Job cards on a real working day', () => {
     const card = await open(w.id, MON);
     const line = (position: number, target: object) => ({ cardId: card.id, position, added: true, plannedMinutes: 0, ...target });
     await prisma.jobCardLine.createMany({ data: [line(1, { stepId: j.step('Other crew') }), line(2, { activityId: activity }), line(3, { activityId: (await prisma.workActivity.create({ data: { name: `Training ${run} ${n}` } })).id })] });
-    const sent = await fill(w.api, await cardOf(w.id, MON), [[5, null], [3, null], [0, null]]);
+    // Nothing was planned for them, so their hours are over plan.
+    const added = await cardOf(w.id, MON);
+    expect((await fill(w.api, added, [[5, null], [3, null], [0, null]])).body.error.message).toMatch(/5 h longer than planned/);
+    const sent = await fill(w.api, added, [[5, null, null, 'Helped out'], [3, null, null, 'Clean-up'], [0, null]]);
     expect(sent.body).toMatchObject({ status: 'SUBMITTED', bookedMinutes: 480 });
     await clock(MON, w.id, '07:00', '16:00');
     expect((await approve(card)).status).toBe(200);
@@ -627,17 +630,63 @@ describe('Job cards on a real working day', () => {
     const w = await worker();
     const j = await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 8, hoursPerDay: 8 }] }]);
     const card = await open(w.id, MON);
-    expect((await fill(w.api, card, [[0, 'FINISHED']])).body.error.message).toMatch(/Say why/);
-    await agreed(w, MON, [[0, 'FINISHED', null, 'The night shift did it']]);
+    expect(card.lines[0]!.plannedMinutes).toBe(480);
+    await agreed(w, MON, [[0, 'FINISHED']]);
     expect((await step(j.step('A'))).progress).toBe(100);
   });
 
-  it('a few minutes from the plan need no reason', async () => {
+  it('a reason is asked for only over plan, from the first minute, and only to send', async () => {
     const w = await worker();
-    await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 8, hoursPerDay: 8 }] }]);
+    await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 7, hoursPerDay: 7 }] }]);
     const card = await open(w.id, MON);
-    expect((await fill(w.api, card, [[7.5, 'FINISHED']])).status).toBe(400);
-    expect((await fill(w.api, card, [[7.75, 'FINISHED']])).status).toBe(200);
+    const again = () => prisma.jobCard.update({ where: { id: card.id }, data: { status: 'OPEN' } });
+    // 7 h 1 min, as it is typed.
+    for (const reason of [null, '', '   ']) {
+      const res = await fill(w.api, card, [[7.02, 'FINISHED', null, reason]]);
+      expect([res.status, res.body.error.message]).toEqual([400, expect.stringMatching(/A: it took .* longer than planned\. Say why\./)]);
+    }
+    expect((await fill(w.api, card, [[7.02, 'FINISHED']], { send: false })).status, 'saved for later').toBe(200);
+    const fine: Told[] = [[7, 'FINISHED'], [6.98, 'FINISHED'], [1, 'FINISHED'], [0, 'FINISHED'], [0, 'NOT_STARTED'], [2, 'MORE_NEEDED', 50], [7.02, 'FINISHED', null, 'Plate arrived bent']];
+    for (const line of fine) {
+      expect((await fill(w.api, card, [line])).status, JSON.stringify(line)).toBe(200);
+      await again();
+    }
+  });
+
+  it('a timesheet sent under the rule before still loads and is approved, whatever reasons it has', async () => {
+    const w = await worker();
+    await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 4, hoursPerDay: 4 }] }, { name: 'B', crew: [{ recipientId: w.id, plannedHours: 4, hoursPerDay: 4 }] }]);
+    const card = await open(w.id, MON);
+    // 15 minutes over with none, as was allowed, and one under plan, as was asked for.
+    await fill(w.api, card, [[4.25, 'FINISHED'], [2, 'FINISHED', null, 'Quicker than planned']], { send: false });
+    const { userId } = await prisma.recipient.findUniqueOrThrow({ where: { id: w.id } });
+    await prisma.jobCard.update({ where: { id: card.id }, data: { status: 'SUBMITTED', submittedById: userId, submittedAt: new Date() } });
+    await clock(MON, w.id, '18:00', '02:00');
+    expect(await cardOf(w.id, MON)).toMatchObject({ lateWithNoReason: true, lines: [{ reason: null }, { reason: 'Quicker than planned' }] });
+    expect((await approve(card)).status).toBe(200);
+    expect((await prisma.timesheet.findFirstOrThrow({ where: { recipientId: w.id } })).note).toBe('Approved with no reason given for running late. On its jobs: Quicker than planned');
+  });
+
+  it('closes an unsent card at the time Settings give, and one already out keeps its deadline', async () => {
+    const cutOff = (value: string) => prisma.setting.updateMany({ where: { key: 'projects.jobCardCutOff' }, data: { value } });
+    const w = await worker();
+    const dueOf = async (day: string) => (await prisma.jobCard.findUniqueOrThrow({ where: { recipientId_workDate: { recipientId: w.id, workDate: new Date(day) } } })).dueAt.toISOString();
+    const [THU, FRI, NEXT] = ['2026-03-12', '2026-03-13', '2026-03-16'];
+    try {
+      await tick(THU);
+      await cutOff('12:00');
+      await tick(FRI);
+      // Midnight at the end of Friday, and noon on Monday, by the South African clock.
+      expect([await dueOf(THU), await dueOf(FRI)]).toEqual(['2026-03-13T22:00:00.000Z', '2026-03-16T10:00:00.000Z']);
+      const statusAt = async (now: string) => { await tickJobCards(new Date(now)); return (await cardOf(w.id, FRI)).status; };
+      expect(await statusAt(`${NEXT}T09:59:00Z`)).toBe('OPEN');
+      expect(await statusAt(`${NEXT}T10:00:00Z`)).toBe('CLOSED');
+      expect(await cardOf(w.id, FRI)).toMatchObject({ bookedMinutes: 0 });
+      const early = await admin<Err>('PATCH', '/settings', { updates: { 'projects.jobCardCutOff': '05:00' } });
+      expect([early.status, JSON.stringify(early.body)]).toEqual([400, expect.stringMatching(/from 06:00 to 24:00/)]);
+    } finally {
+      await cutOff('24:00');
+    }
   });
 
   it('a sent timesheet is taken back by its own person, until it is decided', async () => {
@@ -669,18 +718,30 @@ describe('Job cards on a real working day', () => {
     expect(await ids()).toContain(oldest.id);
   });
 
-  it('asks why a day ran past midnight when it is sent, and tells the approver when it was not given', async () => {
+  it('asks once why a day ran past midnight when it is sent, and tells the approver when it was not given', async () => {
     const w = await worker();
     await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 40, hoursPerDay: 7 }] }]);
     const card = await open(w.id, MON);
     await clock(MON, w.id, '22:00', '06:00');
-    expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33]])).body.error.message).toMatch(/runs late/);
+    expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33]])).body.error.message).toMatch(/say why it ran late/);
+    // Once for the day: the reason on a job doesn't stand for it.
+    expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33, 'Waited for steel']])).status).toBe(400);
+    expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33]], { lateReason: '  ' })).status).toBe(400);
+    expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33]], { lateReason: 'x'.repeat(501) })).status).toBe(400);
+    expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33]], { send: false, lateReason: ' Crane came at 22:00 ' })).body).toMatchObject({ lateReason: 'Crane came at 22:00', mayRunLate: true });
+    // Left out, as by a page opened before, it stays.
+    expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33]])).body).toMatchObject({ status: 'SUBMITTED', lateReason: 'Crane came at 22:00', lateWithNoReason: false });
+    expect((await approve(card)).status).toBe(200);
+    const note = async () => (await prisma.timesheet.findFirstOrThrow({ where: { recipientId: w.id } })).note;
+    expect(await note()).toBe('Crane came at 22:00');
+    expect((await wm('POST', `/job-cards/${card.id}/reopen`, { reason: 'Check it' })).status).toBe(200);
+    expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33]], { send: false, lateReason: null })).body).toMatchObject({ lateReason: null });
     await clock(MON, w.id, null, null);
     expect((await fill(w.api, card, [[7, 'MORE_NEEDED', 33]])).status).toBe(200);
     await clock(MON, w.id, '22:00', '06:00');
     expect((await cardOf(w.id, MON)).lateWithNoReason).toBe(true);
     expect((await approve(card)).status).toBe(200);
-    expect((await prisma.timesheet.findFirstOrThrow({ where: { recipientId: w.id } })).note).toMatch(/no reason given/);
+    expect(await note()).toMatch(/no reason given/);
   });
 
   it('a timesheet sent before the clock times, with more hours than they hold, goes back to its person', async () => {
@@ -835,6 +896,17 @@ describe('Job cards on a real working day', () => {
       await agreed(b, TUE, [[8, 'MORE_NEEDED', 3, 'Got going']]);
       expect(person(await control(j.projectNumber), id, b.id)).toMatchObject({ booked: '8.00', pending: '8.00', left: '3.00', forecast: '19.00' });
     });
+  });
+
+  it('migration 106 rolls back, leaving the cards', async () => {
+    const before = await prisma.jobCard.count();
+    await expect(prisma.$transaction(async (tx) => {
+      for (const sql of readFileSync(resolve(process.cwd(), 'prisma/rollbacks/20260101000106_late_reason_and_cut_off.sql'), 'utf8').split(/;\s*$/m).filter((x) => x.replace(/--.*$/gm, '').trim())) await tx.$executeRawUnsafe(sql);
+      const [left] = await tx.$queryRaw<[{ n: number; cards: number }]>`SELECT count(*)::int AS n, (SELECT count(*)::int FROM job_cards) AS cards FROM information_schema.columns WHERE table_name = 'job_cards' AND column_name = 'late_reason'`;
+      expect(left).toEqual({ n: 0, cards: before });
+      expect(await tx.setting.count({ where: { key: 'projects.jobCardCutOff' } })).toBe(0);
+      throw new LookedOnly();
+    }, { timeout: 30_000 })).rejects.toBeInstanceOf(LookedOnly);
   });
 
   it('migration 105 rolls back, leaving the cards', async () => {

@@ -7,8 +7,6 @@ import { EMPTY_SPLIT, addSplits, localInstant, localParts, splitTime, type TimeR
 
 /** Lunch, from Settings (projects.lunchFrom, projects.lunchMinutes): taken off only as far as someone was at work through it. */
 export type Lunch = Pick<TimeRules, 'lunchFrom' | 'lunchMinutes'>;
-/** How far hours may be from the plan before they need a reason. */
-export const REASON_TOLERANCE = 15;
 /** A shift longer than this is checked with whoever loads it. */
 export const LONG_SHIFT_MINUTES = 14 * 60;
 /** Days in a row with nothing worked on a job before the Director is shown it. */
@@ -16,10 +14,13 @@ export const UNALLOCATED_DAYS_FLAG = 7;
 
 export type Outcome = 'FINISHED' | 'MORE_NEEDED' | 'NOT_STARTED';
 
-/** Midnight at the end of the next working day: Monday's card closes on Tuesday night, Friday's on Monday night. */
-export function cutOff(workDate: string, closed: ClosedDays): Date {
-  const next = addWorkingDays(parseDay(workDate)!, 1, closed);
-  return localInstant(dayKey(new Date(next.getTime() + 86_400_000)));
+/**
+ * When a card closes: on the next working day, `at` minutes after midnight in
+ * South Africa (projects.jobCardCutOff). At 24:00, Monday's card closes on
+ * Tuesday night and Friday's on Monday night.
+ */
+export function cutOff(workDate: string, closed: ClosedDays, at: number): Date {
+  return localInstant(dayKey(addWorkingDays(parseDay(workDate)!, 1, closed)), at);
 }
 
 /** "2.5 h", for messages. */
@@ -97,30 +98,24 @@ export interface LineFacts {
   outcome: Outcome | null;
   leftMinutes: number | null;
   reason: string | null;
-  /** On a weekend or other closed day. */
-  extra?: boolean;
   /** Only its hours are asked for: an activity, or a job of someone else's they helped on. */
   hoursOnly?: boolean;
-  /** What was still needed from this person before this card. */
-  neededBefore: number;
 }
 
-/** What a line still needs before the timesheet is sent, or null. */
+/**
+ * What a line still needs before the timesheet is sent, or null. A reason is
+ * needed if, and only if, more was worked than planned, from the first minute
+ * (C-3, ADR-074): where the plan is 0 hours, any are over.
+ */
 export function lineProblem(l: LineFacts): string | null {
   if (l.workedMinutes === null) return `${l.name}: put in the hours worked, or 0.`;
-  if (l.hoursOnly) {
-    return l.extra && !l.reason?.trim() ? `${l.name}: say why it was done on a day off.` : null;
+  if (!l.hoursOnly) {
+    if (!l.outcome) return `${l.name}: say whether it is finished.`;
+    if (l.outcome === 'MORE_NEEDED' && !l.leftMinutes) return `${l.name}: how many hours are still needed?`;
+    if (l.outcome === 'NOT_STARTED' && l.workedMinutes > 0) return `${l.name}: not started, but it has hours.`;
   }
-  if (!l.outcome) return `${l.name}: say whether it is finished.`;
-  if (l.outcome === 'MORE_NEEDED' && !l.leftMinutes) return `${l.name}: how many hours are still needed?`;
-  if (l.outcome === 'NOT_STARTED' && l.workedMinutes > 0) return `${l.name}: not started, but it has hours.`;
-  if (l.outcome === 'FINISHED' && l.workedMinutes === 0 && !l.reason?.trim()) return `${l.name}: finished, but no hours worked. Say why.`;
-  const slower = l.outcome === 'MORE_NEEDED' && l.leftMinutes! > Math.max(0, l.neededBefore - l.workedMinutes) + REASON_TOLERANCE;
-  const off = l.extra || Math.abs(l.workedMinutes - l.plannedMinutes) > REASON_TOLERANCE;
-  if ((off || l.outcome === 'NOT_STARTED' || slower) && !l.reason?.trim()) {
-    return l.extra ? `${l.name}: say why it was done on a day off.` : `${l.name}: it didn't go as planned. Say why.`;
-  }
-  return null;
+  const over = l.workedMinutes - l.plannedMinutes;
+  return over > 0 && !l.reason?.trim() ? `${l.name}: it took ${hoursText(over)} longer than planned. Say why.` : null;
 }
 
 /** Part done, 0 to 100: worked over worked and still needed. 100 only with nothing left. */

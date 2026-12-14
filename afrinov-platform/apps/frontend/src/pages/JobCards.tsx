@@ -401,7 +401,7 @@ function Decide({ card, onDone }: { card: JobCard; onDone: () => void }) {
       {card.canDecide && <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsking('return')}>Send back</Button>}
       {card.canReopen && <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsking('reopen')}>Reopen</Button>}
       {card.holdUp && <span className="text-sm text-warning-700">{card.holdUp}</span>}
-      {card.lateWithNoReason && <span className="text-sm text-warning-700">It runs past midnight or the overtime hours, with no reason given.</span>}
+      {card.lateWithNoReason && <span className="text-sm text-warning-700">It runs past midnight or the overtime hours, and no reason was given for it.</span>}
     </div>
   );
 }

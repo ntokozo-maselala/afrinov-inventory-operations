@@ -175,7 +175,7 @@ describe('Job cards over real HTTP', () => {
   });
 
   describe('the timesheet', () => {
-    it('asks for what is missing, and for a reason when it did not go as planned', async () => {
+    it('asks for what is missing, and for a reason only on a line over plan', async () => {
       const card = await cardOf(sipho.id, MON);
       const late = await fill(sipho.api, card, [['Cut', 4, 'FINISHED']]);
       expect(late.status, 'past its cut-off').toBe(409);
@@ -183,7 +183,8 @@ describe('Job cards over real HTTP', () => {
       const why = async (line: [string, number | null, string | null, number?, string?]) => (await fill(sipho.api, card, [line])).body.error?.message;
       expect(await why(['Cut', null, null])).toMatch(/hours worked/);
       expect(await why(['Cut', 4, null])).toMatch(/finished/);
-      expect(await why(['Cut', 3, 'MORE_NEEDED', 1])).toMatch(/Say why/);
+      expect(await why(['Cut', 5, 'FINISHED'])).toMatch(/Cut: it took 1 h longer than planned\. Say why\./);
+      expect(await why(['Cut', 4.02, 'FINISHED', undefined, '  ']), 'a minute over, with only spaces').toMatch(/longer than planned/);
       expect((await fill(sipho.api, card, [['Cut', 3, 'MORE_NEEDED', 1, 'Saw blade broke']], false)).body.status).toBe('OPEN');
       const sent = await fill(sipho.api, card, [['Cut', 3, 'MORE_NEEDED', 1, 'Saw blade broke']]);
       expect(sent.body).toMatchObject({ status: 'SUBMITTED', bookedMinutes: 180, unallocatedMinutes: 300 });
@@ -445,12 +446,12 @@ describe('Job cards over real HTTP', () => {
       expect(byHand.status).toBe(403);
     });
 
-    it('asks why, then is approved and counted as any other', async () => {
+    it('needs a reason only over plan, as any day, then is approved and counted as any other', async () => {
       const card = await cardOf(sipho.id, day);
       expect(card).toMatchObject({ extra: true, overbookedMinutes: 0, unallocatedMinutes: 0, provisional: true });
-      const bare = await fill(sipho.api, card, [['Repair', 4, 'MORE_NEEDED', 6]]);
-      expect(bare.body.error.message).toMatch(/day off/);
-      expect((await fill(sipho.api, card, [['Repair', 4, 'MORE_NEEDED', 6, 'Breakdown']])).status).toBe(200);
+      const over = await fill(sipho.api, card, [['Repair', 6, 'MORE_NEEDED', 4]]);
+      expect(over.body.error.message).toMatch(/1 h longer than planned/);
+      expect((await fill(sipho.api, card, [['Repair', 4, 'MORE_NEEDED', 6]])).status).toBe(200);
       expect((await clock(day, sipho.id, '07:00', '12:00')).status).toBe(200);
       const done = await wm<Card & ApiErrorBody>('POST', `/job-cards/${card.id}/approve`);
       expect(done.status, JSON.stringify(done.body)).toBe(200);

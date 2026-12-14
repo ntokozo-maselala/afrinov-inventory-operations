@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=54693840d033 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=206ae7db53cd -->
 
 # Architecture & Product Decision Log
 
@@ -3110,7 +3110,7 @@ NCR. The client sees the failures; the cylinders that passed first time are not
 re-dated by another's retest.
 
 ### ADR-073 — Job cards from the plan, with the timesheet beside them
-**Date:** 2026-12-07 · **Status:** Accepted; work added by its person, the self-started weekend card and the refusal to send an empty card superseded by ADR-074 · Amends ADR-032, ADR-060
+**Date:** 2026-12-07 · **Status:** Accepted; work added by its person, the self-started weekend card, the refusal to send an empty card and when a reason is asked for superseded by ADR-074 · Amends ADR-032, ADR-060
 
 **Context:** The Director asked on 7 Dec 2026 that each person start the day
 with a job card taken from the plan, and account for the day on a timesheet
@@ -3273,3 +3273,22 @@ showed the standard day whatever was clocked.
 - "Not planned" and "idle" are gone from the screens, the printed card, Excel and
   the API (`plannedUnallocatedMinutes`, `notPlannedMinutes`, `idleDays` and
   `idleFlag`); a test on each side keeps them out of the job card files. Nothing of pay reads unallocated time.
+
+**Amended 2026-12-14 (a reason only when over plan):** ADR-073 asked for a reason
+when hours were more than 15 minutes from plan either way, when work wasn't
+started, took longer than was left, or was finished with no hours, and for any
+work on a day off.
+- **A line needs a reason if, and only if, more was worked than planned**, from the
+  first minute (`lineProblem`). It is asked for on sending, not on saving for
+  later. Anything else may carry a note. A day off follows the same rule.
+- **A day that runs past midnight or the overtime window needs one reason of its
+  own** (`job_cards.late_reason`), apart from its jobs'. It is asked for when HR's
+  clock times are in before sending; otherwise the approver is told there is none,
+  and the posted day's note says so.
+- **The cut-off's time is a setting**, `projects.jobCardCutOff`: 24:00, as before,
+  until an Admin changes it, from 06:00 to 24:00 on the next working day. A card
+  keeps the deadline it was given.
+
+A late project will have fewer reasons to explain it: those given on work that took
+longer, and cards never sent. Migration 106; its rollback drops the late reasons from
+the cards and the setting, and an approved day keeps its own in its note.

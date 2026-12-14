@@ -56,8 +56,8 @@ async function issue(date: string, now: Date): Promise<number> {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
     const workDate = parseDay(date)!;
-    const { closed, dayMinutes } = await planSettings(tx);
-    const due = [cutOff(date, closed), cutOff(saDayOf(now), closed)].sort((a, b) => b.getTime() - a.getTime())[0]!;
+    const { closed, dayMinutes, cutOffAt } = await planSettings(tx);
+    const due = [cutOff(date, closed, cutOffAt), cutOff(saDayOf(now), closed, cutOffAt)].sort((a, b) => b.getTime() - a.getTime())[0]!;
     // Nobody gets a card for a day they were away, or one before they were here.
     const here = date < saDayOf(now) ? { createdAt: { lt: new Date(workDate.getTime() + 86_400_000) } } : {};
     const people = await tx.recipient.findMany({ where: { ...CARD_PEOPLE, ...here, absences: { none: { workDate } } }, select: { id: true } });
@@ -136,7 +136,7 @@ export async function giveOutDayOffWork(now = new Date()): Promise<{ issued: num
   return prisma.$transaction(async (tx) => {
     // As the morning's cards, and as the work is set, so nobody gets two cards and none is given out twice.
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
-    const { closed, dayMinutes } = await planSettings(tx);
+    const { closed, dayMinutes, cutOffAt } = await planSettings(tx);
     const open = { workDate, dayOff: true, status: 'OPEN' as const, dueAt: { gt: now } };
     for (const c of await tx.jobCard.findMany({ where: open, select: { id: true }, orderBy: { id: 'asc' } })) {
       await tx.$queryRaw`SELECT 1 FROM "job_cards" WHERE "id" = ${c.id} FOR UPDATE`;
@@ -172,12 +172,12 @@ export async function giveOutDayOffWork(now = new Date()): Promise<{ issued: num
         did.added += extra.length;
       } else if (!taken.has(k)) {
         const { recipientId, workDate: on } = theirs[0]!;
-        const due = cutOff(dayKey(on), closed);
+        const due = cutOff(dayKey(on), closed, cutOffAt);
         await tx.jobCard.create({
           data: {
             recipientId, workDate: on, dayMinutes, dayOff: true, issuedAt: now,
             // Past its own deadline only when the backend was off: time to fill it in, from now.
-            dueAt: due > now ? due : cutOff(today, closed),
+            dueAt: due > now ? due : cutOff(today, closed, cutOffAt),
             lines: { create: theirs.map((w, i) => ({ position: i + 1, stepId: w.stepId, plannedMinutes: w.minutes })) },
           },
         });

@@ -29,7 +29,7 @@ import {
 } from './project-schedule.rules.js';
 import { inOrder } from './schedule-plan.rules.js';
 import { cutOff } from '../project-control/job-card.rules.js';
-import { approvedMinutes, jobCardsFrom, jobCardsOn, settlePlan, settleSteps } from './schedule-plan.service.js';
+import { approvedMinutes, jobCardsFrom, jobCardsOn, planSettings, settlePlan, settleSteps } from './schedule-plan.service.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -940,9 +940,9 @@ export const ProjectScheduleService = {
       const name = dayKey(workDate);
       const from = await jobCardsFrom(tx);
       if (!from || name < from) throw Errors.validation("Job cards don't cover that day, so no work is given out for it.");
-      const closed = await closedDays(tx);
+      const { closed, cutOffAt } = await planSettings(tx);
       if (isWorkingDay(workDate, closed)) throw Errors.validation(`${name} is a working day: its cards come from the plan. Change the crew instead.`);
-      if (cutOff(name, closed) <= now) throw Errors.validation(`The deadline for ${name} has passed, so no more work is given out for it.`);
+      if (cutOff(name, closed, cutOffAt) <= now) throw Errors.validation(`The deadline for ${name} has passed, so no more work is given out for it.`);
       if (step.progress >= 100) throw Errors.validation(`${step.name} is finished. Open it for rework first.`);
       const ids = input.people.map((p) => p.recipientId);
       if (new Set(ids).size !== ids.length) throw Errors.validation('Each person is there once: give their hours together.');

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=640f98078afc -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=adb285a216bb -->
 
 # Changelog
 
@@ -60,6 +60,15 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Changed
 
+- A job card asks for a reason only on a job that took longer than planned, from the
+  first minute, and the box says so (ADR-074). Work done in less time, not started,
+  still needing hours, or done on a day off no longer needs one; a note can be given
+  on any line. A day that ran past midnight or the overtime hours needs one reason of
+  its own, **Why the day ran late**.
+- When an unsent card closes is now a setting, **Settings, Projects**: a time on the
+  next working day, 24:00 (midnight at its end) as before until an Admin changes it.
+  API: `PUT /job-cards/:id` takes `lateReason`, and cards return `lateReason` and
+  `mayRunLate`. Migration 106.
 - **Unallocated** means one thing on job cards, Who is busy, Timesheets, the printed
   card and Excel: the hours clocked less lunch, less the hours worked (ADR-074).
   Until a card is sent the hours planned stand in, and until HR loads the clock
