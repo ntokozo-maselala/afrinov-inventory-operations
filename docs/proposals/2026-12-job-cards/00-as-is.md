@@ -7,15 +7,15 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-011 updated=2026-12-14 by="Ntokozo Maselala" body=c625ef2c33c8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-011 updated=2026-12-14 by="Ntokozo Maselala" body=fe0cf7b60421 -->
 
 # Job cards review: the system as it is
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Read against:** `main` at 8a4fe6ce plus the
-uncommitted change in the working tree that puts newly planned work on today's unsent cards, 14 Dec 2026
+change in pull request #243 (commit 0c5c8780) that puts newly planned work on today's unsent cards, 14 Dec 2026
 
 Phase 0 of the five changes asked for on 11 December 2026 (C-2 to C-6). Read only: no
-application code was changed. Line numbers are those of the working tree.
+application code was changed. Line numbers are those of that commit.
 
 Short paths used below:
 
@@ -199,5 +199,5 @@ time.
 ## Assumptions
 
 - ASSUMPTION: "Business Rules AFRI-OMS-02-004" is `afrinov-docs/docs/02-business-analysis/business-rules.md`, as the document register says.
-- ASSUMPTION: the uncommitted work in the tree stays and goes in before these changes, because C-2 and I-2 both rely on a manager's later planning reaching the card the same day.
+- ASSUMPTION: pull request #243 is merged before these changes, because C-2 and I-2 both rely on a manager's later planning reaching the card the same day.
 - ASSUMPTION: "Who is busy" means the tab on Job cards, not the Capacity page, which shows people's load by month to Sales and project managers as well.

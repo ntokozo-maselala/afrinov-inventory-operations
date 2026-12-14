@@ -100,9 +100,14 @@ export async function addNewWork(now = new Date()): Promise<number> {
     added += await prisma.$transaction(async (tx) => {
       // Held, so its person can't send it, or add the same work, meanwhile.
       await tx.$queryRaw`SELECT 1 FROM "job_cards" WHERE "id" = ${c.id} FOR UPDATE`;
-      const held = await tx.jobCard.findFirst({ where: { id: c.id, ...open }, select: { lines: { select: { stepId: true, position: true } } } });
+      const held = await tx.jobCard.findFirst({ where: { id: c.id, ...open }, select: { dayMinutes: true, lines: { select: { stepId: true, position: true } } } });
       if (!held) return 0;
-      const extra = planned.filter((w) => !held.lines.some((l) => l.stepId === w.stepId));
+      // Held, so a project isn't closed meanwhile, and the plan read again: it may have changed since.
+      const projects = [...new Set(planned.map((w) => w.projectNumber))].sort();
+      for (const p of projects) await tx.$queryRaw`SELECT 1 FROM "projects" WHERE "project_number" = ${p} FOR SHARE`;
+      // By the day the card was issued with, as its other figures are.
+      const extra = (await workFor(tx, today, closed, held.dayMinutes))
+        .filter((w) => w.recipientId === c.recipientId && projects.includes(w.projectNumber) && !held.lines.some((l) => l.stepId === w.stepId));
       if (!extra.length) return 0;
       const last = Math.max(0, ...held.lines.map((l) => l.position));
       await tx.jobCardLine.createMany({ data: extra.map((w, i) => ({ cardId: c.id, position: last + i + 1, stepId: w.stepId, plannedMinutes: w.minutes })) });

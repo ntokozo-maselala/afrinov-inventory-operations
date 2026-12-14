@@ -7,16 +7,16 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-013 updated=2026-12-14 by="Ntokozo Maselala" body=1dd25cae6d04 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-013 updated=2026-12-14 by="Ntokozo Maselala" body=812d848d70bd -->
 
 # Job cards review: the plan
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Written against:** `main` at 8a4fe6ce plus the
-uncommitted change in the working tree, 14 Dec 2026
+change in pull request #243 (commit 0c5c8780), 14 Dec 2026
 
 Phase 3 of the five changes asked for on 11 December 2026. The owner approved the prototype,
 the models and every recommendation (Q5 to Q13) on 14 December 2026. This is how to build
-them. No application code has been changed; each step starts only when the owner says go.
+them. Step 0 is pull request #243; each later step starts only when the owner says go.
 
 The system as it is: [00-as-is.md](00-as-is.md). The models: [01-models.md](01-models.md).
 Short paths are those of 00-as-is.md: `pc/` is the backend's `modules/project-control/`, `ops/`
@@ -28,7 +28,7 @@ One branch and one pull request each, in this order. Each leaves the system work
 
 | Step | Change | What a user notices | Migration | Estimate |
 |---|---|---|---|---|
-| 0 | Put in what is waiting in the working tree | Work planned during the day reaches unsent cards | None | 0.5 day |
+| 0 | Put in what was waiting (pull request #243) | Work planned during the day reaches unsent cards | None | 0.5 day |
 | 1 | **C-2a** Only a manager allocates | No "Add work"; the project's manager gives out weekend work | 105 | 2 days |
 | 2 | **C-2b** One word, Unallocated | One column, marked Provisional until it is settled | None | 1.5 days |
 | 3 | **C-3** A reason only when over plan | A reason box appears on a line over plan, and nowhere else | 106 | 1 day |
@@ -83,7 +83,7 @@ approved prototype shows a Supervisor Everyone and Timesheets, so the plan follo
 
 ## 3. Step 0: put in what is waiting
 
-The working tree holds an uncommitted change (`addNewWork`, `pc/job-card.job.ts:87`): work the
+Pull request #243 holds the change that was waiting (`addNewWork`, `pc/job-card.job.ts:87`): work the
 plan gains during the day joins today's unsent cards. Steps 1 and 7 build on it, and it touches
 files that steps 1 to 8 also change.
 
@@ -181,7 +181,7 @@ One function works the figure out, `cardTotals` (`pc/job-card.service.ts:91`):
 | In | Sent, approved or closed | max(0, clocked less lunch − worked) | No |
 | In | Not sent yet | max(0, clocked less lunch − planned) | Yes |
 | Not in | Not sent yet | max(0, standard day − planned) | Yes |
-| Not in | Sent or approved | max(0, standard day − worked) (Q7) | Yes |
+| Not in | Sent | max(0, standard day − worked) (Q7) | Yes |
 | Not in | Closed at zero | The standard day | Yes |
 
 - Worked is 0 on a card closed at zero, so its clocked hours are all unallocated (X-5).
@@ -408,7 +408,7 @@ After step 1 these are only days before job cards started, or begun before the r
 }
 ```
 
-`by` is the server's choice: days up to 14 days, weeks up to 100, months beyond. `GET
+`by` is the server's choice: days for a range of up to 14 days, weeks for one of up to 100 days, months for a longer one. `GET
 /job-cards/busy/:date` goes once the screen uses this.
 
 ### Tests

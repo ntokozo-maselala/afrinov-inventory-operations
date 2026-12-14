@@ -153,6 +153,8 @@ const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
 const h = (m) => `${+(m / 60).toFixed(2)} h`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const dt = (d) => new Date(d + 'T00:00:00Z'), key = (d) => d.toISOString().slice(0, 10);
+/** A date box's value, read as a day and written again, so nothing else typed there reaches the page. */
+const typedDay = (t) => key(dt(t.value));
 const add = (d, n) => key(new Date(+dt(d) + n * 864e5));
 const monthEnd = (d) => key(new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0)));
 const nice = (d, o = { weekday: 'short', day: 'numeric', month: 'short' }) => dt(d).toLocaleDateString('en-ZA', { ...o, timeZone: 'UTC' });
@@ -317,7 +319,7 @@ function live() {
   }
   document.getElementById('cardnote').innerHTML = !after() && planned < STD && edit ? `<p style="color:var(--warnt)">${h(STD - planned)} of this day has no planned work. Add what you work on.</p>` : '';
   box.innerHTML = after()
-    ? `<dl class="figs"><div><dt>Planned</dt><dd>${h(planned)}</dd></div><div><dt>Worked</dt><dd>${any ? h(worked) : '—'}</dd></div><div><dt>Over or under plan</dt><dd>${any ? sign(worked - planned) : '—'}</dd></div><div><dt>Unallocated</dt><dd>${h(x.unalloc)}${prov(x.provisional)}</dd></div></dl><p class="s">${c.clock ? 'From your clock times, less lunch, less the hours worked.' : `HR hasn’t loaded the clock times, so it is the ${h(STD)} day less the ${told(c) ? `${h(worked)} worked` : `${h(planned)} planned`}.`}</p>`
+    ? `<dl class="figs"><div><dt>Planned</dt><dd>${h(planned)}</dd></div><div><dt>Worked</dt><dd>${any ? h(worked) : '—'}</dd></div><div><dt>Over or under plan</dt><dd>${any ? sign(worked - planned) : '—'}</dd></div><div><dt>Unallocated</dt><dd>${h(x.unalloc)}${prov(x.provisional)}</dd></div></dl><p class="s">${c.clock ? `From your clock times, less lunch, less the hours ${told(c) ? 'worked' : 'planned, until you send it'}.` : `HR hasn’t loaded the clock times, so it is the ${h(STD)} day less the ${told(c) ? `${h(worked)} worked` : `${h(planned)} planned`}.`}</p>`
     : `<p style="margin-top:14px"><b>Unallocated: ${h(Math.max(0, (c.clock ? net(c.clock) : STD) - worked))}.</b> <span class="s">${c.clock ? 'From your clock times, less lunch, less the hours booked.' : `HR hasn’t loaded the clock times, so a ${h(STD)} day is used for now.`}</span></p>`;
 }
 function send() {
@@ -517,7 +519,9 @@ document.addEventListener('click', (e) => {
   if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.role) { Object.assign(st, { role: d.role, tab: null, range: null, from: null, to: null, draft: null, err: '', add: false }); render(); }
-  else if (d.mode) { st.mode = d.mode; st.err = ''; st.clockErr = null; render(); }
+  else if (d.mode) {
+    if (d.mode === 'after' && !after() && st.draft?.lines.some((l) => l.added)) toast('The work you added is not on the card in After: only a manager gives out work.');
+    st.mode = d.mode; st.err = ''; st.clockErr = null; render(); }
   else if (b.id === 'reset') { load(); render(); }
   else if (d.tab) { Object.assign(st, { tab: d.tab, range: null, from: null, to: null }); render(); }
   else if (d.range) {
@@ -570,9 +574,9 @@ M.addEventListener('keydown', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.id === 'wk') { st.week = t.value; render(); }
-  else if (t.id === 'dayp' && t.value) { st.day = t.value; st.clockErr = null; render(); }
-  else if (t.id === 'cf' && t.value) { st.from = t.value; render(); }
-  else if (t.id === 'ct' && t.value) { st.to = t.value; render(); }
+  else if (t.id === 'dayp' && t.value) { st.day = typedDay(t); st.clockErr = null; render(); }
+  else if (t.id === 'cf' && t.value) { st.from = typedDay(t); render(); }
+  else if (t.id === 'ct' && t.value) { st.to = typedDay(t); render(); }
   else if (t.id === 'addsel' && t.value) { st.draft.lines.push({ step: t.value, planned: 0, w: '', outcome: 'M', lf: '1', reason: '', need: 0, added: true }); st.add = false; render(); }
 });
 load();

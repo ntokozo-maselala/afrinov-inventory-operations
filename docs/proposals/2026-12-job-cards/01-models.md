@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-012 updated=2026-12-14 by="Ntokozo Maselala" body=85e9a1ec264a -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-012 updated=2026-12-14 by="Ntokozo Maselala" body=826814174941 -->
 
 # Job cards review: the models
 
-**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 8a4fe6ce plus the working tree, 14 Dec 2026
+**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 0c5c8780 (pull request #243), 14 Dec 2026
 
 Phase 1 of the five changes asked for on 11 December 2026. How the day works, how a timesheet
 moves, how the hours add up, who sees what, and what changes. The system as it is, with its
@@ -301,7 +301,7 @@ how each is built is in [02-plan.md](02-plan.md).
 ## Assumptions
 
 - ASSUMPTION: "standard day" is the existing setting `projects.hoursPerDay`, kept on each card when issued (`day_minutes`).
-- ASSUMPTION: lunch is the one set today, 12:00 for an hour, taken off only as far as the person was at work through it.
+- ASSUMPTION: lunch is the one set today, 12:00 for an hour, taken off only as far as the person was at work through it. An approved card keeps the lunch it was approved with; today's Settings apply to the rest.
 - ASSUMPTION: time clocked before 07:00 counts in Unallocated if nobody booked it, as it does today, though it isn't paid on a weekday.
 - ASSUMPTION: "over plan" is judged to the minute, with no tolerance, replacing today's 15 minutes.
 - ASSUMPTION: 700 is accepted as 07:00 as well as the three forms asked for; 24:00 and a bare 7 are refused.

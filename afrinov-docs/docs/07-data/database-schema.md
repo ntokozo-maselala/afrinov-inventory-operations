@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-002</b></td>
 <td align="center"><b><i>Database Schema</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-11 by="Ntokozo Maselala" body=b93a47a5b56d -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-14 by="Ntokozo Maselala" body=486f30426e70 -->
 
 # Database Schema
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control section (ADR-060) at migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control section (ADR-060) at migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14
 
 PostgreSQL 16, defined in `afrinov-platform/apps/backend/prisma/schema.prisma`
 and created by the SQL migrations in `prisma/migrations/` (history in
@@ -120,7 +120,7 @@ ADR-060 (migrations 88, 89 and 90; 89 and 90 have tested rollbacks, 88 none, as 
 | `project_step_links` (ProjectStepLink, ADR-073, migration 101) | step_id, after_id | the step starts after the other finishes; the service refuses a circle. `project_steps` gains phase and order_id, `project_step_crew` hours_per_day and left_minutes |
 | `clock_times` (ClockTime, ADR-073, migration 101) | recipient_id, work_date, clock_in, clock_out, loaded_by_id (who loaded it) | one a person a day; no clock_out counts as zero |
 | `job_cards` (JobCard, ADR-073) | recipient_id, work_date, status (OPEN, SUBMITTED, RETURNED, APPROVED, CLOSED), day_minutes, day_off (migration 102), issued_at, due_at | one a person a day; day_off: started by its person for a weekend or other closed day |
-| `job_card_lines` (JobCardLine, ADR-073) | card_id, position, step_id or activity_id, added (migration 102), planned_minutes, worked_minutes, outcome (FINISHED, MORE_NEEDED, NOT_STARTED), left_minutes, reason | planned work is fixed once on the card, and work planned that day is added until it is sent; added: put on by its person; CHECK: a step or an activity, never both; at most one line per step or activity on a card |
+| `job_card_lines` (JobCardLine, ADR-073) | card_id, position, step_id or activity_id, added (migration 102), planned_minutes, worked_minutes, outcome (FINISHED, MORE_NEEDED, NOT_STARTED), left_minutes, reason | planned work is fixed once on the card, and work planned that day is added until it is sent or passes due_at, never to a day_off card; added: put on by its person; CHECK: a step or an activity, never both; at most one line per step or activity on a card |
 | `absences` (Absence, ADR-073, migration 102) | recipient_id, work_date, kind (LEAVE, SICK, ABSENT), marked_by_id | one a person a day; marked by HR, so no card goes out |
 | `clocking_people` (ClockingPerson, ADR-073, migration 103) | person_no, name, recipient_id, set_by_id | (person_no, name) unique; who someone in the clocking file is here, null when left out |
 

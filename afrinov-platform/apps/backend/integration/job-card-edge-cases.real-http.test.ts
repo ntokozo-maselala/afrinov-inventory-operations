@@ -8,8 +8,8 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { tickJobCards } from '../src/modules/project-control/job-card.job.js';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { addNewWork, tickJobCards } from '../src/modules/project-control/job-card.job.js';
 import { JobCardService } from '../src/modules/project-control/job-card.service.js';
 import { timesheetReport } from '../src/modules/project-control/timesheet-report.js';
 import { saDayOf, saToday } from '../src/shared/dates.js';
@@ -83,6 +83,8 @@ describe('Job cards on a real working day', () => {
   const clock = (day: string, recipientId: string, clockIn: string | null, clockOut: string | null, more: object = {}) =>
     hr<Err>('PUT', `/clock-times/${day}`, { people: [{ recipientId, clockIn, clockOut, ...more }] });
   const approve = (card: { id: string }) => wm<Err>('POST', `/job-cards/${card.id}/approve`);
+  // The other tests are set in the past, with no card as late as today's, so none is left behind.
+  afterEach(() => prisma.jobCard.deleteMany({ where: { workDate: new Date(`${saToday()}T00:00:00Z`), recipient: { name: { endsWith: run } } } }));
   const step = (id: string) => prisma.projectStep.findUniqueOrThrow({ where: { id } });
   async function agreed(w: { api: Api; id: string }, day: string, lines: Told[]) {
     const card = await open(w.id, day);
@@ -170,8 +172,35 @@ describe('Job cards on a real working day', () => {
     expect((await admin('PUT', `/project-steps/${j.step('A')}/crew`, { crew: [{ recipientId: w.id, plannedHours: 8, hoursPerDay: 8 }] })).status).toBe(200);
     // The save answers first; the cards follow.
     await expect.poll(() => prisma.jobCardLine.findMany({ where: { cardId: card.id }, select: { stepId: true, plannedMinutes: true, added: true } }), { timeout: 10_000 }).toEqual([{ stepId: j.step('A'), plannedMinutes: 480, added: false }]);
-    // The other tests are set in the past, with no card as late as today's.
-    await prisma.jobCard.delete({ where: { id: card.id } });
+  });
+
+  it('new work is shared out by the day the card was issued with', async () => {
+    const w = await worker();
+    const j = await job([{ name: 'A' }]);
+    const card = await open(w.id, TUE);
+    // Issued when the standard day was six hours.
+    await prisma.jobCard.update({ where: { id: card.id }, data: { dayMinutes: 360 } });
+    await prisma.projectStepCrew.create({ data: { stepId: j.step('A'), recipientId: w.id, plannedHours: 80 } });
+    await tick(TUE);
+    expect((await cardOf(w.id, TUE)).lines.map((l) => [l.stepName, l.plannedMinutes])).toEqual([['A', 360]]);
+  });
+
+  it('work taken off the plan while its card is being changed does not join it', async () => {
+    const w = await worker();
+    const j = await job([{ name: 'A' }]);
+    const card = await open(w.id, TUE);
+    await prisma.projectStepCrew.create({ data: { stepId: j.step('A'), recipientId: w.id, plannedHours: 8, hoursPerDay: 8 } });
+    let adding: Promise<number> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "job_cards" WHERE "id" = ${card.id} FOR UPDATE`;
+      const [{ pid }] = await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
+      adding = addNewWork(new Date(`${TUE}T05:30:00Z`));
+      // It has read the plan, and waits for the card.
+      await expect.poll(async () => (await prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_stat_activity a WHERE ${pid}::int = ANY(pg_blocking_pids(a.pid))`)[0]!.n, { timeout: 10_000 }).toBeGreaterThan(0);
+      await prisma.projectStepCrew.deleteMany({ where: { stepId: j.step('A') } });
+    }, { timeout: 20_000 });
+    await adding;
+    expect((await cardOf(w.id, TUE)).lines).toEqual([]);
   });
 
   it('planned work cannot be taken off a card', async () => {
