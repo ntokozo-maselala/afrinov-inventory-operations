@@ -173,6 +173,45 @@ export function dayShare(left: number, perDay: number | null, day: Date, end: Da
   return Math.min(left, dayMinutes, Math.ceil(left / Math.max(days, 1) / 15) * 15);
 }
 
+/** A step as its day's work is worked out from. */
+export interface WorkStep {
+  id: string;
+  baselineStart: Date | null;
+  baselineEnd: Date | null;
+  forecastStart: Date | null;
+  forecastEnd: Date | null;
+  actualStart: Date | null;
+  /** Takes no more hours. */
+  finished: boolean;
+  /** Lets the steps after it begin: finished, or everyone on it has sent that it is. */
+  done: boolean;
+  /** The steps that finish first. */
+  after: string[];
+  /** Each person's minutes left, and a day's where one is set. `unsaid`: used up, but they haven't said it is finished. */
+  crew: Array<{ recipientId: string; left: number; perDay: number | null; unsaid: boolean }>;
+}
+
+/** The steps that can be worked on a day: every step before them done, and begun by then. */
+export function openOn<T extends WorkStep>(steps: readonly T[], day: Date): T[] {
+  const done = new Set(steps.filter((s) => s.done).map((s) => s.id));
+  return steps.filter((s) => {
+    // One begun goes on, though a step before it was opened again for rework.
+    if (s.finished || !(s.actualStart || s.after.every((a) => done.has(a)))) return false;
+    const start = s.actualStart ?? s.forecastStart ?? s.baselineStart;
+    // Everything before it done lets it begin, but not ahead of its plan.
+    const begins = s.after.length ? s.baselineStart ?? start : start;
+    return !!begins && begins <= day && !!(s.forecastEnd ?? s.baselineEnd);
+  });
+}
+
+/** What the plan gives each person on a working day: the one rule, for the morning's cards and for the days to come. */
+export function dayWork(steps: readonly WorkStep[], day: Date, dayMinutes: number, closed: ClosedDays): Array<{ stepId: string; recipientId: string; minutes: number }> {
+  return openOn(steps, day).flatMap((s) => s.crew
+    .map((c) => ({ stepId: s.id, recipientId: c.recipientId, minutes: dayShare(c.left, c.perDay, day, (s.forecastEnd ?? s.baselineEnd)!, dayMinutes, closed), unsaid: c.unsaid }))
+    .filter((w) => w.minutes > 0 || w.unsaid)
+    .map(({ stepId, recipientId, minutes }) => ({ stepId, recipientId, minutes })));
+}
+
 /**
  * Where the hours booked fall between the clock times, one step after another
  * in the card's order, around lunch. They start with ordinary time when they

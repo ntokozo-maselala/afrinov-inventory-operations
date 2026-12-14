@@ -1,11 +1,13 @@
 // Who is busy (ADR-074, C-5): each person's hours planned, worked and
-// unallocated over a range, by day, week or month. Whose rows come back is
+// unallocated over a range, by day, week or month. Days to come are what the
+// plan gives (`planAhead`), marked `projected`. Whose rows come back is
 // `workloadScope`'s answer, never the request's. A card's own hours are worked
 // out in `cardTotals`; this only adds them up.
 import { prisma } from '../../shared/db.js';
 import { dayKey, parseDay } from '../../shared/working-days.js';
 import { UNALLOCATED_DAYS_FLAG, approvedStart, cardTotals, isTold, paidSplit, periodOf, periodSize } from './job-card.rules.js';
 import { cardKey, clocksFor, rulesOfCards } from './job-card.service.js';
+import { NOTHING_AHEAD, planAhead } from './plan-ahead.js';
 import { overtimeMinutesOf } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 import { inScope, type WorkloadScope } from './workload-scope.js';
@@ -21,6 +23,8 @@ export interface WorkloadQuery { from: string; to: string; recipientId?: string 
 interface DayFigures {
   planned: number; worked: number; variance: number | null; unallocated: number; overbooked: number; provisional: boolean;
   overtime: number; noClockOut: boolean;
+  /** From the plan: no card has gone out. */
+  projected: boolean;
 }
 
 /** Some days of one person, or of everyone, added up. Clock times and overtime only for those who see time. */
@@ -54,7 +58,7 @@ export async function workload(q: WorkloadQuery, scope: WorkloadScope, seesTime:
     },
     orderBy: [{ recipient: { name: 'asc' } }, { recipientId: 'asc' }, { workDate: 'asc' }],
   });
-  const rules = await timeRules();
+  const [rules, ahead] = await Promise.all([timeRules(), only === null ? NOTHING_AHEAD : planAhead(q.from, q.to)]);
   const [clocks, judgedBy] = await Promise.all([clocksFor(prisma, cards), rulesOfCards(prisma, cards, rules)]);
   const figuresOf = (c: (typeof cards)[number]): DayFigures => {
     const clock = clocks.get(cardKey(c.recipientId, c.workDate));
@@ -67,17 +71,31 @@ export async function workload(q: WorkloadQuery, scope: WorkloadScope, seesTime:
       // As Timesheets has it: the overtime that is paid.
       overtime: clock ? overtimeMinutesOf(paidSplit(clock, kept, approvedStart(c.status === 'APPROVED' ? c.timesheet?.entries : undefined))) : 0,
       noClockOut: !!clock && !clock.clockOut,
+      projected: false,
     };
   };
 
-  const people = new Map<string, { recipient: (typeof cards)[number]['recipient']; days: Array<{ day: string; status: (typeof cards)[number]['status']; figures: DayFigures }> }>();
-  for (const c of cards) {
-    if (!inScope(scope, c.recipientId)) continue;
-    const p = people.get(c.recipientId) ?? { recipient: c.recipient, days: [] };
-    p.days.push({ day: dayKey(c.workDate), status: c.status, figures: figuresOf(c) });
-    people.set(c.recipientId, p);
+  type Person = (typeof cards)[number]['recipient'];
+  type Day = { day: string; status: (typeof cards)[number]['status'] | null; figures: DayFigures };
+  const people = new Map<string, { recipient: Person; days: Day[] }>();
+  const add = (recipient: Person, day: Day) => {
+    if (!inScope(scope, recipient.id)) return;
+    const p = people.get(recipient.id) ?? { recipient, days: [] };
+    p.days.push(day);
+    people.set(recipient.id, p);
+  };
+  for (const c of cards) add(c.recipient, { day: dayKey(c.workDate), status: c.status, figures: figuresOf(c) });
+  const byId = new Map(ahead.people.map((p) => [p.id, p]));
+  for (const d of ahead.days) {
+    if (only && d.recipientId !== only) continue;
+    // As its card will read when it goes out.
+    const t = cardTotals({ status: 'OPEN', dayMinutes: ahead.dayMinutes, dayOff: d.dayOff, lines: d.lines.map((l) => ({ ...l, workedMinutes: null })) }, undefined, rules);
+    add(byId.get(d.recipientId)!, { day: d.workDate, status: null, figures: {
+      planned: t.plannedMinutes, worked: 0, variance: null, unallocated: t.unallocatedMinutes, overbooked: t.overbookedMinutes, provisional: true, overtime: 0, noClockOut: false, projected: true,
+    } });
   }
-  const everyone = [...people.values()];
+  const everyone = [...people.values()].sort((a, b) => a.recipient.name.localeCompare(b.recipient.name, 'en') || (a.recipient.id < b.recipient.id ? -1 : 1));
+  for (const p of everyone) p.days.sort((a, b) => (a.day < b.day ? -1 : 1));
   const page = q.page ?? 1;
   const shown = everyone.slice((page - 1) * PEOPLE_A_PAGE, page * PEOPLE_A_PAGE);
   const unallocatedDays = await daysUnallocated(shown.map((p) => p.recipient.id), to);
@@ -100,12 +118,16 @@ export async function workload(q: WorkloadQuery, scope: WorkloadScope, seesTime:
         unallocatedDays: inARow,
         unallocatedFlag: inARow >= UNALLOCATED_DAYS_FLAG,
         periods: [...periods].map(([start, p]) => ({
-          from: start, to: p.to, status: by === 'day' ? p.days[0]!.status : null, ...addUp(p.days.map((d) => d.figures), seesTime), projected: false,
+          from: start, to: p.to, status: by === 'day' ? p.days[0]!.status : null, ...addUp(p.days.map((d) => d.figures), seesTime),
+          /** Some of it is a day to come, as the plan gives it. */
+          projected: p.days.some((d) => d.figures.projected),
         })),
       };
     }),
     totals: {
       people: everyone.length,
+      /** Planned on the days to come. */
+      projectedMinutes: all.reduce((n, d) => n + (d.projected ? d.planned : 0), 0),
       ...addUp(all, seesTime),
       /** The part of it that is no longer provisional. */
       settledUnallocatedMinutes: all.reduce((n, d) => n + (d.provisional ? 0 : d.unallocated), 0),

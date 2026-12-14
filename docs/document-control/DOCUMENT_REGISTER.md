@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-14 by="Ntokozo Maselala" body=ceac1ef6241e -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-14 by="Ntokozo Maselala" body=1b839d4e26d0 -->
 
 # Document Register
 
@@ -77,7 +77,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-05-009 | [SAP Terminology Reference](../../afrinov-docs/docs/05-sap-study/sap-terminology.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-001 | [Architecture Overview](../../afrinov-docs/docs/06-system-architecture/architecture-overview.md) | System Architecture | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-002 | [Architecture Principles](../../afrinov-docs/docs/06-system-architecture/architecture-principles.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-06-003 | [Component Architecture (Inventory module example)](../../afrinov-docs/docs/06-system-architecture/component-architecture.md) | System Architecture | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-06-003 | [Component Architecture (Inventory module example)](../../afrinov-docs/docs/06-system-architecture/component-architecture.md) | System Architecture | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-004 | [Data Architecture](../../afrinov-docs/docs/06-system-architecture/data-architecture.md) | System Architecture | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-005 | [Deployment Architecture](../../afrinov-docs/docs/06-system-architecture/deployment-architecture.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-006 | [Integration Architecture](../../afrinov-docs/docs/06-system-architecture/integration-architecture.md) | System Architecture | 01/12/2026 | Ntokozo Maselala |

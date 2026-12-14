@@ -40,7 +40,7 @@ const workload = (path: string) => {
   return {
     from: q.get('from'), to: q.get('to'), scope: 'all', by: 'day', nextPage: q.get('page') ? null : 2,
     people: [{ recipient: sipho, totals: figures, unallocatedDays: 7, unallocatedFlag: true, periods: [{ ...figures, from: '2026-12-07', to: '2026-12-07', status: 'SUBMITTED', projected: false }] }],
-    totals: { ...figures, people: 1, settledUnallocatedMinutes: settled, provisionalPeople: settled ? 0 : 1 },
+    totals: { ...figures, people: 1, settledUnallocatedMinutes: settled, provisionalPeople: settled ? 0 : 1, projectedMinutes: 0 },
   };
 };
 let waiting: unknown[];
@@ -414,16 +414,35 @@ describe('Job cards', () => {
     auth.roles = ['DIRECTOR'];
     show();
     expect(screen.queryByRole('tab', { name: 'Clock times' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Who is busy' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Day' }));
     expect(await screen.findByText('Overtime on a day with unallocated hours')).toBeInTheDocument();
     expect(screen.getByText('7 days unallocated')).toBeInTheDocument();
+  });
+
+  it('opens for the Director on the week ahead: this one on a Monday', async () => {
+    const [day, to] = [{ workedMinutes: 0, varianceMinutes: null, overbookedMinutes: 0, provisional: true, projected: true, status: null }, '2026-12-13'];
+    const normal = get.getMockImplementation()!;
+    get.mockImplementation(async (path: string) => (path !== `/job-cards/workload?from=2026-12-07&to=${to}` ? normal(path) : {
+      ...workload(path), nextPage: null,
+      people: [{ recipient: sipho, totals: { ...day, plannedMinutes: 720, unallocatedMinutes: 240 }, unallocatedDays: 0, unallocatedFlag: false, periods: [
+        { ...day, from: '2026-12-08', to: '2026-12-08', plannedMinutes: 480, unallocatedMinutes: 0 }, { ...day, from: '2026-12-09', to: '2026-12-09', plannedMinutes: 240, unallocatedMinutes: 240 },
+      ] }],
+      totals: { ...day, plannedMinutes: 720, unallocatedMinutes: 240, people: 1, settledUnallocatedMinutes: 0, provisionalPeople: 1, projectedMinutes: 720 },
+    }));
+    auth.roles = ['DIRECTOR'];
+    show();
+    expect(screen.getByRole('tab', { name: 'Who is busy' })).toHaveAttribute('aria-selected', 'true');
+    const row = (await screen.findByRole('table', { name: 'Who is busy, week of 2026-12-07' })).querySelector('tbody tr')!;
+    expect([...row.querySelectorAll('td')].map((td) => td.textContent)).toEqual(['SiphoBoilermaker', '12 h', '0 h', '4 hProvisional', '—', '8 h to come0 h unallocated', '4 h to come4 h unallocated', '—', '—', '—', '—']);
+    expect(screen.getByText('Planned, still to come').nextSibling).toHaveTextContent('12 h');
+    expect(screen.getByText(/nothing is given out until the morning/)).toBeInTheDocument();
   });
 
   it('says nothing of overtime while unallocated time is only provisional', async () => {
     settled = 0;
     auth.roles = ['DIRECTOR'];
     show();
-    fireEvent.click(screen.getByRole('tab', { name: 'Who is busy' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Day' }));
     expect(await screen.findByText('Provisional')).toBeInTheDocument();
     expect(screen.queryByText('Overtime on a day with unallocated hours')).not.toBeInTheDocument();
   });

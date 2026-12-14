@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=b1f03c1025a6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=2ca476495883 -->
 
 # Changelog
 
@@ -60,6 +60,13 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Changed
 
+- **Who is busy shows the days to come** (ADR-074): the hours the plan gives each person,
+  a day or a week at a time, marked provisional and worked out afresh each time. The
+  Director's Job cards page opens there, on the week ahead. A worker's **My week** shows
+  their own. The preview of a later day under **Everyone** no longer gives the same hours
+  out again. API: `GET /job-cards/workload` returns days up to 184 from today with
+  `projected: true`, and `totals.projectedMinutes`. Nothing is written, and there is no
+  migration.
 - Who sees whom on Job cards (ADR-074). A new **Supervisor** role sees everyone's job
   cards, timesheets and who is busy, and changes nothing. Whoever manages an open project
   sees who is busy, without clock times. A worker sees their own days under **My week**,

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { usePermissions } from '../hooks/usePermissions';
+import { useAuth } from '../auth';
 import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
@@ -28,7 +29,7 @@ import { api, FRONTEND_ONLY } from '../api/client';
 import { downloadFrom } from '../api/qualityFile';
 import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
-import { today } from '../lib/dates';
+import { addDays, startOfWeek, today, weekAhead } from '../lib/dates';
 import { formatDay } from '../lib/projectSchedule';
 import { ABSENCE_LABEL, LONG_SHIFT_HOURS, shiftMinutes, type AbsenceKind, CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, overUnder, type ClockDay, type JobCard, type CardStatus, type JobCardDay, type MyJobCards, type TimesheetReport, type Workload } from '../lib/jobCards';
 
@@ -36,10 +37,13 @@ type Tab = 'mine' | 'day' | 'waiting' | 'clock' | 'busy' | 'timesheets' | 'nocar
 
 export function JobCards() {
   const { hasPermission } = usePermissions();
+  const { user } = useAuth();
   const sees = hasPermission('time:view');
   // Everyone's days. Without it, only who is busy, and only for whoever manages an open project: the server says.
   const everyone = sees && hasPermission('workload:view');
   const loads = hasPermission('clock:load');
+  // The Director opens on the week ahead (ADR-074), not an Admin, who holds every permission but not the job.
+  const director = !!user?.roles?.some((r) => r.toUpperCase() === 'DIRECTOR');
   const mine = useApi<MyJobCards>(FRONTEND_ONLY ? null : '/job-cards/mine');
   const seesWorkload = hasPermission('workload:view') || !!mine.data?.seesWorkload;
   const [tab, setTab] = useState<Tab | null>(null);
@@ -60,7 +64,7 @@ export function JobCards() {
     ['busy', seesWorkload ? 'Who is busy' : 'My week', true],
     ['nocard', 'Days without a card', everyone],
   ];
-  const first: Tab = loads && !hasPermission('time:approve') ? 'clock' : everyone ? 'day' : sees ? 'timesheets' : 'mine';
+  const first: Tab = director ? 'busy' : loads && !hasPermission('time:approve') ? 'clock' : everyone ? 'day' : sees ? 'timesheets' : 'mine';
   const open = tab ?? first;
   return (
     <div>
@@ -79,14 +83,12 @@ export function JobCards() {
         </>
       )}
       {open === 'clock' && <ClockTab />}
-      {open === 'busy' && (seesWorkload ? <BusyTab /> : <MyWeekTab />)}
+      {open === 'busy' && (seesWorkload ? <BusyTab ahead={director} /> : <MyWeekTab />)}
       {open === 'timesheets' && <TimesheetsTab />}
       {open === 'nocard' && <NoCardTab canRecord={hasPermission('time:record')} canApprove={hasPermission('time:approve')} />}
     </div>
   );
 }
-
-const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** A day, with a step back and on: a day, or with `week` seven. */
 function DayPicker({ date, onChange, max, week }: { date: string; onChange: (d: string) => void; max?: string; week?: boolean }) {
@@ -595,50 +597,108 @@ function AwayForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
   );
 }
 
-function BusyTab() {
-  const [date, setDate] = useState(today());
+/** One person's day, as a bar with its hours beside it. */
+function BusyDay({ person: { recipient, unallocatedDays, unallocatedFlag, periods } }: { person: Workload['people'][number] }) {
+  const p = periods[0]!;
+  const sent = p.status !== null && p.status !== 'OPEN' && p.status !== 'RETURNED';
+  const full = Math.max((sent ? p.workedMinutes : p.plannedMinutes) + p.unallocatedMinutes, 480);
+  return (
+    <li className="grid grid-cols-1 sm:grid-cols-[11rem_1fr_18rem] gap-x-4 gap-y-1 items-center text-sm">
+      <div><span className="font-medium">{recipient.name}</span> <span className="text-xs text-surface-500">{recipient.trade}</span></div>
+      <div className="flex h-5 rounded bg-surface-100 overflow-hidden" aria-hidden="true">
+        {sent
+          ? <div className="bg-success-500" style={{ width: `${(p.workedMinutes / full) * 100}%` }} />
+          : <div className="bg-surface-400" style={{ width: `${(p.plannedMinutes / full) * 100}%` }} />}
+        <div className="bg-danger-500" style={{ width: `${(p.unallocatedMinutes / full) * 100}%` }} />
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span>{sent ? `${hours(p.workedMinutes)} worked` : `${hours(p.plannedMinutes)} planned, ${p.projected ? 'to come' : 'timesheet not sent'}`}, {hours(p.unallocatedMinutes)} unallocated{!!p.overtimeMinutes && `, ${hours(p.overtimeMinutes)} overtime`}</span>
+        {p.provisional && <Badge tone="neutral">Provisional</Badge>}
+        {p.overbookedMinutes > 0 && <Badge tone="danger">Overbooked {hours(p.overbookedMinutes)}</Badge>}
+        {p.status === 'CLOSED' && <Badge tone="danger">Closed at zero</Badge>}
+        {unallocatedFlag && <Badge tone="danger">{unallocatedDays} days unallocated</Badge>}
+        {p.noClockOut && <Badge tone="warning">No clock-out</Badge>}
+      </div>
+    </li>
+  );
+}
+
+/** "Mon 14 Dec". */
+const weekday = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
+
+/** Everyone's week: each person's totals, then their hours a day, worked or still to come. */
+function BusyWeek({ data }: { data: Workload }) {
+  const days = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(data.from, n));
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm" aria-label={`Who is busy, week of ${data.from}`}>
+        <thead>
+          <tr className="text-left text-surface-500 border-b border-surface-200">
+            <th className="py-2 pr-2">Person</th><th className="py-2 px-2 text-right">Planned</th><th className="py-2 px-2 text-right">Worked</th><th className="py-2 px-2 text-right">Unallocated</th>
+            {days.map((d) => <th key={d} className="py-2 px-1.5 text-right font-medium">{weekday(d)}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {data.people.map(({ recipient, totals, unallocatedDays, unallocatedFlag, periods }) => (
+            <tr key={recipient.id} className="border-b border-surface-100 align-top">
+              <td className="py-2 pr-2"><div className="font-medium">{recipient.name}</div><div className="text-xs text-surface-500">{recipient.trade}</div>{unallocatedFlag && <Badge tone="danger">{unallocatedDays} days unallocated</Badge>}</td>
+              <td className="py-2 px-2 text-right text-num whitespace-nowrap">{hours(totals.plannedMinutes)}</td>
+              <td className="py-2 px-2 text-right text-num whitespace-nowrap">{hours(totals.workedMinutes)}</td>
+              <td className="py-2 px-2 text-right"><Unallocated minutes={totals.unallocatedMinutes} provisional={totals.provisional} /></td>
+              {days.map((d) => {
+                const p = periods.find((x) => x.from === d);
+                if (!p) return <td key={d} className="py-2 px-1.5 text-right text-surface-500">—</td>;
+                const sent = p.status !== null && p.status !== 'OPEN' && p.status !== 'RETURNED';
+                return (
+                  <td key={d} className={`py-2 px-1.5 text-right ${p.projected ? 'bg-surface-50' : ''}`}>
+                    <div className="text-num">{hours(sent ? p.workedMinutes : p.plannedMinutes)} <span className="text-xs text-surface-500">{sent ? 'worked' : p.projected ? 'to come' : 'planned'}</span></div>
+                    <div className={`text-xs text-num whitespace-nowrap ${p.unallocatedMinutes > 0 ? 'text-warning-700' : 'text-surface-500'}`}>{hours(p.unallocatedMinutes)} unallocated</div>
+                    {p.overbookedMinutes > 0 && <Badge tone="danger" title={`${hours(p.overbookedMinutes)} more than the day holds`}>Overbooked</Badge>}
+                    {p.status === 'CLOSED' && <Badge tone="danger">Closed at zero</Badge>}
+                    {p.noClockOut && <Badge tone="warning">No clock-out</Badge>}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Who is busy, a day or a week at a time; days to come are what the plan gives. With `ahead`, it opens on the week ahead. */
+function BusyTab({ ahead }: { ahead: boolean }) {
+  const coming = weekAhead(today());
+  const [week, setWeek] = useState(ahead);
+  const [date, setDate] = useState(ahead ? coming : today());
   const [page, setPage] = useState(1);
-  const day = useApi<Workload>(`/job-cards/workload?from=${date}&to=${date}${page > 1 ? `&page=${page}` : ''}`);
+  const from = week ? startOfWeek(date) : date;
+  const to = week ? addDays(from, 6) : date;
+  const busy = useApi<Workload>(`/job-cards/workload?from=${from}&to=${to}${page > 1 ? `&page=${page}` : ''}`);
+  const go = (d: string, byWeek: boolean) => { setDate(d); setWeek(byWeek); setPage(1); };
   return (
     <section>
-      <div className="mb-4"><DayPicker date={date} onChange={(d) => { setDate(d); setPage(1); }} /></div>
-      <Loaded from={day}>
-        {(d) => (d.from !== date ? <Skeleton h={160} /> : d.people.length === 0 ? <EmptyState title="No job cards for this day" /> : (
+      <div className="flex flex-wrap items-end gap-3 mb-4">
+        <div className="flex gap-1" role="group" aria-label="Period">
+          <Button size="sm" variant={week ? 'ghost' : 'primary'} aria-pressed={!week} onClick={() => go(date, false)}>Day</Button>
+          <Button size="sm" variant={week ? 'primary' : 'ghost'} aria-pressed={week} onClick={() => go(date, true)}>Week</Button>
+        </div>
+        <DayPicker date={from} onChange={(d) => go(d, week)} week={week} />
+        <Button size="sm" variant="secondary" disabled={week && from === coming} onClick={() => go(coming, true)}>Week ahead</Button>
+      </div>
+      <Loaded from={busy}>
+        {(d) => (d.from !== from || d.to !== to ? <Skeleton h={160} /> : d.people.length === 0 ? <EmptyState title={week ? 'No job cards for this week' : 'No job cards for this day'} description={to >= today() ? 'The plan gives nobody work here either.' : undefined} /> : (
           <>
             <dl className="flex flex-wrap gap-x-10 gap-y-3 mb-4">
-              {([['Worked on jobs', d.totals.workedMinutes], ['Unallocated', d.totals.unallocatedMinutes], ['Overtime clocked', d.totals.overtimeMinutes]] as const).map(([label, m]) => m !== undefined && (
+              {([['Worked on jobs', d.totals.workedMinutes], ['Planned, still to come', d.totals.projectedMinutes || undefined], ['Unallocated', d.totals.unallocatedMinutes], ['Overtime clocked', from > today() ? undefined : d.totals.overtimeMinutes]] as const).map(([label, m]) => m !== undefined && (
                 <div key={label}><dt className="text-sm text-surface-500">{label}</dt><dd className="text-2xl font-semibold text-num">{hours(m)}{label === 'Unallocated' && d.totals.provisionalPeople > 0 && <> <Badge tone="neutral">{d.totals.provisionalPeople === d.totals.people ? 'Provisional' : 'Partly provisional'}</Badge></>}</dd></div>
               ))}
             </dl>
             {!!d.totals.overtimeMinutes && d.totals.settledUnallocatedMinutes > 0 && (
-              <Alert tone="warning" title="Overtime on a day with unallocated hours" className="mb-4">{hours(d.totals.overtimeMinutes)} of overtime was clocked, with {hours(d.totals.settledUnallocatedMinutes)} unallocated.</Alert>
+              <Alert tone="warning" title={`Overtime ${week ? 'in a week' : 'on a day'} with unallocated hours`} className="mb-4">{hours(d.totals.overtimeMinutes)} of overtime was clocked, with {hours(d.totals.settledUnallocatedMinutes)} unallocated.</Alert>
             )}
-            <ul className="space-y-3" aria-label={`Who was busy on ${date}`}>
-              {d.people.map(({ recipient, unallocatedDays, unallocatedFlag, periods }) => {
-                const p = periods[0]!;
-                const sent = p.status !== 'OPEN' && p.status !== 'RETURNED';
-                const full = Math.max((sent ? p.workedMinutes : p.plannedMinutes) + p.unallocatedMinutes, 480);
-                return (
-                  <li key={recipient.id} className="grid grid-cols-1 sm:grid-cols-[11rem_1fr_18rem] gap-x-4 gap-y-1 items-center text-sm">
-                    <div><span className="font-medium">{recipient.name}</span> <span className="text-xs text-surface-500">{recipient.trade}</span></div>
-                    <div className="flex h-5 rounded bg-surface-100 overflow-hidden" aria-hidden="true">
-                      {sent
-                        ? <div className="bg-success-500" style={{ width: `${(p.workedMinutes / full) * 100}%` }} />
-                        : <div className="bg-surface-400" style={{ width: `${(p.plannedMinutes / full) * 100}%` }} />}
-                      <div className="bg-danger-500" style={{ width: `${(p.unallocatedMinutes / full) * 100}%` }} />
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span>{sent ? `${hours(p.workedMinutes)} worked` : `${hours(p.plannedMinutes)} planned, timesheet not sent`}, {hours(p.unallocatedMinutes)} unallocated{!!p.overtimeMinutes && `, ${hours(p.overtimeMinutes)} overtime`}</span>
-                      {p.provisional && <Badge tone="neutral">Provisional</Badge>}
-                      {p.overbookedMinutes > 0 && <Badge tone="danger">Overbooked {hours(p.overbookedMinutes)}</Badge>}
-                      {p.status === 'CLOSED' && <Badge tone="danger">Closed at zero</Badge>}
-                      {unallocatedFlag && <Badge tone="danger">{unallocatedDays} days unallocated</Badge>}
-                      {p.noClockOut && <Badge tone="warning">No clock-out</Badge>}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+            {week ? <BusyWeek data={d} /> : <ul className="space-y-3" aria-label={`Who was busy on ${date}`}>{d.people.map((p) => <BusyDay key={p.recipient.id} person={p} />)}</ul>}
             {(page > 1 || d.nextPage) && (
               <div className="flex items-center gap-2 mt-4 text-sm">
                 <Button size="sm" variant="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous people</Button>
@@ -646,7 +706,8 @@ function BusyTab() {
                 <span className="text-surface-500">{d.totals.people} people. The figures above are for all of them.</span>
               </div>
             )}
-            <p className="text-xs text-surface-500 mt-4">Green is worked on jobs, grey is planned with the timesheet still to come, red is unallocated. Plan people’s hours on <Link className="text-brand-600 hover:underline" to="/projects/board">their projects</Link>.</p>
+            {to >= today() && <p className="text-sm text-surface-600 mt-4">Days to come are what the plan gives if everything goes to plan. They are worked out afresh each time, and nothing is given out until the morning.</p>}
+            <p className="text-xs text-surface-500 mt-4">{!week && 'Green is worked on jobs, grey is planned with the timesheet still to come, red is unallocated. '}Plan people’s hours on <Link className="text-brand-600 hover:underline" to="/projects/board">their projects</Link>.</p>
           </>
         ))}
       </Loaded>
@@ -657,7 +718,7 @@ function BusyTab() {
 /** Someone's own week, Monday to Sunday: the server sends nobody else's, whatever is asked for (ADR-074). */
 function MyWeekTab() {
   const [date, setDate] = useState(today());
-  const monday = addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
+  const monday = startOfWeek(date);
   const week = useApi<Workload>(`/job-cards/workload?from=${monday}&to=${addDays(monday, 6)}`);
   return (
     <section>
@@ -687,7 +748,7 @@ function MyWeekTab() {
                 <tbody>
                   {me.periods.map((p) => (
                     <tr key={p.from} className="border-b border-surface-100">
-                      <td className="py-2 pr-1"><div className="whitespace-nowrap">{formatDay(p.from)}</div>{p.status && <Badge tone={CARD_STATUS_TONE[p.status]}>{CARD_STATUS_LABEL[p.status]}</Badge>}</td>
+                      <td className="py-2 pr-1"><div className="whitespace-nowrap">{formatDay(p.from)}</div>{p.status ? <Badge tone={CARD_STATUS_TONE[p.status]}>{CARD_STATUS_LABEL[p.status]}</Badge> : <Badge tone="neutral">To come</Badge>}</td>
                       {row(p)}
                     </tr>
                   ))}

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=ea6768014eeb -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=c4075727b1ce -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3343,3 +3343,21 @@ Capacity stays as it was, open to those who plan work or take it on, with its na
 Migration 107 adds the role's name, which can't be taken back; 108 the permission,
 the role and its grants. 108's rollback deletes the role, so anyone who was only a
 Supervisor is left with none: give them another first.
+
+**Amended 2026-12-14 (the week ahead):** Who is busy answered nothing for days to
+come, and the preview of a later day under *Everyone* gave the same hours out again,
+as it took no work to be done before then.
+- **Days to come are what the plan gives**, walked forward a day at a time from today
+  (`planAhead`, `walkPlan`): each day's work is taken off what is left; a step with
+  nothing left opens those after it the next day; one with nobody on it, such as a
+  delivery, is done when expected; an earlier card not sent yet counts as done to plan,
+  except on a working day before its person's card for that day is out, as that card
+  will give them its hours again; someone
+  away gets none; a day off has only the work given out for it.
+- **One rule gives a day's work**, `dayWork`, to the morning's cards and to the view.
+- They are **provisional and marked `projected`**, worked out afresh each time, at
+  most 184 days from today. Asking writes nothing.
+- **The Director's Job cards open there:** this week on a Monday, otherwise the
+  coming Monday to Sunday. Signing in lands where it did.
+
+No migration and no setting.

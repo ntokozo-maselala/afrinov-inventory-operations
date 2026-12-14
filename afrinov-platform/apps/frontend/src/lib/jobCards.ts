@@ -134,10 +134,10 @@ export interface Workload {
   by: 'day' | 'week' | 'month';
   people: Array<{
     recipient: Person; totals: WorkloadFigures; unallocatedDays: number; unallocatedFlag: boolean;
-    /** `status` only by day: each is then one card. */
+    /** `status` only by day, each then one card. `projected`: some of it is to come, as the plan gives it. */
     periods: Array<WorkloadFigures & { from: string; to: string; status: CardStatus | null; projected: boolean }>;
   }>;
-  totals: WorkloadFigures & { people: number; settledUnallocatedMinutes: number; provisionalPeople: number };
+  totals: WorkloadFigures & { people: number; settledUnallocatedMinutes: number; provisionalPeople: number; /** Planned on the days to come. */ projectedMinutes: number };
   nextPage: number | null;
 }
 

@@ -18,9 +18,10 @@ import { Prisma, type AbsenceKind, type JobCardStatus } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
 import { saDayOf, saToday } from '../../shared/dates.js';
-import { dayKey, isWorkingDay, parseDay, type ClosedDays } from '../../shared/working-days.js';
+import { dayKey, isWorkingDay, parseDay } from '../../shared/working-days.js';
+import { CARD_PEOPLE, planAhead } from './plan-ahead.js';
 import { approvedMinutes, jobCardsFrom, leftOf, planSettings, settlePlan, settleProgress } from '../operations/schedule-plan.service.js';
-import { LONG_SHIFT_MINUTES, atWorkMinutes, cardTotals, clockHoldUp, cutOff, dayShare, hoursText, layOut, lineProblem, percentDone, varianceOf, type Lunch, type Outcome } from './job-card.rules.js';
+import { LONG_SHIFT_MINUTES, atWorkMinutes, cardTotals, clockHoldUp, cutOff, hoursText, layOut, lineProblem, percentDone, varianceOf, type Lunch, type Outcome } from './job-card.rules.js';
 import { PEOPLE_TYPES, TIME_APPROVER_ROLES, postJobCardDay, reopenJobCardDay, rolesOf, timeRules } from './timesheet.service.js';
 import { clockText, dayFlags, keptRules, localInstant, localTimeText, parseClock, type TimeRules } from './time-rules.js';
 
@@ -36,9 +37,6 @@ export interface ClockInput { recipientId: string; clockIn: string | null; clock
 export interface AbsenceInput { recipientId: string; kind: AbsenceKind | null; from: string; to: string }
 
 const STATUS_WORDS: Record<JobCardStatus, string> = { OPEN: 'still to be sent', SUBMITTED: 'waiting for approval', RETURNED: 'sent back', APPROVED: 'approved', CLOSED: 'closed at zero' };
-const CLOSED_PROJECT = ['COMPLETED', 'CANCELLED'] as const;
-/** Who gets a job card: active workers and contractors with a trade. */
-export const CARD_PEOPLE = { active: true, type: { in: [...PEOPLE_TYPES] }, labourRateId: { not: null } } satisfies Prisma.RecipientWhereInput;
 
 export const CARD_INCLUDE = {
   recipient: { select: { id: true, name: true, userId: true, labourRate: { select: { role: true } } } },
@@ -291,68 +289,6 @@ async function movePlan(tx: Tx, c: CardRow, now: Date): Promise<void> {
   for (const id of scheduleIds) await settlePlan(tx, id, now);
 }
 
-export interface Work { recipientId: string; stepId: string; stepName: string; projectNumber: string; minutes: number }
-
-/**
- * The steps that can be worked on, with every step before them done, and what
- * each person has left on them. A sent timesheet counts here before it is
- * approved; `before` leaves out those of that day and later.
- */
-async function openSteps(db: Db, before?: Date) {
-  const steps = await db.projectStep.findMany({
-    where: { schedule: { status: 'ACTIVE', project: { active: true, status: { notIn: [...CLOSED_PROJECT] } } } },
-    include: { crew: true, after: { select: { afterId: true } }, schedule: { select: { projectNumber: true } } },
-    orderBy: [{ schedule: { projectNumber: 'asc' } }, { scheduleId: 'asc' }, { position: 'asc' }],
-  });
-  const ids = steps.map((s) => s.id);
-  const booked = await approvedMinutes(db, ids);
-  const sent = await db.jobCardLine.findMany({
-    where: { stepId: { in: ids }, outcome: { in: ['FINISHED', 'MORE_NEEDED'] }, card: { status: 'SUBMITTED', ...(before ? { workDate: { lt: before } } : {}) } },
-    select: { stepId: true, outcome: true, leftMinutes: true, card: { select: { recipientId: true } } },
-    orderBy: { card: { workDate: 'asc' } },
-  });
-  type Step = (typeof steps)[number];
-  const left = (s: Step, c: Step['crew'][number]) => {
-    const last = sent.filter((l) => l.stepId === s.id && l.card.recipientId === c.recipientId).at(-1);
-    return last ? (last.outcome === 'FINISHED' ? 0 : last.leftMinutes ?? 0) : leftOf(c, booked.get(`${s.id}:${c.recipientId}`) ?? 0);
-  };
-  const done = new Set(steps.filter((s) => s.progress >= 100
-    || (sent.some((l) => l.stepId === s.id) && s.crew.every((c) => left(s, c) === 0))).map((s) => s.id));
-  return {
-    // One begun goes on, though a step before it was opened again for rework.
-    steps: steps.filter((s) => s.progress < 100 && (s.actualStart || s.after.every((a) => done.has(a.afterId)))),
-    left,
-    /** Its hours are used up, but they haven't said it is finished. */
-    unsaid: (s: Step, c: Step['crew'][number]) => left(s, c) === 0 && c.leftMinutes === null && !sent.some((l) => l.stepId === s.id && l.card.recipientId === c.recipientId),
-  };
-}
-
-/**
- * What the plan gives each person on a day: their steps begun by then, and work
- * of theirs left. A timesheet sent for an earlier day counts, so the next
- * morning's card doesn't repeat it.
- */
-export async function workFor(db: Db, workDate: string, closed: ClosedDays, dayMinutes: number): Promise<Work[]> {
-  const day = parseDay(workDate)!;
-  const { steps, left, unsaid } = await openSteps(db, day);
-  const out: Work[] = [];
-  for (const s of steps) {
-    const start = s.actualStart ?? s.forecastStart ?? s.baselineStart;
-    // Everything before it done lets it begin, but not ahead of its plan.
-    const begins = s.after.length ? s.baselineStart ?? start : start;
-    const end = s.forecastEnd ?? s.baselineEnd;
-    if (!begins || !end || begins > day) continue;
-    for (const c of s.crew) {
-      const minutes = dayShare(left(s, c), c.hoursPerDay ? Math.round(c.hoursPerDay.toNumber() * 60) : null, day, end, dayMinutes, closed);
-      if (minutes > 0 || unsaid(s, c)) out.push({ recipientId: c.recipientId, stepId: s.id, stepName: s.name, projectNumber: s.schedule.projectNumber, minutes });
-    }
-  }
-  return out;
-}
-
-/** A step that takes hours: not finished, on a schedule under way of an open project. */
-export const OPEN_STEP = { progress: { lt: 100 }, schedule: { status: 'ACTIVE', project: { active: true, status: { notIn: [...CLOSED_PROJECT] } } } } satisfies Prisma.ProjectStepWhereInput;
-
 /** What was typed on a line, as it is kept. */
 function lineData(g: Omit<LineInput, 'id'>) {
   const minutes = (hours: number | null) => (hours === null ? null : Math.round(hours * 60));
@@ -388,14 +324,12 @@ export const JobCardService = {
     const workingDay = isWorkingDay(day, closed);
     let preview: Array<{ recipient: { id: string; name: string; trade: string | null }; plannedMinutes: number; unallocatedMinutes: number; overbookedMinutes: number; lines: Array<{ stepId: string; stepName: string; projectNumber: string; plannedMinutes: number }> }> | null = null;
     if (workDate >= saToday() && rows.length === 0 && workingDay) {
-      const people = await prisma.recipient.findMany({ where: { ...CARD_PEOPLE, absences: { none: { workDate: day } } }, select: { id: true, name: true, labourRate: { select: { role: true } } }, orderBy: { name: 'asc' } });
-      const [work, rules] = await Promise.all([workFor(prisma, workDate, closed, dayMinutes), timeRules()]);
-      preview = people.map((p) => {
-        const lines = work.filter((w) => w.recipientId === p.id).map((w) => ({ stepId: w.stepId, stepName: w.stepName, projectNumber: w.projectNumber, plannedMinutes: w.minutes }));
+      const [{ people, days }, rules] = await Promise.all([planAhead(workDate, workDate), timeRules()]);
+      preview = people.flatMap((p) => days.filter((d) => d.recipientId === p.id).map(({ lines }) => {
         // As the card will read when it goes out.
         const t = cardTotals({ status: 'OPEN', dayMinutes, dayOff: false, lines: lines.map((l) => ({ ...l, workedMinutes: null })) }, undefined, rules);
         return { recipient: { id: p.id, name: p.name, trade: p.labourRate?.role ?? null }, plannedMinutes: t.plannedMinutes, unallocatedMinutes: t.unallocatedMinutes, overbookedMinutes: t.overbookedMinutes, lines };
-      });
+      }));
     }
     const absent = await prisma.absence.findMany({ where: { workDate: day }, select: { kind: true, recipient: { select: { name: true } } }, orderBy: { recipient: { name: 'asc' } } });
     const noSignIn = await prisma.recipient.findMany({

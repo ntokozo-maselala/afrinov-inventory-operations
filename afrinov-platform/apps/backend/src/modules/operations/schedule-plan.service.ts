@@ -52,6 +52,38 @@ export function leftOf(c: { leftMinutes: number | null; plannedHours: Prisma.Dec
   return c.leftMinutes ?? Math.max(0, Math.round(c.plannedHours.toNumber() * 60) - booked);
 }
 
+/** Steps as their dates are worked out from: with `cards`, the hours each person still needs, a card not decided yet counting as done to plan. */
+export async function planSteps(
+  db: Tx | typeof prisma,
+  steps: ReadonlyArray<Prisma.ProjectStepGetPayload<{ include: { after: { select: { afterId: true } }; crew: true } }>>,
+  { today, closed, dayMinutes, cards, approved }: { today: Date; closed: ClosedDays; dayMinutes: number; cards: boolean; /** Where the caller has read them: `approvedMinutes` of these steps. */ approved?: Map<string, number> },
+): Promise<PlanStep[]> {
+  const ids = steps.map((s) => s.id);
+  const [booked, cardLines] = cards ? await Promise.all([
+    approved ?? approvedMinutes(db, ids),
+    db.jobCardLine.findMany({
+      where: { stepId: { in: ids }, card: { status: { not: 'CLOSED' } } },
+      select: { stepId: true, plannedMinutes: true, card: { select: { recipientId: true, workDate: true, status: true } } },
+    }),
+  ]) : [new Map<string, number>(), []];
+
+  return steps.map((s) => ({
+    id: s.id, baselineStart: s.baselineStart, baselineEnd: s.baselineEnd, forecastStart: s.forecastStart, forecastEnd: s.forecastEnd,
+    actualStart: s.actualStart, actualEnd: s.actualEnd, done: s.progress >= 100, after: s.after.map((a) => a.afterId),
+    crew: s.crew.map((c) => {
+      const mine = cardLines.filter((l) => l.stepId === s.id && l.card.recipientId === c.recipientId);
+      const waiting = mine.filter((l) => l.card.status !== 'APPROVED');
+      const last = mine.reduce<Date | null>((m, l) => (!m || l.card.workDate > m ? l.card.workDate : m), null);
+      const next = last ? addWorkingDays(last, 1, closed) : today;
+      return {
+        left: Math.max(0, leftOf(c, booked.get(`${s.id}:${c.recipientId}`) ?? 0) - waiting.reduce((n, l) => n + l.plannedMinutes, 0)),
+        perDay: c.hoursPerDay ? Math.round(c.hoursPerDay.toNumber() * 60) : dayMinutes,
+        from: next > today ? next : today,
+      };
+    }),
+  }));
+}
+
 /**
  * Sets a schedule's dates from its links and, once job cards have started, from
  * the hours still needed. While planning it moves the plan; under way, only the
@@ -72,31 +104,7 @@ export async function settlePlan(tx: Tx, scheduleId: string, now = new Date()): 
   if (!linked && !cards) return;
   const { closed, dayMinutes } = await planSettings(tx);
   const today = parseDay(day)!;
-  const ids = schedule.steps.map((s) => s.id);
-
-  const [booked, cardLines] = cards ? await Promise.all([
-    approvedMinutes(tx, ids),
-    tx.jobCardLine.findMany({
-      where: { stepId: { in: ids }, card: { status: { not: 'CLOSED' } } },
-      select: { stepId: true, plannedMinutes: true, card: { select: { recipientId: true, workDate: true, status: true } } },
-    }),
-  ]) : [new Map<string, number>(), []];
-
-  const steps: PlanStep[] = schedule.steps.map((s) => ({
-    id: s.id, baselineStart: s.baselineStart, baselineEnd: s.baselineEnd, forecastStart: s.forecastStart, forecastEnd: s.forecastEnd,
-    actualStart: s.actualStart, actualEnd: s.actualEnd, done: s.progress >= 100, after: s.after.map((a) => a.afterId),
-    crew: s.crew.map((c) => {
-      const mine = cardLines.filter((l) => l.stepId === s.id && l.card.recipientId === c.recipientId);
-      const waiting = mine.filter((l) => l.card.status !== 'APPROVED');
-      const last = mine.reduce<Date | null>((m, l) => (!m || l.card.workDate > m ? l.card.workDate : m), null);
-      const next = last ? addWorkingDays(last, 1, closed) : today;
-      return {
-        left: Math.max(0, leftOf(c, booked.get(`${s.id}:${c.recipientId}`) ?? 0) - waiting.reduce((n, l) => n + l.plannedMinutes, 0)),
-        perDay: c.hoursPerDay ? Math.round(c.hoursPerDay.toNumber() * 60) : dayMinutes,
-        from: next > today ? next : today,
-      };
-    }),
-  }));
+  const steps = await planSteps(tx, schedule.steps, { today, closed, dayMinutes, cards });
 
   if (schedule.status === 'PLANNING') {
     for (const [id, d] of plannedDates(steps, closed)) {
