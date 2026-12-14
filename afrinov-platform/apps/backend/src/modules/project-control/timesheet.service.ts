@@ -819,7 +819,9 @@ export const TimesheetService = {
 export async function postJobCardDay(tx: Tx, card: {
   timesheetId: string | null; recipientId: string; workDate: string; clockIn: Date; clockOut: Date;
   stretches: Array<{ stepId: string | null; activityId: string | null; start: Date; end: Date; note: string | null }>;
-  /** The reasons given on the card: the note of a day that runs late. */
+  /** Why the day ran late, as its person said; kept as the note of a day that does. */
+  lateReason: string | null;
+  /** The reasons on its jobs. With no late reason they are added to the note that says so: before migration 106 a late day's reason was given there. */
   reasons: string[]; filledById: string; deciderId: string;
 }): Promise<string> {
   const person = await personFor(tx, card.recipientId);
@@ -830,7 +832,8 @@ export async function postJobCardDay(tx: Tx, card: {
   }, card.timesheetId, new Set(card.stretches.flatMap((s) => s.activityId ?? [])), true);
   // A day that runs late keeps its reason. It is asked for when the card is sent, if HR has loaded the times by then; otherwise the approver sees there is none.
   const flags = dayFlags(card.workDate, card.stretches, rules, 0, card.clockOut);
-  const note = flags.noteNeeded ? card.reasons.join('; ').slice(0, 1000) || 'Approved with no reason given for running late.' : null;
+  const onJobs = card.reasons.length ? ` On its jobs: ${card.reasons.join('; ')}` : '';
+  const note = flags.noteNeeded ? card.lateReason ?? `Approved with no reason given for running late.${onJobs}`.slice(0, 1000) : null;
   const data = { clockIn: day.clockIn, clockOut: day.clockOut, note, submittedById: card.filledById, submittedAt: new Date() };
   const id = card.timesheetId ?? (await tx.timesheet.create({ data: { ...data, recipientId: card.recipientId, workDate: parseDay(card.workDate)!, recordedById: card.filledById } })).id;
   const from = card.timesheetId ? 'RETURNED' as const : null;

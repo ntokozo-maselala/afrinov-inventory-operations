@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1630, frontend 1886)
+npm test               # both workspaces (backend 1640, frontend 1889)
 npm run build          # both workspaces
 ```
 
@@ -373,7 +373,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
   82, 81, 80, 77; 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
   `QualityRecordKind` type, so after 80 is put back run 83, 93 and 96 again for its later values.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
@@ -429,9 +429,11 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `integration/project-control.real-http.test.ts`.
 - **A job card comes from the plan (ADR-073).** On from `projects.jobCardsFrom`
   (blank is off), `tickJobCards` (`project-control/job-card.job.ts`, every five
-  minutes) issues each worker's card, and closes one not sent by midnight at
-  the end of the next working day. Only its own person fills it in and sends
-  it. Only the project's manager or Admin gives out work (ADR-074): never add a path by which
+  minutes) issues each worker's card, and closes one not sent by
+  `projects.jobCardCutOff` (24:00) on the next working day. Only its own person fills it in and sends
+  it. A line needs a reason only over plan (`lineProblem`), and a day that runs late needs
+  its own `late_reason`; a deadline is always `cutOff(day, closed, cutOffAt)` with
+  `planSettings` (`projects.jobCardCutOff`), counted from today when a card goes out or is sent back late. Only the project's manager or Admin gives out work (ADR-074): never add a path by which
   someone gives themselves any. Weekend work is `day_off_work` (`setDayOffWork`, `giveOutDayOffWork`),
   under the `afrinov:job-cards` lock, taken before any row. Work planned that
   day joins today's card until it is sent or closed (`addNewWork`, never inside a plan's transaction). Pay is the clocked

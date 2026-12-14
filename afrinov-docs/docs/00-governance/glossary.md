@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-14 by="Ntokozo Maselala" body=8d5a44b8461c -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-14 by="Ntokozo Maselala" body=598c1b65109b -->
 
 # Glossary
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; terms added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control terms 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; the Timekeeper row (ADR-074) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; terms added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control terms 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; the Timekeeper row (ADR-074) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14
 
 Terms are defined the way they are used **in this documentation and target
 system**. Where the current spreadsheet uses a different word for the same
@@ -76,7 +76,8 @@ idea, that's noted — this becomes the AS-IS → TO-BE terminology bridge.
 | Hours for pay | A day's clocked hours less lunch; on an ordinary weekday none before the ordinary start unless approved work began then (ADR-073) | HR's own summary |
 | Unallocated time | Clocked time less lunch, less the hours worked on the card. Until the card is sent, less the hours planned; until HR loads the clock times, the standard day stands in for them; provisional until both are in (ADR-074) | Not planned, idle |
 | Over or under plan | Hours worked less hours planned on a sent card, line by line and for the day; never part of unallocated time (ADR-074) | — |
-| Cut-off | Midnight at the end of the next working day, when a job card not sent closes at zero (ADR-073) | — |
+| Cut-off | The time on the next working day when a job card not sent closes at zero: midnight at its end unless an Admin sets another (`projects.jobCardCutOff`, ADR-073, ADR-074) | — |
+| Late reason | Why a day ran past midnight or the overtime window: one for the day, apart from the reasons on its jobs (ADR-074) | — |
 | Working day (timesheet) | One person's day: clock-in, clock-out and stretches on schedule steps or workshop activities; DRAFT, SUBMITTED, RETURNED or APPROVED, with every step kept (ADR-060) | Paper timesheet |
 | Workshop activity | What time not on a project goes on: maintenance, cleaning, training, waiting (ADR-060) | — |
 | Overtime | Weekday time before the ordinary start (default 07:00) or from the overtime start (default 17:00), and all Saturday, Sunday and public holiday time, priced at its multiplier of the trade's rate; settings in Settings → Projects (ADR-060) | — |

@@ -85,6 +85,11 @@ export interface JobCard {
   holdUp: string | null;
   canFill: boolean;
   canTakeBack?: boolean;
+  /** Why the day ran past midnight or the overtime window, apart from its jobs' reasons. */
+  lateReason?: string | null;
+  /** The clock times run that late, so a reason may be needed; the server decides when it is sent. */
+  mayRunLate?: boolean;
+  /** Sent without it: the approver is told. */
   lateWithNoReason?: boolean;
   canDecide: boolean;
   canReopen: boolean;
@@ -154,10 +159,12 @@ export const hours = (minutes: number) => `${Number((minutes / 60).toFixed(2))} 
 /** Over the plan "+1 h", under it "−2 h"; a dash when nothing is known yet. */
 export const overUnder = (minutes: number | null) => (minutes === null ? '—' : minutes === 0 ? '0 h' : `${minutes > 0 ? '+' : '−'}${hours(Math.abs(minutes))}`);
 
-/** When a card closes: "midnight on Tue 8 Dec". The instant is the start of the day after, in South Africa. */
+/** When a card closes, in South African time: "12:00 on Tue 8 Dec", or "midnight on Tue 8 Dec" for the start of the day after. */
 export function dueText(dueAt: string): string {
-  const lastDay = new Date(Date.parse(dueAt) - 60_000);
-  return `midnight on ${lastDay.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' })}`;
+  const timeZone = 'Africa/Johannesburg';
+  const time = new Date(dueAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone });
+  const day = new Date(Date.parse(dueAt) - 60_000).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', timeZone });
+  return `${time === '00:00' ? 'midnight' : time} on ${day}`;
 }
 
 /** A line as it is being typed. */
@@ -170,7 +177,13 @@ export function readHours(text: string): number | null | undefined {
   return /^\d{1,4}(\.\d{1,2})?$/.test(t) ? Number(t) : undefined;
 }
 
-export function linesBody(on: ReadonlyArray<Pick<JobCardLine, 'id' | 'stepName'>>, drafts: LineDraft[]):
+/** Minutes a line is over plan as it is typed, 0 when it isn't: above 0 it needs a reason, as the server asks (C-3). */
+export function minutesOver(line: Pick<JobCardLine, 'plannedMinutes'>, d: LineDraft): number {
+  return Math.max(0, Math.round((readHours(d.worked) ?? 0) * 60) - line.plannedMinutes);
+}
+
+/** What is typed, as the server takes it, or what to put right. A missing reason stops only `send`. */
+export function linesBody(on: ReadonlyArray<Pick<JobCardLine, 'id' | 'stepName' | 'plannedMinutes'>>, drafts: LineDraft[], send: boolean):
   | { lines: Array<{ id: string; workedHours: number | null; outcome: Outcome | null; leftHours: number | null; reason: string | null }> }
   | { problem: string } {
   const lines = [];
@@ -180,6 +193,8 @@ export function linesBody(on: ReadonlyArray<Pick<JobCardLine, 'id' | 'stepName'>
     if (worked === undefined || left === undefined) return { problem: `${on[i]!.stepName}: give hours as a number, such as 2.5.` };
     if (worked !== null && worked > 24) return { problem: `${on[i]!.stepName}: a day has 24 hours.` };
     if (left !== null && left > 9999) return { problem: `${on[i]!.stepName}: at most 9999 hours still needed.` };
+    const over = minutesOver(on[i]!, d);
+    if (send && over > 0 && !d.reason.trim()) return { problem: `${on[i]!.stepName}: it took ${hours(over)} longer than planned. Say why.` };
     lines.push({ id: on[i]!.id, workedHours: worked, outcome: d.outcome || null, leftHours: left, reason: d.reason.trim() || null });
   }
   return { lines };

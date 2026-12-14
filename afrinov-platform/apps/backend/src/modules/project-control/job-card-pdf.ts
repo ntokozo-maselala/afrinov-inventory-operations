@@ -9,7 +9,7 @@ const M = 36;
 const INK = '#0f172a';
 const LINE = '#94a3b8';
 const PLAN = '#f1f5f9';
-const COLUMNS: Array<[string, number]> = [['Code', 72], ['Project and task', 228], ['Planned', 54], ['Hours worked', 62], ['Finished? (Yes / No / Not started)', 112], ['Hours still needed', 72], ['Reason, if different', W - 2 * M - 600]];
+const COLUMNS: Array<[string, number]> = [['Code', 72], ['Project and task', 228], ['Planned', 54], ['Hours worked', 62], ['Finished? (Yes / No / Not started)', 112], ['Hours still needed', 72], ['Reason, if over plan', W - 2 * M - 600]];
 
 const h = (minutes: number) => `${Number((minutes / 60).toFixed(2))} h`;
 

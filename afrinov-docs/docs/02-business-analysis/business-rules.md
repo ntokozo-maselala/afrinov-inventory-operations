@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-14 by="Ntokozo Maselala" body=24848cf32b6f -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-14 by="Ntokozo Maselala" body=cd986870b57c -->
 
 # Business Rules
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rules added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control rules 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rules added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control rules 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14
 
 Rules inferred from the spreadsheet's structure and formulas, to be
 confirmed with the business owner (see assumptions register). The last
@@ -49,7 +49,8 @@ column says how the platform implements each rule today.
 | (new, no ID) | Every clocked hour, less lunch, is either worked on allocated work or unallocated; there is no third kind, and unallocated time changes nobody's pay | Owner, 14 Dec 2026 (ADR-074) | `cardTotals`, read by the card, Who is busy, Timesheets, the printed card and Excel; `paidSplit` never reads it |
 | (new, no ID) | A card's project hours come only from the project's plan: its crews, and the weekend or closed-day work given out on its steps | Owner, 14 Dec 2026 (ADR-074) | `workFor` reads the plan; `issue`, `addNewWork` and `giveOutDayOffWork` write the lines; nothing else does |
 | (new, no ID) | Only its own person fills in, sends or takes back a timesheet | Owner, 8 Dec 2026 (ADR-073) | `needOwn` on the card; `needOwnDay` on a day without one once job cards start |
-| (new, no ID) | A timesheet not sent by midnight at the end of the next working day counts as zero for the job | ADR-073 | `tickJobCards` closes the card; the Workshop Manager or the Director may reopen it |
+| (new, no ID) | A job that took longer than planned needs a reason, from the first minute, and nothing else on a card does; a day that runs past midnight or the overtime window needs one of its own, once HR's clock times are in | Owner, 14 Dec 2026 (ADR-074) | `lineProblem` and `runsLate` when the card is sent; without HR's clock times the approver is told a late reason is missing |
+| (new, no ID) | A timesheet not sent by its deadline, midnight at the end of the next working day unless an Admin changes the time in Settings (06:00 to 24:00; a card already out keeps its deadline), counts as zero for the job | ADR-073, ADR-074 | `cutOff` with `projects.jobCardCutOff`; `tickJobCards` closes the card; the Workshop Manager or the Director may reopen it |
 | (new, no ID) | Once job cards start, a crewed step's percentage is worked out from approved time and the hours left, never typed; a step with no crew keeps its typed one | ADR-073 | `settleProgress`; 100% only once everyone on the step says it is finished, or Stores has received the order it waits for |
 | (new, no ID) | Hours for pay come from the clock, less lunch; clocking in early on a weekday isn't paid unless approved work began then | ADR-073 | `paidSplit`; lunch and overtime times are settings, kept with an approved day |
 | (new, no ID) | Rand figures of a job go only to management and its own manager | ADR-060 | Cut on the server (`controlViewer`): `view:project_budget` or the project's manager; margin also needs `view:sales_rfq` |

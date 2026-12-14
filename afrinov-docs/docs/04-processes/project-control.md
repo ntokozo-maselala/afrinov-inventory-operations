@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=9d75bd35d0c3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=425ec62199ee -->
 
 # Process: Project Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14
 
 How a job is measured against what Sales sold it for: the quotation the client
 ordered becomes the project's budget, the project manager plans a crew with
@@ -99,7 +99,11 @@ day by hand.
 3. The worker fills in hours and whether each job is finished, on a phone.
    Nobody else can fill it in or send it for them. A worker's account is linked to their name on Recipients. Work can't be
    added to the card or taken off it: only the project's manager or an Admin gives
-   out work (ADR-074). A card with nothing on it is sent as it is. One sent by
+   out work (ADR-074). A card with nothing on it is sent as it is.
+   A job that took longer than planned needs a reason, from the first minute; any
+   other line may have a note. A day that ran past midnight or the overtime hours
+   needs one reason of its own when HR's clock times are in; sent before that, the
+   approver is told if it is missing. One sent by
    mistake is taken back until it is decided.
 4. HR (`load:clock_times`) uploads the clocking system's Excel file, or types the
    clock times, and marks who is on leave, sick or absent: they get no card.
@@ -111,11 +115,11 @@ day by hand.
 6. Work on a weekend or other closed day is given out by the project's manager:
    *Weekend* beside a step takes the day and the hours of people on its crew. Their
    cards go out when that day begins, or at once if it has, until its cut-off, so
-   a Saturday call-out can be put in on Monday. The worker says why it was done on
-   a day off; it is then sent and agreed as any other.
+   a Saturday call-out can be put in on Monday. Such a card is filled in, sent and agreed as any other.
    *Everyone* names those with no sign-in, who can't fill in their own.
-7. A card not sent by midnight at the end of the next working day closes at
-   zero. The Workshop Manager or the Director may reopen one.
+7. A card not sent by its deadline closes at zero: midnight at the end of the
+   next working day, unless an Admin sets an earlier time under **Settings,
+   Projects**. A card already out keeps the deadline it was given. The Workshop Manager or the Director may reopen one.
 
 *Timesheets* lists every timesheet of a period and where it stands: approved,
 waiting for approval, sent back (with the reason), not sent yet or closed at
@@ -172,6 +176,7 @@ day with unallocated hours, and anyone with nothing worked for seven days.
 | PC-R08 | Stretches lie inside the clock times, never overlap, and are on a step or an activity, not both | `checkDay`; CHECK `time_entries_target_check` |
 | PC-R09 | Time is booked only to steps of started schedules (or done since) of open projects | `checkDay`, project row held `FOR SHARE` |
 | PC-R10 | A person's days never overlap each other (a night shift into the next day) | `checkDay` |
+| PC-R31 | A job card line needs a reason if, and only if, more was worked than planned, from the first minute; the day needs its own when it runs past midnight or the overtime window and HR's times are in | `lineProblem`, `runsLate` |
 | PC-R11 | A day is submitted only with its clock-out and at least one stretch, and a note when it runs past midnight or the overtime window | `TimesheetService.submit`; CHECK `timesheets_submitted_check` |
 | PC-R12 | A day is decided only by the Workshop Manager or the Director, never by anyone who recorded, changed or submitted it, nor the person whose day it is | `checkDecider` |
 | PC-R13 | Only approved time counts as booked; sent-back time counts nowhere. A job card sent and waiting counts as not approved, as a recorded day does | `control.service.ts`, `job-card.sent.ts` |

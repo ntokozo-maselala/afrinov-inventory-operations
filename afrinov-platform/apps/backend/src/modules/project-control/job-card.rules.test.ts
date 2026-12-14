@@ -14,32 +14,45 @@ const noLunch = readTimeRules({ 'projects.lunchMinutes': 0 });
 const at = (hhmm: string, day = '2026-12-07') => localInstant(day, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)));
 
 describe('the cut-off', () => {
-  it('is midnight at the end of the next working day', () => {
-    expect(localTimeText(cutOff('2026-12-07', none))).toBe('2026-12-09T00:00');
-    expect(localTimeText(cutOff('2026-12-11', none))).toBe('2026-12-15T00:00');
-    expect(localTimeText(cutOff('2026-12-11', new Set(['2026-12-14'])))).toBe('2026-12-16T00:00');
+  it.each([
+    // A Monday, a Friday, and a Friday before a closed Monday; by the South African clock.
+    ['2026-12-07', none, 1440, '2026-12-09T00:00'],
+    ['2026-12-11', none, 1440, '2026-12-15T00:00'],
+    ['2026-12-11', new Set(['2026-12-14']), 1440, '2026-12-16T00:00'],
+    ['2026-12-07', none, 720, '2026-12-08T12:00'],
+    ['2026-12-11', none, 720, '2026-12-14T12:00'],
+    ['2026-12-11', new Set(['2026-12-14']), 720, '2026-12-15T12:00'],
+  ])('of %s is at its time on the next working day', (day, closed, at, due) => {
+    expect(localTimeText(cutOff(day, closed, at))).toBe(due);
   });
 });
 
 describe('a timesheet line', () => {
-  const line = (o: Partial<LineFacts>): LineFacts => ({ name: 'Cut', plannedMinutes: 120, workedMinutes: 120, outcome: 'FINISHED', leftMinutes: null, reason: null, neededBefore: 120, ...o });
-  it('done as planned needs no reason', () => expect(lineProblem(line({}))).toBeNull());
+  const line = (o: Partial<LineFacts>): LineFacts => ({ name: 'Cut', plannedMinutes: 120, workedMinutes: 120, outcome: 'FINISHED', leftMinutes: null, reason: null, ...o });
+  it.each([
+    ['at plan', {}],
+    ['a minute under', { workedMinutes: 119 }],
+    ['far under', { workedMinutes: 15 }],
+    ['not started', { workedMinutes: 0, outcome: 'NOT_STARTED' as const }],
+    ['finished with no hours', { workedMinutes: 0 }],
+    ['more needed than was planned', { outcome: 'MORE_NEEDED' as const, leftMinutes: 600 }],
+    ['over, with the reason given', { workedMinutes: 180, reason: 'Plate arrived bent' }],
+  ])('%s needs no reason', (_, o) => expect(lineProblem(line(o))).toBeNull());
+  it.each([
+    ['a minute over', { workedMinutes: 121 }, /Cut: it took .* longer than planned\. Say why\./],
+    ['an hour over', { workedMinutes: 180 }, /^Cut: it took 1 h longer than planned\. Say why\.$/],
+    ['only spaces as the reason', { workedMinutes: 180, reason: '   ' }, /1 h longer/],
+    ['over, with more still needed', { workedMinutes: 180, outcome: 'MORE_NEEDED' as const, leftMinutes: 60 }, /1 h longer/],
+    ['nothing planned, with hours', { plannedMinutes: 0, workedMinutes: 60, hoursOnly: true, outcome: null }, /1 h longer/],
+  ])('%s needs a reason', (_, o, problem) => expect(lineProblem(line(o))).toMatch(problem));
   it.each([
     [{ workedMinutes: null }, /put in the hours/],
     [{ outcome: null }, /say whether it is finished/],
     [{ outcome: 'MORE_NEEDED' as const }, /how many hours/],
     [{ outcome: 'NOT_STARTED' as const }, /it has hours/],
-    [{ workedMinutes: 0 }, /no hours worked/],
-    [{ workedMinutes: 60 }, /Say why/],
-    [{ workedMinutes: 0, outcome: 'NOT_STARTED' as const }, /Say why/],
-    [{ outcome: 'MORE_NEEDED' as const, leftMinutes: 60 }, /Say why/],
-    [{ hoursOnly: true, outcome: null, extra: true }, /on a day off/],
   ])('%j', (o, problem) => expect(lineProblem(line(o))).toMatch(problem));
   it('work added before only a manager gave it out can be sent with no hours, as it can no longer be taken off', () => {
     expect(lineProblem(line({ hoursOnly: true, outcome: null, workedMinutes: 0 }))).toBeNull();
-  });
-  it('part of a longer job, going to plan, needs no reason', () => {
-    expect(lineProblem(line({ outcome: 'MORE_NEEDED', leftMinutes: 60, neededBefore: 180 }))).toBeNull();
   });
 });
 

@@ -24,6 +24,8 @@ export const jobCardSaveSchema = z.object({
   })).max(60),
   /** Send it for approval, not only save it. */
   send: z.boolean(),
+  /** Why the day ran past midnight or the overtime window; left out, it stays as it was. */
+  lateReason: z.string().max(500).nullable().optional(),
 });
 const MAX_REPORT_DAYS = 92;
 export const timesheetReportQuerySchema = z.object({
@@ -124,7 +126,7 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
     const body = parse(jobCardSaveSchema, req.body, 'timesheet');
     const actor = await cardActor(req);
     return idempotentMutation(req, reply, 'PUT /job-cards/:id', async (tx) => {
-      const run = (t: NonNullable<typeof tx>) => JobCardService.save(id, body.lines, body.send, actor, t);
+      const run = (t: NonNullable<typeof tx>) => JobCardService.save(id, body, actor, t);
       return { statusCode: 200, body: tx ? await run(tx) : await prisma.$transaction(run) };
     });
   });

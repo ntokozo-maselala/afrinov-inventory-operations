@@ -964,7 +964,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'put', path: '/job-cards/:id', tag: 'Timesheets', summary: "Fill in the timesheet beside a job card",
-    description: "Your own only, until the cut-off: midnight at the end of the next working day. Work can't be added to it or taken off it: `added` and `removed` are refused (400), as only the project's manager gives out work. A card with nothing on it can be sent. With `send`, every line needs its hours, whether it is finished, and a reason when it was more than 15 minutes from the plan. Retry-safe with an Idempotency-Key header.",
+    description: "Your own only, until the cut-off: the time in `projects.jobCardCutOff` on the next working day, midnight at its end unless an Admin changed it. Work can't be added to it or taken off it: `added` and `removed` are refused (400), as only the project's manager gives out work. A card with nothing on it can be sent. With `send`, every line needs its hours, whether it is finished, and a `reason` when more was worked than planned; on any other line `reason` is an optional note. A day that runs past midnight or the overtime window needs `lateReason`, once HR's clock times are in. Retry-safe with an Idempotency-Key header.",
     body: jobCardSaveSchema, errors: [400, 403, 404, 409],
   },
   {

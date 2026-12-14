@@ -1,7 +1,7 @@
 // Job cards (ADR-073): what each person sees, filling one in, agreeing one,
 // and loading clock times. Figures come from the server.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const { get, post, put, auth } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), auth: { roles: ['VIEWER'] as string[] } }));
@@ -69,14 +69,14 @@ describe('Job cards', () => {
     fireEvent.change(await cell('Hours worked'), { target: { value: '2' } });
     fireEvent.change(await cell('Is it finished?'), { target: { value: 'MORE_NEEDED' } });
     fireEvent.change(await cell('Hours still needed'), { target: { value: '6' } });
-    fireEvent.change(await cell('Reason, if different'), { target: { value: 'Saw broke' } });
+    fireEvent.change(await cell('Note, optional'), { target: { value: 'Saw broke' } });
     const figure = (name: string) => screen.getAllByText(name).find((x) => x.tagName === 'DT')!.nextSibling;
     expect(figure('Worked')).toHaveTextContent('2 h');
     expect(figure('Over or under plan')).toHaveTextContent('−4 h');
     expect(figure('Unallocated')).toHaveTextContent('2 hProvisional');
     expect(screen.getByText('25%', { exact: false })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [{ id: 'l1', workedHours: 2, outcome: 'MORE_NEEDED', leftHours: 6, reason: 'Saw broke' }] }, { idempotencyKey: expect.any(String) }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [{ id: 'l1', workedHours: 2, outcome: 'MORE_NEEDED', leftHours: 6, reason: 'Saw broke' }], lateReason: null }, { idempotencyKey: expect.any(String) }));
   });
 
   it('takes on work planned since it was opened, keeping what was typed', async () => {
@@ -111,12 +111,44 @@ describe('Job cards', () => {
   });
 
   it('keeps what was typed when the server refuses it', async () => {
-    put.mockRejectedValue({ code: 'VALIDATION_ERROR', message: 'Say why Cutting took longer.' });
+    put.mockRejectedValue({ code: 'VALIDATION_ERROR', message: 'Cutting: say whether it is finished.' });
     show();
-    fireEvent.change(await cell('Hours worked'), { target: { value: '7' } });
+    fireEvent.change(await cell('Hours worked'), { target: { value: '5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Say why Cutting took longer.');
-    expect(await cell('Hours worked')).toHaveValue('7');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cutting: say whether it is finished.');
+    expect(await cell('Hours worked')).toHaveValue('5');
+  });
+
+  it('asks for a reason only on a line over plan, and says so', async () => {
+    show();
+    fireEvent.change(await cell('Is it finished?'), { target: { value: 'FINISHED' } });
+    for (const under of ['6', '1']) {
+      fireEvent.change(await cell('Hours worked'), { target: { value: under } });
+      expect(await cell('Note, optional')).not.toBeRequired();
+    }
+    fireEvent.change(await cell('Hours worked'), { target: { value: '7' } });
+    const reason = await cell('Reason, required');
+    expect(reason).toBeRequired();
+    expect(reason).toBeInvalid();
+    expect(reason).toHaveAccessibleDescription('1 h over plan: a reason is required');
+    fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Cutting: it took 1 h longer than planned. Say why.');
+    expect(put).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('Why the day ran late')).not.toBeInTheDocument();
+  });
+
+  it('asks once why a day ran late when the clock times say so, and shows it to the approver', async () => {
+    mine = { person: sipho, startsOn: '2026-12-01', cards: [card({ lines: [], plannedMinutes: 0, mayRunLate: true, clock: { in: '2026-12-07T16:00', out: '2026-12-08T01:00' } })] };
+    show();
+    fireEvent.change(await screen.findByLabelText('Why the day ran late'), { target: { value: ' Night pour ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [], lateReason: 'Night pour' }, { idempotencyKey: expect.any(String) }));
+    auth.roles = ['WORKSHOP_MANAGER'];
+    waiting = [card({ status: 'SUBMITTED', canFill: false, canDecide: true, lateReason: 'Night pour' })];
+    cleanup();
+    show();
+    fireEvent.click(await screen.findByRole('tab', { name: 'To approve' }));
+    expect(await screen.findByText('Why the day ran late: Night pour')).toBeInTheDocument();
   });
 
   it('sends a card nothing was allocated to', async () => {
@@ -124,14 +156,15 @@ describe('Job cards', () => {
     show();
     expect(await screen.findByText(/Nothing was allocated to you/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [] }, { idempotencyKey: expect.any(String) }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [], lateReason: null }, { idempotencyKey: expect.any(String) }));
   });
 
   it('asks before sending more hours than the day while the clock times are not in', async () => {
     show();
     fireEvent.change(await cell('Hours worked'), { target: { value: '10' } });
     fireEvent.change(await cell('Is it finished?'), { target: { value: 'FINISHED' } });
-    fireEvent.change(await cell('Reason, if different'), { target: { value: 'Stayed late' } });
+    fireEvent.change(await cell('Reason, required'), { target: { value: 'Stayed late' } });
+    fireEvent.change(screen.getByLabelText('Why the day ran late'), { target: { value: 'Crane came late' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
     expect(screen.getByText(/10 h is more than the 8 h day/)).toBeInTheDocument();
     expect(put).not.toHaveBeenCalled();
@@ -141,7 +174,7 @@ describe('Job cards', () => {
     fireEvent.change(await cell('Hours worked'), { target: { value: '10' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'They are right, send it' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [{ id: 'l1', workedHours: 10, outcome: 'FINISHED', leftHours: null, reason: 'Stayed late' }] }, { idempotencyKey: expect.any(String) }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [{ id: 'l1', workedHours: 10, outcome: 'FINISHED', leftHours: null, reason: 'Stayed late' }], lateReason: 'Crane came late' }, { idempotencyKey: expect.any(String) }));
   });
 
   it('takes a sent timesheet back', async () => {

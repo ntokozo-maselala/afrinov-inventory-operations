@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-14 by="Ntokozo Maselala" body=93d9e72926ff -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-14 by="Ntokozo Maselala" body=0636fa076748 -->
 
 # Database Schema
 
@@ -119,13 +119,14 @@ ADR-060 (migrations 88, 89 and 90; 89 and 90 have tested rollbacks, 88 none, as 
 | `timesheet_events` (TimesheetEvent) | timesheet_id, seq, kind, actor_id, at, from_status, to_status, reason, snapshot (JSON) | (timesheet_id, seq) unique, seq ≥ 1; only added. A draft never submitted can be discarded: its events go with it (cascade), and its last state, without rates or costs, is kept in the audit log (`TIMESHEET_DISCARD`) |
 | `project_step_links` (ProjectStepLink, ADR-073, migration 101) | step_id, after_id | the step starts after the other finishes; the service refuses a circle. `project_steps` gains phase and order_id, `project_step_crew` hours_per_day and left_minutes |
 | `clock_times` (ClockTime, ADR-073, migration 101) | recipient_id, work_date, clock_in, clock_out, loaded_by_id (who loaded it) | one a person a day; no clock_out counts as zero |
-| `job_cards` (JobCard, ADR-073) | recipient_id, work_date, status (OPEN, SUBMITTED, RETURNED, APPROVED, CLOSED), day_minutes, day_off (migration 102), issued_at, due_at | one a person a day; day_off: for work given out on a weekend or other closed day (ADR-074; before it, started by its person) |
+| `job_cards` (JobCard, ADR-073) | recipient_id, work_date, status (OPEN, SUBMITTED, RETURNED, APPROVED, CLOSED), day_minutes, day_off (migration 102), issued_at, due_at, late_reason (migration 106) | one a person a day; day_off: for work given out on a weekend or other closed day (ADR-074; before it, started by its person) |
 | `day_off_work` (DayOffWork, ADR-074, migration 105) | step_id, recipient_id, work_date, minutes, set_by_id, updated_at | unique together: step, person, day; CHECK `day_off_work_minutes_check`: above 0, at most 1440; goes with its step |
 | `job_card_lines` (JobCardLine, ADR-073) | card_id, position, step_id or activity_id, added (migration 102), planned_minutes, worked_minutes, outcome (FINISHED, MORE_NEEDED, NOT_STARTED), left_minutes, reason | planned work is fixed once on the card, and work planned that day is added until it is sent or passes due_at, to a day_off card only from `day_off_work`; added: put on by its person, before ADR-074; CHECK: a step or an activity, never both; at most one line per step or activity on a card |
 | `absences` (Absence, ADR-073, migration 102) | recipient_id, work_date, kind (LEAVE, SICK, ABSENT), marked_by_id | one a person a day; marked by HR, so no card goes out |
 | `clocking_people` (ClockingPerson, ADR-073, migration 103) | person_no, name, recipient_id, set_by_id | (person_no, name) unique; who someone in the clocking file is here, null when left out |
 
 Migration 104 adds no table: it inserts the two lunch settings, `projects.lunchFrom` and `projects.lunchMinutes`.
+Migration 106 adds `job_cards.late_reason`, optional text, and the setting `projects.jobCardCutOff`, starting at 24:00.
 
 ## Inventory ledger
 | Table (model) | Key columns | Constraints and notes |

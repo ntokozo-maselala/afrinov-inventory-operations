@@ -33,6 +33,8 @@ describe('validating a setting before it is saved', () => {
   it('checks lunch: when it starts, and minutes from 0 to 120', () => {
     expect(validateSetting(def('projects.lunchFrom', 'string'), '12:30')).toBeNull();
     expect(validateSetting(def('projects.lunchFrom', 'string'), '09:00')).toBe('Must be from 10:00 to 15:00.');
+    expect(validateSetting(def('projects.jobCardCutOff', 'string'), '24:00')).toBeNull();
+    expect(validateSetting(def('projects.jobCardCutOff', 'string'), '05:00')).toBe('Must be from 06:00 to 24:00.');
     expect(validateSetting(def('projects.lunchMinutes', 'number'), 0)).toBeNull();
     expect(validateSetting(def('projects.lunchMinutes', 'number'), 30)).toBeNull();
     expect(validateSetting(def('projects.lunchMinutes', 'number'), 121)).toBe('Must be between 0 and 120.');
