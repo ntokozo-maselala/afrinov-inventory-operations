@@ -637,11 +637,102 @@ describe('Job cards on a real working day', () => {
     const made = await timekeeper<{ id: string }>('POST', '/timesheets', { recipientId: w.id, workDate: day, clockIn: `${day}T07:00`, clockOut: `${day}T11:00`, entries: [{ start: `${day}T07:00`, end: `${day}T11:00`, stepId: j.step('A') }] });
     await timekeeper('POST', `/timesheets/${made.body.id}/submit`);
     await from('2026-01-01');
+    expect((await clock(day, w.id, '07:00', '11:00')).status).toBe(200);
     expect((await wm('POST', `/timesheets/${made.body.id}/approve`)).status).toBe(200);
     expect((await step(j.step('A'))).progress).toBe(99);
     await agreed(w, '2026-03-09', [[0, 'FINISHED', null, 'Finished on Saturday']]);
     expect((await step(j.step('A'))).progress).toBe(100);
     expect((await wm('POST', `/timesheets/${made.body.id}/reopen`, { reason: 'Wrong' })).status).toBe(200);
+  });
+
+  describe('a day recorded without a card', () => {
+    const day = '2026-03-04';
+    interface Recorded { id: string; status: string; clockIn: string; clockOut: string; note: string | null; holdUp: string | null; hrClock: { in: string; out: string | null } | null }
+    async function sent(id: string, start = '07:00', end = '15:00', on = day) {
+      await from('');
+      const made = await timekeeper<Recorded>('POST', '/timesheets', {
+        recipientId: id, workDate: on, clockIn: `${on}T${start}`, clockOut: `${on}T${end}`, entries: [{ start: `${on}T${start}`, end: `${on}T${end}`, activityId: activity }],
+      });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+      expect((await timekeeper('POST', `/timesheets/${made.body.id}/submit`)).status).toBe(200);
+      await from('2026-01-01');
+      return made.body.id;
+    }
+    const read = async (id: string) => (await wm<Recorded>('GET', `/timesheets/${id}`)).body;
+    const decide = async (id: string) => {
+      const r = await wm<Recorded & Err>('POST', `/timesheets/${id}/approve`);
+      return [r.status, r.status === 200 ? r.body.status : r.body.error.message];
+    };
+    const listed = async (id: string) => (await hr<{ people: Array<{ recipient: { id: string }; locked: boolean }> }>('GET', `/clock-times/${day}`)).body.people.find((p) => p.recipient.id === id);
+
+    it('waits for HR, a clock-out, hours that fit and times inside, then keeps what HR has', async () => {
+      const w = await worker();
+      const id = await sent(w.id);
+      const waits = async (why: RegExp) => {
+        expect(await decide(id)).toEqual([409, expect.stringMatching(why)]);
+        expect((await wm<Recorded[]>('GET', '/timesheets/waiting')).body.find((d) => d.id === id)!.holdUp).toMatch(why);
+        expect((await timesheetReport({ from: day, to: day, recipientId: w.id })).rows[0]!.note).toMatch(why);
+      };
+      await waits(/HR hasn't loaded the clock times/);
+      expect((await clock(day, w.id, '07:00', null)).status).toBe(200);
+      await waits(/No clock-out/);
+      expect((await clock(day, w.id, '07:00', '15:00')).status).toBe(200);
+      await waits(/8 h worked, but only 7 h clocked less lunch/);
+      expect((await clock(day, w.id, '07:05', '17:00')).status).toBe(200);
+      await waits(/outside HR's clock times, 07:05 to 17:00/);
+      expect((await clock(day, w.id, '06:55', '16:04')).status).toBe(200);
+      expect(await read(id)).toMatchObject({ holdUp: null, clockIn: `${day}T07:00`, hrClock: { in: `${day}T06:55`, out: `${day}T16:04` } });
+      expect(await decide(id)).toEqual([200, 'APPROVED']);
+      expect(await read(id)).toMatchObject({ clockIn: `${day}T06:55`, clockOut: `${day}T16:04`, holdUp: null, hrClock: null });
+      // Approved on these, so they stay until it is reopened.
+      expect((await listed(w.id))!.locked).toBe(true);
+      expect((await clock(day, w.id, '07:00', '10:00')).body.error.message).toMatch(/is approved, so the clock times stay/);
+      expect((await wm('POST', `/timesheets/${id}/reopen`, { reason: 'Wrong day' })).status).toBe(200);
+      expect((await clock(day, w.id, '07:00', '10:00')).status).toBe(200);
+    });
+
+    it('says so when the clock times run late and nobody said why', async () => {
+      const w = await worker();
+      const id = await sent(w.id, '16:00', '23:00');
+      expect((await clock(day, w.id, '16:00', '00:30', { night: true })).status).toBe(200);
+      expect(await decide(id)).toEqual([200, 'APPROVED']);
+      expect((await read(id)).note).toBe('Approved with no reason given for running late.');
+    });
+
+    it('refuses clock times that run into the next day recorded', async () => {
+      const w = await worker();
+      const id = await sent(w.id, '16:00', '22:00');
+      await sent(w.id, '05:00', '08:00', '2026-03-05');
+      expect((await clock(day, w.id, '16:00', '05:30', { night: true })).status).toBe(200);
+      expect(await decide(id)).toEqual([400, expect.stringMatching(/overlaps the day recorded for 2026-03-05/)]);
+    });
+
+    it('leaves a day approved before the rule as it is, and HR can still load its times once', async () => {
+      const w = await worker();
+      const id = await sent(w.id);
+      await prisma.timesheet.update({ where: { id }, data: { status: 'APPROVED', decidedAt: new Date() } });
+      expect((await clock(day, w.id, '07:00', '16:00')).status).toBe(200);
+      expect(await read(id)).toMatchObject({ status: 'APPROVED', clockOut: `${day}T15:00` });
+      expect((await clock(day, w.id, '07:00', '12:00')).status).toBe(409);
+    });
+
+    it('lets HR load the times of someone who has left since', async () => {
+      const w = await worker();
+      const id = await sent(w.id);
+      await prisma.recipient.update({ where: { id: w.id }, data: { active: false } });
+      expect(await listed(w.id)).toBeDefined();
+      expect((await clock(day, w.id, '07:00', '16:00')).status).toBe(200);
+      expect(await decide(id)).toEqual([200, 'APPROVED']);
+    });
+
+    it('is never approved on times HR is changing at that moment', async () => {
+      const w = await worker();
+      const id = await sent(w.id);
+      expect((await clock(day, w.id, '07:00', '16:00')).status).toBe(200);
+      const [decided, changed] = await Promise.all([decide(id), clock(day, w.id, '07:00', '12:00')]);
+      // Whichever came first, the other is refused.
+      expect([decided[0], changed.status].sort()).toEqual([200, 409]);
+    });
   });
 
   it('a job someone else finished is done with no hours', async () => {

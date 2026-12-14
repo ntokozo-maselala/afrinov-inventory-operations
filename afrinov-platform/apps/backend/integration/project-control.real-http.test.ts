@@ -81,6 +81,9 @@ describe('Project Control over real HTTP', () => {
   const timekeeper = () => as('timekeeper', 'TIMEKEEPER');
   const store = () => as('store', 'STORE_CONTROLLER');
   const manager = () => as('manager', 'VIEWER');
+  /** HR's clock times, which a day waits for (ADR-074). */
+  const clocked = async (recipientId: string, day: string, clockIn: string, clockOut: string, night = false) =>
+    expect((await (await as('hr', 'HR')).api('PUT', `/clock-times/${day}`, { people: [{ recipientId, clockIn, clockOut, night }] })).status).toBe(200);
 
   /** A Sales RFQ for the hydraulic power unit and two accumulator skids, submitted and approved. */
   async function approvedQuote(skidHoursGA: number): Promise<string> {
@@ -324,6 +327,8 @@ describe('Project Control over real HTTP', () => {
       expect((await tk('POST', `/timesheets/${thaboTue.id}/submit`)).status).toBe(200);
       const waiting = await wm<Array<{ id: string; canDecide: boolean }>>('GET', '/timesheets/waiting');
       expect(waiting.body.find((d) => d.id === thaboTue.id)?.canDecide).toBe(true);
+      // Half an hour's lunch was recorded and an hour is taken off, so HR's times hold the extra half hour.
+      await clocked(thabo, '2026-11-24', '07:00', '19:30');
       const approved = await wm<Day>('POST', `/timesheets/${thaboTue.id}/approve`, undefined, { 'Idempotency-Key': `approve-${run}` });
       expect(approved.status, JSON.stringify(approved.body)).toBe(200);
       expect(approved.body.status).toBe('APPROVED');
@@ -349,6 +354,7 @@ describe('Project Control over real HTTP', () => {
       const back = await d<Day>('POST', `/timesheets/${made.body.id}/return`, { reason: 'Maintenance was on the press, say which' });
       expect(back.body).toMatchObject({ status: 'RETURNED', returnReason: 'Maintenance was on the press, say which' });
       expect((await wm('POST', `/timesheets/${made.body.id}/submit`)).status).toBe(200);
+      await clocked(thabo, '2026-11-25', '07:00', '16:00');
       expect((await d('POST', `/timesheets/${made.body.id}/approve`)).status).toBe(200);
       const reopened = await d<Day>('POST', `/timesheets/${made.body.id}/reopen`, { reason: 'The welding was 3 hours' });
       expect(reopened.body.status).toBe('RETURNED');
@@ -360,6 +366,7 @@ describe('Project Control over real HTTP', () => {
     it('approves Sipho\'s night, and lists the days not recorded', async () => {
       const wm = (await workshop()).api;
       const nights = await wm<Day[]>('GET', `/timesheets?from=2026-11-27&to=2026-11-27&recipientId=${sipho}`);
+      await clocked(sipho, '2026-11-27', '22:00', '02:00', true);
       expect((await wm('POST', `/timesheets/${nights.body[0]!.id}/approve`)).status).toBe(200);
       const missing = await wm<{ missing: Array<{ workDate: string; people: Array<{ id: string }> }> }>('GET', '/timesheets/missing?from=2026-11-23&to=2026-11-27');
       expect(missing.status).toBe(200);

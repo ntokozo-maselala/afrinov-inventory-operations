@@ -20,7 +20,7 @@ import { Errors } from '../../shared/errors.js';
 import { saDayOf, saToday } from '../../shared/dates.js';
 import { dayKey, isWorkingDay, parseDay, type ClosedDays } from '../../shared/working-days.js';
 import { approvedMinutes, jobCardsFrom, leftOf, planSettings, settlePlan, settleProgress } from '../operations/schedule-plan.service.js';
-import { LONG_SHIFT_MINUTES, atWorkMinutes, cardTotals, cutOff, dayShare, hoursText, layOut, lineProblem, percentDone, varianceOf, type Lunch, type Outcome } from './job-card.rules.js';
+import { LONG_SHIFT_MINUTES, atWorkMinutes, cardTotals, clockHoldUp, cutOff, dayShare, hoursText, layOut, lineProblem, percentDone, varianceOf, type Lunch, type Outcome } from './job-card.rules.js';
 import { PEOPLE_TYPES, TIME_APPROVER_ROLES, postJobCardDay, reopenJobCardDay, rolesOf, timeRules } from './timesheet.service.js';
 import { clockText, dayFlags, keptRules, localInstant, localTimeText, parseClock, type TimeRules } from './time-rules.js';
 
@@ -95,11 +95,7 @@ export async function rulesOfCards(db: Db, cards: ReadonlyArray<{ status: JobCar
 
 /** Why a sent card can't be approved yet, or null. */
 export function holdUp(c: Parameters<typeof cardTotals>[0], clock: Clock | undefined, lunch: Lunch): string | null {
-  if (c.status !== 'SUBMITTED') return null;
-  if (!clock) return "HR hasn't loaded the clock times yet.";
-  if (!clock.clockOut) return 'No clock-out: the day counts as zero until HR puts it right.';
-  const t = cardTotals(c, clock, lunch);
-  return t.bookedMinutes > t.atWorkMinutes ? `${hoursText(t.bookedMinutes)} worked, but only ${hoursText(t.atWorkMinutes)} clocked less lunch. Send it back.` : null;
+  return c.status === 'SUBMITTED' ? clockHoldUp(clock, cardTotals(c, clock, lunch).bookedMinutes, lunch) : null;
 }
 
 /** Whether a day with these hours worked runs past midnight, or the overtime window: it needs one reason, apart from its jobs'. */
@@ -522,14 +518,15 @@ export const JobCardService = {
   async clockTimes(workDate: string) {
     const day = parseDay(workDate)!;
     const person = { select: { id: true, name: true, labourRate: { select: { role: true } } } } as const;
-    const [rules, people, rows, approved, absences, gone] = await Promise.all([
+    const [rules, people, rows, approved, absences, gone, daysApproved] = await Promise.all([
       timeRules(),
       prisma.recipient.findMany({ where: CARD_PEOPLE, ...person, orderBy: { name: 'asc' } }),
       prisma.clockTime.findMany({ where: { workDate: day }, include: { recipient: person } }),
       prisma.jobCard.findMany({ where: { workDate: day, status: 'APPROVED' }, select: { recipientId: true } }),
       prisma.absence.findMany({ where: { workDate: day } }),
-      // Someone who has left since is there while they have a card that day.
-      prisma.recipient.findMany({ where: { NOT: CARD_PEOPLE, jobCards: { some: { workDate: day } } }, ...person, orderBy: { name: 'asc' } }),
+      // Someone who has left since is there while they have a card, or a day recorded without one, that day.
+      prisma.recipient.findMany({ where: { NOT: CARD_PEOPLE, OR: [{ jobCards: { some: { workDate: day } } }, { timesheets: { some: { workDate: day } } }] }, ...person, orderBy: { name: 'asc' } }),
+      prisma.timesheet.findMany({ where: { workDate: day, status: 'APPROVED', jobCard: null }, select: { recipientId: true } }),
     ]);
     const all = [...people, ...gone];
     for (const r of rows) if (!all.some((p) => p.id === r.recipientId)) all.push(r.recipient);
@@ -546,7 +543,7 @@ export const JobCardService = {
           atWorkMinutes: r ? atWorkMinutes(r, rules) : null,
           absence: absences.find((x) => x.recipientId === p.id)?.kind ?? null,
           /** Their timesheet is approved, so the times stay. */
-          locked: approved.some((c) => c.recipientId === p.id),
+          locked: approved.some((c) => c.recipientId === p.id) || (!!r?.clockOut && daysApproved.some((t) => t.recipientId === p.id)),
         };
       }),
     };
@@ -617,12 +614,16 @@ export const JobCardService = {
         const where = { recipientId_workDate: { recipientId: r.recipientId, workDate: day } };
         await tx.$queryRaw`SELECT 1 FROM "job_cards" WHERE "recipient_id" = ${r.recipientId} AND "work_date" = ${workDate}::date FOR UPDATE`;
         const card = await tx.jobCard.findUnique({ where, select: { id: true, status: true, lines: { select: { workedMinutes: true } } } });
+        // Held as its approval holds it, so a day isn't approved on times being changed.
+        await tx.$queryRaw`SELECT 1 FROM "timesheets" WHERE "recipient_id" = ${r.recipientId} AND "work_date" = ${workDate}::date FOR UPDATE`;
         const old = await tx.clockTime.findUnique({ where });
         if (show(old?.clockIn) === show(clockIn) && show(old?.clockOut) === show(clockOut)) continue;
         if (clockIn && clockOut && !r.long && clockOut.getTime() - clockIn.getTime() > LONG_SHIFT_MINUTES * 60_000) {
           throw Errors.validation(`${person.name}: ${r.clockIn} to ${r.clockOut} is ${hoursText((clockOut.getTime() - clockIn.getTime()) / 60_000)}. Check the times, then confirm it.`);
         }
-        if (card?.status === 'APPROVED') throw Errors.invalidState(`${person.name}'s timesheet of ${workDate} is approved, so the clock times stay. Have it reopened first.`);
+        // A day recorded without a card keeps the times it was approved on; one approved before it waited for HR can still be given them.
+        const dayApproved = !!old?.clockOut && (await tx.timesheet.count({ where: { recipientId: r.recipientId, workDate: day, status: 'APPROVED', jobCard: null } })) > 0;
+        if (card?.status === 'APPROVED' || dayApproved) throw Errors.invalidState(`${person.name}'s timesheet of ${workDate} is approved, so the clock times stay. Have it reopened first.`);
         // They were at work, so it was no absence.
         if (clockIn) await tx.absence.deleteMany({ where: { recipientId: r.recipientId, workDate: day } });
         if (!clockIn) await tx.clockTime.delete({ where });

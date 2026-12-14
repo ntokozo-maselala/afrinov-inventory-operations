@@ -265,7 +265,7 @@ function DayDialog({ workDate, person, day, suggestions, ordinaryStart, canRecor
           {editable && <Button variant="secondary" loading={busy} onClick={() => void save(false)}>Save draft</Button>}
           {editable && <Button variant="primary" loading={busy} onClick={() => void save(true)}>Submit for approval</Button>}
           {canApprove && status === 'SUBMITTED' && <Button variant="secondary" loading={busy} onClick={() => void decide('return')}>Send back</Button>}
-          {canApprove && status === 'SUBMITTED' && <Button variant="primary" loading={busy} onClick={() => void decide('approve')}>Approve</Button>}
+          {canApprove && status === 'SUBMITTED' && <Button variant="primary" loading={busy} disabled={!!current?.holdUp} onClick={() => void decide('approve')}>Approve</Button>}
           {canApprove && status === 'APPROVED' && <Button variant="secondary" loading={busy} onClick={() => void decide('reopen')}>Reopen for correction</Button>}
         </>
       )}
@@ -278,6 +278,9 @@ function DayDialog({ workDate, person, day, suggestions, ordinaryStart, canRecor
             {current.returnReason && status === 'RETURNED' && <span className="text-warning-700">Sent back: {current.returnReason}</span>}
           </div>
         )}
+        {current && status === 'SUBMITTED' && (current.holdUp
+          ? <p className="text-sm text-warning-700">{current.holdUp}</p>
+          : current.hrClock?.out && <p className="text-sm text-surface-600">HR’s clock times: {clockOf(current.hrClock.in, workDate)} to {clockOf(current.hrClock.out, workDate)}. They are kept as the day’s when it is approved.</p>)}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Field label="Clock-in" htmlFor="day-in" required>
             <Input id="day-in" type="time" value={clockIn} onChange={(e) => setClockIn(e.target.value)} disabled={!editable} />
@@ -409,7 +412,7 @@ export function DaysWaiting({ canRecord, canApprove }: { canRecord: boolean; can
               <td className="py-2 px-2">{d.recipient.name}</td>
               <td className="py-2 px-2 text-right text-num">{minutesText(d.totals.workedMinutes)}</td>
               <td className="py-2 px-2 text-right text-num">{minutesText(d.totals.overtimeMinutes)}</td>
-              <td className="py-2 px-2"><FlagBadges day={d} /></td>
+              <td className="py-2 px-2"><FlagBadges day={d} />{d.holdUp && <div className="text-xs text-warning-700 max-w-xs">{d.holdUp}</div>}</td>
               <td className="py-2 px-2">{d.recordedBy.name}</td>
               <td className="py-2 px-3 text-right">
                 <Button size="sm" variant={d.canDecide ? 'primary' : 'secondary'} onClick={() => setOpen(d)}>{d.canDecide ? 'Decide' : 'Open'}</Button>

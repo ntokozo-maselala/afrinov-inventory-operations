@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import type { JobCardStatus } from '@prisma/client';
 import { parseDay } from '../../shared/working-days.js';
-import { atWorkMinutes, cardTotals, cutOff, dayShare, layOut, lineProblem, paidSplit, percentDone, type LineFacts } from './job-card.rules.js';
+import { atWorkMinutes, cardTotals, cutOff, dayHoldUp, dayShare, layOut, lineProblem, paidSplit, percentDone, type LineFacts } from './job-card.rules.js';
 import { localInstant, localTimeText, readTimeRules } from './time-rules.js';
 
 const none = new Set<string>();
@@ -77,6 +77,17 @@ describe('hours', () => {
     expect(atWorkMinutes({ clockIn: at('07:00'), clockOut: at('16:00') }, half)).toBe(510);
     expect(atWorkMinutes({ clockIn: at('07:00'), clockOut: at('12:45') }, half)).toBe(330);
     expect(atWorkMinutes({ clockIn: at('07:00'), clockOut: at('16:00') }, noLunch)).toBe(540);
+  });
+  it('a day recorded without a card waits for HR\'s times, and fits inside them', () => {
+    const work = (from: string, to: string, minutes: number) => [{ startsAt: at(from), endsAt: at(to), minutes }];
+    const hr = (from: string, to: string | null) => ({ clockIn: at(from), clockOut: to ? at(to) : null });
+    const day = work('07:00', '15:00', 480);
+    expect(dayHoldUp(undefined, day, std)).toMatch(/hasn't loaded/);
+    expect(dayHoldUp(hr('07:00', null), day, std)).toMatch(/No clock-out/);
+    expect(dayHoldUp(hr('07:00', '15:59'), day, std)).toMatch(/8 h worked, but only 7.98 h clocked less lunch/);
+    expect(dayHoldUp(hr('07:00', '16:00'), day, std)).toBeNull();
+    expect(dayHoldUp(hr('07:01', '17:00'), day, std)).toBe("Work from 07:00 to 15:00 falls outside HR's clock times, 07:01 to 17:00. Send it back.");
+    expect(dayHoldUp(hr('06:00', '14:59'), work('08:00', '15:00', 420), std)).toMatch(/outside HR's clock times/);
   });
   it('a night shift loses no lunch', () => {
     expect(atWorkMinutes({ clockIn: at('22:00'), clockOut: at('06:00', '2026-12-08') }, std)).toBe(480);

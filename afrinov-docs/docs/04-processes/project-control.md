@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=09957e173bff -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=000695693a44 -->
 
 # Process: Project Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14
 
 How a job is measured against what Sales sold it for: the quotation the client
 ordered becomes the project's budget, the project manager plans a crew with
@@ -74,7 +74,10 @@ capacity by month, overtime by person and project, the project report
    workshop activity), then submits it.
 4. **The Workshop Manager approves it.** *To approve* lists the
    days submitted. The Workshop Manager approves a day, or sends it back
-   saying what to put right. Nobody decides on a day they recorded, changed
+   saying what to put right. A day waits for HR's clock times, with a clock-out: it
+   can't be approved while its hours are more than they hold less lunch, or fall
+   outside them, and the screen says which. HR's times are then kept as the day's,
+   and HR can't change them unless it is reopened (ADR-074). Nobody decides on a day they recorded, changed
    or submitted, or on their own day: one the Workshop Manager recorded is
    approved by the Director (or by another Workshop Manager, where there is
    one). An approved day found wrong is reopened with a reason,
@@ -184,6 +187,7 @@ day with unallocated hours, and anyone with nothing worked for seven days.
 | PC-R31 | A job card line needs a reason if, and only if, more was worked than planned, from the first minute; the day needs its own when it runs past midnight or the overtime window and HR's times are in | `lineProblem`, `runsLate` |
 | PC-R11 | A day is submitted only with its clock-out and at least one stretch, and a note when it runs past midnight or the overtime window | `TimesheetService.submit`; CHECK `timesheets_submitted_check` |
 | PC-R12 | A day is decided only by the Workshop Manager or the Director, never by anyone who recorded, changed or submitted it, nor the person whose day it is | `checkDecider` |
+| PC-R33 | A day recorded without a job card is approved only with HR's clock times in, a clock-out, hours within them less lunch and every stretch inside them; those times are then the day's, and stay while it is approved | `dayHoldUp`, `TimesheetService.approve`, `JobCardService.setClockTimes` |
 | PC-R13 | Only approved time counts as booked; sent-back time counts nowhere. A job card sent and waiting counts as not approved, as a recorded day does | `control.service.ts`, `job-card.sent.ts` |
 | PC-R27 | Forecast hours = booked + not approved + left. On a step not done, left is what the person last said is still needed, on a job card approved or waiting; else planned less recorded | `ControlService.project`, `sentLeft`, `leftOf` |
 | PC-R14 | Overtime: weekday before the ordinary start or from the overtime start, all Saturday, Sunday and public holiday time; each at its multiplier | `time-rules.ts` `splitTime`, `splitCost` |
