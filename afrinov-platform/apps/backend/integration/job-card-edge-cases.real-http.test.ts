@@ -498,6 +498,7 @@ describe('Job cards on a real working day', () => {
       expect(done).toBe(false);
     });
     expect((await off!).status).toBe(200);
+    expect(await prisma.projectStepCrew.count({ where: { stepId: j.step('A') } })).toBe(0);
   });
 
   it('weekend work is refused where it could not be done or would change a plan', async () => {

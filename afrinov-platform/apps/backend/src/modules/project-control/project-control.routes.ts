@@ -31,7 +31,7 @@ async function newWorkOnCards(req: FastifyRequest): Promise<void> {
     try {
       await put();
     } catch (err) {
-      req.log.error({ event: 'job-cards-failed', err }, 'New work could not be put on job cards');
+      req.log.error({ event: 'job-cards-failed', job: put.name, err }, 'New work could not be put on job cards');
     }
   }
 }

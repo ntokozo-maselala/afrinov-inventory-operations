@@ -214,14 +214,21 @@ export async function tickJobCards(now = new Date()): Promise<JobCardTick> {
     }
   }
   if (missing) did.issued += await issue(today, now);
+  // Each on its own: weekend work goes out even if the other failed. Every failure is told.
+  const failed: unknown[] = [];
   try {
     did.added = await addNewWork(now);
-  } finally {
-    // Even if that failed: weekend work doesn't wait for it.
+  } catch (err) {
+    failed.push(err);
+  }
+  try {
     const off = await giveOutDayOffWork(now);
     did.issued += off.issued;
     did.added += off.added;
+  } catch (err) {
+    failed.push(err);
   }
+  if (failed.length) throw failed.length > 1 ? new AggregateError(failed, 'New work and weekend work both failed') : failed[0];
   return did;
 }
 
