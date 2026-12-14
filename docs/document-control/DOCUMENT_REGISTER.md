@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-11 by="Ntokozo Maselala" body=0a0cc9da1866 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-14 by="Ntokozo Maselala" body=02bd0e5722e6 -->
 
 # Document Register
 
@@ -19,7 +19,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 > Afrinov document control allocates numbers from the company register (the scheme behind
 > numbers such as AFRI-01D-10-01-088). Changing them is one edit to `register.json`.
 
-227 documents.
+230 documents.
 
 | ID | Title | Type | Last updated | By |
 |---|---|---|---|---|
@@ -250,6 +250,9 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-GEN-008 | [Task Context](../../task_context.md) | General | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-009 | [Afrinov Inventory Platform: Workbook Replacement Roadmap](../../workbook-replacement-roadmap.md) | Roadmap | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-010 | [Changelog](../../CHANGELOG.md) | General | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-011 | [Job cards review: the system as it is](../proposals/2026-12-job-cards/00-as-is.md) | General | 14/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-012 | [Job cards review: the models](../proposals/2026-12-job-cards/01-models.md) | General | 14/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-013 | [Job cards review: the plan](../proposals/2026-12-job-cards/02-plan.md) | General | 14/12/2026 | Ntokozo Maselala |
 
 ## Retired IDs
 

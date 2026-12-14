@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job cards: before and after</title>
+<meta name="claude:search" content="Clickable prototype of proposed changes to the Job cards page of a workshop system. Switch role and flip between before and after on each screen: My job card, Everyone, Clock times and Who is busy. Dark app mock-up with a red primary colour and sample people.">
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--card:#1a1d23;--s1:#252932;--s2:#2d323b;--s3:#3d434e;--mut:#9aa3b2;--t6:#bec4ce;--t7:#d6dae0;--ink:#f0f2f5;--red:#e3001b;--redd:#b30016;--ok:#22c55e;--okt:#86efac;--okb:#0f2a18;--warn:#f59e0b;--warnt:#fde68a;--warnb:#2a2008;--bad:#ef4444;--badt:#fca5a5;--badb:#2a1214;--inft:#93c5fd;--infb:#0f1f3d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em}
+h2{font-size:16px;font-weight:600;margin:0}
+p,dl,dd{margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid #f18191;outline-offset:2px}
+.strip{position:sticky;top:0;z-index:5;background:#f7f8fa;color:#15181d;padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.strip label,.strip .grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.strip b{font-weight:600}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid #b9c0cc;border-radius:6px;overflow:hidden}
+.seg button{border:0;background:#fff;color:#21262e;padding:7px 12px;cursor:pointer;border-right:1px solid #d5dae2}
+.seg button:last-child{border:0}
+.seg button[aria-pressed=true]{background:#15181d;color:#fff}
+.seg.ba button[aria-pressed=true]{background:var(--red)}
+.strip select{background:#fff;color:#21262e;border:1px solid #b9c0cc;border-radius:6px;padding:6px 8px;color-scheme:light}
+.strip select:disabled{opacity:.5}
+.strip .link{background:none;border:0;text-decoration:underline;cursor:pointer;color:#21262e;padding:6px 0}
+.app{display:grid;grid-template-columns:210px minmax(0,1fr)}
+nav{border-right:1px solid var(--s2);background:var(--card);padding:16px 0;min-height:calc(100vh - 56px)}
+nav strong{display:block;padding:0 18px 14px;font-size:17px}
+nav small{display:block;padding:12px 18px 4px}
+nav span{display:block;margin:0 8px;padding:6px 10px;border-radius:4px;color:var(--t6)}
+nav .on{background:rgba(64,0,9,.6);color:#fbd5da;font-weight:600}
+main{padding:22px 26px 60px;max-width:1240px;width:100%}
+.sub{color:var(--t6);margin-top:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin:16px 0}
+.btn{border:1px solid var(--s3);background:var(--card);border-radius:6px;padding:7px 13px;cursor:pointer;font-weight:500;min-height:36px}
+.btn:hover{background:var(--s1)}
+.btn.p{background:var(--red);border-color:var(--red);color:#fff}
+.btn.p:hover{background:var(--redd)}
+.btn.g{background:none;border-color:transparent;color:var(--t7)}
+.btn.g:hover{background:var(--s1)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 10px;min-height:32px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--s2);border-radius:8px}
+.pad{padding:16px}
+.note{border:1px solid var(--s3);border-radius:8px;padding:10px 14px;margin:0 0 16px;color:var(--t7);display:flex;gap:10px}
+.note>b{color:var(--ink);white-space:nowrap;flex:none}
+.al{border-radius:8px;padding:10px 14px;margin:12px 0}
+.al.w{background:var(--warnb);color:var(--warnt)}
+.al.b{background:var(--badb);color:var(--badt)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-weight:500;color:var(--mut);text-align:left;padding:9px 10px;border-bottom:1px solid var(--s2);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--s1);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th.r,td.r{text-align:right}
+.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+small,.s{font-size:12.5px;color:var(--mut)}
+.bg{display:inline-block;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:500;background:var(--s1);color:var(--t7);white-space:nowrap}
+.bg.o{background:var(--okb);color:var(--okt)}
+.bg.w{background:var(--warnb);color:var(--warnt)}
+.bg.b{background:var(--badb);color:var(--badt)}
+.bg.i{background:var(--infb);color:var(--inft)}
+.bg.wrap{white-space:normal}
+.in{background:var(--card);border:1px solid var(--s3);border-radius:6px;padding:7px 10px;width:100%;min-height:38px}
+.in:disabled{background:var(--s1);color:var(--mut)}
+.in.bad{border-color:var(--bad)}
+.in.warn{border-color:var(--warn)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:16px}
+.bar label{font-size:13px;color:var(--t6)}
+.bar label .in{display:block;margin-top:3px;width:auto;color:var(--ink)}
+.mid{align-self:center}
+.line{display:grid;grid-template-columns:minmax(0,2fr) 70px 84px minmax(0,1.5fr) minmax(0,2fr);gap:10px 14px;padding:13px 0;border-bottom:1px solid var(--s1);align-items:start}
+.line.h{color:var(--mut);padding:4px 0}
+.line .fin{display:flex;gap:8px}
+.req{color:var(--badt);font-size:12.5px;margin-top:4px}
+.figs{display:flex;flex-wrap:wrap;gap:14px 40px;margin:16px 0}
+.figs dt{color:var(--mut);font-size:13px}
+.figs dd{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.figs .bg{vertical-align:middle}
+.trk{display:flex;gap:2px;height:9px;border-radius:3px;overflow:hidden;background:var(--s1);margin-bottom:4px}
+.trk i{display:block}
+.a{background:var(--ok)}
+.pl{background:#7f8a9b}
+.u{background:repeating-linear-gradient(135deg,var(--bad) 0 4px,#7f1d1d 4px 7px)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;color:var(--t6);font-size:13px}
+.key i{display:inline-block;width:18px;height:9px;border-radius:2px;margin-right:6px}
+.grid td,.grid th{min-width:84px}
+.grid td:first-child,.grid th:first-child{min-width:150px}
+.nm{background:none;border:0;padding:0;text-align:left;cursor:pointer;font-weight:500;text-decoration:underline;text-decoration-color:var(--s3);text-underline-offset:3px}
+.off{color:var(--mut)}
+.busy{display:grid;grid-template-columns:200px minmax(0,1fr) 270px;gap:4px 16px;align-items:center;margin-bottom:12px}
+.busy .trk{height:18px;margin:0}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--s3);border-radius:10px;width:min(900px,94vw);padding:20px;max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:start;margin-bottom:12px;flex-wrap:wrap}
+#toast{position:fixed;bottom:20px;right:20px;background:#f7f8fa;color:#15181d;padding:11px 16px;border-radius:8px;display:none;max-width:340px;z-index:9}
+.ph{display:none}
+@media(max-width:860px){
+.ph{display:inline}
+  .app{grid-template-columns:minmax(0,1fr)}
+  nav{display:none}
+  main{padding:18px 14px 60px}
+  .strip{position:static}
+  .line{grid-template-columns:1fr 1fr}
+  .line.h{display:none}
+  .line>:first-child,.line>:nth-child(4),.line>:last-child{grid-column:1/-1}
+  .busy{grid-template-columns:minmax(0,1fr)}
+  .in{font-size:16px}
+}
+</style>
+</head>
+<body>
+<div class="strip">
+  <div class="grp"><b>Signed in as</b><div class="seg" id="roles" role="group" aria-label="Role"></div></div>
+  <div class="grp"><b>Show</b><div class="seg ba" role="group" aria-label="Before or after"><button data-mode="before">Before</button><button data-mode="after">After</button></div></div>
+  <label><b>Week setting</b><select id="wk"><option value="all">Monday to Sunday</option><option value="work">Working days only</option></select></label>
+  <button class="link" id="reset">Start again</button>
+</div>
+<div class="app">
+  <nav aria-label="Menu, for looks only"><strong>Afrinov</strong><small>Sales</small><span>Projects</span><span>Project board</span><span>Project control</span><small>Production</small><span class="on">Job cards</span><span>Capacity</span><span>Labour rates</span><small>Account</small><span>Settings</span></nav>
+  <main id="main"></main>
+</div>
+<dialog id="dlg" aria-label="One person's week"></dialog>
+<div id="toast" role="status"></div>
+<script>
+{
+// Sample data. Today is Monday 14 December 2026; nobody here is a real person.
+const TODAY = '2026-12-14', STD = 480, CLOSED = { '2026-12-16': 'Day of Reconciliation' };
+const PROJECT = 'AFRI-1901', PNAME = 'Hopper and support frame';
+const STEP = { cut: 'Cut plates', fit: 'Fit and tack frame', weld: 'Weld frame', drill: 'Drill flanges', grind: 'Grind and prime' };
+const PEOPLE = [['sipho', 'Sipho Ndlela', 'Welder'], ['lerato', 'Lerato Phiri', 'Welder'], ['johan', 'Johan Vermaak', 'Boiler maker'], ['bongani', 'Bongani Cele', 'Boiler maker'], ['naledi', 'Naledi Tau', 'General assistant'], ['themba', 'Themba Mabena', 'General assistant'], ['anita', 'Anita Fourie', 'Workshop supervisor']].map(([id, name, trade]) => ({ id, name, trade }));
+const ROLES = {
+  worker: ['Worker', 'sipho', 'Sipho Ndlela, welder'], supervisor: ['Supervisor', 'anita', 'Anita Fourie, workshop supervisor'],
+  wm: ['Workshop Manager', null, 'Kobus Steyn, Workshop Manager'], hr: ['HR', null, 'Zanele Moyo, HR'], director: ['Director', null, 'Grace Naidoo, Director'],
+};
+// Each person: 'step planned worked outcome left reason;…|in out|status'. Outcome: F finished, M more needed, N not started.
+const RAW = {
+  '2026-12-07': { sipho: 'cut 4 4 F|07:00 16:00|A', lerato: 'cut 4 4 F|06:55 16:00|A', johan: 'cut 8 8 M 6|07:00 16:00|A', bongani: 'cut 8 7 M 7|07:10 16:00|A', naledi: 'cut 6 6 M 5|07:00 16:00|A', themba: 'cut 6 6 M 5|07:02 16:00|A', anita: 'cut 2 2 M 2|06:45 16:15|A' },
+  '2026-12-08': { sipho: '|07:00 16:00|A', lerato: 'cut 2 2 F|07:00 16:00|A', johan: 'cut 6 7 F 0 Plate arrived bent, flattened it first|07:00 16:00|A', bongani: 'cut 7 7 F|07:00 16:00|A', naledi: 'cut 5 5 F|07:00 15:00|A', themba: 'cut 5 4 F|07:15 16:00|A', anita: 'cut 2 2 F|06:50 16:00|A' },
+  '2026-12-09': { sipho: 'fit 4 4 F|07:00 16:00|A', lerato: 'fit 4 4 F|07:00 16:00|A', johan: 'fit 8 8 M 12|07:00 16:00|A', bongani: 'fit 8 9 M 13 Frame out of square, reset the jig|07:00 17:00|A', naledi: 'fit 6 6 M 8|07:00 16:00|A', themba: 'fit 6 - - -|07:02 16:00|C', anita: 'fit 2 2 M 4|06:50 16:00|A' },
+  '2026-12-10': { sipho: 'weld 8 8 M 22|07:00 16:00|A', lerato: 'weld 8 8 M 20|07:00 16:00|A', johan: 'fit 7 7 M 5|07:00 16:00|A', bongani: 'fit 7 7 M 6|07:00 16:00|A', naledi: 'fit 4 4 M 4|07:05 16:00|A', themba: 'fit 6 6 F|07:00 16:00|A', anita: 'fit 2 2 M 2|06:50 16:00|A' },
+  '2026-12-11': { sipho: 'weld 8 6 M 16||S', lerato: 'weld 8 8 M 12|07:00 -|S', johan: 'fit 5 6 F 0 Two brackets had to be cut again|07:00 16:00|S', bongani: 'fit 6 6 F||S', naledi: 'fit 4 4 F||S', themba: '|07:29 16:00|S', anita: 'fit 2 2 F|06:50 16:00|S' },
+  '2026-12-14': { sipho: 'weld 5 - - -;drill 2 - - -||O', lerato: 'weld 8 - - -||O', johan: 'drill 6 - - -||O', bongani: 'drill 6 - - -||O', naledi: 'drill 4 - - -||O', themba: '||O', anita: 'weld 2 - - -||O' },
+  '2026-12-15': { sipho: 'weld 6;drill 2', lerato: 'weld 4', johan: 'drill 6', bongani: 'drill 6', naledi: 'drill 4', themba: 'drill 3', anita: 'weld 2' },
+  '2026-12-17': { sipho: 'grind 3', lerato: 'grind 3', johan: 'drill 4', bongani: 'drill 4', naledi: 'drill 4;grind 6', themba: 'grind 8', anita: 'drill 2' },
+  '2026-12-18': { sipho: 'grind 3', lerato: '', johan: '', bongani: 'grind 2', naledi: 'grind 8', themba: 'grind 8', anita: 'grind 2' },
+};
+const NEED = { weld: 16, drill: 8, fit: 8, cut: 8, grind: 16 };
+
+const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
+const h = (m) => `${+(m / 60).toFixed(2)} h`;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const dt = (d) => new Date(d + 'T00:00:00Z'), key = (d) => d.toISOString().slice(0, 10);
+const add = (d, n) => key(new Date(+dt(d) + n * 864e5));
+const monthEnd = (d) => key(new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0)));
+const nice = (d, o = { weekday: 'short', day: 'numeric', month: 'short' }) => dt(d).toLocaleDateString('en-ZA', { ...o, timeZone: 'UTC' });
+const wd = (d) => dt(d).getUTCDay(), working = (d) => wd(d) % 6 !== 0 && !CLOSED[d], monday = (d) => add(d, -((wd(d) + 6) % 7));
+const days = (a, b) => { const o = []; for (let d = a; d <= b; d = add(d, 1)) o.push(d); return o; };
+const sum = (a, f) => a.reduce((n, x) => n + f(x), 0);
+
+let DB, st;
+function load() {
+  DB = {};
+  for (const [day, ps] of Object.entries(RAW)) for (const [p, raw] of Object.entries(ps)) {
+    const [ls = '', ck = '', status = 'P'] = raw.split('|');
+    const [i, o] = ck.split(' ');
+    (DB[day] ??= {})[p] = {
+      status, clock: i ? { in: i, out: o === '-' ? null : o } : null,
+      lines: ls ? ls.split(';').map((x) => {
+        const [step, pl, w, out, left, ...why] = x.split(' ');
+        return { step, planned: +pl * 60, worked: !w || w === '-' ? null : +w * 60, outcome: !out || out === '-' ? '' : out, left: !left || left === '-' ? null : +left * 60, reason: why.join(' ') };
+      }) : [],
+    };
+  }
+  st = { role: st?.role ?? 'worker', mode: 'after', week: 'all', tab: null, day: '2026-12-11', range: null, from: null, to: null, draft: null, err: '', add: false, clock: null, clockErr: null, open: null };
+}
+
+// ── The sums, in one place ──────────────────────────────────────────────
+/** Clocked less the part of lunch (12:00 to 13:00) covered; nothing without a time out. */
+function net(c) {
+  if (!c || !c.out) return 0;
+  const a = mins(c.in);
+  let b = mins(c.out);
+  if (b <= a) b += 1440;
+  return Math.max(0, b - a - Math.max(0, Math.min(b, 780) - Math.max(a, 720)));
+}
+const told = (c) => 'SAC'.includes(c.status);
+function acct(c) {
+  const planned = sum(c.lines, (l) => l.planned), worked = c.status === 'C' ? 0 : sum(c.lines, (l) => l.worked || 0);
+  return {
+    planned, worked: told(c) ? worked : null, variance: told(c) && c.status !== 'C' ? worked - planned : null,
+    unalloc: Math.max(0, (c.clock ? net(c.clock) : STD) - (told(c) ? worked : planned)), provisional: !c.clock || !told(c),
+    over: Math.max(0, planned - STD),
+    oldNot: STD - planned, oldUn: Math.max(0, (c.status === 'C' || !c.clock ? STD : net(c.clock)) - worked),
+  };
+}
+function total(p, a, b) {
+  const t = { planned: 0, worked: 0, coming: 0, variance: 0, un: 0, prov: 0, days: 0, over: 0, noOut: 0 };
+  for (const d of days(a, b)) {
+    const c = DB[d]?.[p.id];
+    if (!c) continue;
+    const x = acct(c);
+    t.days++; t.planned += x.planned; t.un += x.unalloc; t.variance += x.variance || 0;
+    if (x.worked === null) t.coming += x.planned; else t.worked += x.worked;
+    if (x.provisional) t.prov++;
+    if (x.over) t.over++;
+    if (c.clock && !c.clock.out) t.noOut++;
+  }
+  return t;
+}
+
+const STAT = { O: ['Not sent yet', ''], S: ['Waiting for approval', 'i'], R: ['Sent back', 'w'], A: ['Approved', 'o'], C: ['Closed at zero', 'b'], P: ['Planned', ''] };
+const badge = (s) => `<span class="bg ${STAT[s][1]}">${STAT[s][0]}</span>`;
+const sign = (m) => (m === null ? '—' : m === 0 ? '0 h' : (m > 0 ? '+' : '−') + h(Math.abs(m)));
+const prov = (p) => (p ? ' <span class="bg w">Provisional</span>' : '');
+const un = (t) => `${h(t.un)}${t.prov ? ` <span class="bg w" title="HR hasn’t loaded the clock times of these days">${t.prov === t.days ? 'Provisional' : `${t.prov} of ${t.days} days provisional`}</span>` : ''}`;
+const me = () => ROLES[st.role][1], after = () => st.mode === 'after';
+
+// ── Who sees what ───────────────────────────────────────────────────────
+const seesAll = () => ['supervisor', 'wm', 'director'].includes(st.role);
+/** What the server would send back: only their own rows, unless they see everyone. */
+const visible = () => (!after() || seesAll() ? PEOPLE : PEOPLE.filter((p) => p.id === me()));
+function tabs() {
+  const r = st.role, MINE = ['mine', 'My job card', 1], DAY = ['day', 'Everyone', 1], APP = ['x1', 'To approve', 0], TS = ['x2', 'Timesheets', 0], CK = ['clock', 'Clock times', 1], BUSY = ['busy', 'Who is busy', 1], NC = ['x3', 'Days without a card', 0];
+  if (!after()) return r === 'worker' || r === 'supervisor' ? [MINE] : r === 'hr' ? [MINE, DAY, TS, CK, BUSY, NC] : [MINE, DAY, APP, TS, BUSY, NC];
+  return { worker: [MINE, ['busy', 'My week', 1]], supervisor: [MINE, DAY, TS, BUSY], hr: [MINE, TS, CK], wm: [MINE, DAY, APP, TS, BUSY, NC], director: [MINE, DAY, APP, TS, BUSY, NC] }[r];
+}
+const first = () => ({ worker: 'mine', supervisor: after() ? 'day' : 'mine', hr: 'clock', wm: 'day', director: after() ? 'busy' : 'day' })[st.role];
+const tab = () => (tabs().some((t) => t[0] === st.tab && t[2]) ? st.tab : first());
+const NOTES = {
+  mine: ['One figure, Unallocated, in place of “no planned work”. A reason is asked for only on a job that took longer than planned. “Add work” is gone: only a manager gives out work.',
+    'A reason is asked for when hours differ from plan by more than 15 minutes either way. The worker can add work to their own card.'],
+  day: ['One Unallocated column, with over or under plan on its own. Choose a week, a month or your own dates. Opening a person shows their week.', 'Two columns, Not planned and Unallocated, for one day at a time.'],
+  clock: ['Type 0700, 7:00 or 07:00. Tab goes down to the next person. A time out that isn’t after the time in is questioned, never assumed to be the next morning.', 'The browser’s time box. A time out before the time in silently becomes the next morning.'],
+  busy: ['Any dates, not only one day, with totals for each person. The Director starts on the week ahead.', 'One day at a time, and nothing for days to come.'],
+};
+
+// ── Dates ───────────────────────────────────────────────────────────────
+const ahead = () => (wd(TODAY) === 1 ? TODAY : add(monday(TODAY), 7));
+function period(which) {
+  const r = st.range ?? (which === 'busy' ? 'week' : 'day');
+  let a = st.from ?? (which === 'busy' && st.role === 'director' ? ahead() : st.day), b = a;
+  if (r === 'week') { a = monday(a); b = add(a, 6); }
+  if (r === 'month') { a = a.slice(0, 8) + '01'; b = monthEnd(a); }
+  if (r === 'custom') b = st.to && st.to >= a ? st.to : a;
+  return { r, a, b };
+}
+const shownDays = (a, b) => days(a, b).filter((d) => st.week === 'all' || working(d));
+function rangeBar(which) {
+  const { r, a, b } = period(which);
+  const text = r === 'day' ? nice(a, { weekday: 'long', day: 'numeric', month: 'long' }) : r === 'month' ? nice(a, { month: 'long', year: 'numeric' }) : `${nice(a)} to ${nice(b)}`;
+  return `<div class="bar"><div role="group" aria-label="Period">${['day', 'week', 'month', 'custom'].map((x) => `<button class="btn sm ${x === r ? 'p' : 'g'}" aria-pressed="${x === r}" data-range="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join(' ')}</div>
+  ${r === 'custom' ? `<label>From<input class="in" type="date" id="cf" value="${a}"></label><label>To<input class="in" type="date" id="ct" value="${b}" min="${a}"></label><button class="btn sm g" data-three>Last 3 months</button>`
+    : `<button class="btn sm g" data-move="-1" aria-label="Earlier">‹</button><strong class="mid">${text}</strong><button class="btn sm g" data-move="1" aria-label="Later">›</button>`}
+  ${which === 'busy' ? '<button class="btn sm g" data-ahead>Week ahead</button>' : ''}</div>`;
+}
+const dayPick = () => `<div class="bar"><button class="btn sm g" data-day="-1" aria-label="Day before">‹</button><label>Day<input class="in" type="date" id="dayp" value="${st.day}"></label><button class="btn sm g" data-day="1" aria-label="Day after">›</button></div>`;
+const empty = (d) => `<div class="card pad"><h2>No job cards here</h2><p class="sub">${CLOSED[d] ? `${CLOSED[d]}: the workshop is closed.` : 'The sample project runs from 7 to 18 December 2026.'}</p></div>`;
+
+// ── My job card ─────────────────────────────────────────────────────────
+const hrs = (t) => { t = String(t).trim().replace(',', '.'); return t === '' ? null : /^\d{1,2}(\.\d{1,2})?$/.test(t) && +t <= 24 ? Math.round(+t * 60) : NaN; };
+const draftLines = () => st.draft.lines.filter((l) => !after() || !l.added);
+function needsReason(l) {
+  const w = hrs(l.w);
+  if (w === null || Number.isNaN(w)) return false;
+  if (after()) return w > l.planned;
+  if (l.added) return false;
+  return Math.abs(w - l.planned) > 15 || l.outcome === 'N' || (l.outcome === 'M' && (hrs(l.lf) || 0) > Math.max(0, l.need - w) + 15);
+}
+function mine() {
+  const p = me();
+  if (!p) return `<div class="card pad"><h2>No job card for this sign-in</h2><p class="sub">${ROLES[st.role][2]}, isn’t on a crew, so has no card.</p></div>`;
+  const c = DB[TODAY][p], edit = c.status === 'O' || c.status === 'R';
+  if (!st.draft || st.draft.p !== p) st.draft = { p, lines: c.lines.map((l) => ({ ...l, w: l.worked === null ? '' : String(+(l.worked / 60).toFixed(2)), lf: l.left === null ? '' : String(+(l.left / 60).toFixed(2)), need: NEED[l.step] * 60 })) };
+  const L = draftLines();
+  const past = Object.keys(RAW).filter((d) => d < TODAY).reverse().map((d) => {
+    const x = acct(DB[d][p]);
+    return `<tr><td class="n">${nice(d)}</td><td>${badge(DB[d][p].status)}</td><td class="r n">${h(x.planned)}</td><td class="r n">${x.worked === null ? '—' : h(x.worked)}</td>${after() ? `<td class="r n">${sign(x.variance)}</td><td class="r n">${h(x.unalloc)}${prov(x.provisional)}</td>` : `<td class="r n">${h(x.oldUn)}</td>`}</tr>`;
+  }).join('');
+  const line = (l) => {
+    const i = st.draft.lines.indexOf(l), n = STEP[l.step];
+    return `<div class="line" data-i="${i}"><div><b>${n}</b><br><small>${PROJECT} ${PNAME}</small></div><div class="n"><small class="ph">Planned </small>${l.added ? 'Added' : h(l.planned)}</div>
+    <div>${edit ? `<input class="in" inputmode="decimal" placeholder="Hours" aria-label="Hours worked, ${n}" value="${esc(l.w)}" data-f="w">` : h(l.worked || 0)}</div>
+    <div class="fin">${edit ? `<select class="in" aria-label="Is it finished? ${n}" data-f="outcome"><option value="">Finished?</option>${[['F', 'Yes'], ['M', 'No'], ['N', 'Not started']].map(([v, t]) => `<option value="${v}" ${l.outcome === v ? 'selected' : ''}>${t}</option>`).join('')}</select><input class="in" style="width:84px;${l.outcome === 'M' ? '' : 'display:none'}" inputmode="decimal" placeholder="h left" aria-label="Hours still needed, ${n}" data-f="lf" value="${esc(l.lf)}">`
+      : ({ F: 'Yes', M: `No, ${h(l.left || 0)} left`, N: 'Not started' })[l.outcome] || ''}</div>
+    <div data-why>${edit ? '' : esc(l.reason)}</div></div>`;
+  };
+  const buttons = edit
+    ? `<div class="bar" style="margin:14px 0 0"><button class="btn p" data-send ${!L.length && !after() ? 'disabled' : ''}>Send for approval</button>${after() ? '' : st.add
+      ? `<select class="in" style="width:auto" id="addsel" aria-label="Work to add"><option value="">What did you work on?</option>${Object.entries(STEP).filter(([k]) => !L.some((l) => l.step === k)).map(([k, v]) => `<option value="${k}">${PROJECT} ${v}</option>`).join('')}</select>`
+      : '<button class="btn" data-add>Add work</button>'}</div>`
+    : c.status === 'S' ? '<div class="bar" style="margin:14px 0 0"><button class="btn" data-back>Take back to change it</button></div>' : '';
+  return `<article class="card pad"><div class="top"><div><h2>${nice(TODAY, { weekday: 'long', day: 'numeric', month: 'long' })} ${badge(c.status)}</h2>${edit ? '<p class="s">Send it by midnight on Tuesday 15 December</p>' : ''}</div></div>
+  <div id="cardnote"></div>
+  ${L.length ? `<div class="line h"><span>Job</span><span>Planned</span><span>Worked (h)</span><span>Is it finished?</span><span>${after() ? 'Reason' : 'Reason, if different'}</span></div>` : `<p class="sub">${after() ? 'Nothing is allocated to you today. Your manager gives out work; until then your time is unallocated.' : 'Nothing is planned for you. Add what you worked on.'}</p>`}
+  ${L.map(line).join('')}
+  <div id="live"></div>${st.err ? `<div class="al b" role="alert">${esc(st.err)}</div>` : ''}${buttons}</article>
+  <h2 style="margin:24px 0 8px">Earlier days</h2><div class="card scroll"><table><thead><tr><th>Day</th><th>Timesheet</th><th class="r">Planned</th><th class="r">${after() ? 'Worked' : 'Booked'}</th>${after() ? '<th class="r">Over or under plan</th>' : ''}<th class="r">Unallocated</th></tr></thead><tbody>${past}</tbody></table></div>`;
+}
+/** Redraws what follows from the hours, without touching the box being typed in. */
+function live() {
+  const box = document.getElementById('live');
+  if (!box || !me()) return;
+  const c = DB[TODAY][me()], edit = c.status === 'O' || c.status === 'R', L = draftLines(), x = acct(c);
+  const planned = sum(L, (l) => l.planned), worked = sum(L, (l) => hrs(l.w) || 0), any = L.some((l) => hrs(l.w) !== null);
+  if (edit) for (const row of document.querySelectorAll('.line[data-i]')) {
+    const l = st.draft.lines[+row.dataset.i], w = row.querySelector('[data-why]'), need = needsReason(l), kind = after() ? (need ? 'req' : 'opt') : 'old';
+    if (w.dataset.kind !== kind) {
+      w.dataset.kind = kind;
+      const label = { req: 'Reason, required', opt: 'Note, optional', old: 'Reason, if different' }[kind], hint = { req: 'Why did it take longer?', opt: 'Note, if you want one', old: 'Reason, if different' }[kind];
+      w.innerHTML = `<input class="in" maxlength="500" data-f="reason" aria-label="${label}, ${STEP[l.step]}" placeholder="${hint}" value="${esc(l.reason)}"><div class="req"></div>`;
+    }
+    w.querySelector('.req').textContent = kind === 'req' ? `${h(hrs(l.w) - l.planned)} over plan: a reason is required` : '';
+    w.querySelector('input').classList.toggle('bad', kind === 'req' && !l.reason.trim());
+  }
+  document.getElementById('cardnote').innerHTML = !after() && planned < STD && edit ? `<p style="color:var(--warnt)">${h(STD - planned)} of this day has no planned work. Add what you work on.</p>` : '';
+  box.innerHTML = after()
+    ? `<dl class="figs"><div><dt>Planned</dt><dd>${h(planned)}</dd></div><div><dt>Worked</dt><dd>${any ? h(worked) : '—'}</dd></div><div><dt>Over or under plan</dt><dd>${any ? sign(worked - planned) : '—'}</dd></div><div><dt>Unallocated</dt><dd>${h(x.unalloc)}${prov(x.provisional)}</dd></div></dl><p class="s">${c.clock ? 'From your clock times, less lunch, less the hours worked.' : `HR hasn’t loaded the clock times, so it is the ${h(STD)} day less the ${told(c) ? `${h(worked)} worked` : `${h(planned)} planned`}.`}</p>`
+    : `<p style="margin-top:14px"><b>Unallocated: ${h(Math.max(0, (c.clock ? net(c.clock) : STD) - worked))}.</b> <span class="s">${c.clock ? 'From your clock times, less lunch, less the hours booked.' : `HR hasn’t loaded the clock times, so a ${h(STD)} day is used for now.`}</span></p>`;
+}
+function send() {
+  const c = DB[TODAY][me()], L = draftLines();
+  const problem = (l) => {
+    const n = STEP[l.step], w = hrs(l.w);
+    if (w === null) return `${n}: put in the hours worked, or 0.`;
+    if (Number.isNaN(w)) return `${n}: give hours as a number, such as 2.5.`;
+    if (!l.added && !l.outcome) return `${n}: say whether it is finished.`;
+    if (l.outcome === 'M' && !(hrs(l.lf) > 0)) return `${n}: how many hours are still needed?`;
+    if (l.outcome === 'N' && w > 0) return `${n}: not started, but it has hours.`;
+    if (needsReason(l) && !l.reason.trim()) return after() ? `${n}: it took ${h(w - l.planned)} longer than planned. Say why.` : `${n}: it didn’t go as planned. Say why.`;
+    return '';
+  };
+  const worked = sum(L, (l) => hrs(l.w) || 0);
+  st.err = L.map(problem).find(Boolean) || (c.clock?.out && worked > net(c.clock) ? `${h(worked)} is more than the ${h(net(c.clock))} clocked, less lunch.` : '');
+  if (!st.err) {
+    c.lines = L.map((l) => ({ step: l.step, planned: l.planned, worked: hrs(l.w), outcome: l.outcome, left: l.outcome === 'M' ? hrs(l.lf) : null, reason: l.reason.trim(), added: l.added }));
+    c.status = 'S';
+    st.draft = null;
+    toast('Sent for approval.');
+  }
+  render();
+}
+
+// ── Everyone ────────────────────────────────────────────────────────────
+const who = (p) => `${after() ? `<button class="nm" data-open="${p.id}">${p.name}</button>` : `<b>${p.name}</b>`} <small>${p.trade}</small>`;
+function everyone() {
+  const { r, a, b } = period('day'), d = after() ? a : st.day;
+  let out = after() ? rangeBar('day') : dayPick();
+  if (r === 'day' || !after()) {
+    const rows = visible().filter((p) => DB[d]?.[p.id]);
+    if (!rows.length) return out + empty(d);
+    const missing = rows.filter((p) => !DB[d][p.id].clock).length;
+    if (d < TODAY && missing) out += `<div class="al w">Clock times are missing for ${missing} ${missing === 1 ? 'person' : 'people'}, so their timesheets can’t be approved.${after() ? ' Their unallocated time is provisional.' : ''}</div>`;
+    return `${out}<div class="card scroll"><table><thead><tr><th>Person</th><th>Timesheet</th><th class="r">Planned</th>${after() ? '<th class="r">Worked</th><th class="r">Over or under plan</th><th class="r">Unallocated</th>' : '<th class="r">Not planned</th><th class="r">Booked</th><th class="r">Unallocated</th>'}</tr></thead><tbody>${rows.map((p) => {
+      const c = DB[d][p.id], x = acct(c);
+      return `<tr><td>${who(p)}</td><td>${badge(c.status)}${c.clock && !c.clock.out ? ' <span class="bg w">No clock-out: counts as zero</span>' : ''}</td><td class="r n">${h(x.planned)}${x.over && after() ? `<br><span class="bg b">Overbooked ${h(x.over)}</span>` : ''}</td>${after()
+        ? `<td class="r n">${x.worked === null ? '—' : h(x.worked)}</td><td class="r n">${sign(x.variance)}</td><td class="r n"><b>${h(x.unalloc)}</b>${prov(x.provisional)}</td>`
+        : `<td class="r n">${x.oldNot < 0 ? `Overbooked ${h(-x.oldNot)}` : h(x.oldNot)}</td><td class="r n">${x.worked === null ? '—' : h(x.worked)}</td><td class="r n">${x.worked === null ? '—' : h(x.oldUn)}</td>`}</tr>`;
+    }).join('')}</tbody></table></div>`;
+  }
+  const rows = visible().map((p) => [p, total(p, a, b)]).filter(([, t]) => t.days);
+  if (!rows.length) return out + empty();
+  return `${out}<div class="card scroll"><table><thead><tr><th>Person</th><th class="r">Days</th><th class="r">Planned</th><th class="r">Worked so far</th><th class="r">Over or under plan</th><th class="r">Unallocated</th></tr></thead><tbody>${rows.map(([p, t]) => `<tr><td>${who(p)}</td><td class="r n">${t.days}</td><td class="r n">${h(t.planned)}</td><td class="r n">${h(t.worked)}</td><td class="r n">${sign(t.variance)}</td><td class="r n"><b>${un(t)}</b></td></tr>`).join('')}</tbody></table></div><p class="s" style="margin-top:8px">Over or under plan counts sent timesheets only.</p>`;
+}
+
+// ── Who is busy ─────────────────────────────────────────────────────────
+const trk = (w, pl, u, full) => `<div class="trk" aria-hidden="true">${[['a', w], ['pl', pl], ['u', u]].filter((x) => x[1]).map(([c, m]) => `<i class="${c}" style="width:${(m / full) * 100}%"></i>`).join('')}</div>`;
+const KEY = '<div class="key"><span><i class="a"></i>Worked on allocated steps</span><span><i class="pl"></i>Planned, timesheet still to come</span><span><i class="u"></i>Unallocated</span></div>';
+function busyBefore() {
+  const d = st.day;
+  if (!DB[d] || d > TODAY) return dayPick() + empty(d);
+  const X = PEOPLE.map((p) => [p, acct(DB[d][p.id])]), T = (f) => h(sum(X, (x) => f(x[1])));
+  return `${dayPick()}<dl class="figs"><div><dt>Booked to jobs</dt><dd>${T((x) => x.worked || 0)}</dd></div><div><dt>Unallocated</dt><dd>${T((x) => (x.worked === null ? 0 : x.oldUn))}</dd></div><div><dt>Not planned that morning</dt><dd>${T((x) => Math.max(0, x.oldNot))}</dd></div></dl>
+  ${X.map(([p, x]) => `<div class="busy"><div><b>${p.name}</b> <small>${p.trade}</small></div>${x.worked === null ? trk(0, x.planned, 0, 600) : trk(x.worked, 0, x.oldUn, 600)}<div>${x.worked === null ? `${h(x.planned)} planned, timesheet not sent` : `${h(x.worked)} booked, ${h(x.oldUn)} unallocated`}</div></div>`).join('')}`;
+}
+/** Days while they fit, then weeks, then months. */
+function columns(a, b) {
+  const n = days(a, b).length, cols = [], cut = (x, y) => [x < a ? a : x, y > b ? b : y];
+  if (n <= 7) return shownDays(a, b).map((d) => [nice(d), d, d]);
+  if (n <= 112) for (let m = monday(a); m <= b; m = add(m, 7)) cols.push([`Week of ${nice(m, { day: 'numeric', month: 'short' })}`, ...cut(m, add(m, 6))]);
+  else for (let m = a.slice(0, 8) + '01'; m <= b; m = add(monthEnd(m), 1)) cols.push([nice(m, { month: 'short', year: 'numeric' }), ...cut(m, monthEnd(m))]);
+  return cols;
+}
+function busy() {
+  if (!after()) return busyBefore();
+  const { r, a, b } = period('busy'), T = visible().map((p) => [p, total(p, a, b)]), all = (f) => sum(T, (x) => f(x[1]));
+  if (!all((t) => t.days)) return rangeBar('busy') + empty(r === 'day' ? a : '');
+  const cols = columns(a, b), coming = all((t) => t.coming);
+  const cell = (p, [, x, y]) => {
+    const t = total(p, x, y);
+    if (!t.days) return `<td class="off s">${x !== y ? '—' : CLOSED[x] ? 'Closed' : working(x) ? '—' : 'Off'}</td>`;
+    const al = t.worked + t.coming;
+    return `<td title="${p.name}: ${h(t.worked)} worked, ${h(t.coming)} planned to come, ${h(t.un)} unallocated">${trk(t.worked, t.coming, t.un, Math.max(al + t.un, 1))}<span class="n">${h(al)}</span><br><small class="n">${h(t.un)} un.</small>${t.over ? '<br><span class="bg b">Overbooked</span>' : ''}${t.noOut ? '<br><span class="bg w">No clock-out</span>' : ''}</td>`;
+  };
+  return `${rangeBar('busy')}${st.role === 'worker' ? '<p class="sub" style="margin-bottom:12px">Only your own days. The server sends nobody else’s, whatever is asked for.</p>' : ''}
+  <dl class="figs"><div><dt>Allocated and worked</dt><dd>${h(all((t) => t.worked))}</dd></div>${coming ? `<div><dt>Planned, still to come</dt><dd>${h(coming)}</dd></div>` : ''}<div><dt>Over or under plan</dt><dd>${all((t) => t.days) && all((t) => t.worked) ? sign(all((t) => t.variance)) : '—'}</dd></div><div><dt>Unallocated</dt><dd>${h(all((t) => t.un))}${all((t) => t.prov) === all((t) => t.days) ? prov(1) : all((t) => t.prov) ? ' <span class="bg w">Partly provisional</span>' : ''}</dd></div></dl>
+  <div class="card scroll"><table class="grid"><thead><tr><th>Person</th><th class="r">Planned</th><th class="r">Worked</th><th class="r">Unallocated</th>${cols.map((c) => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${T.map(([p, t]) => `<tr><td>${who(p)}</td><td class="r n">${h(t.planned)}</td><td class="r n">${h(t.worked)}</td><td class="r n"><b>${h(t.un)}</b></td>${cols.map((c) => cell(p, c)).join('')}</tr>`).join('')}</tbody></table></div>
+  ${KEY}<p class="s" style="margin-top:8px">In each box: hours allocated, then hours unallocated (un.). Choose a name to see their week.</p>`;
+}
+
+// ── Clock times ─────────────────────────────────────────────────────────
+/** 0700, 700, 7:00 and 07:00 are all 07:00. null is blank; undefined isn't a time. */
+function readClock(t) {
+  t = String(t).trim();
+  if (!t) return null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t) || /^(\d{1,2})(\d{2})$/.exec(t);
+  return m && +m[1] < 24 && +m[2] < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : undefined;
+}
+function clockRows() {
+  const d = st.day;
+  if (st.clock?.d !== d) st.clock = { d, rows: Object.fromEntries(PEOPLE.map((p) => { const c = DB[d]?.[p.id]?.clock; return [p.id, { in: c?.in || '', out: c?.out || '', night: !!(c?.out && c.out < c.in) }]; })) };
+  return st.clock.rows;
+}
+function clockState(r) {
+  const i = readClock(r.in), o = readClock(r.out);
+  if (i === undefined || o === undefined) return { t: 'b', m: `${i === undefined ? 'Time in' : 'Time out'} isn’t a time from 00:00 to 23:59`, in: i === undefined, out: o === undefined };
+  if (!i && o) return { t: 'b', m: 'A time out, but no time in', in: true };
+  if (!i) return { t: '', m: '—', ok: true };
+  if (!o) return { t: 'w', m: 'No time out: the day counts as zero', ok: true };
+  if (o === i) return { t: 'b', m: 'Time out is the same as time in', out: true };
+  if (o < i && !r.night) return { t: 'w', m: 'Time out is before time in. Fix it, or say it is a night shift.', ask: true, out: true };
+  return { t: 'o', m: `${h(net({ in: i, out: o }))}, less lunch${o < i ? `, ending ${nice(add(st.day, 1))}` : ''}`, ok: true };
+}
+function showClock(id) {
+  const r = clockRows()[id], s = clockState(r), cell = document.getElementById('m-' + id);
+  const html = `<span class="bg wrap ${s.t}">${s.m}</span>${s.ask ? ` <button class="btn sm" data-night="${id}">Night shift, ends ${readClock(r.out)} ${nice(add(st.day, 1))}</button>` : ''}`;
+  if (cell.dataset.html !== html) { cell.dataset.html = html; cell.innerHTML = html; }
+  for (const k of ['in', 'out']) {
+    const box = document.querySelector(`.ct[data-p="${id}"][data-k="${k}"]`);
+    box.classList.toggle('bad', !!s[k] && s.t === 'b');
+    box.classList.toggle('warn', !!s[k] && s.t === 'w');
+  }
+}
+function clock() {
+  const d = st.day, rows = PEOPLE.filter((p) => DB[d]?.[p.id]), D = clockRows();
+  const up = `<div class="card pad" style="margin-bottom:18px"><b>Upload the clocking file</b><p class="sub">The Person Authentication Record, as it comes from the clocking system. You check it before anything is saved.${after() ? ' This stays as it is today.' : ''}</p><button class="btn" disabled style="margin-top:8px">Choose file (not in this prototype)</button></div><h2 style="margin-bottom:10px">Or type the times</h2>${dayPick()}`;
+  if (d > TODAY && rows.length) return `${up}<div class="card pad">Clock times are loaded once the day has begun.</div>`;
+  if (!rows.length) return up + empty(d);
+  const row = (p) => {
+    const c = DB[d][p.id], lock = c.status === 'A', r = D[p.id];
+    const box = (k, n) => (after()
+      ? `<input class="in ct" style="width:104px" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="HH:MM" data-p="${p.id}" data-k="${k}" ${lock ? 'disabled' : ''} value="${esc(r[k])}" aria-label="${n}, ${p.name}" aria-describedby="m-${p.id}">`
+      : `<input class="in" type="time" style="width:130px" data-old="${p.id}" data-k="${k}" ${lock ? 'disabled' : ''} value="${readClock(r[k]) || ''}" aria-label="${n}, ${p.name}">`);
+    const saved = lock ? `<span class="off">${h(net(c.clock))}, approved</span>` : after() ? '' : c.clock ? (c.clock.out ? h(net(c.clock)) : '<span class="bg w">No clock-out: counts as zero</span>') : '—';
+    return `<tr><td><b>${p.name}</b> <small>${p.trade}</small></td><td>${box('in', 'Time in')}</td><td>${box('out', 'Time out')}</td><td id="m-${p.id}" aria-live="polite" ${lock ? '' : 'data-open-row'}>${saved}</td></tr>`;
+  };
+  return `${up}<div class="card scroll"><table><thead><tr><th>Person</th><th>Time in</th><th>Time out</th><th>${after() ? 'Hours, or what to check' : 'Saved hours, less any lunch'}</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>
+  ${st.clockErr ? `<div class="al b" role="alert">${st.clockErr}</div>` : ''}<div class="bar" style="margin-top:14px"><button class="btn p" data-saveclock>Save clock times</button>${after() ? '<span class="s mid">Tab: next person. After the last time in, it goes to the first time out.</span>' : ''}</div>`;
+}
+function saveClock() {
+  const D = clockRows(), open = PEOPLE.filter((p) => DB[st.day]?.[p.id] && DB[st.day][p.id].status !== 'A');
+  const bad = after() ? open.filter((p) => !clockState(D[p.id]).ok) : open.filter((p) => D[p.id].out && (!D[p.id].in || D[p.id].in === D[p.id].out));
+  if (bad.length) {
+    st.clockErr = `Nothing is saved yet. Check ${bad.map((p) => p.name).join(', ')}.`;
+    render();
+    if (after()) document.querySelector(`.ct[data-p="${bad[0].id}"][data-k="${clockState(D[bad[0].id]).in ? 'in' : 'out'}"]`)?.focus();
+    return;
+  }
+  st.clockErr = null;
+  const back = [];
+  for (const p of open) {
+    const i = readClock(D[p.id].in), o = readClock(D[p.id].out), c = DB[st.day][p.id];
+    c.clock = i ? { in: i, out: o || null } : null;
+    if (c.status === 'S' && c.clock?.out && sum(c.lines, (l) => l.worked || 0) > net(c.clock)) { c.status = 'R'; back.push(p.name); }
+  }
+  st.clock = null;
+  st.draft = null;
+  toast(`Clock times saved.${back.length ? ` Sent back, with more hours than clocked: ${back.join(', ')}.` : ''}`);
+  render();
+}
+
+// ── One person's week ───────────────────────────────────────────────────
+function person(id, mon) {
+  const p = PEOPLE.find((x) => x.id === id), dlg = document.getElementById('dlg'), end = add(mon, 6), t = total(p, mon, end);
+  st.open = [id, mon];
+  const row = (d) => {
+    const c = DB[d]?.[id];
+    if (!c) return `<tr class="off"><td class="n">${nice(d)}</td><td colspan="6">${CLOSED[d] ? `Closed: ${CLOSED[d]}` : working(d) ? 'No job card' : 'Weekend'}</td></tr>`;
+    const x = acct(c), each = (f) => c.lines.map((l) => `<div>${f(l)}</div>`).join('') || '0 h';
+    return `<tr><td class="n">${nice(d)}<br>${badge(c.status)}</td><td>${c.lines.length ? c.lines.map((l) => `<div>${STEP[l.step]}</div>`).join('') + c.lines.filter((l) => l.reason).map((l) => `<small>“${esc(l.reason)}”</small>`).join(' ') : 'Nothing allocated'}</td><td class="r n">${each((l) => h(l.planned))}</td><td class="r n">${x.worked === null ? '—' : each((l) => h(c.status === 'C' ? 0 : l.worked || 0))}</td><td class="r n">${sign(x.variance)}</td><td class="n">${c.clock ? `${c.clock.in}–${c.clock.out || 'no out'}` : '—'}</td><td class="r n"><b>${h(x.unalloc)}</b>${x.provisional ? `<br>${prov(1)}` : ''}</td></tr>`;
+  };
+  dlg.innerHTML = `<div class="top"><div><h2>${p.name}, ${nice(mon)} to ${nice(end)}</h2><p class="sub">${p.trade}</p></div><div><button class="btn sm g" data-pw="-7" aria-label="Week before">‹</button> <button class="btn sm g" data-pw="7" aria-label="Week after">›</button> <button class="btn sm" data-close>Close</button></div></div>
+  <dl class="figs"><div><dt>Planned</dt><dd>${h(t.planned)}</dd></div><div><dt>Worked</dt><dd>${h(t.worked)}</dd></div><div><dt>Over or under plan</dt><dd>${sign(t.variance)}</dd></div><div><dt>Unallocated</dt><dd>${un(t)}</dd></div></dl>
+  <div class="scroll"><table><thead><tr><th>Day</th><th>Work</th><th class="r">Planned</th><th class="r">Worked</th><th class="r">Over or under</th><th>Clocked</th><th class="r">Unallocated</th></tr></thead><tbody>${shownDays(mon, end).map(row).join('')}</tbody></table></div>`;
+  if (!dlg.open) dlg.showModal();
+}
+
+let timer;
+function toast(t) {
+  const e = document.getElementById('toast');
+  e.textContent = t;
+  e.style.display = 'block';
+  clearTimeout(timer);
+  timer = setTimeout(() => { e.style.display = 'none'; }, 4200);
+}
+function render() {
+  const t = tab(), T = tabs();
+  document.getElementById('roles').innerHTML = Object.entries(ROLES).map(([k, v]) => `<button data-role="${k}" aria-pressed="${k === st.role}">${v[0]}</button>`).join('');
+  document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === st.mode));
+  const wk = document.getElementById('wk');
+  wk.value = st.week;
+  wk.disabled = !after();
+  const roleNote = st.role === 'supervisor' && !after() ? ' There is no Supervisor role today, so a supervisor sees what a worker sees.'
+    : st.role === 'hr' && after() ? ' HR keeps Timesheets and Clock times. Everyone and Who is busy, which HR has today, are gone.' : '';
+  document.getElementById('main').innerHTML = `<h1>Job cards</h1><p class="sub">${ROLES[st.role][2]}. Sample people and hours; today is Monday 14 December 2026.</p>
+  ${T.length > 1 ? `<div class="tabs" role="tablist" aria-label="Job cards">${T.map(([k, n, on]) => `<button class="btn sm ${k === t ? 'p' : 'g'}" role="tab" aria-selected="${k === t}" ${on ? `data-tab="${k}"` : 'disabled title="Not in this prototype"'}>${n}</button>`).join('')}</div>` : '<div style="height:16px"></div>'}
+  <div class="note"><b>${after() ? 'After' : 'Before'}</b><span>${NOTES[t][after() ? 0 : 1]}${roleNote}</span></div>${{ mine, day: everyone, clock, busy }[t]()}`;
+  if (t === 'mine') live();
+  if (t === 'clock' && after()) document.querySelectorAll('[data-open-row]').forEach((c) => showClock(c.id.slice(2)));
+}
+
+const M = document.getElementById('main');
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.role) { Object.assign(st, { role: d.role, tab: null, range: null, from: null, to: null, draft: null, err: '', add: false }); render(); }
+  else if (d.mode) { st.mode = d.mode; st.err = ''; st.clockErr = null; render(); }
+  else if (b.id === 'reset') { load(); render(); }
+  else if (d.tab) { Object.assign(st, { tab: d.tab, range: null, from: null, to: null }); render(); }
+  else if (d.range) {
+    const p = period(tab());
+    st.from = d.range === 'day' && p.r !== 'day' && p.a <= st.day && st.day <= p.b ? st.day : p.a;
+    st.to = p.b;
+    st.range = d.range;
+    render();
+  } else if (d.move) {
+    const p = period(tab()), n = +d.move;
+    st.range = p.r;
+    st.from = p.r === 'day' ? add(p.a, n) : p.r === 'week' ? add(p.a, 7 * n) : n > 0 ? add(p.b, 1) : add(p.a, -1);
+    render();
+  } else if ('ahead' in d) { st.range = 'week'; st.from = ahead(); render(); }
+  else if ('three' in d) { Object.assign(st, { range: 'custom', from: '2026-09-14', to: TODAY }); render(); }
+  else if (d.day) { st.day = add(st.day, +d.day); st.clockErr = null; render(); }
+  else if ('send' in d) send();
+  else if ('back' in d) { DB[TODAY][me()].status = 'O'; st.draft = null; toast('Taken back. Put it right, then send it again.'); render(); }
+  else if ('add' in d) { st.add = true; render(); }
+  else if (d.night) { clockRows()[d.night].night = true; showClock(d.night); }
+  else if ('saveclock' in d) saveClock();
+  else if (d.open) person(d.open, monday(period(tab()).a));
+  else if (d.pw) person(st.open[0], add(st.open[1], +d.pw));
+  else if ('close' in d) document.getElementById('dlg').close();
+});
+M.addEventListener('input', (e) => {
+  const t = e.target, row = t.closest('.line[data-i]');
+  if (row && t.dataset.f) {
+    st.draft.lines[+row.dataset.i][t.dataset.f] = t.value;
+    if (t.dataset.f === 'outcome') row.querySelector('[data-f=lf]').style.display = t.value === 'M' ? '' : 'none';
+    live();
+  }
+  if (t.classList.contains('ct')) Object.assign(clockRows()[t.dataset.p], { [t.dataset.k]: t.value, night: false });
+  if (t.dataset.old) clockRows()[t.dataset.old][t.dataset.k] = t.value;
+});
+M.addEventListener('focusout', (e) => {
+  const t = e.target;
+  if (!t.classList.contains('ct')) return;
+  const v = readClock(t.value);
+  if (v) { t.value = v; clockRows()[t.dataset.p][t.dataset.k] = v; }
+  showClock(t.dataset.p);
+});
+M.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || !e.target.classList.contains('ct')) return;
+  const all = [...document.querySelectorAll('.ct:not(:disabled)')];
+  const order = [...all.filter((x) => x.dataset.k === 'in'), ...all.filter((x) => x.dataset.k === 'out')];
+  const next = order[order.indexOf(e.target) + (e.shiftKey ? -1 : 1)];
+  if (next) { e.preventDefault(); next.focus(); next.select(); }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 'wk') { st.week = t.value; render(); }
+  else if (t.id === 'dayp' && t.value) { st.day = t.value; st.clockErr = null; render(); }
+  else if (t.id === 'cf' && t.value) { st.from = t.value; render(); }
+  else if (t.id === 'ct' && t.value) { st.to = t.value; render(); }
+  else if (t.id === 'addsel' && t.value) { st.draft.lines.push({ step: t.value, planned: 0, w: '', outcome: 'M', lf: '1', reason: '', need: 0, added: true }); st.add = false; render(); }
+});
+load();
+render();
+}
+</script>
+</body>
+</html>

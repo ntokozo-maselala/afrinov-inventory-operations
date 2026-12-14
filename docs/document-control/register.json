@@ -1314,6 +1314,21 @@
       "id": "AFRI-OMS-GEN-010",
       "path": "CHANGELOG.md",
       "type": "General"
+    },
+    {
+      "id": "AFRI-OMS-GEN-011",
+      "path": "docs/proposals/2026-12-job-cards/00-as-is.md",
+      "type": "General"
+    },
+    {
+      "id": "AFRI-OMS-GEN-012",
+      "path": "docs/proposals/2026-12-job-cards/01-models.md",
+      "type": "General"
+    },
+    {
+      "id": "AFRI-OMS-GEN-013",
+      "path": "docs/proposals/2026-12-job-cards/02-plan.md",
+      "type": "General"
     }
   ],
   "retired": []
