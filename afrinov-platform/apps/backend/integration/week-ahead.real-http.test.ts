@@ -130,6 +130,19 @@ describe('The week ahead over real HTTP', () => {
     expect(await viewOf([w.id], MON, FRI)).toEqual({ [`${DAYS[2]} 1`]: ['Cut 480'], [`${DAYS[3]} 1`]: ['Cut 240'], [`${FRI} 1`]: [] });
   });
 
+  it("shows a morning's cards as they will go out, an earlier one not sent among them", async () => {
+    const w = await worker();
+    await job(MON, '2026-06-12', [{ name: 'Cut', crew: [{ recipientId: w.id, plannedHours: 12, hoursPerDay: 8 }] }]);
+    await tickJobCards(at(FRI));
+    expect((await cardsOf([w.id], FRI))[0]!.lines).toMatchObject([{ plannedMinutes: 480 }]);
+    // On the Saturday it still counts as done to plan; on Monday morning, not sent, its hours are given again.
+    expect((await viewOf([w.id], '2026-06-06', LAST))[`${LAST} 1`]).toEqual(['Cut 240']);
+    const seen = (await viewOf([w.id], LAST, LAST))[`${LAST} 1`];
+    await tickJobCards(at(LAST));
+    expect((await cardsOf([w.id], LAST))[0]!.lines.map((l) => `${l.stepName} ${l.plannedMinutes}`)).toEqual(seen);
+    expect(seen).toEqual(['Cut 480']);
+  });
+
   it('shows days to come on Who is busy, provisional, to each only whom they may see, and writes nothing', async () => {
     const [me, other] = [await worker(), await worker()];
     const today = saToday();

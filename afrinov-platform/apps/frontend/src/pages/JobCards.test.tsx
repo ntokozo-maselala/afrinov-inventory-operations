@@ -433,7 +433,7 @@ describe('Job cards', () => {
     show();
     expect(screen.getByRole('tab', { name: 'Who is busy' })).toHaveAttribute('aria-selected', 'true');
     const row = (await screen.findByRole('table', { name: 'Who is busy, week of 2026-12-07' })).querySelector('tbody tr')!;
-    expect([...row.querySelectorAll('td')].map((td) => td.textContent)).toEqual(['SiphoBoilermaker', '12 h', '0 h', '4 hProvisional', '—', '8 h planned0 h unallocated', '4 h planned4 h unallocated', '—', '—', '—', '—']);
+    expect([...row.querySelectorAll('td')].map((td) => td.textContent)).toEqual(['SiphoBoilermaker', '12 h', '0 h', '4 hProvisional', '—', '8 h to come0 h unallocated', '4 h to come4 h unallocated', '—', '—', '—', '—']);
     expect(screen.getByText('Planned, still to come').nextSibling).toHaveTextContent('12 h');
     expect(screen.getByText(/nothing is given out until the morning/)).toBeInTheDocument();
   });

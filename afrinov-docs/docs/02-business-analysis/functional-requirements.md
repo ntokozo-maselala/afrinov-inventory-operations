@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=7d4ddc1941f5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=91cfff57ec3e -->
 
 # Functional Requirements
 
@@ -213,8 +213,8 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   the person themselves. *(→ BR-019)*
   *Status:* Implemented (ADR-074, `workloadScope`, `crewScope`).
 - **FR-JC-011** The system shall show, for up to 184 days to come, the hours the plan
-  gives each person a day, marked provisional, and open Job cards for the Director on
-  the week ahead. *(→ BR-019)*
+  gives each person a day, marked provisional, to whoever may see that person's days
+  (FR-JC-010), and open Job cards for the Director on the week ahead. *(→ BR-019)*
   *Status:* Implemented (ADR-074, `planAhead`).
 
 ## Identity & Access

@@ -56,11 +56,11 @@ export function leftOf(c: { leftMinutes: number | null; plannedHours: Prisma.Dec
 export async function planSteps(
   db: Tx | typeof prisma,
   steps: ReadonlyArray<Prisma.ProjectStepGetPayload<{ include: { after: { select: { afterId: true } }; crew: true } }>>,
-  { today, closed, dayMinutes, cards }: { today: Date; closed: ClosedDays; dayMinutes: number; cards: boolean },
+  { today, closed, dayMinutes, cards, approved }: { today: Date; closed: ClosedDays; dayMinutes: number; cards: boolean; /** Where the caller has read them: `approvedMinutes` of these steps. */ approved?: Map<string, number> },
 ): Promise<PlanStep[]> {
   const ids = steps.map((s) => s.id);
   const [booked, cardLines] = cards ? await Promise.all([
-    approvedMinutes(db, ids),
+    approved ?? approvedMinutes(db, ids),
     db.jobCardLine.findMany({
       where: { stepId: { in: ids }, card: { status: { not: 'CLOSED' } } },
       select: { stepId: true, plannedMinutes: true, card: { select: { recipientId: true, workDate: true, status: true } } },

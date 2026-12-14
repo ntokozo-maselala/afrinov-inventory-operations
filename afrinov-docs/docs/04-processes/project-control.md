@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=88618803314c -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=e1181e869ac4 -->
 
 # Process: Project Control
 
@@ -169,7 +169,10 @@ day with unallocated hours, and anyone with nothing worked for seven days, for a
 day or a week, Monday to Sunday. Days to come show what the plan gives if everything
 goes to plan: each day's hours are taken off what is left, so it is least sure at the
 end of the week. They are provisional and worked out afresh each time; nothing is
-given out until the morning. A delivery, or any step with nobody on it, is taken as
+given out until the morning. Someone away gets no hours that day, and theirs wait for
+them. A card already out counts as done to plan; before someone's card for
+a working day goes out, an earlier one not sent doesn't, as the morning gives its
+hours again. A delivery, or any step with nobody on it, is taken as
 done on the day it is expected. The Director's page opens on the week ahead: this
 week on a Monday, otherwise the coming one.
 

@@ -612,7 +612,7 @@ function BusyDay({ person: { recipient, unallocatedDays, unallocatedFlag, period
         <div className="bg-danger-500" style={{ width: `${(p.unallocatedMinutes / full) * 100}%` }} />
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <span>{sent ? `${hours(p.workedMinutes)} worked` : `${hours(p.plannedMinutes)} planned${p.projected ? '' : ', timesheet not sent'}`}, {hours(p.unallocatedMinutes)} unallocated{!!p.overtimeMinutes && `, ${hours(p.overtimeMinutes)} overtime`}</span>
+        <span>{sent ? `${hours(p.workedMinutes)} worked` : `${hours(p.plannedMinutes)} planned, ${p.projected ? 'to come' : 'timesheet not sent'}`}, {hours(p.unallocatedMinutes)} unallocated{!!p.overtimeMinutes && `, ${hours(p.overtimeMinutes)} overtime`}</span>
         {p.provisional && <Badge tone="neutral">Provisional</Badge>}
         {p.overbookedMinutes > 0 && <Badge tone="danger">Overbooked {hours(p.overbookedMinutes)}</Badge>}
         {p.status === 'CLOSED' && <Badge tone="danger">Closed at zero</Badge>}
@@ -651,7 +651,7 @@ function BusyWeek({ data }: { data: Workload }) {
                 const sent = p.status !== null && p.status !== 'OPEN' && p.status !== 'RETURNED';
                 return (
                   <td key={d} className={`py-2 px-1.5 text-right ${p.projected ? 'bg-surface-50' : ''}`}>
-                    <div className="text-num">{hours(sent ? p.workedMinutes : p.plannedMinutes)} <span className="text-xs text-surface-500">{sent ? 'worked' : 'planned'}</span></div>
+                    <div className="text-num">{hours(sent ? p.workedMinutes : p.plannedMinutes)} <span className="text-xs text-surface-500">{sent ? 'worked' : p.projected ? 'to come' : 'planned'}</span></div>
                     <div className={`text-xs text-num whitespace-nowrap ${p.unallocatedMinutes > 0 ? 'text-warning-700' : 'text-surface-500'}`}>{hours(p.unallocatedMinutes)} unallocated</div>
                     {p.overbookedMinutes > 0 && <Badge tone="danger" title={`${hours(p.overbookedMinutes)} more than the day holds`}>Overbooked</Badge>}
                     {p.status === 'CLOSED' && <Badge tone="danger">Closed at zero</Badge>}

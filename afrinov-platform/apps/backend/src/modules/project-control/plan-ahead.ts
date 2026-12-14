@@ -28,10 +28,10 @@ export interface Work { recipientId: string; stepId: string; stepName: string; p
 /**
  * Every step of the schedules under way, as a day's work is taken from it, with
  * what each person has left. A sent timesheet counts here before it is
- * approved; `before` leaves out those of that day and later. With `unsent`, a
- * card still out counts as done to plan.
+ * approved; `before` leaves out those of that day and later. For those `unsent`
+ * says, a card still out counts as done to plan.
  */
-async function workSteps(db: Db, { before, unsent }: { before?: Date; unsent?: boolean } = {}) {
+async function workSteps(db: Db, { before, unsent }: { before?: Date; unsent?: (recipientId: string) => boolean } = {}) {
   const rows = await db.projectStep.findMany({
     where: { schedule: UNDER_WAY },
     include: { crew: true, after: { select: { afterId: true } }, schedule: { select: { projectNumber: true } } },
@@ -44,10 +44,10 @@ async function workSteps(db: Db, { before, unsent }: { before?: Date; unsent?: b
     select: { stepId: true, outcome: true, leftMinutes: true, card: { select: { recipientId: true, workDate: true } } },
     orderBy: { card: { workDate: 'asc' } },
   });
-  const out = unsent ? await db.jobCardLine.findMany({
+  const out = unsent ? (await db.jobCardLine.findMany({
     where: { stepId: { in: ids }, card: { status: { in: ['OPEN', 'RETURNED'] } } },
     select: { stepId: true, plannedMinutes: true, card: { select: { recipientId: true, workDate: true } } },
-  }) : [];
+  })).filter((l) => unsent(l.card.recipientId)) : [];
   const steps = rows.map((s): WorkStep => {
     const [said, still] = [sent.filter((l) => l.stepId === s.id), out.filter((l) => l.stepId === s.id)];
     const crew = s.crew.map((c) => {
@@ -64,7 +64,7 @@ async function workSteps(db: Db, { before, unsent }: { before?: Date; unsent?: b
       after: s.after.map((a) => a.afterId), crew,
     };
   });
-  return { rows, steps };
+  return { rows, steps, booked };
 }
 
 /**
@@ -88,16 +88,16 @@ export const NOTHING_AHEAD: AheadPlan = { people: [], days: [], dayMinutes: 0 };
 
 /**
  * The cards the plan would give out from `from` to `to`, today's too for
- * whoever has none yet: as today, each day's work taken off what is left, and
- * someone away given none. Nothing is written.
+ * whoever has none yet: each day's work taken off what is left, a card still
+ * out as done to plan, and someone away given none. Nothing is written.
  */
 export async function planAhead(from: string, to: string, now = new Date()): Promise<AheadPlan> {
   const today = parseDay(saToday(now))!;
   const [first, last] = [parseDay(from)!, new Date(Math.min(parseDay(to)!.getTime(), today.getTime() + MAX_AHEAD_DAYS * DAY_MS))];
   if (last < today || first > last) return NOTHING_AHEAD;
   const workDate = { gte: today, lte: last };
-  const [{ closed, dayMinutes }, startsOn, { rows, steps }, people, away, cards, recorded, weekends] = await Promise.all([
-    planSettings(), jobCardsFrom(), workSteps(prisma, { unsent: true }),
+  const [{ closed, dayMinutes }, startsOn, people, away, cards, recorded, weekends] = await Promise.all([
+    planSettings(), jobCardsFrom(),
     prisma.recipient.findMany({ where: CARD_PEOPLE, select: { id: true, name: true, labourRate: { select: { role: true } } }, orderBy: [{ name: 'asc' }, { id: 'asc' }] }),
     prisma.absence.findMany({ where: { workDate }, select: { recipientId: true, workDate: true } }),
     prisma.jobCard.findMany({ where: { workDate }, select: { recipientId: true, workDate: true } }),
@@ -108,11 +108,14 @@ export async function planAhead(from: string, to: string, now = new Date()): Pro
   const none = new Set([...away, ...cards, ...recorded].map((x) => key(x.recipientId, dayKey(x.workDate))));
   const known = new Set(people.map((p) => p.id));
   const takes = (recipientId: string, day: string) => known.has(recipientId) && !none.has(key(recipientId, day));
+  // Whoever's card is still to go out this morning gets the hours of an earlier one not sent again, as `workFor` gives them.
+  const unsent = (recipientId: string) => !isWorkingDay(today, closed) || !takes(recipientId, dayKey(today));
+  const { rows, steps, booked } = await workSteps(prisma, { unsent });
 
   // The dates are brought up to date only once job cards have started, as `settlePlan` does.
   let working = today;
   while (!isWorkingDay(working, closed) && working < last) working = new Date(working.getTime() + DAY_MS);
-  const plan = startsOn && startsOn <= dayKey(working) ? await planSteps(prisma, rows, { today, closed, dayMinutes, cards: true }) : null;
+  const plan = startsOn && startsOn <= dayKey(working) ? await planSteps(prisma, rows, { today, closed, dayMinutes, cards: true, approved: booked }) : null;
   const schedules = [...new Set(rows.map((s) => s.scheduleId))].map((id) => {
     const mine = (_: unknown, i: number) => rows[i]!.scheduleId === id;
     return { work: steps.filter(mine), plan: plan && plan.filter(mine) };

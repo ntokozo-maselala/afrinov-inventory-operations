@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=c015f14583d4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=91f86ce30515 -->
 
 # Architecture & Product Decision Log
 
@@ -3350,7 +3350,8 @@ as it took no work to be done before then.
 - **Days to come are what the plan gives**, walked forward a day at a time from today
   (`planAhead`, `walkPlan`): each day's work is taken off what is left; a step with
   nothing left opens those after it the next day; one with nobody on it, such as a
-  delivery, is done when expected; a card still out counts as done to plan; someone
+  delivery, is done when expected; a card still out counts as done to plan, once that
+  person's card for the day is out (before that, the morning gives its hours again); someone
   away gets none; a day off has only the work given out for it.
 - **One rule gives a day's work**, `dayWork`, to the morning's cards and to the view.
 - They are **provisional and marked `projected`**, worked out afresh each time, at

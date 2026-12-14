@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-003 updated=2026-12-14 by="Ntokozo Maselala" body=95a9e330a0fd -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-003 updated=2026-12-14 by="Ntokozo Maselala" body=d41c88529d83 -->
 
 # Component Architecture (Inventory module example)
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; file list against 6bcf296, 2026-12-02; project-control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; file list against 6bcf296, 2026-12-02; project-control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; who is busy and the week ahead (ADR-074) against PR #250, 2026-12-14
 
 The inventory module as it exists in
 `afrinov-platform/apps/backend/src/modules/inventory/` (tests omitted):
