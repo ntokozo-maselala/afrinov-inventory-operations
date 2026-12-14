@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>13/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-13 by="Sbonakaliso Ngcobo" body=62593adb52d3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Sbonakaliso Ngcobo" body=3166de78c0c4 -->
 
 # Architecture & Product Decision Log
 
@@ -3573,7 +3573,9 @@ certificate generated from the results entered from it, mirroring it.
   ink signatures, the release among them.
 - In the data pack the test goes in under its index item as each attempt's
   handwritten sheets in order, then the certificate. An open test is a gap
-  ("results not submitted"), a submitted one too ("certificate not issued");
+  ("results not submitted", or "retest not submitted" once an attempt has
+  failed and the test is open again for the failed items), a submitted one
+  too ("certificate not issued");
   the pressure test leaves `SIGNED_FORMS`, which is now the COC alone.
 
 **Consequences:** The pack holds the floor's own record of the test beside

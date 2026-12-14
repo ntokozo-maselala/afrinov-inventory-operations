@@ -31,7 +31,7 @@ export interface PackInput {
   plan: {
     number: string; revision: number; item: string; quantity: string | null; clientOrderNumber: string | null;
     drawingNumber: string | null; drawingRevision: string | null;
-    /** The plan's page: its signed scan (signed), else the plan as printed for signing. */
+    /** The plan's page: the system's plan as printed, with its clearances (`signed` once every one is given). */
     page: PackFile; signed: boolean;
     /** ADR-084: the scan of the plan signed by hand, after the system's plan. */
     signedByHand?: PackFile | null;

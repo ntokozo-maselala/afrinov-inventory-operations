@@ -144,7 +144,7 @@ export async function acceptClientInvite(token: string, name: string | null, pas
     setToken(res.token);
     return { user: res.user, landingPath };
   } catch (err) {
-    if (isApiError(err) && err.code === 'UNAUTHENTICATED') throw { code: 'UNAUTHENTICATED', message: 'That password is not right for this account.' } as ApiError;
+    if (isApiError(err) && err.code === 'UNAUTHENTICATED') throw { code: 'UNAUTHENTICATED', message: 'That password is not right for this account, or it cannot be used to sign in.' } as ApiError;
     if (isApiError(err) && err.code === 'TOO_MANY_REQUESTS') throw { code: 'TOO_MANY_REQUESTS', message: 'Too many tries. Wait a few minutes and try again.' } as ApiError;
     throw err;
   }

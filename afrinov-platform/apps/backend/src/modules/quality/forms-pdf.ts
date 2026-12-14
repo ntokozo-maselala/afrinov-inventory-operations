@@ -146,19 +146,23 @@ export function printCoc(c: CocForm): Promise<Buffer> {
     const LW = 190;
     const VW = WIDTH - LW;
     let y = 220;
-    const top = y;
+    // The table's top on the page it is on: closed with its divider and frame on each page it reaches.
+    let top = y;
+    const closeTable = () => {
+      doc.lineWidth(0.5).moveTo(X + LW, top).lineTo(X + LW, y).stroke('#cbd5e1');
+      doc.lineWidth(0.9).rect(X, top, WIDTH, y - top).stroke(NAVY);
+    };
     for (const [label, value] of rows) {
       doc.font('Helvetica').fontSize(10.5);
       const h = Math.max(doc.heightOfString(value || ' ', { width: VW - 20 }), doc.font('Helvetica-Bold').fontSize(9).heightOfString(label, { width: LW - 20 })) + 14;
-      if (y + h > H - 90) { doc.lineWidth(0.9).rect(X, top, WIDTH, y - top).stroke(NAVY); doc.addPage(); y = 70; }
+      if (y + h > H - 90 && y > top) { closeTable(); doc.addPage(); y = 70; top = y; }
       doc.rect(X, y, LW, h).fill('#f1f5f9');
       doc.lineWidth(0.5).moveTo(X, y + h).lineTo(X + WIDTH, y + h).stroke('#cbd5e1');
       doc.font('Helvetica-Bold').fontSize(9).fillColor('#334155').text(label, X + 10, y + 8, { width: LW - 20 });
       doc.font('Helvetica').fontSize(10.5).fillColor(INK).text(value, X + LW + 10, y + 7, { width: VW - 20 });
       y += h;
     }
-    doc.lineWidth(0.5).moveTo(X + LW, top).lineTo(X + LW, y).stroke('#cbd5e1');
-    doc.lineWidth(0.9).rect(X, top, WIDTH, y - top).stroke(NAVY);
+    closeTable();
 
     // The statement, in a panel with a green bar.
     y += 24;

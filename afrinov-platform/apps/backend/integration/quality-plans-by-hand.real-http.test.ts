@@ -55,7 +55,7 @@ describe('A quality plan signed by hand over real HTTP (ADR-084)', () => {
   });
 
   afterAll(async () => {
-    await prisma.qualityPlanHandCopy.deleteMany({ where: { plan: { projectNumber: { in: [projectNumber, otherProject] } } } });
+    // A plan takes its scans with it (migration 113); a scan alone is never deleted.
     await prisma.qualityPlan.deleteMany({ where: { projectNumber: { in: [projectNumber, otherProject] } } });
     await server?.close();
   });
@@ -160,6 +160,15 @@ describe('A quality plan signed by hand over real HTTP (ADR-084)', () => {
     expect((await get(other.token, `/quality-plan-signed-copies/${copyId}`)).status).toBe(403);
     expect((await storeman('GET', `/quality-plan-signed-copies/${copyId}`)).status).toBe(403);
     expect((await quality('GET', `/quality-plan-signed-copies/00000000-0000-0000-0000-000000000000`)).status).toBe(404);
+  });
+
+  it('keeps the scans as uploaded: no change, no delete, no TRUNCATE (migration 113)', async () => {
+    const copyId = plan.signedCopies[0]!.id;
+    await expect(prisma.qualityPlanHandCopy.update({ where: { id: copyId }, data: { fileName: 'other.pdf' } })).rejects.toThrow(/rows are only added/);
+    await expect(prisma.qualityPlanHandCopy.delete({ where: { id: copyId } })).rejects.toThrow(/rows are only added/);
+    const truncate = prisma.$transaction(async (tx) => { await tx.$executeRawUnsafe('TRUNCATE "quality_plan_hand_copies"'); });
+    await expect(truncate).rejects.toThrow(/rows are only added/);
+    expect(await prisma.qualityPlanHandCopy.count({ where: { id: copyId } })).toBe(1);
   });
 
   it('keeps the method on a revision, without the scan, and completes the project on the scan', async () => {

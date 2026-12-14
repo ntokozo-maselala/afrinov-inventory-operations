@@ -12,7 +12,7 @@ import { idempotentMutation } from '../../shared/idempotency.js';
 import { PermissionCode } from '../../shared/permissions.js';
 import { requirePermission, userHasPermission } from '../../shared/authorization.js';
 import { prisma } from '../../shared/db.js';
-import { QualityPlanService } from './quality-plan.service.js';
+import { QualityPlanService, refuseUnlessHandSigner } from './quality-plan.service.js';
 import { QUALITY_FILE_LIMIT, QualityRecordService } from './quality-record.service.js';
 import { DataPackService } from './data-pack.service.js';
 import { DataPackIndexService, FORM_KINDS } from './data-pack-index.service.js';
@@ -246,9 +246,10 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(201).send(await QualityRecordService.addFile(idOf(req), { fileName, data: req.body }, actorId(req), { signedCopy: true }));
     });
 
-    // The scan of the plan in force signed by hand, which clears it (ADR-084); the service checks the role.
+    // The scan of the plan in force signed by hand, which clears it (ADR-084): the role is checked before the file is read,
+    // and again by the service.
     files.post('/quality-plans/:id/signed-copy', {
-      onRequest: [files.authenticate],
+      onRequest: [files.authenticate, async (req) => { await refuseUnlessHandSigner(actorId(req)); }],
       bodyLimit: QUALITY_FILE_LIMIT,
     }, async (req, reply) => {
       if (!Buffer.isBuffer(req.body)) {

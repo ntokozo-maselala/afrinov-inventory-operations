@@ -603,6 +603,7 @@ describe('The plan in force, signed in the system', () => {
     });
 
     it('shows the plan signed by hand once its scan is uploaded, and opens the scan', async () => {
+      Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:shown'), revokeObjectURL: vi.fn() });
       plans = { approved: byHand({ signedCopies: [scan], signedByHand: true }), draft: null, revisions: [] };
       renderProject();
       const scans = await screen.findByRole('region', { name: 'Hand-signed scans' });

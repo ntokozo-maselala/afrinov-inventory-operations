@@ -46,6 +46,8 @@ describe('The invite link (ADR-085)', () => {
   it('reads the token from the fragment', () => {
     expect(tokenFromHash('#abc_DEF-1')).toBe('abc_DEF-1');
     expect(tokenFromHash('')).toBe('');
+    // A stray % is kept as typed, not thrown on.
+    expect(tokenFromHash('#ab%zz')).toBe('ab%zz');
   });
 
   it('shows the steps, makes the account with a name and password, and opens the plan', async () => {
@@ -78,7 +80,7 @@ describe('The invite link (ADR-085)', () => {
     expect(mockAccept).toHaveBeenCalledWith('tok-abc', null, 'wrong-one', '/quality/AFRI-1421');
   });
 
-  it('says plainly when the link is not valid, expired, withdrawn or for a plan since revised', async () => {
+  it('says plainly when the link is not valid', async () => {
     mockPost.mockRejectedValueOnce({ code: 'NOT_FOUND', message: 'Not found' });
     renderAt();
     expect(await screen.findByRole('alert')).toHaveTextContent("This invite link isn't valid any more");

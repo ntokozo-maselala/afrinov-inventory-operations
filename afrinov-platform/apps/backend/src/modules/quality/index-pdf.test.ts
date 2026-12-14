@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { pdfText } from '../../test-support/pdf-text.js';
-import { buildDataPackPdf, type PackInput } from './data-pack-pdf.js';
+import { buildDataPackPdf, type PackFile, type PackInput } from './data-pack-pdf.js';
 import { printIndexPdf } from './index-pdf.js';
 import { watermark } from './forms-pdf.js';
 
@@ -22,13 +22,22 @@ const doc = async (number: string, pages: number) => ({
   approvals: [], files: [{ fileName: `${number}.pdf`, contentType: 'application/pdf', data: await blank(pages) }],
 });
 
-async function pack(approvals?: PackInput['index']['approvals']) {
+/** A PDF of the given pages, each saying what it is, so its place in the pack can be read. */
+async function labelled(...labels: string[]) {
+  const d = await PDFDocument.create();
+  const font = await d.embedFont(StandardFonts.Helvetica);
+  for (const l of labels) d.addPage([595.28, 841.89]).drawText(l, { x: 60, y: 760, size: 14, font });
+  return Buffer.from(await d.save());
+}
+
+async function pack(approvals?: PackInput['index']['approvals'], plan: { page?: PackFile; signedByHand?: PackFile | null } = {}) {
   return buildDataPackPdf({
     packNumber: 'AFRI-02A-1402-06-05-14', version: 1, generatedAt: new Date('2026-12-08T09:00:00Z'), generatedBy: 'S. Dlamini',
     project: { number: 'AFRI-1402', name: 'Manifold', client: 'Northam Platinum' },
     plan: {
       number: 'AFRI-02A-1402-06-05-02', revision: 0, item: 'Hot Air Distribution Outlet Manifold', quantity: '1', clientOrderNumber: '5000850857',
-      drawingNumber: null, drawingRevision: null, page: { fileName: 'qcp.pdf', contentType: 'application/pdf', data: await blank(3) }, signed: true,
+      drawingNumber: null, drawingRevision: null, page: plan.page ?? { fileName: 'qcp.pdf', contentType: 'application/pdf', data: await blank(3) }, signed: true,
+      signedByHand: plan.signedByHand ?? null,
     },
     index: { number: 'AFRI-02A-1402-06-05-01', revision: 0, signedCopy: null, approvals },
     sections: [
@@ -86,6 +95,27 @@ describe('the index in the data pack', () => {
     for (const s of ['S. Dlamini', '05/12/2026', 'Signed off in system']) expect(text).toContain(s);
     expect(text).not.toContain('Awaiting sign-off');
     expect(text).not.toContain('Afrinov Workshop');
+  });
+});
+
+describe('a plan signed by hand in the data pack (ADR-084)', () => {
+  const systemPlan = async () => ({ fileName: 'qcp.pdf', contentType: 'application/pdf', data: await labelled('SYSTEM PLAN 1', 'SYSTEM PLAN 2', 'SYSTEM PLAN 3') });
+
+  it('puts the scan straight after the system\'s plan, and the items after both', async () => {
+    const built = await pack(undefined, { page: await systemPlan(), signedByHand: { fileName: 'scan.pdf', contentType: 'application/pdf', data: await labelled('HAND SCAN 1', 'HAND SCAN 2') } });
+    // As without the scan, with its 2 pages after the plan's 3: Drawings' divider moves from 8 to 10.
+    expect(built.pageCount).toBe(15);
+    expect(built.problems).toEqual([]);
+    const text = pdfText(built.pdf);
+    expect(text.indexOf('SYSTEM PLAN 3')).toBeLessThan(text.indexOf('HAND SCAN 1'));
+    expect(text.indexOf('HAND SCAN 1')).toBeLessThan(text.indexOf('HAND SCAN 2'));
+    expect(row(text, 3, 'Drawings')).toEqual(['3.', 'Drawings', 'Applicable', '2', '10']);
+  });
+
+  it('says so, in the pack and in its problems, when the scan can\'t be read', async () => {
+    const built = await pack(undefined, { page: await systemPlan(), signedByHand: { fileName: 'scan.pdf', contentType: 'application/pdf', data: Buffer.from('not a pdf') } });
+    expect(built.problems).toEqual(['AFRI-02A-1402-06-05-02: the hand-signed plan could not be read']);
+    expect(pdfText(built.pdf)).toMatch(/The hand-signed plan could not be read:\s+upload it again/);
   });
 });
 

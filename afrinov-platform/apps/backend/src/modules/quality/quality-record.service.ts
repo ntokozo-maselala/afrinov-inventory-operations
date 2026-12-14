@@ -44,7 +44,7 @@ import {
 } from './forms-pdf.js';
 import {
   MAX_CYCLES, NOT_APPLICABLE, TEST_TYPES, TEST_TYPE_LABEL, attemptsOf, certificateNumber, certificateOf, checksOf, cylinderPages, dropNotApplicable, forRetest, judge, testTypeOf,
-  CERTIFIED_AS_LABEL, type CertifiedAs, type CylinderSignatures, type Leakage, type TestAttempt, type TestSheet, type TestType,
+  CERTIFIED_AS_LABEL, type CertifiedAs, type CylinderSignatures, type TestCertificate, type Leakage, type TestAttempt, type TestSheet, type TestType,
 } from './cylinder-test.js';
 import { ROW_LABEL, approvalsOf, rejectionOf, whyNot, whyNotReject, type Approvals, type ConcessionRow } from './concession-approvals.js';
 import { saToday } from '../../shared/dates.js';
@@ -669,7 +669,12 @@ async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input:
       const tests = await tx.qualityRecord.findMany({ where: { projectNumber: r.projectNumber, kind: 'CYLINDER_TEST' }, select: { fields: true } });
       const number = certificateNumber(r.projectNumber, tests.filter((x) => certificateOf(x.fields as Record<string, unknown>)).length + 1);
       const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
-      const certificate = { number, issuedAt: new Date().toISOString(), byId: actorId, by: actor.name, as };
+      // What the certificate prints of the job, as the plan in force has it now: kept, so a revision can't change it.
+      const plan = await tx.qualityPlan.findFirst({ where: { projectNumber: r.projectNumber, status: QualityPlanStatus.APPROVED }, select: { clientOrderNumber: true, item: true, drawingNumber: true } });
+      const certificate: TestCertificate = {
+        number, issuedAt: new Date().toISOString(), byId: actorId, by: actor.name, as,
+        orderNumber: plan?.clientOrderNumber ?? null, item: plan?.item ?? null, drawingNumber: plan?.drawingNumber ?? null,
+      };
       await tx.qualityRecord.update({ where: { id: r.id }, data: { status: 'CLOSED', fields: { ...fields, certificate, closedOn: saToday() } as unknown as Prisma.InputJsonValue } });
       await event(tx, r.id, actorId, 'ISSUE', note, { certificate: number, as });
       // The test closed, its request is inspected once every report it asks for is closed (ADR-063).
@@ -692,7 +697,9 @@ export async function pressureCertificateOf(id: string, db: Prisma.TransactionCl
   const f = r.fields as Record<string, unknown>;
   const certificate = certificateOf(f);
   if (!certificate) return null;
-  const plan = await db.qualityPlan.findFirst({ where: { projectNumber: r.projectNumber, status: QualityPlanStatus.APPROVED }, select: { clientOrderNumber: true, item: true, drawingNumber: true } });
+  // Kept when issued; a certificate from before they were kept reads the plan in force.
+  const kept = 'item' in certificate;
+  const plan = kept ? null : await db.qualityPlan.findFirst({ where: { projectNumber: r.projectNumber, status: QualityPlanStatus.APPROVED }, select: { clientOrderNumber: true, item: true, drawingNumber: true } });
   const attempts = attemptsOf(f);
   const pages = ((f.sheets as TestSheet[] | undefined) ?? []).map((sheet) => {
     const a = attempts.find((x) => x.number === sheet.attempt) ?? attempts.at(-1);
@@ -702,7 +709,9 @@ export async function pressureCertificateOf(id: string, db: Prisma.TransactionCl
     certificateNumber: certificate.number, issuedAt: certificate.issuedAt, issuedBy: certificate.by, issuedAs: CERTIFIED_AS_LABEL[certificate.as] ?? 'Quality Engineer',
     testNumber: r.number, requestNumber: r.inspectionRequest?.number ?? null,
     project: { number: r.projectNumber, name: r.project.name, client: r.project.client },
-    orderNumber: plan?.clientOrderNumber ?? null, item: plan?.item ?? null, drawingNumber: plan?.drawingNumber ?? null,
+    orderNumber: kept ? certificate.orderNumber ?? null : plan?.clientOrderNumber ?? null,
+    item: kept ? certificate.item ?? null : plan?.item ?? null,
+    drawingNumber: kept ? certificate.drawingNumber ?? null : plan?.drawingNumber ?? null,
     pages, attempts: attempts.length,
   };
 }
@@ -1056,6 +1065,8 @@ export const QualityRecordService = {
         return shape(await load(id, tx));
       }
       const onScreen: RecordAction[] = ['MEASURE', 'SUBMIT', 'REVIEW', 'SEND_BACK'];
+      // ADR-083: only a pressure test's certificate is issued (a COC is issued when it is raised).
+      if (input.action === 'ISSUE') throw Errors.validation('Only a pressure test has a certificate to issue');
       if (onScreen.includes(input.action) || (input.action === 'APPROVE' && r.kind === 'INSPECTION_REPORT')) {
         if (r.kind !== 'INSPECTION_REPORT') throw Errors.validation('Only an inspection report is measured, submitted, reviewed or sent back');
         await reportAction(tx, r, input, actorId, roles);

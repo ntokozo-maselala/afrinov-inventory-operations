@@ -41,6 +41,8 @@ const ROLLBACK_109 = resolve(process.cwd(), 'prisma/rollbacks/20260101000109_sen
 const MIGRATION_109 = resolve(process.cwd(), 'prisma/migrations/20260101000109_send_backs_no_truncate/migration.sql');
 const ROLLBACK_112 = resolve(process.cwd(), 'prisma/rollbacks/20260101000112_client_invites.sql');
 const MIGRATION_112 = resolve(process.cwd(), 'prisma/migrations/20260101000112_client_invites/migration.sql');
+const ROLLBACK_113 = resolve(process.cwd(), 'prisma/rollbacks/20260101000113_hand_copies_append_only.sql');
+const MIGRATION_113 = resolve(process.cwd(), 'prisma/migrations/20260101000113_hand_copies_append_only/migration.sql');
 const ROLLBACK_111 = resolve(process.cwd(), 'prisma/rollbacks/20260101000111_plan_signed_by_hand.sql');
 const MIGRATION_111 = resolve(process.cwd(), 'prisma/migrations/20260101000111_plan_signed_by_hand/migration.sql');
 const ROLLBACK_85 = resolve(process.cwd(), 'prisma/rollbacks/20260101000085_quality_plan_send_back.sql');
@@ -627,17 +629,37 @@ describe('Quality Control Plans over real HTTP', () => {
     await expect(attempt).rejects.toThrow(/rows are only added/);
   });
 
+  it('rolls migration 113 back and forward again, inside a transaction it then undoes', async () => {
+    const guards = async (db: Pick<typeof prisma, '$queryRaw'>) => (await db.$queryRaw<Array<{ n: number }>>`SELECT
+      (SELECT count(*) FROM pg_trigger WHERE tgname IN ('quality_plan_hand_copies_append_only', 'quality_plan_hand_copies_no_truncate'))
+      + (SELECT count(*) FROM pg_proc WHERE proname IN ('quality_plan_hand_copies_append_only', 'quality_plan_hand_copies_no_truncate'))
+      + (SELECT count(*) FROM pg_constraint WHERE conname = 'quality_plan_hand_copies_plan_id_fkey' AND confdeltype = 'c') AS n`)[0]!.n;
+    const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_113)) await tx.$executeRawUnsafe(statement);
+      expect(Number(await guards(tx))).toBe(0);
+      // Safe to run twice.
+      for (const statement of statements(ROLLBACK_113)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_113)) await tx.$executeRawUnsafe(statement);
+      expect(Number(await guards(tx))).toBe(5);
+      throw new LookedOnly();
+    }, { timeout: 30_000 });
+    await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+    expect(Number(await guards(prisma))).toBe(5);
+  });
+
   it('rolls migration 111 back and forward again, inside a transaction it then undoes', async () => {
     const shape = async (db: Pick<typeof prisma, '$queryRaw'>) => (await db.$queryRaw<Array<{ n: number }>>`SELECT
       (SELECT count(*) FROM pg_tables WHERE tablename = 'quality_plan_hand_copies')
       + (SELECT count(*) FROM information_schema.columns WHERE table_name = 'quality_plans' AND column_name = 'signing')
       + (SELECT count(*) FROM pg_type WHERE typname = 'QualityPlanSigning') AS n`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_113)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_111)) await tx.$executeRawUnsafe(statement);
       expect(Number(await shape(tx))).toBe(0);
       // Safe to run twice.
       for (const statement of statements(ROLLBACK_111)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_111)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_113)) await tx.$executeRawUnsafe(statement);
       expect(Number(await shape(tx))).toBe(3);
       throw new LookedOnly();
     }, { timeout: 30_000 });
@@ -754,6 +776,7 @@ describe('Quality Control Plans over real HTTP', () => {
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE p.code IN ('view:quality', 'manage:quality')`)[0]!.n;
     const before = await grants(prisma);
     const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_113)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_112)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_111)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_109)) await tx.$executeRawUnsafe(statement);
@@ -783,6 +806,7 @@ describe('Quality Control Plans over real HTTP', () => {
       for (const statement of statements(MIGRATION_109)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_111)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_112)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_113)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(2);
       expect(await grants(tx)).toBeGreaterThanOrEqual(6);
       throw new LookedOnly();

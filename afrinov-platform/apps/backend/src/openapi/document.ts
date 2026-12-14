@@ -1288,7 +1288,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/quality-records/:id/signed-copy', tag: 'Quality', summary: 'Upload the signed, stamped copy of a COC, or the handwritten sheet of a pressure test\'s next attempt (ADR-083)',
-    description: 'As application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. Takes the printed page\'s place in the data pack. A pressure test takes its Workshop supervisor\'s signed release once every item has passed (ADR-072), which closes it and, once its other report is closed too, its request (ADR-065). A concession (ADR-062) and an inspection report (ADR-064) take none: they are signed on screen. Needs manage:quality or contribute:quality.',
+    description: 'As application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. Takes the printed page\'s place in the data pack. A pressure test takes it only while open: the scan of the handwritten sheet, tied to the next attempt on submission (kept in its sheetFiles and then not removable); once every item has passed it is closed by ISSUE, which writes its certificate, and, once its other report is closed too, its request (ADR-065, ADR-083). A concession (ADR-062) and an inspection report (ADR-064) take none: they are signed on screen. Needs manage:quality or contribute:quality.',
     consumes: 'application/octet-stream', success: 201, errors: [403, 404, 409, 413, 415],
   },
   {

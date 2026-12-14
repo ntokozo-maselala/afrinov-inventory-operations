@@ -204,7 +204,14 @@ export interface TestAttempt { number: number; technician: string; testDate: str
 export type CertifiedAs = 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER';
 export const CERTIFIED_AS_LABEL: Record<CertifiedAs, string> = { QUALITY_ENGINEER: 'Quality Engineer', WORKSHOP_MANAGER: 'Workshop Manager, for Quality' };
 /** The Pressure Test Certificate (ADR-083), issued once every item has passed. */
-export interface TestCertificate { number: string; issuedAt: string; byId: string; by: string; as: CertifiedAs }
+/**
+ * A test's certificate (ADR-083). The order, item and drawing are kept as they stood when it was issued, so a later
+ * revision of the plan never changes an issued certificate; one issued before they were kept has none and reads the plan.
+ */
+export interface TestCertificate {
+  number: string; issuedAt: string; byId: string; by: string; as: CertifiedAs;
+  orderNumber?: string | null; item?: string | null; drawingNumber?: string | null;
+}
 
 /** The certificate of a test, if issued; a test closed before ADR-083 by its signed release has none. */
 export function certificateOf(fields: Record<string, unknown>): TestCertificate | null {

@@ -93,7 +93,8 @@ export function printQcp(p: QcpPrint): Promise<Buffer> {
         logo(doc, M + 34, y + 12, 60);
         const mx = M + lw;
         if (p.systemGenerated) {
-          // The heading, and under it in the brand's green that the plan was generated and signed in the system.
+          // The heading, and under it, in a darker shade of the logo's green so the small italic stays legible, that the
+          // plan was generated and is signed in the system.
           doc.lineWidth(0.6).rect(mx, y, mw, ROW * 3).stroke(LINE);
           doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text('QUALITY CONTROL PLAN', mx + 3, y + 7, { width: mw - 6, align: 'center', lineBreak: false });
           doc.font('Helvetica-Oblique').fontSize(7.5).fillColor('#178a00').text(SYSTEM_GENERATED, mx + 3, y + 22, { width: mw - 6, align: 'center', lineBreak: false });

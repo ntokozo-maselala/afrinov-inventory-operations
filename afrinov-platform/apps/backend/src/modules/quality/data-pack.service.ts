@@ -126,7 +126,10 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
       if (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN') gaps.push(`${r.number}: readings not submitted`);
       if (r.kind === 'INSPECTION_REPORT' && r.status === 'PENDING') gaps.push(`${r.number}: waiting for review and approval`);
       // ADR-083: entered from its handwritten sheets, then certified.
-      if (r.kind === 'CYLINDER_TEST' && r.status === 'OPEN') gaps.push(`${r.number}: results not submitted`);
+      // Open again after a failed attempt, it waits for the failed items' retest (ADR-072).
+      if (r.kind === 'CYLINDER_TEST' && r.status === 'OPEN') {
+        gaps.push(attemptsOf(r.fields as Record<string, unknown>).length > 0 ? `${r.number}: retest not submitted` : `${r.number}: results not submitted`);
+      }
       if (r.kind === 'CYLINDER_TEST' && r.status === 'PENDING') gaps.push(`${r.number}: certificate not issued`);
     }
   }

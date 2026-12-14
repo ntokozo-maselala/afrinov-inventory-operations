@@ -24,15 +24,22 @@ interface InvitePreview {
 }
 
 /** The token from the link: everything after '#'. */
-export const tokenFromHash = (hash: string) => decodeURIComponent(hash.replace(/^#/, '')).trim();
+export const tokenFromHash = (hash: string) => {
+  const raw = hash.replace(/^#/, '');
+  // A stray % in a hand-copied link isn't an escape: use the fragment as it is.
+  try { return decodeURIComponent(raw).trim(); } catch { return raw.trim(); }
+};
 
 export function ClientInvite() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout, acceptClientInvite } = useAuth();
   const token = tokenFromHash(location.hash);
-  const [preview, setPreview] = useState<InvitePreview | null>(null);
-  const [failed, setLoadError] = useState<string | null>(null);
+  // What the preview answered, for the token it was asked about: another link opened in
+  // the same tab shows nothing of the last one's.
+  const [loaded, setLoaded] = useState<{ token: string; preview: InvitePreview | null; failed: string | null } | null>(null);
+  const preview = loaded?.token === token ? loaded.preview : null;
+  const failed = loaded?.token === token ? loaded.failed : null;
   const loadError = token ? failed : 'This link is incomplete. Open it again from the email Afrinov sent you, or ask for a new one.';
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -45,10 +52,10 @@ export function ClientInvite() {
     if (!token) return;
     let live = true;
     api.post<InvitePreview>('/client-invites/preview', { token })
-      .then((p) => { if (live) setPreview(p); })
+      .then((p) => { if (live) setLoaded({ token, preview: p, failed: null }); })
       .catch((err: unknown) => {
         if (!live) return;
-        setLoadError(isApiError(err) && err.code === 'NOT_FOUND' ? "This invite link isn't valid any more. It may have been sent again with a new link: use the latest email, or ask Afrinov for a new one." : presentError(err).message);
+        setLoaded({ token, preview: null, failed: isApiError(err) && err.code === 'NOT_FOUND' ? "This invite link isn't valid any more. It may have been sent again with a new link: use the latest email, or ask Afrinov for a new one." : presentError(err).message });
       });
     return () => { live = false; };
   }, [token]);

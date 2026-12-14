@@ -337,7 +337,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
   on the plan in force signed, or, for a plan signed by hand, its scan
   uploaded (ADR-084: `quality_plans.signing` SYSTEM or HAND, chosen by the
   Quality Engineer or the Workshop Manager, `HAND_SIGNING_ROLES`; it prints
-  blank with `?blank=true`; the scan, in `quality_plan_hand_copies`, clears
+  blank with `?blank=true`; the scan, in `quality_plan_hand_copies` (only added, migration 113), clears
   it at once in `completionBlocker` and `gapsOf`, and goes in the pack after
   the plan's page; the plan in the system stays and may still be signed). A step naming its verification document is
   signed only with a record of it on the step, B and C only after A, B not
@@ -393,9 +393,9 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 112, 111, 110, 109, 108, 107, 106, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 113, 112, 111, 110, 109, 108, 107, 106, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
   82, 81, 80, 77; 105, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
-  `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 105 again for their later values, then 110, 111 and 112.
+  `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 105 again for their later values, then 110, 111, 112 and 113.
   A document's section is a row of `quality_document_sections` (ADR-079,
   migration 110), one list for every project: added while filing, kept by
   the Quality Engineer (`DocumentSectionService`), retired and never

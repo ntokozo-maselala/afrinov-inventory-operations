@@ -368,7 +368,16 @@ async function load(id: string, db: Prisma.TransactionClient | typeof prisma = p
   return plan;
 }
 
-export async function rolesOf(actorId: string, db: Prisma.TransactionClient): Promise<string[]> {
+/**
+ * Refuses anyone but the Quality Engineer or the Workshop Manager before a signed plan's file is read (ADR-084); the
+ * upload checks it again inside its transaction.
+ * @throws {ApiError} FORBIDDEN for anyone else
+ */
+export async function refuseUnlessHandSigner(actorId: string): Promise<void> {
+  if (!holdsAny(await rolesOf(actorId, prisma), HAND_SIGNING_ROLES)) throw Errors.forbidden('The signed plan is uploaded by the Quality Engineer or the Workshop Manager.');
+}
+
+export async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
   const user = await db.user.findUnique({ where: { id: actorId }, select: { roles: { select: { role: { select: { name: true } } } } } });
   return (user?.roles ?? []).map((r) => r.role.name);
 }
@@ -791,6 +800,12 @@ export const QualityPlanService = {
       // Only while they may still sign the column: a client's person no longer given the project, or anyone whose role
       // changed, can't take it back.
       await refuseUnlessSigner(party, actorId, plan.projectNumber, tx);
+      // ADR-085: a client's person who came by invite takes back only on the steps they are still invited to; a revoked
+      // invite leaves what they signed in place.
+      if (party === 'C') {
+        const invited = await invitedStepsOf(tx, actorId, plan.projectNumber, plan.id);
+        if (invited && !invited.has(stepId)) throw Errors.forbidden(`Step ${stepNumber(step)} is no longer one you are invited to: what you signed stays. Ask Afrinov if it needs changing.`);
+      }
       await tx.qualityPlanSignOff.delete({ where: { id: existing.id } });
       await tx.auditLogEntry.create({ data: { actorId, action: 'UNSIGN', entityType: 'QualityPlan', entityId: plan.id, before: { step: stepNumber(step), party, ...(existing.remark ? { remark: existing.remark } : {}) } } });
       return shape(await load(plan.id, tx));

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-09-007</b></td>
 <td align="center"><b><i>Page Inventory</i></b><br><i>Frontend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>13/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-007 updated=2026-12-13 by="Sbonakaliso Ngcobo" body=9b2066188ec4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-007 updated=2026-12-14 by="Sbonakaliso Ngcobo" body=3b95871f6301 -->
 
 # Page Inventory
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 2026-10-21; routes, menu and the rows added since against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09; the Project Control rows against 03de161, 2026-12-03; Job cards (ADR-073) against PR #239, 2026-12-08
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 2026-10-21; routes, menu and the rows added since against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09; the Project Control rows against 03de161, 2026-12-03; Job cards (ADR-073) against PR #239, 2026-12-08; client invites (ADR-085) against PR #237, 2026-12-13
 
 | Page (route) | Domain | Purpose | Main actions → API |
 |---|---|---|---|
@@ -79,7 +79,7 @@ link shows a "no access" message instead of its form (`10-security/access-contro
 
 The router in `afrinov-platform/apps/frontend/src/App.tsx` defines these active route families:
 
-- Public: `/login`.
+- Public: `/login`, and `/client-invite` (ADR-085).
 - Protected shell: `/`, `/stock`, `/stock/issue`, `/stock/return`, `/stock/receive`, `/stock/count`, `/materials`, `/materials/:id`, `/movements`, `/suppliers`, `/suppliers/:id`, `/reports/stock-status`, `/reports/consumption`, `/reports/stock-report`, `/locations`, `/projects`, `/recipients`, `/tools`, and `/settings`.
 - Added since this audit, and not part of its browser pass: `/stock/write-offs`, `/stock/issue-approvals`, `/projects/board`, `/projects/:projectNumber`, `/projects/:projectNumber/leftovers`, `/materials/no-project/leftovers`, `/settings/projects`, and `/data-to-check` (`manage:data_exceptions`, ADR-048). Each is covered by its page test.
 - Conditional procurement routes when `PROCUREMENT_ENABLED`: `/stock/orders`, `/stock/orders/new`, `/purchase-orders`, `/purchase-orders/new`, `/purchase-orders/:id`, `/purchase-orders/:id/edit`, `/sales-rfqs`, `/sales-rfqs/new`, `/sales-rfqs/:id`, `/sales-rfqs/:id/edit`, `/labour-rates`, `/reports/procurement-savings`, `/rfqs` and its pages, and `/settings/purchase-orders`.
