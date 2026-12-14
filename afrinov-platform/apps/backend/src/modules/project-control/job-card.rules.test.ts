@@ -175,7 +175,7 @@ describe('Unallocated, the one definition (ADR-074)', () => {
 
   it('has no other name on the printed card, the reports or in the API', () => {
     for (const file of ['job-card-pdf.ts', 'job-card.reports.ts', 'job-card.service.ts', 'job-card.rules.ts', 'timesheet-report.ts']) {
-      expect(readFileSync(new URL(file, import.meta.url), 'utf8'), file).not.toMatch(/not ?planned|unplanned|no planned work|nothing planned|\bidle/i);
+      expect(readFileSync(new URL(file, import.meta.url), 'utf8'), file).not.toMatch(/not ?planned|plannedUnallocated|unplanned|no planned work|nothing planned|\bidle/i);
     }
   });
 });

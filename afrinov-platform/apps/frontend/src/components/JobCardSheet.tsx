@@ -61,7 +61,7 @@ function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
   const closed = card.status === 'CLOSED';
   // As it is typed; once sent, the server's.
   const typed = lines.map((l) => readHours(l.worked));
-  const worked = editable ? typed.reduce<number>((n, h) => n + (h ?? 0) * 60, 0) : card.bookedMinutes;
+  const worked = editable ? typed.reduce<number>((n, h) => n + Math.round((h ?? 0) * 60), 0) : card.bookedMinutes;
   const told = editable ? typed.some((h) => h !== null && h !== undefined) : card.status !== 'OPEN' && card.status !== 'RETURNED';
   const variance = !told || closed ? null : editable ? worked - card.plannedMinutes : card.varianceMinutes;
   const less = card.status === 'OPEN' || card.status === 'RETURNED' ? 'planned, until it is sent' : 'worked';

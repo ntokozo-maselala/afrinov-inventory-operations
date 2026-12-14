@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { dueText, linesBody, overUnder, ownPart, readHours, type JobCard, type JobCardLine } from './jobCards';
 
@@ -27,8 +28,8 @@ describe('job cards', () => {
   });
 
   it('has one name for unallocated time on every job card screen (ADR-074)', () => {
-    for (const file of ['src/lib/jobCards.ts', 'src/components/JobCardSheet.tsx', 'src/components/Unallocated.tsx', 'src/pages/JobCards.tsx']) {
-      expect(readFileSync(file, 'utf8'), file).not.toMatch(/not ?planned|unplanned|no planned work|nothing planned|\bidle/i);
+    for (const file of ['lib/jobCards.ts', 'components/JobCardSheet.tsx', 'components/Unallocated.tsx', 'pages/JobCards.tsx']) {
+      expect(readFileSync(resolve(import.meta.dirname, '..', file), 'utf8'), file).not.toMatch(/not ?planned|plannedUnallocated|unplanned|no planned work|nothing planned|\bidle/i);
     }
   });
 

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=c86904980089 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=54693840d033 -->
 
 # Architecture & Product Decision Log
 
@@ -3272,4 +3272,4 @@ showed the standard day whatever was clocked.
   blank until the card is sent.
 - "Not planned" and "idle" are gone from the screens, the printed card, Excel and
   the API (`plannedUnallocatedMinutes`, `notPlannedMinutes`, `idleDays` and
-  `idleFlag`); a test keeps them out. Nothing of pay reads unallocated time.
+  `idleFlag`); a test on each side keeps them out of the job card files. Nothing of pay reads unallocated time.

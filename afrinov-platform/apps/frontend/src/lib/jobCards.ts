@@ -41,7 +41,7 @@ export interface JobCardLine {
   plannedMinutes: number;
   workedMinutes: number | null;
   /** Worked less planned; null until it is sent. */
-  varianceMinutes?: number | null;
+  varianceMinutes: number | null;
   outcome: Outcome | null;
   leftMinutes: number | null;
   reason: string | null;
@@ -73,7 +73,7 @@ export interface JobCard {
   bookedMinutes: number;
   /** Worked less planned; null until it is sent. */
   varianceMinutes: number | null;
-  /** The server's figure, never worked out here: by the plan until the card is sent, then by the hours worked. */
+  /** Clocked less lunch, less worked: the server's figure, never worked out here. The standard day stands in until HR loads the clock times, and the plan until the card is sent. */
   unallocatedMinutes: number;
   /** Until the card is sent and HR's clock times are in. */
   provisional: boolean;

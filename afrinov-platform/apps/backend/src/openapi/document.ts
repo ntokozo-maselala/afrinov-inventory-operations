@@ -949,7 +949,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/job-cards/timesheets', tag: 'Timesheets', summary: "Every timesheet of a period",
-    description: "Newest first, by `kind`: job cards (CARD) and days recorded without one (DAY), with their status: approved, waiting (SUBMITTED), sent back (RETURNED), not sent yet (OPEN) or closed at zero; clock times with neither (CLOCK) and days away (ABSENCE), whose status is null. `unallocatedMinutes` is the time at work not given to a job, `provisional` until it is settled. At most 92 days.",
+    description: "Newest first, by `kind`: job cards (CARD) and days recorded without one (DAY), with their status: approved, waiting (SUBMITTED), sent back (RETURNED), not sent yet (OPEN) or closed at zero; clock times with neither (CLOCK) and days away (ABSENCE), whose status is null. `unallocatedMinutes` is the time at work not given to a job, null for a day away. It is `provisional` on a CARD until it is sent or closed and HR's clock times are in; on a DAY until it is approved, or sent with HR's times in; never on a CLOCK, which has no timesheet to come. At most 92 days.",
     permissions: [P.ViewTime], query: timesheetReportQuerySchema, errors: [400, 403],
   },
   {

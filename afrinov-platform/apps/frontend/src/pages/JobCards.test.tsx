@@ -19,7 +19,7 @@ const sipho = { id: 'r1', name: 'Sipho', trade: 'Boilermaker' };
 const card = (over: Record<string, unknown> = {}) => ({
   id: 'c1', recipient: sipho, workDate: '2026-12-07', status: 'OPEN', dueAt: '2026-12-08T22:00:00Z', dayMinutes: 480, clock: null, lunch: { from: '12:00', to: '13:00' }, plannedMinutes: 360,
   overbookedMinutes: 0, atWorkMinutes: 480, bookedMinutes: 0, varianceMinutes: null, unallocatedMinutes: 120, provisional: true, captured: false, submittedAt: null, returnReason: null, holdUp: null, canFill: true, canDecide: false, canReopen: false,
-  lines: [{ id: 'l1', stepId: 's1', stepName: 'Cutting', projectNumber: 'AFRI-1', projectName: null, plannedMinutes: 360, workedMinutes: null, outcome: null, leftMinutes: null, reason: null, workedBeforeMinutes: 0, neededMinutes: 360, partDone: null }],
+  lines: [{ id: 'l1', stepId: 's1', stepName: 'Cutting', projectNumber: 'AFRI-1', projectName: null, plannedMinutes: 360, workedMinutes: null, outcome: null, leftMinutes: null, reason: null, varianceMinutes: null, workedBeforeMinutes: 0, neededMinutes: 360, partDone: null }],
   ...over,
 });
 const none = { ordinary: '0', weekdayOvertime: '0', saturday: '0', sunday: '0', holiday: '0', overtime: '0' };
@@ -47,7 +47,7 @@ beforeEach(() => {
     if (path.startsWith('/job-cards/timesheets?')) return { from: '2026-12-01', to: '2026-12-07', rows: timesheets, pay: [{ recipient: { id: 'Lerato', name: 'Lerato', trade: null }, days: 1, minutes: 600, split: { ordinary: 540, weekdayOvertime: 60, saturday: 0, sunday: 0, holiday: 0 }, noClockOut: 1, leave: 0, sick: 0, absent: 0 }] };
     if (path === '/job-cards/c1') return card({ status: 'SUBMITTED', canFill: false, canDecide: true });
     if (path.startsWith('/clock-times/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, clockIn: null, clockOut: null, atWorkMinutes: null, locked: false }] };
-    if (path.startsWith('/job-cards/busy/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, status: 'SUBMITTED', sent: true, plannedMinutes: 360, bookedMinutes: 300, unallocatedMinutes: 180, provisional: false, varianceMinutes: -60, overbookedMinutes: 0, overtimeMinutes: 60, noClockOut: false, unallocatedDays: 7, unallocatedFlag: true }], totals: { bookedMinutes: 300, unallocatedMinutes: settled, settledUnallocatedMinutes: settled, provisionalPeople: settled ? 0 : 1, overtimeMinutes: 60 } };
+    if (path.startsWith('/job-cards/busy/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, status: 'SUBMITTED', sent: true, plannedMinutes: 360, bookedMinutes: 300, unallocatedMinutes: 180, provisional: false, varianceMinutes: -60, overbookedMinutes: 0, overtimeMinutes: 60, noClockOut: false, unallocatedDays: 7, unallocatedFlag: true }], totals: { bookedMinutes: 300, unallocatedMinutes: 180, settledUnallocatedMinutes: settled, provisionalPeople: settled ? 0 : 1, overtimeMinutes: 60 } };
     if (path !== '/job-cards/day/2026-12-07') throw new Error(`Unexpected GET ${path}`);
     return { workDate: '2026-12-07', startsOn: '2026-12-01', workingDay: true, dayMinutes: 480, cards: [card({ overbookedMinutes: 120 })], preview: null, clocksMissing: 1 };
   });
@@ -90,6 +90,14 @@ describe('Job cards', () => {
     expect(await screen.findByLabelText('Hours worked, AFRI-1 Welding')).toHaveValue('');
     expect(await cell('Hours worked')).toHaveValue('2');
     expect(screen.getByText('Welding: put in the hours worked, or 0.')).toBeInTheDocument();
+  });
+
+  it('shows hours typed as planned as neither over nor under', async () => {
+    // 1.1 × 60 isn't exactly 66 to a computer.
+    mine = { person: sipho, startsOn: '2026-12-01', cards: [card({ plannedMinutes: 66 })] };
+    show();
+    fireEvent.change(await cell('Hours worked'), { target: { value: '1.1' } });
+    expect(screen.getByText('Over or under plan').nextSibling).toHaveTextContent(/^0 h$/);
   });
 
   it('offers no way to give yourself work, or take any off', async () => {

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=0ed5cd2b1f4a -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=9d75bd35d0c3 -->
 
 # Process: Project Control
 
@@ -103,8 +103,9 @@ day by hand.
    mistake is taken back until it is decided.
 4. HR (`load:clock_times`) uploads the clocking system's Excel file, or types the
    clock times, and marks who is on leave, sick or absent: they get no card.
-   A timesheet sent before the clock times, with more hours than they hold
-   less lunch, goes back to its person as they are loaded, with a new cut-off.
+   A timesheet sent before the clock times, with more hours worked than
+   they hold once lunch is taken off, goes back to its person as they are loaded,
+   with a new cut-off.
 5. The Workshop Manager or the Director agrees, or sends it back. The hours are
    posted as the person's working day, the plan moves, and a late job says why.
 6. Work on a weekend or other closed day is given out by the project's manager:
@@ -148,8 +149,8 @@ the hours worked on the card.
 
 It is never below zero. A day with no clock-out has none, as it counts as zero,
 and a day off has no standard day. *Over or under plan* is hours worked less
-hours planned, shown once a card is sent, and is never added to it. Neither
-changes pay.
+hours planned, shown on a card waiting for approval or approved, and is never added
+to it. Neither changes pay.
 
 "Who is busy" shows each person's worked and unallocated hours, overtime on a
 day with unallocated hours, and anyone with nothing worked for seven days.

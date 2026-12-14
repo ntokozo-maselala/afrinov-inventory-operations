@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-11-007 updated=2026-12-14 by="Ntokozo Maselala" body=12baf6753684 -->
+<!-- /afrinov:document-control id=AFRI-OMS-11-007 updated=2026-12-14 by="Ntokozo Maselala" body=4cd59c20d889 -->
 
 # Test Pyramid
 
@@ -21,7 +21,7 @@
     /  Integration           \  actual: 55 files, 614 tests, real PostgreSQL
    /----------------------------\
   /  Unit (many)                 \ actual: backend 107 files / 1630 tests;
- /--------------------------------\        frontend 166 files / 1885 tests
+ /--------------------------------\        frontend 166 files / 1886 tests
 ```
 Most tests at the bottom (fast, numerous), fewest at the top. Counts are
 from local runs of the code now in PR #245, on 14 December 2026:

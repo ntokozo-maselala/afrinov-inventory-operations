@@ -126,8 +126,8 @@ function MineTab() {
                 <div key={c.id} className="flex flex-wrap items-center gap-3 text-sm border-b border-surface-100 pb-2">
                   <span className="font-medium">{formatDay(c.workDate)}</span>
                   <Badge tone={CARD_STATUS_TONE[c.status]}>{CARD_STATUS_LABEL[c.status]}</Badge>
-                  <span className="text-surface-600">{hours(c.bookedMinutes)} worked, {hours(c.unallocatedMinutes)} unallocated</span>
-                  {c.provisional && <Badge tone="neutral">Provisional</Badge>}
+                  <span className="text-surface-600">{hours(c.bookedMinutes)} worked</span>
+                  <span className="text-surface-600">Unallocated <Unallocated minutes={c.unallocatedMinutes} provisional={c.provisional} /></span>
                 </div>
               )))}
           </div>

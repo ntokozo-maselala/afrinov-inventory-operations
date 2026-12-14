@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-013 updated=2026-12-14 by="Ntokozo Maselala" body=d80b9c2233a9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-013 updated=2026-12-14 by="Ntokozo Maselala" body=ebaca920ae88 -->
 
 # Job cards review: the plan
 
@@ -206,7 +206,9 @@ It is never added to Unallocated.
 
 The sheet used to work the figure out again as a person typed. Built as the approved prototype
 has it instead: the server's figure, by the plan until the card is sent, so there is one function
-in all. Hours worked, and over or under plan, do follow the typing.
+in all. On their own card, the person typing sees hours worked and
+over or under plan follow what they type. The server's variance, which everyone else sees, stays
+blank until the card is sent.
 
 **Migration:** none. No unallocated figure is stored. **Settings:** none;
 `projects.hoursPerDay` is the standard day.
