@@ -18,6 +18,8 @@ import { CARD_STATUS_LABEL, CARD_STATUS_TONE, OUTCOME_LABEL, dueText, hours, lin
 interface Props {
   card: JobCard;
   onSaved: () => void;
+  /** Looks at the card again when it couldn't be saved: work may have been planned since it was opened. */
+  onRefused?: () => void;
   readOnly?: boolean;
   title?: string;
   /** Inside something that is already a panel. */
@@ -25,6 +27,8 @@ interface Props {
 }
 
 const num = (m: number | null) => (m === null ? '' : String(Number((m / 60).toFixed(2))));
+
+const draftOf = (l: JobCardLine): LineDraft => ({ worked: num(l.workedMinutes), outcome: l.outcome ?? '', left: num(l.leftMinutes), reason: l.reason ?? '' });
 
 /** Work chosen to go on the card, until it is saved. */
 const NEW = 'new:';
@@ -58,18 +62,30 @@ function AddWork({ card, on, onAdd, onClose }: { card: JobCard; on: JobCardLine[
   );
 }
 
-/** Starts afresh when the card changes on the server: sent, sent back, or work added. */
+/** Starts afresh when the card changes on the server: sent, sent back, or their own work saved. Work planned since joins what is being typed. */
 export function JobCardSheet(props: Props) {
   const { card } = props;
-  return <Sheet key={[card.id, card.status, ...card.lines.map((l) => l.id)].join()} {...props} />;
+  return <Sheet key={[card.id, card.status, ...card.lines.filter((l) => l.added).map((l) => l.id)].join()} {...props} />;
 }
 
-function Sheet({ card, onSaved, readOnly, title, bare }: Props) {
+function Sheet({ card, onSaved, onRefused, readOnly, title, bare }: Props) {
   const toast = useToast();
   const idem = useIdempotencyKey('job-card');
   const editable = card.canFill && !readOnly;
-  const [lines, setLines] = useState<LineDraft[]>(() => card.lines.map((l) => ({ worked: num(l.workedMinutes), outcome: l.outcome ?? '', left: num(l.leftMinutes), reason: l.reason ?? '' })));
+  const [lines, setLines] = useState<LineDraft[]>(() => card.lines.map(draftOf));
   const [on, setOn] = useState<JobCardLine[]>(card.lines);
+  const [seen, setSeen] = useState(card.lines);
+  if (seen !== card.lines) {
+    setSeen(card.lines);
+    const planned = card.lines.filter((l) => !l.added && !on.some((x) => x.id === l.id));
+    if (planned.length) {
+      // Work they chose that has since been planned for them is one line, keeping what they typed.
+      const keep = on.map((x) => (x.id.startsWith(NEW) ? planned.find((l) => l.stepId === x.stepId) : undefined) ?? x);
+      const fresh = planned.filter((l) => !keep.includes(l));
+      setOn([...keep, ...fresh]);
+      setLines([...lines, ...fresh.map(draftOf)]);
+    }
+  }
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +138,7 @@ function Sheet({ card, onSaved, readOnly, title, bare }: Props) {
       idem.resolve(err);
       const { message } = presentError(err);
       setError(message || errorToast(err).title);
+      onRefused?.();
     } finally {
       setBusy(false);
     }

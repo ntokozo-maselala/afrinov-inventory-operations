@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-11 by="Ntokozo Maselala" body=ecb0e5743b2d -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-11 by="Ntokozo Maselala" body=6a54c17ce958 -->
 
 # Aggregate Model
 
@@ -60,7 +60,7 @@ Timesheet (aggregate root)      -- one per person per day; changed only as DRAFT
    |-- TimeEntry[]                 (replaced together on save; each priced and split by minute)
    |-- TimesheetEvent[]            (added to only; a snapshot per step)
 WorkActivity (single-entity aggregate; made inactive, never deleted)
-JobCard (aggregate root)        -- one per person per day; its planned lines fixed when issued; approving it writes its Timesheet
+JobCard (aggregate root)        -- one per person per day; its planned lines fixed once on it, work planned that day added until it is sent; approving it writes its Timesheet
    |-- JobCardLine[]               (a step or an activity; `added` is true on those its person added)
 ClockTime, Absence              -- one per person per day each, from HR
 ClockingPerson                  -- who a name and number in the clocking file is

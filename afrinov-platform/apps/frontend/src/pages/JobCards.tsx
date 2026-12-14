@@ -121,7 +121,7 @@ function MineTab() {
           {d.person && d.cards.length === 0 && <EmptyState title="No job card yet" description="Yours appears here in the morning of each working day." />}
           <div className="space-y-6">
             {d.cards.map((c, i) => (i === 0 || c.canFill || c.canTakeBack
-              ? <JobCardSheet key={c.id} card={c} onSaved={mine.reload} />
+              ? <JobCardSheet key={c.id} card={c} onSaved={mine.reload} onRefused={mine.reload} />
               : (
                 <div key={c.id} className="flex flex-wrap items-center gap-3 text-sm border-b border-surface-100 pb-2">
                   <span className="font-medium">{formatDay(c.workDate)}</span>

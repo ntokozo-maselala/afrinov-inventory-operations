@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-11 by="Ntokozo Maselala" body=0f5a91d96ec7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-11 by="Ntokozo Maselala" body=2a1ae2c98cd8 -->
 
 # Process: Project Control
 
@@ -94,7 +94,8 @@ day by hand.
    person's hours a day.
 2. When the ordinary day starts, everyone active with a trade gets a card. A
    card with too little work shows the hours not planned; with too much, that
-   it is overbooked.
+   it is overbooked. Work planned for them later that day joins the card
+   until it is sent; what is on it already does not change.
 3. The worker fills in hours and whether each job is finished, on a phone.
    Nobody else can fill it in or send it for them. A worker's account is linked to their name on Recipients. Work that isn't on the card is
    added: any job under way, or a workshop activity. A card sent by mistake is

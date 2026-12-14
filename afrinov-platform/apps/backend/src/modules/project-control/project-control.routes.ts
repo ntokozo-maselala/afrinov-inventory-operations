@@ -14,6 +14,7 @@ import { ProjectScheduleService, type ScheduleActor } from '../operations/projec
 import { ProjectBudgetService, budgetView } from './budget.service.js';
 import { TimesheetService, type TimeActor } from './timesheet.service.js';
 import { WorkActivityService } from './work-activity.service.js';
+import { addNewWork } from './job-card.job.js';
 import { CapacityService, ControlService, OvertimeService, type ControlViewer } from './control.service.js';
 
 // A real calendar day: 2024-02-30 is refused here, not left to fail later as a 500.
@@ -21,6 +22,15 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date as YYYY-MM-DD').refi
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'A month as YYYY-MM');
 const localTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'A time as YYYY-MM-DDTHH:MM, South African time');
 const MAX_RANGE_DAYS = 62;
+
+/** Puts newly planned work on today's cards at once. The plan is saved and the answer sent by then, so a failure is only logged: the next tick tries again. */
+async function newWorkOnCards(req: FastifyRequest): Promise<void> {
+  try {
+    await addNewWork();
+  } catch (err) {
+    req.log.error({ event: 'job-cards-failed', err }, 'New work could not be put on job cards');
+  }
+}
 
 export const acceptBudgetSchema = z.object({
   clientOrderRef: z.string().max(100).nullable().optional(),
@@ -153,18 +163,22 @@ export async function projectControlRoutes(app: FastifyInstance, opts: { procure
     const id = param(req, 'id');
     const body = parse(crewSchema, req.body, 'crew');
     const actor = await scheduleActor(req);
-    return idempotentMutation(req, reply, 'PUT /project-steps/:id/crew', async (tx) => ({
+    const saved = await idempotentMutation(req, reply, 'PUT /project-steps/:id/crew', async (tx) => ({
       statusCode: 200, body: await ProjectScheduleService.setCrew(id, body, actor, tx),
     }));
+    await newWorkOnCards(req);
+    return saved;
   });
 
   app.post('/project-steps/:id/rework', { preHandler: [app.authenticate] }, async (req, reply) => {
     const id = param(req, 'id');
     const body = parse(reworkSchema, req.body, 'rework');
     const actor = await scheduleActor(req);
-    return idempotentMutation(req, reply, 'POST /project-steps/:id/rework', async (tx) => ({
+    const saved = await idempotentMutation(req, reply, 'POST /project-steps/:id/rework', async (tx) => ({
       statusCode: 200, body: await ProjectScheduleService.rework(id, body, actor, tx),
     }));
+    await newWorkOnCards(req);
+    return saved;
   });
 
   app.get('/projects/:projectNumber/crew-candidates', { preHandler: [app.authenticate] }, async (req) => {

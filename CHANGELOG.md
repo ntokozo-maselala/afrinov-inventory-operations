@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-11 by="Ntokozo Maselala" body=1bf94d0797f7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-11 by="Ntokozo Maselala" body=96d9c2968446 -->
 
 # Changelog
 
@@ -24,6 +24,8 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Fixed
 
+- Work given to someone after their job card went out that morning now shows on
+  the card, until they send it.
 - A job's forecast hours and cost, and **Capacity**, now use the hours people
   say are still needed on their job cards. They used the larger of the plan and
   the hours booked, so a job running over read too low.

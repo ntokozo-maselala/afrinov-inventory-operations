@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-11 by="Ntokozo Maselala" body=29907fa35103 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-11 by="Ntokozo Maselala" body=fd4d84195617 -->
 
 # Architecture & Product Decision Log
 
@@ -3145,6 +3145,10 @@ with the workshop.
   time when they fit before the clock-out, so clocking in early isn't by itself
   overtime. A day that runs past midnight or the overtime window needs a
   reason on its card, as on Timesheets (ADR-060).
+
+**Amended 2026-12-11:** work planned for someone after their card went out joins
+today's card until they send it, at once when a crew is saved and otherwise
+within five minutes. Work already on a card is still never changed or taken off.
 
 **Amended 2026-12-08:** the Timesheets page is gone, as people fill in their own
 on Job cards. Its overtime report, and recording a day without a card (cards go

@@ -75,6 +75,19 @@ describe('Job cards', () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [{ id: 'l1', workedHours: 2, outcome: 'MORE_NEEDED', leftHours: 6, reason: 'Saw broke' }] }, { idempotencyKey: expect.any(String) }));
   });
 
+  it('takes on work planned since it was opened, keeping what was typed', async () => {
+    show();
+    fireEvent.change(await cell('Hours worked'), { target: { value: '2' } });
+    fireEvent.change(await cell('Is it finished?'), { target: { value: 'FINISHED' } });
+    const opened = card();
+    mine = { person: sipho, startsOn: '2026-12-01', cards: [card({ lines: [...opened.lines, { ...opened.lines[0]!, id: 'l2', stepId: 's2', stepName: 'Welding' }] })] };
+    put.mockRejectedValueOnce({ code: 'VALIDATION_ERROR', message: 'Welding: put in the hours worked, or 0.' });
+    fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    expect(await screen.findByLabelText('Hours worked, AFRI-1 Welding')).toHaveValue('');
+    expect(await cell('Hours worked')).toHaveValue('2');
+    expect(screen.getByText('Welding: put in the hours worked, or 0.')).toBeInTheDocument();
+  });
+
   it('starts a card for a day off on the jobs chosen', async () => {
     mine = { person: sipho, startsOn: '2026-12-01', cards: [], daysOff: { days: ['2026-12-06'], work: [{ stepId: 's1', stepName: 'Cutting', projectNumber: 'AFRI-1' }] } };
     show();

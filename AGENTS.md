@@ -431,7 +431,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   (blank is off), `tickJobCards` (`project-control/job-card.job.ts`, every five
   minutes) issues each worker's card, and closes one not sent by midnight at
   the end of the next working day. Only its own person fills it in and sends
-  it. Its planned lines are fixed; its person may add others. Pay is the clocked
+  it. Its planned lines are fixed; its person may add others, and work planned that
+  day joins a card not yet sent (`addNewWork`, never inside a plan's transaction). Pay is the clocked
   hours less lunch (`projects.lunchFrom`, `projects.lunchMinutes`, in the time rules), with none before a weekday's start unless approved work began then
   (`paidSplit`); a job's cost is the booked ones. Hours left give the percentage,
   never typed, and a crewed step's progress comes only from approved cards.
