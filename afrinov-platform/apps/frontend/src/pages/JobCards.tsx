@@ -14,9 +14,13 @@ import { Badge } from '../components/Badge';
 import { Alert } from '../components/Alert';
 import { Modal } from '../components/Modal';
 import { Field, Input, Select, Textarea } from '../components/Field';
-import { EmptyState, ErrorState } from '../components/EmptyState';
+import { EmptyState } from '../components/EmptyState';
 import { Skeleton } from '../components/Skeleton';
-import { StaleDataNotice } from '../components/StaleDataNotice';
+import { Loaded } from '../components/Loaded';
+import { PersonName } from '../components/PersonName';
+import { PersonWeek } from '../components/PersonWeek';
+import { RangePicker } from '../components/RangePicker';
+import { BusyDay, BusyRange } from '../components/WhoIsBusy';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { DaysWaiting, NoCardTab, OvertimeTab } from './Timesheets';
@@ -29,7 +33,8 @@ import { api, FRONTEND_ONLY } from '../api/client';
 import { downloadFrom } from '../api/qualityFile';
 import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
-import { addDays, startOfWeek, today, weekAhead } from '../lib/dates';
+import { addDays, today, weekAhead } from '../lib/dates';
+import { dayOf, rangeOf, type DateRange } from '../lib/range';
 import { formatDay } from '../lib/projectSchedule';
 import { ABSENCE_LABEL, LONG_SHIFT_HOURS, shiftMinutes, type AbsenceKind, CARD_STATUS_LABEL, CARD_STATUS_TONE, hours, overUnder, type ClockDay, type JobCard, type CardStatus, type JobCardDay, type MyJobCards, type TimesheetReport, type Workload } from '../lib/jobCards';
 
@@ -83,34 +88,21 @@ export function JobCards() {
         </>
       )}
       {open === 'clock' && <ClockTab />}
-      {open === 'busy' && (seesWorkload ? <BusyTab ahead={director} /> : <MyWeekTab />)}
-      {open === 'timesheets' && <TimesheetsTab />}
+      {open === 'busy' && (seesWorkload ? <BusyTab ahead={director} /> : <MyWeek />)}
+      {open === 'timesheets' && <TimesheetsTab opens={seesWorkload} />}
       {open === 'nocard' && <NoCardTab canRecord={hasPermission('time:record')} canApprove={hasPermission('time:approve')} />}
     </div>
   );
 }
 
-/** A day, with a step back and on: a day, or with `week` seven. */
-function DayPicker({ date, onChange, max, week }: { date: string; onChange: (d: string) => void; max?: string; week?: boolean }) {
-  const [by, what] = week ? [7, 'Week'] : [1, 'Day'];
+/** A day, with a step back and on. */
+function DayPicker({ date, onChange, max }: { date: string; onChange: (d: string) => void; max: string }) {
   return (
     <div className="flex items-end gap-2">
-      <Button size="sm" variant="ghost" onClick={() => onChange(addDays(date, -by))} aria-label={`${what} before`}><Icon.ChevronLeft size={14} /></Button>
-      <Field label={week ? 'Week of' : 'Day'} htmlFor="card-day"><Input id="card-day" type="date" value={date} max={max} onChange={(e) => e.target.value && onChange(e.target.value)} /></Field>
-      <Button size="sm" variant="ghost" onClick={() => onChange(addDays(date, by))} disabled={!!max && date >= max} aria-label={`${what} after`}><Icon.ChevronRight size={14} /></Button>
+      <Button size="sm" variant="ghost" onClick={() => onChange(addDays(date, -1))} aria-label="Day before"><Icon.ChevronLeft size={14} /></Button>
+      <Field label="Day" htmlFor="card-day"><Input id="card-day" type="date" value={date} max={max} onChange={(e) => e.target.value && onChange(e.target.value)} /></Field>
+      <Button size="sm" variant="ghost" onClick={() => onChange(addDays(date, 1))} disabled={date >= max} aria-label="Day after"><Icon.ChevronRight size={14} /></Button>
     </div>
-  );
-}
-
-/** The loading, error and stale states a tab shares; its content once there is data. */
-function Loaded<T>({ from, children }: { from: ReturnType<typeof useApi<T>>; children: (data: T) => React.ReactNode }) {
-  return (
-    <>
-      {from.error && !from.stale && <ErrorState error={from.error} onRetry={from.reload} />}
-      {from.stale && <StaleDataNotice error={from.error} onRetry={from.reload} />}
-      {from.loading && !from.data && <Skeleton h={160} />}
-      {from.data && (!from.error || from.stale) && children(from.data)}
-    </>
   );
 }
 
@@ -145,19 +137,99 @@ function MineTab({ mine }: { mine: ReturnType<typeof useApi<MyJobCards>> }) {
   );
 }
 
+/** Someone chosen from a list, with the day their week opens on. */
+interface Chosen { id: string; name: string; day: string }
+
+/** Someone's week, and from it a day's card, which closes back to the week. */
+function PersonModal({ person, onClose, onChanged }: { person: Chosen; onClose: () => void; onChanged: () => void }) {
+  const [date, setDate] = useState(person.day);
+  const [cardId, setCardId] = useState<string | null>(null);
+  if (cardId) return <CardModal id={cardId} back="Back to the week" onClose={() => setCardId(null)} onDone={() => { setCardId(null); onChanged(); }} />;
+  return (
+    <Modal open onClose={onClose} size="xl" title={`${person.name}’s week`} footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
+      <PersonWeek person={person} date={date} onDate={setDate} onOpenCard={setCardId} />
+    </Modal>
+  );
+}
+
+/** The pages of a list that comes so many at a time; nothing when it is all there. */
+function Pager({ page, next, onPage, what, children }: { page: number; next: number | null; onPage: (p: number) => void; what: string; children: React.ReactNode }) {
+  if (page === 1 && !next) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 mt-4 text-sm">
+      <Button size="sm" variant="secondary" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous {what}</Button>
+      <Button size="sm" variant="secondary" disabled={!next} onClick={() => onPage(next!)}>More {what}</Button>
+      <span className="text-surface-500">{children}</span>
+    </div>
+  );
+}
+
+const workloadPath = (r: DateRange, page: number) => `/job-cards/workload?from=${r.from}&to=${r.to}${page > 1 ? `&page=${page}` : ''}`;
+
+/** Everyone's job cards: a day's, each to open, or each person's totals over longer. */
 function DayTab() {
+  const [range, setRange] = useState(() => rangeOf('day', today()));
+  return (
+    <section>
+      <div className="mb-4"><RangePicker value={range} onChange={setRange} /></div>
+      {range.from === range.to ? <EveryoneDay date={range.from} /> : <EveryoneRange key={`${range.from} ${range.to}`} range={range} />}
+    </section>
+  );
+}
+
+function EveryoneRange({ range }: { range: DateRange }) {
+  const [page, setPage] = useState(1);
+  const [person, setPerson] = useState<Chosen | null>(null);
+  const busy = useApi<Workload>(workloadPath(range, page));
+  return (
+    <>
+      <Loaded from={busy}>
+        {(d) => (d.people.length === 0 ? <EmptyState title="No job cards for these dates" /> : (
+          <>
+            <div className="overflow-x-auto surface-card">
+              <table className="w-full text-sm" aria-label={`Job cards, ${range.from} to ${range.to}`}>
+                <thead>
+                  <tr className="text-left text-surface-500 border-b border-surface-200">
+                    <th className="py-2 px-3">Person</th><th className="py-2 px-2 text-right">Days</th><th className="py-2 px-2 text-right">Planned</th><th className="py-2 px-2 text-right">Worked so far</th>
+                    <th className="py-2 px-2 text-right">Over or under plan</th><th className="py-2 px-3 text-right">Unallocated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.people.map(({ recipient, totals }) => (
+                    <tr key={recipient.id} className="border-b border-surface-100">
+                      <td className="py-2 px-3"><PersonName recipient={recipient} onOpen={() => setPerson({ ...recipient, day: dayOf(range, today()) })} /></td>
+                      <td className="py-2 px-2 text-right text-num">{totals.days}</td>
+                      <td className="py-2 px-2 text-right text-num">{hours(totals.plannedMinutes)}</td>
+                      <td className="py-2 px-2 text-right text-num">{hours(totals.workedMinutes)}</td>
+                      <td className="py-2 px-2 text-right text-num">{overUnder(totals.varianceMinutes)}</td>
+                      <td className="py-2 px-3 text-right"><Unallocated minutes={totals.unallocatedMinutes} provisional={totals.provisional} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pager page={page} next={d.nextPage} onPage={setPage} what="people">{d.totals.people} people.</Pager>
+            <p className="text-sm text-surface-600 mt-2">Over or under plan counts sent timesheets only.{d.totals.projectedMinutes > 0 && ' Days to come are what the plan gives.'}</p>
+          </>
+        ))}
+      </Loaded>
+      {person && <PersonModal person={person} onClose={() => setPerson(null)} onChanged={busy.reload} />}
+    </>
+  );
+}
+
+function EveryoneDay({ date }: { date: string }) {
   const toast = useToast();
-  const [date, setDate] = useState(today());
+  const [person, setPerson] = useState<Chosen | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const day = useApi<JobCardDay>(`/job-cards/day/${date}`);
   return (
-    <section>
-      <div className="flex flex-wrap items-end gap-3 mb-4">
-        <DayPicker date={date} onChange={setDate} />
-        {day.data && day.data.cards.length > 0 && (
+    <>
+      {day.data && day.data.cards.length > 0 && (
+        <div className="mb-4">
           <Button size="sm" variant="secondary" onClick={() => void downloadFrom(`/job-cards/day/${date}/print`, `Job cards ${date}.pdf`).catch((e: unknown) => { const t = errorToast(e); toast.error(t.title, t.description); })}>Print them all</Button>
-        )}
-      </div>
+        </div>
+      )}
       <Loaded from={day}>
         {(d) => {
           // The day before's answer stays until the new one comes.
@@ -203,7 +275,7 @@ function DayTab() {
                         const told = c.status !== 'OPEN' && c.status !== 'RETURNED';
                         return (
                           <tr key={c.id} className="border-b border-surface-100">
-                            <td className="py-2 px-3"><span className="font-medium">{c.recipient.name}</span> <span className="text-xs text-surface-500">{c.recipient.trade}</span></td>
+                            <td className="py-2 px-3"><PersonName recipient={c.recipient} onOpen={() => setPerson({ ...c.recipient, day: date })} /></td>
                             <td className="py-2 px-2"><Badge tone={CARD_STATUS_TONE[c.status]}>{CARD_STATUS_LABEL[c.status]}</Badge>{c.clock && !c.clock.out && <> <Badge tone="warning">No clock-out</Badge></>}</td>
                             <td className="py-2 px-2 text-right text-num">{hours(c.plannedMinutes)}{c.overbookedMinutes > 0 && <div><Badge tone="danger">Overbooked {hours(c.overbookedMinutes)}</Badge></div>}</td>
                             <td className="py-2 px-2 text-right text-num">{told ? hours(c.bookedMinutes) : '—'}</td>
@@ -227,53 +299,59 @@ function DayTab() {
           );
         }}
       </Loaded>
-    </section>
+      {person && <PersonModal person={person} onClose={() => setPerson(null)} onChanged={day.reload} />}
+    </>
   );
 }
 
 const STATUSES: CardStatus[] = ['APPROVED', 'SUBMITTED', 'RETURNED', 'OPEN', 'CLOSED'];
 
-/** Every timesheet of a period and where it stands, then the month's approved hours. */
-function TimesheetsTab() {
+/**
+ * Every timesheet of a period and where it stands, then the month's approved
+ * hours. With `opens`, a name opens the person's week.
+ */
+function TimesheetsTab({ opens }: { opens: boolean }) {
   const toast = useToast();
-  const [from, setFrom] = useState(`${today().slice(0, 7)}-01`);
-  const [to, setTo] = useState(today());
+  const [range, setRange] = useState(() => rangeOf('month', today()));
   const [status, setStatus] = useState<CardStatus | ''>('');
-  const [person, setPerson] = useState('');
+  const [chosen, setChosen] = useState<{ id: string; name: string } | null>(null);
+  const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
-  const report = useApi<TimesheetReport>(`/job-cards/timesheets?from=${from}&to=${to}`);
-  const people = [...new Map((report.data?.rows ?? []).map((r) => [r.recipient.id, r.recipient.name]))].sort((a, b) => a[1].localeCompare(b[1]));
-  // Someone with no timesheet in the new dates isn't a choice there.
-  const chosen = people.some(([id]) => id === person) ? person : '';
-  const query = new URLSearchParams({ from, to, ...(status ? { status } : {}), ...(chosen ? { recipientId: chosen } : {}) });
+  const [person, setPerson] = useState<Chosen | null>(null);
+  const { from, to } = range;
+  const query = new URLSearchParams({ from, to, ...(status ? { status } : {}), ...(chosen ? { recipientId: chosen.id } : {}) });
+  const report = useApi<TimesheetReport>(`/job-cards/timesheets?${query}${page > 1 ? `&page=${page}` : ''}`);
+  // The last answer for these dates: the choices stay in place while the next rows come.
+  const [last, setLast] = useState<TimesheetReport | null>(null);
+  if (report.data && report.data !== last) setLast(report.data);
+  const known = last?.from === from && last.to === to ? last : null;
+  // Someone with nothing in the new dates is still the one chosen.
+  const people = [...(known?.people ?? []), ...(chosen && !known?.people.some((p) => p.id === chosen.id) ? [chosen] : [])];
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label="From" htmlFor="ts-from"><Input id="ts-from" type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></Field>
-        <Field label="To" htmlFor="ts-to"><Input id="ts-to" type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
+      <RangePicker value={range} onChange={(r) => { setRange(r); setPage(1); }}>
         <Field label="Person" htmlFor="ts-person">
-          <Select id="ts-person" value={chosen} onChange={(e) => setPerson(e.target.value)}>
+          <Select id="ts-person" value={chosen?.id ?? ''} onChange={(e) => { setChosen(people.find((p) => p.id === e.target.value) ?? null); setPage(1); }}>
             <option value="">Everyone</option>
-            {people.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            {people.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </Select>
         </Field>
         <Button size="sm" variant="secondary" onClick={() => void downloadFrom(`/job-cards/timesheets/export?${query}`, `Timesheets ${from} to ${to}.xlsx`).catch((e: unknown) => { const t = errorToast(e); toast.error(t.title, t.description); })}>Download Excel</Button>
-      </div>
+      </RangePicker>
+      {known && (
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Show">
+          {(['', ...STATUSES] as const).map((s) => (
+            <Button key={s} size="sm" aria-pressed={status === s} variant={status === s ? 'primary' : 'ghost'} onClick={() => { setStatus(s); setPage(1); }}>
+              {s ? CARD_STATUS_LABEL[s] : 'All'} ({known.counts[s || 'all']})
+            </Button>
+          ))}
+        </div>
+      )}
       <Loaded from={report}>
         {(d) => {
-          // The dates before stay until the new ones come.
-          if (d.from !== from || d.to !== to) return <Skeleton h={160} />;
-          const theirs = d.rows.filter((r) => !chosen || r.recipient.id === chosen);
-          const rows = theirs.filter((r) => !status || r.status === status);
+          const { rows } = d;
           return (
             <>
-              <div className="flex flex-wrap gap-1" role="group" aria-label="Show">
-                {(['', ...STATUSES] as const).map((s) => (
-                  <Button key={s} size="sm" aria-pressed={status === s} variant={status === s ? 'primary' : 'ghost'} onClick={() => setStatus(s)}>
-                    {s ? CARD_STATUS_LABEL[s] : 'All'} ({s ? theirs.filter((r) => r.status === s).length : theirs.length})
-                  </Button>
-                ))}
-              </div>
               {rows.length === 0 ? <EmptyState title="No timesheets" description="None for these dates and choices." /> : (
                 <div className="overflow-x-auto surface-card">
                   <table className="w-full text-sm" aria-label="Timesheets">
@@ -287,7 +365,7 @@ function TimesheetsTab() {
                       {rows.map((r) => (
                         <tr key={r.id} className="border-b border-surface-100 align-top">
                           <td className="py-2 px-3 whitespace-nowrap">{formatDay(r.workDate)}</td>
-                          <td className="py-2 px-2"><span className="font-medium">{r.recipient.name}</span> <span className="text-xs text-surface-500">{r.recipient.trade}</span></td>
+                          <td className="py-2 px-2"><PersonName recipient={r.recipient} onOpen={opens ? () => setPerson({ ...r.recipient, day: r.workDate }) : undefined} /></td>
                           <td className="py-2 px-2">{r.status ? <Badge tone={CARD_STATUS_TONE[r.status]}>{CARD_STATUS_LABEL[r.status]}</Badge> : <Badge tone="neutral">{r.absence ? ABSENCE_LABEL[r.absence] : 'No job card'}</Badge>}{r.note && <p className="text-xs text-surface-600 mt-1">{r.note}</p>}</td>
                           <td className="py-2 px-2">{r.work.length ? r.work.map((w) => <div key={w.what}>{w.what}{w.minutes > 0 && `, ${hours(w.minutes)}`}</div>) : '—'}</td>
                           <td className="py-2 px-2 text-right text-num">{r.absence ? '—' : hours(r.minutes)}</td>
@@ -305,12 +383,14 @@ function TimesheetsTab() {
                   </table>
                 </div>
               )}
-              <PayTable pay={d.pay.filter((p) => !chosen || p.recipient.id === chosen)} />
+              <Pager page={page} next={d.nextPage} onPage={setPage} what="timesheets">{d.counts[status || 'all']} timesheets, 100 at a time. The counts above and the hours for pay are for all of them.</Pager>
+              <PayTable pay={d.pay} />
             </>
           );
         }}
       </Loaded>
       {openId && <CardModal id={openId} onClose={() => setOpenId(null)} onDone={() => { setOpenId(null); report.reload(); }} />}
+      {person && <PersonModal person={person} onClose={() => setPerson(null)} onChanged={report.reload} />}
       <div className="pt-4"><h2 className="text-base font-semibold">Hours on jobs for the month</h2><p className="text-sm text-surface-600">For costing jobs, not for pay.</p></div>
       <OvertimeTab />
     </section>
@@ -347,11 +427,12 @@ function PayTable({ pay }: { pay: TimesheetReport['pay'] }) {
   );
 }
 
-function CardModal({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => void }) {
+/** A card opened from a list; with `back`, a button that says what closing it goes back to. */
+function CardModal({ id, back, onClose, onDone }: { id: string; back?: string; onClose: () => void; onDone: () => void }) {
   const card = useApi<JobCard>(`/job-cards/${id}`);
   const c = card.data;
   return (
-    <Modal open onClose={onClose} size="xl" title={c ? `${c.recipient.name}, ${formatDay(c.workDate)}` : 'Timesheet'}>
+    <Modal open onClose={onClose} size="xl" title={c ? `${c.recipient.name}, ${formatDay(c.workDate)}` : 'Timesheet'} footer={back && <Button variant="secondary" onClick={onClose}>{back}</Button>}>
       <Loaded from={card}>
         {(data) => (
           <>
@@ -597,98 +678,26 @@ function AwayForm({ day, onSaved }: { day: ClockDay; onSaved: () => void }) {
   );
 }
 
-/** One person's day, as a bar with its hours beside it. */
-function BusyDay({ person: { recipient, unallocatedDays, unallocatedFlag, periods } }: { person: Workload['people'][number] }) {
-  const p = periods[0]!;
-  const sent = p.status !== null && p.status !== 'OPEN' && p.status !== 'RETURNED';
-  const full = Math.max((sent ? p.workedMinutes : p.plannedMinutes) + p.unallocatedMinutes, 480);
-  return (
-    <li className="grid grid-cols-1 sm:grid-cols-[11rem_1fr_18rem] gap-x-4 gap-y-1 items-center text-sm">
-      <div><span className="font-medium">{recipient.name}</span> <span className="text-xs text-surface-500">{recipient.trade}</span></div>
-      <div className="flex h-5 rounded bg-surface-100 overflow-hidden" aria-hidden="true">
-        {sent
-          ? <div className="bg-success-500" style={{ width: `${(p.workedMinutes / full) * 100}%` }} />
-          : <div className="bg-surface-400" style={{ width: `${(p.plannedMinutes / full) * 100}%` }} />}
-        <div className="bg-danger-500" style={{ width: `${(p.unallocatedMinutes / full) * 100}%` }} />
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span>{sent ? `${hours(p.workedMinutes)} worked` : `${hours(p.plannedMinutes)} planned, ${p.projected ? 'to come' : 'timesheet not sent'}`}, {hours(p.unallocatedMinutes)} unallocated{!!p.overtimeMinutes && `, ${hours(p.overtimeMinutes)} overtime`}</span>
-        {p.provisional && <Badge tone="neutral">Provisional</Badge>}
-        {p.overbookedMinutes > 0 && <Badge tone="danger">Overbooked {hours(p.overbookedMinutes)}</Badge>}
-        {p.status === 'CLOSED' && <Badge tone="danger">Closed at zero</Badge>}
-        {unallocatedFlag && <Badge tone="danger">{unallocatedDays} days unallocated</Badge>}
-        {p.noClockOut && <Badge tone="warning">No clock-out</Badge>}
-      </div>
-    </li>
-  );
-}
-
-/** "Mon 14 Dec". */
-const weekday = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
-
-/** Everyone's week: each person's totals, then their hours a day, worked or still to come. */
-function BusyWeek({ data }: { data: Workload }) {
-  const days = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(data.from, n));
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" aria-label={`Who is busy, week of ${data.from}`}>
-        <thead>
-          <tr className="text-left text-surface-500 border-b border-surface-200">
-            <th className="py-2 pr-2">Person</th><th className="py-2 px-2 text-right">Planned</th><th className="py-2 px-2 text-right">Worked</th><th className="py-2 px-2 text-right">Unallocated</th>
-            {days.map((d) => <th key={d} className="py-2 px-1.5 text-right font-medium">{weekday(d)}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {data.people.map(({ recipient, totals, unallocatedDays, unallocatedFlag, periods }) => (
-            <tr key={recipient.id} className="border-b border-surface-100 align-top">
-              <td className="py-2 pr-2"><div className="font-medium">{recipient.name}</div><div className="text-xs text-surface-500">{recipient.trade}</div>{unallocatedFlag && <Badge tone="danger">{unallocatedDays} days unallocated</Badge>}</td>
-              <td className="py-2 px-2 text-right text-num whitespace-nowrap">{hours(totals.plannedMinutes)}</td>
-              <td className="py-2 px-2 text-right text-num whitespace-nowrap">{hours(totals.workedMinutes)}</td>
-              <td className="py-2 px-2 text-right"><Unallocated minutes={totals.unallocatedMinutes} provisional={totals.provisional} /></td>
-              {days.map((d) => {
-                const p = periods.find((x) => x.from === d);
-                if (!p) return <td key={d} className="py-2 px-1.5 text-right text-surface-500">—</td>;
-                const sent = p.status !== null && p.status !== 'OPEN' && p.status !== 'RETURNED';
-                return (
-                  <td key={d} className={`py-2 px-1.5 text-right ${p.projected ? 'bg-surface-50' : ''}`}>
-                    <div className="text-num">{hours(sent ? p.workedMinutes : p.plannedMinutes)} <span className="text-xs text-surface-500">{sent ? 'worked' : p.projected ? 'to come' : 'planned'}</span></div>
-                    <div className={`text-xs text-num whitespace-nowrap ${p.unallocatedMinutes > 0 ? 'text-warning-700' : 'text-surface-500'}`}>{hours(p.unallocatedMinutes)} unallocated</div>
-                    {p.overbookedMinutes > 0 && <Badge tone="danger" title={`${hours(p.overbookedMinutes)} more than the day holds`}>Overbooked</Badge>}
-                    {p.status === 'CLOSED' && <Badge tone="danger">Closed at zero</Badge>}
-                    {p.noClockOut && <Badge tone="warning">No clock-out</Badge>}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Who is busy, a day or a week at a time; days to come are what the plan gives. With `ahead`, it opens on the week ahead. */
+/** Who is busy, over any dates; days to come are what the plan gives. With `ahead`, it opens on the week ahead. */
 function BusyTab({ ahead }: { ahead: boolean }) {
   const coming = weekAhead(today());
-  const [week, setWeek] = useState(ahead);
-  const [date, setDate] = useState(ahead ? coming : today());
+  const [range, setRange] = useState(() => (ahead ? rangeOf('week', coming) : rangeOf('day', today())));
   const [page, setPage] = useState(1);
-  const from = week ? startOfWeek(date) : date;
-  const to = week ? addDays(from, 6) : date;
-  const busy = useApi<Workload>(`/job-cards/workload?from=${from}&to=${to}${page > 1 ? `&page=${page}` : ''}`);
-  const go = (d: string, byWeek: boolean) => { setDate(d); setWeek(byWeek); setPage(1); };
+  const [person, setPerson] = useState<Chosen | null>(null);
+  const { from, to } = range;
+  const oneDay = from === to;
+  const busy = useApi<Workload>(workloadPath(range, page));
+  const go = (r: DateRange) => { setRange(r); setPage(1); };
+  const open = (r: { id: string; name: string }) => setPerson({ ...r, day: dayOf(range, today()) });
   return (
     <section>
-      <div className="flex flex-wrap items-end gap-3 mb-4">
-        <div className="flex gap-1" role="group" aria-label="Period">
-          <Button size="sm" variant={week ? 'ghost' : 'primary'} aria-pressed={!week} onClick={() => go(date, false)}>Day</Button>
-          <Button size="sm" variant={week ? 'primary' : 'ghost'} aria-pressed={week} onClick={() => go(date, true)}>Week</Button>
-        </div>
-        <DayPicker date={from} onChange={(d) => go(d, week)} week={week} />
-        <Button size="sm" variant="secondary" disabled={week && from === coming} onClick={() => go(coming, true)}>Week ahead</Button>
+      <div className="mb-4">
+        <RangePicker value={range} onChange={go}>
+          <Button size="sm" variant="secondary" disabled={range.by === 'week' && from === coming} onClick={() => go(rangeOf('week', coming))}>Week ahead</Button>
+        </RangePicker>
       </div>
       <Loaded from={busy}>
-        {(d) => (d.from !== from || d.to !== to ? <Skeleton h={160} /> : d.people.length === 0 ? <EmptyState title={week ? 'No job cards for this week' : 'No job cards for this day'} description={to >= today() ? 'The plan gives nobody work here either.' : undefined} /> : (
+        {(d) => (d.from !== from || d.to !== to ? <Skeleton h={160} /> : d.people.length === 0 ? <EmptyState title={oneDay ? 'No job cards for this day' : 'No job cards for these dates'} description={to >= today() ? 'The plan gives nobody work here either.' : undefined} /> : (
           <>
             <dl className="flex flex-wrap gap-x-10 gap-y-3 mb-4">
               {([['Worked on jobs', d.totals.workedMinutes], ['Planned, still to come', d.totals.projectedMinutes || undefined], ['Unallocated', d.totals.unallocatedMinutes], ['Overtime clocked', from > today() ? undefined : d.totals.overtimeMinutes]] as const).map(([label, m]) => m !== undefined && (
@@ -696,69 +705,22 @@ function BusyTab({ ahead }: { ahead: boolean }) {
               ))}
             </dl>
             {!!d.totals.overtimeMinutes && d.totals.settledUnallocatedMinutes > 0 && (
-              <Alert tone="warning" title={`Overtime ${week ? 'in a week' : 'on a day'} with unallocated hours`} className="mb-4">{hours(d.totals.overtimeMinutes)} of overtime was clocked, with {hours(d.totals.settledUnallocatedMinutes)} unallocated.</Alert>
+              <Alert tone="warning" title={oneDay ? 'Overtime on a day with unallocated hours' : 'Overtime and unallocated hours in the same dates'} className="mb-4">{hours(d.totals.overtimeMinutes)} of overtime was clocked, with {hours(d.totals.settledUnallocatedMinutes)} unallocated.</Alert>
             )}
-            {week ? <BusyWeek data={d} /> : <ul className="space-y-3" aria-label={`Who was busy on ${date}`}>{d.people.map((p) => <BusyDay key={p.recipient.id} person={p} />)}</ul>}
-            {(page > 1 || d.nextPage) && (
-              <div className="flex items-center gap-2 mt-4 text-sm">
-                <Button size="sm" variant="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous people</Button>
-                <Button size="sm" variant="secondary" disabled={!d.nextPage} onClick={() => setPage(d.nextPage!)}>More people</Button>
-                <span className="text-surface-500">{d.totals.people} people. The figures above are for all of them.</span>
-              </div>
-            )}
-            {to >= today() && <p className="text-sm text-surface-600 mt-4">Days to come are what the plan gives if everything goes to plan. They are worked out afresh each time, and nothing is given out until the morning.</p>}
-            <p className="text-xs text-surface-500 mt-4">{!week && 'Green is worked on jobs, grey is planned with the timesheet still to come, red is unallocated. '}Plan people’s hours on <Link className="text-brand-600 hover:underline" to="/projects/board">their projects</Link>.</p>
+            {oneDay ? <ul className="space-y-3" aria-label={`Who was busy on ${from}`}>{d.people.map((p) => <BusyDay key={p.recipient.id} person={p} onOpen={() => open(p.recipient)} />)}</ul> : <BusyRange data={d} onOpen={open} />}
+            <Pager page={page} next={d.nextPage} onPage={setPage} what="people">{d.totals.people} people. The figures above are for all of them.</Pager>
+            {d.people.some((p) => p.periods.some((x) => x.projected)) && <p className="text-sm text-surface-600 mt-4">Days to come are what the plan gives if everything goes to plan. They are worked out afresh each time, and nothing is given out until the morning.</p>}
+            <p className="text-xs text-surface-500 mt-4">{oneDay && 'Green is worked on jobs, grey is planned with the timesheet still to come, red is unallocated. '}{d.by !== 'day' && 'Each column is the hours worked of those planned. '}Plan people’s hours on <Link className="text-brand-600 hover:underline" to="/projects/board">their projects</Link>.</p>
           </>
         ))}
       </Loaded>
+      {person && <PersonModal person={person} onClose={() => setPerson(null)} onChanged={busy.reload} />}
     </section>
   );
 }
 
-/** Someone's own week, Monday to Sunday: the server sends nobody else's, whatever is asked for (ADR-074). */
-function MyWeekTab() {
+/** Someone's own week: the server sends nobody else's, whatever is asked for (ADR-074). */
+function MyWeek() {
   const [date, setDate] = useState(today());
-  const monday = startOfWeek(date);
-  const week = useApi<Workload>(`/job-cards/workload?from=${monday}&to=${addDays(monday, 6)}`);
-  return (
-    <section>
-      <div className="mb-4"><DayPicker date={date} onChange={setDate} week /></div>
-      <Loaded from={week}>
-        {(d) => {
-          if (d.from !== monday) return <Skeleton h={160} />;
-          const me = d.people[0];
-          if (!me) return <EmptyState title="No job cards this week" description="Your days appear here once you have a card." />;
-          const row = (f: (typeof me)['totals']) => (
-            <>
-              <td className="py-2 px-1 text-right text-num">{hours(f.plannedMinutes)}</td>
-              <td className="py-2 px-1 text-right text-num">{hours(f.workedMinutes)}</td>
-              <td className="py-2 px-1 text-right text-num">{overUnder(f.varianceMinutes)}</td>
-              <td className="py-2 pl-1 text-right"><Unallocated minutes={f.unallocatedMinutes} provisional={f.provisional} /></td>
-            </>
-          );
-          return (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm" aria-label="My week">
-                <thead>
-                  <tr className="text-left text-surface-500 border-b border-surface-200">
-                    <th className="py-2 pr-1">Day</th><th className="py-2 px-1 text-right">Planned</th><th className="py-2 px-1 text-right">Worked</th>
-                    <th className="py-2 px-1 text-right">Over or under</th><th className="py-2 pl-1 text-right">Unallocated</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {me.periods.map((p) => (
-                    <tr key={p.from} className="border-b border-surface-100">
-                      <td className="py-2 pr-1"><div className="whitespace-nowrap">{formatDay(p.from)}</div>{p.status ? <Badge tone={CARD_STATUS_TONE[p.status]}>{CARD_STATUS_LABEL[p.status]}</Badge> : <Badge tone="neutral">To come</Badge>}</td>
-                      {row(p)}
-                    </tr>
-                  ))}
-                  <tr className="font-medium"><td className="py-2 pr-1">Week</td>{row(me.totals)}</tr>
-                </tbody>
-              </table>
-            </div>
-          );
-        }}
-      </Loaded>
-    </section>
-  );
+  return <PersonWeek date={date} onDate={setDate} />;
 }

@@ -122,6 +122,8 @@ export interface ClockDay {
 
 /** Days added up: one person's, or everyone's. Overtime and clock-outs only for those who see time. */
 export interface WorkloadFigures {
+  /** With a card, or to come. */
+  days: number;
   plannedMinutes: number; workedMinutes: number; varianceMinutes: number | null; unallocatedMinutes: number; overbookedMinutes: number; provisional: boolean;
   overtimeMinutes?: number; noClockOut?: boolean;
 }
@@ -132,14 +134,21 @@ export interface Workload {
   to: string;
   scope: 'all' | 'own';
   by: 'day' | 'week' | 'month';
+  /** Show Monday to Friday only: every figure still counts all seven days. */
+  hidesWeekends: boolean;
+  /** What that leaves out, for everyone; null with nothing on those days. */
+  hidden: WorkloadFigures | null;
   people: Array<{
     recipient: Person; totals: WorkloadFigures; unallocatedDays: number; unallocatedFlag: boolean;
-    /** `status` only by day, each then one card. `projected`: some of it is to come, as the plan gives it. */
-    periods: Array<WorkloadFigures & { from: string; to: string; status: CardStatus | null; projected: boolean }>;
+    /** `status` and `cardId` only by day, each then one card; `cardId` only for those who may open it. `projected`: some of it is to come, as the plan gives it. */
+    periods: Array<WorkloadFigures & { from: string; to: string; status: CardStatus | null; cardId: string | null; projected: boolean }>;
   }>;
   totals: WorkloadFigures & { people: number; settledUnallocatedMinutes: number; provisionalPeople: number; /** Planned on the days to come. */ projectedMinutes: number };
   nextPage: number | null;
 }
+
+/** Whether a day is shown: Settings can keep a week to Monday to Friday. */
+export const showsDay = (d: Pick<Workload, 'hidesWeekends'>, day: string) => !d.hidesWeekends || ![0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay());
 
 /** A timesheet of a period, wherever it stands: a job card, or a day recorded without one. */
 export interface TimesheetRow {
@@ -166,7 +175,14 @@ export interface TimesheetRow {
 
 interface PaySplit { ordinary: number; weekdayOvertime: number; saturday: number; sunday: number; holiday: number }
 export interface TimesheetReport {
-  from: string; to: string; rows: TimesheetRow[];
+  from: string; to: string;
+  /** 100 at a time, newest first. */
+  rows: TimesheetRow[];
+  nextPage: number | null;
+  /** Of the whole period and the person chosen, as `pay` is. */
+  counts: Record<CardStatus, number> & { all: number };
+  /** Everyone with something in the period, whoever is chosen. */
+  people: Array<{ id: string; name: string }>;
   pay: Array<{ recipient: Person; days: number; minutes: number; split: PaySplit; noClockOut: number; leave: number; sick: number; absent: number }>;
 }
 

@@ -946,20 +946,20 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/job-cards/workload', tag: 'Timesheets', summary: 'Who is busy over a range',
-    description: "Minutes planned, worked and unallocated by person, at most 184 days and 50 people a page (`nextPage`). `by` is the server's choice: days up to 14, weeks up to 100, months beyond; the periods are those with a card, or to come. Days to come, up to 184 from today, are what the plan gives if everything goes to plan, worked out afresh each time (`projected`, always `provisional`); asking writes nothing. "
+    description: "Minutes planned, worked and unallocated by person, at most 184 days and 50 people a page (`nextPage`). `by` is the server's choice: days up to 14, weeks up to 100, months beyond; the periods are those with a card, or to come. `hidesWeekends` says a week shows Monday to Friday only (`projects.weekDays`), and `hidden` what was on the days left out; every total counts them all the same. Days to come, up to 184 from today, are what the plan gives if everything goes to plan, worked out afresh each time (`projected`, always `provisional`); asking writes nothing. "
       + "`scope` says whose rows came back: `all` for holders of `view:workload` and whoever manages an open project, otherwise `own`, whatever `recipientId` asks for. "
       + "`provisional` until each timesheet is sent and HR's clock times are in: the plan and the standard day stand in. `unallocatedDays` is the days in a row with nothing worked on a job (flagged at 7). "
-      + '`overtimeMinutes` (the overtime paid, as on Timesheets) and `noClockOut` only for holders of `view:time`.',
+      + '`overtimeMinutes` (the overtime paid, as on Timesheets), `noClockOut` and, by day, the `cardId` of each period only for holders of `view:time`.',
     query: workloadQuerySchema, errors: [400],
   },
   {
     method: 'get', path: '/job-cards/timesheets', tag: 'Timesheets', summary: "Every timesheet of a period",
-    description: "Newest first, by `kind`: job cards (CARD) and days recorded without one (DAY), with their status: approved, waiting (SUBMITTED), sent back (RETURNED), not sent yet (OPEN) or closed at zero; clock times with neither (CLOCK) and days away (ABSENCE), whose status is null. `unallocatedMinutes` is the time at work not given to a job, null for a day away. It is `provisional` on a CARD until it is sent or closed and HR's clock times are in; on a DAY until it is approved, or sent with HR's times in; never on a CLOCK, which has no timesheet to come. At most 92 days.",
+    description: "Newest first, by `kind`: job cards (CARD) and days recorded without one (DAY), with their status: approved, waiting (SUBMITTED), sent back (RETURNED), not sent yet (OPEN) or closed at zero; clock times with neither (CLOCK) and days away (ABSENCE), whose status is null. `unallocatedMinutes` is the time at work not given to a job, null for a day away. It is `provisional` on a CARD until it is sent or closed and HR's clock times are in; on a DAY until it is approved, or sent with HR's times in; never on a CLOCK, which has no timesheet to come. At most 184 days, and 100 rows a page (`nextPage`); `counts` by status, `pay` and `people` cover the whole range, whatever page or status is listed.",
     permissions: [P.ViewTime], query: timesheetReportQuerySchema, errors: [400, 403],
   },
   {
     method: 'get', path: '/job-cards/timesheets/export', tag: 'Timesheets', summary: "Every timesheet of a period, as Excel",
-    description: "The same list, and each person's hours for pay on a second sheet.",
+    description: "The same list with every row, whatever `page` says, and each person's hours for pay on a second sheet.",
     permissions: [P.ViewTime], query: timesheetReportQuerySchema, produces: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], errors: [400, 403],
   },
   {

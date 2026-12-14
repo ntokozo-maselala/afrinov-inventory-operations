@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=c4075727b1ce -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=cbd2e3ccee2a -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3361,3 +3361,22 @@ as it took no work to be done before then.
   coming Monday to Sunday. Signing in lands where it did.
 
 No migration and no setting.
+
+**Amended 2026-12-14 (date ranges):** *Everyone* showed one day, *Who is busy* a day
+or a week, and *Timesheets* two dates at most 92 days apart, read whole.
+- **One control** (`RangePicker`) for the three: a day, a week (Monday to Sunday), a
+  month or dates of one's own, a step back and on, and the last three months. At most
+  **184 days**, refused by the server beyond that.
+- **A person's name opens their week**, and a day of it their card, for those who see
+  time. HR's Timesheets names open nothing: HR sees nobody's week but their own.
+- **One small row for each person and day** (`day-figures.ts`): one query adds up a
+  card's lines and joins its clock times. `cardTotals` and `paidSplit` then work out the
+  hours, as before; SQL holds no second lunch or overtime rule.
+- **Timesheets come 100 at a time.** The counts by status and the hours for pay cover
+  the whole range, from the small rows. Excel still has every row.
+- **`projects.weekDays`** (migration 109): a week shows all seven days, as now, or Monday
+  to Friday. It only hides columns: every total counts all seven days, and the screen says
+  what was on the two it leaves out.
+
+60 people over 184 days answer in under a second, held by a test. The query uses the
+indexes there already are, so migration 109 adds none.

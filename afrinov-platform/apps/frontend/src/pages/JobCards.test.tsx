@@ -30,16 +30,27 @@ const timesheets = [
   sheet('c1', 'Sipho', 'SUBMITTED'),
   { ...sheet('a1', 'Zola', ''), kind: 'ABSENCE', status: null, absence: 'SICK' },
 ];
+/** The timesheets as the server lists them: one page of those asked for, counted over all of the person's. */
+const listed = (path: string) => {
+  const q = new URLSearchParams(path.split('?')[1]);
+  const theirs = timesheets.filter((t) => !q.get('recipientId') || t.recipient.id === q.get('recipientId'));
+  const of = (s: string) => theirs.filter((t) => t.status === s).length;
+  return {
+    from: q.get('from'), to: q.get('to'), rows: theirs.filter((t) => !q.get('status') || t.status === q.get('status')), nextPage: q.get('page') ? null : 2,
+    counts: { all: theirs.length, APPROVED: of('APPROVED'), SUBMITTED: of('SUBMITTED'), RETURNED: of('RETURNED'), OPEN: of('OPEN'), CLOSED: of('CLOSED') },
+    people: timesheets.map((t) => t.recipient),
+  };
+};
 let mine: unknown;
 let settled = 180;
 /** Who is busy, for the range asked for: one person's day, with clock times where `time` says they are seen. */
 let time = true;
 const workload = (path: string) => {
   const q = new URLSearchParams(path.split('?')[1]);
-  const figures = { plannedMinutes: 360, workedMinutes: 300, unallocatedMinutes: 180, provisional: false, varianceMinutes: -60, overbookedMinutes: 0, ...(time ? { overtimeMinutes: 60, noClockOut: false } : {}) };
+  const figures = { days: 1, plannedMinutes: 360, workedMinutes: 300, unallocatedMinutes: 180, provisional: false, varianceMinutes: -60, overbookedMinutes: 0, ...(time ? { overtimeMinutes: 60, noClockOut: false } : {}) };
   return {
-    from: q.get('from'), to: q.get('to'), scope: 'all', by: 'day', nextPage: q.get('page') ? null : 2,
-    people: [{ recipient: sipho, totals: figures, unallocatedDays: 7, unallocatedFlag: true, periods: [{ ...figures, from: '2026-12-07', to: '2026-12-07', status: 'SUBMITTED', projected: false }] }],
+    from: q.get('from'), to: q.get('to'), scope: 'all', by: 'day', hidesWeekends: false, hidden: null, nextPage: q.get('page') ? null : 2,
+    people: [{ recipient: sipho, totals: figures, unallocatedDays: 7, unallocatedFlag: true, periods: [{ ...figures, from: '2026-12-07', to: '2026-12-07', status: 'SUBMITTED', cardId: time ? 'c1' : null, projected: false }] }],
     totals: { ...figures, people: 1, settledUnallocatedMinutes: settled, provisionalPeople: settled ? 0 : 1, projectedMinutes: 0 },
   };
 };
@@ -56,7 +67,7 @@ beforeEach(() => {
     if (path === '/job-cards/waiting') return waiting;
     if (path === '/timesheets/waiting') return [];
     if (path.startsWith('/overtime')) return { total: none, daysNotApproved: 0, byPerson: [], byProject: [] };
-    if (path.startsWith('/job-cards/timesheets?')) return { from: '2026-12-01', to: '2026-12-07', rows: timesheets, pay: [{ recipient: { id: 'Lerato', name: 'Lerato', trade: null }, days: 1, minutes: 600, split: { ordinary: 540, weekdayOvertime: 60, saturday: 0, sunday: 0, holiday: 0 }, noClockOut: 1, leave: 0, sick: 0, absent: 0 }] };
+    if (path.startsWith('/job-cards/timesheets?')) return { ...listed(path), pay: [{ recipient: { id: 'Lerato', name: 'Lerato', trade: null }, days: 1, minutes: 600, split: { ordinary: 540, weekdayOvertime: 60, saturday: 0, sunday: 0, holiday: 0 }, noClockOut: 1, leave: 0, sick: 0, absent: 0 }] };
     if (path === '/job-cards/c1') return card({ status: 'SUBMITTED', canFill: false, canDecide: true });
     if (path.startsWith('/clock-times/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, clockIn: null, clockOut: null, atWorkMinutes: null, locked: false }] };
     if (path.startsWith('/job-cards/workload?')) return workload(path);
@@ -384,6 +395,7 @@ describe('Job cards', () => {
     show();
     fireEvent.click(screen.getByRole('tab', { name: 'Timesheets' }));
     const table = await screen.findByRole('table', { name: 'Timesheets' });
+    expect(get).toHaveBeenCalledWith('/job-cards/timesheets?from=2026-12-01&to=2026-12-31');
     expect(table).toHaveTextContent('Lerato');
     expect(table).toHaveTextContent('Hours too high');
     expect(table).toHaveTextContent('07:00–18:00');
@@ -391,15 +403,108 @@ describe('Job cards', () => {
     const pay = screen.getByRole('table', { name: 'Hours for pay' });
     expect(pay).toHaveTextContent('10 h');
     expect(pay).toHaveTextContent('1 day with no clock-out');
+    fireEvent.click(screen.getByRole('button', { name: 'More timesheets' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/job-cards/timesheets?from=2026-12-01&to=2026-12-31&page=2'));
+    // Another choice starts from the first page; the counts stay those of the whole range.
     fireEvent.click(screen.getByRole('button', { name: 'Sent back (1)' }));
-    expect(screen.getByRole('table', { name: 'Timesheets' })).not.toHaveTextContent('Lerato');
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/job-cards/timesheets?from=2026-12-01&to=2026-12-31&status=RETURNED'));
+    await waitFor(() => expect(screen.getByRole('table', { name: 'Timesheets' })).not.toHaveTextContent('Lerato'));
     fireEvent.click(screen.getByRole('button', { name: 'Closed at zero (0)' }));
-    expect(screen.getByText('No timesheets')).toBeInTheDocument();
+    expect(await screen.findByText('No timesheets')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Person'), { target: { value: 'Sipho' } });
-    fireEvent.click(screen.getByRole('button', { name: 'All (1)' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Open Sipho/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'All (1)' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Open Sipho's timesheet/ }));
     fireEvent.click(await screen.findByRole('button', { name: /I agree/ }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/job-cards/c1/approve', undefined, { idempotencyKey: expect.any(String) }));
+  });
+
+  it('goes from three months of everyone to a person, the week before, and a card of it', async () => {
+    auth.roles = ['SUPERVISOR'];
+    show();
+    await screen.findByRole('table', { name: 'Job cards for 2026-12-07' });
+    fireEvent.click(screen.getByRole('button', { name: 'Last 3 months' }));
+    const table = await screen.findByRole('table', { name: 'Job cards, 2026-09-08 to 2026-12-07' });
+    expect([...table.querySelectorAll('tbody td')].map((td) => td.textContent)).toEqual(['Sipho Boilermaker', '1', '6 h', '5 h', '−1 h', '3 h']);
+    fireEvent.click(screen.getByRole('button', { name: "Open Sipho's week" }));
+    expect(await screen.findByRole('table', { name: "Sipho's week" })).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith('/job-cards/workload?from=2026-12-07&to=2026-12-13&recipientId=r1');
+    fireEvent.click(screen.getByRole('button', { name: 'Week before' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/job-cards/workload?from=2026-11-30&to=2026-12-06&recipientId=r1'));
+    fireEvent.click(await screen.findByRole('button', { name: /^Open the job card of/ }));
+    expect(await screen.findByRole('dialog', { name: /^Sipho, / })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the week' }));
+    expect(await screen.findByRole('dialog', { name: 'Sipho’s week' })).toBeInTheDocument();
+    expect(get, 'back on the week it was opened from').toHaveBeenLastCalledWith('/job-cards/workload?from=2026-11-30&to=2026-12-06&recipientId=r1');
+  });
+
+  it("a project's manager opens a person's week, and no card from it", async () => {
+    mine = { person: null, startsOn: '2026-12-01', cards: [], seesWorkload: true };
+    time = false;
+    show();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Who is busy' }));
+    fireEvent.click(await screen.findByRole('button', { name: "Open Sipho's week" }));
+    expect(await screen.findByRole('table', { name: "Sipho's week" })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Open the job card/ })).not.toBeInTheDocument();
+  });
+
+  it('asks for dates of one\'s own only when the server would take them', async () => {
+    auth.roles = ['SUPERVISOR'];
+    show();
+    await screen.findByRole('table', { name: 'Job cards for 2026-12-07' });
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    get.mockClear();
+    // Typing the year gives dates far away on the way.
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '0002-12-01' } });
+    const refusal = () => screen.queryByText(/Choose at most 184 days/);
+    expect(refusal()).toBeInTheDocument();
+    expect(get).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-01' } });
+    expect(refusal()).not.toBeInTheDocument();
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/job-cards/workload?from=2026-12-01&to=2026-12-07'));
+    fireEvent.click(screen.getByRole('button', { name: 'Dates after' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/job-cards/workload?from=2026-12-08&to=2026-12-14'));
+    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/job-cards/workload?from=2026-12-01&to=2026-12-31'));
+  });
+
+  it('leaves Saturday and Sunday out where Settings says so, and says what was on them', async () => {
+    const normal = get.getMockImplementation()!;
+    get.mockImplementation(async (path: string) => {
+      if (!path.startsWith('/job-cards/workload?')) return normal(path);
+      const w = workload(path);
+      const p = w.people[0]!;
+      return { ...w, hidesWeekends: true, hidden: { ...p.totals, plannedMinutes: 240, workedMinutes: 180, unallocatedMinutes: 60 }, people: [{ ...p, periods: [...p.periods, { ...p.periods[0]!, from: '2026-12-12', to: '2026-12-12' }] }] };
+    });
+    auth.roles = ['SUPERVISOR'];
+    show();
+    fireEvent.click(screen.getByRole('tab', { name: 'Who is busy' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Week' }));
+    const table = await screen.findByRole('table', { name: 'Who is busy, 2026-12-07 to 2026-12-13' });
+    expect([...table.querySelectorAll('th')].slice(4).map((th) => th.textContent)).toEqual(['Mon 7 Dec', 'Tue 8 Dec', 'Wed 9 Dec', 'Thu 10 Dec', 'Fri 11 Dec']);
+    expect(screen.getByText(/The totals count what was on them: 4 h planned, 3 h worked, 1 h unallocated/)).toBeInTheDocument();
+  });
+
+  it('heads a longer range by week, then by month, as the server splits it', async () => {
+    const normal = get.getMockImplementation()!;
+    let by = 'week';
+    get.mockImplementation(async (path: string) => {
+      if (!path.startsWith('/job-cards/workload?')) return normal(path);
+      const w = workload(path);
+      return { ...w, by, people: w.people.map((p) => ({ ...p, periods: [{ ...p.periods[0]!, from: by === 'week' ? '2026-11-30' : '2026-12-01' }] })) };
+    });
+    auth.roles = ['SUPERVISOR'];
+    show();
+    fireEvent.click(screen.getByRole('tab', { name: 'Who is busy' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Custom' }));
+    const heads = async (name: string) => [...(await screen.findByRole('table', { name })).querySelectorAll('th')].slice(4).map((th) => th.textContent);
+    const cells = () => [...screen.getByRole('table').querySelectorAll('tbody td')].slice(4).map((td) => td.textContent);
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-18' } });
+    expect(await heads('Who is busy, 2026-11-18 to 2026-12-07')).toEqual(['From Wed 18 Nov', 'From Mon 23 Nov', 'From Mon 30 Nov', 'From Mon 7 Dec']);
+    expect(cells()).toEqual(['—', '—', '5 h of 6 h3 h unallocated', '—']);
+    by = 'month';
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-10-15' } });
+    expect(await heads('Who is busy, 2026-10-15 to 2026-12-07')).toEqual(['Oct 2026', 'Nov 2026', 'Dec 2026']);
+    expect(cells()).toEqual(['—', '—', '5 h of 6 h3 h unallocated']);
   });
 
   it("shows the month's overtime, and days without a card, to those who see working days", async () => {
@@ -432,8 +537,8 @@ describe('Job cards', () => {
     auth.roles = ['DIRECTOR'];
     show();
     expect(screen.getByRole('tab', { name: 'Who is busy' })).toHaveAttribute('aria-selected', 'true');
-    const row = (await screen.findByRole('table', { name: 'Who is busy, week of 2026-12-07' })).querySelector('tbody tr')!;
-    expect([...row.querySelectorAll('td')].map((td) => td.textContent)).toEqual(['SiphoBoilermaker', '12 h', '0 h', '4 hProvisional', '—', '8 h to come0 h unallocated', '4 h to come4 h unallocated', '—', '—', '—', '—']);
+    const row = (await screen.findByRole('table', { name: 'Who is busy, 2026-12-07 to 2026-12-13' })).querySelector('tbody tr')!;
+    expect([...row.querySelectorAll('td')].map((td) => td.textContent)).toEqual(['Sipho Boilermaker', '12 h', '0 h', '4 hProvisional', '—', '8 h to come0 h unallocated', '4 h to come4 h unallocated', '—', '—', '—', '—']);
     expect(screen.getByText('Planned, still to come').nextSibling).toHaveTextContent('12 h');
     expect(screen.getByText(/nothing is given out until the morning/)).toBeInTheDocument();
   });

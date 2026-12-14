@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=2ca476495883 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=6eeacae51049 -->
 
 # Changelog
 
@@ -60,6 +60,16 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Changed
 
+- **Job cards for any dates** (ADR-074): Everyone, Timesheets and Who is busy each show a
+  day, a week, a month or chosen dates up to 184 days apart, with a button for the last
+  three months and each person's totals. A name opens that person's week, and a day of it
+  their card, for those who may see each. Timesheets opens on the month and lists 100 at
+  a time; its counts, hours for pay and Excel cover all the dates. A new setting, **Days a
+  week shows**, can leave out Saturday and Sunday: their hours still count, and the page
+  says so. API: `GET /job-cards/timesheets` takes `page`, returns `nextPage`, `counts` and
+  `people`, and up to 184 days (it was 92); `GET /job-cards/workload` returns
+  `hidesWeekends`, `hidden` and, with view:time, each day's `cardId`. Run migration
+  `20260101000109`.
 - **Who is busy shows the days to come** (ADR-074): the hours the plan gives each person,
   a day or a week at a time, marked provisional and worked out afresh each time. The
   Director's Job cards page opens there, on the week ahead. A worker's **My week** shows

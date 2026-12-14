@@ -108,11 +108,6 @@ export function paidSplit(clock: { clockIn: Date; clockOut: Date | null }, rules
   return addSplits(splitTime(from, clockOut < lunch ? clockOut : lunch, rules), splitTime(from > back ? from : back, clockOut, rules));
 }
 
-/** When the work approved for a day began, from its approved working day; null with none. */
-export function approvedStart(entries: ReadonlyArray<{ startsAt: Date }> | undefined): Date | null {
-  return entries?.length ? new Date(Math.min(...entries.map((e) => e.startsAt.getTime()))) : null;
-}
-
 export interface LineFacts {
   name: string;
   plannedMinutes: number;

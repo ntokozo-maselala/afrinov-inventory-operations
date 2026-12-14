@@ -2,18 +2,22 @@
 // sent back, not sent yet or closed at zero. A timesheet is a job card, or a
 // working day recorded without one; a day posted from a card is the card's.
 // Hours for pay come from the clock times, whatever was worked on jobs; job
-// hours are for costing.
+// hours are for costing. What is counted and paid comes from the small rows of
+// the whole period (`day-figures.ts`); only the rows asked for are read in full.
 import ExcelJS from 'exceljs';
 import type { AbsenceKind, JobCardStatus } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { saDayOf } from '../../shared/dates.js';
-import { dayKey, parseDay } from '../../shared/working-days.js';
-import { cardKey, holdUp } from './job-card.service.js';
-import { approvedStart, atWorkMinutes, cardTotals, dayHoldUp, paidSplit } from './job-card.rules.js';
-import { EMPTY_SPLIT, addSplits, keptRules, localTimeText, overtimeMinutesOf, totalMinutes, type TimeRules, type TimeSplit } from './time-rules.js';
+import { cardDays, otherDays, type CardDay, type DayPerson, type OtherDay } from './day-figures.js';
+import { holdUp } from './job-card.service.js';
+import { atWorkMinutes, cardTotals, dayHoldUp, paidSplit } from './job-card.rules.js';
+import { EMPTY_SPLIT, addSplits, localTimeText, overtimeMinutesOf, totalMinutes, type TimeRules, type TimeSplit } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 
-const PERSON = { select: { id: true, name: true, labourRate: { select: { role: true } } } } as const;
+/** Timesheets listed at a time. */
+export const ROWS_A_PAGE = 100;
+/** Rows read in full at once, for the Excel of a long period. */
+const ROWS_A_READ = 1_000;
 const STEP = { select: { name: true, schedule: { select: { projectNumber: true } } } } as const;
 const ENTRIES = {
   select: {
@@ -27,7 +31,7 @@ export interface TimesheetRow {
   kind: 'CARD' | 'DAY' | 'CLOCK' | 'ABSENCE';
   id: string;
   workDate: string;
-  recipient: { id: string; name: string; trade: string | null };
+  recipient: DayPerson;
   status: JobCardStatus | null;
   absence: AbsenceKind | null;
   work: Array<{ what: string; minutes: number }>;
@@ -49,21 +53,25 @@ export interface TimesheetRow {
 }
 /** One person's hours for pay over the period, and their days away. */
 export interface PersonPay { recipient: TimesheetRow['recipient']; days: number; minutes: number; split: TimeSplit; noClockOut: number; leave: number; sick: number; absent: number }
-export interface TimesheetReport { from: string; to: string; rows: TimesheetRow[]; pay: PersonPay[] }
-export interface TimesheetFilter { from: string; to: string; status?: JobCardStatus; recipientId?: string }
-
-type Clock = { clockIn: Date; clockOut: Date | null };
-/** What a day's clock times pay; `posted` is its approved working day. */
-function payOf(clock: Clock | undefined, posted: { rules: unknown; entries: ReadonlyArray<{ startsAt: Date }> } | null, now: TimeRules): Pick<TimesheetRow, 'clock' | 'paid' | 'paidMinutes' | 'overtimeMinutes'> {
-  if (!clock) return { clock: null, paid: null, paidMinutes: null, overtimeMinutes: null };
-  const paid = paidSplit(clock, keptRules(posted?.rules, now), approvedStart(posted?.entries));
-  return {
-    clock: { in: localTimeText(clock.clockIn).slice(11), out: clock.clockOut ? localTimeText(clock.clockOut).slice(11) : null },
-    paid, paidMinutes: totalMinutes(paid), overtimeMinutes: overtimeMinutesOf(paid),
-  };
+export interface TimesheetReport {
+  from: string; to: string;
+  /** Newest first: a page of them, or all. */
+  rows: TimesheetRow[];
+  nextPage: number | null;
+  /** Of the whole period and the person chosen, whatever status is listed. */
+  counts: Record<JobCardStatus, number> & { all: number };
+  pay: PersonPay[];
+  /** Everyone with something in the period, whoever is chosen. */
+  people: Array<{ id: string; name: string }>;
 }
+/** With no page, every row: the Excel. */
+export interface TimesheetFilter { from: string; to: string; status?: JobCardStatus; recipientId?: string; page?: number | undefined }
 
-const personOf = (r: { id: string; name: string; labourRate: { role: string } | null }) => ({ id: r.id, name: r.name, trade: r.labourRate?.role ?? null });
+type Small = CardDay | OtherDay;
+const kindOf = (s: Small): TimesheetRow['kind'] => ('kind' in s ? s.kind : 'CARD');
+/** What a day pays, from its clock times; null with none. */
+const paidOf = (s: Small): TimeSplit | null => (s.clock ? paidSplit(s.clock, s.rules, s.approvedFrom) : null);
+
 const stepText = (s: { name: string; schedule: { projectNumber: string } }) => `${s.schedule.projectNumber} ${s.name}`;
 
 /** Who decided, on those where a decision stands: a timesheet sent again waits for a new one. */
@@ -72,89 +80,104 @@ function decisionOf(status: JobCardStatus, r: { decidedBy: { name: string } | nu
   return { decidedBy: stands ? r.decidedBy?.name ?? null : null, decidedOn: stands && r.decidedAt ? saDayOf(r.decidedAt) : null };
 }
 
-export async function timesheetReport(filter: TimesheetFilter): Promise<TimesheetReport> {
-  const workDate = { gte: parseDay(filter.from)!, lte: parseDay(filter.to)! };
-  const recipientId = filter.recipientId;
-  const now = await timeRules();
-  const [cards, days, times, absences] = await Promise.all([
+/** These days in full: what was worked on, who decided and why. */
+async function rowsOf(small: readonly Small[], now: TimeRules): Promise<TimesheetRow[]> {
+  const ids = (kind: TimesheetRow['kind']) => small.filter((s) => kindOf(s) === kind).map((s) => s.id);
+  const [cards, days] = await Promise.all([
     prisma.jobCard.findMany({
-      where: { workDate, recipientId },
-      include: { recipient: PERSON, decidedBy: { select: { name: true } }, lines: { orderBy: { position: 'asc' }, include: { step: STEP, activity: { select: { name: true } } } }, timesheet: { select: { rules: true, entries: { select: { startsAt: true } } } } },
+      where: { id: { in: ids('CARD') } },
+      include: { decidedBy: { select: { name: true } }, lines: { orderBy: { position: 'asc' }, include: { step: STEP, activity: { select: { name: true } } } } },
     }),
     prisma.timesheet.findMany({
-      where: { workDate, recipientId, jobCard: null },
-      include: { recipient: PERSON, decidedBy: { select: { name: true } }, entries: { orderBy: { startsAt: 'asc' }, ...ENTRIES } },
+      where: { id: { in: ids('DAY') } },
+      include: { decidedBy: { select: { name: true } }, entries: { orderBy: { startsAt: 'asc' }, ...ENTRIES } },
     }),
-    prisma.clockTime.findMany({ where: { workDate, recipientId }, include: { recipient: PERSON } }),
-    prisma.absence.findMany({ where: { workDate, recipientId }, include: { recipient: PERSON } }),
   ]);
-  const clocks = new Map<string, Clock>(times.map((t) => [cardKey(t.recipientId, t.workDate), t]));
-  const shown = new Set([...cards, ...days].map((x) => cardKey(x.recipientId, x.workDate)));
-  const nothing = { status: null, work: [], minutes: 0, unallocatedMinutes: null, provisional: false, decidedBy: null, decidedOn: null } as const;
-  const rows: TimesheetRow[] = [
-    ...cards.map((c): TimesheetRow => {
-      const clock = clocks.get(cardKey(c.recipientId, c.workDate));
-      const closed = c.status === 'CLOSED';
-      // An approved card by the rules it was approved under.
-      const t = cardTotals(c, clock, c.status === 'APPROVED' ? keptRules(c.timesheet?.rules, now) : now);
-      return {
-        kind: 'CARD', id: c.id, workDate: dayKey(c.workDate), recipient: personOf(c.recipient), status: c.status, absence: null,
+  const card = new Map(cards.map((c) => [c.id, c]));
+  const day = new Map(days.map((d) => [d.id, d]));
+  return small.flatMap((s): TimesheetRow[] => {
+    const paid = paidOf(s);
+    const shared = {
+      kind: kindOf(s), id: s.id, workDate: s.day, recipient: s.recipient, status: s.status, absence: 'absence' in s ? s.absence : null,
+      clock: s.clock ? { in: localTimeText(s.clock.clockIn).slice(11), out: s.clock.clockOut ? localTimeText(s.clock.clockOut).slice(11) : null } : null,
+      paid, paidMinutes: paid && totalMinutes(paid), overtimeMinutes: paid && overtimeMinutesOf(paid),
+    };
+    if (!('kind' in s)) {
+      const c = card.get(s.id);
+      // Gone since the period was read.
+      if (!c) return [];
+      const closed = s.status === 'CLOSED';
+      const t = cardTotals(s, s.clock, s.rules);
+      return [{
+        ...shared, ...decisionOf(s.status, c),
         work: closed ? [] : c.lines.map((l) => ({ what: l.step ? stepText(l.step) : l.activity!.name, minutes: l.workedMinutes ?? 0 })),
         minutes: t.bookedMinutes, unallocatedMinutes: t.unallocatedMinutes, provisional: t.provisional,
-        ...payOf(clock, c.status === 'APPROVED' ? c.timesheet : null, now),
-        ...decisionOf(c.status, c),
-        note: c.status === 'RETURNED' ? c.returnReason : closed ? 'Not sent in time' : holdUp(c, clock, now),
-      };
-    }),
-    ...days.map((t): TimesheetRow => {
-      const status: JobCardStatus = t.status === 'DRAFT' ? 'OPEN' : t.status;
-      const work = new Map<string, number>();
-      for (const e of t.entries) {
-        const what = e.step ? stepText(e.step) : e.activity?.name ?? 'Other work';
-        work.set(what, (work.get(what) ?? 0) + e.minutes);
-      }
-      const minutes = t.entries.reduce((n, e) => n + e.minutes, 0);
-      // HR's times, else those recorded with the day.
-      const hr = clocks.get(cardKey(t.recipientId, t.workDate));
-      const approved = status === 'APPROVED';
-      const atWork = hr || t.clockIn ? atWorkMinutes(hr ?? t, approved ? keptRules(t.rules, now) : now) : 0;
-      return {
-        kind: 'DAY', id: t.id, workDate: dayKey(t.workDate), recipient: personOf(t.recipient), status, absence: null,
-        work: [...work].map(([what, minutes]) => ({ what, minutes })),
-        minutes, unallocatedMinutes: Math.max(0, atWork - minutes), provisional: !approved && (!hr || status !== 'SUBMITTED'),
-        // Those recorded with the day pay it only once it is approved.
-        ...payOf(hr ?? (approved ? t : undefined), approved ? t : null, now),
-        ...decisionOf(status, t),
-        note: status === 'RETURNED' ? t.returnReason : status === 'SUBMITTED' ? dayHoldUp(hr, t.entries, now) : null,
-      };
-    }),
-    ...times.filter((t) => !shown.has(cardKey(t.recipientId, t.workDate))).map((t): TimesheetRow => ({
-      ...nothing, work: [], kind: 'CLOCK', id: t.id, workDate: dayKey(t.workDate), recipient: personOf(t.recipient), absence: null,
-      unallocatedMinutes: atWorkMinutes(t, now), ...payOf(t, null, now), note: 'Clocked in, with no job card',
-    })),
-    ...absences.map((a): TimesheetRow => ({
-      ...nothing, work: [], kind: 'ABSENCE', id: a.id, workDate: dayKey(a.workDate), recipient: personOf(a.recipient), absence: a.kind,
-      ...payOf(undefined, null, now), note: null,
-    })),
-  ];
+        note: s.status === 'RETURNED' ? c.returnReason : closed ? 'Not sent in time' : holdUp(s, s.clock, s.rules),
+      }];
+    }
+    if (s.kind !== 'DAY') {
+      const clocked = s.kind === 'CLOCK' && s.clock;
+      return [{
+        ...shared, work: [], minutes: 0, provisional: false, decidedBy: null, decidedOn: null,
+        unallocatedMinutes: clocked ? atWorkMinutes(clocked, now) : null, note: clocked ? 'Clocked in, with no job card' : null,
+      }];
+    }
+    const t = day.get(s.id);
+    if (!t) return [];
+    const status = s.status!;
+    const work = new Map<string, number>();
+    for (const e of t.entries) {
+      const what = e.step ? stepText(e.step) : e.activity?.name ?? 'Other work';
+      work.set(what, (work.get(what) ?? 0) + e.minutes);
+    }
+    const minutes = t.entries.reduce((n, e) => n + e.minutes, 0);
+    // HR's times, else those recorded with the day.
+    const hr = s.fromHr ? s.clock : undefined;
+    return [{
+      ...shared, ...decisionOf(status, t),
+      work: [...work].map(([what, m]) => ({ what, minutes: m })),
+      minutes, unallocatedMinutes: Math.max(0, atWorkMinutes(hr ?? t, s.rules) - minutes), provisional: status !== 'APPROVED' && (!hr || status !== 'SUBMITTED'),
+      note: status === 'RETURNED' ? t.returnReason : status === 'SUBMITTED' ? dayHoldUp(hr, t.entries, now) : null,
+    }];
+  });
+}
+
+/** Each person's hours for pay and days away, by name. */
+function payOf(small: readonly Small[]): PersonPay[] {
   const pay = new Map<string, PersonPay>();
-  for (const r of rows) {
-    const p = pay.get(r.recipient.id) ?? { recipient: r.recipient, days: 0, minutes: 0, split: EMPTY_SPLIT, noClockOut: 0, leave: 0, sick: 0, absent: 0 };
-    if (r.paid && r.clock?.out) { p.days += 1; p.minutes += r.paidMinutes!; p.split = addSplits(p.split, r.paid); }
-    if (r.clock && !r.clock.out) p.noClockOut += 1;
-    if (r.absence === 'LEAVE') p.leave += 1;
-    if (r.absence === 'SICK') p.sick += 1;
-    if (r.absence === 'ABSENT') p.absent += 1;
-    pay.set(r.recipient.id, p);
+  for (const s of small) {
+    const p = pay.get(s.recipient.id) ?? { recipient: s.recipient, days: 0, minutes: 0, split: EMPTY_SPLIT, noClockOut: 0, leave: 0, sick: 0, absent: 0 };
+    const paid = paidOf(s);
+    if (paid && s.clock?.clockOut) { p.days += 1; p.minutes += totalMinutes(paid); p.split = addSplits(p.split, paid); }
+    if (s.clock && !s.clock.clockOut) p.noClockOut += 1;
+    const absence = 'absence' in s ? s.absence : null;
+    if (absence === 'LEAVE') p.leave += 1;
+    if (absence === 'SICK') p.sick += 1;
+    if (absence === 'ABSENT') p.absent += 1;
+    pay.set(s.recipient.id, p);
   }
+  return [...pay.values()].sort((a, b) => a.recipient.name.localeCompare(b.recipient.name));
+}
+
+export async function timesheetReport(filter: TimesheetFilter): Promise<TimesheetReport> {
+  const now = await timeRules();
+  const [cards, others] = await Promise.all([cardDays(filter.from, filter.to, now), otherDays(filter.from, filter.to, now)]);
+  const everyone: Small[] = [...cards, ...others];
+  const theirs = filter.recipientId ? everyone.filter((s) => s.recipient.id === filter.recipientId) : everyone;
+  const counts = { all: theirs.length, OPEN: 0, SUBMITTED: 0, RETURNED: 0, APPROVED: 0, CLOSED: 0 };
+  for (const s of theirs) if (s.status) counts[s.status] += 1;
+  const listed = theirs
+    .filter((s) => !filter.status || s.status === filter.status)
+    // The last settles one person's two rows of a day, so a page always holds the same ones.
+    .sort((a, b) => b.day.localeCompare(a.day) || a.recipient.name.localeCompare(b.recipient.name) || a.id.localeCompare(b.id));
+  const { page } = filter;
+  const wanted = page ? listed.slice((page - 1) * ROWS_A_PAGE, page * ROWS_A_PAGE) : listed;
+  const rows: TimesheetRow[] = [];
+  for (let i = 0; i < wanted.length; i += ROWS_A_READ) rows.push(...await rowsOf(wanted.slice(i, i + ROWS_A_READ), now));
   return {
-    from: filter.from,
-    to: filter.to,
-    // Everyone's whole period, whichever timesheets are listed.
-    pay: [...pay.values()].sort((a, b) => a.recipient.name.localeCompare(b.recipient.name)),
-    rows: rows
-      .filter((r) => !filter.status || r.status === filter.status)
-      .sort((a, b) => b.workDate.localeCompare(a.workDate) || a.recipient.name.localeCompare(b.recipient.name)),
+    from: filter.from, to: filter.to, rows, counts, pay: payOf(theirs),
+    nextPage: page && listed.length > page * ROWS_A_PAGE ? page + 1 : null,
+    people: [...new Map(everyone.map((s) => [s.recipient.id, s.recipient.name]))].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 
