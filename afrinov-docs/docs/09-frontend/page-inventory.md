@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-007 updated=2026-12-14 by="Sbonakaliso Ngcobo" body=3b95871f6301 -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-007 updated=2026-12-14 by="Sbonakaliso Ngcobo" body=2f4f8e36884f -->
 
 # Page Inventory
 
@@ -79,9 +79,9 @@ link shows a "no access" message instead of its form (`10-security/access-contro
 
 The router in `afrinov-platform/apps/frontend/src/App.tsx` defines these active route families:
 
-- Public: `/login`, and `/client-invite` (ADR-085).
+- Public: `/login`.
 - Protected shell: `/`, `/stock`, `/stock/issue`, `/stock/return`, `/stock/receive`, `/stock/count`, `/materials`, `/materials/:id`, `/movements`, `/suppliers`, `/suppliers/:id`, `/reports/stock-status`, `/reports/consumption`, `/reports/stock-report`, `/locations`, `/projects`, `/recipients`, `/tools`, and `/settings`.
-- Added since this audit, and not part of its browser pass: `/stock/write-offs`, `/stock/issue-approvals`, `/projects/board`, `/projects/:projectNumber`, `/projects/:projectNumber/leftovers`, `/materials/no-project/leftovers`, `/settings/projects`, and `/data-to-check` (`manage:data_exceptions`, ADR-048). Each is covered by its page test.
+- Added since this audit, and not part of its browser pass: `/stock/write-offs`, `/stock/issue-approvals`, `/projects/board`, `/projects/:projectNumber`, `/projects/:projectNumber/leftovers`, `/materials/no-project/leftovers`, `/settings/projects`, and `/data-to-check` (`manage:data_exceptions`, ADR-048), and the public `/client-invite` (ADR-085). Each is covered by its page test.
 - Conditional procurement routes when `PROCUREMENT_ENABLED`: `/stock/orders`, `/stock/orders/new`, `/purchase-orders`, `/purchase-orders/new`, `/purchase-orders/:id`, `/purchase-orders/:id/edit`, `/sales-rfqs`, `/sales-rfqs/new`, `/sales-rfqs/:id`, `/sales-rfqs/:id/edit`, `/labour-rates`, `/reports/procurement-savings`, `/rfqs` and its pages, and `/settings/purchase-orders`.
 - Settings child routes: `/settings/notifications`, `/settings/inventory`, `/settings/appearance`, `/settings/users`, `/settings/security`, `/settings/system`, `/settings/data`, and `/settings/history`; `/settings` renders the general section.
 - Project Control routes (ADR-060), added after this audit and not part of its browser pass: `/projects/control`, `/projects/:projectNumber/report`, `/timesheets` and `/capacity`. The server decides what each shows; none is in the demo build, which says so.

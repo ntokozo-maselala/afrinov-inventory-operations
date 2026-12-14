@@ -2,7 +2,7 @@
 // invited to sign, makes their account (or takes their password) and opens the plan.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const { mockPost, mockAccept, mockLogout, auth } = vi.hoisted(() => ({
   mockPost: vi.fn(), mockAccept: vi.fn(), mockLogout: vi.fn(),
@@ -66,6 +66,23 @@ describe('The invite link (ADR-085)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accept and open the plan' }));
     await waitFor(() => expect(mockAccept).toHaveBeenCalledWith('tok-abc', 'Thandi Nkosi', 'Secret-123', '/quality/AFRI-1421'));
     expect(await screen.findByText('Plan page')).toBeInTheDocument();
+  });
+
+  it('starts the form empty when another link is opened in the same tab', async () => {
+    render(
+      <MemoryRouter initialEntries={['/client-invite#tok-abc']}>
+        <Routes>
+          <Route path="/client-invite" element={<><ClientInvite /><Link to="/client-invite#tok-2">Second link</Link></>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Pressure Test')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Your name/), { target: { value: 'Thandi Nkosi' } });
+    fireEvent.change(screen.getByLabelText(/Choose a password/), { target: { value: 'Secret-123' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Second link' }));
+    await waitFor(() => expect(mockPost).toHaveBeenLastCalledWith('/client-invites/preview', { token: 'tok-2' }));
+    expect(await screen.findByLabelText(/Your name/)).toHaveValue('');
+    expect(screen.getByLabelText(/Choose a password/)).toHaveValue('');
   });
 
   it('asks only the password of an account already made', async () => {

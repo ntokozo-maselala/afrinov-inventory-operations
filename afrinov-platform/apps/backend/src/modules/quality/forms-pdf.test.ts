@@ -22,6 +22,9 @@ describe('the COC printed', () => {
     expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThan(1);
     const text = pdfText(pdf);
     expect(text.match(/Afrinov \(Pty\) Ltd Quality Representative/g)).toHaveLength(1);
-    expect(text).toContain('Line 25');
+    // Each long field's every line, once (the item and address print in capitals).
+    for (const what of ['Item', 'Address', 'Line']) {
+      for (let i = 1; i <= 25; i++) expect(text.match(new RegExp(`\\b${what} ${i}\\b`, 'gi')), `${what} ${i}`).toHaveLength(1);
+    }
   });
 });

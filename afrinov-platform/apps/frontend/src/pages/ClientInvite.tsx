@@ -46,6 +46,15 @@ export function ClientInvite() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Nor does the form: what was typed for one link is never sent for another.
+  const [formFor, setFormFor] = useState(token);
+  if (formFor !== token) {
+    setFormFor(token);
+    setName('');
+    setPassword('');
+    setConfirm('');
+    setError(null);
+  }
 
   useEffect(() => {
     document.title = 'Invitation · Afrinov OMS';

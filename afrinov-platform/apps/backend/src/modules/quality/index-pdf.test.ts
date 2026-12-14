@@ -107,6 +107,7 @@ describe('a plan signed by hand in the data pack (ADR-084)', () => {
     expect(built.pageCount).toBe(15);
     expect(built.problems).toEqual([]);
     const text = pdfText(built.pdf);
+    for (const page of ['SYSTEM PLAN 3', 'HAND SCAN 1', 'HAND SCAN 2']) expect(text).toContain(page);
     expect(text.indexOf('SYSTEM PLAN 3')).toBeLessThan(text.indexOf('HAND SCAN 1'));
     expect(text.indexOf('HAND SCAN 1')).toBeLessThan(text.indexOf('HAND SCAN 2'));
     expect(row(text, 3, 'Drawings')).toEqual(['3.', 'Drawings', 'Applicable', '2', '10']);
