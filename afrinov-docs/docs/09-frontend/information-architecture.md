@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-14 by="Ntokozo Maselala" body=e44c5fcc812f -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-14 by="Ntokozo Maselala" body=9a68dd04ef85 -->
 
 # Information Architecture
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; menu against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03; Job cards against PR #239, 2026-12-08; who sees what on Job cards against PR #249, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; menu against 6bcf296, 2026-12-02; Project Control against 03de161, 2026-12-03; Job cards against PR #239, 2026-12-08; who sees what on Job cards against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14
 
 The sidebar groups, as implemented:
 

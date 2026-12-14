@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1652, frontend 1935)
+npm test               # both workspaces (backend 1661, frontend 1940)
 npm run build          # both workspaces
 ```
 
@@ -453,6 +453,11 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `crewScope` and gives the rest `crewCount` and the total; `ProjectScheduleService`
   asks for a reader, so `EVERYONE` is passed only where the caller cuts the answer
   itself. Clock times and overtime also need `view:time`. `SUPERVISOR` only reads.
+- **One rule gives a day's work (ADR-074).** `dayWork` (`job-card.rules.ts`) decides
+  what the plan gives each person on a day, for the morning's cards (`workFor`) and
+  for days to come (`planAhead`, which only reads). Never ask `workFor` for a later
+  day: it gives the same hours again. A change to either is held by
+  `integration/week-ahead.real-http.test.ts`: Monday's view is what each morning gives.
 - **A setting on the page has an effect.** Add a key to `SETTING_CATALOG` only
   with the code that reads it; one nothing reads is retired with a migration
   that deletes its row (ADR-035). A changed description needs a migration too:

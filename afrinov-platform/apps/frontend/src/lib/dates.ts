@@ -27,6 +27,15 @@ export const notAfter = (day: string, limit: string): string => (day && day > li
 /** The South African day `n` days before today. */
 export const daysAgo = (n: number) => new Date(Date.parse(`${today()}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
+/** The YYYY-MM-DD day `n` days after another; before it, when `n` is below 0. */
+export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** The Monday that begins the week a day falls in. */
+export const startOfWeek = (day: string) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+
+/** The Monday of the week to plan for: this week's on a Monday, otherwise the coming one. */
+export const weekAhead = (day: string) => (startOfWeek(day) === day ? day : addDays(startOfWeek(day), 7));
+
 /** The Sunday that ends the week (Monday to Sunday) a YYYY-MM-DD day falls in. */
 export function endOfWeek(day: string): string {
   const d = new Date(`${day}T00:00:00Z`);

@@ -7,7 +7,8 @@ import { saDayOf } from '../../shared/dates.js';
 import { dayKey, isWorkingDay, parseDay } from '../../shared/working-days.js';
 import { jobCardsFrom, planSettings, settlePlan } from '../operations/schedule-plan.service.js';
 import { cutOff } from './job-card.rules.js';
-import { CARD_PEOPLE, OPEN_STEP, cardKey, workFor } from './job-card.service.js';
+import { cardKey } from './job-card.service.js';
+import { CARD_PEOPLE, OPEN_STEP, workFor } from './plan-ahead.js';
 import { localParts } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 

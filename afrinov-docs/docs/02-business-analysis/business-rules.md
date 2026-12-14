@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-14 by="Ntokozo Maselala" body=93d0fc2dbb43 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-14 by="Ntokozo Maselala" body=d3e80c5029e3 -->
 
 # Business Rules
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rules added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control rules 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rules added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control rules 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14
 
 Rules inferred from the spreadsheet's structure and formulas, to be
 confirmed with the business owner (see assumptions register). The last
@@ -56,6 +56,7 @@ column says how the platform implements each rule today.
 | (new, no ID) | A clock-out before the clock-in isn't saved until HR fixes it or says it is a night shift, typed or from the clocking file | Owner, 14 Dec 2026 (ADR-074) | `JobCardService.setClockTimes` refuses it without `night`; `checkClock` asks on the screen |
 | (new, no ID) | Hours for pay come from the clock, less lunch; clocking in early on a weekday isn't paid unless approved work began then | ADR-073 | `paidSplit`; lunch and overtime times are settings, kept with an approved day |
 | (new, no ID) | Someone sees who is busy only for themselves, unless they hold `view:workload` or manage an open project; clock times and overtime need `view:time` as well | Owner, 14 Dec 2026 (ADR-074) | `workloadScope` on the server decides whose rows come back, whatever is asked for |
+| (new, no ID) | Days to come are shown as the plan gives them if everything goes to plan, always provisional; showing them gives nobody a card or any hours | Owner, 14 Dec 2026 (ADR-074) | `planAhead` only reads; `dayWork` is the one rule for a day's work, for the cards too |
 | (new, no ID) | The names and hours on a job's crews go only to those who see who is busy, whoever plans that project, and the person themselves; others get how many people and their hours together | Owner, 14 Dec 2026 (ADR-074) | `crewScope`, read by the schedule, Project control and the audit log |
 | (new, no ID) | Rand figures of a job go only to management and its own manager | ADR-060 | Cut on the server (`controlViewer`): `view:project_budget` or the project's manager; margin also needs `view:sales_rfq` |
 

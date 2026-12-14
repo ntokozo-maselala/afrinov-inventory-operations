@@ -931,7 +931,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/job-cards/day/:date', tag: 'Timesheets', summary: "List a day's job cards",
-    description: "Everyone's cards for a day, with their timesheets. Before they are issued, `preview` is what the plan would put on them.",
+    description: "Everyone's cards for a day, with their timesheets. Before they are issued, `preview` is what the plan would put on them, as the workload's days to come.",
     permissions: [P.ViewTime, P.ViewWorkload], errors: [400, 403],
   },
   {
@@ -946,7 +946,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/job-cards/workload', tag: 'Timesheets', summary: 'Who is busy over a range',
-    description: "Minutes planned, worked and unallocated by person, at most 184 days and 50 people a page (`nextPage`). `by` is the server's choice: days up to 14, weeks up to 100, months beyond; the periods are those with a card. "
+    description: "Minutes planned, worked and unallocated by person, at most 184 days and 50 people a page (`nextPage`). `by` is the server's choice: days up to 14, weeks up to 100, months beyond; the periods are those with a card, or to come. Days to come, up to 184 from today, are what the plan gives if everything goes to plan, worked out afresh each time (`projected`, always `provisional`); asking writes nothing. "
       + "`scope` says whose rows came back: `all` for holders of `view:workload` and whoever manages an open project, otherwise `own`, whatever `recipientId` asks for. "
       + "`provisional` until each timesheet is sent and HR's clock times are in: the plan and the standard day stand in. `unallocatedDays` is the days in a row with nothing worked on a job (flagged at 7). "
       + '`overtimeMinutes` (the overtime paid, as on Timesheets) and `noClockOut` only for holders of `view:time`.',
