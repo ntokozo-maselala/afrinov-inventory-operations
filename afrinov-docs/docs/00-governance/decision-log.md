@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=4f1825617b83 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=4c4bfbad3b02 -->
 
 # Architecture & Product Decision Log
 
@@ -3294,7 +3294,7 @@ longer, and cards never sent. Migration 106; its rollback drops the late reasons
 the cards and the setting, and an approved day keeps its own in its note.
 
 **Amended 2026-12-14 (typed clock times, and night shifts said, not guessed):**
-ADR-073 took a clock-out at or before the clock-in as the next morning's, so a
+ADR-073 took a clock-out before the clock-in as the next morning's, so a
 mistyped time became a night at work.
 - **A clock-out before the clock-in is refused unless HR says it is a night shift**
   (`night` for each person on `PUT /clock-times/:date`), on the screen and on the

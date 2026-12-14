@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=7c924de420da -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=09957e173bff -->
 
 # Process: Project Control
 
@@ -108,7 +108,8 @@ day by hand.
 4. HR (`load:clock_times`) uploads the clocking system's Excel file, or types the
    clock times, and marks who is on leave, sick or absent: they get no card.
    A time may be typed as 0700, 700, 7:00 or 07:00; Tab goes down the times in, then
-   the times out, then to Save. A time out before the time in is a question, from the
+   from the last one to the first time out, down those, then to Save; Shift+Tab goes
+   back, and people already approved are skipped. A time out before the time in is a question, from the
    file too: fix it, or say it is a night shift. Nothing is saved until it is answered.
    A timesheet sent before the clock times, with more hours worked than
    they hold once lunch is taken off, goes back to its person as they are loaded,

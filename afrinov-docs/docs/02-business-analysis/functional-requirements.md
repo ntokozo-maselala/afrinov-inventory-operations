@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=b78b6ff04b8c -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=b84997754838 -->
 
 # Functional Requirements
 
@@ -189,7 +189,7 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   *(→ BR-019)*
   *Status:* Implemented (ADR-073, ADR-074, `cutOff`).
 - **FR-JC-006** The system shall take clock times from HR, from the clocking
-  system's file or typed (0700 or 07:00), and leave, sickness and absence; ask
+  system's file or typed (0700, 700, 7:00 or 07:00, each kept as 07:00), and leave, sickness and absence; ask
   about a time out before the time in, and save it only as a night shift HR says
   it is; and send back a sent timesheet that books more than the clock times hold
   less lunch. *(→ BR-019)*
