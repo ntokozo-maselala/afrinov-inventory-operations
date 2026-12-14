@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=ab4fa2d4fe1c -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=4987ba3ba7bc -->
 
 # Process: Project Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14
 
 How a job is measured against what Sales sold it for: the quotation the client
 ordered becomes the project's budget, the project manager plans a crew with
@@ -30,7 +30,7 @@ Schedules, baselines and the board are described in the
 | Sales (`accept:project_budget`) | Accepts the approved quotation the client ordered as the project's budget, with the client's order number; asks Capacity whether a quotation fits |
 | Director (`view:project_budget`, `accept:project_budget`, `approve:time`) | Sees budget, spend and margin; may accept a budget; approves a day the Workshop Manager recorded, or stands in for them; as `approve:time` also keeps the workshop activities, can add or switch one off |
 | CEO (`view:project_budget`, `view:time`) | Sees budget, spend and margin, timesheets and overtime |
-| Project manager (the project's `managerId`) | Plans each step's crew and hours, marks a job at risk; sees that project's budget and spend |
+| Project manager (the project's `managerId`) | Plans each step's crew and hours, gives out weekend and closed-day work (as Admin may), marks a job at risk; sees that project's budget and spend |
 | Workshop Manager (`record:time`, `approve:time`, `view:time`, `manage:labour_rates`) | Until job cards start, records days; approves days someone else recorded (a timekeeper, or another Workshop Manager), never one they recorded, changed or submitted; keeps the workshop activities; sets a worker's trade and the labour rates (`manage:labour_rates`) |
 | Timekeeper (`TIMEKEEPER`: `record:time`, `view:time`, `view:reports`) | Until job cards start, records each person's day and submits it; views reports |
 | HR (`HR`: `load:clock_times`, `view:time`) | Loads the clock times job cards are measured against (ADR-073) |
@@ -66,9 +66,9 @@ capacity by month, overtime by person and project, the project report
    workers and contractors who will do it, each with planned hours. Planned
    hours are effort: a one-day step can hold two hours, a crew of four on one
    day thirty-two.
-3. **Each day is recorded.** On a job card (below), or, on a day without one
-   before job cards start, on Job cards →
-   Days without a card (once they start, nobody records another person's), which lists everyone with a trade and no card. *Record* opens the person's day with the plan's suggestion laid
+3. **Each day is recorded.** On a job card (below), or, for a day
+   before job cards start, on Job cards → Days without a card, which lists
+   everyone with a trade and no card (from the start date it records nothing). *Record* opens the person's day with the plan's suggestion laid
    out from the ordinary start; the timekeeper types the clock-in and
    clock-out and what each stretch of time went on (a schedule step or a
    workshop activity), then submits it.
@@ -95,21 +95,23 @@ day by hand.
 2. When the ordinary day starts, everyone active with a trade gets a card. A
    card with too little work shows the hours not planned; with too much, that
    it is overbooked. Work planned for them later that day joins the card
-   until it is sent or closed; what is on it already does not change. A card
-   started for a day off takes none.
+   until it is sent or closed; what is on it already does not change.
 3. The worker fills in hours and whether each job is finished, on a phone.
-   Nobody else can fill it in or send it for them. A worker's account is linked to their name on Recipients. Work that isn't on the card is
-   added: any job under way, or a workshop activity. A card sent by mistake is
-   taken back until it is decided.
+   Nobody else can fill it in or send it for them. A worker's account is linked to their name on Recipients. Work can't be
+   added to the card or taken off it: only the project's manager or an Admin gives
+   out work (ADR-074). A card with nothing on it is sent as it is. One sent by
+   mistake is taken back until it is decided.
 4. HR (`load:clock_times`) uploads the clocking system's Excel file, or types the
    clock times, and marks who is on leave, sick or absent: they get no card.
    A timesheet sent before the clock times, booking more hours than they hold
    less lunch, goes back to its person as they are loaded, with a new cut-off.
 5. The Workshop Manager or the Director agrees, or sends it back. The hours are
    posted as the person's working day, the plan moves, and a late job says why.
-6. Work on a weekend or other closed day has no card in the morning. The worker
-   starts their own on *My job card*, chooses from the jobs they are on that can
-   be worked on, or adds other work, and says why; it is then sent and agreed as any other.
+6. Work on a weekend or other closed day is given out by the project's manager:
+   *Weekend* beside a step takes the day and the hours of people on its crew. Their
+   cards go out when that day begins, or at once if it has, until its cut-off, so
+   a Saturday call-out can be put in on Monday. The worker says why it was done on
+   a day off; it is then sent and agreed as any other.
    *Everyone* names those with no sign-in, who can't fill in their own.
 7. A card not sent by midnight at the end of the next working day closes at
    zero. The Workshop Manager or the Director may reopen one.
@@ -145,6 +147,8 @@ day with idle hours, and anyone unallocated for seven days.
 | PC-R04 | Hours allowed per trade = Σ hours × equipment line quantity | `labourByRole` |
 | PC-R05 | A crew member is an active worker or contractor with a trade; planned hours > 0, to 2 places | `ProjectScheduleService.setCrew`; CHECK `project_step_crew_hours_check` |
 | PC-R06 | Only the project's manager or Admin changes a crew or the at-risk flag | `lockSchedule` / `projectFor` |
+| PC-R28 | Only the project's manager or Admin gives out weekend or closed-day work, to people on the step's crew, at most 24 hours a person a day, until the day's cut-off; what is on a card doesn't change | `ProjectScheduleService.setDayOffWork`; CHECK `day_off_work_minutes_check` |
+| PC-R29 | Nobody adds work to a card or takes it off, starts a card, or records a day without one from the job card start date on | `PUT /job-cards/:id`; cards are made only by `tickJobCards` and `giveOutDayOffWork`, with no route to start one; `TimesheetService.create` |
 | PC-R07 | One day per person and date; clock-in on that date; a shift lasts at most 24 hours | Unique `timesheets_recipient_id_work_date_key`; CHECK `timesheets_clock_check`; `checkDay` |
 | PC-R08 | Stretches lie inside the clock times, never overlap, and are on a step or an activity, not both | `checkDay`; CHECK `time_entries_target_check` |
 | PC-R09 | Time is booked only to steps of started schedules (or done since) of open projects | `checkDay`, project row held `FOR SHARE` |

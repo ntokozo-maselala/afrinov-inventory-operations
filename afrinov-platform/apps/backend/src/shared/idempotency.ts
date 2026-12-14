@@ -83,13 +83,13 @@ export type IdempotencyEndpoint =
   // Project Control (ADR-060): a budget accepted, a day recorded, and the day's decisions.
   | 'POST /sales-rfqs/:id/accept-budget'
   | 'PUT /project-steps/:id/crew'
+  | 'PUT /project-steps/:id/day-off-work'
   | 'POST /timesheets'
   | 'POST /timesheets/:id/submit'
   | 'POST /timesheets/:id/approve'
   | 'POST /timesheets/:id/return'
   | 'POST /timesheets/:id/reopen'
   // Job cards (ADR-073).
-  | 'POST /job-cards/mine'
   | 'PUT /job-cards/:id'
   | 'POST /job-cards/:id/take-back'
   | 'POST /project-steps/:id/rework'

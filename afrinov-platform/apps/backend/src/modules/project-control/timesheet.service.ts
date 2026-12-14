@@ -22,7 +22,7 @@
 // FOR UPDATE and refuses while any of its time waits for approval).
 import { Prisma, type TimesheetEventKind, type TimesheetStatus } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
-import { jobCardsOn, settleSteps } from '../operations/schedule-plan.service.js';
+import { jobCardsFrom, jobCardsOn, settleSteps } from '../operations/schedule-plan.service.js';
 import { Errors } from '../../shared/errors.js';
 import { saToday } from '../../shared/dates.js';
 import { isWorkingDay, parseClosedDays, parseDay, dayKey } from '../../shared/working-days.js';
@@ -528,6 +528,9 @@ export const TimesheetService = {
     if (!person.active) throw Errors.validation(`${person.name} is inactive, so no new working day is recorded for them.`);
     const existing = await tx.timesheet.findUnique({ where: { recipientId_workDate: { recipientId: input.recipientId, workDate: parseDay(workDate)! } }, select: { id: true } });
     if (existing) throw Errors.conflict(`${person.name}'s day of ${workDate} is already recorded: open it instead.`, { timesheetId: existing.id });
+    // From then on, work is only what a manager gave out (ADR-074): weekends too.
+    const cardsFrom = await jobCardsFrom(tx);
+    if (cardsFrom && workDate >= cardsFrom) throw Errors.conflict(`Job cards cover this day, so no hours are recorded without one. The project's manager gives out the work.`);
     // Shared with the morning's cards (job-card.job.ts), so nobody gets a card and a day both.
     await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(hashtext('afrinov:job-cards'))::text`;
     if (await tx.jobCard.findUnique({ where: { recipientId_workDate: { recipientId: input.recipientId, workDate: parseDay(workDate)! } }, select: { id: true } })) {

@@ -170,7 +170,7 @@ describe('Job cards over real HTTP', () => {
       expect(res.status).toBe(403);
       expect(res.body.error.message).toMatch(/job card/);
       const own = await leratoApi<ApiErrorBody>('POST', '/timesheets', { recipientId: lerato, workDate: MON, clockIn: `${MON}T07:00`, clockOut: `${MON}T16:00`, entries: [] });
-      expect([own.status, own.body.error.message]).toEqual([409, expect.stringMatching(/has a job card/)]);
+      expect([own.status, own.body.error.message]).toEqual([409, expect.stringMatching(/Job cards cover this day/)]);
     });
   });
 
@@ -415,44 +415,29 @@ describe('Job cards over real HTTP', () => {
   describe('a day off', () => {
     const dayAgo = (n: number) => new Date(Date.now() + 2 * 3_600_000 - n * 86_400_000).toISOString().slice(0, 10);
     const day = dayAgo(1);
-    interface Mine { daysOff: { days: string[]; work: Array<{ stepId: string; stepName: string }> } }
     let closedDays: string;
     let extra: string;
-    let blocked: string;
-    const start = (stepIds: string[], api = sipho.api, workDate = day) => api<Card & ApiErrorBody>('POST', '/job-cards/mine', { workDate, stepIds });
+    const give = (hours: number, api = admin) => api<ApiErrorBody>('PUT', `/project-steps/${extra}/day-off-work`, { workDate: day, people: [{ recipientId: sipho.id, hours }] });
 
     beforeAll(async () => {
       const setting = { key: 'projects.closedDays' };
       closedDays = (await prisma.setting.findUniqueOrThrow({ where: setting })).value as string;
       await prisma.setting.update({ where: setting, data: { value: `${closedDays}\n${day}\n${dayAgo(0)}` } });
       const other = (await admin<Schedule>('POST', `/projects/${projectNumber}/schedules`, { name: 'Weekend' })).body;
-      let s = (await admin<Schedule>('POST', `/project-schedules/${other.id}/steps`, { name: 'Repair', baselineStart: MON, baselineEnd: MON })).body;
+      const s = (await admin<Schedule>('POST', `/project-schedules/${other.id}/steps`, { name: 'Repair', baselineStart: MON, baselineEnd: MON })).body;
       extra = s.steps[0]!.id;
-      s = (await admin<Schedule>('POST', `/project-schedules/${other.id}/steps`, { name: 'Repaint', after: [extra], baselineStart: TUE, baselineEnd: TUE })).body;
-      blocked = s.steps.find((x) => x.name === 'Repaint')!.id;
-      for (const id of [extra, blocked]) expect((await admin('PUT', `/project-steps/${id}/crew`, { crew: [{ recipientId: sipho.id, plannedHours: 10 }] })).status).toBe(200);
+      expect((await admin('PUT', `/project-steps/${extra}/crew`, { crew: [{ recipientId: sipho.id, plannedHours: 10 }] })).status).toBe(200);
       expect((await admin('PATCH', `/project-schedules/${other.id}`, { status: 'ACTIVE' })).status).toBe(200);
     });
     afterAll(() => prisma.setting.update({ where: { key: 'projects.closedDays' }, data: { value: closedDays } }));
 
-    it('offers its own person the days and the jobs that can be worked on', async () => {
-      const { daysOff } = (await sipho.api<Mine>('GET', '/job-cards/mine')).body;
-      expect(daysOff.days).toEqual(expect.arrayContaining([day, dayAgo(0)]));
-      const ids = daysOff.work.map((w) => w.stepId);
-      expect(ids).toContain(extra);
-      expect(ids).not.toContain(blocked);
-    });
-
-    it('refuses a working day, the future, work that is blocked, and anyone not linked to a worker', async () => {
-      expect((await start([extra], sipho.api, MON)).status).toBe(409);
-      expect((await start([extra], sipho.api, dayAgo(-1))).status).toBe(409);
-      expect((await start([blocked])).status).toBe(400);
-      expect((await start([extra], wm)).status).toBe(400);
-    });
-
-    it('is one card, however often it is started, and never also a day recorded by hand', async () => {
-      const all = await Promise.all([start([extra]), start([extra])]);
-      expect(all.map((r) => r.status).sort()).toEqual([201, 409]);
+    it('put in the day after goes out at once, as one card, and is never also a day recorded by hand', async () => {
+      expect((await give(5, sipho.api)).status).toBe(403);
+      expect((await Promise.all([give(5), give(5)])).map((r) => r.status)).toEqual([200, 200]);
+      // The save answers first; the card follows.
+      await expect.poll(async () => (await cardOf(sipho.id, day))?.lines.map((l) => [l.stepName, l.plannedMinutes]), { timeout: 10_000 }).toEqual([['Repair', 300]]);
+      const late = await give(6);
+      expect([late.status, late.body.error.message]).toEqual([409, expect.stringMatching(/already on/)]);
       const byHand = await timekeeper('POST', '/timesheets', { recipientId: sipho.id, workDate: day, clockIn: `${day}T07:00`, clockOut: `${day}T12:00`, entries: [] });
       expect(byHand.status).toBe(403);
     });

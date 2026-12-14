@@ -14,9 +14,6 @@ export const OUTCOME_LABEL: Record<Outcome, string> = { FINISHED: 'Yes', MORE_NE
 export type AbsenceKind = 'LEAVE' | 'SICK' | 'ABSENT';
 export const ABSENCE_LABEL: Record<AbsenceKind, string> = { LEAVE: 'On leave', SICK: 'Sick', ABSENT: 'Absent' };
 
-/** What can be added to a card. */
-export interface WorkToAdd { steps: Array<{ stepId: string; stepName: string; projectNumber: string; crew: string[] }>; activities: Array<{ id: string; name: string }> }
-
 /** Hours at work a shift is checked above. */
 export const LONG_SHIFT_HOURS = 14;
 
@@ -34,7 +31,7 @@ export interface JobCardLine {
   stepId: string | null;
   /** A workshop activity, not a job. */
   activityId?: string | null;
-  /** Put on the card by whoever filled it in. */
+  /** Put on the card by whoever filled it in, before only a manager gave out work (ADR-074). */
   added?: boolean;
   /** Only its hours are asked for. */
   hoursOnly?: boolean;
@@ -61,7 +58,7 @@ export interface JobCard {
   status: CardStatus;
   dueAt: string;
   dayMinutes: number;
-  /** Started by its own person, for a day off. */
+  /** For work given out on a weekend or other closed day. */
   extra?: boolean;
   /** South African times, "2026-12-07T07:00". */
   clock: { in: string; out: string | null } | null;
@@ -86,10 +83,7 @@ export interface JobCard {
   canReopen: boolean;
 }
 
-export interface MyJobCards { person: { id: string; name: string } | null; startsOn: string | null; cards: JobCard[]; daysOff?: DaysOff }
-
-/** Days off a person can still record work on, and the jobs to choose from. */
-export interface DaysOff { days: string[]; work: Array<{ stepId: string; stepName: string; projectNumber: string }> }
+export interface MyJobCards { person: { id: string; name: string } | null; startsOn: string | null; cards: JobCard[] }
 
 export interface JobCardDay {
   workDate: string;

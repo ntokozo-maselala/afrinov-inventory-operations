@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-001</b></td>
 <td align="center"><b><i>Audit Model</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-11 by="Ntokozo Maselala" body=9241c6c8c776 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-14 by="Ntokozo Maselala" body=4c2995323a56 -->
 
 # Audit Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control rows against 03de161, 2026-12-03, and the Labour rates row against bddf4d8 (PR #235), 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control rows against 03de161, 2026-12-03, and the Labour rates row against bddf4d8 (PR #235), 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining job cards already out against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14
 
 Two records answer "who changed what, when":
 
@@ -43,10 +43,10 @@ Two records answer "who changed what, when":
 | Quality records | Each step of a record, as its own history row in `quality_record_events` (only added) and an audit entry on `QualityRecord`: RAISE, ISSUE (a COC), FILE (a document), REQUEST (a request for inspection), PREPARE (an inspection report or a cylinder test), EDIT, the actions (CORRECT, CLOSE, APPROVE, REJECT, ANSWER, WITHDRAW; MEASURE, SUBMIT, REVIEW and SEND_BACK of a report or test), FILE_UNDER (an index item), ADD_FILE, ADD_SIGNED_COPY, RELEASED (a cylinder test's signed release) and REMOVE_FILE; an NCR closed as not effective or the originator not satisfied is NOT_EFFECTIVE or NOT_SATISFIED (ADR-051). What one record does to another is on the other: NCR_RAISED on a report or test for each NCR it raises, RETEST_FAILED on an NCR when its item fails a retest (ADR-072), REPORT_PREPARED, REPORT_CLOSED, INSPECTED and REOPENED on a request for inspection (ADR-063, ADR-065) |
 | Data pack index and pack | CREATE, UPDATE, REVISE, SIGN_OFF and TAKE_BACK (a row signed off in the system or taken back), SEND_BACK (with the note), SIGN (its stamped scan uploaded, with any sign-offs it replaced in `signOffsReplaced`, ADR-071) on `DataPackIndex`; GENERATE and APPROVE on `DataPack` (ADR-052, ADR-053) |
 | Project budgets | PROJECT_BUDGET_ACCEPT (its cost by kind, revenue and hours per trade, and the reason when it supersedes one) and PROJECT_BUDGET_ORDER_REF on `ProjectBudget` (ADR-060). `GET /audit` hides these from anyone without `view:project_budget`, as it hides Sales RFQs without `view:sales_rfq` |
-| Crews and at risk | STEP_CREW (the crew before and after), AT_RISK and AT_RISK_CLEARED on the schedule (ADR-060) |
+| Crews and at risk | STEP_CREW (the crew before and after), AT_RISK and AT_RISK_CLEARED on the schedule (ADR-060); DAY_OFF_WORK, weekend or closed-day work given out, before and after (ADR-074) |
 | Working days | TIMESHEET_DISCARD on `Timesheet` (ADR-060): a draft never submitted, deleted, keeps its last state here, without rates or costs. A day's other steps are not audit actions: they are rows of its own history table, `timesheet_events`, whose kinds are RECORDED, CHANGED, SUBMITTED, RETURNED, APPROVED and REOPENED, each with a snapshot (rates and costs shown only with `view:project_budget`). Those rows are only added, except that discarding a draft deletes them with it (cascade) |
 | Workshop activities | CREATE and UPDATE on `WorkActivity` (ADR-060) |
-| Job cards | JOB_CARD_STARTED (a day off), JOB_CARD_SAVED, JOB_CARD_SENT, JOB_CARD_TAKEN_BACK, JOB_CARD_APPROVED, JOB_CARD_RETURNED (`byClockTimes` when HR's clock times sent it back) and JOB_CARD_REOPENED on `JobCard` (ADR-073). A card issued, or closed at its cut-off, by the system is not audited |
+| Job cards | JOB_CARD_STARTED (a day off, until ADR-074), JOB_CARD_WORK_PLANNED (work joining a card already out), JOB_CARD_SAVED, JOB_CARD_SENT, JOB_CARD_TAKEN_BACK, JOB_CARD_APPROVED, JOB_CARD_RETURNED (`byClockTimes` when HR's clock times sent it back) and JOB_CARD_REOPENED on `JobCard` (ADR-073). A card issued, or closed at its cut-off, by the system is not audited |
 | Clock times and absences | CLOCK_TIMES, ABSENCE and ABSENCE_CLEARED on `Recipient`; CLOCKING_PERSON on `ClockingPerson` (ADR-073) |
 | Rework | STEP_REWORK on the schedule (ADR-073) |
 | Labour rates | CREATE and UPDATE on `LabourRate`, holding the hourly rate. `GET /audit` hides them from anyone who may not read the rates (`manage:labour_rates` or `view:sales_rfq`) |

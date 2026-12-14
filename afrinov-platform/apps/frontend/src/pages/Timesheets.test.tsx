@@ -69,19 +69,19 @@ describe('Days without a job card', () => {
   it("leaves out anyone whose day is on a job card", async () => {
     cardDay = { ...cardDay, startsOn: '2026-11-01', cards: [{ recipient: { id: 'r-1' } }] };
     renderPage();
-    expect(await screen.findByText("Everyone's day is on a job card")).toBeInTheDocument();
+    expect(await screen.findByText('Job cards cover this day')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Record' })).not.toBeInTheDocument();
   });
 
-  it("records nobody today while the day's cards are still to go out", async () => {
+  it("records nobody from the job card start date on (ADR-074)", async () => {
     cardDay = { ...cardDay, startsOn: '2026-11-01' };
     renderPage();
-    expect(await screen.findByText("Everyone's day is on a job card")).toBeInTheDocument();
+    expect(await screen.findByText('Job cards cover this day')).toBeInTheDocument();
   });
 
-  it("records nobody else's day once job cards have started", async () => {
+  it("records nobody else's day before the start date to someone who may not", async () => {
     canRecord = false;
-    cardDay = { ...cardDay, startsOn: '2026-11-01', workingDay: false };
+    cardDay = { ...cardDay, startsOn: '2026-12-01', workingDay: false };
     renderPage();
     expect(await screen.findByText('No day recorded without a card')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Record' })).not.toBeInTheDocument();

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-14 by="Ntokozo Maselala" body=9b9b3e559adc -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-001 updated=2026-12-14 by="Ntokozo Maselala" body=8cf5d866e2ad -->
 
 # Aggregate Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control's on 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; aggregates added on 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control's on 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14
 
 Aggregates define transactional consistency boundaries — what must be
 saved together, atomically. In the code each boundary is one Prisma
@@ -60,8 +60,8 @@ Timesheet (aggregate root)      -- one per person per day; changed only as DRAFT
    |-- TimeEntry[]                 (replaced together on save; each priced and split by minute)
    |-- TimesheetEvent[]            (added to only; a snapshot per step)
 WorkActivity (single-entity aggregate; made inactive, never deleted)
-JobCard (aggregate root)        -- one per person per day; its planned lines fixed once on it, work planned that day added until it is sent or closed at the cut-off, never to a day-off card; approving it writes its Timesheet
-   |-- JobCardLine[]               (a step or an activity; `added` is true on those its person added)
+JobCard (aggregate root)        -- one per person per day; its planned lines fixed once on it, work planned that day added until it is sent or closed at the cut-off, to a day-off card only what is given out for that day (ADR-074); approving it writes its Timesheet
+   |-- JobCardLine[]               (a step or an activity; `added` is true on those its person added, before ADR-074)
 ClockTime, Absence              -- one per person per day each, from HR
 ClockingPerson                  -- who a name and number in the clocking file is
    (ProjectStep.after: ProjectStepLink[] belongs to the Project aggregate)

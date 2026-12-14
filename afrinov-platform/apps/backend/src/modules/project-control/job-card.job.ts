@@ -1,12 +1,13 @@
 // What job cards do by themselves (ADR-073): close at their cut-off, take
-// deliveries Stores has received as done, go out each working morning, and
-// take on work planned after that until they are sent.
+// deliveries Stores has received as done, go out each working morning and on a
+// weekend or other closed day someone was given work for (ADR-074), and take on
+// work planned after that until they are sent.
 import { prisma } from '../../shared/db.js';
 import { saDayOf } from '../../shared/dates.js';
 import { dayKey, isWorkingDay, parseDay } from '../../shared/working-days.js';
 import { jobCardsFrom, planSettings, settlePlan } from '../operations/schedule-plan.service.js';
 import { cutOff } from './job-card.rules.js';
-import { CARD_PEOPLE, workFor } from './job-card.service.js';
+import { CARD_PEOPLE, OPEN_STEP, cardKey, workFor } from './job-card.service.js';
 import { localParts } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 
@@ -113,9 +114,78 @@ export async function addNewWork(now = new Date()): Promise<number> {
       await tx.jobCardLine.createMany({ data: extra.map((w, i) => ({ cardId: c.id, position: last + i + 1, stepId: w.stepId, plannedMinutes: w.minutes })) });
       await tx.auditLogEntry.create({ data: { action: 'JOB_CARD_WORK_PLANNED', entityType: 'JobCard', entityId: c.id, after: { stepIds: extra.map((w) => w.stepId) } } });
       return extra.length;
-    });
+    }, { timeout: 20_000 });
   }
   return added;
+}
+
+/**
+ * Gives out the work the project's managers put on a weekend or other closed
+ * day, once that day has begun: a card for whoever has none, and the lines an
+ * unsent one lacks. A card out already never changes otherwise.
+ */
+export async function giveOutDayOffWork(now = new Date()): Promise<{ issued: number; added: number }> {
+  const did = { issued: 0, added: 0 };
+  const today = saDayOf(now);
+  const from = await jobCardsFrom();
+  if (!from || from > today) return did;
+  const begun = localParts(now).minute >= (await timeRules()).ordinaryStart;
+  const first = new Date(Math.max(parseDay(from)!.getTime(), parseDay(today)!.getTime() - MISSED_DAYS * 86_400_000));
+  const workDate = { gte: first, ...(begun ? { lte: parseDay(today)! } : { lt: parseDay(today)! }) };
+  if (!(await prisma.dayOffWork.count({ where: { workDate } }))) return did;
+  return prisma.$transaction(async (tx) => {
+    // As the morning's cards, and as the work is set, so nobody gets two cards and none is given out twice.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
+    const { closed, dayMinutes } = await planSettings(tx);
+    const open = { workDate, dayOff: true, status: 'OPEN' as const, dueAt: { gt: now } };
+    for (const c of await tx.jobCard.findMany({ where: open, select: { id: true }, orderBy: { id: 'asc' } })) {
+      await tx.$queryRaw`SELECT 1 FROM "job_cards" WHERE "id" = ${c.id} FOR UPDATE`;
+    }
+    const projects = await tx.dayOffWork.findMany({ where: { workDate }, select: { step: { select: { schedule: { select: { projectNumber: true } } } } } });
+    // Held, so a project isn't closed meanwhile.
+    for (const p of [...new Set(projects.map((w) => w.step.schedule.projectNumber))].sort()) {
+      await tx.$queryRaw`SELECT 1 FROM "projects" WHERE "project_number" = ${p} FOR SHARE`;
+    }
+    const work = (await tx.dayOffWork.findMany({
+      // Someone added to Recipients after the day still gets it: their manager says they worked.
+      where: { workDate, step: OPEN_STEP, recipient: CARD_PEOPLE },
+      include: { step: { select: { crew: { select: { recipientId: true } } } } },
+      orderBy: [{ workDate: 'asc' }, { step: { schedule: { projectNumber: 'asc' } } }, { step: { position: 'asc' } }],
+    })).filter((w) => !isWorkingDay(w.workDate, closed) && w.step.crew.some((c) => c.recipientId === w.recipientId));
+    const [cards, days, away] = await Promise.all([
+      tx.jobCard.findMany({ where: { workDate }, select: { id: true, recipientId: true, workDate: true, dayOff: true, status: true, dueAt: true, lines: { select: { stepId: true, position: true } } } }),
+      tx.timesheet.findMany({ where: { workDate }, select: { recipientId: true, workDate: true } }),
+      tx.absence.findMany({ where: { workDate }, select: { recipientId: true, workDate: true } }),
+    ]);
+    const key = (x: { recipientId: string; workDate: Date }) => cardKey(x.recipientId, x.workDate);
+    const taken = new Set([...days, ...away].map(key));
+    const byPerson = new Map<string, typeof work>();
+    for (const w of work) byPerson.set(key(w), [...(byPerson.get(key(w)) ?? []), w]);
+    for (const [k, theirs] of byPerson) {
+      const card = cards.find((c) => key(c) === k);
+      if (card) {
+        const extra = theirs.filter((w) => !card.lines.some((l) => l.stepId === w.stepId));
+        if (!extra.length || !card.dayOff || card.status !== 'OPEN' || card.dueAt <= now) continue;
+        const last = Math.max(0, ...card.lines.map((l) => l.position));
+        await tx.jobCardLine.createMany({ data: extra.map((w, i) => ({ cardId: card.id, position: last + i + 1, stepId: w.stepId, plannedMinutes: w.minutes })) });
+        await tx.auditLogEntry.create({ data: { action: 'JOB_CARD_WORK_PLANNED', entityType: 'JobCard', entityId: card.id, after: { stepIds: extra.map((w) => w.stepId) } } });
+        did.added += extra.length;
+      } else if (!taken.has(k)) {
+        const { recipientId, workDate: on } = theirs[0]!;
+        const due = cutOff(dayKey(on), closed);
+        await tx.jobCard.create({
+          data: {
+            recipientId, workDate: on, dayMinutes, dayOff: true, issuedAt: now,
+            // Past its own deadline only when the backend was off: time to fill it in, from now.
+            dueAt: due > now ? due : cutOff(today, closed),
+            lines: { create: theirs.map((w, i) => ({ position: i + 1, stepId: w.stepId, plannedMinutes: w.minutes })) },
+          },
+        });
+        did.issued++;
+      }
+    }
+    return did;
+  }, { timeout: 60_000 });
 }
 
 /** Brings job cards up to date. Safe to run at any time, as often as wanted. */
@@ -144,7 +214,21 @@ export async function tickJobCards(now = new Date()): Promise<JobCardTick> {
     }
   }
   if (missing) did.issued += await issue(today, now);
-  did.added = await addNewWork(now);
+  // Each on its own: weekend work goes out even if the other failed. Every failure is told.
+  const failed: unknown[] = [];
+  try {
+    did.added = await addNewWork(now);
+  } catch (err) {
+    failed.push(err);
+  }
+  try {
+    const off = await giveOutDayOffWork(now);
+    did.issued += off.issued;
+    did.added += off.added;
+  } catch (err) {
+    failed.push(err);
+  }
+  if (failed.length) throw failed.length > 1 ? new AggregateError(failed, 'New work and weekend work both failed') : failed[0];
   return did;
 }
 

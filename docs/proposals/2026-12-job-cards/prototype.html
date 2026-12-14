@@ -153,8 +153,8 @@ const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
 const h = (m) => `${+(m / 60).toFixed(2)} h`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const dt = (d) => new Date(d + 'T00:00:00Z'), key = (d) => d.toISOString().slice(0, 10);
-/** A date box's value, read as a day and written again, so nothing else typed there reaches the page. */
-const typedDay = (t) => key(dt(t.value));
+/** A date box's value, read as a day and written again, so nothing else typed there reaches the page; today for a year past 9999, which a date can't be written with. */
+const typedDay = (t) => (/^\d{4}-/.test(t.value) ? key(dt(t.value)) : TODAY);
 const add = (d, n) => key(new Date(+dt(d) + n * 864e5));
 const monthEnd = (d) => key(new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0)));
 const nice = (d, o = { weekday: 'short', day: 'numeric', month: 'short' }) => dt(d).toLocaleDateString('en-ZA', { ...o, timeZone: 'UTC' });
@@ -254,11 +254,11 @@ function rangeBar(which) {
   const { r, a, b } = period(which);
   const text = r === 'day' ? nice(a, { weekday: 'long', day: 'numeric', month: 'long' }) : r === 'month' ? nice(a, { month: 'long', year: 'numeric' }) : `${nice(a)} to ${nice(b)}`;
   return `<div class="bar"><div role="group" aria-label="Period">${['day', 'week', 'month', 'custom'].map((x) => `<button class="btn sm ${x === r ? 'p' : 'g'}" aria-pressed="${x === r}" data-range="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join(' ')}</div>
-  ${r === 'custom' ? `<label>From<input class="in" type="date" id="cf" value="${a}"></label><label>To<input class="in" type="date" id="ct" value="${b}" min="${a}"></label><button class="btn sm g" data-three>Last 3 months</button>`
+  ${r === 'custom' ? `<label>From<input class="in" type="date" id="cf" max="9999-12-31" value="${a}"></label><label>To<input class="in" type="date" id="ct" max="9999-12-31" value="${b}" min="${a}"></label><button class="btn sm g" data-three>Last 3 months</button>`
     : `<button class="btn sm g" data-move="-1" aria-label="Earlier">‹</button><strong class="mid">${text}</strong><button class="btn sm g" data-move="1" aria-label="Later">›</button>`}
   ${which === 'busy' ? '<button class="btn sm g" data-ahead>Week ahead</button>' : ''}</div>`;
 }
-const dayPick = () => `<div class="bar"><button class="btn sm g" data-day="-1" aria-label="Day before">‹</button><label>Day<input class="in" type="date" id="dayp" value="${st.day}"></label><button class="btn sm g" data-day="1" aria-label="Day after">›</button></div>`;
+const dayPick = () => `<div class="bar"><button class="btn sm g" data-day="-1" aria-label="Day before">‹</button><label>Day<input class="in" type="date" id="dayp" max="9999-12-31" value="${st.day}"></label><button class="btn sm g" data-day="1" aria-label="Day after">›</button></div>`;
 const empty = (d) => `<div class="card pad"><h2>No job cards here</h2><p class="sub">${CLOSED[d] ? `${CLOSED[d]}: the workshop is closed.` : 'The sample project runs from 7 to 18 December 2026.'}</p></div>`;
 
 // ── My job card ─────────────────────────────────────────────────────────

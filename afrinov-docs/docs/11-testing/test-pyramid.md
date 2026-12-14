@@ -4,27 +4,27 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-11-007</b></td>
 <td align="center"><b><i>Test Pyramid</i></b><br><i>Testing</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-11-007 updated=2026-12-11 by="Ntokozo Maselala" body=1d73339c1efe -->
+<!-- /afrinov:document-control id=AFRI-OMS-11-007 updated=2026-12-14 by="Ntokozo Maselala" body=6e86b7848ca1 -->
 
 # Test Pyramid
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 1b6cec1, 2026-11-24; counts at 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 1b6cec1, 2026-11-24; counts at PR #244, 2026-12-14
 
 ```
         /  E2E (few)  \        target: issue stock, receive against PO, low-stock alert
        /----------------\      actual: 3 files, 8 tests (sign-in, sign-out, failures); run in CI
       / API / Contract    \    actual: integration suites call the real HTTP API;
      /----------------------\          OpenAPI test checks documented = registered routes
-    /  Integration           \  actual: 55 files, 600 tests, real PostgreSQL
+    /  Integration           \  actual: 55 files, 613 tests, real PostgreSQL
    /----------------------------\
   /  Unit (many)                 \ actual: backend 107 files / 1613 tests;
- /--------------------------------\        frontend 166 files / 1880 tests
+ /--------------------------------\        frontend 166 files / 1882 tests
 ```
 Most tests at the bottom (fast, numerous), fewest at the top. Counts are
-from local runs of the code now at commit 03c6d0a, in December 2026:
+from local runs of the code now in PR #244, on 14 December 2026:
 `npm test` in `afrinov-platform/`, the integration suite on a fresh
 migrated and seeded database, and `npx playwright test`. Counts move with
 every feature; run the suites rather than trusting these.

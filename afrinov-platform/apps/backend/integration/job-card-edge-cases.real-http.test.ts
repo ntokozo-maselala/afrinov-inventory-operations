@@ -9,8 +9,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
-import { addNewWork, tickJobCards } from '../src/modules/project-control/job-card.job.js';
-import { JobCardService } from '../src/modules/project-control/job-card.service.js';
+import { addNewWork, giveOutDayOffWork, tickJobCards } from '../src/modules/project-control/job-card.job.js';
+import { ProjectScheduleService } from '../src/modules/operations/project-schedule.service.js';
 import { timesheetReport } from '../src/modules/project-control/timesheet-report.js';
 import { saDayOf, saToday } from '../src/shared/dates.js';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
@@ -109,53 +109,60 @@ describe('Job cards on a real working day', () => {
     await server?.close();
   });
 
-  it('a blank card takes the work its person adds, and is not sent empty', async () => {
+  it('nobody gives themselves work, and a card with nothing on it is sent and approved', async () => {
     const w = await worker();
     const j = await job([{ name: 'Other crew' }]);
     const card = await open(w.id, MON);
     expect(card.lines).toEqual([]);
-    expect((await fill(w.api, card, [])).body.error.message).toMatch(/add what you worked on/);
-    const work = await w.api<{ steps: Array<{ stepId: string }>; activities: Array<{ id: string }> }>('GET', '/job-cards/work');
-    expect(work.body.steps.map((s) => s.stepId)).toContain(j.step('Other crew'));
-    expect(work.body.activities.map((a) => a.id)).toContain(activity);
-    for (const api of [hr, (await worker()).api]) expect((await api('GET', '/job-cards/work')).status, 'no card to fill in').toBe(403);
+    // Every way there was, refused by the API and not only gone from the screen (ADR-074, I-2).
+    for (const [stepId, activityId] of [[j.step('Other crew'), null], [null, activity]] as const) {
+      const res = await fill(w.api, card, [], { send: false, added: [{ stepId, activityId, ...told([5, null]) }] });
+      expect([res.status, res.body.error.message]).toEqual([400, expect.stringMatching(/the project's manager gives it out/)]);
+    }
+    expect((await fill(w.api, card, [], { send: false, removed: [] })).status).toBe(400);
+    expect((await w.api('POST', '/job-cards/mine', { workDate: '2026-03-07', stepIds: [] })).status).toBe(404);
+    expect((await w.api('GET', '/job-cards/work')).status).toBe(404);
+    expect(await prisma.jobCardLine.count({ where: { cardId: card.id } })).toBe(0);
 
-    const add = (stepId: string | null, activityId: string | null, hours: number) => ({ stepId, activityId, ...told([hours, null]) });
-    const both = await fill(w.api, card, [], { added: [add(randomUUID(), null, 1)] });
-    expect(both.body.error.message).toMatch(/no longer under way/);
-    const saved = await fill(w.api, card, [], { send: false, added: [add(j.step('Other crew'), null, 5), add(null, activity, 2)] });
-    expect(saved.body.lines.map((l) => [l.added, l.hoursOnly, l.workedMinutes])).toEqual([[true, true, 300], [true, true, 120]]);
-    expect((await fill(w.api, saved.body, [], { added: [add(null, activity, 1)] })).status, 'twice').toBe(400);
-    const sent = await fill(w.api, saved.body, [[5, null]], { removed: [saved.body.lines[1]!.id], added: [add(null, activity, 3)] });
+    expect((await fill(w.api, card, [])).body).toMatchObject({ status: 'SUBMITTED', bookedMinutes: 0 });
+    expect((await approve(card)).status, 'before HR loads the times').toBe(409);
+    await clock(MON, w.id, '07:00', '16:00');
+    expect((await approve(card)).status).toBe(200);
+    expect(await cardOf(w.id, MON)).toMatchObject({ status: 'APPROVED', unallocatedMinutes: 480 });
+    expect((await w.api('POST', `/job-cards/${card.id}/take-back`)).status, 'once decided').toBe(409);
+  });
+
+  it('work added to a card before only a manager gave it out can still be sent and approved', async () => {
+    const w = await worker();
+    const j = await job([{ name: 'Other crew' }]);
+    const card = await open(w.id, MON);
+    const line = (position: number, target: object) => ({ cardId: card.id, position, added: true, plannedMinutes: 0, ...target });
+    await prisma.jobCardLine.createMany({ data: [line(1, { stepId: j.step('Other crew') }), line(2, { activityId: activity }), line(3, { activityId: (await prisma.workActivity.create({ data: { name: `Training ${run} ${n}` } })).id })] });
+    const sent = await fill(w.api, await cardOf(w.id, MON), [[5, null], [3, null], [0, null]]);
     expect(sent.body).toMatchObject({ status: 'SUBMITTED', bookedMinutes: 480 });
     await clock(MON, w.id, '07:00', '16:00');
     expect((await approve(card)).status).toBe(200);
-    const entries = await prisma.timeEntry.findMany({ where: { timesheet: { recipientId: w.id } }, orderBy: { startsAt: 'asc' } });
+    const entries = await prisma.timeEntry.findMany({ where: { timesheet: { recipientId: w.id } } });
     expect(entries.filter((e) => e.stepId).reduce((m, e) => m + e.minutes, 0)).toBe(300);
     expect(entries.filter((e) => e.activityId === activity).reduce((m, e) => m + e.minutes, 0)).toBe(180);
     // A helper's hours don't finish a step nobody is on.
     expect((await step(j.step('Other crew'))).progress).toBe(0);
-    expect((await w.api('POST', `/job-cards/${card.id}/take-back`)).status, 'once decided').toBe(409);
   });
 
   it('work planned after the card went out joins it until it is sent', async () => {
-    const [w, sent, own] = [await worker(), await worker(), await worker()];
+    const [w, sent] = [await worker(), await worker()];
     const on = (id: string, hoursPerDay: number) => ({ recipientId: id, plannedHours: 8, hoursPerDay });
     const j = await job([{ name: 'A', crew: [on(w.id, 4), on(sent.id, 4)] }, { name: 'B' }]);
     const card = await open(w.id, TUE);
     await prisma.jobCard.update({ where: { id: (await cardOf(sent.id, TUE)).id }, data: { status: 'SUBMITTED', dueAt: new Date(Date.now() + 3_600_000) } });
-    // Someone who has already added that work themselves keeps one line of it.
-    const ownCard = await open(own.id, TUE);
-    expect((await fill(own.api, ownCard, [], { send: false, added: [{ stepId: j.step('B'), activityId: null, ...told([1, null]) }] })).status).toBe(200);
     // What they have filled in stays.
     expect((await fill(w.api, card, [[4, 'MORE_NEEDED', 4]], { send: false })).status).toBe(200);
     // Not through the API, which would date the step from today.
-    await prisma.projectStepCrew.createMany({ data: [on(w.id, 3), on(sent.id, 3), on(own.id, 3)].map((c) => ({ ...c, stepId: j.step('B') })) });
+    await prisma.projectStepCrew.createMany({ data: [on(w.id, 3), on(sent.id, 3)].map((c) => ({ ...c, stepId: j.step('B') })) });
     await Promise.all([tick(TUE), tick(TUE)]);
     await tick(TUE);
     expect((await cardOf(w.id, TUE)).lines.map((l) => [l.stepName, l.plannedMinutes, l.workedMinutes, l.added])).toEqual([['A', 240, 240, false], ['B', 180, null, false]]);
     expect((await cardOf(sent.id, TUE)).lines.map((l) => l.stepName)).toEqual(['A']);
-    expect((await cardOf(own.id, TUE)).lines.map((l) => [l.stepName, l.added])).toEqual([['B', true]]);
     // Saved from a page opened before: the new job has to be answered too.
     expect((await fill(w.api, card, [[4, 'FINISHED']])).body.error.message).toMatch(/B: put in the hours/);
     expect((await fill(w.api, await cardOf(w.id, TUE), [[4, 'FINISHED', null, 'Quick'], [0, 'NOT_STARTED', null, 'No time']])).body.status).toBe('SUBMITTED');
@@ -266,7 +273,7 @@ describe('Job cards on a real working day', () => {
     expect((await mark('SICK', WED, WED)).status, 'clocked in').toBe(409);
     await tick(WED);
     const card = await open(w.id, WED);
-    await fill(w.api, card, [], { added: [{ stepId: null, activityId: activity, ...told([8, null]) }] });
+    await fill(w.api, card, []);
     await clock(WED, w.id, null, null);
     expect((await mark('SICK', WED, WED)).status, 'a timesheet sent').toBe(409);
     // Nor is a working day recorded for them without a card.
@@ -282,23 +289,23 @@ describe('Job cards on a real working day', () => {
 
   it('nobody fills in, sends or takes back a timesheet for someone else', async () => {
     const w = await worker();
+    await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 8, hoursPerDay: 8 }] }]);
     const card = await open(w.id, MON);
-    const added = [{ stepId: null, activityId: activity, ...told([8, null]) }];
+    const lines: Told[] = [[8, 'FINISHED']];
     for (const api of [wm, timekeeper, admin]) {
       expect((await api<{ canFill: boolean }>('GET', `/job-cards/${card.id}`)).body.canFill).toBe(false);
       for (const send of [false, true]) {
-        const res = await fill(api, card, [], { send, added });
+        const res = await fill(api, card, lines, { send });
         expect([res.status, res.body.error.message]).toEqual([403, 'Only the person whose timesheet it is fills it in and sends it.']);
       }
-      expect((await api('GET', '/job-cards/work')).status).toBe(403);
     }
-    expect((await fill((await worker()).api, card, [], { added })).status).toBe(404);
-    expect((await fill(w.api, card, [], { added })).status).toBe(200);
+    expect((await fill((await worker()).api, card, lines)).status).toBe(404);
+    expect((await fill(w.api, card, lines)).status).toBe(200);
     for (const api of [wm, timekeeper, admin]) expect((await api('POST', `/job-cards/${card.id}/take-back`)).status).toBe(403);
     await clock(MON, w.id, '07:00', '16:00');
     // Still for the Workshop Manager to send back, or approve.
     expect((await wm('POST', `/job-cards/${card.id}/return`, { reason: 'Wrong' })).status).toBe(200);
-    expect((await fill(wm, card, [], { added })).status).toBe(403);
+    expect((await fill(wm, card, lines)).status).toBe(403);
   });
 
   it('a missing clock-out holds the approval, not the sending', async () => {
@@ -410,18 +417,127 @@ describe('Job cards on a real working day', () => {
     expect(await step(j.step('A'))).toMatchObject({ progress: 100, actualEnd: new Date(MON) });
   });
 
-  it('a day off offers the work left after what was sent, and is never an idle day', async () => {
+  it('weekend work goes out on its day, once, with its hours, and is never an idle day', async () => {
     const w = await worker();
-    const { userId } = await prisma.recipient.findUniqueOrThrow({ where: { id: w.id } });
-    const j = await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 8, hoursPerDay: 8 }] }, { name: 'B', after: 'A', crew: [{ recipientId: w.id, plannedHours: 8 }] }]);
-    await fill(w.api, await open(w.id, MON), [[8, 'FINISHED']]);
+    const j = await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 20, hoursPerDay: 8 }] }, { name: 'B', crew: [{ recipientId: w.id, plannedHours: 20 }] }]);
     const sat = '2026-03-07';
-    const start = (stepIds: string[]) => prisma.$transaction((tx) => JobCardService.startDayOff(sat, stepIds, { id: userId!, sees: false }, tx, new Date(`${sat}T08:00:00Z`)));
-    await expect(start([j.step('A')])).rejects.toThrow(/Choose from/);
-    const card = await start([j.step('B')]);
-    await prisma.jobCard.update({ where: { id: card.id }, data: { status: 'SUBMITTED' } });
+    const at = (time: string) => new Date(`${sat}T${time}:00Z`);
+    const { id: adminId } = await prisma.user.findUniqueOrThrow({ where: { email: ADMIN_EMAIL } });
+    const give = (name: string, hours: number | null, now: Date) => ProjectScheduleService.setDayOffWork(j.step(name),
+      { workDate: sat, people: hours === null ? [] : [{ recipientId: w.id, hours }] }, { id: adminId, manageAll: true }, undefined, now);
+    await give('A', 5, new Date('2026-03-04T08:00:00Z'));
+    await give('A', 4, new Date('2026-03-04T09:00:00Z'));
+    // 06:30 in South Africa: the day hasn't begun.
+    await tickJobCards(at('04:30'));
+    const where = { recipientId: w.id, workDate: new Date(sat) };
+    expect(await prisma.jobCard.count({ where })).toBe(0);
+    // Two backends at once.
+    await Promise.all([tickJobCards(at('05:30')), tickJobCards(at('05:30'))]);
+    await tickJobCards(at('05:35'));
+    const card = await cardOf(w.id, sat);
+    expect(card.lines.map((l) => [l.stepName, l.plannedMinutes, l.added])).toEqual([['A', 240, false]]);
+    expect(card).toMatchObject({ extra: true, plannedUnallocatedMinutes: 0 });
+    // It closes when Monday does.
+    expect((await prisma.jobCard.findFirstOrThrow({ where })).dueAt.toISOString()).toBe('2026-03-09T22:00:00.000Z');
+    // More work joins it until it is sent; what is on it stays.
+    await give('B', 2, at('06:00'));
+    await tickJobCards(at('06:05'));
+    expect((await cardOf(w.id, sat)).lines.map((l) => [l.stepName, l.plannedMinutes])).toEqual([['A', 240], ['B', 120]]);
+    for (const hours of [6, null]) await expect(give('A', hours, at('06:10'))).rejects.toThrow(/already on .* job card/);
+    await prisma.jobCard.updateMany({ where, data: { status: 'SUBMITTED' } });
     const busy = await wm<{ people: Array<{ recipient: { id: string }; idleDays: number }> }>('GET', `/job-cards/busy/${sat}`);
     expect(busy.body.people.find((p) => p.recipient.id === w.id)!.idleDays).toBe(0);
+  });
+
+  it('weekend work on a job finished or cancelled since, or by someone taken off it, does not go out', async () => {
+    const [w, off] = [await worker(), await worker()];
+    const crew = [w, off].map((x) => ({ recipientId: x.id, plannedHours: 20 }));
+    const j = await job([{ name: 'A', crew }, { name: 'B', crew }, { name: 'C', crew }]);
+    const sat = '2030-01-05';
+    const give = (name: string) => admin('PUT', `/project-steps/${j.step(name)}/day-off-work`, { workDate: sat, people: [w, off].map((x) => ({ recipientId: x.id, hours: 2 })) });
+    for (const name of ['A', 'B', 'C']) expect((await give(name)).status).toBe(200);
+    await prisma.projectStep.update({ where: { id: j.step('A') }, data: { progress: 100 } });
+    expect((await admin('PUT', `/project-steps/${j.step('B')}/crew`, { crew: [crew[0]] })).status).toBe(200);
+    const took = () => prisma.dayOffWork.findMany({ where: { recipientId: off.id }, select: { stepId: true } });
+    expect((await took()).map((x) => x.stepId).sort()).toEqual([j.step('A'), j.step('C')].sort());
+    await giveOutDayOffWork(new Date(`${sat}T06:00:00Z`));
+    const on = async (id: string) => (await cardOf(id, sat)).lines.map((l) => l.stepName);
+    expect([await on(w.id), await on(off.id)]).toEqual([['B', 'C'], ['C']]);
+    await prisma.jobCard.deleteMany({ where: { workDate: new Date(sat) } });
+    // The job called off before the day: no card at all.
+    expect((await admin('PATCH', `/project-schedules/${j.scheduleId}`, { status: 'CANCELLED', reason: 'Called off' })).status).toBe(200);
+    await giveOutDayOffWork(new Date(`${sat}T06:00:00Z`));
+    expect(await prisma.jobCard.count({ where: { workDate: new Date(sat) } })).toBe(0);
+  });
+
+  it("only the project's manager or Admin gives out weekend work", async () => {
+    const w = await worker();
+    const j = await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 8 }] }]);
+    const body = { workDate: '2030-01-05', people: [{ recipientId: w.id, hours: 4 }] };
+    const give = (api: Api) => api<Err & { steps: Array<{ name: string; dayOffWork: object[] }> }>('PUT', `/project-steps/${j.step('A')}/day-off-work`, body);
+    // Their own person, the Workshop Manager of another job, HR and the Timekeeper: none may (I-2).
+    for (const api of [w.api, wm, hr, timekeeper]) expect((await give(api)).status).toBe(403);
+    const pm = await user(`pm${++n}`, 'VIEWER');
+    await prisma.project.update({ where: { projectNumber: j.projectNumber }, data: { managerId: pm.id } });
+    const res = await give(pm.api);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.steps[0]!.dayOffWork).toEqual([expect.objectContaining({ workDate: '2030-01-05', recipientId: w.id, hours: '4.00' })]);
+    expect((await give(admin)).status).toBe(200);
+  });
+
+  it('taking someone off a crew waits for cards going out', async () => {
+    const w = await worker();
+    const j = await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 8 }] }]);
+    let done = false;
+    let off: ReturnType<typeof admin> | undefined;
+    // Held as a tick holds it while it gives out cards.
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
+      off = admin('PUT', `/project-steps/${j.step('A')}/crew`, { crew: [] }).then((r) => { done = true; return r; });
+      await new Promise((r) => setTimeout(r, 700));
+      expect(done).toBe(false);
+    });
+    expect((await off!).status).toBe(200);
+    expect(await prisma.projectStepCrew.count({ where: { stepId: j.step('A') } })).toBe(0);
+  });
+
+  it('weekend work is refused where it could not be done or would change a plan', async () => {
+    const [w, stranger] = [await worker(), await worker()];
+    const j = await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 8 }] }, { name: 'B', crew: [{ recipientId: w.id, plannedHours: 8 }] }]);
+    const give = async (workDate: string, people: object[], name = 'A') => {
+      const r = await admin<Err>('PUT', `/project-steps/${j.step(name)}/day-off-work`, { workDate, people });
+      return [r.status, r.body.error?.message ?? ''];
+    };
+    const [me, sat] = [{ recipientId: w.id, hours: 4 }, '2030-01-12'];
+    expect(await give('2030-01-07', [me])).toEqual([400, expect.stringMatching(/is a working day/)]);
+    expect(await give('2026-03-07', [me])).toEqual([400, expect.stringMatching(/deadline .* has passed/)]);
+    expect(await give('2025-12-06', [me])).toEqual([400, expect.stringMatching(/don't cover that day/)]);
+    expect(await give(sat, [{ recipientId: stranger.id, hours: 4 }])).toEqual([400, expect.stringMatching(/add them to its crew first/)]);
+    expect(await give(sat, [me, me])).toEqual([400, expect.stringMatching(/once/)]);
+    for (const hours of [0, -1, 25, 1.005]) expect((await give(sat, [{ ...me, hours }]))[0]).toBe(400);
+    expect((await give(sat, [{ ...me, hours: 14 }], 'B'))[0]).toBe(200);
+    expect(await give(sat, [{ ...me, hours: 11 }])).toEqual([400, expect.stringMatching(/more than 24 hours/)]);
+    await prisma.projectStep.update({ where: { id: j.step('B') }, data: { progress: 100 } });
+    expect(await give(sat, [me], 'B')).toEqual([400, expect.stringMatching(/is finished/)]);
+    const { id: userId } = await prisma.user.findUniqueOrThrow({ where: { email: ADMIN_EMAIL } });
+    await prisma.absence.create({ data: { recipientId: w.id, workDate: new Date(sat), kind: 'LEAVE', markedById: userId } });
+    expect(await give(sat, [me])).toEqual([409, expect.stringMatching(/marked on leave/)]);
+    await expect(prisma.dayOffWork.create({ data: { stepId: j.step('A'), recipientId: w.id, workDate: new Date(sat), minutes: 0, setById: userId } })).rejects.toThrow(/day_off_work_minutes_check/);
+    await prisma.dayOffWork.deleteMany({ where: { recipientId: w.id } });
+  });
+
+  it('once job cards have started, nobody records hours without one, not even their own', async () => {
+    const w = await user(`tk${++n}`, 'TIMEKEEPER');
+    const r = await admin<{ id: string }>('POST', '/recipients', { name: `tk${n} ${run}`, type: 'WORKER', labourRateId: rate, userId: w.id });
+    const record = (day: string) => w.api<Err>('POST', '/timesheets', { recipientId: r.body.id, workDate: day, clockIn: `${day}T07:00`, clockOut: `${day}T11:00`, entries: [{ start: `${day}T07:00`, end: `${day}T11:00`, activityId: activity }] });
+    const res = await record('2026-03-14');
+    expect([res.status, res.body.error.message]).toEqual([409, expect.stringMatching(/Job cards cover this day/)]);
+    expect((await record('2025-12-30')).status, 'a day before they started').toBe(201);
+    // One recorded before the start date was set says so.
+    await from('');
+    expect((await record('2026-03-14')).status).toBe(201);
+    await from('2026-01-01');
+    expect((await record('2026-03-14')).body.error.message).toMatch(/already recorded/);
   });
 
   it('a report covers at most 92 days', async () => {
@@ -688,6 +804,17 @@ describe('Job cards on a real working day', () => {
       await agreed(b, TUE, [[8, 'MORE_NEEDED', 3, 'Got going']]);
       expect(person(await control(j.projectNumber), id, b.id)).toMatchObject({ booked: '8.00', pending: '8.00', left: '3.00', forecast: '19.00' });
     });
+  });
+
+  it('migration 105 rolls back, leaving the cards', async () => {
+    const before = await prisma.jobCard.count();
+    await expect(prisma.$transaction(async (tx) => {
+      for (const sql of readFileSync(resolve(process.cwd(), 'prisma/rollbacks/20260101000105_day_off_work.sql'), 'utf8').split(/;\s*$/m).filter((x) => x.replace(/--.*$/gm, '').trim())) await tx.$executeRawUnsafe(sql);
+      const [left] = await tx.$queryRaw<[{ n: number }]>`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name = 'day_off_work'`;
+      expect(left.n).toBe(0);
+      expect(await tx.jobCard.count()).toBe(before);
+      throw new LookedOnly();
+    }, { timeout: 30_000 })).rejects.toBeInstanceOf(LookedOnly);
   });
 
   it('migration 104 rolls back', async () => {

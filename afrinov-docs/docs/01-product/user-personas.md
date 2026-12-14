@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-01-009</b></td>
 <td align="center"><b><i>User Personas</i></b><br><i>Product</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-11 by="Ntokozo Maselala" body=49f782d07aa2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-01-009 updated=2026-12-14 by="Ntokozo Maselala" body=06de4e905c9a -->
 
 # User Personas
 
-**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality Engineer, Workshop Manager and Administrator against 6bcf296, 2026-12-02; Timekeeper and the Workshop Manager's working days against 03de161, 2026-12-03, and their job cards against PR #239, 2026-12-08; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** DRAFT · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Quality Engineer, Workshop Manager and Administrator against 6bcf296, 2026-12-02; Timekeeper and the Workshop Manager's working days against 03de161, 2026-12-03, and their job cards against PR #239, 2026-12-08; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14
 
 ## Store Controller — "Nomvula"
 **Responsible for:** keeping the Main sheets/system accurate; the closest
@@ -94,8 +94,8 @@ ADR-060; starts on Job cards when that is their only role, or with HR, and the s
 **Responsible for:** the work on their job card, and their own timesheet.
 **Goals:** know the day's work each morning; account for the day on a phone.
 **Needs:** My job card: the planned work, a place for hours and "Is it
-finished?", a way to add other work or a weekend, and the reason when one is
-sent back. *Status:* implemented (ADR-073), off until a start day is set;
+finished?", and the reason when one is sent back. Work, a weekend's too, comes
+only from the project's manager or an Admin (ADR-074). *Status:* implemented (ADR-073), off until a start day is set;
 needs an account linked to their name on Recipients.
 
 ## HR

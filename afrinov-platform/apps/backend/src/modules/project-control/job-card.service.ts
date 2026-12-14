@@ -30,8 +30,6 @@ type Db = Tx | typeof prisma;
 /** Who is asking, and whether they see everyone's cards. Only its own person fills one in. */
 export interface CardActor { id: string; sees: boolean }
 export interface LineInput { id: string; workedHours: number | null; outcome: Outcome | null; leftHours: number | null; reason: string | null }
-/** Work not on the card: a step, or a workshop activity. */
-export interface AddedInput extends Omit<LineInput, 'id'> { stepId: string | null; activityId: string | null }
 /** `long`: whoever loads it has checked a shift of over 14 hours. */
 export interface ClockingPersonInput { personNo: string; name: string; recipientId: string | null }
 export interface ClockInput { recipientId: string; clockIn: string | null; clockOut: string | null; long?: boolean }
@@ -98,8 +96,8 @@ export function cardTotals(c: { status: JobCardStatus; dayMinutes: number; dayOf
   const atWork = closed || !clock ? day : atWorkMinutes(clock, lunch);
   return {
     plannedMinutes: planned,
-    /** Below 0: overbooked. */
-    plannedUnallocatedMinutes: day - planned,
+    /** Below 0: overbooked; never on a day off, which has no hours to fill. */
+    plannedUnallocatedMinutes: c.dayOff ? 0 : day - planned,
     atWorkMinutes: atWork,
     bookedMinutes: booked,
     unallocatedMinutes: Math.max(0, atWork - booked),
@@ -198,7 +196,7 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
       status: c.status,
       dueAt: c.dueAt.toISOString(),
       dayMinutes: c.dayMinutes,
-      /** Started by its own person, for a day off. */
+      /** For work given out on a weekend or other closed day. */
       extra: c.dayOff,
       clock: clock ? { in: localTimeText(clock.clockIn), out: clock.clockOut ? localTimeText(clock.clockOut) : null } : null,
       /** Lunch as Settings hold it, or as they did when the card was approved, HH:MM; null when none is taken off. */
@@ -215,7 +213,7 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
           id: l.id,
           stepId: l.stepId,
           activityId: l.activityId,
-          /** Put on the card by whoever filled it in. */
+          /** Put on the card by whoever filled it in, before only a manager gave out work (ADR-074). */
           added: l.added,
           hoursOnly: hoursOnly(l, c.recipientId),
           stepName: l.step?.name ?? l.activity!.name,
@@ -369,32 +367,8 @@ export async function workFor(db: Db, workDate: string, closed: ClosedDays, dayM
   return out;
 }
 
-/** Days off someone can still start a card for, newest first: from when job cards began, until the cut-off. */
-async function daysOff(db: Db, recipientId: string, now: Date, tx?: Tx): Promise<string[]> {
-  const from = await jobCardsFrom(tx);
-  if (!from) return [];
-  const { closed } = await planSettings(tx);
-  const out: string[] = [];
-  for (let d = parseDay(saDayOf(now))!; dayKey(d) >= from && cutOff(dayKey(d), closed) > now; d = new Date(d.getTime() - 86_400_000)) {
-    if (!isWorkingDay(d, closed)) out.push(dayKey(d));
-  }
-  if (!out.length) return [];
-  const where = { recipientId, workDate: { in: out.map((d) => parseDay(d)!) } };
-  const [cards, days] = await Promise.all([db.jobCard.findMany({ where, select: { workDate: true } }), db.timesheet.findMany({ where, select: { workDate: true } })]);
-  const taken = new Set([...cards, ...days].map((x) => dayKey(x.workDate)));
-  return out.filter((d) => !taken.has(d));
-}
-
-/** The jobs someone can work on now: on their crew, with work of theirs left and everything before it done. */
-async function openWork(db: Db, recipientId: string) {
-  const { steps, left, unsaid } = await openSteps(db);
-  return steps
-    .filter((s) => s.crew.some((c) => c.recipientId === recipientId && (left(s, c) > 0 || unsaid(s, c))))
-    .map((s) => ({ stepId: s.id, stepName: s.name, projectNumber: s.schedule.projectNumber }));
-}
-
 /** A step that takes hours: not finished, on a schedule under way of an open project. */
-const OPEN_STEP = { progress: { lt: 100 }, schedule: { status: 'ACTIVE', project: { active: true, status: { notIn: [...CLOSED_PROJECT] } } } } satisfies Prisma.ProjectStepWhereInput;
+export const OPEN_STEP = { progress: { lt: 100 }, schedule: { status: 'ACTIVE', project: { active: true, status: { notIn: [...CLOSED_PROJECT] } } } } satisfies Prisma.ProjectStepWhereInput;
 
 /** What was typed on a line, as it is kept. */
 function lineData(g: Omit<LineInput, 'id'>) {
@@ -405,43 +379,15 @@ function lineData(g: Omit<LineInput, 'id'>) {
 export const JobCardService = {
   /** The signed-in person's own cards, newest first; `person` is null when no recipient is linked to their account. */
   async mine(actor: CardActor) {
-    const me = await prisma.recipient.findFirst({ where: { userId: actor.id }, select: { id: true, name: true, active: true, labourRateId: true } });
+    const me = await prisma.recipient.findFirst({ where: { userId: actor.id }, select: { id: true, name: true } });
     const newest = me ? await prisma.jobCard.findMany({ where: { recipientId: me.id }, select: { id: true }, orderBy: { workDate: 'desc' }, take: 10 }) : [];
     // However old, one they still have to fill in is there.
     const cards = me ? await prisma.jobCard.findMany({
       where: { recipientId: me.id, OR: [{ id: { in: newest.map((c) => c.id) } }, { status: { in: ['OPEN', 'RETURNED'] } }] }, include: CARD_INCLUDE, orderBy: { workDate: 'desc' },
     }) : [];
-    const days = me?.active && me.labourRateId ? await daysOff(prisma, me.id, new Date()) : [];
     return {
       person: me && { id: me.id, name: me.name }, startsOn: await jobCardsFrom(), cards: await viewsOf(prisma, cards, actor),
-      /** Days off they can record work on, and the work. */
-      daysOff: { days, work: days.length ? await openWork(prisma, me!.id) : [] },
     };
-  },
-
-  /** The signed-in person's own card for work on a weekend or other closed day: they choose the jobs, then fill it in as any other. */
-  async startDayOff(workDate: string, stepIds: string[], actor: CardActor, tx: Tx, now = new Date()): Promise<JobCardView> {
-    const me = await tx.recipient.findFirst({ where: { userId: actor.id, ...CARD_PEOPLE }, select: { id: true } });
-    if (!me) throw Errors.validation('Your account is not linked to a worker or contractor with a trade. Ask the store to link it on Recipients.');
-    // As the morning's cards (job-card.job.ts), so nobody gets two, or a card and a day both.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
-    if (!(await daysOff(tx, me.id, now, tx)).includes(workDate)) {
-      throw Errors.conflict("A card can't be started for that day: it is a working day, too long ago, still to come, or already recorded.");
-    }
-    const open = await openWork(tx, me.id);
-    const chosen = open.filter((w) => stepIds.includes(w.stepId));
-    // None chosen: they add the work as they fill it in.
-    if (chosen.length !== new Set(stepIds).size) throw Errors.validation('Choose from the jobs you are on that can be worked on now.');
-    const { closed, dayMinutes } = await planSettings(tx);
-    const c = await tx.jobCard.create({
-      data: {
-        recipientId: me.id, workDate: parseDay(workDate)!, dayMinutes, dayOff: true, issuedAt: now, dueAt: cutOff(workDate, closed),
-        lines: { create: chosen.map((w, i) => ({ position: i + 1, stepId: w.stepId, plannedMinutes: 0 })) },
-      },
-      select: { id: true },
-    });
-    await tx.auditLogEntry.create({ data: { actorId: actor.id, action: 'JOB_CARD_STARTED', entityType: 'JobCard', entityId: c.id, after: { workDate, stepIds: chosen.map((w) => w.stepId) } } });
-    return viewOne(tx, c.id, actor);
   },
 
   async get(id: string, actor: CardActor): Promise<JobCardView> {
@@ -486,54 +432,12 @@ export const JobCardService = {
     return viewsOf(prisma, rows, actor);
   },
 
-  /** What can be added to a card: every job under way, and the workshop's activities. */
-  async workToAdd() {
-    const [steps, activities] = await Promise.all([
-      prisma.projectStep.findMany({
-        where: OPEN_STEP, select: { id: true, name: true, crew: { select: { recipientId: true } }, schedule: { select: { projectNumber: true } } },
-        orderBy: [{ schedule: { projectNumber: 'asc' } }, { scheduleId: 'asc' }, { position: 'asc' }],
-      }),
-      prisma.workActivity.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
-    ]);
-    return {
-      steps: steps.map((s) => ({ stepId: s.id, stepName: s.name, projectNumber: s.schedule.projectNumber, crew: s.crew.map((c) => c.recipientId) })),
-      activities,
-    };
-  },
-
-  /** Puts work on a card that the plan didn't, and takes such work off again. */
-  async changeWork(tx: Tx, c: CardRow, added: AddedInput[], removed: string[]): Promise<void> {
-    if (removed.some((r) => !c.lines.some((l) => l.id === r && l.added))) throw Errors.validation('Only work added to the card can be taken off it.');
-    await tx.jobCardLine.deleteMany({ where: { cardId: c.id, id: { in: removed } } });
-    let position = Math.max(0, ...c.lines.map((l) => l.position));
-    const there = new Set(c.lines.filter((l) => !removed.includes(l.id)).map((l) => l.stepId ?? l.activityId));
-    for (const a of added) {
-      const target = a.stepId ?? a.activityId;
-      if (!target || (a.stepId && a.activityId)) throw Errors.validation('Work added is a job or a workshop activity: choose one.');
-      if (there.has(target)) throw Errors.validation('That work is already on the card.');
-      there.add(target);
-      // Held, so the project isn't closed meanwhile.
-      const step = a.stepId ? await tx.projectStep.findFirst({ where: { id: a.stepId, ...OPEN_STEP }, select: { schedule: { select: { projectNumber: true } } } }) : null;
-      if (step) await tx.$queryRaw`SELECT 1 FROM "projects" WHERE "project_number" = ${step.schedule.projectNumber} FOR SHARE`;
-      const open = a.stepId
-        ? await tx.projectStep.findFirst({ where: { id: a.stepId, ...OPEN_STEP }, select: { id: true } })
-        : await tx.workActivity.findFirst({ where: { id: a.activityId!, active: true }, select: { id: true } });
-      if (!open) throw Errors.validation('Work added is no longer under way: choose another.');
-      await tx.jobCardLine.create({ data: { cardId: c.id, position: ++position, stepId: a.stepId, activityId: a.activityId, added: true, plannedMinutes: 0, ...lineData(a) } });
-    }
-  },
-
   /** Saves the timesheet beside a card, and sends it for approval when `send`. */
-  async save(id: string, lines: LineInput[], send: boolean, actor: CardActor, tx: Tx, now = new Date(), work: { added: AddedInput[]; removed: string[] } = { added: [], removed: [] }): Promise<JobCardView> {
-    let c = await held(tx, id);
-    const before = c;
+  async save(id: string, lines: LineInput[], send: boolean, actor: CardActor, tx: Tx, now = new Date()): Promise<JobCardView> {
+    const c = await held(tx, id);
     needOwn(c, actor, 'Only the person whose timesheet it is fills it in and sends it.');
     needStatus(c, ['OPEN', 'RETURNED'], 'filled in');
     if (c.dueAt <= now) throw Errors.invalidState('The cut-off has passed, so this timesheet is closed at zero. Ask whoever approves it to reopen it.');
-    if (work.added.length || work.removed.length) {
-      await this.changeWork(tx, c, work.added, work.removed);
-      c = await tx.jobCard.findUniqueOrThrow({ where: { id }, include: CARD_INCLUDE });
-    }
     const given = new Map(lines.map((l) => [l.id, l]));
     if (given.size !== lines.length || lines.some((l) => !c.lines.some((x) => x.id === l.id))) throw Errors.validation('A line is not on this job card.');
     const next = c.lines.map((l) => {
@@ -543,7 +447,6 @@ export const JobCardService = {
         : l;
     });
     if (send) {
-      if (!next.length) throw Errors.validation('Nothing is on this card yet: add what you worked on first.');
       const booked = await approvedMinutes(tx, stepLines(next).map((l) => l.stepId));
       for (const l of next) {
         const crew = onCrew(l, c.recipientId);
@@ -570,7 +473,7 @@ export const JobCardService = {
       where: { id },
       data: { filledById: actor.id, ...(send ? { status: 'SUBMITTED' as const, submittedById: actor.id, submittedAt: now } : {}) },
     });
-    await audit(tx, actor.id, send ? 'JOB_CARD_SENT' : 'JOB_CARD_SAVED', before, { lines: said(next) });
+    await audit(tx, actor.id, send ? 'JOB_CARD_SENT' : 'JOB_CARD_SAVED', c, { lines: said(next) });
     return viewOne(tx, id, actor);
   },
 

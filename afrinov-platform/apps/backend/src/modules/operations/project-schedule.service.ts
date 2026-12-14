@@ -13,7 +13,7 @@
 import { Prisma, type ProjectScheduleStatus } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
-import { dayKey, parseClosedDays, parseDay, type ClosedDays } from '../../shared/working-days.js';
+import { dayKey, isWorkingDay, parseClosedDays, parseDay, type ClosedDays } from '../../shared/working-days.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
   MAX_STEPS,
@@ -28,7 +28,8 @@ import {
   type StepFacts,
 } from './project-schedule.rules.js';
 import { inOrder } from './schedule-plan.rules.js';
-import { approvedMinutes, jobCardsOn, settlePlan, settleSteps } from './schedule-plan.service.js';
+import { cutOff } from '../project-control/job-card.rules.js';
+import { approvedMinutes, jobCardsFrom, jobCardsOn, settlePlan, settleSteps } from './schedule-plan.service.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -101,6 +102,9 @@ export interface CrewInput {
   crew: Array<{ recipientId: string; plannedHours: number; /** How many of them a day, for the job card (ADR-073). */ hoursPerDay?: number | null }>;
 }
 
+/** A step's work for one weekend or other closed day (ADR-074): everyone on it that day, and their hours. */
+export interface DayOffWorkInput { workDate: string; people: Array<{ recipientId: string; hours: number }> }
+
 export const MAX_CREW = 30;
 /** People who can be on a crew: those who work with their hands, not machines or sites. */
 export const CREW_TYPES = ['WORKER', 'CONTRACTOR'] as const;
@@ -117,6 +121,7 @@ const STEP_INCLUDE = {
     orderBy: { recipient: { name: 'asc' } },
   },
   after: { select: { afterId: true } },
+  dayOffWork: { select: { recipientId: true, workDate: true, minutes: true, recipient: { select: { name: true } } }, orderBy: { workDate: 'asc' } },
 } as const;
 const SCHEDULE_INCLUDE = { steps: { orderBy: { position: 'asc' }, include: STEP_INCLUDE } } as const;
 type ScheduleRow = Prisma.ProjectScheduleGetPayload<{ include: typeof SCHEDULE_INCLUDE }>;
@@ -187,6 +192,8 @@ function stepView(s: StepRow) {
       plannedHours: c.plannedHours.toFixed(2),
       hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null,
     })),
+    /** Work given out for weekends and other closed days (ADR-074). */
+    dayOffWork: s.dayOffWork.map((w) => ({ workDate: dayKey(w.workDate), recipientId: w.recipientId, name: w.recipient.name, hours: new Prisma.Decimal(w.minutes).div(60).toFixed(2) })),
     plannedHours: s.crew.reduce((sum, c) => sum.plus(c.plannedHours), new Prisma.Decimal(0)).toFixed(2),
   };
 }
@@ -731,7 +738,7 @@ export const ProjectScheduleService = {
       });
       await setLinks(tx, schedule, created.id, input.after);
       const ordered = [...schedule.steps];
-      ordered.splice(position - 1, 0, { ...created, assignee: null, crew: [], after: [] } as StepRow);
+      ordered.splice(position - 1, 0, { ...created, assignee: null, crew: [], after: [], dayOffWork: [] } as StepRow);
       await renumber(tx, ordered);
       await settlePlan(tx, scheduleId);
       await audit(tx, actor.id, scheduleId, 'STEP_ADD', null, {
@@ -854,6 +861,8 @@ export const ProjectScheduleService = {
    */
   async setCrew(stepId: string, input: CrewInput, actor: ScheduleActor, tx?: Tx): Promise<ScheduleView> {
     return inTx(tx, async (tx) => {
+      // First, as giving out cards does (job-card.job.ts), so no card goes out to someone while they are taken off.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
       const { schedule, project, step } = await lockStep(tx, stepId, actor);
       refuseClosedProject(project, CHANGES_NOTHING);
       refuseUnlessOpen(schedule);
@@ -885,6 +894,8 @@ export const ProjectScheduleService = {
         if (!p.labourRateId) throw Errors.validation(`Give ${p.name} a trade on Recipients first: it decides the rate and the allowance their hours count against.`);
       }
       await tx.projectStepCrew.deleteMany({ where: { stepId, recipientId: { notIn: ids } } });
+      // Their weekend work still to come goes too; what is on a card stays there.
+      await tx.dayOffWork.deleteMany({ where: { stepId, recipientId: { notIn: ids }, workDate: { gte: todayInSouthAfrica() } } });
       for (const c of input.crew) {
         await tx.projectStepCrew.upsert({
           where: { stepId_recipientId: { stepId, recipientId: c.recipientId } },
@@ -907,6 +918,71 @@ export const ProjectScheduleService = {
       await audit(tx, actor.id, schedule.id, 'STEP_CREW',
         { stepId, name: step.name, crew: step.crew.map((c) => ({ recipientId: c.recipientId, name: c.recipient.name, plannedHours: c.plannedHours.toFixed(2), hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null })) },
         { stepId, crew: input.crew.map((c) => ({ recipientId: c.recipientId, name: known.get(c.recipientId)!.name, plannedHours: new Prisma.Decimal(c.plannedHours).toFixed(2), hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null })) });
+      return view(tx, schedule.id);
+    });
+  },
+
+  /**
+   * Gives out a step's work for one weekend or other closed day (ADR-074): the
+   * list replaces that day's. Only people on its crew, so nobody is booked
+   * outside the plan. Their cards go out when the day begins, or at once if it
+   * has; what is on a card already doesn't change.
+   */
+  async setDayOffWork(stepId: string, input: DayOffWorkInput, actor: ScheduleActor, tx?: Tx, now = new Date()): Promise<ScheduleView> {
+    return inTx(tx, async (tx) => {
+      // First, as giving out cards does (job-card.job.ts), so none goes out while this is checked.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
+      const { schedule, project, step } = await lockStep(tx, stepId, actor);
+      refuseClosedProject(project, CHANGES_NOTHING);
+      refuseUnlessOpen(schedule);
+      if (schedule.status !== 'ACTIVE') throw Errors.invalidState('Start the schedule first: work is given out only from one under way.');
+      const workDate = day(input.workDate, 'day')!;
+      const name = dayKey(workDate);
+      const from = await jobCardsFrom(tx);
+      if (!from || name < from) throw Errors.validation("Job cards don't cover that day, so no work is given out for it.");
+      const closed = await closedDays(tx);
+      if (isWorkingDay(workDate, closed)) throw Errors.validation(`${name} is a working day: its cards come from the plan. Change the crew instead.`);
+      if (cutOff(name, closed) <= now) throw Errors.validation(`The deadline for ${name} has passed, so no more work is given out for it.`);
+      if (step.progress >= 100) throw Errors.validation(`${step.name} is finished. Open it for rework first.`);
+      const ids = input.people.map((p) => p.recipientId);
+      if (new Set(ids).size !== ids.length) throw Errors.validation('Each person is there once: give their hours together.');
+      const before = new Map(step.dayOffWork.filter((w) => dayKey(w.workDate) === name).map((w) => [w.recipientId, w]));
+      const next = new Map(input.people.map((p) => [p.recipientId, Math.round(p.hours * 60)]));
+      for (const [id, minutes] of next) {
+        const c = step.crew.find((x) => x.recipientId === id);
+        if (!c) throw Errors.validation('Work is given only to people on the step: add them to its crew first.');
+        if (!(minutes > 0) || minutes > 1440) throw Errors.validation('Hours are more than 0 and at most 24.');
+        if (before.get(id)?.minutes === minutes) continue;
+        if (!c.recipient.active) throw Errors.validation(`${c.recipient.name} is inactive, so is given no more work.`);
+        if (!c.recipient.labourRate) throw Errors.validation(`Give ${c.recipient.name} a trade on Recipients first: without one they get no job card.`);
+      }
+      const nameOf = (id: string) => step.crew.find((c) => c.recipientId === id)?.recipient.name ?? before.get(id)!.recipient.name;
+      const changed = [...new Set([...before.keys(), ...next.keys()])].filter((id) => before.get(id)?.minutes !== next.get(id));
+      const where = { workDate, recipientId: { in: changed } };
+      const [cards, days, away, others] = await Promise.all([
+        tx.jobCard.findMany({ where, select: { recipientId: true, status: true, lines: { where: { stepId }, select: { id: true } } } }),
+        tx.timesheet.findMany({ where: { ...where, jobCard: null }, select: { recipientId: true } }),
+        tx.absence.findMany({ where, select: { recipientId: true } }),
+        tx.dayOffWork.findMany({ where: { ...where, stepId: { not: stepId } }, select: { recipientId: true, minutes: true } }),
+      ]);
+      for (const id of changed) {
+        const card = cards.find((c) => c.recipientId === id);
+        if (card && card.status !== 'OPEN') throw Errors.conflict(`${nameOf(id)}'s job card for ${name} has been sent or closed, so its work can't change.`);
+        if (card?.lines.length) throw Errors.conflict(`This work is already on ${nameOf(id)}'s job card for ${name}, which doesn't change once it is out.`);
+        if (!next.has(id)) continue;
+        if (days.some((d) => d.recipientId === id)) throw Errors.conflict(`${nameOf(id)}'s hours for ${name} are already recorded without a card.`);
+        if (away.some((a) => a.recipientId === id)) throw Errors.conflict(`${nameOf(id)} is marked on leave, sick or absent on ${name}. HR clears that first.`);
+        const total = others.filter((o) => o.recipientId === id).reduce((n, o) => n + o.minutes, next.get(id)!);
+        if (total > 1440) throw Errors.validation(`That gives ${nameOf(id)} more than 24 hours on ${name}.`);
+      }
+      if (changed.length) {
+        await tx.dayOffWork.deleteMany({ where: { stepId, ...where } });
+        await tx.dayOffWork.createMany({ data: changed.filter((id) => next.has(id)).map((id) => ({ stepId, recipientId: id, workDate, minutes: next.get(id)!, setById: actor.id })) });
+        const list = (of: Array<[string, number]>) => of.map(([id, minutes]) => ({ recipientId: id, name: nameOf(id), minutes }));
+        await audit(tx, actor.id, schedule.id, 'DAY_OFF_WORK',
+          { stepId, name: step.name, workDate: name, people: list([...before].map(([id, w]) => [id, w.minutes])) },
+          { stepId, workDate: name, people: list([...next]) });
+      }
       return view(tx, schedule.id);
     });
   },

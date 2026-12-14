@@ -3,6 +3,7 @@
 // checked here and again in the services where they depend on the record (a
 // project's own manager; who may decide on a day).
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../shared/db.js';
 import { PermissionCode } from '../../shared/permissions.js';
@@ -14,7 +15,7 @@ import { ProjectScheduleService, type ScheduleActor } from '../operations/projec
 import { ProjectBudgetService, budgetView } from './budget.service.js';
 import { TimesheetService, type TimeActor } from './timesheet.service.js';
 import { WorkActivityService } from './work-activity.service.js';
-import { addNewWork } from './job-card.job.js';
+import { addNewWork, giveOutDayOffWork } from './job-card.job.js';
 import { CapacityService, ControlService, OvertimeService, type ControlViewer } from './control.service.js';
 
 // A real calendar day: 2024-02-30 is refused here, not left to fail later as a 500.
@@ -25,10 +26,13 @@ const MAX_RANGE_DAYS = 62;
 
 /** Puts newly planned work on today's cards at once. The plan is saved and the answer sent by then, so a failure is only logged: the next tick tries again. */
 async function newWorkOnCards(req: FastifyRequest): Promise<void> {
-  try {
-    await addNewWork();
-  } catch (err) {
-    req.log.error({ event: 'job-cards-failed', err }, 'New work could not be put on job cards');
+  // Each on its own, so one failing doesn't hold up the other.
+  for (const put of [addNewWork, giveOutDayOffWork]) {
+    try {
+      await put();
+    } catch (err) {
+      req.log.error({ event: 'job-cards-failed', job: put.name, err }, 'New work could not be put on job cards');
+    }
   }
 }
 
@@ -40,6 +44,10 @@ export const budgetOrderRefSchema = z.object({ clientOrderRef: z.string().max(10
 export const reworkSchema = z.object({ recipientId: z.uuid(), hours: z.number().min(0.25).max(999).refine((h) => Number(h.toFixed(2)) === h, 'Hours to 2 decimal places'), reason: z.string().trim().min(1).max(500) });
 export const crewSchema = z.object({
   crew: z.array(z.object({ recipientId: z.uuid(), plannedHours: z.number().positive().max(9999.99), hoursPerDay: z.number().positive().max(24).nullable().optional() })).max(30),
+});
+export const dayOffWorkSchema = z.object({
+  workDate: z.string().refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && parseDay(v) !== null, 'A date that exists, as YYYY-MM-DD'),
+  people: z.array(z.object({ recipientId: z.uuid(), hours: z.number().min(0.25).max(24).refine((h) => new Prisma.Decimal(h).decimalPlaces() <= 2, 'To 2 decimal places') })).max(30),
 });
 export const atRiskSchema = z.object({ reason: z.string().min(1).max(500).nullable() });
 const entrySchema = z.object({
@@ -165,6 +173,18 @@ export async function projectControlRoutes(app: FastifyInstance, opts: { procure
     const actor = await scheduleActor(req);
     const saved = await idempotentMutation(req, reply, 'PUT /project-steps/:id/crew', async (tx) => ({
       statusCode: 200, body: await ProjectScheduleService.setCrew(id, body, actor, tx),
+    }));
+    await newWorkOnCards(req);
+    return saved;
+  });
+
+  // Weekend and closed-day work (ADR-074): only the project's manager or Admin, as the service checks.
+  app.put('/project-steps/:id/day-off-work', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const id = param(req, 'id');
+    const body = parse(dayOffWorkSchema, req.body, 'weekend work');
+    const actor = await scheduleActor(req);
+    const saved = await idempotentMutation(req, reply, 'PUT /project-steps/:id/day-off-work', async (tx) => ({
+      statusCode: 200, body: await ProjectScheduleService.setDayOffWork(id, body, actor, tx),
     }));
     await newWorkOnCards(req);
     return saved;
