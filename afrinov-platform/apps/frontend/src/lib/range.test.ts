@@ -33,6 +33,7 @@ describe('Date ranges', () => {
     expect(rangeProblem('2026-07-01', '2027-01-01')).toBe('Choose at most 184 days.');
     expect(rangeProblem('2026-07-02', '2026-07-01')).toBe('The last day is before the first.');
     expect(rangeProblem('', '2026-07-01')).toBe('Give both dates.');
+    expect(rangeProblem('0002-07-01', '0002-07-01'), 'a year still being typed').toBe('Give dates from the year 2000.');
   });
 
   it('opens on today where the range has it, else on the nearest day', () => {

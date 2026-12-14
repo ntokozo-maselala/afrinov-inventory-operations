@@ -71,7 +71,7 @@ function BusyCell({ period: p, by }: { period: Period | undefined; by: Workload[
         ? <div className="text-num">{hours(sent ? p.workedMinutes : p.plannedMinutes)} <span className="text-xs text-surface-500">{sent ? 'worked' : p.projected ? 'to come' : 'planned'}</span></div>
         : <div className="text-num whitespace-nowrap">{hours(p.workedMinutes)} <span className="text-xs text-surface-500">of {hours(p.plannedMinutes)}</span></div>}
       <div className={`text-xs text-num whitespace-nowrap ${p.unallocatedMinutes > 0 ? 'text-warning-700' : 'text-surface-500'}`}>{hours(p.unallocatedMinutes)} unallocated</div>
-      {p.overbookedMinutes > 0 && <Badge tone="danger" title={`${hours(p.overbookedMinutes)} more than the ${by === 'day' ? 'day holds' : 'days hold'}`}>Overbooked</Badge>}
+      {p.overbookedMinutes > 0 && <Badge tone="danger" title={`More than the ${by === 'day' ? 'day holds' : 'days hold'}`}>Overbooked {hours(p.overbookedMinutes)}</Badge>}
       {p.status === 'CLOSED' && <Badge tone="danger">Closed at zero</Badge>}
       {p.noClockOut && <Badge tone="warning">No clock-out</Badge>}
     </td>

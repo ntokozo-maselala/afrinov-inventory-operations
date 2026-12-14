@@ -5,9 +5,10 @@
 // Run with: npm run test:integration
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { JobCardStatus } from '@prisma/client';
-import { timesheetReport, type PersonPay, type TimesheetReport } from '../src/modules/project-control/timesheet-report.js';
+import type { PersonPay, TimesheetReport } from '../src/modules/project-control/timesheet-report.js';
 import { rulesRecord } from '../src/modules/project-control/time-rules.js';
 import { timeRules } from '../src/modules/project-control/timesheet.service.js';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
@@ -33,6 +34,7 @@ describe('Date ranges on Job cards over real HTTP', () => {
   let admin: Api;
   let adminId: string;
   let sup: Api;
+  let supToken: string;
   let hr: Api;
   let rate: string;
   let activity: string;
@@ -43,7 +45,8 @@ describe('Date ranges on Job cards over real HTTP', () => {
     const [email, password] = [`it-dr-${++n}-${run}@example.test`, `It-${run}-dr-${n}`];
     const made = await admin<{ id: string }>('POST', '/users', { email, name: `D${n} ${run}`, password, roleNames: [role], mustChangePassword: false });
     expect(made.status, JSON.stringify(made.body)).toBe(201);
-    return { id: made.body.id, api: client(server.port, await login(server.port, email, password)) };
+    const token = await login(server.port, email, password);
+    return { id: made.body.id, token, api: client(server.port, token) };
   }
   /** An entry's own overtime and cost aren't read by anything here. */
   const split = (minutes: number) => ({ ordinaryMinutes: minutes, weekdayOvertimeMinutes: 0, saturdayMinutes: 0, sundayMinutes: 0, holidayMinutes: 0, labourRateId: rate, hourlyRate: 0, cost: 0 });
@@ -86,7 +89,8 @@ describe('Date ranges on Job cards over real HTTP', () => {
     server = await startServer({ procurementEnabled: true });
     admin = client(server.port, await login(server.port, ADMIN_EMAIL, requireAdminPassword()));
     adminId = (await prisma.user.findFirstOrThrow({ where: { email: ADMIN_EMAIL } })).id;
-    [sup, hr] = [(await user('SUPERVISOR')).api, (await user('HR')).api];
+    const supervisor = await user('SUPERVISOR');
+    [sup, supToken, hr] = [supervisor.api, supervisor.token, (await user('HR')).api];
     rate = (await prisma.labourRate.findFirstOrThrow({ where: { active: true } })).id;
     [activity, other] = (await prisma.workActivity.findMany({ take: 2 })).map((x) => x.id) as [string, string];
   });
@@ -245,7 +249,7 @@ describe('Date ranges on Job cards over real HTTP', () => {
         page = d.nextPage;
       }
       expect([...people].sort()).toEqual([...ids].sort());
-      const [rows, to] = [[] as string[], '2023-01-11'];
+      const [rows, listed, to] = [[] as string[], [] as string[][], '2023-01-11'];
       let minutes = 0;
       for (let page: number | null = 1; page;) {
         const d: TimesheetReport = await sheets(start, to, `&page=${page}`);
@@ -253,13 +257,20 @@ describe('Date ranges on Job cards over real HTTP', () => {
         expect(d.counts.all).toBe(480);
         minutes = d.pay.reduce((m, p) => m + p.minutes, 0);
         rows.push(...d.rows.map((r) => r.id));
+        listed.push(...d.rows.map((r) => [r.workDate, r.recipient.name]));
         page = d.nextPage;
       }
       expect(new Set(rows).size).toBe(480);
       expect(rows).toHaveLength(480);
       expect(minutes, '07:00 to 18:00 less lunch').toBe(480 * 10 * 60);
       expect((await sheets(start, to, '&page=9')).rows).toEqual([]);
-      expect((await timesheetReport({ from: start, to })).rows.map((r) => r.id), 'the Excel has them all, in the same order').toEqual(rows);
+      // The Excel has them all in the same order, whatever page is asked for.
+      const file = await fetch(`http://127.0.0.1:${server.port}/api/v1/job-cards/timesheets/export?from=${start}&to=${to}&page=2`, { headers: { authorization: `Bearer ${supToken}` } });
+      expect(file.status).toBe(200);
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(await file.arrayBuffer());
+      const sheet = wb.getWorksheet('Timesheets')!;
+      expect(Array.from({ length: sheet.rowCount - 3 }, (_, i) => [sheet.getRow(i + 4).getCell(1).value, sheet.getRow(i + 4).getCell(2).value])).toEqual(listed);
     });
 
     it('answers in under a second', async () => {

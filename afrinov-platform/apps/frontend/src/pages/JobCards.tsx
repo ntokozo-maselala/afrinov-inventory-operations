@@ -183,7 +183,7 @@ function EveryoneRange({ range }: { range: DateRange }) {
   const busy = useApi<Workload>(workloadPath(range, page));
   return (
     <>
-      <Loaded from={busy}>
+      <Loaded from={busy} path={workloadPath(range, page)}>
         {(d) => (d.people.length === 0 ? <EmptyState title="No job cards for these dates" /> : (
           <>
             <div className="overflow-x-auto surface-card">
@@ -320,7 +320,8 @@ function TimesheetsTab({ opens }: { opens: boolean }) {
   const [person, setPerson] = useState<Chosen | null>(null);
   const { from, to } = range;
   const query = new URLSearchParams({ from, to, ...(status ? { status } : {}), ...(chosen ? { recipientId: chosen.id } : {}) });
-  const report = useApi<TimesheetReport>(`/job-cards/timesheets?${query}${page > 1 ? `&page=${page}` : ''}`);
+  const path = `/job-cards/timesheets?${query}${page > 1 ? `&page=${page}` : ''}`;
+  const report = useApi<TimesheetReport>(path);
   // The last answer for these dates: the choices stay in place while the next rows come.
   const [last, setLast] = useState<TimesheetReport | null>(null);
   if (report.data && report.data !== last) setLast(report.data);
@@ -347,7 +348,7 @@ function TimesheetsTab({ opens }: { opens: boolean }) {
           ))}
         </div>
       )}
-      <Loaded from={report}>
+      <Loaded from={report} path={path}>
         {(d) => {
           const { rows } = d;
           return (
@@ -696,8 +697,8 @@ function BusyTab({ ahead }: { ahead: boolean }) {
           <Button size="sm" variant="secondary" disabled={range.by === 'week' && from === coming} onClick={() => go(rangeOf('week', coming))}>Week ahead</Button>
         </RangePicker>
       </div>
-      <Loaded from={busy}>
-        {(d) => (d.from !== from || d.to !== to ? <Skeleton h={160} /> : d.people.length === 0 ? <EmptyState title={oneDay ? 'No job cards for this day' : 'No job cards for these dates'} description={to >= today() ? 'The plan gives nobody work here either.' : undefined} /> : (
+      <Loaded from={busy} path={workloadPath(range, page)}>
+        {(d) => (d.people.length === 0 ? <EmptyState title={oneDay ? 'No job cards for this day' : 'No job cards for these dates'} description={to >= today() ? 'The plan gives nobody work here either.' : undefined} /> : (
           <>
             <dl className="flex flex-wrap gap-x-10 gap-y-3 mb-4">
               {([['Worked on jobs', d.totals.workedMinutes], ['Planned, still to come', d.totals.projectedMinutes || undefined], ['Unallocated', d.totals.unallocatedMinutes], ['Overtime clocked', from > today() ? undefined : d.totals.overtimeMinutes]] as const).map(([label, m]) => m !== undefined && (

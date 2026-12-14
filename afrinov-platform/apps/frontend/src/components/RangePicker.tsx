@@ -16,12 +16,12 @@ export function RangePicker({ value, onChange, children }: { value: DateRange; o
   // What is typed while it can't be asked for yet: a year is typed a digit at a time.
   const [typed, setTyped] = useState<{ from: string; to: string } | null>(null);
   const custom = value.by === 'custom';
-  const shown = (custom && typed) || value;
-  const problem = custom ? rangeProblem(shown.from, shown.to) : null;
+  const shown = typed ?? value;
+  const problem = typed && rangeProblem(typed.from, typed.to);
   const go = (r: DateRange) => { setTyped(null); onChange(r); };
   const type = (dates: { from: string; to: string }) => {
     if (rangeProblem(dates.from, dates.to)) setTyped(dates);
-    else go({ by: 'custom', ...dates });
+    else go(custom ? { by: 'custom', ...dates } : rangeOf(value.by, dates.from));
   };
   const what = value.by === 'custom' ? 'Dates' : BY.find(([by]) => by === value.by)![1];
   return (
@@ -36,12 +36,12 @@ export function RangePicker({ value, onChange, children }: { value: DateRange; o
         <Button size="sm" variant="ghost" onClick={() => go(moveRange(value, -1))} aria-label={`${what} before`}><Icon.ChevronLeft size={14} /></Button>
         <div className="flex flex-col sm:flex-row gap-2">
           <Field label={FIELD[value.by]} htmlFor={`${id}-from`}>
-            <Input id={`${id}-from`} type="date" value={shown.from} aria-describedby={problem ? `${id}-problem` : undefined}
-              onChange={(e) => (custom ? type({ from: e.target.value, to: shown.to }) : e.target.value && go(rangeOf(value.by, e.target.value)))} />
+            <Input id={`${id}-from`} type="date" value={shown.from} invalid={!!problem} aria-describedby={problem ? `${id}-problem` : undefined}
+              onChange={(e) => type({ from: e.target.value, to: custom ? shown.to : e.target.value })} />
           </Field>
           {custom && (
             <Field label="To" htmlFor={`${id}-to`}>
-              <Input id={`${id}-to`} type="date" value={shown.to} aria-describedby={problem ? `${id}-problem` : undefined} onChange={(e) => type({ from: shown.from, to: e.target.value })} />
+              <Input id={`${id}-to`} type="date" value={shown.to} invalid={!!problem} aria-describedby={problem ? `${id}-problem` : undefined} onChange={(e) => type({ from: shown.from, to: e.target.value })} />
             </Field>
           )}
         </div>

@@ -42,6 +42,8 @@ export const lastThreeMonths = (today: string): DateRange => ({ by: 'custom', fr
 /** Why these dates can't be asked for, or null: the server's own checks. */
 export function rangeProblem(from: string, to: string): string | null {
   if (!from || !to) return 'Give both dates.';
+  // A year still being typed: "0002" on the way to 2026.
+  if (from < '2000' || to < '2000') return 'Give dates from the year 2000.';
   if (to < from) return 'The last day is before the first.';
   return daysIn(from, to) > MAX_RANGE_DAYS ? `Choose at most ${MAX_RANGE_DAYS} days.` : null;
 }

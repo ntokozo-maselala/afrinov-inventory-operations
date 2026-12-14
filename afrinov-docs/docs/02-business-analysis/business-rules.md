@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-14 by="Ntokozo Maselala" body=f29f48b5cc95 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-14 by="Ntokozo Maselala" body=d9b7948b5ab4 -->
 
 # Business Rules
 
@@ -57,7 +57,7 @@ column says how the platform implements each rule today.
 | (new, no ID) | Hours for pay come from the clock, less lunch; clocking in early on a weekday isn't paid unless approved work began then | ADR-073 | `paidSplit`; lunch and overtime times are settings, kept with an approved day |
 | (new, no ID) | Someone sees who is busy only for themselves, unless they hold `view:workload` or manage an open project; clock times and overtime need `view:time` as well | Owner, 14 Dec 2026 (ADR-074) | `workloadScope` on the server decides whose rows come back, whatever is asked for |
 | (new, no ID) | Days to come are shown as the plan gives them if everything goes to plan, always provisional; showing them gives nobody a card or any hours | Owner, 14 Dec 2026 (ADR-074) | `planAhead` only reads; `dayWork` is the one rule for a day's work, for the cards too |
-| (new, no ID) | Figures for a range of days, at most 184, are those of its days added up; hiding Saturday and Sunday changes no figure, and the screen says what was on them | Owner, 14 Dec 2026 (ADR-074) | `workload` and `timesheetReport` add up the same small rows (`cardDays`); `projects.weekDays` is read only for what is shown |
+| (new, no ID) | Figures for a range of days, at most 184, are those of its days added up; hiding Saturday and Sunday changes no figure, and the screen says what was on them | Owner, 14 Dec 2026 (ADR-074) | `workload` and `timesheetReport` add up the same small rows for job cards (`cardDays`); Timesheets adds those of days with no card, recorded by hand, only clocked or away (`otherDays`); `projects.weekDays` is read only for what is shown |
 | (new, no ID) | The names and hours on a job's crews go only to those who see who is busy, whoever plans that project, and the person themselves; others get how many people and their hours together | Owner, 14 Dec 2026 (ADR-074) | `crewScope`, read by the schedule, Project control and the audit log |
 | (new, no ID) | Rand figures of a job go only to management and its own manager | ADR-060 | Cut on the server (`controlViewer`): `view:project_budget` or the project's manager; margin also needs `view:sales_rfq` |
 

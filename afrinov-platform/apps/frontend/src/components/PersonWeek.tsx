@@ -25,7 +25,8 @@ interface PersonWeekProps {
 
 export function PersonWeek({ person, date, onDate, onOpenCard }: PersonWeekProps) {
   const monday = startOfWeek(date);
-  const week = useApi<Workload>(`/job-cards/workload?from=${monday}&to=${addDays(monday, 6)}${person ? `&recipientId=${person.id}` : ''}`);
+  const path = `/job-cards/workload?from=${monday}&to=${addDays(monday, 6)}${person ? `&recipientId=${person.id}` : ''}`;
+  const week = useApi<Workload>(path);
   return (
     <section>
       <div className="flex items-end gap-2 mb-4">
@@ -33,7 +34,7 @@ export function PersonWeek({ person, date, onDate, onOpenCard }: PersonWeekProps
         <Field label="Week of" htmlFor="person-week"><Input id="person-week" type="date" value={date} onChange={(e) => e.target.value && onDate(e.target.value)} /></Field>
         <Button size="sm" variant="ghost" onClick={() => onDate(addDays(monday, 7))} aria-label="Week after"><Icon.ChevronRight size={14} /></Button>
       </div>
-      <Loaded from={week}>
+      <Loaded from={week} path={path}>
         {(d) => {
           const them = d.people[0];
           if (!them) return <EmptyState title="No job cards this week" description={person ? undefined : 'Your days appear here once you have a card.'} />;

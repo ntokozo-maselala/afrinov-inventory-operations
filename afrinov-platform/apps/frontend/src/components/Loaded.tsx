@@ -4,14 +4,18 @@ import { ErrorState } from './EmptyState';
 import { Skeleton } from './Skeleton';
 import { StaleDataNotice } from './StaleDataNotice';
 
-/** The loading, error and stale states of something fetched; its content once there is data. */
-export function Loaded<T>({ from, children }: { from: UseApiResult<T>; children: (data: T) => ReactNode }) {
+/**
+ * The loading, error and stale states of something fetched; its content once
+ * there is data. With `path`, only that path's: never the dates before as the new ones.
+ */
+export function Loaded<T>({ from, path, children }: { from: UseApiResult<T>; path?: string; children: (data: T) => ReactNode }) {
+  const data = path === undefined || from.dataPath === path ? from.data : null;
   return (
     <>
-      {from.error && !from.stale && <ErrorState error={from.error} onRetry={from.reload} />}
+      {from.error && !from.stale && !from.loading && <ErrorState error={from.error} onRetry={from.reload} />}
       {from.stale && <StaleDataNotice error={from.error} onRetry={from.reload} />}
-      {from.loading && !from.data && <Skeleton h={160} />}
-      {from.data && (!from.error || from.stale) && children(from.data)}
+      {from.loading && (!data || (from.error && !from.stale)) && <Skeleton h={160} />}
+      {data && (!from.error || from.stale) && children(data)}
     </>
   );
 }
