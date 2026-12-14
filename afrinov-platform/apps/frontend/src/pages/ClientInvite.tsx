@@ -4,7 +4,7 @@
 // project, the plan and its steps. With no account for the address they give
 // their name and choose a password; with a client account already, its
 // password. Accepting signs them in and opens the plan.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api, isApiError } from '../api/client';
 import { useAuth } from '../auth';
@@ -46,7 +46,8 @@ export function ClientInvite() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // Nor does the form: what was typed for one link is never sent for another.
+  // Nor does the form: what was typed for one link is never sent for another, and
+  // an acceptance still under way for the last link neither holds the form nor opens its plan.
   const [formFor, setFormFor] = useState(token);
   if (formFor !== token) {
     setFormFor(token);
@@ -54,7 +55,10 @@ export function ClientInvite() {
     setPassword('');
     setConfirm('');
     setError(null);
+    setBusy(false);
   }
+  const tokenNow = useRef(token);
+  useEffect(() => { tokenNow.current = token; }, [token]);
 
   useEffect(() => {
     document.title = 'Invitation · Afrinov OMS';
@@ -82,8 +86,10 @@ export function ClientInvite() {
     try {
       const target = `/quality/${encodeURIComponent(preview.projectNumber)}`;
       await acceptClientInvite(token, isNew ? name.trim() : null, password, target);
+      if (tokenNow.current !== token) return;
       navigate(target, { replace: true });
     } catch (err) {
+      if (tokenNow.current !== token) return;
       // A wrong password, or too many tries, as the sign-in words it; anything else as the app presents errors.
       setError(isApiError(err) && (err.code === 'UNAUTHENTICATED' || err.code === 'TOO_MANY_REQUESTS') ? err.message : presentError(err).message);
       setBusy(false);

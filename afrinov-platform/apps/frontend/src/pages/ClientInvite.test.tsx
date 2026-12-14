@@ -73,16 +73,28 @@ describe('The invite link (ADR-085)', () => {
       <MemoryRouter initialEntries={['/client-invite#tok-abc']}>
         <Routes>
           <Route path="/client-invite" element={<><ClientInvite /><Link to="/client-invite#tok-2">Second link</Link></>} />
+          <Route path="/quality/:projectNumber" element={<p>Plan page</p>} />
         </Routes>
       </MemoryRouter>,
     );
     expect(await screen.findByText('Pressure Test')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Your name/), { target: { value: 'Thandi Nkosi' } });
     fireEvent.change(screen.getByLabelText(/Choose a password/), { target: { value: 'Secret-123' } });
+    fireEvent.change(screen.getByLabelText(/Confirm password/), { target: { value: 'Secret-123' } });
+    // The first link's acceptance is still under way when the second opens.
+    let finish: (v: unknown) => void = () => undefined;
+    mockAccept.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and open the plan' }));
+    await waitFor(() => expect(mockAccept).toHaveBeenCalledWith('tok-abc', 'Thandi Nkosi', 'Secret-123', '/quality/AFRI-1421'));
     fireEvent.click(screen.getByRole('link', { name: 'Second link' }));
     await waitFor(() => expect(mockPost).toHaveBeenLastCalledWith('/client-invites/preview', { token: 'tok-2' }));
     expect(await screen.findByLabelText(/Your name/)).toHaveValue('');
     expect(screen.getByLabelText(/Choose a password/)).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Accept and open the plan' })).toBeEnabled();
+    // When the first finishes, it doesn't take the person to its plan.
+    finish({ user: { id: 'u-c' }, landingPath: '/quality/AFRI-1421' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText('Plan page')).not.toBeInTheDocument();
   });
 
   it('asks only the password of an account already made', async () => {
