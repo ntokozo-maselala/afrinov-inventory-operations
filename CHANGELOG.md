@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-010</b></td>
 <td align="center"><b><i>Changelog</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-11 by="Ntokozo Maselala" body=1bf94d0797f7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=35db13645274 -->
 
 # Changelog
 
@@ -24,6 +24,8 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Fixed
 
+- Work given to someone after their job card went out that morning now shows on
+  the card, until they send the timesheet.
 - A job's forecast hours and cost, and **Capacity**, now use the hours people
   say are still needed on their job cards. They used the larger of the plan and
   the hours booked, so a job running over read too low.

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-11 by="Ntokozo Maselala" body=0a0cc9da1866 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-14 by="Ntokozo Maselala" body=233cda3943b9 -->
 
 # Document Register
 
@@ -19,13 +19,13 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 > Afrinov document control allocates numbers from the company register (the scheme behind
 > numbers such as AFRI-01D-10-01-088). Changing them is one edit to `register.json`.
 
-227 documents.
+230 documents.
 
 | ID | Title | Type | Last updated | By |
 |---|---|---|---|---|
 | AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-01-001 | [Business Capability Map](../../afrinov-docs/docs/01-product/capability-map.md) | Product | 11/12/2026 | Ntokozo Maselala |
@@ -47,7 +47,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-02-008 | [Non-Functional Requirements](../../afrinov-docs/docs/02-business-analysis/non-functional-requirements.md) | Business Analysis | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-02-009 | [Requirements Traceability Matrix](../../afrinov-docs/docs/02-business-analysis/requirements-traceability-matrix.md) | Business Analysis | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-02-010 | [TO-BE: Target State](../../afrinov-docs/docs/02-business-analysis/target-state-to-be.md) | Business Analysis | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-03-001 | [Aggregate Model](../../afrinov-docs/docs/03-domain/aggregate-model.md) | Domain Model | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-03-001 | [Aggregate Model](../../afrinov-docs/docs/03-domain/aggregate-model.md) | Domain Model | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-03-002 | [Bounded Contexts](../../afrinov-docs/docs/03-domain/bounded-contexts.md) | Domain Model | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-03-003 | [Business Transaction Catalogue](../../afrinov-docs/docs/03-domain/business-transactions.md) | Domain Model | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-03-004 | [Domain Events](../../afrinov-docs/docs/03-domain/domain-events.md) | Domain Model | 11/12/2026 | Ntokozo Maselala |
@@ -65,7 +65,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-04-008 | [Process: Supplier Management](../../afrinov-docs/docs/04-processes/supplier-management.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-009 | [Process: Tool Check-out and Check-in](../../afrinov-docs/docs/04-processes/tool-loans.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-010 | [Process: Quality Control of a Project](../../afrinov-docs/docs/04-processes/quality-control.md) | Business Process | 06/12/2026 | Sbonakaliso Ngcobo |
-| AFRI-OMS-04-011 | [Process: Project Control](../../afrinov-docs/docs/04-processes/project-control.md) | Business Process | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-04-011 | [Process: Project Control](../../afrinov-docs/docs/04-processes/project-control.md) | Business Process | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-001 | [SAP Business Processes Studied](../../afrinov-docs/docs/05-sap-study/sap-business-processes.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-002 | [SAP Document Flow — What Was Studied](../../afrinov-docs/docs/05-sap-study/sap-document-flow.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-003 | [SAP Inventory Model — What Was Studied](../../afrinov-docs/docs/05-sap-study/sap-inventory-model.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
@@ -86,7 +86,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-06-009 | [Security Architecture (Overview)](../../afrinov-docs/docs/06-system-architecture/security-architecture.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-010 | [System Context](../../afrinov-docs/docs/06-system-architecture/system-context.md) | System Architecture | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-07-001 | [Audit Model](../../afrinov-docs/docs/07-data/audit-model.md) | Data Architecture | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-07-002 | [Database Schema](../../afrinov-docs/docs/07-data/database-schema.md) | Data Architecture | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-07-002 | [Database Schema](../../afrinov-docs/docs/07-data/database-schema.md) | Data Architecture | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-07-003 | [Migration Strategy](../../afrinov-docs/docs/07-data/migration-strategy.md) | Data Architecture | 01/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-001 | [API Architecture](../../afrinov-docs/docs/08-api/api-architecture.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-002 | [API Conventions](../../afrinov-docs/docs/08-api/api-conventions.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
@@ -249,7 +249,10 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-GEN-007 | [SAP → Afrinov Mapping: What to Adopt](../../sap-lessons-for-afrinov.md) | General | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-008 | [Task Context](../../task_context.md) | General | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-009 | [Afrinov Inventory Platform: Workbook Replacement Roadmap](../../workbook-replacement-roadmap.md) | Roadmap | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-GEN-010 | [Changelog](../../CHANGELOG.md) | General | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-010 | [Changelog](../../CHANGELOG.md) | General | 14/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-011 | [Job cards review: the system as it is](../proposals/2026-12-job-cards/00-as-is.md) | General | 14/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-012 | [Job cards review: the models](../proposals/2026-12-job-cards/01-models.md) | General | 14/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-013 | [Job cards review: the plan](../proposals/2026-12-job-cards/02-plan.md) | General | 14/12/2026 | Ntokozo Maselala |
 
 ## Retired IDs
 

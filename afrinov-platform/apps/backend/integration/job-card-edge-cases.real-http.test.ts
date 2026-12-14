@@ -8,10 +8,11 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { tickJobCards } from '../src/modules/project-control/job-card.job.js';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { addNewWork, tickJobCards } from '../src/modules/project-control/job-card.job.js';
 import { JobCardService } from '../src/modules/project-control/job-card.service.js';
 import { timesheetReport } from '../src/modules/project-control/timesheet-report.js';
+import { saDayOf, saToday } from '../src/shared/dates.js';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
 type Api = ReturnType<typeof client>;
@@ -82,6 +83,8 @@ describe('Job cards on a real working day', () => {
   const clock = (day: string, recipientId: string, clockIn: string | null, clockOut: string | null, more: object = {}) =>
     hr<Err>('PUT', `/clock-times/${day}`, { people: [{ recipientId, clockIn, clockOut, ...more }] });
   const approve = (card: { id: string }) => wm<Err>('POST', `/job-cards/${card.id}/approve`);
+  // The other tests are set in the past, with no card as late as today's, so none is left behind.
+  afterEach(() => prisma.jobCard.deleteMany({ where: { workDate: new Date(`${saToday()}T00:00:00Z`), recipient: { name: { endsWith: run } } } }));
   const step = (id: string) => prisma.projectStep.findUniqueOrThrow({ where: { id } });
   async function agreed(w: { api: Api; id: string }, day: string, lines: Told[]) {
     const card = await open(w.id, day);
@@ -133,6 +136,71 @@ describe('Job cards on a real working day', () => {
     // A helper's hours don't finish a step nobody is on.
     expect((await step(j.step('Other crew'))).progress).toBe(0);
     expect((await w.api('POST', `/job-cards/${card.id}/take-back`)).status, 'once decided').toBe(409);
+  });
+
+  it('work planned after the card went out joins it until it is sent', async () => {
+    const [w, sent, own] = [await worker(), await worker(), await worker()];
+    const on = (id: string, hoursPerDay: number) => ({ recipientId: id, plannedHours: 8, hoursPerDay });
+    const j = await job([{ name: 'A', crew: [on(w.id, 4), on(sent.id, 4)] }, { name: 'B' }]);
+    const card = await open(w.id, TUE);
+    await prisma.jobCard.update({ where: { id: (await cardOf(sent.id, TUE)).id }, data: { status: 'SUBMITTED', dueAt: new Date(Date.now() + 3_600_000) } });
+    // Someone who has already added that work themselves keeps one line of it.
+    const ownCard = await open(own.id, TUE);
+    expect((await fill(own.api, ownCard, [], { send: false, added: [{ stepId: j.step('B'), activityId: null, ...told([1, null]) }] })).status).toBe(200);
+    // What they have filled in stays.
+    expect((await fill(w.api, card, [[4, 'MORE_NEEDED', 4]], { send: false })).status).toBe(200);
+    // Not through the API, which would date the step from today.
+    await prisma.projectStepCrew.createMany({ data: [on(w.id, 3), on(sent.id, 3), on(own.id, 3)].map((c) => ({ ...c, stepId: j.step('B') })) });
+    await Promise.all([tick(TUE), tick(TUE)]);
+    await tick(TUE);
+    expect((await cardOf(w.id, TUE)).lines.map((l) => [l.stepName, l.plannedMinutes, l.workedMinutes, l.added])).toEqual([['A', 240, 240, false], ['B', 180, null, false]]);
+    expect((await cardOf(sent.id, TUE)).lines.map((l) => l.stepName)).toEqual(['A']);
+    expect((await cardOf(own.id, TUE)).lines.map((l) => [l.stepName, l.added])).toEqual([['B', true]]);
+    // Saved from a page opened before: the new job has to be answered too.
+    expect((await fill(w.api, card, [[4, 'FINISHED']])).body.error.message).toMatch(/B: put in the hours/);
+    expect((await fill(w.api, await cardOf(w.id, TUE), [[4, 'FINISHED', null, 'Quick'], [0, 'NOT_STARTED', null, 'No time']])).body.status).toBe('SUBMITTED');
+  });
+
+  it('work planned now is on today’s card as soon as the crew is saved', async () => {
+    const w = await worker();
+    const today = saToday();
+    const later = saDayOf(new Date(Date.now() + 14 * 86_400_000));
+    const j = await job([{ name: 'A', baselineStart: today, baselineEnd: later }]);
+    const card = await prisma.jobCard.create({ data: { recipientId: w.id, workDate: new Date(`${today}T00:00:00Z`), dayMinutes: 480, issuedAt: new Date(), dueAt: new Date(Date.now() + 3_600_000) } });
+    // The step is open today, whatever day of the week that is.
+    await prisma.projectStep.update({ where: { id: j.step('A') }, data: { actualStart: new Date(`${today}T00:00:00Z`) } });
+    expect((await admin('PUT', `/project-steps/${j.step('A')}/crew`, { crew: [{ recipientId: w.id, plannedHours: 8, hoursPerDay: 8 }] })).status).toBe(200);
+    // The save answers first; the cards follow.
+    await expect.poll(() => prisma.jobCardLine.findMany({ where: { cardId: card.id }, select: { stepId: true, plannedMinutes: true, added: true } }), { timeout: 10_000 }).toEqual([{ stepId: j.step('A'), plannedMinutes: 480, added: false }]);
+  });
+
+  it('new work is shared out by the day the card was issued with', async () => {
+    const w = await worker();
+    const j = await job([{ name: 'A' }]);
+    const card = await open(w.id, TUE);
+    // Issued when the standard day was six hours.
+    await prisma.jobCard.update({ where: { id: card.id }, data: { dayMinutes: 360 } });
+    await prisma.projectStepCrew.create({ data: { stepId: j.step('A'), recipientId: w.id, plannedHours: 80 } });
+    await tick(TUE);
+    expect((await cardOf(w.id, TUE)).lines.map((l) => [l.stepName, l.plannedMinutes])).toEqual([['A', 360]]);
+  });
+
+  it('work taken off the plan while its card is being changed does not join it', async () => {
+    const w = await worker();
+    const j = await job([{ name: 'A' }]);
+    const card = await open(w.id, TUE);
+    await prisma.projectStepCrew.create({ data: { stepId: j.step('A'), recipientId: w.id, plannedHours: 8, hoursPerDay: 8 } });
+    let adding: Promise<number> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "job_cards" WHERE "id" = ${card.id} FOR UPDATE`;
+      const [{ pid }] = await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
+      adding = addNewWork(new Date(`${TUE}T05:30:00Z`));
+      // It has read the plan, and waits for the card.
+      await expect.poll(async () => (await prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM pg_stat_activity a WHERE ${pid}::int = ANY(pg_blocking_pids(a.pid))`)[0]!.n, { timeout: 10_000 }).toBeGreaterThan(0);
+      await prisma.projectStepCrew.deleteMany({ where: { stepId: j.step('A') } });
+    }, { timeout: 20_000 });
+    await adding;
+    expect((await cardOf(w.id, TUE)).lines).toEqual([]);
   });
 
   it('planned work cannot be taken off a card', async () => {

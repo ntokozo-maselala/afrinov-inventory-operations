@@ -1,5 +1,6 @@
 // What job cards do by themselves (ADR-073): close at their cut-off, take
-// deliveries Stores has received as done, and go out each working morning.
+// deliveries Stores has received as done, go out each working morning, and
+// take on work planned after that until they are sent.
 import { prisma } from '../../shared/db.js';
 import { saDayOf } from '../../shared/dates.js';
 import { dayKey, isWorkingDay, parseDay } from '../../shared/working-days.js';
@@ -9,7 +10,7 @@ import { CARD_PEOPLE, workFor } from './job-card.service.js';
 import { localParts } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 
-export interface JobCardTick { closed: number; delivered: number; issued: number }
+export interface JobCardTick { closed: number; delivered: number; issued: number; added: number }
 
 /** Steps waiting for an order Stores has received in full are done, on the day the last of it came. */
 async function finishDeliveries(today: string): Promise<number> {
@@ -77,11 +78,51 @@ async function issue(date: string, now: Date): Promise<number> {
   }, { timeout: 60_000 });
 }
 
+/**
+ * Puts work the plan has gained since the morning on today's cards that aren't
+ * sent yet. Only adds: what is on a card already stays as it was issued. Never
+ * called inside a plan's transaction, which holds the schedule: approving holds
+ * the card first, then the schedule.
+ */
+export async function addNewWork(now = new Date()): Promise<number> {
+  const today = saDayOf(now);
+  const from = await jobCardsFrom();
+  if (!from || from > today) return 0;
+  const open = { workDate: parseDay(today)!, status: 'OPEN' as const, dayOff: false, dueAt: { gt: now } };
+  const cards = await prisma.jobCard.findMany({ where: open, select: { id: true, recipientId: true, lines: { select: { stepId: true } } } });
+  if (!cards.length) return 0;
+  const { closed, dayMinutes } = await planSettings();
+  const work = await workFor(prisma, today, closed, dayMinutes);
+  let added = 0;
+  for (const c of cards) {
+    const planned = work.filter((w) => w.recipientId === c.recipientId);
+    if (planned.every((w) => c.lines.some((l) => l.stepId === w.stepId))) continue;
+    added += await prisma.$transaction(async (tx) => {
+      // Held, so its person can't send it, or add the same work, meanwhile.
+      await tx.$queryRaw`SELECT 1 FROM "job_cards" WHERE "id" = ${c.id} FOR UPDATE`;
+      const held = await tx.jobCard.findFirst({ where: { id: c.id, ...open }, select: { dayMinutes: true, lines: { select: { stepId: true, position: true } } } });
+      if (!held) return 0;
+      // Held, so a project isn't closed meanwhile, and the plan read again: it may have changed since.
+      const projects = [...new Set(planned.map((w) => w.projectNumber))].sort();
+      for (const p of projects) await tx.$queryRaw`SELECT 1 FROM "projects" WHERE "project_number" = ${p} FOR SHARE`;
+      // By the day the card was issued with, as its other figures are.
+      const extra = (await workFor(tx, today, closed, held.dayMinutes))
+        .filter((w) => w.recipientId === c.recipientId && projects.includes(w.projectNumber) && !held.lines.some((l) => l.stepId === w.stepId));
+      if (!extra.length) return 0;
+      const last = Math.max(0, ...held.lines.map((l) => l.position));
+      await tx.jobCardLine.createMany({ data: extra.map((w, i) => ({ cardId: c.id, position: last + i + 1, stepId: w.stepId, plannedMinutes: w.minutes })) });
+      await tx.auditLogEntry.create({ data: { action: 'JOB_CARD_WORK_PLANNED', entityType: 'JobCard', entityId: c.id, after: { stepIds: extra.map((w) => w.stepId) } } });
+      return extra.length;
+    });
+  }
+  return added;
+}
+
 /** Brings job cards up to date. Safe to run at any time, as often as wanted. */
 export async function tickJobCards(now = new Date()): Promise<JobCardTick> {
   const today = saDayOf(now);
   const past = await prisma.jobCard.updateMany({ where: { status: { in: ['OPEN', 'RETURNED'] }, dueAt: { lte: now } }, data: { status: 'CLOSED' } });
-  const did: JobCardTick = { closed: past.count, delivered: 0, issued: 0 };
+  const did: JobCardTick = { closed: past.count, delivered: 0, issued: 0, added: 0 };
   const from = await jobCardsFrom();
   if (!from || from > today) return did;
   did.delivered = await finishDeliveries(today);
@@ -103,6 +144,7 @@ export async function tickJobCards(now = new Date()): Promise<JobCardTick> {
     }
   }
   if (missing) did.issued += await issue(today, now);
+  did.added = await addNewWork(now);
   return did;
 }
 
@@ -113,7 +155,7 @@ export function startJobCards(log: Log, everyMs = 5 * 60 * 1000): NodeJS.Timeout
   const tick = async () => {
     try {
       const did = await tickJobCards();
-      if (did.closed || did.delivered || did.issued) log.info({ event: 'job-cards', ...did }, 'Job cards brought up to date');
+      if (did.closed || did.delivered || did.issued || did.added) log.info({ event: 'job-cards', ...did }, 'Job cards brought up to date');
     } catch (err) {
       log.error({ event: 'job-cards-failed', err }, 'Job cards could not be brought up to date');
     }
