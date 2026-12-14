@@ -4,7 +4,7 @@ import { FINAL_CHECKS, SEAL_CHECKS, blankSheet, judge, sheetOf, type TestSheet }
 
 const passing = (): TestSheet => ({
   ...blankSheet('AFRI-1420 i', 'Cylinder'), stroke: '210', bore: '80', rod: '45', operatingPressure: '8', testPressure: '10', hydraulicFluid: 'ISO VG 46',
-  cycles: [{ extendPressure: '10', strokeAchieved: '210', leakage: false, retracted: null, remarks: '' }, ...blankSheet('x', '').cycles.slice(1)],
+  cycles: [{ extendPressure: '10', strokeAchieved: '210', leakage: false, remarks: '' }, ...blankSheet('x', '').cycles.slice(1)],
   staticTest: { testPressure: '10', holdTime: '20 min', pressureDrop: '0', leakage: false, rodMovement: 'SMOOTH' },
   checks: Object.fromEntries(FINAL_CHECKS.map(([k]) => [k, { ok: true, remarks: '' }])),
 });
@@ -20,9 +20,15 @@ describe('a hydraulic cylinder test on screen', () => {
     expect(judge(passing())).toEqual({ missing: [], failures: [] });
   });
 
-  it('fails any pressure drop, and asks a double acting cylinder whether it retracted', () => {
+  it('fails any pressure drop, and asks no double acting cylinder whether it retracted (ADR-083)', () => {
     expect(judge({ ...passing(), staticTest: { ...passing().staticTest, pressureDrop: '0,2' } }).failures).toEqual(['the pressure dropped 0.2 bar in the static test']);
-    expect(judge({ ...passing(), testType: 'DOUBLE_ACTING' }).missing).toEqual(['AFRI-1420 i: whether cycle 1 retracted']);
+    expect(judge({ ...passing(), testType: 'DOUBLE_ACTING' })).toEqual({ missing: [], failures: [] });
+  });
+
+  it('takes N/A for leakage and the pressure drop, as written on the handwritten sheet, and fails neither (ADR-083)', () => {
+    const cycles = passing().cycles.map((c, i) => (i === 0 ? { ...c, leakage: 'NA' as const } : c));
+    expect(judge({ ...passing(), cycles, staticTest: { ...passing().staticTest, pressureDrop: 'N/A', leakage: 'NA' } })).toEqual({ missing: [], failures: [] });
+    expect(judge({ ...passing(), staticTest: { ...passing().staticTest, pressureDrop: 'n/a' } })).toEqual({ missing: [], failures: [] });
   });
 
   it('starts blank, a single acting cylinder test with the five cycles of the sheet', () => {
@@ -37,11 +43,11 @@ describe('a hydraulic cylinder test on screen', () => {
       'AFRI-1420 i: the bore diameter', 'AFRI-1420 i: the rod diameter', 'AFRI-1420 i: the operating pressure',
     ]);
     expect(judge({ ...passing(), testPressure: '-10' }).missing).toContain('AFRI-1420 i: the test pressure');
-    expect(judge({ ...passing(), staticTest: { ...passing().staticTest, pressureDrop: '-1' } }).missing).toContain('AFRI-1420 i: the pressure drop (0 if none)');
+    expect(judge({ ...passing(), staticTest: { ...passing().staticTest, pressureDrop: '-1' } }).missing).toContain('AFRI-1420 i: the pressure drop (0 if none, or N/A)');
   });
 
-  it('counts a cycle where only the retraction is entered', () => {
-    const cycles = passing().cycles.map((c, i) => (i === 1 ? { ...c, retracted: true } : c));
+  it('counts a cycle where only the leakage is entered, N/A included', () => {
+    const cycles = passing().cycles.map((c, i) => (i === 1 ? { ...c, leakage: 'NA' as const } : c));
     expect(judge({ ...passing(), testType: 'DOUBLE_ACTING', cycles }).missing).toContain("AFRI-1420 i: cycle 2's extend pressure");
   });
 

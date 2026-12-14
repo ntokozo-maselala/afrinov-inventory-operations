@@ -31,6 +31,8 @@ const record = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 let current: ReturnType<typeof record>;
+/** A handwritten sheet of a pressure test, as its record lists it (ADR-083). */
+const handwritten = (id: string, fileName: string) => ({ id, fileName, contentType: 'application/pdf', size: 9, uploadedAt: '2026-10-28T10:00:00.000Z', signedCopy: true, uploadedBy: { id: 'u-qe', name: 'M. Khoza' } });
 const planFigures = { stages: [{ steps }], client: 'Northam Platinum', clientOrderNumber: '4500606170', item: 'Hot Air Distribution Outlet Manifold', quantity: '90', drawingNumber: 'AFRI-05CB-032-D002' };
 let plansNow: { approved: typeof planFigures | null; draft: typeof planFigures | null };
 
@@ -347,14 +349,26 @@ describe("A project's records", () => {
     // As kept before ADR-067: the cylinder's type instead of the test; it opens as a single acting cylinder test.
     const sheet = {
       serialNo: 'AFRI-1420 i', description: 'Cylinder', cylinderType: 'SINGLE_ACTING', bore: '82', rod: '80', stroke: '230', operatingPressure: '4', testPressure: '10', hydraulicFluid: 'ISO VG 46',
-      cycles: Array.from({ length: 5 }, () => ({ extendPressure: '', strokeAchieved: '', leakage: null, retracted: null, remarks: '' })),
+      cycles: Array.from({ length: 5 }, () => ({ extendPressure: '', strokeAchieved: '', leakage: null, retracted: null, remarks: '' })), // retracted: as kept before ADR-083, ignored
       staticTest: { testPressure: '', holdTime: '', pressureDrop: '', leakage: null, rodMovement: null },
       checks: {},
     };
     current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'OPEN', title: 'Hydraulic cylinder test, AFRI-1420 i', fields: { sheets: [sheet], technician: null, testDate: null } });
     renderDialog();
     const dialog = await screen.findByRole('dialog', { name: /HCT-1404-001/ });
-    const test = within(dialog).getByRole('region', { name: 'Pressure test' });
+    let test = within(dialog).getByRole('region', { name: 'Pressure test' });
+    // ADR-083: the blank sheet is printed for the floor, and nothing is submitted before its handwritten copy is uploaded.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Print blank test sheet' }));
+    expect(mockDownload).toHaveBeenCalledWith('/quality-records/r-1/print', 'HCT-1404-001.pdf');
+    expect(within(test).getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(within(test).getByText(/Upload the handwritten sheet of attempt 1 first/)).toBeInTheDocument();
+    expect(within(test).queryByText('Retracted')).not.toBeInTheDocument();
+    const scan = new File(['%PDF-1.4'], 'sheet-1.pdf', { type: 'application/pdf' });
+    current = { ...current, files: [handwritten('f-h1', 'sheet-1.pdf')] as never };
+    fireEvent.change(within(test).getByLabelText('Upload handwritten sheet'), { target: { files: [scan] } });
+    await waitFor(() => expect(mockSigned).toHaveBeenCalledWith('r-1', scan));
+    await waitFor(() => expect(within(within(dialog).getByRole('region', { name: 'Handwritten sheet' })).getByRole('button', { name: 'sheet-1.pdf' })).toBeInTheDocument());
+    test = within(dialog).getByRole('region', { name: 'Pressure test' });
     expect(within(test).getByLabelText('Test')).toHaveValue('SINGLE_ACTING');
     fireEvent.change(within(test).getByLabelText(/Tested by/), { target: { value: 'S. Phiri' } });
     fireEvent.change(within(test).getByLabelText('AFRI-1420 i cycle 1 extend pressure'), { target: { value: '10' } });
@@ -372,16 +386,21 @@ describe("A project's records", () => {
     expect(within(test).getByText('Fail: an NCR is raised on submitting')).toBeInTheDocument();
     fireEvent.change(within(test).getByLabelText(/^Pressure drop/), { target: { value: '0' } });
     expect(within(test).getByText('Pass')).toBeInTheDocument();
+    // N/A, as written on the sheet, fails nothing.
+    fireEvent.click(within(test).getByLabelText('AFRI-1420 i pressure drop N/A'));
+    expect(within(test).getByLabelText(/^Pressure drop/)).toBeDisabled();
+    fireEvent.change(within(test).getByLabelText('AFRI-1420 i static test leakage'), { target: { value: 'na' } });
+    expect(within(test).getByText('Pass')).toBeInTheDocument();
     fireEvent.click(within(test).getByRole('button', { name: 'Submit' }));
     const confirm = await screen.findByRole('dialog', { name: 'Submit the test?' });
     expect(within(confirm).getByText(/AFRI-1420 i: pass/)).toBeInTheDocument();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Submit' }));
-    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-records/r-1/actions', { action: 'SUBMIT', data: expect.objectContaining({ technician: 'S. Phiri', sheets: [expect.objectContaining({ staticTest: expect.objectContaining({ pressureDrop: '0' }) })] }) }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-records/r-1/actions', { action: 'SUBMIT', data: expect.objectContaining({ technician: 'S. Phiri', sheets: [expect.objectContaining({ staticTest: expect.objectContaining({ pressureDrop: 'N/A', leakage: 'NA' }) })] }) }));
   });
 
   it('enters a mechanical seal test on its own sheet, and fails it on a leak (ADR-067)', async () => {
     const sheet = { serialNo: 'AFRI-1437', description: 'Mechanical seal', testType: 'MECHANICAL_SEAL', testPressure: '5', sealType: 'Mechanical seal 3AG-01', testMedium: 'Water', waterTest: { testPressure: '', holdTime: '', leakage: null, remarks: '' }, checks: {} };
-    current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1437-001', status: 'OPEN', title: 'Pressure test, AFRI-1437', fields: { sheets: [sheet], technician: null, testDate: null } });
+    current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1437-001', status: 'OPEN', title: 'Pressure test, AFRI-1437', fields: { sheets: [sheet], technician: null, testDate: null }, files: [handwritten('f-h1', 'sheet-1.pdf')] });
     renderDialog();
     const dialog = await screen.findByRole('dialog', { name: /HCT-1437-001/ });
     const test = within(dialog).getByRole('region', { name: 'Pressure test' });
@@ -413,11 +432,11 @@ describe("A project's records", () => {
     const base = { description: 'Cylinder', testType: 'SINGLE_ACTING', bore: '82', rod: '80', stroke: '230', operatingPressure: '4', testPressure: '10', hydraulicFluid: 'ISO VG 46' };
     const passed = { ...base, serialNo: 'AFRI-1420 i', cycles: [{ extendPressure: '10', strokeAchieved: '230', leakage: false, remarks: '' }], staticTest: { testPressure: '10', holdTime: '20 min', pressureDrop: '0', leakage: false, rodMovement: 'SMOOTH' }, checks, result: 'PASS', failures: [], attempt: 1 };
     const waiting = { ...base, serialNo: 'AFRI-1420 ii', cycles: [], staticTest: { testPressure: '', holdTime: '', pressureDrop: '', leakage: null, rodMovement: null }, checks: {}, ncrRef: 'NCR-1404-001' };
-    const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheets: [
+    const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [
       { serialNo: 'AFRI-1420 i', description: 'Cylinder', result: 'PASS', failures: [] },
       { serialNo: 'AFRI-1420 ii', description: 'Cylinder', result: 'FAIL', failures: ['the pressure dropped 0.5 bar in the static test'], ncrRef: 'NCR-1404-001' },
     ] }];
-    current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'OPEN', title: 'Pressure test, AFRI-1420 i, AFRI-1420 ii', fields: { sheets: [passed, waiting], attempts, technician: 'S. Phiri', testDate: null } });
+    current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'OPEN', title: 'Pressure test, AFRI-1420 i, AFRI-1420 ii', fields: { sheets: [passed, waiting], attempts, technician: 'S. Phiri', testDate: null }, files: [handwritten('f-h1', 'sheet-1.pdf')] });
     renderDialog();
     const dialog = await screen.findByRole('dialog', { name: /HCT-1404-001/ });
     const test = within(dialog).getByRole('region', { name: 'Pressure test' });
@@ -430,24 +449,48 @@ describe("A project's records", () => {
     const listed = within(test).getByRole('region', { name: 'Attempts' });
     expect(within(listed).getByText(/AFRI-1420 ii: fail, NCR-1404-001/)).toBeInTheDocument();
     expect(within(listed).getByText('AFRI-1420 i: pass')).toBeInTheDocument();
+    // ADR-083: attempt 1 keeps its own handwritten sheet; the retest waits for a new one.
+    expect(within(listed).getByRole('button', { name: 'sheet-1.pdf' })).toBeInTheDocument();
+    expect(within(test).getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(within(test).getByText(/Upload the handwritten sheet of attempt 2 first/)).toBeInTheDocument();
     // Only the retested cylinder counts towards what is still to fill in.
     expect(within(test).getByText(/Still to fill in: AFRI-1420 ii: /)).toBeInTheDocument();
     expect(within(test).queryByText(/Still to fill in: AFRI-1420 i: /)).not.toBeInTheDocument();
   });
 
-  it('prints a submitted cylinder test for the Workshop supervisor and takes the signed release (ADR-065)', async () => {
-    current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'PENDING', title: 'Hydraulic cylinder test, AFRI-1420 i',
-      fields: { sheets: [], technician: 'S. Phiri', testDate: '2026-10-28', signatures: { technician: { name: 'S. Phiri', on: '2026-10-28' }, verified: { byId: 'u-qe', by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' } } } });
+  it('issues the certificate of a submitted test, the Quality Engineer or the Workshop Manager standing in, and takes no signed copy (ADR-083)', async () => {
+    const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1420 i', description: 'Cylinder', result: 'PASS', failures: [] }] }];
+    const submitted = { kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'PENDING', title: 'Hydraulic cylinder test, AFRI-1420 i', files: [handwritten('f-h1', 'sheet-1.pdf')],
+      fields: { sheets: [], attempts, technician: 'S. Phiri', testDate: '2026-10-28', signatures: { technician: { name: 'S. Phiri', on: '2026-10-28' }, verified: { byId: 'u-qe', by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' } } } };
+    expect(recordActions(record(submitted) as never, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ issueCertificate: true, sendBackCylinder: false, uploadSigned: false });
+    expect(recordActions(record(submitted) as never, { id: 'u-x', roles: ['ADMIN'] })).toMatchObject({ issueCertificate: false });
+    expect(recordActions(record({ ...submitted, status: 'OPEN' }) as never, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ issueCertificate: false, uploadSheet: true });
+    current = record(submitted);
     renderDialog();
     const dialog = await screen.findByRole('dialog', { name: /HCT-1404-001/ });
     expect(within(dialog).getByText('M. Khoza')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Print to sign' }));
+    expect(within(dialog).getByText('Signed in ink on the handwritten sheet')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Print results' }));
     expect(mockDownload).toHaveBeenCalledWith('/quality-records/r-1/print', 'HCT-1404-001.pdf');
     expect(within(dialog).getByRole('button', { name: 'Send back' })).toBeInTheDocument();
-    // The release, signed on paper, uploaded as the test's signed copy.
-    const scan = new File(['%PDF-1.4'], 'release.pdf', { type: 'application/pdf' });
-    fireEvent.change(within(dialog).getByLabelText('Upload signed copy'), { target: { files: [scan] } });
-    await waitFor(() => expect(mockSigned).toHaveBeenCalledWith('r-1', scan));
+    expect(within(dialog).queryByLabelText('Upload signed copy')).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Upload handwritten sheet')).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Issue certificate' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Issue the pressure test certificate?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Issue certificate' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-records/r-1/actions', { action: 'ISSUE' }));
+  });
+
+  it('shows an issued certificate, its number and who issued it, and prints it (ADR-083)', async () => {
+    current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'CLOSED', title: 'Hydraulic cylinder test, AFRI-1420 i', files: [handwritten('f-h1', 'sheet-1.pdf')],
+      fields: { sheets: [], attempts: [], technician: 'S. Phiri', testDate: '2026-10-28', certificate: { number: 'AFRI-PTC-1404-001', issuedAt: '2026-10-29T08:00:00.000Z', byId: 'u-wm', by: 'D. Mokoena', as: 'WORKSHOP_MANAGER' } } });
+    renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: /HCT-1404-001/ });
+    expect(within(dialog).getByText('AFRI-PTC-1404-001')).toBeInTheDocument();
+    expect(within(dialog).getByText(/issued by D\. Mokoena, Workshop Manager for Quality/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Issue certificate' })).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Print certificate' }));
+    expect(mockDownload).toHaveBeenCalledWith('/quality-records/r-1/print', 'HCT-1404-001.pdf');
   });
 
   it('offers each report a request asks for that is not prepared yet (ADR-065)', () => {

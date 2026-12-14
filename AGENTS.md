@@ -334,10 +334,15 @@ Use these forms; the older spellings still work but are deprecated or removed.
   request for inspection of the step is open (ADR-063). The print (`quality/qcp-pdf.ts`) shows each signer's
   initials and, at the foot, names, "Signed off in system", the date and `users.phone`.
   A project is completed only with no plan still a draft and every clearance
-  on the plan in force signed. A step naming its verification document is
+  on the plan in force signed, or, for a plan signed by hand, its scan
+  uploaded (ADR-084: `quality_plans.signing` SYSTEM or HAND, chosen by the
+  Quality Engineer or the Workshop Manager, `HAND_SIGNING_ROLES`; it prints
+  blank with `?blank=true`; the scan, in `quality_plan_hand_copies`, clears
+  it at once in `completionBlocker` and `gapsOf`, and goes in the pack after
+  the plan's page; the plan in the system stays and may still be signed). A step naming its verification document is
   signed only with a record of it on the step, B and C only after A, B not
-  over an open NCR on it; the Quality Engineer may send a step back to A
-  (ADR-074): the rule is `signRefusal` in `quality/step-evidence.ts`, which the
+  over an open NCR on it; the Quality Engineer or the Workshop Manager
+  (`STEP_SEND_BACK_ROLES`, ADR-084) may send a step back to A (ADR-074): the rule is `signRefusal` in `quality/step-evidence.ts`, which the
   plan also returns per step as `waiting`, so a new path that signs, or that
   withdraws a record or removes a file, reads it there. Several steps are
   signed at once through `QualityPlanService.signMany`, all or none, by the
@@ -374,17 +379,23 @@ Use these forms; the older spellings still work but are deprecated or removed.
   double acting or mechanical seal, only its sections kept), any pressure drop
   failing a cylinder and any leak a seal, raising its NCR; each submission is
   an attempt (ADR-072, `fields.attempts`, `attemptsOf`/`forRetest`/`cylinderPages`):
-  a failed item is retested alone, a failure again added to its NCR, and the
-  Workshop supervisor's release, signed on the printed sheet once every item
-  has passed (every attempt printed), closes it on upload; a
+  a failed item is retested alone, a failure again added to its NCR. It is
+  run from a handwritten sheet (ADR-083): Print gives the blank floor sheet
+  while OPEN, the inked scan is uploaded as a signed copy (only while OPEN),
+  SUBMIT needs one and ties it to the attempt (`sheetFiles`, then not
+  removable), leakage and the pressure drop take N/A, and there is no Retracted
+  column; once every item has passed, `ISSUE` (Quality Engineer, or Workshop
+  Manager standing in) writes `fields.certificate` (`AFRI-PTC-<job>-NNN`,
+  `certificateNumber`) and closes it; in the pack its sheets go in, then the
+  certificate. A test closed before ADR-083 by an uploaded release keeps that; a
   request closes once every report it asks for (`reportsAskedFor`) is closed. Requests stay
   out of the data pack (`NOT_IN_PACK`). A project is completed only with no NCR open. Files are PDF, JPEG or PNG up to
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 110, 109, 108, 107, 106, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 112, 111, 110, 109, 108, 107, 106, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
   82, 81, 80, 77; 105, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
-  `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 105 again for their later values, then 110.
+  `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 105 again for their later values, then 110, 111 and 112.
   A document's section is a row of `quality_document_sections` (ADR-079,
   migration 110), one list for every project: added while filing, kept by
   the Quality Engineer (`DocumentSectionService`), retired and never
@@ -421,13 +432,24 @@ Use these forms; the older spellings still work but are deprecated or removed.
   many routes answer any signed-in person: a new route a client must reach goes
   on that list, with its project checked. `CLIENT` is never combined with
   another role. In the app, `isClientOnly` shows them Quality Control alone.
+  The Quality Engineer or the Workshop Manager also invites one from the plan
+  in force (ADR-085, `quality/client-invite.service.ts`, migration 112): an
+  address and steps with a column-C check; the link (`/client-invite#token`,
+  only its SHA-256 kept) is given once and emailed by the sender, as the
+  platform sends no mail. `POST /client-invites/preview` and `/accept` are
+  public, accept on the sign-in rate limit (`STRICT_AUTH_PATHS`); accepting
+  makes a client-only account or checks an existing one's password through
+  `AuthService.login`. A person who came by invite signs only the steps of
+  their invites on the plan in force (`invitedStepsOf`, read by any path
+  that signs column C); one given the project by an Admin, every step.
 - **A form printed for signing comes back as its signed copy (ADR-054).** A
   COC prints from `quality/forms-pdf.ts`, as do the concession (QAS-003), the
   request for inspection (QAS-008) and the Dimensional Inspection Report, which are signed on screen
   (the logo is `afrinov-logo.ts`); the scan is a record file with
   `signed_copy`, and in the pack the latest one goes in alone, never the
-  unsigned page; without it a COC or pressure test stays out of the pack and
-  is a gap (`SIGNED_FORMS`, `notSignedYet`, ADR-078). A report signed on paper
+  unsigned page; without it a COC stays out of the pack and is a gap
+  (`SIGNED_FORMS`, `notSignedYet`, ADR-078; a pressure test left it in ADR-083
+  and is a gap until its certificate is issued). A report signed on paper
   before ADR-064 still closes from its scan with a disposition per part (ADR-059).
 - **Project Control measures a job against what Sales sold it for (ADR-060).**
   A project's budget is an approved Sales RFQ accepted once the client orders

@@ -245,7 +245,8 @@ export function parseErrorBody(data: unknown, status: number, headerRequestId?: 
 /** The login endpoint is the one place a 401 is about the credentials the user
  * just typed, not about a session that has ended. */
 function isLoginRequest(path: string): boolean {
-  return path.startsWith('/auth/login');
+  // Accepting a client's invite signs in too (ADR-085): a wrong password there is not a session ending.
+  return path.startsWith('/auth/login') || path.startsWith('/client-invites/accept');
 }
 
 async function realRequest<T>(method: string, path: string, body?: unknown, options?: RequestOptions): Promise<T> {

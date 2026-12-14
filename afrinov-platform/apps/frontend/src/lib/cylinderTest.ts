@@ -2,8 +2,10 @@
 // src/modules/quality/cylinder-test.ts), so the screen shows what the server
 // will decide. The Quality Engineer picks each item's test:
 // - a single or double acting cylinder test passes only with every cycle at
-//   full stroke and dry (double acting: retracted as it should), no pressure
-//   drop at all, no leakage, smooth rod movement, and every final check YES;
+//   full stroke and dry, no pressure drop at all, no leakage, smooth rod
+//   movement, and every final check YES; a leakage or pressure drop written
+//   N/A on the handwritten sheet fails nothing, and there is no Retracted
+//   column (ADR-083);
 // - a mechanical seal test passes only when the seal doesn't leak and every
 //   final check is YES.
 
@@ -34,8 +36,13 @@ export type FinalCheck = (typeof FINAL_CHECKS)[number][0] | (typeof SEAL_CHECKS)
 export const checksOf = (type: TestType): ReadonlyArray<readonly [FinalCheck, string]> => (type === 'MECHANICAL_SEAL' ? SEAL_CHECKS : FINAL_CHECKS);
 export const MAX_CYCLES = 5;
 
-export interface StrokeCycle { extendPressure: string; strokeAchieved: string; leakage: boolean | null; retracted?: boolean | null; remarks: string }
-export interface StaticTest { testPressure: string; holdTime: string; pressureDrop: string; leakage: boolean | null; rodMovement: 'SMOOTH' | 'NOT_SMOOTH' | null }
+/** A cylinder's leakage as the handwritten sheet writes it: Yes, No or N/A (ADR-083); null until entered. */
+export type Leakage = boolean | 'NA' | null;
+/** A pressure drop written N/A on the sheet (ADR-083). */
+export const NOT_APPLICABLE = 'N/A';
+export const dropNotApplicable = (v: unknown) => typeof v === 'string' && v.trim().toUpperCase() === NOT_APPLICABLE;
+export interface StrokeCycle { extendPressure: string; strokeAchieved: string; leakage: Leakage; remarks: string }
+export interface StaticTest { testPressure: string; holdTime: string; pressureDrop: string; leakage: Leakage; rodMovement: 'SMOOTH' | 'NOT_SMOOTH' | null }
 export interface WaterTest { testPressure: string; holdTime: string; leakage: boolean | null; remarks: string }
 /**
  * An item's sheet as entered on screen: every section is kept, so changing the test loses nothing typed; the server
@@ -58,11 +65,15 @@ export interface TestSheet {
 /** One attempt at the test (ADR-072): the sheets tested in it as submitted, who tested them and when, and Quality's verification. */
 export interface TestAttempt {
   number: number; technician: string; testDate: string; verified: { by: string; at: string };
+  /** The files of the attempt's handwritten sheet (ADR-083). */
+  sheetFiles?: string[];
   sheets: Array<{ serialNo: string; description: string; result?: 'PASS' | 'FAIL'; failures?: string[]; ncrRef?: string | null }>;
 }
 export interface CylinderSignatures { technician?: { name: string; on: string }; verified?: { byId: string; by: string; at: string } }
+/** The Pressure Test Certificate (ADR-083): issued once every item has passed, by the Quality Engineer or the Workshop Manager standing in. */
+export interface TestCertificate { number: string; issuedAt: string; by: string; as: 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER' }
 
-export const blankCycle = (): StrokeCycle => ({ extendPressure: '', strokeAchieved: '', leakage: null, retracted: null, remarks: '' });
+export const blankCycle = (): StrokeCycle => ({ extendPressure: '', strokeAchieved: '', leakage: null, remarks: '' });
 export const blankSheet = (serialNo: string, description: string): TestSheet => ({
   serialNo, description, testType: 'SINGLE_ACTING', testPressure: '',
   bore: '', rod: '', stroke: '', operatingPressure: '', hydraulicFluid: '',
@@ -77,7 +88,11 @@ export const blankSheet = (serialNo: string, description: string): TestSheet => 
 export function sheetOf(stored: Partial<TestSheet> & { cylinderType?: string; serialNo: string; description: string }): TestSheet {
   const blank = blankSheet(stored.serialNo, stored.description);
   const testType = stored.testType && TEST_TYPES.includes(stored.testType) ? stored.testType : stored.cylinderType === 'DOUBLE_ACTING' ? 'DOUBLE_ACTING' : 'SINGLE_ACTING';
-  const cycles = Array.from({ length: MAX_CYCLES }, (_, i) => ({ ...blankCycle(), ...stored.cycles?.[i] }));
+  // A retraction kept from a sheet entered before ADR-083 is dropped: the sheet has no Retracted column.
+  const cycles = Array.from({ length: MAX_CYCLES }, (_, i) => {
+    const { extendPressure = '', strokeAchieved = '', leakage = null, remarks = '' } = stored.cycles?.[i] ?? {};
+    return { extendPressure, strokeAchieved, leakage, remarks };
+  });
   const sheet: TestSheet = {
     ...blank, ...stored, testType, cycles,
     staticTest: { ...blank.staticTest, ...stored.staticTest },
@@ -134,7 +149,7 @@ export function judge(sheet: TestSheet): { missing: string[]; failures: string[]
   if (amountOf(sheet.rod) === null) missing.push(`${name}: the rod diameter`);
   if (amountOf(sheet.operatingPressure) === null) missing.push(`${name}: the operating pressure`);
   if (!sheet.hydraulicFluid?.trim()) missing.push(`${name}: the hydraulic fluid`);
-  const cycles = sheet.cycles.filter((c) => c.extendPressure || c.strokeAchieved || (c.leakage !== null && c.leakage !== undefined) || (c.retracted !== null && c.retracted !== undefined) || c.remarks);
+  const cycles = sheet.cycles.filter((c) => c.extendPressure || c.strokeAchieved || (c.leakage !== null && c.leakage !== undefined) || c.remarks);
   if (cycles.length === 0) missing.push(`${name}: at least one stroke cycle`);
   cycles.forEach((c, i) => {
     const n = i + 1;
@@ -144,16 +159,13 @@ export function judge(sheet: TestSheet): { missing: string[]; failures: string[]
     if (c.leakage === null || c.leakage === undefined) missing.push(`${name}: whether cycle ${n} leaked`);
     if (stroke !== null && achieved !== null && achieved < stroke) failures.push(`cycle ${n} reached ${achieved} mm of the ${stroke} mm stroke`);
     if (c.leakage === true) failures.push(`cycle ${n} leaked`);
-    if (sheet.testType === 'DOUBLE_ACTING') {
-      if (c.retracted === null || c.retracted === undefined) missing.push(`${name}: whether cycle ${n} retracted`);
-      if (c.retracted === false) failures.push(`cycle ${n} did not retract as it should`);
-    }
   });
   const s = sheet.staticTest;
   if (amountOf(s.testPressure) === null) missing.push(`${name}: the static test pressure`);
   if (!s.holdTime?.trim()) missing.push(`${name}: the hold time`);
-  const drop = amountOf(s.pressureDrop);
-  if (drop === null) missing.push(`${name}: the pressure drop (0 if none)`);
+  const dropNa = dropNotApplicable(s.pressureDrop);
+  const drop = dropNa ? null : amountOf(s.pressureDrop);
+  if (drop === null && !dropNa) missing.push(`${name}: the pressure drop (0 if none, or N/A)`);
   if (s.leakage === null || s.leakage === undefined) missing.push(`${name}: whether the static test leaked`);
   if (!s.rodMovement) missing.push(`${name}: the rod movement`);
   if (drop !== null && drop !== 0) failures.push(`the pressure dropped ${drop} bar in the static test`);

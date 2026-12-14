@@ -81,14 +81,18 @@ const PLURAL: Record<RecordKind, string> = {
 };
 export const KIND_PLURAL = (k: RecordKind) => PLURAL[k];
 export const KIND_SHORT: Record<RecordKind, string> = { NCR: 'NCR', CONCESSION: 'Concession', TECHNICAL_QUERY: 'TQ', COC: 'COC', DOCUMENT: 'Document', INSPECTION_REPORT: 'Inspection', INSPECTION_REQUEST: 'RFI', CYLINDER_TEST: 'Pressure test' };
-/** Printed from the system, signed and stamped on paper, the signed copy uploaded (ADR-054). A concession (ADR-062) and an inspection report (ADR-064) are signed on screen. */
-export const SIGNED_FORMS: RecordKind[] = ['COC', 'CYLINDER_TEST'];
+/**
+ * Printed from the system, signed and stamped on paper, the signed copy uploaded (ADR-054). A concession (ADR-062) and
+ * an inspection report (ADR-064) are signed on screen; a pressure test takes its handwritten sheets and is certified
+ * on screen (ADR-083).
+ */
+export const SIGNED_FORMS: RecordKind[] = ['COC'];
 /** The reports prepared from a request (ADR-063, ADR-065). */
 export const REPORT_KINDS: RecordKind[] = ['INSPECTION_REPORT', 'CYLINDER_TEST'];
 /** What the button on a request says for each report it asks for. */
 export const PREPARE_LABEL: Partial<Record<RecordKind, string>> = { INSPECTION_REPORT: 'Prepare inspection report', CYLINDER_TEST: 'Prepare pressure test' };
 /** Printed from the system: the signed forms, a concession with its approvals, and a request for inspection. */
-export const PRINTED_FORMS: RecordKind[] = [...SIGNED_FORMS, 'INSPECTION_REPORT', 'CONCESSION', 'INSPECTION_REQUEST'];
+export const PRINTED_FORMS: RecordKind[] = [...SIGNED_FORMS, 'CYLINDER_TEST', 'INSPECTION_REPORT', 'CONCESSION', 'INSPECTION_REQUEST'];
 
 /** The kinds of inspection FORM-AFRI-QAS-008 ticks (ADR-063). */
 export const INSPECTION_TYPES = [
@@ -178,10 +182,13 @@ export const CONCESSION_AFFECTS = ['SAFETY', 'INTERCHANGEABILITY', 'STRENGTH', '
 export const word = (v: string) => (v.charAt(0) + v.slice(1).toLowerCase()).replace(/_/g, ' ');
 
 const EVENT_LABEL: Record<string, string> = {
-  RAISE: 'Raised', REQUEST: 'Requested', RELEASED: 'Signed release uploaded: closed', REPORT_CLOSED: 'A report closed',  MEASURE: 'Readings saved', SUBMIT: 'Submitted', REVIEW: 'Reviewed', SEND_BACK: 'Sent back to be measured again', NCR_RAISED: 'NCR raised', REPORT_PREPARED: 'Inspection report prepared', INSPECTED: 'Inspected: its report closed', ISSUE: 'Issued', FILE: 'Filed', PREPARE: 'Prepared', ADD_SIGNED_COPY: 'Signed copy uploaded', EDIT: 'Changed', CORRECT: 'Corrective action recorded', NOT_EFFECTIVE: 'Action not effective, reopened', NOT_SATISFIED: 'Originator not satisfied, reopened',
+  RAISE: 'Raised', REQUEST: 'Requested', RELEASED: 'Signed release uploaded: closed', REPORT_CLOSED: 'A report closed',  MEASURE: 'Readings saved', SUBMIT: 'Submitted', REVIEW: 'Reviewed', SEND_BACK: 'Sent back to be measured again', NCR_RAISED: 'NCR raised', REPORT_PREPARED: 'Inspection report prepared', INSPECTED: 'Inspected: its report closed', ISSUE: 'Issued', ADD_HANDWRITTEN_SHEET: 'Handwritten sheet uploaded', FILE: 'Filed', PREPARE: 'Prepared', ADD_SIGNED_COPY: 'Signed copy uploaded', EDIT: 'Changed', CORRECT: 'Corrective action recorded', NOT_EFFECTIVE: 'Action not effective, reopened', NOT_SATISFIED: 'Originator not satisfied, reopened',
   CLOSE: 'Closed', FILE_UNDER: 'Filed under another index item', APPROVE: 'Recorded as approved', REJECT: 'Recorded as rejected', ANSWER: 'Answered', WITHDRAW: 'Withdrawn', ADD_FILE: 'File added', REMOVE_FILE: 'File removed',
 };
 export const eventLabel = (action: string, data: unknown) => {
+  // ADR-083: a pressure test's certificate, by its number and the role it was issued in.
+  const certificate = (data as { certificate?: string } | null)?.certificate;
+  if (action === 'ISSUE' && certificate) return `Certificate ${certificate} issued${(data as { as?: string }).as === 'WORKSHOP_MANAGER' ? ' by the Workshop Manager, for Quality' : ''}`;
   const as = (data as { as?: string } | null)?.as;
   const file = (data as { fileName?: string } | null)?.fileName;
   const report = (data as { report?: string } | null)?.report;
@@ -248,10 +255,15 @@ export function recordActions(record: QualityRecord, user: User) {
     approveRows: concessionRowsFor(record, user),
     rejectAs: concessionRejectRow(record, user),
     answer: record.kind === 'TECHNICAL_QUERY' && record.status === 'OPEN' && qe,
-    print: PRINTED_FORMS.includes(record.kind),
-    uploadSigned: SIGNED_FORMS.includes(record.kind) && (qe || wm) && (record.kind === 'COC' ? record.status === 'ISSUED' : record.status === 'PENDING'),
+    // A pressure test prints its blank sheet while open and its certificate once issued (ADR-083).
+    print: PRINTED_FORMS.includes(record.kind) && (!cylinder || record.status !== 'WITHDRAWN'),
+    uploadSigned: SIGNED_FORMS.includes(record.kind) && (qe || wm) && record.status === 'ISSUED',
+    // ADR-083: the handwritten sheet of the attempt being entered, uploaded while the test is open.
+    uploadSheet: cylinder && record.status === 'OPEN' && (qe || wm),
     enterCylinder: cylinder && record.status === 'OPEN' && qe,
-    sendBackCylinder: cylinder && record.status === 'PENDING' && qe && !record.files.some((f) => f.signedCopy),
+    sendBackCylinder: cylinder && record.status === 'PENDING' && qe,
+    // ADR-083: the certificate, by the Quality Engineer or the Workshop Manager standing in, once every item has passed.
+    issueCertificate: cylinder && record.status === 'PENDING' && (qe || wm),
     closeReport: report && record.status === 'OPEN' && qe && onPaper,
     measure: report && record.status === 'OPEN' && qe && !onPaper,
     review: pending && internal && !reviewed && qe,

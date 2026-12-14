@@ -5,7 +5,8 @@
 // a change is a revision that supersedes it; the plan in force printed for
 // signing on paper and its signed copy uploaded (ADR-056), which a project's
 // completion waits for; who may see and change plans; and the rollbacks of
-// migrations 77, 85 and 86.
+// migrations 77, 85, 86 and 111 (a plan signed by hand, ADR-084: see
+// quality-plans-by-hand.real-http.test.ts).
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -38,6 +39,10 @@ const ROLLBACK_107 = resolve(process.cwd(), 'prisma/rollbacks/20260101000107_ste
 const MIGRATION_107 = resolve(process.cwd(), 'prisma/migrations/20260101000107_step_send_backs/migration.sql');
 const ROLLBACK_109 = resolve(process.cwd(), 'prisma/rollbacks/20260101000109_send_backs_no_truncate.sql');
 const MIGRATION_109 = resolve(process.cwd(), 'prisma/migrations/20260101000109_send_backs_no_truncate/migration.sql');
+const ROLLBACK_112 = resolve(process.cwd(), 'prisma/rollbacks/20260101000112_client_invites.sql');
+const MIGRATION_112 = resolve(process.cwd(), 'prisma/migrations/20260101000112_client_invites/migration.sql');
+const ROLLBACK_111 = resolve(process.cwd(), 'prisma/rollbacks/20260101000111_plan_signed_by_hand.sql');
+const MIGRATION_111 = resolve(process.cwd(), 'prisma/migrations/20260101000111_plan_signed_by_hand/migration.sql');
 const ROLLBACK_85 = resolve(process.cwd(), 'prisma/rollbacks/20260101000085_quality_plan_send_back.sql');
 const MIGRATION_85 = resolve(process.cwd(), 'prisma/migrations/20260101000085_quality_plan_send_back/migration.sql');
 class LookedOnly extends Error {}
@@ -439,7 +444,8 @@ describe('Quality Control Plans over real HTTP', () => {
     const stepOf = (p: { stages: Array<{ steps: Array<{ id: string }> }> }) => p.stages.flatMap((st) => st.steps).find((st) => st.id === first.id)! as unknown as { signOffs: Record<string, unknown>; sentBack: { note: string; by: { id: string } } | null; openNcrs: string[]; records: Array<{ id: string; number: string; evidence: boolean; files: number }> };
     expect((await sendBack(quality, 'Nothing signed yet')).status).toBe(409);
     expect((await sign(workshop, 'A')).status).toBe(201);
-    expect((await sendBack(workshop, 'Not theirs to send')).status).toBe(403);
+    // ADR-084: the Quality Engineer or the Workshop Manager sends a step back; nobody else.
+    expect((await sendBack(storeman, 'Not theirs to send')).status).toBe(403);
     expect((await sendBack(quality, '   ')).status).toBe(400);
     const sent = await sendBack(quality, 'The drawing filed is Rev 0: file the Rev 1 the client approved');
     expect(sent.status).toBe(200);
@@ -452,6 +458,11 @@ describe('Quality Control Plans over real HTTP', () => {
     await expect(prisma.qualityStepSendBack.update({ where: { id: kept.id }, data: { note: 'changed' } })).rejects.toThrow(/only added/);
     await expect(prisma.qualityStepSendBack.delete({ where: { id: kept.id } })).rejects.toThrow(/only added/);
     // Signed again, the note is no longer shown.
+    expect(stepOf((await sign(workshop, 'A')).body).sentBack).toBeNull();
+    // The Workshop Manager sends it back too (ADR-084), and it is signed again.
+    const byWorkshop = await sendBack(workshop, 'Signed before the drawing was filed: file it, then sign');
+    expect(byWorkshop.status).toBe(200);
+    expect(stepOf(byWorkshop.body).sentBack).toMatchObject({ by: { id: workshopId } });
     expect(stepOf((await sign(workshop, 'A')).body).sentBack).toBeNull();
 
     // The only record of a signed step stays: neither withdrawn nor left without its file.
@@ -616,6 +627,24 @@ describe('Quality Control Plans over real HTTP', () => {
     await expect(attempt).rejects.toThrow(/rows are only added/);
   });
 
+  it('rolls migration 111 back and forward again, inside a transaction it then undoes', async () => {
+    const shape = async (db: Pick<typeof prisma, '$queryRaw'>) => (await db.$queryRaw<Array<{ n: number }>>`SELECT
+      (SELECT count(*) FROM pg_tables WHERE tablename = 'quality_plan_hand_copies')
+      + (SELECT count(*) FROM information_schema.columns WHERE table_name = 'quality_plans' AND column_name = 'signing')
+      + (SELECT count(*) FROM pg_type WHERE typname = 'QualityPlanSigning') AS n`)[0]!.n;
+    const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_111)) await tx.$executeRawUnsafe(statement);
+      expect(Number(await shape(tx))).toBe(0);
+      // Safe to run twice.
+      for (const statement of statements(ROLLBACK_111)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_111)) await tx.$executeRawUnsafe(statement);
+      expect(Number(await shape(tx))).toBe(3);
+      throw new LookedOnly();
+    }, { timeout: 30_000 });
+    await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+    expect(Number(await shape(prisma))).toBe(3);
+  });
+
   it('rolls migrations 109 and 107 back and forward again, inside a transaction it then undoes', async () => {
     const table = async (db: Pick<typeof prisma, '$queryRaw'>) =>
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name = 'quality_step_send_backs'`)[0]!.n;
@@ -725,6 +754,8 @@ describe('Quality Control Plans over real HTTP', () => {
       (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE p.code IN ('view:quality', 'manage:quality')`)[0]!.n;
     const before = await grants(prisma);
     const attempt = prisma.$transaction(async (tx) => {
+      for (const statement of statements(ROLLBACK_112)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(ROLLBACK_111)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_109)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_107)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(ROLLBACK_99)) await tx.$executeRawUnsafe(statement);
@@ -750,6 +781,8 @@ describe('Quality Control Plans over real HTTP', () => {
       for (const statement of statements(MIGRATION_99)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_107)) await tx.$executeRawUnsafe(statement);
       for (const statement of statements(MIGRATION_109)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_111)) await tx.$executeRawUnsafe(statement);
+      for (const statement of statements(MIGRATION_112)) await tx.$executeRawUnsafe(statement);
       expect(await tables(tx)).toBe(2);
       expect(await grants(tx)).toBeGreaterThanOrEqual(6);
       throw new LookedOnly();

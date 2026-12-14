@@ -135,6 +135,22 @@ export async function login(email: string, password: string): Promise<LoginResul
 }
 
 /**
+ * Accepts a client's invite (ADR-085): a name and new password make the account, or the password of the client
+ * account already made; either way the person is signed in, landing on the plan they were invited to.
+ */
+export async function acceptClientInvite(token: string, name: string | null, password: string, landingPath: string): Promise<LoginResult> {
+  try {
+    const res = await api.post<{ token: string; user: AuthUser }>('/client-invites/accept', { token, name, password });
+    setToken(res.token);
+    return { user: res.user, landingPath };
+  } catch (err) {
+    if (isApiError(err) && err.code === 'UNAUTHENTICATED') throw { code: 'UNAUTHENTICATED', message: 'That password is not right for this account.' } as ApiError;
+    if (isApiError(err) && err.code === 'TOO_MANY_REQUESTS') throw { code: 'TOO_MANY_REQUESTS', message: 'Too many tries. Wait a few minutes and try again.' } as ApiError;
+    throw err;
+  }
+}
+
+/**
  * Validate a (email, password) pair against the demo flow without exposing
  * the password via return value. Used by the "Use demo credentials"
  * helper to confirm the configured demo pair is set, and by tests.

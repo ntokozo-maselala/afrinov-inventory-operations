@@ -33,6 +33,8 @@ export interface PackInput {
     drawingNumber: string | null; drawingRevision: string | null;
     /** The plan's page: its signed scan (signed), else the plan as printed for signing. */
     page: PackFile; signed: boolean;
+    /** ADR-084: the scan of the plan signed by hand, after the system's plan. */
+    signedByHand?: PackFile | null;
   };
   /**
    * The index the pack follows: its scan when signed on paper; otherwise drawn as the form, with the sign-offs given in
@@ -61,13 +63,6 @@ function draw(body: (doc: PDFKit.PDFDocument) => void, layout: 'portrait' | 'lan
     }
   });
 }
-
-/**
- * The Afrinov mark, faded, as the paper pack's cover and dividers carry it: the green
- * leaf and the crimson flame split by the midrib, with the flame's light stripes.
- * Drawn from apps/frontend/src/assets/icon/afrinov-mark.svg (a 64-unit box, the mark
- * centred on (32, 30.5)), `height` points tall, centred on (cx, cy).
- */
 
 /** The paper pack's foot of page: "Afrinov (Pty) Ltd" on a rule, the small logo at its end. */
 function foot(doc: PDFKit.PDFDocument) {
@@ -214,6 +209,14 @@ export async function buildDataPackPdf(p: PackInput): Promise<{ pdf: Buffer; pag
   } catch {
     problems.push(`${p.plan.number}: the signed plan could not be read`);
     await appendTo(rest, await draw((doc) => divider(doc, 'The signed plan could not be read: open it from the plan')));
+  }
+  if (p.plan.signedByHand) {
+    try {
+      await appendFileTo(rest, p.plan.signedByHand);
+    } catch {
+      problems.push(`${p.plan.number}: the hand-signed plan could not be read`);
+      await appendTo(rest, await draw((doc) => divider(doc, 'The hand-signed plan could not be read: upload it again')));
+    }
   }
 
   for (const s of p.sections) {

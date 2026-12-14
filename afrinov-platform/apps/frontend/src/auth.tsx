@@ -20,7 +20,7 @@ import {
   type ReactNode,
 } from 'react';
 import { api, FRONTEND_ONLY, getToken, isApiError, setToken, SESSION_EXPIRED_EVENT, type SessionExpiredDetail } from './api/client';
-import { changePassword as serviceChangePassword, login as serviceLogin, type AuthUser } from './api/authService';
+import { acceptClientInvite as serviceAcceptInvite, changePassword as serviceChangePassword, login as serviceLogin, type AuthUser } from './api/authService';
 
 export type { AuthUser } from './api/authService';
 export { landingPathFor } from './api/landingPath';
@@ -74,6 +74,8 @@ export interface AuthContextValue {
    * sign-in page can explain why the user is suddenly signed out. */
   sessionExpired: boolean;
   login: (email: string, password: string) => Promise<{ user: AuthUser; landingPath: string }>;
+  /** Accepts a client's invite and signs in as that client (ADR-085), landing where given. */
+  acceptClientInvite: (token: string, name: string | null, password: string, landingPath: string) => Promise<{ user: AuthUser; landingPath: string }>;
   /**
    * Where the last sign-in should land (by role or the Settings choice). The
    * sign-in page and the guard that moves a signed-in user off it both go here,
@@ -181,6 +183,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return result;
   }, []);
 
+  const acceptClientInvite = useCallback(async (token: string, name: string | null, password: string, path: string) => {
+    const result = await serviceAcceptInvite(token, name, password, path);
+    setLandingPath(result.landingPath);
+    setUser(result.user);
+    writePersistedSession(result.user, result.landingPath);
+    setSessionExpired(false);
+    return result;
+  }, []);
+
   const logout = useCallback(() => {
     // On the sign-in log (system audit F3), and the server ends the sign-in so
     // a copy of the token stops working (F7). Best-effort and never retried:
@@ -201,8 +212,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, sessionExpired, landingPath, login, logout, changePassword }),
-    [user, loading, sessionExpired, landingPath, login, logout, changePassword],
+    () => ({ user, loading, sessionExpired, landingPath, login, acceptClientInvite, logout, changePassword }),
+    [user, loading, sessionExpired, landingPath, login, acceptClientInvite, logout, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

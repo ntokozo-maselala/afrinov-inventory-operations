@@ -19,6 +19,8 @@ const RULES: Rule[] = [
   { method: 'GET', path: new RegExp(`^${P}/quality-plans$`) },
   { method: 'GET', path: new RegExp(`^${P}/quality-plans/(?!waiting$|template$)[^/]+(/print)?$`) },
   { method: 'GET', path: new RegExp(`^${P}/projects/([^/]+)/quality-plans$`) },
+  // ADR-084: the hand-signed scan of a plan they see; the route checks the project.
+  { method: 'GET', path: new RegExp(`^${P}/quality-plan-signed-copies/[^/]+$`) },
   // The project's name and client, for the plan's page: only a project they were given.
   { method: 'GET', path: new RegExp(`^${P}/projects/([^/]+)$`), project: (m) => decodeURIComponent(m[1]!) },
   // Signing column C, step by step or several at once (ADR-075, the project checked as they sign), and taking back

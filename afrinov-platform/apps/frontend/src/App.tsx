@@ -18,6 +18,8 @@ function importPage(
 }
 
 const Login = importPage(() => import('./pages/Login').then(m => ({ default: m.Login })));
+// ADR-085: the page an invite link opens, signed in or not.
+const ClientInvite = importPage(() => import('./pages/ClientInvite').then(m => ({ default: m.ClientInvite })));
 const Dashboard = importPage(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
 
 /** The Dashboard, except for a client's person, whose home is the quality plans of their projects (ADR-061). */
@@ -158,6 +160,17 @@ export function App() {
                 </Suspense>
               </ErrorBoundary>
             </PublicOnly>
+          }
+        />
+
+        <Route
+          path="/client-invite"
+          element={
+            <ErrorBoundary name="Invitation">
+              <Suspense fallback={<PageSkeleton />}>
+                <ClientInvite />
+              </Suspense>
+            </ErrorBoundary>
           }
         />
 

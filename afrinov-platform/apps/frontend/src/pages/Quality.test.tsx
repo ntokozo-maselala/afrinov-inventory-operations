@@ -1,22 +1,22 @@
 // ADR-049: each project's Quality Control Plan. The Quality Engineer drafts
 // it from the template, edits stage 3 and revises it; the Workshop Manager
-// approves it (ADR-055); the plan in force is printed, signed on paper and its
-// scan uploaded (ADR-056); the workshop, management and the project's manager
-// read it.
+// approves it (ADR-055); the plan in force is signed in the system (ADR-061) or
+// by hand, its scan uploaded (ADR-084); the workshop, management and the
+// project's manager read it.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-const { mockGet, mockPost, mockPatch, mockDel, mockDownloadFrom, auth } = vi.hoisted(() => ({
-  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn(), mockDownloadFrom: vi.fn(),
+const { mockGet, mockPost, mockPatch, mockPut, mockDel, mockDownloadFrom, mockUploadPlan, mockFetchFrom, auth } = vi.hoisted(() => ({
+  mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockPut: vi.fn(), mockDel: vi.fn(), mockDownloadFrom: vi.fn(), mockUploadPlan: vi.fn(), mockFetchFrom: vi.fn(),
   auth: { id: 'u-qe', roles: ['QUALITY_ENGINEER'] as string[] },
 }));
 vi.mock('../api/client', () => ({
-  api: { get: mockGet, post: mockPost, patch: mockPatch, del: mockDel },
+  api: { get: mockGet, post: mockPost, patch: mockPatch, put: mockPut, del: mockDel },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: auth.id, roles: auth.roles } }) }));
-vi.mock('../api/qualityFile', async (original) => ({ ...(await original<typeof import('../api/qualityFile')>()), downloadFrom: mockDownloadFrom }));
+vi.mock('../api/qualityFile', async (original) => ({ ...(await original<typeof import('../api/qualityFile')>()), downloadFrom: mockDownloadFrom, uploadPlanSignedCopy: mockUploadPlan, fetchFrom: mockFetchFrom }));
 
 const { QualityPlans, ProjectQuality, QualityWaiting } = await import('./Quality');
 const { ToastProvider } = await import('../components/Toast');
@@ -52,9 +52,11 @@ function renderProject(path = '/quality/AFRI-1404') {
 }
 
 let waitingPlans: unknown[] = [];
+let clientInvites: unknown[] = [];
 
 beforeEach(() => {
   waitingPlans = [];
+  clientInvites = [];
   auth.id = 'u-qe';
   auth.roles = ['QUALITY_ENGINEER'];
   plans = { approved: null, draft: plan(), revisions: [{ id: 'qp-0', revision: 0, status: 'DRAFT', revisionNote: null, approvedBy: null, approvedAt: null, createdAt: '2026-11-26T08:00:00.000Z' }] };
@@ -62,6 +64,7 @@ beforeEach(() => {
     if (path === '/projects/AFRI-1404') return project;
     if (path === '/projects/AFRI-1404/quality-plans') return { projectNumber: 'AFRI-1404', number: 'AFRI-02A-1404-06-05-02', ...plans };
     if (path === '/quality-plans/waiting') return waitingPlans;
+    if (path.endsWith('/client-invites')) return clientInvites;
     if (path.startsWith('/quality-plans')) return [{ id: 'qp-0', number: 'AFRI-02A-1404-06-05-02', projectNumber: 'AFRI-1404', projectName: 'Hot air manifold', projectStatus: 'ACTIVE', client: 'Northam Platinum', revision: 0, status: 'DRAFT', item: 'Hot Air Distribution Outlet Manifold', steps: 3, approvedBy: null, approvedAt: null, updatedAt: '2026-11-26T08:00:00.000Z' }];
     if (path.startsWith('/projects?')) return [project];
     return [];
@@ -70,6 +73,9 @@ beforeEach(() => {
   mockPatch.mockReset().mockResolvedValue(plan());
   mockDel.mockReset().mockResolvedValue({ id: 'qp-0', discarded: true });
   mockDownloadFrom.mockReset().mockResolvedValue(undefined);
+  mockPut.mockReset().mockResolvedValue(plan());
+  mockUploadPlan.mockReset().mockResolvedValue(plan());
+  mockFetchFrom.mockReset().mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
 });
 
 describe('who may see and approve a plan', () => {
@@ -554,6 +560,194 @@ describe('The plan in force, signed in the system', () => {
       const dialog = await screen.findByRole('dialog', { name: 'Sign-off 2.1 Traceability, column A?' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Sign-off' }));
       await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plan-steps/s-2/sign-offs', { party: 'A', remark: null }));
+    });
+  });
+
+  // ADR-084: the plan signed by hand, its scan clearing it; the plan here stays the roadmap.
+  describe('signed by hand', () => {
+    const scan = { id: 'c-1', fileName: 'QCP Rev 0 signed.pdf', contentType: 'application/pdf', size: 2048, uploadedAt: '2026-12-10T08:00:00.000Z', uploadedBy: { id: 'u-wm', name: 'D. Mokoena' } };
+    const byHand = (extra: Record<string, unknown> = {}) => approved({
+      signing: 'HAND', signedCopies: [], signedByHand: false,
+      stages: [{ stageNo: 1, name: 'Document Review', steps: [
+        step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', { signOffs: signedA }),
+        step('s-2', '1.2', 'Approval of Drawings', 'R', 'H', { verificationDocument: 'Drawing', needsEvidence: true, records: [], openNcrs: [] }),
+        step('s-3', '1.3', 'Dye Pen Test', 'H', 'H', { openNcrs: ['NCR-1404-001'] }),
+      ] }],
+      ...extra,
+    });
+
+    it('lets the Quality Engineer choose to sign the plan in force by hand', async () => {
+      renderProject();
+      const method = await screen.findByRole('group', { name: 'Signing method' });
+      expect(within(method).getByRole('button', { name: 'In the system' })).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(within(method).getByRole('button', { name: 'By hand' }));
+      await waitFor(() => expect(mockPut).toHaveBeenCalledWith('/quality-plans/qp-0/signing', { signing: 'HAND' }));
+      expect(screen.queryByRole('button', { name: 'Print to sign by hand' })).not.toBeInTheDocument();
+    });
+
+    it('prints it blank to sign by hand, warns of what is missing, and uploads the scan', async () => {
+      auth.id = 'u-wm';
+      auth.roles = ['WORKSHOP_MANAGER'];
+      plans = { approved: byHand(), draft: null, revisions: [] };
+      renderProject();
+      fireEvent.click(await screen.findByRole('button', { name: 'Print to sign by hand' }));
+      expect(mockDownloadFrom).toHaveBeenCalledWith('/quality-plans/qp-0/print?blank=true', 'AFRI-02A-1404-06-05-02 QCP Rev 0 to sign by hand.pdf');
+      // The plan as signed in the system prints too.
+      expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument();
+      const warning = screen.getByText('Before you upload the signed plan').closest('[role="alert"]')!;
+      expect(warning).toHaveTextContent('No record filed yet on step 1.2.');
+      expect(warning).toHaveTextContent('An NCR is still open on step 1.3.');
+      const file = new File(['%PDF-1.4'], 'QCP signed.pdf', { type: 'application/pdf' });
+      fireEvent.change(screen.getByLabelText('Upload signed plan'), { target: { files: [file] } });
+      await waitFor(() => expect(mockUploadPlan).toHaveBeenCalledWith('qp-0', file));
+    });
+
+    it('shows the plan signed by hand once its scan is uploaded, and opens the scan', async () => {
+      plans = { approved: byHand({ signedCopies: [scan], signedByHand: true }), draft: null, revisions: [] };
+      renderProject();
+      const scans = await screen.findByRole('region', { name: 'Hand-signed scans' });
+      expect(scans).toHaveTextContent('Signed by hand: uploaded');
+      expect(scans).toHaveTextContent('D. Mokoena');
+      // A scan keeps it signed by hand: no switch back, and no warning once it is uploaded.
+      expect(screen.queryByRole('group', { name: 'Signing method' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Before you upload the signed plan')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Upload signed plan')).toBeInTheDocument();
+      fireEvent.click(within(scans).getByRole('button', { name: 'QCP Rev 0 signed.pdf' }));
+      await waitFor(() => expect(mockFetchFrom).toHaveBeenCalledWith('/quality-plan-signed-copies/c-1'));
+    });
+
+    it('shows a reader how it is signed, without the choice or the upload', async () => {
+      auth.id = 'u-pm';
+      auth.roles = ['VIEWER'];
+      plans = { approved: byHand({ signedCopies: [scan], signedByHand: true }), draft: null, revisions: [] };
+      renderProject();
+      expect(await screen.findByRole('region', { name: 'Hand-signed scans' })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Signing method' })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Upload signed plan')).not.toBeInTheDocument();
+    });
+
+    it('shows nothing of signing by hand to a reader of a plan signed in the system', async () => {
+      auth.id = 'u-pm';
+      auth.roles = ['VIEWER'];
+      renderProject();
+      await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      expect(screen.queryByRole('region', { name: 'How the plan is signed' })).not.toBeInTheDocument();
+    });
+
+    it('lets the Workshop Manager send a step back too (ADR-084)', async () => {
+      auth.id = 'u-wm';
+      auth.roles = ['WORKSHOP_MANAGER'];
+      renderProject();
+      const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      fireEvent.click(within(table).getByRole('button', { name: 'Send 1.1 back to the workshop' }));
+      expect(await screen.findByRole('dialog', { name: 'Send step 1.1 back to the workshop?' })).toBeInTheDocument();
+    });
+
+    it('lists a plan signed by hand as such', async () => {
+      mockGet.mockImplementation(async (path: string) => (path.startsWith('/quality-plans') ? [{
+        id: 'qp-0', number: 'AFRI-02A-1404-06-05-02', projectNumber: 'AFRI-1404', projectName: 'Hot air manifold', projectStatus: 'ACTIVE', client: 'Northam Platinum',
+        revision: 0, status: 'APPROVED', item: 'Manifold', steps: 3, progress: { cleared: 1, required: 7 }, signing: 'HAND', signedByHand: true,
+        approvedBy: { id: 'u-wm', name: 'D. Mokoena' }, approvedAt: '2026-11-26T09:00:00.000Z', updatedAt: '2026-11-26T09:00:00.000Z',
+      }] : []));
+      render(<MemoryRouter><ToastProvider><QualityPlans /></ToastProvider></MemoryRouter>);
+      const table = await screen.findByRole('table', { name: 'Quality plans' });
+      expect(await within(table).findByText('Signed by hand')).toBeInTheDocument();
+      expect(within(table).queryByText('1 of 7 signed (14%)')).not.toBeInTheDocument();
+    });
+  });
+
+  // ADR-085: a client's person invited to sign chosen steps in column C.
+  describe('inviting the client', () => {
+    const withC = () => approved({
+      stages: [{ stageNo: 1, name: 'Document Review', steps: [
+        step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', { signOffs: signedA }),
+        step('s-2', '1.2', 'Approval of Drawings', 'R', 'H', { clientCheck: 'R', signOffs: signedA }),
+        step('s-3', '1.3', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W', signOffs: signedA }),
+      ] }],
+    });
+    const sent = { id: 'i-1', planId: 'qp-0', email: 'inspector@northam.test', state: 'WAITING', createdAt: '2026-12-12T08:00:00.000Z', sentAt: '2026-12-12T08:00:00.000Z', expiresAt: '2026-12-19T08:00:00.000Z', acceptedAt: null, revokedAt: null, invitedBy: { id: 'u-qe', name: 'M. Khoza' }, acceptedBy: null, revokedBy: null, steps: [{ id: 's-3', number: '1.3', description: 'Dye Pen Test', clientCheck: 'W' }] };
+    const writeText = vi.fn();
+    beforeEach(() => {
+      plans = { approved: withC(), draft: null, revisions: [] };
+      writeText.mockReset().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    });
+
+    it('lets the Quality Engineer pick column-C steps and an address, and gives the link to copy', async () => {
+      mockPost.mockResolvedValue({ invite: sent, token: 'tok-abc' });
+      renderProject();
+      fireEvent.click(await screen.findByRole('button', { name: 'Invite client' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Invite client to sign' });
+      // Only the steps asking something of the client.
+      expect(within(dialog).queryByLabelText(/Step 1\.1/)).not.toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Create invite' }));
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent("Enter the client's email address.");
+      fireEvent.change(within(dialog).getByLabelText(/Client's email address/), { target: { value: 'inspector@northam.test' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Create invite' }));
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('Tick the steps the client is to sign.');
+      fireEvent.click(within(dialog).getByLabelText('Step 1.3 Dye Pen Test'));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Create invite' }));
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plans/qp-0/client-invites', { email: 'inspector@northam.test', stepIds: ['s-3'] }));
+      const link = await screen.findByRole('region', { name: 'Invite link' });
+      expect(within(link).getByLabelText('Link')).toHaveValue(`${window.location.origin}/client-invite#tok-abc`);
+      const message = within(link).getByLabelText('Message') as HTMLTextAreaElement;
+      expect(message.value).toContain('1.3  Dye Pen Test');
+      expect(message.value).toContain('/client-invite#tok-abc');
+      fireEvent.click(within(link).getByRole('button', { name: 'Copy message' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(message.value));
+    });
+
+    it('offers the Workshop Manager the button too, and nobody else', async () => {
+      auth.id = 'u-wm';
+      auth.roles = ['WORKSHOP_MANAGER'];
+      renderProject();
+      expect(await screen.findByRole('button', { name: 'Invite client' })).toBeInTheDocument();
+      cleanup();
+      auth.roles = ['DIRECTOR'];
+      renderProject();
+      await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      expect(screen.queryByRole('button', { name: 'Invite client' })).not.toBeInTheDocument();
+    });
+
+    it('lists the invites, sends one again with a new link and revokes one', async () => {
+      clientInvites = [sent, { ...sent, id: 'i-2', email: 'qa@northam.test', state: 'ACCEPTED', acceptedAt: '2026-12-12T09:00:00.000Z', acceptedBy: { id: 'u-c', name: 'T. Nkosi' } }];
+      mockPost.mockResolvedValue({ invite: sent, token: 'tok-new' });
+      renderProject();
+      const panel = await screen.findByRole('region', { name: 'Client invites' });
+      expect(panel).toHaveTextContent('inspector@northam.test');
+      expect(panel).toHaveTextContent('T. Nkosi · qa@northam.test');
+      expect(within(panel).queryByRole('button', { name: 'Send the invite to qa@northam.test again' })).not.toBeInTheDocument();
+      fireEvent.click(within(panel).getByRole('button', { name: 'Send the invite to inspector@northam.test again' }));
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/client-invites/i-1/resend', {}));
+      expect((await screen.findByLabelText('Link'))).toHaveValue(`${window.location.origin}/client-invite#tok-new`);
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      fireEvent.click(within(panel).getByRole('button', { name: 'Revoke the invite to qa@northam.test' }));
+      const confirm = await screen.findByRole('dialog', { name: 'Revoke the invite to qa@northam.test?' });
+      expect(confirm).toHaveTextContent('They will no longer sign steps 1.3');
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Revoke' }));
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/client-invites/i-2/revoke', {}));
+    });
+
+    it('lets an invited client sign only the steps of their invites', async () => {
+      auth.id = 'u-c';
+      auth.roles = ['CLIENT'];
+      plans = { approved: { ...withC(), invitedSteps: ['s-3'] }, draft: null, revisions: [] };
+      renderProject();
+      const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      expect(within(table).getByRole('button', { name: 'Sign-off 1.3 column C' })).toBeInTheDocument();
+      expect(within(table).queryByRole('button', { name: 'Sign-off 1.2 column C' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ready to sign (1)' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Invite client' })).not.toBeInTheDocument();
+    });
+
+    it("leaves a client given the project by an Admin signing every column-C step", async () => {
+      auth.id = 'u-c';
+      auth.roles = ['CLIENT'];
+      plans = { approved: { ...withC(), invitedSteps: null }, draft: null, revisions: [] };
+      renderProject();
+      const table = await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      expect(within(table).getByRole('button', { name: 'Sign-off 1.2 column C' })).toBeInTheDocument();
+      expect(within(table).getByRole('button', { name: 'Sign-off 1.3 column C' })).toBeInTheDocument();
     });
   });
 

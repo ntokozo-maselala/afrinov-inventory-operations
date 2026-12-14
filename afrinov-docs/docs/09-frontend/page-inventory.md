@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-09-007</b></td>
 <td align="center"><b><i>Page Inventory</i></b><br><i>Frontend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>13/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-007 updated=2026-12-11 by="Sbonakaliso Ngcobo" body=4307bacd1aee -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-007 updated=2026-12-13 by="Sbonakaliso Ngcobo" body=9b2066188ec4 -->
 
 # Page Inventory
 
@@ -16,6 +16,7 @@
 | Page (route) | Domain | Purpose | Main actions → API |
 |---|---|---|---|
 | Login (`/login`) | Identity | Sign in | `POST /auth/login` |
+| Client invite (`/client-invite#token`) | Quality | Public: a client opens the link a Quality Engineer or Workshop Manager gave them, sees the project and the plan's steps they are asked to sign, then makes an account or signs in with their existing one (ADR-085) | `POST /client-invites/preview`, `POST /client-invites/accept` |
 | Dashboard (`/`) | Cross-domain | Stock value, items in stock, urgent, warning, out of stock, tools checked out (overdue, and those that need a decision); stock status and value charts; re-order candidates; "Waiting for your approval" for approvers. Cards shown only to whom they concern: Write-offs waiting and Sent back to you, Issues to approve, Slips not confirmed and Disputed slips, Issued to themselves, Second person off, Admins, Backups, Stock check, and **Data to check** (the open defaults of the workbook import, for the store controller, ADR-048) | `GET /reports/inventory`, `/reports/low-stock`, `/reports/stock-value`, `/tools`, `/purchase-orders?awaitingMyApproval=true`, `/adjustment-requests/summary`, `/issue-requests/summary`, `/backups/status`, `/stock-reconciliation/status`, `/data-exceptions/summary` |
 | Stock (`/stock`) | Inventory | The store's current balances: Stores items only, each with its **Required** stock threshold and status; transfer and adjust from a row. Counts lines, an item at a location, and says how many items and tools they are; links to the items never received, which have no line (ADR-031). Above the table, by project: project material received and not yet issued, with **Issue** (ADR-027), and leftovers from before (a closed project's to move to Stores, an open project's linking to its items). An older `?section=PROJECTS` link opens the same page | `GET /reports/current-stock`, `GET /reports/stock-value`, `GET /materials/summary`; `POST /inventory-transfers`, `/inventory-adjustments` |
 | Issue stock (`/stock/issue`) | Inventory | Issue several items to one recipient, optional project; a project's own stock (held for it) is offered only for that project, and opens filled in from **Issue it now** (ADR-027). With a project, only its held stock is listed and **Send for approval** sends it to the Workshop Manager instead of posting it; Stores stock goes with no project, and a leftover isn't offered (ADR-043). Once a Stores issue posts, the hand-over step turns the screen to the person collecting, who confirms with their counter PIN or a signature, or the reason is kept; for a machine or site, whoever collected is chosen first (ADR-034; not shown when receipt confirmation is Off) | `POST /inventory-issues`, `POST /slips/:slipId/confirmation` |

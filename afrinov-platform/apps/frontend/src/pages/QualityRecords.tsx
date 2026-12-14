@@ -284,7 +284,7 @@ const KIND_DESCRIPTION = (kind: RecordKind): string => (kind === 'CONCESSION'
   : KIND_FORM[kind]
   ? `As ${KIND_FORM[kind]}.`
   : kind === 'COC' ? 'Filled from the plan in force: order, item, drawing and quantity. Add the part number and, in Remarks, what it certifies; a job may have a certificate for each scope. Print it, have it signed and stamped, and upload the signed copy.'
-    : kind === 'CYLINDER_TEST' ? 'Prepared from a request for inspection that asks for a pressure test: one sheet per item. Pick the test each item takes: a single or double acting cylinder test, on the Hydraulic Cylinder Test Report Sheet, or a mechanical seal test, on the Mechanical Seal Test Report Sheet; and enter its details here. The tests are then entered on screen and submitted, and the sheets printed for the Workshop supervisor\'s release, whose scan closes the test.'
+    : kind === 'CYLINDER_TEST' ? 'Prepared from a request for inspection that asks for a pressure test: one sheet per item. Pick the test each item takes: a single or double acting cylinder test, on the Hydraulic Cylinder Test Report Sheet, or a mechanical seal test, on the Mechanical Seal Test Report Sheet; and enter its details here. Then print the blank sheet for the floor, upload the handwritten sheet once the test is done, enter its figures as written and submit; once every item has passed, the pressure test certificate is issued.'
     : kind === 'INSPECTION_REPORT' ? 'Prepared from a request for inspection: its items are the parts. Add what to measure on each; the readings are then entered on screen, submitted, reviewed by a Quality Engineer and approved by the Workshop Manager.'
       : 'A certificate, procedure, report, photo or the client\'s signed copy, with its files.');
 
@@ -819,6 +819,14 @@ function FieldList({ record }: { record: QualityRecord }) {
 
 type Acting = null | 'correct' | 'closeNcr' | 'closeReport' | 'reject' | 'answer' | 'withdraw' | 'sendBack';
 
+/** What the Print button prints: a COC to sign, a pressure test's blank sheet or its certificate (ADR-083), else the form. */
+function printLabel(r: QualityRecord) {
+  if (SIGNED_FORMS.includes(r.kind)) return 'Print to sign';
+  if (r.kind !== 'CYLINDER_TEST') return 'Print';
+  if (r.fields.certificate) return 'Print certificate';
+  return r.status === 'OPEN' ? 'Print blank test sheet' : 'Print results';
+}
+
 /** One record: its fields, files, its history, and what this person may do with it now. */
 export function RecordDialog({ recordId, onClose, onChanged }: { recordId: string; onClose: () => void; onChanged: () => void }) {
   const { user } = useAuth();
@@ -935,6 +943,23 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
     }
   }
 
+  /** ADR-083: the scan of the handwritten sheet of the attempt being entered. */
+  async function uploadSheet(file: File) {
+    if (!r) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await uploadRecordSignedCopy(r.id, file);
+      toast.success('Handwritten sheet uploaded', 'Enter its figures as written, then submit the attempt.');
+      rec.reload();
+      onChanged();
+    } catch (err) {
+      setError(presentError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removeFile(fileId: string, name: string) {
     setError(null);
     setBusy(true);
@@ -978,7 +1003,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
               {r.files.map((file) => (
                 <li key={file.id} className="py-1 flex flex-wrap items-center gap-2">
                   <button type="button" className="underline text-left" title="Shows the file; download it from there" onClick={() => setPreviewing(file)}>{file.fileName}</button>
-                  {file.signedCopy && <Badge tone="success">Signed copy</Badge>}
+                  {file.signedCopy && <Badge tone="success">{r.kind === 'CYLINDER_TEST' ? 'Handwritten sheet' : 'Signed copy'}</Badge>}
                   <span className="text-xs text-surface-500">{formatSize(file.size)} · {file.uploadedBy.name}, {formatDateTime(file.uploadedAt)}</span>
                   {can.removeFile(file.uploadedBy.id) && <Button size="sm" variant="ghost" aria-label={`Remove ${file.fileName}`} onClick={() => void removeFile(file.id, file.fileName)}>Remove</Button>}
                 </li>
@@ -995,7 +1020,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
 
           {(can.print || can.uploadSigned) && (
             <div className="flex flex-wrap items-center gap-2" aria-label="Printed form">
-              {can.print && <Button size="sm" variant="secondary" onClick={() => void downloadFrom(`/quality-records/${r.id}/print`, `${r.number}.pdf`).catch((e: Error) => setError(e.message))}>{SIGNED_FORMS.includes(r.kind) ? 'Print to sign' : 'Print'}</Button>}
+              {can.print && <Button size="sm" variant="secondary" onClick={() => void downloadFrom(`/quality-records/${r.id}/print`, `${r.number}.pdf`).catch((e: Error) => setError(e.message))}>{printLabel(r)}</Button>}
               {can.uploadSigned && (
                 <label className="inline-flex items-center">
                   <span className="btn-secondary btn-sm cursor-pointer">Upload signed copy</span>
@@ -1007,11 +1032,13 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
           )}
 
           {r.kind === 'CYLINDER_TEST' && (
-            // ADR-065, ADR-067: entered and verified on screen; released on the printed sheets.
+            // ADR-065, ADR-067: entered and verified on screen; ADR-083: from its handwritten sheets, then certified.
             <CylinderPanel
-              key={r.updatedAt} fields={r.fields} editable={can.enterCylinder} busy={busy}
+              key={r.updatedAt} fields={r.fields} editable={can.enterCylinder} busy={busy} files={r.files}
+              onUploadSheet={can.uploadSheet ? (f) => void uploadSheet(f) : undefined} onOpenFile={(f) => setPreviewing(f)}
+              canIssue={can.issueCertificate} onIssue={() => void send({ action: 'ISSUE' }, `${r.number}: pressure test certificate issued`)}
               onSave={(data) => void send({ action: 'MEASURE', data }, 'Results saved')}
-              onSubmit={(data) => void send({ action: 'SUBMIT', data }, `${r.number} submitted: anything failed is tested again; once every item has passed, print it for the Workshop supervisor's release`)}
+              onSubmit={(data) => void send({ action: 'SUBMIT', data }, `${r.number} submitted: anything failed is tested again; once every item has passed, the certificate is issued`)}
             />
           )}
 

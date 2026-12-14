@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>13/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-11 by="Sbonakaliso Ngcobo" body=b389b32d4680 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-13 by="Sbonakaliso Ngcobo" body=62593adb52d3 -->
 
 # Architecture & Product Decision Log
 
@@ -3536,3 +3536,133 @@ statement that the pack holds what it lists; a client who wants the
 contents agreed early is sent the printed draft. A revision being drafted
 holds back generating until it is signed. Versions generated with gaps
 before this keep them; the Gaps column still shows them.
+
+### ADR-083 — A pressure test is run from a handwritten sheet and certified in the system
+**Date:** 2026-12-12 · **Status:** Accepted · Amends ADR-065, ADR-072 and ADR-078
+
+**Context:** The pressure test was entered on screen and its printed results
+signed on paper by the Workshop supervisor, that scan closing the test. On
+the floor the test is written up by hand on the test sheet as it runs, and
+the figures on screen were copied from it; the paper held N/A where a figure
+didn't apply, which the screen couldn't take, and a Retracted column the
+floor doesn't fill in. On 12 Dec 2026 the owner asked for the data pack to
+hold two pressure test documents: the handwritten sheet itself, and a
+certificate generated from the results entered from it, mirroring it.
+
+**Decision:**
+- While a test is open, Print gives the blank test sheet for the floor, a
+  page per item still to test, with the project, the item's serial number and
+  its test heading filled in. The Quality Engineer or the Workshop Manager
+  prints it and uploads the handwritten, ink-signed scan as the record's
+  signed copy (only while OPEN; event `ADD_HANDWRITTEN_SHEET`).
+- Submitting an attempt needs a handwritten sheet not yet tied to an
+  attempt; submitting ties every such sheet to it (`attempts[].sheetFiles`),
+  so each attempt keeps its own sheet. A sheet tied to an attempt can't be
+  removed.
+- The Retracted column is removed from the stroke test and no longer judged
+  (old data keeps it, ignored). Leakage takes Yes, No or N/A, and the
+  pressure drop a figure or N/A, as written on the sheet; N/A fails nothing.
+- Once every item has passed (PENDING), the certificate is issued (action
+  `ISSUE`) by a Quality Engineer, or the Workshop Manager standing in, and
+  only once the last attempt has its sheet. It is numbered
+  `AFRI-PTC-<job>-NNN`, one count per project from 001
+  (`certificateNumber`), kept in `fields.certificate`, and closes the test
+  and, as before, its request. The certificate shows the final results as
+  entered under the heading of each item's test, with the facts of the job,
+  and is signed in the system by its issuer; the handwritten sheet keeps the
+  ink signatures, the release among them.
+- In the data pack the test goes in under its index item as each attempt's
+  handwritten sheets in order, then the certificate. An open test is a gap
+  ("results not submitted"), a submitted one too ("certificate not issued");
+  the pressure test leaves `SIGNED_FORMS`, which is now the COC alone.
+
+**Consequences:** The pack holds the floor's own record of the test beside
+a clean certificate of it. A test closed before this change from a signed
+release keeps going in as it did. A test can no longer close from an
+uploaded scan, and a test sent back is resubmitted against its sheet.
+
+### ADR-084 — A plan may be signed by hand, its scan uploaded
+**Date:** 2026-12-12 · **Status:** Accepted · Amends ADR-061 and ADR-074
+
+**Context:** A plan in force is signed in the system, column by column
+(ADR-061). On some jobs the floor signs the Operation/Event clearances on
+the printed plan, as it always did, while the steps, verification documents,
+data book ticks and checks are kept in the system. On 12 Dec 2026 the owner
+asked for both: a plan built in the system and signed by hand, its scan
+uploaded, and the plan signed in the system, which may still go to the
+client to sign their steps and add remarks; both in the data pack.
+
+**Decision:**
+- Each plan is signed `SYSTEM` (the default) or `HAND` (`quality_plans.signing`,
+  migration 111). The Quality Engineer or the Workshop Manager chooses, on a
+  draft or the plan in force of an open project (`PUT
+  /quality-plans/:id/signing`, event `SET_SIGNING`); a revision keeps it.
+- A plan signed by hand prints with its clearance columns and foot blank
+  (`/print?blank=true`, "to sign by hand"). Its scan is uploaded by the
+  Quality Engineer or the Workshop Manager (PDF, JPEG or PNG up to 10 MB,
+  `quality_plan_hand_copies`, event `ADD_SIGNED_COPY`), only to the plan in
+  force, and clears the plan the moment it is uploaded: for the project's
+  completion and for the data pack's gaps. A later scan takes its place in
+  the pack; a plan with a scan stays signed by hand (revise it to change).
+- The plan in the system stays, as the roadmap for filing records, and may
+  still be signed there, the client's column C and remarks included. In the
+  data pack the plan's page comes first, as printed with its clearances so
+  far, then the latest hand-signed scan. Printed with its clearances from the
+  system, the plan carries "System generated · signed in the Afrinov OMS"
+  under its heading, so it is never taken for the plan signed by hand; the
+  blank print to sign by hand keeps the plain heading.
+- Before uploading, the page warns of steps naming a verification document
+  with no record of it and of steps with an NCR still open. These are
+  warnings: the scan clears the plan all the same.
+- The Workshop Manager may now send a step back to the workshop too, as the
+  Quality Engineer does (ADR-074), on either kind of plan.
+- A client's person downloads the scan of their own project's plan
+  (`GET /quality-plan-signed-copies/:id`).
+
+**Consequences:** A job can keep the floor's ink signatures without losing
+the plan as the system's checklist. Signing in the system no longer has to
+be finished for such a plan, so its progress figure is shown beside
+"Signed by hand", not as a gap. The rules for signing in the system are
+unchanged for what is signed there.
+
+### ADR-085 — A client's person is invited to sign chosen steps of the plan
+**Date:** 2026-12-13 · **Status:** Accepted · Amends ADR-061
+
+**Context:** A client's person signs column C of the plan in force, but only
+once an Admin has made their account and given them the project (ADR-061).
+On 13 Dec 2026 the owner asked for the Workshop Manager and the Quality
+Engineer to invite the client from the plan itself: picking the steps the
+client is to sign and the client's address. Afrinov has no mailbox to send
+from yet.
+
+**Decision:**
+- On the plan in force of an open project, the Quality Engineer or the
+  Workshop Manager (`CLIENT_INVITE_ROLES`) invites a client's person: an
+  address and the steps they are to sign, chosen per invite from the steps
+  with a check in column C (`quality_plan_client_invites` and their steps,
+  migration 112). An Afrinov account's address, or a switched-off client
+  account's, is refused; one invite waits per address per plan.
+- The platform sends no mail. The invite gives a link once, `/client-invite#<token>`,
+  with a message ready to paste, which the sender emails from their own
+  mailbox. Only the token's SHA-256 is kept; the token is in the address's
+  fragment so it reaches no server log. A link lasts 7 days; it is sent again
+  with a new link (the old one stops working) or revoked.
+- The link shows, with no sign-in, the project, the plan and the steps.
+  Accepting it with no account for the address makes one, the `CLIENT` role
+  alone, with the name and password the person gives; with a client account
+  already, its password is checked as a sign-in is. Either way the account is
+  given the project, the invite is accepted and the person is signed in on
+  the plan. Accepting is rate limited as a sign-in.
+- A person who came by invite to a project signs in column C only the steps
+  of their accepted invites on the plan in force, not revoked
+  (`invitedStepsOf`); an invite on an earlier revision gives nothing on the
+  next, and revoking an accepted invite takes its steps away, keeping what
+  was signed. A person given the project by an Admin, with no invite, signs
+  every column-C step as before.
+
+**Consequences:** The Workshop Manager and the Quality Engineer now make
+client accounts, though only client-only accounts limited to the project of
+the plan they invite to. Column C must still be signed on every step that
+asks it before the project completes: steps not picked for anyone wait for
+another invite, or for a plan signed by hand (ADR-084). Email from the
+platform can be added later without changing the invite.

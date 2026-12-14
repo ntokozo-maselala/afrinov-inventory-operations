@@ -7,8 +7,11 @@
 // The Quality Engineer, or the Workshop Manager, edits a draft (header, stages,
 // steps and who takes part in each), starts a revision with a reason, or
 // discards a draft; the Workshop Manager, or the Director, approves it or sends
-// it back (ADR-055). The plan in force is printed, signed on paper and its scan
-// uploaded by the Quality Engineer (ADR-056). QualityWaiting (/quality/waiting,
+// it back (ADR-055). The plan in force is signed here, column by column
+// (ADR-061), or, if the Quality Engineer or the Workshop Manager chooses, by hand:
+// printed with its clearances blank, signed on the floor and its scan uploaded,
+// which clears it; the plan here stays the roadmap for filing (ADR-084).
+// QualityWaiting (/quality/waiting,
 // "Approvals"): the plans and records waiting on this person.
 // The server decides every rule; this page only offers what it would allow.
 import { useMemo, useState } from 'react';
@@ -35,14 +38,16 @@ import { NoAccess } from '../components/NoAccess';
 import { StaleDataNotice } from '../components/StaleDataNotice';
 import { useToast } from '../components/Toast';
 import { api } from '../api/client';
-import { downloadFrom } from '../api/qualityFile';
+import { downloadFrom, fetchFrom, uploadPlanSignedCopy } from '../api/qualityFile';
+import { FilePreview } from '../components/FilePreview';
 import { errorToast, presentError } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDateTime } from '../lib/format';
 import {
-  CHECKS, CHECK_LABEL, PARTIES, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, canApproveQualityPlan, canSeeQualityPlan,
-  partiesSignedBy, progressLabel, revisionLabel, silentSteps, stagesInput,
-  type PlanProgress, type ProjectQualityPlans, type QualityCheck, type QualityParty, type QualityPlan, type QualityPlanListRow, type QualityPlanStatus, type QualityStep, type StepRecord, type WaitingPlan,
+  CHECKS, CHECK_LABEL, PARTIES, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, canApproveQualityPlan, canSeeQualityPlan, canSignByHand,
+  handSigningChecks, partiesSignedBy, progressLabel, revisionLabel, silentSteps, stagesInput,
+  INVITE_STATE_LABEL, INVITE_STATE_TONE, inviteLink, inviteMessage,
+  type ClientInvite, type PlanProgress, type PlanSignedCopy, type QualityPlanSigning, type ProjectQualityPlans, type QualityCheck, type QualityParty, type QualityPlan, type QualityPlanListRow, type QualityPlanStatus, type QualityStep, type StepRecord, type WaitingPlan,
 } from '../lib/quality';
 
 interface ProjectOpt { projectNumber: string; name?: string | null; status?: string; client?: string | null; managerId?: string | null; active?: boolean }
@@ -70,7 +75,11 @@ export function QualityPlans() {
     {
       // ADR-061: the plan in force is signed in the system; how far, against what it asks for.
       key: 'signed', header: 'Signed', width: '13rem',
-      render: (p) => (p.status !== 'APPROVED' ? <span className="text-surface-500">—</span> : <ProgressFigure progress={p.progress} compact />),
+      // ADR-084: a plan signed by hand is cleared by its scan.
+      render: (p) => (p.status !== 'APPROVED' ? <span className="text-surface-500">—</span>
+        : p.signedByHand ? <Badge tone="success" dot>Signed by hand</Badge>
+          : p.signing === 'HAND' ? <span className="text-sm text-warning-700">By hand: scan to upload</span>
+            : <ProgressFigure progress={p.progress} compact />),
     },
     { key: 'approved', header: 'Approved', width: '12rem', render: (p) => (p.approvedAt ? <span className="text-sm">{formatDateTime(p.approvedAt)}<span className="block text-xs text-surface-500">{p.approvedBy?.name}</span></span> : '—') },
   ];
@@ -197,7 +206,7 @@ function NewPlanDialog({ projectNumber: fixedProject, onClose, onCreated }: { pr
   );
 }
 
-type Dialog = { kind: 'approve' } | { kind: 'revise' } | { kind: 'discard' } | { kind: 'sendBack' };
+type Dialog = { kind: 'approve' } | { kind: 'revise' } | { kind: 'discard' } | { kind: 'sendBack' } | { kind: 'invite' };
 
 /** One project's plan: the one in force and its draft revision. */
 export function ProjectQuality() {
@@ -232,6 +241,7 @@ export function ProjectQuality() {
   const recordHere = recordAt?.projectNumber === projectNumber ? recordAt.id : null;
   const setRecordHere = (id: string | null) => setRecordAt(id ? { projectNumber, id } : null);
   const [packChanged, setPackChanged] = useState(0);
+  const [invitesChanged, setInvitesChanged] = useState(0);
   const [tab, setTab] = useState<'plan' | 'records' | 'pack'>(() => (params.get('tab') === 'records' ? 'records' : params.get('tab') === 'pack' ? 'pack' : 'plan'));
   const pickTab = (t: 'plan' | 'records' | 'pack') => { setOpenRecord(null); setRecordHere(null); setTab(t); };
   const [busy, setBusy] = useState(false);
@@ -239,6 +249,8 @@ export function ProjectQuality() {
   // The columns this person signs on the plan in force (ADR-061); a client's person sees the plan alone.
   const signs = partiesSignedBy(user);
   const client = isClientOnly(user?.roles);
+  // ADR-084: the Quality Engineer or the Workshop Manager chooses how it is signed, uploads its scan and sends a step back.
+  const handSigner = canSignByHand(user);
 
   if (project.data && !canView) return <NoAccess title="Quality plan" action="see this project's quality plan" section={{ label: 'Projects', to: `/projects/${enc}` }} />;
 
@@ -331,6 +343,17 @@ export function ProjectQuality() {
                 onClick={() => void downloadFrom(`/quality-plans/${shown.id}/print`, `${shown.number} QCP Rev ${shown.revision}.pdf`).catch((e: Error) => toast.error('Print failed', e.message))}
               >Print</Button>
             )}
+            {/* ADR-084: the plan with its clearance columns blank, to be signed on the floor. */}
+            {shown.status === 'APPROVED' && shown.signing === 'HAND' && !client && (
+              <Button
+                size="sm" variant="secondary"
+                onClick={() => void downloadFrom(`/quality-plans/${shown.id}/print?blank=true`, `${shown.number} QCP Rev ${shown.revision} to sign by hand.pdf`).catch((e: Error) => toast.error('Print failed', e.message))}
+              >Print to sign by hand</Button>
+            )}
+            {/* ADR-085: invite a client's person to sign chosen steps in column C. */}
+            {handSigner && !closed && !client && shown.status === 'APPROVED' && (
+              <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: 'invite' })}>Invite client</Button>
+            )}
             {canDraft && !closed && shown.status === 'APPROVED' && !data?.draft && (
               <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: 'revise' })}>New revision</Button>
             )}
@@ -396,13 +419,19 @@ export function ProjectQuality() {
           projectNumber={projectNumber} closed={closed} onChanged={plans.reload} initialOpen={openRecord ?? undefined}
         />
       )}
+      {shown && !editing && tab === 'plan' && !client && shown.status !== 'SUPERSEDED' && (
+        <HandSigningPanel plan={shown} canChoose={handSigner && !closed} onChanged={() => { plans.reload(); setPackChanged((n) => n + 1); }} />
+      )}
+      {shown && !editing && tab === 'plan' && !client && shown.status === 'APPROVED' && (
+        <ClientInvitesPanel key={`${shown.id}-${invitesChanged}`} plan={shown} canManage={handSigner && !closed} />
+      )}
       {shown && !editing && (tab === 'plan' || client) && (
         <PlanView
           plan={shown}
           // A record on a step opens over the plan; a client's person sees the plan alone.
           onOpenRecord={client ? undefined : setRecordHere}
           signing={shown.status === 'APPROVED' && !closed ? {
-            parties: signs, userId: user?.id ?? '', busy, projectNumber,
+            parties: signs, userId: user?.id ?? '', busy, projectNumber, canSendBack: handSigner, invitedSteps: shown.invitedSteps ?? null,
             onSign: (id, party) => setToSign({ stepId: id, party }), onTakeBack: (id, party) => void sign(id, party, true), onSendBack: setToSendBack, onSignMany: signMany,
           } : undefined}
         />
@@ -467,6 +496,9 @@ export function ProjectQuality() {
       )}
       {dialog?.kind === 'sendBack' && shown && (
         <SendBackDialog plan={shown} onClose={() => setDialog(null)} onSent={() => { setDialog(null); plans.reload(); toast.success(`${revisionLabel(shown)} sent back`, 'It waits on the Quality Engineer until it is changed.'); }} />
+      )}
+      {dialog?.kind === 'invite' && shown && (
+        <InviteClientDialog plan={shown} sender={user?.name ?? 'Afrinov'} onClose={() => setDialog(null)} onSent={() => setInvitesChanged((n) => n + 1)} />
       )}
       {dialog?.kind === 'discard' && shown && (
         <ConfirmDialog
@@ -579,17 +611,28 @@ function SignDialog({ stepLabel, party, busy, onClose, onSign }: { stepLabel: st
 interface Signing {
   parties: QualityParty[]; userId: string; busy: boolean; projectNumber: string;
   onSign: (stepId: string, party: QualityParty) => void; onTakeBack: (stepId: string, party: QualityParty) => void;
-  /** ADR-074: the Quality Engineer sends a step back to the workshop. */
+  /** ADR-074, ADR-084: the Quality Engineer or the Workshop Manager sends a step back to the workshop. */
+  canSendBack: boolean;
   onSendBack: (stepId: string) => void;
   /** ADR-075: several steps signed in one column at once; true once signed. */
   onSignMany: (party: QualityParty, stepIds: string[], remark: string | null) => Promise<boolean>;
+  /** ADR-085: a client's person who came by invite signs only these steps in column C; null for every one. */
+  invitedSteps?: string[] | null;
+}
+
+/** This person clears this column of the step: their column, and in column C one of their invited steps (ADR-085). */
+function signsStep(signing: Signing | undefined, stepId: string, col: QualityParty): boolean {
+  if (!signing?.parties.includes(col)) return false;
+  return col !== 'C' || !signing.invitedSteps || signing.invitedSteps.includes(stepId);
 }
 
 const COLUMN_OF: Record<QualityParty, 'workshopCheck' | 'qualityCheck' | 'clientCheck'> = { A: 'workshopCheck', B: 'qualityCheck', C: 'clientCheck' };
 
 /** The steps a party may sign now: asked of them, not signed, nothing holding it (ADR-075). */
 function readyFor(plan: QualityPlan, party: QualityParty): QualityStep[] {
-  return plan.stages.flatMap((st) => st.steps).filter((s) => s[COLUMN_OF[party]] !== null && !s.signOffs?.[party] && !s.waiting?.[party]);
+  return plan.stages.flatMap((st) => st.steps).filter((s) => s[COLUMN_OF[party]] !== null && !s.signOffs?.[party] && !s.waiting?.[party]
+    // ADR-085: an invited client's person, only the steps of their invites.
+    && (party !== 'C' || !plan.invitedSteps || plan.invitedSteps.includes(s.id)));
 }
 
 /** Ready to sign (ADR-075): the steps this person may sign now, ticked and signed together, any kind of check. */
@@ -678,7 +721,7 @@ function StepPanel({ step, signing, onOpenRecord, onClose }: { step: QualityStep
           {PARTIES.filter((p) => step[p.key] !== null).map((p) => {
             const col = p.column as QualityParty;
             const off = step.signOffs?.[col];
-            const mine = !!signing?.parties.includes(col);
+            const mine = signsStep(signing, step.id, col);
             const waiting = step.waiting?.[col];
             const check = step[p.key]!;
             return (
@@ -698,13 +741,313 @@ function StepPanel({ step, signing, onOpenRecord, onClose }: { step: QualityStep
             );
           })}
         </ul>
-        {/* ADR-074: the Quality Engineer sends it back while A is signed and B and C are not, whether or not B asks anything. */}
-        {signing?.parties.includes('B') && step.signOffs?.A && !step.signOffs?.B && !step.signOffs?.C && (
+        {/* ADR-074, ADR-084: the Quality Engineer or the Workshop Manager sends it back while A is signed and B and C are not, whether or not B asks anything. */}
+        {signing?.canSendBack && step.signOffs?.A && !step.signOffs?.B && !step.signOffs?.C && (
           <button type="button" className="text-xs text-surface-600 underline hover:text-danger-700 mt-1" disabled={signing.busy} onClick={() => signing.onSendBack(step.id)}>Send back to the workshop</button>
         )}
       </section>
       {step.remarks && <p className="text-sm mt-4"><span className="text-surface-500">Remarks: </span>{step.remarks}</p>}
     </Drawer>
+  );
+}
+
+/**
+ * How the plan is signed (ADR-084): in the system, column by column, or by hand. Signed by hand, it is printed with its
+ * clearances blank, signed on the floor and its scan uploaded, which clears it at once; the plan here stays the
+ * roadmap for filing records, and may still be signed in the system (a client's remarks, column C). The checks before
+ * uploading warn; they don't stop the upload.
+ */
+function HandSigningPanel({ plan, canChoose, onChanged }: { plan: QualityPlan; canChoose: boolean; onChanged: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [previewing, setPreviewing] = useState<PlanSignedCopy | null>(null);
+  const hand = plan.signing === 'HAND';
+  const copies = plan.signedCopies ?? [];
+  const latest = copies[copies.length - 1];
+  const checks = handSigningChecks(plan);
+  const warnings = [
+    checks.noRecord.length > 0 && `No record filed yet on step${checks.noRecord.length === 1 ? '' : 's'} ${checks.noRecord.join(', ')}.`,
+    checks.openNcr.length > 0 && `An NCR is still open on step${checks.openNcr.length === 1 ? '' : 's'} ${checks.openNcr.join(', ')}.`,
+  ].filter((w): w is string => !!w);
+  if (!hand && !canChoose) return null;
+
+  async function run(work: () => Promise<unknown>, done: string, detail?: string) {
+    setBusy(true);
+    try {
+      await work();
+      toast.success(done, detail);
+      onChanged();
+    } catch (err) {
+      const t = errorToast(err);
+      toast.error(t.title, t.description);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const choose = (signing: QualityPlanSigning) => void run(
+    () => api.put(`/quality-plans/${plan.id}/signing`, { signing }),
+    signing === 'HAND' ? `${revisionLabel(plan)} is signed by hand` : `${revisionLabel(plan)} is signed in the system`,
+  );
+  const upload = (file: File | undefined) => {
+    if (!file) return;
+    void run(() => uploadPlanSignedCopy(plan.id, file), `Signed plan uploaded`, 'It clears the plan, and goes in the data pack after the plan.');
+  };
+
+  return (
+    <section className="surface-card p-4 mb-4 text-sm" aria-label="How the plan is signed">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-surface-500">Signed</span>
+        {canChoose && !(hand && copies.length > 0) ? (
+          <div className="inline-flex gap-1" role="group" aria-label="Signing method">
+            <Button size="sm" variant={hand ? 'secondary' : 'primary'} aria-pressed={!hand} disabled={busy} onClick={() => !hand || choose('SYSTEM')}>In the system</Button>
+            <Button size="sm" variant={hand ? 'primary' : 'secondary'} aria-pressed={hand} disabled={busy} onClick={() => hand || choose('HAND')}>By hand</Button>
+          </div>
+        ) : (
+          <span className="font-medium">{hand ? 'By hand' : 'In the system'}</span>
+        )}
+        {hand && plan.status === 'APPROVED' && canChoose && (
+          <label className="inline-flex items-center">
+            <span className={`btn-secondary btn-sm ${busy ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>{copies.length > 0 ? 'Upload a new scan' : 'Upload signed plan'}</span>
+            <input type="file" accept="application/pdf,image/jpeg,image/png" className="sr-only" aria-label="Upload signed plan" disabled={busy} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+        )}
+      </div>
+      {hand && (
+        <p className="text-surface-600 mt-2">
+          {plan.status === 'APPROVED'
+            ? 'Print it to sign by hand, sign each step on the floor, then upload the scan: it clears the plan. The plan here stays the roadmap for filing records, and can still be signed here, by the client too.'
+            : 'Once approved, it is printed to sign by hand and its scan uploaded.'}
+        </p>
+      )}
+      {hand && plan.status === 'APPROVED' && copies.length === 0 && warnings.length > 0 && (
+        <Alert tone="warning" title="Before you upload the signed plan" className="mt-3">
+          <ul className="list-disc ml-4">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+        </Alert>
+      )}
+      {latest && (
+        <div className="mt-3" role="region" aria-label="Hand-signed scans">
+          <p className="text-success-700">Signed by hand: uploaded {formatDateTime(latest.uploadedAt)} by {latest.uploadedBy.name}. The latest scan goes in the data pack after the plan.</p>
+          <ul className="mt-1 space-y-1">
+            {[...copies].reverse().map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-2">
+                <button type="button" className="underline hover:text-brand-700" onClick={() => setPreviewing(c)}>{c.fileName}</button>
+                <span className="text-xs text-surface-500">{formatDateTime(c.uploadedAt)}, {c.uploadedBy.name}{c.id === latest.id ? ' · in the pack' : ''}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {previewing && <FilePreview key={previewing.id} file={previewing} load={() => fetchFrom(`/quality-plan-signed-copies/${encodeURIComponent(previewing.id)}`)} onClose={() => setPreviewing(null)} />}
+    </section>
+  );
+}
+
+/** Copies text, answering whether it was copied (the browser may refuse). */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A new invite's link, shown once (ADR-085): to copy into the sender's own email, with the message ready to paste. */
+function InviteLinkView({ link, message, email, expiresAt }: { link: string; message: string; email: string; expiresAt: string }) {
+  const toast = useToast();
+  const copy = async (text: string, what: string) => {
+    if (await copyText(text)) toast.success(`${what} copied`, `Paste it into an email to ${email}.`);
+    else toast.error("Couldn't copy", 'Select the text and copy it yourself.');
+  };
+  return (
+    <div className="space-y-3" role="region" aria-label="Invite link">
+      <Alert tone="success" title={`Invite ready for ${email}`}>
+        Afrinov OMS doesn&apos;t send email yet: copy the message below into an email from your own mailbox. The link works once and expires {formatDateTime(expiresAt)}; anyone holding it can accept, so send it to this address only.
+      </Alert>
+      <Field label="Link" htmlFor="invite-link">
+        <div className="flex gap-2">
+          <Input id="invite-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+          <Button variant="secondary" onClick={() => void copy(link, 'Link')}>Copy link</Button>
+        </div>
+      </Field>
+      <Field label="Message" htmlFor="invite-message">
+        <Textarea id="invite-message" rows={10} readOnly value={message} onFocus={(e) => e.currentTarget.select()} />
+      </Field>
+      <Button variant="primary" onClick={() => void copy(message, 'Message')}>Copy message</Button>
+    </div>
+  );
+}
+
+/**
+ * Invites a client's person to sign chosen steps of the plan in force (ADR-085): the steps with a check in column C,
+ * ticked, and the address. The link comes back once, to copy into the sender's own email.
+ */
+function InviteClientDialog({ plan, sender, onClose, onSent }: { plan: QualityPlan; sender: string; onClose: () => void; onSent: () => void }) {
+  const invites = useApi<ClientInvite[]>(`/quality-plans/${plan.id}/client-invites`);
+  const cSteps = plan.stages.flatMap((st) => st.steps).filter((s) => s.clientCheck);
+  const [email, setEmail] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [made, setMade] = useState<{ link: string; message: string; email: string; expiresAt: string } | null>(null);
+  // Who each step is already with: an accepted or waiting invite.
+  const withWhom = (id: string) => (invites.data ?? []).filter((i) => (i.state === 'ACCEPTED' || i.state === 'WAITING') && i.steps.some((s) => s.id === id)).map((i) => `${i.email}${i.state === 'WAITING' ? ' (waiting)' : ''}`);
+  const unsigned = cSteps.filter((s) => !s.signOffs?.C).map((s) => s.id);
+  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  async function send() {
+    setError(null);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError("Enter the client's email address."); return; }
+    if (picked.size === 0) { setError('Tick the steps the client is to sign.'); return; }
+    setBusy(true);
+    try {
+      const res = await api.post<{ invite: ClientInvite; token: string }>(`/quality-plans/${plan.id}/client-invites`, { email: email.trim(), stepIds: [...picked] });
+      const link = inviteLink(window.location.origin, res.token);
+      setMade({
+        link, email: res.invite.email, expiresAt: res.invite.expiresAt,
+        message: inviteMessage({ sender, planNumber: plan.number, revision: plan.revision, projectNumber: plan.projectNumber, projectName: plan.projectName, steps: res.invite.steps, link, expiresAt: res.invite.expiresAt }),
+      });
+      onSent();
+    } catch (err) {
+      setError(presentError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open onClose={onClose} size="lg" title={made ? 'Send the invite' : 'Invite client to sign'}
+      description={made ? undefined : `${plan.number} Rev ${plan.revision}: tick the steps the client's person is to sign in column C. Only steps with a check in column C can be chosen.`}
+      footer={made ? <Button variant="ghost" onClick={onClose}>Done</Button> : (
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => void send()}>Create invite</Button>
+        </>
+      )}
+    >
+      {made ? <InviteLinkView {...made} /> : (
+        <div className="space-y-3">
+          <Field label="Client's email address" htmlFor="invite-to" required help="Their own work address: an Afrinov account's address is refused">
+            <Input id="invite-to" type="email" autoComplete="off" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="e.g. inspector@northam.co.za" />
+          </Field>
+          {cSteps.length === 0 ? (
+            <Alert tone="warning" title="No step asks anything of the client">Add a check in column C to the steps the client is to sign, in a revision, then invite them.</Alert>
+          ) : (
+            <fieldset>
+              <legend className="text-sm text-surface-600 mb-1 flex items-center gap-3 w-full">
+                <span className="flex-1">Steps to sign ({picked.size} of {cSteps.length})</span>
+                <button type="button" className="text-xs underline" onClick={() => setPicked(new Set(unsigned))}>Select the unsigned</button>
+                <button type="button" className="text-xs underline" onClick={() => setPicked(new Set())}>Clear</button>
+              </legend>
+              <ul className="divide-y divide-surface-100 border border-surface-200 rounded max-h-80 overflow-y-auto text-sm">
+                {cSteps.map((s) => {
+                  const others = withWhom(s.id);
+                  return (
+                    <li key={s.id}>
+                      <label className="flex gap-3 p-2 cursor-pointer hover:bg-surface-50">
+                        <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} aria-label={`Step ${s.number} ${s.description}`} />
+                        <span className="text-num text-surface-600 w-10">{s.number}</span>
+                        <span className="flex-1">
+                          {s.description}
+                          {s.signOffs?.C && <span className="block text-xs text-success-700">Signed by {s.signOffs.C.by.name}</span>}
+                          {others.length > 0 && <span className="block text-xs text-surface-500">Invited: {others.join(', ')}</span>}
+                        </span>
+                        <span className="font-mono font-semibold text-surface-600" title={CHECK_LABEL[s.clientCheck!]}>{s.clientCheck}</span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </fieldset>
+          )}
+          {error && <p className="text-sm text-danger-700" role="alert">{error}</p>}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** The plan's invites to the client's people (ADR-085): who, which steps, where each stands; sent again or revoked. */
+function ClientInvitesPanel({ plan, canManage }: { plan: QualityPlan; canManage: boolean }) {
+  const toast = useToast();
+  const { user } = useAuth();
+  const invites = useApi<ClientInvite[]>(`/quality-plans/${plan.id}/client-invites`);
+  const [busy, setBusy] = useState(false);
+  const [revoking, setRevoking] = useState<ClientInvite | null>(null);
+  const [resent, setResent] = useState<{ link: string; message: string; email: string; expiresAt: string } | null>(null);
+  const rows = invites.data ?? [];
+  if (rows.length === 0) return null;
+
+  async function resend(i: ClientInvite) {
+    setBusy(true);
+    try {
+      const res = await api.post<{ invite: ClientInvite; token: string }>(`/client-invites/${i.id}/resend`, {});
+      const link = inviteLink(window.location.origin, res.token);
+      setResent({ link, email: res.invite.email, expiresAt: res.invite.expiresAt, message: inviteMessage({ sender: user?.name ?? 'Afrinov', planNumber: plan.number, revision: plan.revision, projectNumber: plan.projectNumber, projectName: plan.projectName, steps: res.invite.steps, link, expiresAt: res.invite.expiresAt }) });
+      invites.reload();
+    } catch (err) {
+      const t = errorToast(err);
+      toast.error(t.title, t.description);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function revoke(i: ClientInvite) {
+    setBusy(true);
+    try {
+      await api.post(`/client-invites/${i.id}/revoke`, {});
+      toast.success(`Invite to ${i.email} revoked`, i.state === 'ACCEPTED' ? 'Its steps are no longer theirs to sign; what they signed stays.' : 'The link no longer works.');
+      setRevoking(null);
+      invites.reload();
+    } catch (err) {
+      const t = errorToast(err);
+      toast.error(t.title, t.description);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="surface-card p-4 mb-4 text-sm" aria-label="Client invites">
+      <h2 className="font-medium mb-2">Client invites</h2>
+      <ul className="divide-y divide-surface-100">
+        {rows.map((i) => (
+          <li key={i.id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-medium">{i.acceptedBy ? `${i.acceptedBy.name} · ` : ''}{i.email}</span>
+            <Badge tone={INVITE_STATE_TONE[i.state]} dot>{INVITE_STATE_LABEL[i.state]}</Badge>
+            <span className="text-surface-600">Steps {i.steps.map((s) => s.number).join(', ')}</span>
+            <span className="text-xs text-surface-500 w-full sm:w-auto">
+              Sent by {i.invitedBy.name}, {formatDateTime(i.sentAt)}
+              {i.state === 'WAITING' ? `; expires ${formatDateTime(i.expiresAt)}` : ''}
+              {i.acceptedAt ? `; accepted ${formatDateTime(i.acceptedAt)}` : ''}
+              {i.revokedAt ? `; revoked ${formatDateTime(i.revokedAt)}${i.revokedBy ? ` by ${i.revokedBy.name}` : ''}` : ''}
+            </span>
+            {canManage && (
+              <span className="ml-auto flex gap-2">
+                {(i.state === 'WAITING' || i.state === 'EXPIRED') && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void resend(i)} aria-label={`Send the invite to ${i.email} again`}>Send again</Button>}
+                {i.state !== 'REVOKED' && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRevoking(i)} aria-label={`Revoke the invite to ${i.email}`}>Revoke</Button>}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {revoking && (
+        <ConfirmDialog
+          open onClose={() => setRevoking(null)} onConfirm={() => void revoke(revoking)} loading={busy} destructive
+          title={`Revoke the invite to ${revoking.email}?`}
+          description={revoking.state === 'ACCEPTED'
+            ? `They will no longer sign steps ${revoking.steps.map((s) => s.number).join(', ')}. What they signed stays, and so does their account.`
+            : 'The link stops working.'}
+          confirmLabel="Revoke"
+        />
+      )}
+      {resent && (
+        <Modal open onClose={() => setResent(null)} size="lg" title="Send the invite again" footer={<Button variant="ghost" onClick={() => setResent(null)}>Done</Button>}>
+          <InviteLinkView {...resent} />
+        </Modal>
+      )}
+    </section>
   );
 }
 
@@ -745,7 +1088,11 @@ function PlanView({ plan, signing, onOpenRecord }: { plan: QualityPlan; signing?
           {plan.status === 'APPROVED' && (
             <div className="col-span-2">
               <dt className="text-surface-500">Signed</dt>
-              <dd><ProgressFigure progress={plan.progress} /></dd>
+              <dd>
+                {plan.signedByHand && <Badge tone="success" dot className="mb-1">Signed by hand</Badge>}
+                <ProgressFigure progress={plan.progress} />
+                {plan.signedByHand && <span className="block text-xs text-surface-500">In the system, as a roadmap: the hand-signed scan clears the plan.</span>}
+              </dd>
             </div>
           )}
         </dl>
@@ -850,14 +1197,14 @@ function StageRows({ stage, signed, signing, onOpenRecord, onOpenStep }: { stage
             const col = party.column as QualityParty;
             const off = s.signOffs?.[col];
             const asked = s[party.key] !== null;
-            const mine = !!signing?.parties.includes(col);
+            const mine = signsStep(signing, s.id, col);
             // ADR-074: why it can't be signed yet, as the server words it.
             const waiting = s.waiting?.[col];
             // Column A is taken back only while nothing stands on it.
             const standsOnA = col === 'A' && !!(s.signOffs?.B || s.signOffs?.C);
-            // The Quality Engineer may send the step back while A is signed and B and C are not,
-            // whether or not column B has a check of its own (the server asks only that).
-            const sendBack = col === 'B' && mine && !!signing && !!s.signOffs?.A && !off && !s.signOffs?.C;
+            // The Quality Engineer or the Workshop Manager may send the step back while A is signed and B and C are not,
+            // whether or not column B has a check of its own (the server asks only that; ADR-074, ADR-084).
+            const sendBack = col === 'B' && !!signing?.canSendBack && !!s.signOffs?.A && !off && !s.signOffs?.C;
             return (
               <td key={`sign-${party.key}`} className="p-2 text-center">
                 {off ? (

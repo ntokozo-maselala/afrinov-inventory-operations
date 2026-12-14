@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>13/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-11 by="Sbonakaliso Ngcobo" body=5300fab57d49 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-13 by="Sbonakaliso Ngcobo" body=31704670a010 -->
 
 # Process: Quality Control of a Project
 
@@ -18,9 +18,10 @@ Each project's quality file, kept in the platform instead of OneDrive's
 checked at each step of the job, the records that prove each step, and the
 data pack the client receives at the end. The plan, the concession, the
 request for inspection and the inspection report are signed in the system
-(ADR-061 to ADR-064), and so is the data pack index, by the Quality Engineer alone (ADR-071, ADR-076); the COC and a pressure test's release are
-printed, signed and stamped on paper, and their scans uploaded. Nothing here moves stock.
-Decisions: ADR-049 to ADR-059 and ADR-061 to ADR-076; the plan
+(ADR-061 to ADR-064), and so is the data pack index, by the Quality Engineer alone (ADR-071, ADR-076); the COC is printed, signed and stamped on paper, and its scan uploaded; a pressure test is written up by hand on the
+floor, its sheet uploaded, and certified in the system (ADR-083); a plan may
+instead be signed by hand, its scan uploaded (ADR-084). Nothing here moves stock.
+Decisions: ADR-049 to ADR-059 and ADR-061 to ADR-085; the plan
 and its status: the
 [Quality Control Roadmap](../13-project-management/roadmaps/quality-control-roadmap.md).
 
@@ -28,8 +29,8 @@ and its status: the
 
 | Role | What they do |
 |---|---|
-| Quality Engineer (`QUALITY_ENGINEER`: `view:quality`, `manage:quality`) | Drafts and revises plans; inspects the records on each step and signs column B of the plan in force, or sends the step back to the workshop (ADR-074); raises records, raises concession requests (ADR-069) and requests inspections (ADR-070), and issues the COC; prepares inspection reports from requests, enters their readings, submits and reviews them; approves a concession's Quality or Engineering row; closes NCRs and technical queries; drafts the data pack index and alone signs it off, as Afrinov Quality (ADR-071, ADR-076); generates and approves the data pack |
-| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; files or checks the record of each step and signs column A (ADR-074); raises records (not a concession request, the COC or an inspection report) and requests inspections; records an NCR's corrective action; releases a concession; approves an internal inspection report. Doesn't sign the data pack index (ADR-076) |
+| Quality Engineer (`QUALITY_ENGINEER`: `view:quality`, `manage:quality`) | Drafts and revises plans; inspects the records on each step and signs column B of the plan in force, or sends the step back to the workshop (ADR-074); chooses whether a plan is signed by hand and uploads its scan (ADR-084); invites the client's person to sign chosen steps (ADR-085); raises records, raises concession requests (ADR-069) and requests inspections (ADR-070), and issues the COC; prepares inspection reports from requests, enters their readings, submits and reviews them; approves a concession's Quality or Engineering row; closes NCRs and technical queries; drafts the data pack index and alone signs it off, as Afrinov Quality (ADR-071, ADR-076); generates and approves the data pack |
+| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; files or checks the record of each step and signs column A (ADR-074); like the Quality Engineer, sends a step back, chooses whether a plan is signed by hand and uploads its scan (ADR-084), and invites the client's person (ADR-085); raises records (not a concession request, the COC or an inspection report) and requests inspections; records an NCR's corrective action; releases a concession; approves an internal inspection report. Doesn't sign the data pack index (ADR-076) |
 | Director | Sees quality (`view:quality`); approves or sends back a plan, standing in for the Workshop Manager; has no part in the data pack index, which the Quality Engineer alone signs off (ADR-076) |
 | CEO | Sees quality (`view:quality`) |
 | The project's manager | Sees the project's plan, records and pack from the project page, without `view:quality` |
@@ -84,7 +85,7 @@ drawing. A COC needs an approved plan.
      An open NCR shows in red and holds column B until it is closed; a closed
      one shows in grey.
    - **Send back** (`POST /quality-plan-steps/:id/send-back`, with a note): the
-     Quality Engineer, not satisfied with what A cleared, takes A's clearance
+     Quality Engineer or the Workshop Manager (ADR-084), not satisfied with what A cleared, takes A's clearance
      back while B and C are unsigned. The note shows on the step until A signs
      again, and is kept in `quality_step_send_backs`.
    - A record that is the only evidence of a signed step isn't withdrawn, nor a
@@ -104,7 +105,34 @@ drawing. A COC needs an approved plan.
      and Send back; the row keeps its own links.
 5. **Print** (`GET /quality-plans/:id/print`): the plan in force prints in
    Afrinov's paper layout with each signer's initials, and at the foot their
-   names, "Signed off in system", the date and telephone.
+   names, "Signed off in system", the date and telephone; under its heading,
+   "System generated · signed in the Afrinov OMS" (ADR-084).
+   - **Signed by hand (ADR-084).** The Quality Engineer or the Workshop
+     Manager may choose, on a draft or the plan in force, to sign it by hand
+     (`PUT /quality-plans/:id/signing`, `SYSTEM` or `HAND`); a revision keeps
+     the choice. **Print to sign by hand** (`?blank=true`) prints it with the
+     clearance columns and foot blank; it is signed on the floor and **Upload
+     signed plan** (`POST /quality-plans/:id/signed-copy`, PDF, JPEG or PNG up
+     to 10 MB) uploads the scan, which clears the plan at once, for the
+     project's completion and the data pack. Before the upload the page warns
+     of steps with no record of their verification document and of open NCRs;
+     it doesn't stop the upload. A later scan takes the earlier one's place in
+     the pack; once one is uploaded the plan stays signed by hand. The plan in
+     the system stays the roadmap for filing records and may still be signed
+     there, the client's column C and remarks included.
+   - **Invite the client (ADR-085).** **Invite client** on the plan in force
+     (the Quality Engineer or the Workshop Manager): the client's address and
+     the steps they are to sign, ticked from those with a check in column C.
+     The platform sends no email: the invite gives a link, once, and a
+     message to paste into an email from the sender's own mailbox. The link
+     (`/client-invite#…`) lasts 7 days, shows the project, plan and steps,
+     and on accepting makes the client's account (their name and a password
+     of their own), or takes the password of a client account already made;
+     the person is signed in on the plan and signs only the steps of their
+     invites. **Client invites** lists them: **Send again** gives a new link,
+     **Revoke** stops a link or takes an accepted invite's steps away. An
+     Afrinov account's address is refused. A person an Admin gave the project,
+     with no invite, signs every column-C step.
 6. **Revise** (`POST /quality-plans/:id/revisions`, with a reason): an approved
    plan is never edited. A revision is a draft beside the plan in force, and
    supersedes it once approved; the records follow their steps (same stage and
@@ -167,21 +195,25 @@ drawing. A COC needs an approved plan.
      Quality Engineer picking each item's test: a single or double acting
      cylinder test (stroke test, static pressure test and final checks) or a
      mechanical seal test (a water pressure test and its final checks). They
-     are entered on screen with the technician's name; a cylinder fails on a
-     short stroke, a leak, a failed retract, any pressure drop, rough rod
-     movement or a NO, a seal on a leak or a NO, and an NCR is raised for it.
-     Each submission is an attempt, verified by Quality (ADR-072): a failed
-     item is tested again, alone, until it passes, a failure again added to its
-     NCR, the items that passed keeping their result and date. Once every item
-     has passed it waits for the Workshop supervisor's release (PENDING), is
-     printed with every attempt, the failed ones included, and is closed by the
-     signed scan; a test with a failed item is never released. A request asking
+     are run on the floor from the blank test sheet the Quality Engineer or
+     the Workshop Manager prints (ADR-083), written up and signed by hand; its
+     scan is uploaded, then its figures entered on screen as written, N/A
+     included for a leakage or pressure drop that doesn't apply. A cylinder
+     fails on a short stroke, a leak, any pressure drop, rough rod movement or
+     a NO, a seal on a leak or a NO, and an NCR is raised for it. Each
+     submission is an attempt, verified by Quality, with its own handwritten
+     sheet (ADR-072, ADR-083): a failed item is tested again, alone, until it
+     passes, a failure again added to its NCR, the items that passed keeping
+     their result and date. Once every item has passed (PENDING) the Quality
+     Engineer, or the Workshop Manager standing in, issues the pressure test
+     certificate (`AFRI-PTC-<job>-NNN`), which closes it; a test with a
+     failed item is never certified. A request asking
      for both reports closes once both are closed.
    - Any record may be **withdrawn** with a reason: by whoever raised it while
      it is open, by the Quality Engineer at any time.
 3. **Files** (`POST /quality-records/:id/files`, `/signed-copy`): PDF, JPEG or
    PNG up to 10 MB, recognised by their first bytes; a record's files are
-   kept once it is closed. The COC's signed copy is uploaded; a concession and
+   kept once it is closed. The COC's signed copy is uploaded, and a pressure test's handwritten sheets while it is open; a concession and
    an inspection report take none.
 
 Records waiting on someone are on **Quality → Approvals**: concessions to
@@ -246,10 +278,12 @@ approve, queries and NCRs.
    with no record, a record filed under an item no longer applicable.
 2. **Generate** (`POST /projects/:projectNumber/data-packs`): the Quality
    Engineer builds a version as one PDF: cover, the signed index, the plan as
-   printed with its clearances, a divider per item and
+   printed with its clearances, then, for a plan signed by hand, its latest
+   scan (ADR-084), a divider per item and
    its records (drawn pages, a form signed on paper as its latest signed copy
    alone and one signed on screen as printed with its signatures, a form not
-   signed yet left out as a gap (ADR-078), filed PDFs
+   signed yet left out as a gap (ADR-078), a pressure test as its handwritten
+   sheets then its certificate (ADR-083), filed PDFs
    and images merged), every page numbered. Generated only once nothing is
    missing (ADR-082): while anything is, the Data pack tab lists it and the
    button waits. The version is a draft for the Quality Engineer to download
@@ -261,11 +295,12 @@ approve, queries and NCRs.
 
 ### 5. Completing the project
 A project is completed only with no plan still a draft, no NCR open and every
-clearance on the plan in force signed (ADR-051, ADR-061), besides the
+clearance on the plan in force signed (ADR-051, ADR-061), or, for a plan signed
+by hand, its scan uploaded (ADR-084), besides the
 stock and order checks of ADR-038.
 
 ## Outputs
-`quality_plans` and their steps, `quality_plan_sign_offs`, `client_project_access`,
+`quality_plans` and their steps, `quality_plan_sign_offs`, `quality_plan_hand_copies`, `quality_plan_client_invites`, `client_project_access`,
 `quality_records` with their `quality_record_events` (only added) and
 `quality_files`, `data_pack_indexes`, `data_packs`; every change in the audit
 log. No movement in the ledger.

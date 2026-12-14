@@ -38,8 +38,14 @@ import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
 import { stepNumber } from './quality-steps.js';
 import { evidenceHoldRefusal, loadStepForSigning } from './step-evidence.js';
-import { printCoc, printConcession, printCylinderTest, printInspectionReport, printInspectionRequest, type InspectionPart } from './forms-pdf.js';
-import { MAX_CYCLES, TEST_TYPES, TEST_TYPE_LABEL, attemptsOf, checksOf, cylinderPages, forRetest, judge, testTypeOf, type CylinderSignatures, type TestAttempt, type TestSheet, type TestType } from './cylinder-test.js';
+import {
+  printBlankTestSheets, printCoc, printConcession, printCylinderTest, printInspectionReport, printInspectionRequest, printPressureCertificate,
+  type InspectionPart, type PressureCertificateForm,
+} from './forms-pdf.js';
+import {
+  MAX_CYCLES, NOT_APPLICABLE, TEST_TYPES, TEST_TYPE_LABEL, attemptsOf, certificateNumber, certificateOf, checksOf, cylinderPages, dropNotApplicable, forRetest, judge, testTypeOf,
+  CERTIFIED_AS_LABEL, type CertifiedAs, type CylinderSignatures, type Leakage, type TestAttempt, type TestSheet, type TestType,
+} from './cylinder-test.js';
 import { ROW_LABEL, approvalsOf, rejectionOf, whyNot, whyNotReject, type Approvals, type ConcessionRow } from './concession-approvals.js';
 import { saToday } from '../../shared/dates.js';
 import { failed, resultOf, signaturesOf, type Signatures } from './inspection-readings.js';
@@ -79,8 +85,12 @@ export const QUALITY_FILE_LIMIT = 10 * 1024 * 1024;
 
 const PREFIX: Record<QualityRecordKind, string> = { NCR: 'NCR', CONCESSION: 'CR', TECHNICAL_QUERY: 'TQ', COC: 'AFRI-COC', DOCUMENT: 'DOC', INSPECTION_REPORT: 'DIR', INSPECTION_REQUEST: 'RFI', CYLINDER_TEST: 'HCT' };
 const FIRST_STATUS: Record<QualityRecordKind, QualityRecordStatus> = { NCR: 'OPEN', CONCESSION: 'PENDING', TECHNICAL_QUERY: 'OPEN', COC: 'ISSUED', DOCUMENT: 'FILED', INSPECTION_REPORT: 'OPEN', INSPECTION_REQUEST: 'OPEN', CYLINDER_TEST: 'OPEN' };
-/** Forms printed from the system and signed on paper, whose signed copy is uploaded (ADR-054). A concession is approved on screen (ADR-062). */
-export const SIGNED_FORMS: QualityRecordKind[] = ['COC', 'CYLINDER_TEST'];
+/**
+ * Forms printed from the system and signed on paper, whose signed copy is uploaded (ADR-054). A concession is approved
+ * on screen (ADR-062). A pressure test is no longer one (ADR-083): it takes its handwritten sheets and is certified on
+ * screen; one closed before by its signed release keeps that scan.
+ */
+export const SIGNED_FORMS: QualityRecordKind[] = ['COC'];
 /** The reports prepared from a request for inspection (ADR-063, ADR-065). */
 export const REPORT_KINDS: QualityRecordKind[] = ['INSPECTION_REPORT', 'CYLINDER_TEST'];
 /**
@@ -92,8 +102,12 @@ export function reportsAskedFor(fields: unknown): QualityRecordKind[] {
   return [...(types.some((t) => t !== 'PRESSURE_TEST') ? ['INSPECTION_REPORT' as const] : []), ...(types.includes('PRESSURE_TEST') ? ['CYLINDER_TEST' as const] : [])];
 }
 const REPORT_NAME: Partial<Record<QualityRecordKind, string>> = { INSPECTION_REPORT: 'dimensional inspection report', CYLINDER_TEST: 'pressure test' };
-/** Forms that are their own page in the data pack, printed or signed, not a list of fields: an inspection report measured and signed on screen (ADR-064), a concession approved on screen. */
-export const FORM_PAGES: QualityRecordKind[] = [...SIGNED_FORMS, 'INSPECTION_REPORT', 'CONCESSION'];
+/**
+ * Forms that are their own pages in the data pack, printed or signed, not a list of fields: an inspection report
+ * measured and signed on screen (ADR-064), a concession approved on screen, a pressure test's handwritten sheets and
+ * certificate (ADR-083).
+ */
+export const FORM_PAGES: QualityRecordKind[] = [...SIGNED_FORMS, 'CYLINDER_TEST', 'INSPECTION_REPORT', 'CONCESSION'];
 /** Kept with the project's records, never in its data pack (ADR-063). */
 export const NOT_IN_PACK: QualityRecordKind[] = ['INSPECTION_REQUEST'];
 /** Still waiting on someone: an open NCR or query, a pending concession, a request not yet inspected. */
@@ -128,7 +142,7 @@ function checkNotice(day: unknown) {
   if (day < earliest) throw Errors.validation(`An inspection is requested with 48 hours' notice: propose ${earliest} or later`);
 }
 
-export type RecordAction = 'CORRECT' | 'CLOSE' | 'APPROVE' | 'REJECT' | 'ANSWER' | 'WITHDRAW' | 'MEASURE' | 'SUBMIT' | 'REVIEW' | 'SEND_BACK';
+export type RecordAction = 'CORRECT' | 'CLOSE' | 'APPROVE' | 'REJECT' | 'ANSWER' | 'WITHDRAW' | 'MEASURE' | 'SUBMIT' | 'REVIEW' | 'SEND_BACK' | 'ISSUE';
 
 export interface CreateRecordInput {
   kind: QualityRecordKind;
@@ -261,11 +275,14 @@ function checkedSheet(value: unknown, item: RequestItem): TestSheet {
       checks,
     };
   }
+  // ADR-083: a cylinder's leakage is Yes, No or N/A as the sheet writes it, and its pressure drop may be N/A.
+  const leak = (v: unknown): Leakage => (v === 'NA' ? 'NA' : yn(v));
+  const drop = (v: unknown) => (dropNotApplicable(v) ? NOT_APPLICABLE : num(v, 'the pressure drop'));
   const cyclesIn = Array.isArray(o.cycles) ? o.cycles : [];
   if (cyclesIn.length > MAX_CYCLES) throw Errors.validation(`${n}: at most ${MAX_CYCLES} stroke cycles`);
   const cycles = Array.from({ length: MAX_CYCLES }, (_, i) => {
     const c = (cyclesIn[i] && typeof cyclesIn[i] === 'object' ? cyclesIn[i] : {}) as Record<string, unknown>;
-    return { extendPressure: num(c.extendPressure, `cycle ${i + 1}'s extend pressure`), strokeAchieved: num(c.strokeAchieved, `cycle ${i + 1}'s stroke`), leakage: yn(c.leakage), retracted: yn(c.retracted), remarks: text(c.remarks, 200, `${n}: cycle ${i + 1}'s remarks`) ?? '' };
+    return { extendPressure: num(c.extendPressure, `cycle ${i + 1}'s extend pressure`), strokeAchieved: num(c.strokeAchieved, `cycle ${i + 1}'s stroke`), leakage: leak(c.leakage), remarks: text(c.remarks, 200, `${n}: cycle ${i + 1}'s remarks`) ?? '' };
   });
   const st = (o.staticTest && typeof o.staticTest === 'object' ? o.staticTest : {}) as Record<string, unknown>;
   return {
@@ -276,7 +293,7 @@ function checkedSheet(value: unknown, item: RequestItem): TestSheet {
     cycles,
     staticTest: {
       testPressure: num(st.testPressure, 'the static test pressure'), holdTime: text(st.holdTime, 30, `${n}: the hold time`) ?? '',
-      pressureDrop: num(st.pressureDrop, 'the pressure drop'), leakage: yn(st.leakage),
+      pressureDrop: drop(st.pressureDrop), leakage: leak(st.leakage),
       rodMovement: st.rodMovement === 'SMOOTH' || st.rodMovement === 'NOT_SMOOTH' ? st.rodMovement : null,
     },
     checks,
@@ -540,7 +557,8 @@ async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input:
   const fields = r.fields as Record<string, unknown>;
   const note = text(input.note, 2000, 'The note');
   const d = input.data ?? {};
-  if (!has(roles, 'QUALITY_ENGINEER')) throw Errors.forbidden('A pressure test is entered and submitted by the Quality Engineer.');
+  // ADR-083: the certificate is the Quality Engineer's to issue, the Workshop Manager standing in; the rest is Quality's alone.
+  if (input.action !== 'ISSUE' && !has(roles, 'QUALITY_ENGINEER')) throw Errors.forbidden('A pressure test is entered and submitted by the Quality Engineer.');
   const refuse = (what: string) => { throw Errors.invalidState(`${r.number} is ${r.status === 'PENDING' ? 'submitted' : r.status.toLowerCase()}: it can't be ${what}.`, { status: r.status }); };
   const items = async () => {
     const q = await tx.qualityRecord.findUniqueOrThrow({ where: { id: r.inspectionRequestId! }, select: { fields: true } });
@@ -582,6 +600,11 @@ async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input:
       // ADR-072: an attempt tests the items not passed yet.
       const attempts = attemptsOf(fields);
       const number = attempts.length + 1;
+      // ADR-083: entered from the handwritten sheet of this attempt, uploaded first; it goes with the attempt.
+      const withAttempts = new Set(attempts.flatMap((a) => a.sheetFiles ?? []));
+      const handwritten = (await tx.qualityFile.findMany({ where: { recordId: r.id, signedCopy: true }, select: { id: true }, orderBy: [{ uploadedAt: 'asc' }, { id: 'asc' }] }))
+        .map((x) => x.id).filter((x) => !withAttempts.has(x));
+      if (handwritten.length === 0) throw Errors.invalidState(`Upload the handwritten sheet of attempt ${number} first: its figures are entered from it.`);
       const judged = e.sheets.map((sh) => ({ sh, ...(sh.result === 'PASS' ? { missing: [], failures: [] } : judge(sh)), tested: sh.result !== 'PASS' }));
       const missing = judged.flatMap((j) => j.missing);
       if (missing.length > 0) throw Errors.validation(`Still to fill in: ${missing.slice(0, 4).join('; ')}${missing.length > 4 ? `; and ${missing.length - 4} more` : ''}`);
@@ -603,7 +626,7 @@ async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input:
       }
       const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
       const verified = { byId: actorId, by: actor.name, at: new Date().toISOString() };
-      const attempt: TestAttempt = { number, technician: e.technician, testDate, verified, sheets: sheets.filter((_, i) => judged[i]!.tested) };
+      const attempt: TestAttempt = { number, technician: e.technician, testDate, verified, sheets: sheets.filter((_, i) => judged[i]!.tested), sheetFiles: handwritten };
       const all = [...attempts, attempt];
       if (attempt.sheets.some((x) => x.result === 'FAIL')) {
         // Open for the retest of what failed; what passed keeps its result. Nothing is released yet.
@@ -634,7 +657,54 @@ async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input:
       await save({ status: 'OPEN', fields: rest as unknown as Prisma.InputJsonValue }, 'SEND_BACK');
       return;
     }
+    case 'ISSUE': {
+      // ADR-083: the Pressure Test Certificate, once every item has passed, signed in the system.
+      if (r.status === 'OPEN') throw Errors.invalidState(`Submit ${r.number}'s results first: the certificate is issued once every item has passed.`, { status: r.status });
+      if (r.status !== 'PENDING') refuse('certified');
+      const as: CertifiedAs | null = has(roles, 'QUALITY_ENGINEER') ? 'QUALITY_ENGINEER' : has(roles, 'WORKSHOP_MANAGER') ? 'WORKSHOP_MANAGER' : null;
+      if (!as) throw Errors.forbidden('The certificate is issued by the Quality Engineer, or the Workshop Manager standing in for Quality.');
+      // A test submitted before ADR-083 has no handwritten sheet on its last attempt: it is entered again with one.
+      if (!attemptsOf(fields).at(-1)?.sheetFiles?.length) throw Errors.invalidState(`${r.number}'s last attempt has no handwritten sheet: send it back, upload the sheet and submit it again.`);
+      // Numbered in the project from 001, a withdrawn test's number never given again; the project's row is held.
+      const tests = await tx.qualityRecord.findMany({ where: { projectNumber: r.projectNumber, kind: 'CYLINDER_TEST' }, select: { fields: true } });
+      const number = certificateNumber(r.projectNumber, tests.filter((x) => certificateOf(x.fields as Record<string, unknown>)).length + 1);
+      const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
+      const certificate = { number, issuedAt: new Date().toISOString(), byId: actorId, by: actor.name, as };
+      await tx.qualityRecord.update({ where: { id: r.id }, data: { status: 'CLOSED', fields: { ...fields, certificate, closedOn: saToday() } as unknown as Prisma.InputJsonValue } });
+      await event(tx, r.id, actorId, 'ISSUE', note, { certificate: number, as });
+      // The test closed, its request is inspected once every report it asks for is closed (ADR-063).
+      await closeRequestOf(tx, r, actorId);
+      return;
+    }
   }
+}
+
+/**
+ * What a pressure test's certificate prints (ADR-083), or null before it is issued: each item's sheet as it passed, with
+ * the attempt it passed in, and the job's order, item and drawing from the plan in force.
+ */
+export async function pressureCertificateOf(id: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<PressureCertificateForm | null> {
+  const r = await db.qualityRecord.findUnique({
+    where: { id },
+    select: { kind: true, number: true, projectNumber: true, fields: true, inspectionRequest: { select: { number: true } }, project: { select: { name: true, client: true } } },
+  });
+  if (!r || r.kind !== 'CYLINDER_TEST') return null;
+  const f = r.fields as Record<string, unknown>;
+  const certificate = certificateOf(f);
+  if (!certificate) return null;
+  const plan = await db.qualityPlan.findFirst({ where: { projectNumber: r.projectNumber, status: QualityPlanStatus.APPROVED }, select: { clientOrderNumber: true, item: true, drawingNumber: true } });
+  const attempts = attemptsOf(f);
+  const pages = ((f.sheets as TestSheet[] | undefined) ?? []).map((sheet) => {
+    const a = attempts.find((x) => x.number === sheet.attempt) ?? attempts.at(-1);
+    return { sheet, attempt: a?.number ?? null, attempts: attempts.length, technician: a?.technician ?? null, testDate: a?.testDate ?? null, verified: a ? { by: a.verified.by, at: a.verified.at } : null, releasable: true };
+  });
+  return {
+    certificateNumber: certificate.number, issuedAt: certificate.issuedAt, issuedBy: certificate.by, issuedAs: CERTIFIED_AS_LABEL[certificate.as] ?? 'Quality Engineer',
+    testNumber: r.number, requestNumber: r.inspectionRequest?.number ?? null,
+    project: { number: r.projectNumber, name: r.project.name, client: r.project.client },
+    orderNumber: plan?.clientOrderNumber ?? null, item: plan?.item ?? null, drawingNumber: plan?.drawingNumber ?? null,
+    pages, attempts: attempts.length,
+  };
 }
 
 type ReportRow = { id: string; number: string; status: QualityRecordStatus; projectNumber: string; stepId: string | null; inspectionRequestId: string | null; fields: Prisma.JsonValue };
@@ -980,8 +1050,8 @@ export const QualityRecordService = {
       let data: Prisma.QualityRecordUpdateInput = {};
 
       // ADR-064: an inspection report is measured, submitted, reviewed and approved on screen.
-      // ADR-065: a cylinder test is entered, submitted and sent back on screen; its release is signed on paper.
-      if (r.kind === 'CYLINDER_TEST' && (['MEASURE', 'SUBMIT', 'SEND_BACK'] as RecordAction[]).includes(input.action)) {
+      // ADR-065: a cylinder test is entered, submitted and sent back on screen; ADR-083: and its certificate issued.
+      if (r.kind === 'CYLINDER_TEST' && (['MEASURE', 'SUBMIT', 'SEND_BACK', 'ISSUE'] as RecordAction[]).includes(input.action)) {
         await cylinderAction(tx, r, input, actorId, roles);
         return shape(await load(id, tx));
       }
@@ -1125,28 +1195,20 @@ export const QualityRecordService = {
       if (r.status === 'WITHDRAWN') throw Errors.invalidState(`${r.number} was withdrawn.`);
       const signedCopy = !!options.signedCopy;
       if (signedCopy) {
-        if (!SIGNED_FORMS.includes(r.kind)) {
+        // ADR-083: a pressure test's signed copy is the handwritten sheet of the attempt being entered.
+        if (!SIGNED_FORMS.includes(r.kind) && r.kind !== 'CYLINDER_TEST') {
           throw Errors.validation(r.kind === 'CONCESSION' ? 'A concession is approved on screen: it takes no signed copy'
             : r.kind === 'INSPECTION_REPORT' ? 'An inspection report is measured and signed on screen: it takes no signed copy'
-              : 'A signed copy is uploaded for a Certificate of Conformance or a pressure test printed from the system');
+              : 'A signed copy is uploaded for a Certificate of Conformance printed from the system, or a pressure test\'s handwritten sheet');
         }
-        // ADR-065: a pressure test's sheets are printed for the Workshop supervisor's release once its results are submitted.
-        if (r.kind === 'CYLINDER_TEST' && r.status !== 'PENDING') {
-          throw Errors.invalidState(r.status === 'OPEN' ? `Submit ${r.number}'s results first: the release is signed on the sheet printed once every item has passed.` : `${r.number} is closed: its signed copy is kept.`, { status: r.status });
-        }
-        // ADR-072: a failed item is tested again, never released (a test submitted failed before ADR-072 is sent back to retest).
-        if (r.kind === 'CYLINDER_TEST' && (r.fields as Record<string, unknown>).result === 'FAIL') {
-          throw Errors.invalidState(`${r.number} has a failed item: send it back to test it again. It is released once every item has passed.`, { status: r.status });
+        if (r.kind === 'CYLINDER_TEST' && r.status !== 'OPEN') {
+          throw Errors.invalidState(r.status === 'PENDING'
+            ? `${r.number} is submitted: its handwritten sheets are with its attempts. Send it back to enter an attempt again with another sheet.`
+            : `${r.number} is closed: its handwritten sheets are kept.`, { status: r.status });
         }
       }
       const created = await tx.qualityFile.create({ data: { recordId: id, fileName, contentType, size: file.data.length, data: new Uint8Array(file.data), uploadedById: actorId, signedCopy } });
-      await event(tx, id, actorId, signedCopy ? 'ADD_SIGNED_COPY' : 'ADD_FILE', null, { fileId: created.id, fileName, size: created.size });
-      // ADR-065: the Workshop supervisor's release, signed on paper, closes the test, and with it its request once inspected.
-      if (signedCopy && r.kind === 'CYLINDER_TEST') {
-        await tx.qualityRecord.update({ where: { id }, data: { status: 'CLOSED', fields: { ...(r.fields as Record<string, unknown>), closedOn: saToday() } as Prisma.InputJsonValue } });
-        await event(tx, id, actorId, 'RELEASED', null, { fileName });
-        await closeRequestOf(tx, { number: r.number, inspectionRequestId: r.inspectionRequestId }, actorId);
-      }
+      await event(tx, id, actorId, signedCopy ? (r.kind === 'CYLINDER_TEST' ? 'ADD_HANDWRITTEN_SHEET' : 'ADD_SIGNED_COPY') : 'ADD_FILE', null, { fileId: created.id, fileName, size: created.size });
       return { id: created.id, fileName, contentType, size: created.size, signedCopy, uploadedAt: created.uploadedAt.toISOString() };
     });
   },
@@ -1196,8 +1258,16 @@ export const QualityRecordService = {
       return { pdf, fileName: `${r.number} Request for Inspection.pdf`, projectNumber: r.projectNumber };
     }
     if (r.kind === 'CYLINDER_TEST') {
-      // ADR-072: every attempt, the failed ones included.
-      const pdf = await printCylinderTest({ number: r.number, pages: cylinderPages(f, r.status === 'OPEN') });
+      // ADR-083: the certificate once issued; while open, the blank sheet for the floor of the items still to test.
+      const certificate = await pressureCertificateOf(id);
+      if (certificate) return { pdf: await printPressureCertificate(certificate), fileName: `${certificate.certificateNumber} Pressure Test Certificate.pdf`, projectNumber: r.projectNumber };
+      if (r.status === 'OPEN') {
+        const toTest = ((f.sheets as TestSheet[] | undefined) ?? []).filter((x) => x.result !== 'PASS');
+        const pdf = await printBlankTestSheets({ number: r.number, projectNumber: r.projectNumber, attempt: attemptsOf(f).length + 1, items: toTest.map((x) => ({ serialNo: x.serialNo, description: x.description, testType: testTypeOf(x) })) });
+        return { pdf, fileName: `${r.number} Pressure Test Sheet.pdf`, projectNumber: r.projectNumber };
+      }
+      // Submitted and waiting for its certificate, or closed before ADR-083 by its signed release: every attempt as entered.
+      const pdf = await printCylinderTest({ number: r.number, pages: cylinderPages(f, false) });
       return { pdf, fileName: `${r.number} Pressure Test Report.pdf`, projectNumber: r.projectNumber };
     }
     throw Errors.validation('Only a Certificate of Conformance, an inspection report, a pressure test, a concession or a request for inspection is printed');
@@ -1219,11 +1289,15 @@ export const QualityRecordService = {
   /** Removes a file added by mistake: by whoever added it or the Quality Engineer, while the record is still open or filed. */
   async removeFile(fileId: string, actorId: string) {
     return prisma.$transaction(async (tx) => {
-      const f = await tx.qualityFile.findUnique({ where: { id: fileId }, select: { id: true, fileName: true, uploadedById: true, record: { select: { id: true, projectNumber: true, status: true, number: true, kind: true, stepId: true } } } });
+      const f = await tx.qualityFile.findUnique({ where: { id: fileId }, select: { id: true, fileName: true, uploadedById: true, record: { select: { id: true, projectNumber: true, status: true, number: true, kind: true, stepId: true, fields: true } } } });
       if (!f) throw Errors.notFound('File');
       await lockProject(f.record.projectNumber, tx);
       if (f.uploadedById !== actorId && !has(await rolesOf(actorId, tx), 'QUALITY_ENGINEER')) throw Errors.forbidden('A file is removed by whoever added it, or by the Quality Engineer.');
       if (!(OPEN_RECORD_STATUSES.includes(f.record.status) || f.record.status === 'FILED')) throw Errors.invalidState(`${f.record.number} is ${f.record.status.toLowerCase()}: its files are kept.`);
+      // ADR-083: a handwritten sheet entered with an attempt is that attempt's record.
+      if (f.record.kind === 'CYLINDER_TEST' && attemptsOf(f.record.fields as Record<string, unknown>).some((a) => a.sheetFiles?.includes(fileId))) {
+        throw Errors.invalidState(`${f.fileName} is the handwritten sheet of an attempt at ${f.record.number}: it is kept.`);
+      }
       // ADR-074: a document's last file is the evidence it gives; the only evidence of a step already signed stays.
       if (f.record.kind === 'DOCUMENT' && f.record.stepId && (await tx.qualityFile.count({ where: { recordId: f.record.id } })) === 1) {
         const held = evidenceHoldRefusal(f.record, await loadStepForSigning(f.record.stepId, tx), 'left without its file');
@@ -1255,7 +1329,7 @@ export const QualityRecordService = {
             { kind: 'NCR' as const, status: 'CORRECTED' as const }, { kind: 'TECHNICAL_QUERY' as const, status: { in: ['OPEN' as const, 'ANSWERED' as const] } },
             // ADR-063: a request whose report isn't prepared yet.
             { kind: 'INSPECTION_REQUEST' as const, status: 'OPEN' as const },
-            // ADR-065: a pressure test to enter, or one waiting for its signed release.
+            // ADR-065: a pressure test to enter, or one waiting for its certificate (ADR-083).
             { kind: 'CYLINDER_TEST' as const, status: { in: ['OPEN' as const, 'PENDING' as const] } },
             // ADR-064: a report to measure, or one submitted to review.
             { kind: 'INSPECTION_REPORT' as const, status: { in: ['OPEN' as const, 'PENDING' as const] } },
@@ -1283,7 +1357,8 @@ export const QualityRecordService = {
         // ADR-072: after a failed attempt, the retest of what failed.
         const f = r.fields as Record<string, unknown>;
         const retest = r.status === 'OPEN' && attemptsOf(f).length > 0 ? ((f.sheets as TestSheet[] | undefined) ?? []).filter((x) => x.result !== 'PASS').map((x) => x.serialNo) : [];
-        waitingFor = retest.length > 0 ? `Retest of ${retest.join(', ')} (attempt ${attemptsOf(f).length + 1})` : r.status === 'OPEN' ? 'Results' : "The Workshop supervisor's signed release";
+        // ADR-083: entered from the handwritten sheet, then certified once every item has passed.
+        waitingFor = retest.length > 0 ? `Retest of ${retest.join(', ')} (attempt ${attemptsOf(f).length + 1})` : r.status === 'OPEN' ? 'Results, from the handwritten sheet' : 'The pressure test certificate';
       } else if (r.kind === 'INSPECTION_REPORT') {
         const sig = signaturesOf(r.fields);
         if (r.status === 'OPEN') { if (!qe) return []; waitingFor = 'Readings'; }

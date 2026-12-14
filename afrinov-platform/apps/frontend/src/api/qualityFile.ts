@@ -95,7 +95,7 @@ export function uploadRecordSignedCopy(recordId: string, file: File): Promise<Qu
   return sendFile(`/quality-records/${encodeURIComponent(recordId)}/signed-copy`, file, 'is larger than 10 MB. Scan it at a lower resolution.');
 }
 
-/** Uploads the plan in force signed on paper and stamped, once every step is signed (ADR-056); a second upload replaces the first. */
+/** Uploads the scan of the plan in force signed by hand (ADR-084), which clears it; a later scan takes its place in the pack. */
 export function uploadPlanSignedCopy<T>(planId: string, file: File): Promise<T> {
   return sendFile(`/quality-plans/${encodeURIComponent(planId)}/signed-copy`, file, 'is larger than 10 MB. Scan it at a lower resolution.');
 }
