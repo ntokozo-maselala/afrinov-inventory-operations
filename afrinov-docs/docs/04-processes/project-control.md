@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=19ebbf7c02a2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=ff415441634b -->
 
 # Process: Project Control
 
@@ -169,7 +169,7 @@ to it. Neither changes pay.
 "Who is busy" shows each person's worked and unallocated hours, overtime on a
 day with unallocated hours, and anyone with nothing worked for seven days. *Everyone*,
 *Who is busy* and *Timesheets* are each for a day, a week (Monday to Sunday), a month
-or any dates over up to 184 days, with a button for the last three months. Over more
+or any dates (at most 184 days, both ends counted), with a button for the last three months. Over more
 than two weeks *Who is busy* adds up by week, and over more than 100 days by month. A
 person's name opens their week, and a day of it their job card, for those who see
 timesheets. An Admin can have a week show Monday to Friday only (**Settings,

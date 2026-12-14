@@ -5,8 +5,9 @@ import { Skeleton } from './Skeleton';
 import { StaleDataNotice } from './StaleDataNotice';
 
 /**
- * The loading, error and stale states of something fetched; its content once
- * there is data. With `path`, only that path's: never the dates before as the new ones.
+ * The loading, error and stale states of something fetched, and its content once
+ * there is data. Give `path` when it changes while on screen: data fetched for
+ * another path is then never shown as this one's.
  */
 export function Loaded<T>({ from, path, children }: { from: UseApiResult<T>; path?: string; children: (data: T) => ReactNode }) {
   const data = path === undefined || from.dataPath === path ? from.data : null;

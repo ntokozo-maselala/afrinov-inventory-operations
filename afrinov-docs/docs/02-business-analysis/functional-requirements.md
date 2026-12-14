@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=b368048b5284 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=64bf813cb4f6 -->
 
 # Functional Requirements
 
@@ -217,7 +217,7 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   (FR-JC-010), and open Job cards for the Director on the week ahead. *(→ BR-019)*
   *Status:* Implemented (ADR-074, `planAhead`).
 - **FR-JC-012** The system shall show Everyone, Who is busy and Timesheets for a day,
-  a week, a month or chosen dates over up to 184 days, with each person's totals, and
+  a week, a month or chosen dates (at most 184 days, both ends counted), with each person's totals, and
   open a person's week from their name and a day's card from there, each for those who
   may see it. *(→ BR-019)*
   *Status:* Implemented (ADR-074, `RangePicker`, `PersonWeek`).

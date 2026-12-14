@@ -17,7 +17,7 @@ export function RangePicker({ value, onChange, children }: { value: DateRange; o
   const [typed, setTyped] = useState<{ from: string; to: string } | null>(null);
   const custom = value.by === 'custom';
   const shown = typed ?? value;
-  const problem = typed && rangeProblem(typed.from, typed.to);
+  const problem = typed && (custom || typed.from ? rangeProblem(typed.from, typed.to) : 'Give a date.');
   const go = (r: DateRange) => { setTyped(null); onChange(r); };
   const type = (dates: { from: string; to: string }) => {
     if (rangeProblem(dates.from, dates.to)) setTyped(dates);

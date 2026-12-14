@@ -459,6 +459,8 @@ describe('Job cards', () => {
     // Typing the year gives dates far away on the way.
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: '0202-12-01' } });
     expect(screen.getByText(/Give dates from the year 2000/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '' } });
+    expect(screen.getByText(/Give a date\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-01-01' } });
     expect(screen.getByLabelText('From')).toBeInvalid();
