@@ -17,11 +17,10 @@ export const ABSENCE_LABEL: Record<AbsenceKind, string> = { LEAVE: 'On leave', S
 /** Hours at work a shift is checked above. */
 export const LONG_SHIFT_HOURS = 14;
 
-/** Minutes from one time to another, "07:00" to "16:00"; a time out before the time in is the next morning's. */
-export function shiftMinutes(clockIn: string, clockOut: string): number {
+/** Minutes from one time to another, "07:00" to "16:00"; a night shift ends the next morning. Below 0 when it isn't one and the times are the wrong way round. */
+export function shiftMinutes(clockIn: string, clockOut: string, night: boolean): number {
   const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-  const m = at(clockOut) - at(clockIn);
-  return m >= 0 ? m : m + 1440;
+  return at(clockOut) - at(clockIn) + (night ? 1440 : 0);
 }
 
 interface Person { id: string; name: string; trade: string | null }
@@ -112,7 +111,7 @@ export interface JobCardDay {
 
 export interface ClockDay {
   workDate: string;
-  people: Array<{ recipient: Person; clockIn: string | null; clockOut: string | null; atWorkMinutes: number | null; locked: boolean; absence?: AbsenceKind | null }>;
+  people: Array<{ recipient: Person; clockIn: string | null; clockOut: string | null; /** It ends the next morning. */ night?: boolean; atWorkMinutes: number | null; locked: boolean; absence?: AbsenceKind | null }>;
 }
 
 export interface JobCardBusy {

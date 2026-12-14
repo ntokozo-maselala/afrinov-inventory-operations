@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { Alert } from './Alert';
 import { Badge } from './Badge';
 import { Button } from './Button';
-import { Input, Select } from './Field';
+import { Select } from './Field';
+import { ClockInput, ClockProblem, nightText } from './ClockInput';
 import { useToast } from './Toast';
 import { api } from '../api/client';
 import { errorToast } from '../lib/errorPresentation';
 import { formatDay } from '../lib/projectSchedule';
 import { ABSENCE_LABEL, LONG_SHIFT_HOURS, hours, shiftMinutes, type ClockDay } from '../lib/jobCards';
+import { checkClock, typeClock } from '../lib/clockTime';
 import { ClockFileError, dayBefore, personKey, readClockFile, shiftsOf, suggestPerson, type ClockFile, type ClockFilePerson } from '../lib/clockFile';
 
 const LEFT_OUT = 'LEFT_OUT';
@@ -17,7 +19,7 @@ const LEFT_OUT = 'LEFT_OUT';
 const AT_ONCE = 6;
 interface Known { personNo: string; name: string; recipientId: string | null }
 interface Opened { file: ClockFile; days: Map<string, ClockDay>; people: Array<{ id: string; name: string }>; known: Map<string, string> }
-interface Row { id: string; recipientId: string; name: string; day: string; in: string; out: string; notes: string[]; tick: boolean; saved: boolean; locked: boolean }
+interface Row { id: string; recipientId: string; name: string; day: string; in: string; out: string; /** HR has said it is a night shift. */ night: boolean; notes: string[]; tick: boolean; saved: boolean; locked: boolean }
 
 /** What the file says of each person and day, beside what is loaded already. */
 function rowsOf(o: Opened, who: Record<string, string>): Row[] {
@@ -38,7 +40,7 @@ function rowsOf(o: Opened, who: Record<string, string>): Row[] {
       if (here?.locked) notes.unshift('Timesheet approved, so the times stay');
       else if (differs) notes.unshift(`Saved now as ${old.in} to ${old.out || 'no time out'}`);
       if (here?.absence) notes.unshift(`${ABSENCE_LABEL[here.absence]}: saving clears it`);
-      rows.push({ id: `${person.id} ${day}`, recipientId: person.id, name: person.name, day, ...times, notes, saved, locked: !!here?.locked, tick: !differs && !here?.absence && !!times.in });
+      rows.push({ id: `${person.id} ${day}`, recipientId: person.id, name: person.name, day, ...times, night: false, notes, saved, locked: !!here?.locked, tick: !differs && !here?.absence && !!times.in });
     }
   }
   return rows.sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name));
@@ -93,7 +95,9 @@ function CheckFile({ opened, onClose, onSaved }: { opened: Opened; onClose: () =
     return k && (k === LEFT_OUT || people.some((x) => x.id === k)) ? k : '';
   };
   const [who, setWho] = useState<Record<string, string>>(() => Object.fromEntries(file.people.map((p) => [p.key, before(p) || suggestPerson(p, file.people, people)])));
-  const [changes, setChanges] = useState<Record<string, Partial<Pick<Row, 'in' | 'out' | 'tick'>>>>({});
+  const [changes, setChanges] = useState<Record<string, Partial<Pick<Row, 'in' | 'out' | 'night' | 'tick'>>>>({});
+  /** The box being typed in: it isn't called wrong until it is left. */
+  const [typing, setTyping] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -103,8 +107,9 @@ function CheckFile({ opened, onClose, onSaved }: { opened: Opened; onClose: () =
   const rows = rowsOf(opened, who).map((r) => ({ ...r, ...changes[r.id] }));
   const shown = rows.filter((r) => !r.saved);
   const ticked = shown.filter((r) => r.tick && !r.locked);
-  const unready = ticked.filter((r) => !r.in || r.in === r.out);
-  const isLong = (r: Row) => !!r.in && !!r.out && shiftMinutes(r.in, r.out) > LONG_SHIFT_HOURS * 60;
+  const unready = ticked.filter((r) => !r.in || !checkClock(r).ok);
+  const atWork = (r: Row) => { const c = checkClock(r); return c.ok && c.in && c.out ? shiftMinutes(c.in, c.out, c.night) : 0; };
+  const isLong = (r: Row) => atWork(r) > LONG_SHIFT_HOURS * 60;
   const long = ticked.filter(isLong);
   const undecided = file.people.filter((p) => !who[p.key]).length;
   // One person under two names is usually a slip of the list.
@@ -126,7 +131,10 @@ function CheckFile({ opened, onClose, onSaved }: { opened: Opened; onClose: () =
       for (const day of new Set(ticked.map((r) => r.day))) {
         at = day;
         const mine = ticked.filter((r) => r.day === day);
-        await api.put(`/clock-times/${day}`, { people: mine.map((r) => ({ recipientId: r.recipientId, clockIn: r.in, clockOut: r.out || null, ...(isLong(r) ? { long: true } : {}) })) });
+        await api.put(`/clock-times/${day}`, { people: mine.flatMap((r) => {
+          const c = checkClock(r);
+          return c.ok ? [{ recipientId: r.recipientId, clockIn: c.in, clockOut: c.out || null, ...(c.night ? { night: true } : {}), ...(isLong(r) ? { long: true } : {}) }] : [];
+        }) });
         done += mine.length;
       }
       toast.success(done ? `Clock times saved: ${done}.` : 'Saved who is who.');
@@ -188,29 +196,36 @@ function CheckFile({ opened, onClose, onSaved }: { opened: Opened; onClose: () =
           <table className="w-full text-sm" aria-label="Times in the file">
             <thead><tr className="text-left text-surface-500 border-b border-surface-200"><th className="py-2 pr-2">Save</th><th className="py-2 px-2">Day</th><th className="py-2 px-2">Person</th><th className="py-2 px-2">Time in</th><th className="py-2 px-2">Time out</th><th className="py-2 px-2">To check</th></tr></thead>
             <tbody>
-              {shown.map((r) => (
-                <tr key={r.id} className="border-b border-surface-100">
+              {shown.map((r) => {
+                const c = checkClock(r);
+                const wrong = r.tick && !r.locked && !c.ok && typing !== `${r.id} ${c.box}` ? c : null;
+                const state = `check-${r.recipientId}-${r.day}`;
+                const retype = (k: 'in' | 'out', v: string) => { const { in: from, out, night } = typeClock(r, k, v); change(r.id, { in: from, out, night, tick: true }); };
+                return <tr key={r.id} className="border-b border-surface-100">
                   <td className="py-2 pr-2"><input type="checkbox" className="h-4 w-4" checked={r.tick && !r.locked} disabled={r.locked || busy} onChange={(e) => change(r.id, { tick: e.target.checked })} aria-label={`Save ${r.name}, ${r.day}`} /></td>
                   <td className="py-2 px-2 whitespace-nowrap">{formatDay(r.day)}</td>
                   <td className="py-2 px-2 font-medium">{r.name}</td>
-                  <td className="py-2 px-2"><Input type="time" className="w-32" disabled={r.locked || busy} value={r.in} onChange={(e) => change(r.id, { in: e.target.value, tick: true })} aria-label={`File time in, ${r.name}, ${r.day}`} /></td>
-                  <td className="py-2 px-2"><Input type="time" className="w-32" disabled={r.locked || busy} value={r.out} onChange={(e) => change(r.id, { out: e.target.value, tick: true })} aria-label={`File time out, ${r.name}, ${r.day}`} /></td>
-                  <td className="py-2 px-2">
+                  <td className="py-2 px-2" onInput={() => setTyping(`${r.id} in`)} onBlur={() => setTyping(null)}><ClockInput disabled={r.locked || busy} value={r.in} onChange={(v) => retype('in', v)} label={`File time in, ${r.name}, ${r.day}`} invalid={wrong?.box === 'in'} describedBy={state} /></td>
+                  <td className="py-2 px-2" onInput={() => setTyping(`${r.id} out`)} onBlur={() => setTyping(null)}><ClockInput disabled={r.locked || busy} value={r.out} onChange={(v) => retype('out', v)} label={`File time out, ${r.name}, ${r.day}`} invalid={wrong?.box === 'out'} describedBy={state} /></td>
+                  <td className="py-2 px-2" id={state} aria-live="polite">
                     {r.notes.map((n) => <div key={n}>{n}</div>)}
-                    {isLong(r) && <div>{hours(shiftMinutes(r.in, r.out))} at work</div>}
+                    {r.tick && !r.in && !r.out && <div className="text-danger-700">Give a time in.</div>}
+                    {wrong && <ClockProblem check={wrong} day={r.day} name={r.name} onNight={() => change(r.id, { night: true })} />}
+                    {c.ok && c.night && <div>{nightText(c.out, r.day)}</div>}
+                    {isLong(r) && <div>{hours(atWork(r))} at work</div>}
                     {r.in && !r.out && <div className="text-surface-500">Counts as zero until there is a time out</div>}
                   </td>
-                </tr>
-              ))}
+                </tr>;
+              })}
             </tbody>
           </table>
         </div>
       )}
       {shown.length > 0 && rows.length > shown.length && <p className="text-sm text-surface-600 mt-2">{rows.length - shown.length} more saved already.</p>}
-      {unready.length > 0 && <Alert tone="warning" title="Some times need fixing" className="mt-4"><p>{unready.map((r) => r.name).join(', ')}: give a time in, and a different time out, or untick them.</p></Alert>}
+      {unready.length > 0 && !typing && <Alert tone="warning" title="Some times need fixing" className="mt-4"><p>{unready.map((r) => r.name).join(', ')}: put right what is beside each, or untick them.</p></Alert>}
       {confirming && (
         <Alert tone="warning" title={`Over ${LONG_SHIFT_HOURS} hours at work`} className="mt-4">
-          <p>{long.map((r) => `${r.name}, ${hours(shiftMinutes(r.in, r.out))}`).join('; ')}. Are these right?</p>
+          <p>{long.map((r) => `${r.name}, ${hours(atWork(r))}`).join('; ')}. Are these right?</p>
         </Alert>
       )}
       <div className="flex flex-wrap items-center gap-3 mt-4">

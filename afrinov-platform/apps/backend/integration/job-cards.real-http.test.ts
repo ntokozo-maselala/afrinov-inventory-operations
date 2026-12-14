@@ -67,8 +67,8 @@ describe('Job cards over real HTTP', () => {
     send,
     lines: lines.map(([name, workedHours, outcome, leftHours, reason]) => ({ id: card.lines.find((l) => l.stepName === name)!.id, workedHours, outcome, leftHours: leftHours ?? null, reason: reason ?? null })),
   });
-  const clock = (day: string, recipientId: string, clockIn: string | null, clockOut: string | null) =>
-    hr<ApiErrorBody>('PUT', `/clock-times/${day}`, { people: [{ recipientId, clockIn, clockOut, long: true }] });
+  const clock = (day: string, recipientId: string, clockIn: string | null, clockOut: string | null, more: object = {}) =>
+    hr<ApiErrorBody>('PUT', `/clock-times/${day}`, { people: [{ recipientId, clockIn, clockOut, long: true, ...more }] });
 
   beforeAll(async () => {
     server = await startServer({ procurementEnabled: true });
@@ -322,7 +322,7 @@ describe('Job cards over real HTTP', () => {
       const wmUser = await prisma.user.findFirstOrThrow({ where: { email: `it-jc-workshop-${run}@example.test` } });
       await prisma.auditLogEntry.create({ data: { entityType: 'JobCard', entityId: card.id, action: 'JOB_CARD_SAVED', actorId: wmUser.id } });
       expect((await fill(sipho.api, card, [['Weld', 8, 'MORE_NEEDED', 8]])).body.status).toBe('SUBMITTED');
-      await clock(WED, sipho.id, '07:00', '00:30');
+      await clock(WED, sipho.id, '07:00', '00:30', { night: true });
       expect((await cardOf(sipho.id, WED)).canDecide).toBe(false);
       expect((await wm('POST', `/job-cards/${card.id}/approve`)).status).toBe(403);
       expect((await wm('POST', `/job-cards/${card.id}/return`, { reason: 'x' })).status).toBe(403);

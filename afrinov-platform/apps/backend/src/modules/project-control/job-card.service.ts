@@ -30,9 +30,9 @@ type Db = Tx | typeof prisma;
 /** Who is asking, and whether they see everyone's cards. Only its own person fills one in. */
 export interface CardActor { id: string; sees: boolean }
 export interface LineInput { id: string; workedHours: number | null; outcome: Outcome | null; leftHours: number | null; reason: string | null }
-/** `long`: whoever loads it has checked a shift of over 14 hours. */
 export interface ClockingPersonInput { personNo: string; name: string; recipientId: string | null }
-export interface ClockInput { recipientId: string; clockIn: string | null; clockOut: string | null; long?: boolean }
+/** `long`: whoever loads it has checked a shift of over 14 hours. `night`: they say it ends the next morning. */
+export interface ClockInput { recipientId: string; clockIn: string | null; clockOut: string | null; long?: boolean; night?: boolean }
 export interface AbsenceInput { recipientId: string; kind: AbsenceKind | null; from: string; to: string }
 
 const STATUS_WORDS: Record<JobCardStatus, string> = { OPEN: 'still to be sent', SUBMITTED: 'waiting for approval', RETURNED: 'sent back', APPROVED: 'approved', CLOSED: 'closed at zero' };
@@ -541,6 +541,8 @@ export const JobCardService = {
           recipient: { id: p.id, name: p.name, trade: p.labourRate?.role ?? null },
           clockIn: r ? localTimeText(r.clockIn).slice(11) : null,
           clockOut: r?.clockOut ? localTimeText(r.clockOut).slice(11) : null,
+          /** A night shift: it ends the next morning. */
+          night: !!r?.clockOut && localTimeText(r.clockOut).slice(0, 10) > workDate,
           atWorkMinutes: r ? atWorkMinutes(r, rules) : null,
           absence: absences.find((x) => x.recipientId === p.id)?.kind ?? null,
           /** Their timesheet is approved, so the times stay. */
@@ -581,7 +583,7 @@ export const JobCardService = {
     return this.clockingPeople();
   },
 
-  /** HR's clock times for a day. A clock-out at or before the clock-in is the next morning's. */
+  /** HR's clock times for a day. A clock-out before the clock-in is refused, unless they say it is a night shift. */
   async setClockTimes(workDate: string, rows: ClockInput[], actorId: string, now = new Date()) {
     if (workDate > saToday()) throw Errors.validation('Clock times are loaded once the day has begun, not ahead.');
     if (new Set(rows.map((r) => r.recipientId)).size !== rows.length) throw Errors.validation('Each person is listed once.');
@@ -604,7 +606,10 @@ export const JobCardService = {
         const clockIn = r.clockIn ? at(r.clockIn) : null;
         let clockOut = r.clockOut ? at(r.clockOut) : null;
         if (r.clockIn && r.clockIn === r.clockOut) throw Errors.validation(`${person.name}: the time out is the same as the time in.`);
-        if (clockIn && clockOut && clockOut <= clockIn) clockOut = new Date(clockOut.getTime() + 86_400_000);
+        if (clockIn && clockOut && clockOut < clockIn) {
+          if (!r.night) throw Errors.validation(`${person.name}: the time out is before the time in. Fix it, or say it is a night shift.`);
+          clockOut = new Date(clockOut.getTime() + 86_400_000);
+        }
 
         const early = clockIn && clockIn > now ? r.clockIn : clockOut && clockOut > now ? r.clockOut : null;
         if (early) throw Errors.validation(`${person.name}: ${early} hasn't come yet. Load times once they have happened.`);

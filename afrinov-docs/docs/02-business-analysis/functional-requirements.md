@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=f66edf737b95 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-14 by="Ntokozo Maselala" body=b84997754838 -->
 
 # Functional Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project control section against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project control section against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14
 
 Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 
@@ -189,9 +189,11 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   *(→ BR-019)*
   *Status:* Implemented (ADR-073, ADR-074, `cutOff`).
 - **FR-JC-006** The system shall take clock times from HR, from the clocking
-  system's file or typed, and leave, sickness and absence; and send back a sent
-  timesheet that books more than the clock times hold less lunch. *(→ BR-019)*
-  *Status:* Implemented (ADR-073).
+  system's file or typed (0700, 700, 7:00 or 07:00, each kept as 07:00), and leave, sickness and absence; ask
+  about a time out before the time in, and save it only as a night shift HR says
+  it is; and send back a sent timesheet that books more than the clock times hold
+  less lunch. *(→ BR-019)*
+  *Status:* Implemented (ADR-073, ADR-074).
 - **FR-JC-007** The system shall work out each person's hours for pay from the
   clock times, less lunch, split by the overtime rules, with lunch and overtime
   times set in Settings → Projects and kept with each approved day. *(→ BR-019)*

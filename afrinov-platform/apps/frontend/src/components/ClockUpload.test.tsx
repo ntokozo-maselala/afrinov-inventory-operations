@@ -83,6 +83,16 @@ describe('Uploading the clocking file', () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith(`/clock-times/${D}`, { people: [{ recipientId: 'r3', clockIn: '07:00', clockOut: '16:00' }] }));
   });
 
+  it('asks about a night shift in the file before saving it', async () => {
+    readClockFile.mockResolvedValue({ ...file(['1|Sipho'], scans('1|Sipho', ['18:00', 'IN'])), days: [D, '2026-08-14'], scans: [...scans('1|Sipho', ['18:00', 'IN']), { person: person('1|Sipho').key, day: '2026-08-14', time: '03:55', kind: 'OUT' }] });
+    await upload();
+    expect(screen.getByText('Finished the next morning')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Save clock times/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Night shift, Sipho, ends 03:55 on 14 Aug 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save clock times (1)' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith(`/clock-times/${D}`, { people: [{ recipientId: 'r1', clockIn: '18:00', clockOut: '03:55', night: true }] }));
+  });
+
   it('says when one person is chosen under two names, and when the file is wrong', async () => {
     await upload();
     fireEvent.change(screen.getByLabelText(/Mrs Office/), { target: { value: 'r1' } });
