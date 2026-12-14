@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=24f59576646b -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=640f98078afc -->
 
 # Changelog
 
@@ -60,6 +60,17 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Changed
 
+- **Unallocated** means one thing on job cards, Who is busy, Timesheets, the printed
+  card and Excel: the hours clocked less lunch, less the hours worked (ADR-074).
+  Until a card is sent the hours planned stand in, and until HR loads the clock
+  times the standard day does; the figure is marked **Provisional** until both are
+  in. "Not planned" and "idle hours" are gone, and **Over or under plan** is shown
+  beside it. A card closed at zero now shows the hours really clocked as
+  unallocated, not the standard day. Pay doesn't change.
+  API: on job cards `plannedUnallocatedMinutes` is replaced by `provisional`,
+  `varianceMinutes` and `overbookedMinutes`; `GET /job-cards/busy/:date` drops
+  `notPlannedMinutes` and renames `idleDays` and `idleFlag` to `unallocatedDays` and
+  `unallocatedFlag`; timesheet rows gain `unallocatedMinutes` and `provisional`.
 - Only a project's manager or an Admin gives out work (ADR-074). **Add work** and
   the weekend card a worker started are gone from **My job card**, and a card with
   nothing on it can be sent. Weekend and holiday work is given out with

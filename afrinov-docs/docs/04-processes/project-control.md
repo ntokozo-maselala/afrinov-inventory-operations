@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=4987ba3ba7bc -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=0ed5cd2b1f4a -->
 
 # Process: Project Control
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `feature/project-control`, 2026-12-02; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14
 
 How a job is measured against what Sales sold it for: the quotation the client
 ordered becomes the project's budget, the project manager plans a crew with
@@ -93,7 +93,7 @@ day by hand.
 1. The project manager plans phases, steps, what must finish first, and each
    person's hours a day.
 2. When the ordinary day starts, everyone active with a trade gets a card. A
-   card with too little work shows the hours not planned; with too much, that
+   card with too little work shows the hours unallocated; with too much, that
    it is overbooked. Work planned for them later that day joins the card
    until it is sent or closed; what is on it already does not change.
 3. The worker fills in hours and whether each job is finished, on a phone.
@@ -103,7 +103,7 @@ day by hand.
    mistake is taken back until it is decided.
 4. HR (`load:clock_times`) uploads the clocking system's Excel file, or types the
    clock times, and marks who is on leave, sick or absent: they get no card.
-   A timesheet sent before the clock times, booking more hours than they hold
+   A timesheet sent before the clock times, with more hours than they hold
    less lunch, goes back to its person as they are loaded, with a new cut-off.
 5. The Workshop Manager or the Director agrees, or sends it back. The hours are
    posted as the person's working day, the plan moves, and a late job says why.
@@ -134,8 +134,25 @@ it was approved with.
 A finished step that has to be done again is given more hours with **Rework** on
 the project's schedule.
 
-"Who is busy" shows each person's booked and unallocated hours, overtime on a
-day with idle hours, and anyone unallocated for seven days.
+**Unallocated** means one thing everywhere: the hours clocked, less lunch, less
+the hours worked on the card.
+
+| Clock times | Card | Unallocated |
+|---|---|---|
+| In | Sent or approved | Clocked less lunch, less worked |
+| In | Closed at zero | All of it: clocked less lunch |
+| In | Not sent, or sent back | Clocked less lunch, less planned: *provisional* |
+| Not in | Sent or approved | The standard day, less worked: *provisional* |
+| Not in | Closed at zero | The standard day: *provisional* |
+| Not in | Not sent, or sent back | The standard day, less planned: *provisional* |
+
+It is never below zero. A day with no clock-out has none, as it counts as zero,
+and a day off has no standard day. *Over or under plan* is hours worked less
+hours planned, shown once a card is sent, and is never added to it. Neither
+changes pay.
+
+"Who is busy" shows each person's worked and unallocated hours, overtime on a
+day with unallocated hours, and anyone with nothing worked for seven days.
 
 ## Business rules
 
@@ -149,6 +166,7 @@ day with idle hours, and anyone unallocated for seven days.
 | PC-R06 | Only the project's manager or Admin changes a crew or the at-risk flag | `lockSchedule` / `projectFor` |
 | PC-R28 | Only the project's manager or Admin gives out weekend or closed-day work, to people on the step's crew, at most 24 hours a person a day, until the day's cut-off; what is on a card doesn't change | `ProjectScheduleService.setDayOffWork`; CHECK `day_off_work_minutes_check` |
 | PC-R29 | Nobody adds work to a card or takes it off, starts a card, or records a day without one from the job card start date on | `PUT /job-cards/:id`; cards are made only by `tickJobCards` and `giveOutDayOffWork`, with no route to start one; `TimesheetService.create` |
+| PC-R30 | Worked + unallocated = clocked less lunch, once a card is sent or closed, HR's times are in and the hours fit them; provisional until then; no effect on pay | `cardTotals` |
 | PC-R07 | One day per person and date; clock-in on that date; a shift lasts at most 24 hours | Unique `timesheets_recipient_id_work_date_key`; CHECK `timesheets_clock_check`; `checkDay` |
 | PC-R08 | Stretches lie inside the clock times, never overlap, and are on a step or an activity, not both | `checkDay`; CHECK `time_entries_target_check` |
 | PC-R09 | Time is booked only to steps of started schedules (or done since) of open projects | `checkDay`, project row held `FOR SHARE` |

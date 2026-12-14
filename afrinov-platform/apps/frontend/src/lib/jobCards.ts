@@ -40,6 +40,8 @@ export interface JobCardLine {
   projectName: string | null;
   plannedMinutes: number;
   workedMinutes: number | null;
+  /** Worked less planned; null until it is sent. */
+  varianceMinutes?: number | null;
   outcome: Outcome | null;
   leftMinutes: number | null;
   reason: string | null;
@@ -65,11 +67,16 @@ export interface JobCard {
   /** Lunch as Settings hold it, "12:00" to "13:00"; null when none is taken off. */
   lunch: { from: string; to: string } | null;
   plannedMinutes: number;
-  /** Below 0: overbooked. */
-  plannedUnallocatedMinutes: number;
+  /** Planned beyond the standard day. */
+  overbookedMinutes: number;
   atWorkMinutes: number;
   bookedMinutes: number;
+  /** Worked less planned; null until it is sent. */
+  varianceMinutes: number | null;
+  /** The server's figure, never worked out here: by the plan until the card is sent, then by the hours worked. */
   unallocatedMinutes: number;
+  /** Until the card is sent and HR's clock times are in. */
+  provisional: boolean;
   lines: JobCardLine[];
   captured: boolean;
   submittedAt: string | null;
@@ -91,7 +98,7 @@ export interface JobCardDay {
   workingDay: boolean;
   dayMinutes: number;
   cards: JobCard[];
-  preview: Array<{ recipient: Person; plannedMinutes: number; lines: Array<{ stepId: string; stepName: string; projectNumber: string; plannedMinutes: number }> }> | null;
+  preview: Array<{ recipient: Person; plannedMinutes: number; unallocatedMinutes: number; overbookedMinutes: number; lines: Array<{ stepId: string; stepName: string; projectNumber: string; plannedMinutes: number }> }> | null;
   clocksMissing: number;
   absent?: Array<{ name: string; kind: AbsenceKind }>;
   /** Who can't fill in their own card. */
@@ -106,10 +113,10 @@ export interface ClockDay {
 export interface JobCardBusy {
   workDate: string;
   people: Array<{
-    recipient: Person; status: CardStatus; sent: boolean; plannedMinutes: number; bookedMinutes: number; unallocatedMinutes: number;
-    overtimeMinutes: number; noClockOut: boolean; idleDays: number; idleFlag: boolean;
+    recipient: Person; status: CardStatus; sent: boolean; plannedMinutes: number; bookedMinutes: number; unallocatedMinutes: number; provisional: boolean;
+    varianceMinutes: number | null; overbookedMinutes: number; overtimeMinutes: number; noClockOut: boolean; unallocatedDays: number; unallocatedFlag: boolean;
   }>;
-  totals: { notPlannedMinutes: number; bookedMinutes: number; unallocatedMinutes: number; overtimeMinutes: number };
+  totals: { bookedMinutes: number; unallocatedMinutes: number; settledUnallocatedMinutes: number; provisionalPeople: number; overtimeMinutes: number };
 }
 
 /** A timesheet of a period, wherever it stands: a job card, or a day recorded without one. */
@@ -123,6 +130,9 @@ export interface TimesheetRow {
   work: Array<{ what: string; minutes: number }>;
   /** Given to jobs. */
   minutes: number;
+  /** Null for a day away. */
+  unallocatedMinutes: number | null;
+  provisional: boolean;
   clock: { in: string; out: string | null } | null;
   /** For pay, from the clock times. */
   paidMinutes: number | null;
@@ -140,6 +150,9 @@ export interface TimesheetReport {
 
 /** "2.5 h". */
 export const hours = (minutes: number) => `${Number((minutes / 60).toFixed(2))} h`;
+
+/** Over the plan "+1 h", under it "−2 h"; a dash when nothing is known yet. */
+export const overUnder = (minutes: number | null) => (minutes === null ? '—' : minutes === 0 ? '0 h' : `${minutes > 0 ? '+' : '−'}${hours(Math.abs(minutes))}`);
 
 /** When a card closes: "midnight on Tue 8 Dec". The instant is the start of the day after, in South Africa. */
 export function dueText(dueAt: string): string {

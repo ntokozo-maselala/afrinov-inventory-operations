@@ -4,23 +4,23 @@ import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
 import { dayKey, parseDay, workingDaysBetween } from '../../shared/working-days.js';
 import { planSettings } from '../operations/schedule-plan.service.js';
-import { IDLE_DAYS_FLAG } from './job-card.rules.js';
-import { CARD_INCLUDE, cardKey, cardTotals, clocksFor, rulesOfCards } from './job-card.service.js';
+import { UNALLOCATED_DAYS_FLAG, cardTotals, isTold } from './job-card.rules.js';
+import { CARD_INCLUDE, cardKey, clocksFor, rulesOfCards } from './job-card.service.js';
 import { localInstant, overtimeMinutesOf, splitTime } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 
-/** Days back to look for days in a row with nothing booked. */
-const IDLE_LOOK_BACK_DAYS = 90;
+/** Days back to look for days in a row with nothing worked. */
+const LOOK_BACK_DAYS = 90;
 
 export const JobCardReports = {
-  /** Who is busy on a day: booked against unallocated, and how many days in a row nothing has been booked. */
+  /** Who is busy on a day: hours worked against unallocated, and how many days in a row nothing was worked on a job. */
   async busy(workDate: string) {
     const day = parseDay(workDate)!;
     const [rules, cards, earlier] = await Promise.all([
       timeRules(),
       prisma.jobCard.findMany({ where: { workDate: day }, include: CARD_INCLUDE, orderBy: { recipient: { name: 'asc' } } }),
       prisma.jobCard.findMany({
-        where: { workDate: { lte: day, gte: new Date(day.getTime() - IDLE_LOOK_BACK_DAYS * 86_400_000) }, status: { in: ['SUBMITTED', 'APPROVED', 'CLOSED'] } },
+        where: { workDate: { lte: day, gte: new Date(day.getTime() - LOOK_BACK_DAYS * 86_400_000) }, status: { in: ['SUBMITTED', 'APPROVED', 'CLOSED'] } },
         select: { recipientId: true, status: true, dayOff: true, lines: { select: { workedMinutes: true } } },
         orderBy: { workDate: 'desc' },
       }),
@@ -33,13 +33,13 @@ export const JobCardReports = {
       const kept = judgedBy(c);
       const ordinaryStart = localInstant(workDate, kept.ordinaryStart).getTime();
       const t = cardTotals(c, clock, kept);
-      // Nothing is known of a timesheet still to come.
-      const sent = c.status === 'SUBMITTED' || c.status === 'APPROVED' || c.status === 'CLOSED';
+      // Nothing is known of the hours on a timesheet still to come; until then the plan stands in (`cardTotals`).
+      const sent = isTold(c.status);
       const days = earlier.filter((x) => x.recipientId === c.recipientId
-        // A day off isn't an idle day; work sent in for one breaks a run of them.
+        // A day off doesn't count as one; work sent in for one breaks a run of them.
         && !(x.dayOff && (x.status === 'CLOSED' || x.lines.every((l) => !l.workedMinutes))));
       const lastBusy = days.findIndex((x) => x.status !== 'CLOSED' && x.lines.some((l) => (l.workedMinutes ?? 0) > 0));
-      const idleDays = lastBusy < 0 ? days.length : lastBusy;
+      const unallocatedDays = lastBusy < 0 ? days.length : lastBusy;
       // Clocking in early isn't overtime: it counts from the ordinary start.
       const from = clock ? new Date(Math.max(clock.clockIn.getTime(), ordinaryStart)) : null;
       return {
@@ -47,13 +47,15 @@ export const JobCardReports = {
         status: c.status,
         sent,
         plannedMinutes: t.plannedMinutes,
-        notPlannedMinutes: Math.max(0, t.plannedUnallocatedMinutes),
+        overbookedMinutes: t.overbookedMinutes,
         bookedMinutes: sent ? t.bookedMinutes : 0,
-        unallocatedMinutes: sent ? t.unallocatedMinutes : 0,
+        varianceMinutes: t.varianceMinutes,
+        unallocatedMinutes: t.unallocatedMinutes,
+        provisional: t.provisional,
         overtimeMinutes: clock?.clockOut && from && clock.clockOut > from ? overtimeMinutesOf(splitTime(from, clock.clockOut, kept)) : 0,
         noClockOut: !!clock && !clock.clockOut,
-        idleDays,
-        idleFlag: idleDays >= IDLE_DAYS_FLAG,
+        unallocatedDays,
+        unallocatedFlag: unallocatedDays >= UNALLOCATED_DAYS_FLAG,
       };
     });
     const sum = (f: (p: (typeof people)[number]) => number) => people.reduce((n, p) => n + f(p), 0);
@@ -61,9 +63,11 @@ export const JobCardReports = {
       workDate,
       people,
       totals: {
-        notPlannedMinutes: sum((p) => p.notPlannedMinutes),
         bookedMinutes: sum((p) => p.bookedMinutes),
         unallocatedMinutes: sum((p) => p.unallocatedMinutes),
+        /** The part of it that is no longer provisional. */
+        settledUnallocatedMinutes: sum((p) => (p.provisional ? 0 : p.unallocatedMinutes)),
+        provisionalPeople: people.filter((p) => p.provisional).length,
         overtimeMinutes: sum((p) => p.overtimeMinutes),
       },
     };

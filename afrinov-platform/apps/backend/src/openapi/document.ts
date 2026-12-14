@@ -944,12 +944,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/job-cards/busy/:date', tag: 'Timesheets', summary: "Who is busy on a day",
-    description: "Hours booked and unallocated by person, overtime clocked, and days in a row with nothing booked (flagged at 7).",
+    description: "Hours worked and unallocated by person (`provisional` until the timesheet is sent and HR's clock times are in: the plan and the standard day stand in), overtime clocked, and days in a row with nothing worked on a job (flagged at 7).",
     permissions: [P.ViewTime], errors: [400, 403],
   },
   {
     method: 'get', path: '/job-cards/timesheets', tag: 'Timesheets', summary: "Every timesheet of a period",
-    description: "Newest first, by `kind`: job cards (CARD) and days recorded without one (DAY), with their status: approved, waiting (SUBMITTED), sent back (RETURNED), not sent yet (OPEN) or closed at zero; clock times with neither (CLOCK) and days away (ABSENCE), whose status is null. At most 92 days.",
+    description: "Newest first, by `kind`: job cards (CARD) and days recorded without one (DAY), with their status: approved, waiting (SUBMITTED), sent back (RETURNED), not sent yet (OPEN) or closed at zero; clock times with neither (CLOCK) and days away (ABSENCE), whose status is null. `unallocatedMinutes` is the time at work not given to a job, `provisional` until it is settled. At most 92 days.",
     permissions: [P.ViewTime], query: timesheetReportQuerySchema, errors: [400, 403],
   },
   {

@@ -18,12 +18,12 @@ const { ToastProvider } = await import('../components/Toast');
 const sipho = { id: 'r1', name: 'Sipho', trade: 'Boilermaker' };
 const card = (over: Record<string, unknown> = {}) => ({
   id: 'c1', recipient: sipho, workDate: '2026-12-07', status: 'OPEN', dueAt: '2026-12-08T22:00:00Z', dayMinutes: 480, clock: null, lunch: { from: '12:00', to: '13:00' }, plannedMinutes: 360,
-  plannedUnallocatedMinutes: 120, atWorkMinutes: 480, bookedMinutes: 0, unallocatedMinutes: 480, captured: false, submittedAt: null, returnReason: null, holdUp: null, canFill: true, canDecide: false, canReopen: false,
+  overbookedMinutes: 0, atWorkMinutes: 480, bookedMinutes: 0, varianceMinutes: null, unallocatedMinutes: 120, provisional: true, captured: false, submittedAt: null, returnReason: null, holdUp: null, canFill: true, canDecide: false, canReopen: false,
   lines: [{ id: 'l1', stepId: 's1', stepName: 'Cutting', projectNumber: 'AFRI-1', projectName: null, plannedMinutes: 360, workedMinutes: null, outcome: null, leftMinutes: null, reason: null, workedBeforeMinutes: 0, neededMinutes: 360, partDone: null }],
   ...over,
 });
 const none = { ordinary: '0', weekdayOvertime: '0', saturday: '0', sunday: '0', holiday: '0', overtime: '0' };
-const sheet = (id: string, name: string, status: string, over = {}) => ({ kind: 'CARD', id, workDate: '2026-12-07', recipient: { id: name, name, trade: null }, status, work: [], minutes: 0, absence: null, clock: null, paidMinutes: null, overtimeMinutes: null, decidedBy: null, decidedOn: null, note: null, ...over });
+const sheet = (id: string, name: string, status: string, over = {}) => ({ kind: 'CARD', id, workDate: '2026-12-07', recipient: { id: name, name, trade: null }, status, work: [], minutes: 0, unallocatedMinutes: 120, provisional: true, absence: null, clock: null, paidMinutes: null, overtimeMinutes: null, decidedBy: null, decidedOn: null, note: null, ...over });
 const timesheets = [
   sheet('c2', 'Lerato', 'APPROVED', { minutes: 540, clock: { in: '07:00', out: '18:00' }, paidMinutes: 600, overtimeMinutes: 60, decidedBy: 'Thabo', decidedOn: '2026-12-07' }),
   sheet('c3', 'Anele', 'RETURNED', { note: 'Hours too high', decidedBy: 'Thabo' }),
@@ -31,10 +31,12 @@ const timesheets = [
   { ...sheet('a1', 'Zola', ''), kind: 'ABSENCE', status: null, absence: 'SICK' },
 ];
 let mine: unknown;
+let settled = 180;
 let waiting: unknown[];
 
 beforeEach(() => {
   auth.roles = ['VIEWER'];
+  settled = 180;
   mine = { person: sipho, startsOn: '2026-12-01', cards: [card()] };
   waiting = [];
   get.mockReset().mockImplementation(async (path: string) => {
@@ -45,9 +47,9 @@ beforeEach(() => {
     if (path.startsWith('/job-cards/timesheets?')) return { from: '2026-12-01', to: '2026-12-07', rows: timesheets, pay: [{ recipient: { id: 'Lerato', name: 'Lerato', trade: null }, days: 1, minutes: 600, split: { ordinary: 540, weekdayOvertime: 60, saturday: 0, sunday: 0, holiday: 0 }, noClockOut: 1, leave: 0, sick: 0, absent: 0 }] };
     if (path === '/job-cards/c1') return card({ status: 'SUBMITTED', canFill: false, canDecide: true });
     if (path.startsWith('/clock-times/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, clockIn: null, clockOut: null, atWorkMinutes: null, locked: false }] };
-    if (path.startsWith('/job-cards/busy/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, status: 'SUBMITTED', sent: true, plannedMinutes: 360, bookedMinutes: 300, unallocatedMinutes: 180, overtimeMinutes: 60, noClockOut: false, idleDays: 7, idleFlag: true }], totals: { notPlannedMinutes: 120, bookedMinutes: 300, unallocatedMinutes: 180, overtimeMinutes: 60 } };
+    if (path.startsWith('/job-cards/busy/')) return { workDate: '2026-12-07', people: [{ recipient: sipho, status: 'SUBMITTED', sent: true, plannedMinutes: 360, bookedMinutes: 300, unallocatedMinutes: 180, provisional: false, varianceMinutes: -60, overbookedMinutes: 0, overtimeMinutes: 60, noClockOut: false, unallocatedDays: 7, unallocatedFlag: true }], totals: { bookedMinutes: 300, unallocatedMinutes: settled, settledUnallocatedMinutes: settled, provisionalPeople: settled ? 0 : 1, overtimeMinutes: 60 } };
     if (path !== '/job-cards/day/2026-12-07') throw new Error(`Unexpected GET ${path}`);
-    return { workDate: '2026-12-07', startsOn: '2026-12-01', workingDay: true, dayMinutes: 480, cards: [card({ plannedUnallocatedMinutes: -120 })], preview: null, clocksMissing: 1 };
+    return { workDate: '2026-12-07', startsOn: '2026-12-01', workingDay: true, dayMinutes: 480, cards: [card({ overbookedMinutes: 120 })], preview: null, clocksMissing: 1 };
   });
   put.mockReset().mockResolvedValue({});
   post.mockReset().mockResolvedValue({});
@@ -62,13 +64,16 @@ describe('Job cards', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
-  it('fills unallocated time and the percentage in, and sends what was typed', async () => {
+  it('shows what is worked as it is typed, with unallocated by the plan until it is sent, and sends it', async () => {
     show();
     fireEvent.change(await cell('Hours worked'), { target: { value: '2' } });
     fireEvent.change(await cell('Is it finished?'), { target: { value: 'MORE_NEEDED' } });
     fireEvent.change(await cell('Hours still needed'), { target: { value: '6' } });
     fireEvent.change(await cell('Reason, if different'), { target: { value: 'Saw broke' } });
-    expect(screen.getByText('Unallocated: 6 h.')).toBeInTheDocument();
+    const figure = (name: string) => screen.getAllByText(name).find((x) => x.tagName === 'DT')!.nextSibling;
+    expect(figure('Worked')).toHaveTextContent('2 h');
+    expect(figure('Over or under plan')).toHaveTextContent('−4 h');
+    expect(figure('Unallocated')).toHaveTextContent('2 hProvisional');
     expect(screen.getByText('25%', { exact: false })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
     await waitFor(() => expect(put).toHaveBeenCalledWith('/job-cards/c1', { send: true, lines: [{ id: 'l1', workedHours: 2, outcome: 'MORE_NEEDED', leftHours: 6, reason: 'Saw broke' }] }, { idempotencyKey: expect.any(String) }));
@@ -89,7 +94,7 @@ describe('Job cards', () => {
 
   it('offers no way to give yourself work, or take any off', async () => {
     const line = card().lines[0]!;
-    mine = { person: sipho, startsOn: '2026-12-01', cards: [card({ plannedUnallocatedMinutes: 120, lines: [line, { ...line, id: 'l0', stepName: 'Painting', added: true }] })] };
+    mine = { person: sipho, startsOn: '2026-12-01', cards: [card({ lines: [line, { ...line, id: 'l0', stepName: 'Painting', added: true }] })] };
     show();
     expect(await screen.findByText(/Ask your manager for work/)).toBeInTheDocument();
     expect(screen.getByText('Painting')).toBeInTheDocument();
@@ -243,12 +248,21 @@ describe('Job cards', () => {
     expect(await screen.findByRole('table', { name: 'Overtime by person' })).toBeInTheDocument();
   });
 
-  it('shows the Director who is busy, with overtime beside idle hours', async () => {
+  it('shows the Director who is busy, with overtime beside unallocated hours', async () => {
     auth.roles = ['DIRECTOR'];
     show();
     expect(screen.queryByRole('tab', { name: 'Clock times' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Who is busy' }));
-    expect(await screen.findByText('Overtime on a day with idle hours')).toBeInTheDocument();
+    expect(await screen.findByText('Overtime on a day with unallocated hours')).toBeInTheDocument();
     expect(screen.getByText('7 days unallocated')).toBeInTheDocument();
+  });
+
+  it('says nothing of overtime while unallocated time is only provisional', async () => {
+    settled = 0;
+    auth.roles = ['DIRECTOR'];
+    show();
+    fireEvent.click(screen.getByRole('tab', { name: 'Who is busy' }));
+    expect(await screen.findByText('Provisional')).toBeInTheDocument();
+    expect(screen.queryByText('Overtime on a day with unallocated hours')).not.toBeInTheDocument();
   });
 });
