@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=b9a94ad81a1b -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=c9584a47e316 -->
 
 # Changelog
 
@@ -60,6 +60,13 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Changed
 
+- A day recorded without a job card waits for HR's clock times, as a job card does
+  (ADR-074). It can't be approved until they are in with a clock-out, nor while its
+  hours are more than they hold less lunch or fall outside them, and **To approve** says
+  why. HR's times are then kept as the day's, and stay while it is approved. API:
+  `POST /timesheets/:id/approve` answers 409 with the reason; days return `holdUp` and
+  `hrClock`. Upgrade: no migration. Tell HR first: while job cards are switched off, they
+  load clock times for every day recorded by hand.
 - HR types clock times as 0700, 700, 7:00 or 07:00, and Tab goes down the times in, then
   the times out, then to Save. A time out before the time in, typed or from the clocking
   file, is no longer taken as the next morning's: HR fixes it or says it is a night shift,

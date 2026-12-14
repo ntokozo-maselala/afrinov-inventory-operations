@@ -2,7 +2,7 @@
 // from the plan's suggestion, a night shift typed as read off the board, and
 // the Workshop Manager's decision. Figures come from the server.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const { mockGet, mockPost, mockPut, mockPatch, mockDel, auth } = vi.hoisted(() => ({
@@ -157,6 +157,26 @@ describe('Days without a job card', () => {
     expect(mockPost).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/timesheets/t-1/approve', undefined, { idempotencyKey: expect.any(String) }));
+  });
+
+  it("holds approval for HR's clock times and says why, and shows them once they are in", async () => {
+    auth.user = { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] };
+    const answer = mockGet.getMockImplementation()!;
+    let more: Record<string, unknown> = { holdUp: "HR hasn't loaded the clock times yet.", hrClock: null };
+    mockGet.mockImplementation(async (path: string) => (path === '/timesheets/waiting' ? [{ ...day(more), canDecide: true }] : answer(path)));
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Decide' }));
+    let dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText("HR hasn't loaded the clock times yet.")).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: 'Send back' })).toBeEnabled();
+    cleanup();
+    more = { holdUp: null, hrClock: { in: '2026-11-27T06:55', out: '2026-11-27T16:04' } };
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Decide' }));
+    dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText(/HR’s clock times: 06:55 to 16:04/)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Approve' })).toBeEnabled();
   });
 
   it("doesn't offer a timekeeper the Workshop Manager's decision", async () => {

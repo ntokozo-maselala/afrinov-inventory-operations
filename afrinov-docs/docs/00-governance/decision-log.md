@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=4c4bfbad3b02 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=9fcc244a5ec9 -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3306,3 +3306,16 @@ mistyped time became a night at work.
 
 No migration. A page left open over the release can't save a night shift until it
 is reloaded.
+
+**Amended 2026-12-14 (days without a card wait for HR too):** a day recorded
+without a job card was approved on the clock times typed with it. Now, as a card:
+- **It isn't approved until HR's clock times are in with a clock-out**, nor while its
+  hours are more than they hold less lunch, or a stretch falls outside them
+  (`dayHoldUp`). The approver is told why and sends it back.
+- **HR's times are then kept as the day's**, not those typed with it; its history
+  keeps the typed ones. They can't be changed while it stays approved.
+- If HR's times run late and nobody said why, the day's note says so, as a card's does.
+
+Days approved before are left as they are, and HR can still load times for them
+once. No migration. While job cards are switched off, HR loads times for every day
+recorded by hand.

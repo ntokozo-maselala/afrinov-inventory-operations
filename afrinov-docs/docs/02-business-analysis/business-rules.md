@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-14 by="Ntokozo Maselala" body=c3a4ea9c719a -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-14 by="Ntokozo Maselala" body=e4f20a99488c -->
 
 # Business Rules
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rules added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control rules 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; rules added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; Project Control rules 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14
 
 Rules inferred from the spreadsheet's structure and formulas, to be
 confirmed with the business owner (see assumptions register). The last
@@ -44,6 +44,7 @@ column says how the platform implements each rule today.
 | (new, no ID) | A job's budget is the quotation the client ordered, frozen | Projects meeting of 25 Nov 2026 (ADR-060) | Accepted from an approved Sales RFQ; one current per project; replaced only with a reason |
 | (new, no ID) | Nobody approves their own working day, or one they recorded, changed or submitted | Owner, 2 Dec 2026 (ADR-060) | Only the Workshop Manager or the Director decides, and `checkDecider` refuses those hands: a day a Workshop Manager recorded goes to the Director, or to another Workshop Manager where there is one |
 | (new, no ID) | Overtime is weekday time before 07:00 or from 17:00 (1.5×), Saturday (1.5×), Sunday and public holidays (2×); more than 3 h of overtime a day or 10 h of overtime a week is flagged | Owner, 2 Dec 2026; BCEA (ADR-060) | Judged minute by minute in South African time; every figure a setting; approval fixes the split and the rules used |
+| (new, no ID) | No hours are approved without HR's clock times, with or without a job card: they are in with a clock-out, and the hours fit them less lunch | Owner, 14 Dec 2026 (ADR-074) | `clockHoldUp` for a card, `dayHoldUp` for a day recorded without one, whose stretches also fall inside them; HR's times are kept as the day's and stay while it is approved |
 | (new, no ID) | Only approved time counts | ADR-060 | Booked hours and labour spend count APPROVED days; a project isn't completed or cancelled while any day with time on it (draft, submitted or sent back) is not approved |
 | (new, no ID) | Only the project's manager or an Admin gives out work; nobody gives themselves any | Owner, 14 Dec 2026 (ADR-074) | `projectFor` on a step's crew and its weekend work; a job card refuses work added or taken off; from the job card start date no hours are recorded without a card |
 | (new, no ID) | Every clocked hour, less lunch, is either worked on allocated work or unallocated; there is no third kind, and unallocated time changes nobody's pay | Owner, 14 Dec 2026 (ADR-074) | `cardTotals`, read by the card, Who is busy, Timesheets, the printed card and Excel; `paidSplit` never reads it |

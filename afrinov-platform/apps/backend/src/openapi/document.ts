@@ -909,7 +909,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/timesheets/:id/approve', tag: 'Timesheets', summary: 'Approve a day',
-    description: 'By the Workshop Manager, or the Director standing in, who neither recorded, changed nor submitted it, and whose own day it isn\'t (403). Fixes the split, the trade rate and the rules. '
+    description: 'By the Workshop Manager, or the Director standing in, who neither recorded, changed nor submitted it, and whose own day it isn\'t (403). Refused (409) until HR\'s clock times are in with a clock-out, and while the day\'s hours are more than they hold less lunch or fall outside them; HR\'s times are then kept as the day\'s. Fixes the split, the trade rate and the rules. '
       + 'Retry-safe with an Idempotency-Key header.',
     permissions: [P.ApproveTime], errors: [403, 404, 409],
   },
@@ -993,7 +993,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'put', path: '/clock-times/:date', tag: 'Timesheets', summary: "Load a day's clock times",
-    description: "For the people listed; a null clock-in removes one. Times are HH:MM, from 00:00 to 23:59. A clock-out before the clock-in is refused unless `night` is true, which makes it the next morning's. Equal times are always refused. Times still to come are refused, and a shift over 14 hours unless `long` confirms it. Refused for a timesheet already approved.",
+    description: "For the people listed; a null clock-in removes one. Times are HH:MM, from 00:00 to 23:59. A clock-out before the clock-in is refused unless `night` is true, which makes it the next morning's. Equal times are always refused. Times still to come are refused, and a shift over 14 hours unless `long` confirms it. Refused while the day's job card is approved, or its day recorded without one is, unless that day was approved before any clock-out was loaded.",
     permissions: [P.LoadClockTimes], body: clockTimesSchema, errors: [400, 403, 409],
   },
   {

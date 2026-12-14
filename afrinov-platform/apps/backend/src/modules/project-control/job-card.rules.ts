@@ -3,7 +3,7 @@
 // step is done, and where the hours fall in the day.
 import type { JobCardStatus } from '@prisma/client';
 import { addWorkingDays, dayKey, isWorkingDay, parseDay, type ClosedDays } from '../../shared/working-days.js';
-import { EMPTY_SPLIT, addSplits, localInstant, localParts, splitTime, type TimeRules, type TimeSplit } from './time-rules.js';
+import { EMPTY_SPLIT, addSplits, localInstant, localParts, localTimeText, splitTime, type TimeRules, type TimeSplit } from './time-rules.js';
 
 /** Lunch, from Settings (projects.lunchFrom, projects.lunchMinutes): taken off only as far as someone was at work through it. */
 export type Lunch = Pick<TimeRules, 'lunchFrom' | 'lunchMinutes'>;
@@ -38,6 +38,23 @@ export function atWorkMinutes(clock: { clockIn: Date; clockOut: Date | null }, l
   const { clockIn, clockOut } = clock;
   const off = lunchWithin(clockIn, clockOut, localParts(clockIn).day, lunch);
   return Math.max(0, Math.round((clockOut.getTime() - clockIn.getTime() - off) / 60_000));
+}
+
+/** Why hours can't be approved against HR's clock times yet, or null: nobody's are without them, or past them. */
+export function clockHoldUp(clock: { clockIn: Date; clockOut: Date | null } | undefined, workedMinutes: number, lunch: Lunch): string | null {
+  if (!clock) return "HR hasn't loaded the clock times yet.";
+  if (!clock.clockOut) return 'No clock-out: the day counts as zero until HR puts it right.';
+  const atWork = atWorkMinutes(clock, lunch);
+  return workedMinutes > atWork ? `${hoursText(workedMinutes)} worked, but only ${hoursText(atWork)} clocked less lunch. Send it back.` : null;
+}
+
+/** The same for a day recorded without a card, whose stretches have times of their own: they fall inside HR's. */
+export function dayHoldUp(clock: { clockIn: Date; clockOut: Date | null } | undefined, entries: ReadonlyArray<{ startsAt: Date; endsAt: Date; minutes: number }>, lunch: Lunch): string | null {
+  const problem = clockHoldUp(clock, entries.reduce((n, e) => n + e.minutes, 0), lunch);
+  if (problem) return problem;
+  const out = entries.find((e) => e.startsAt < clock!.clockIn || e.endsAt > clock!.clockOut!);
+  const at = (d: Date) => localTimeText(d).slice(11);
+  return out ? `Work from ${at(out.startsAt)} to ${at(out.endsAt)} falls outside HR's clock times, ${at(clock!.clockIn)} to ${at(clock!.clockOut!)}. Send it back.` : null;
 }
 
 /** Sent, or closed at zero: what was worked is told, so the plan no longer stands in for it. */

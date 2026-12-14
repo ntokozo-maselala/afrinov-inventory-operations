@@ -9,7 +9,7 @@ import { prisma } from '../../shared/db.js';
 import { saDayOf } from '../../shared/dates.js';
 import { dayKey, parseDay } from '../../shared/working-days.js';
 import { cardKey, holdUp } from './job-card.service.js';
-import { atWorkMinutes, cardTotals, paidSplit } from './job-card.rules.js';
+import { atWorkMinutes, cardTotals, dayHoldUp, paidSplit } from './job-card.rules.js';
 import { EMPTY_SPLIT, addSplits, keptRules, localTimeText, overtimeMinutesOf, totalMinutes, type TimeRules, type TimeSplit } from './time-rules.js';
 import { timeRules } from './timesheet.service.js';
 
@@ -17,7 +17,7 @@ const PERSON = { select: { id: true, name: true, labourRate: { select: { role: t
 const STEP = { select: { name: true, schedule: { select: { projectNumber: true } } } } as const;
 const ENTRIES = {
   select: {
-    minutes: true, startsAt: true,
+    minutes: true, startsAt: true, endsAt: true,
     step: STEP, activity: { select: { name: true } },
   },
 } as const;
@@ -126,7 +126,7 @@ export async function timesheetReport(filter: TimesheetFilter): Promise<Timeshee
         // Those recorded with the day pay it only once it is approved.
         ...payOf(hr ?? (approved ? t : undefined), approved ? t : null, now),
         ...decisionOf(status, t),
-        note: status === 'RETURNED' ? t.returnReason : null,
+        note: status === 'RETURNED' ? t.returnReason : status === 'SUBMITTED' ? dayHoldUp(hr, t.entries, now) : null,
       };
     }),
     ...times.filter((t) => !shown.has(cardKey(t.recipientId, t.workDate))).map((t): TimesheetRow => ({

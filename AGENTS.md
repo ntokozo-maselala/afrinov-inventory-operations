@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1640, frontend 1919)
+npm test               # both workspaces (backend 1641, frontend 1920)
 npm run build          # both workspaces
 ```
 
@@ -433,7 +433,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `projects.jobCardCutOff` (24:00) on the next working day. Only its own person fills it in and sends
   it. A line needs a reason only over plan (`lineProblem`), and a day that runs late needs
   its own `late_reason`; a deadline is always `cutOff(day, closed, cutOffAt)` with
-  `planSettings` (`projects.jobCardCutOff`), counted from today when a card goes out or is sent back late. A clock-out before the clock-in is never taken as the next morning's: it needs `night` from HR. Only the project's manager or Admin gives out work (ADR-074): never add a path by which
+  `planSettings` (`projects.jobCardCutOff`), counted from today when a card goes out or is sent back late. A clock-out before the clock-in is never taken as the next morning's: it needs `night` from HR. No hours are approved without HR's clock times: a card waits by `clockHoldUp`, a day recorded without one by `dayHoldUp`, and HR's times can't change while either is approved (a day approved before the rule can still be given them once). Only the project's manager or Admin gives out work (ADR-074): never add a path by which
   someone gives themselves any. Weekend work is `day_off_work` (`setDayOffWork`, `giveOutDayOffWork`),
   under the `afrinov:job-cards` lock, taken before any row. Work planned that
   day joins today's card until it is sent or closed (`addNewWork`, never inside a plan's transaction). Pay is the clocked
