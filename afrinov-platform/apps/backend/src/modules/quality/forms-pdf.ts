@@ -45,23 +45,22 @@ export function logo(doc: PDFKit.PDFDocument, x: number, y: number, height: numb
 
 /**
  * The Afrinov mark, large and faint behind a page: the pack's cover, its dividers, the index, the COC and the
- * certificate. Drawn as the logo's leaf (src/assets/icon/afrinov-mark.svg): solid leaf and flame, cut by the midrib
- * and veins, with no stripes.
+ * certificate. It is the leaf of the logo in the header itself, cut from the same image above the word "Afrinov",
+ * so the two always match; `height` is the leaf's height and (cx, cy) its centre.
  */
 export function watermark(doc: PDFKit.PDFDocument, cx: number, cy: number, height: number, opacity = 0.32) {
-  const k = height / 55;
+  const k = height / LEAF.h;
+  const left = cx - (LEAF.x + LEAF.w / 2) * k;
+  const top = cy - (LEAF.y + LEAF.h / 2) * k;
   doc.save();
-  doc.translate(cx - 32 * k, cy - 30.5 * k).scale(k);
-  doc.fillOpacity(opacity);
-  doc.path('M32 24A17 17 0 0 0 32 58Z').fill('#21BB00');
-  doc.path('M32 3C34 14 49 25 49 41A17 17 0 0 1 32 58Z').fill('#B60012');
-  doc.fillOpacity(1).strokeOpacity(1).strokeColor('#FFFFFF');
-  doc.lineCap('round');
-  doc.moveTo(32, 0).lineTo(32, 61).lineWidth(2).stroke();
-  doc.path('M24.6 31.5C21.4 40 23.6 50 31 57').lineWidth(2.2).stroke();
-  doc.path('M32 49L40.5 40.5M32 41.5L38.2 35.3').lineWidth(2).stroke();
+  doc.rect(left + LEAF.x * k, top + LEAF.y * k, LEAF.w * k, LEAF.h * k).clip();
+  doc.opacity(opacity);
+  doc.image(AFRINOV_LOGO_PNG, left, top, { width: 468 * k, height: 421 * k });
   doc.restore();
 }
+
+/** Where the leaf sits in the 468 x 421 logo, in its pixels: the word "Afrinov" starts below it. */
+const LEAF = { x: 141, y: 2, w: 185, h: 296 };
 
 /** A table of label and value rows, boxed. Returns the y below it. */
 function pairs(doc: PDFKit.PDFDocument, x: number, y: number, widths: [number, number], rows: Array<[string, string]>, size = 10): number {
@@ -95,6 +94,69 @@ const NAVY = '#1e3a8a';
  */
 export const COC_SIGN_Y = 600;
 
+/** A certificate's text block: inside the frame, a little in from the margin. */
+const CX = M + 12;
+const CWIDTH = FULL - 24;
+
+/**
+ * A certificate's page, as the COC set it: a navy frame with the corners in the logo's colours and the mark faint
+ * behind, on every page it reaches. Returns what stops it framing the pages added after.
+ */
+function certificateFrame(doc: PDFKit.PDFDocument): () => void {
+  const frame = () => {
+    doc.lineWidth(1.4).rect(24, 24, W - 48, H - 48).stroke(NAVY);
+    doc.lineWidth(0.5).rect(29, 29, W - 58, H - 58).stroke('#cbd5e1');
+    // The corners in the logo's colours: green at the top left and bottom right, crimson at the others.
+    const corner = (x: number, y: number, dx: number, dy: number, colour: string) => {
+      doc.lineWidth(2.4).moveTo(x, y + dy * 26).lineTo(x, y).lineTo(x + dx * 26, y).stroke(colour);
+    };
+    corner(24, 24, 1, 1, GREEN); corner(W - 24, 24, -1, 1, CRIMSON); corner(24, H - 24, 1, -1, CRIMSON); corner(W - 24, H - 24, -1, -1, GREEN);
+    watermark(doc, W / 2, 470, 470, 0.1);
+  };
+  frame();
+  doc.on('pageAdded', frame);
+  return () => { doc.off('pageAdded', frame); };
+}
+
+/** A certificate's head: the logo, what it is and its number, the date it was issued, and the title over the logo's colours. */
+function certificateHead(doc: PDFKit.PDFDocument, number: string, issued: string | null, title: string) {
+  logo(doc, CX, 50, 62);
+  doc.font('Helvetica').fontSize(8).fillColor('#64748b').text('QUALITY MANAGEMENT SYSTEM', CX, 60, { width: CWIDTH, align: 'right', characterSpacing: 1.2 });
+  doc.font('Helvetica-Bold').fontSize(12).fillColor(INK).text(number, CX, 74, { width: CWIDTH, align: 'right' });
+  if (issued) doc.font('Helvetica').fontSize(9).fillColor('#475569').text(`Issued ${issued}`, CX, 90, { width: CWIDTH, align: 'right' });
+  doc.font('Helvetica-Bold').fontSize(25).fillColor(NAVY).text(title, CX, 142, { width: CWIDTH, align: 'center', characterSpacing: 1.4 });
+  const ruleW = 150;
+  doc.lineWidth(2.6).moveTo(W / 2 - ruleW / 2, 178).lineTo(W / 2, 178).stroke(GREEN).moveTo(W / 2, 178).lineTo(W / 2 + ruleW / 2, 178).stroke(CRIMSON);
+  doc.font('Helvetica-Oblique').fontSize(10).fillColor('#475569').text('Afrinov (Pty) Ltd', CX, 188, { width: CWIDTH, align: 'center' });
+}
+
+/** The statement, in a panel with a green bar; on a new page if it doesn't fit. Returns the y below it. */
+function certificateStatement(doc: PDFKit.PDFDocument, statement: string, y: number): number {
+  doc.font('Helvetica').fontSize(11);
+  const sh = doc.heightOfString(statement || ' ', { width: CWIDTH - 40, lineGap: 2 }) + 24;
+  let top = y;
+  if (top + sh > H - 90) { doc.addPage(); top = 70; }
+  doc.rect(CX, top, CWIDTH, sh).fill('#f6fbf4');
+  doc.rect(CX, top, 3.5, sh).fill(GREEN);
+  doc.font('Helvetica').fontSize(11).fillColor(INK).text(statement, CX + 20, top + 12, { width: CWIDTH - 40, lineGap: 2 });
+  return top + sh;
+}
+
+/** A certificate's foot on every page: Afrinov's address, and the number with the page or what it is. */
+function certificateFeet(doc: PDFKit.PDFDocument, number: string, what: string) {
+  const pages = doc.bufferedPageRange();
+  for (let i = 0; i < pages.count; i++) {
+    doc.switchToPage(pages.start + i);
+    doc.page.margins.bottom = 0;
+    const fy = H - 74;
+    doc.lineWidth(0.8).moveTo(CX, fy).lineTo(CX + CWIDTH, fy).stroke(NAVY);
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor(INK).text('Afrinov (Pty) Ltd', CX, fy + 6, { lineBreak: false });
+    doc.font('Helvetica').fontSize(7.5).fillColor('#64748b').text('Unit 9 & 11, 546 Constantia Office Park, 16th Road, Randjespark, Midrand, 1685 · www.afrinov.co.za · Tel 011 077 8670', CX, fy + 18, { lineBreak: false });
+    const right = pages.count > 1 ? `${number} · Page ${i + 1} of ${pages.count}` : `${number} · ${what}`;
+    doc.font('Helvetica').fontSize(7.5).fillColor('#64748b').text(right, CX + CWIDTH - doc.widthOfString(right), fy + 6, { lineBreak: false });
+  }
+}
+
 /**
  * The Certificate of Conformance, to be signed by Afrinov's Quality Representative and stamped (ADR-054, ADR-068).
  * Afrinov's paper certificate, set as a certificate: a framed page with the mark faint behind it, the logo and the
@@ -103,32 +165,11 @@ export const COC_SIGN_Y = 600;
  */
 export function printCoc(c: CocForm): Promise<Buffer> {
   return draw((doc) => {
-    const X = M + 12;
-    const WIDTH = FULL - 24;
-    const frame = () => {
-      doc.lineWidth(1.4).rect(24, 24, W - 48, H - 48).stroke(NAVY);
-      doc.lineWidth(0.5).rect(29, 29, W - 58, H - 58).stroke('#cbd5e1');
-      // The corners in the logo's colours: green at the top left and bottom right, crimson at the others.
-      const corner = (x: number, y: number, dx: number, dy: number, colour: string) => {
-        doc.lineWidth(2.4).moveTo(x, y + dy * 26).lineTo(x, y).lineTo(x + dx * 26, y).stroke(colour);
-      };
-      corner(24, 24, 1, 1, GREEN); corner(W - 24, 24, -1, 1, CRIMSON); corner(24, H - 24, 1, -1, CRIMSON); corner(W - 24, H - 24, -1, -1, GREEN);
-      watermark(doc, W / 2, 470, 470, 0.1);
-    };
-    frame();
-    doc.on('pageAdded', frame);
-
-    // Head: the logo on the left; on the right what the document is and its number.
-    logo(doc, X, 50, 62);
-    doc.font('Helvetica').fontSize(8).fillColor('#64748b').text('QUALITY MANAGEMENT SYSTEM', X, 60, { width: WIDTH, align: 'right', characterSpacing: 1.2 });
-    doc.font('Helvetica-Bold').fontSize(12).fillColor(INK).text(c.certificateNumber, X, 74, { width: WIDTH, align: 'right' });
-    if (c.issueDate) doc.font('Helvetica').fontSize(9).fillColor('#475569').text(`Issued ${paperDate(c.issueDate)}`, X, 90, { width: WIDTH, align: 'right' });
-
-    // Title, over the logo's two colours.
-    doc.font('Helvetica-Bold').fontSize(25).fillColor(NAVY).text('CERTIFICATE OF CONFORMANCE', X, 142, { width: WIDTH, align: 'center', characterSpacing: 1.4 });
-    const ruleW = 150;
-    doc.lineWidth(2.6).moveTo(W / 2 - ruleW / 2, 178).lineTo(W / 2, 178).stroke(GREEN).moveTo(W / 2, 178).lineTo(W / 2 + ruleW / 2, 178).stroke(CRIMSON);
-    doc.font('Helvetica-Oblique').fontSize(10).fillColor('#475569').text('Afrinov (Pty) Ltd', X, 188, { width: WIDTH, align: 'center' });
+    const X = CX;
+    const WIDTH = CWIDTH;
+    const unframe = certificateFrame(doc);
+    // Head: the logo on the left; on the right what the document is and its number; the title over the logo's colours.
+    certificateHead(doc, c.certificateNumber, c.issueDate ? paperDate(c.issueDate) : null, 'CERTIFICATE OF CONFORMANCE');
 
     // The details, label and value, the label column shaded.
     const rows: Array<[string, string]> = [
@@ -165,14 +206,7 @@ export function printCoc(c: CocForm): Promise<Buffer> {
     closeTable();
 
     // The statement, in a panel with a green bar.
-    y += 24;
-    doc.font('Helvetica').fontSize(11);
-    const sh = doc.heightOfString(c.statement || ' ', { width: WIDTH - 40, lineGap: 2 }) + 24;
-    if (y + sh > H - 90) { doc.addPage(); y = 70; }
-    doc.rect(X, y, WIDTH, sh).fill('#f6fbf4');
-    doc.rect(X, y, 3.5, sh).fill(GREEN);
-    doc.font('Helvetica').fontSize(11).fillColor(INK).text(c.statement, X + 20, y + 12, { width: WIDTH - 40, lineGap: 2 });
-    y += sh;
+    y = certificateStatement(doc, c.statement, y + 24);
 
     // The signature block, always in the same place at the foot; on a page of its own if the text reaches it.
     if (y + 20 > COC_SIGN_Y) {
@@ -191,18 +225,8 @@ export function printCoc(c: CocForm): Promise<Buffer> {
     doc.lineWidth(0.8).dash(2.5, { space: 2.5 }).circle(cx, sy + 52, 46).stroke('#94a3b8').undash();
     doc.font('Helvetica').fontSize(8).fillColor('#94a3b8').text('Company stamp', cx - 40, sy + 48, { width: 80, align: 'center' });
 
-    doc.off('pageAdded', frame);
-    const pages = doc.bufferedPageRange();
-    for (let i = 0; i < pages.count; i++) {
-      doc.switchToPage(pages.start + i);
-      doc.page.margins.bottom = 0;
-      const fy = H - 74;
-      doc.lineWidth(0.8).moveTo(X, fy).lineTo(X + WIDTH, fy).stroke(NAVY);
-      doc.font('Helvetica-Bold').fontSize(8.5).fillColor(INK).text('Afrinov (Pty) Ltd', X, fy + 6, { lineBreak: false });
-      doc.font('Helvetica').fontSize(7.5).fillColor('#64748b').text('Unit 9 & 11, 546 Constantia Office Park, 16th Road, Randjespark, Midrand, 1685 · www.afrinov.co.za · Tel 011 077 8670', X, fy + 18, { lineBreak: false });
-      const right = pages.count > 1 ? `${c.certificateNumber} · Page ${i + 1} of ${pages.count}` : `${c.certificateNumber} · Certificate of Conformance`;
-      doc.font('Helvetica').fontSize(7.5).fillColor('#64748b').text(right, X + WIDTH - doc.widthOfString(right), fy + 6, { lineBreak: false });
-    }
+    unframe();
+    certificateFeet(doc, c.certificateNumber, 'Certificate of Conformance');
   }, `${c.certificateNumber} Certificate of Conformance`);
 }
 
@@ -982,93 +1006,125 @@ export function printBlankTestSheets(f: BlankTestSheetForm): Promise<Buffer> {
   }, `${f.number} Pressure Test Sheet`);
 }
 
+/** An item on the Pressure Test Certificate: what it is, the test it passed and at what pressure, and when. */
+export interface CertifiedItem {
+  serialNo: string; description: string; testType: TestType;
+  /** The test pressure in bar, as entered from the handwritten sheet. */
+  testPressure: string;
+  testDate: string | null;
+  /** The attempt it passed in (ADR-072); null for a test kept before attempts were. */
+  attempt: number | null;
+}
+
 export interface PressureCertificateForm {
-  certificateNumber: string; issuedAt: string; issuedBy: string; issuedAs: string;
+  certificateNumber: string; issuedAt: string;
   testNumber: string; requestNumber: string | null;
   project: { number: string; name: string | null; client: string | null };
   orderNumber: string | null; item: string | null; drawingNumber: string | null;
-  /** Each item's sheet as it passed, with the attempt it passed in and who tested and verified it. */
-  pages: CylinderPage[];
+  items: CertifiedItem[];
   /** How many attempts the test took. */
   attempts: number;
 }
 
+/** Where the certificate's signature block starts: fixed, so it is signed in the same place on every certificate. */
+export const PTC_SIGN_Y = 646;
+
+const TEST_NAME: Record<TestType, string> = { SINGLE_ACTING: 'Single acting cylinder', DOUBLE_ACTING: 'Double acting cylinder', MECHANICAL_SEAL: 'Mechanical seal water test' };
+
 /**
- * The Pressure Test Certificate (ADR-083): one page per item, its results as the handwritten sheet records them, the
- * statement that it passed, the technician's and the Workshop supervisor's ink signatures pointed to on the sheet, and
- * Quality's verification and certification signed in the system.
+ * The Pressure Test Certificate (ADR-083): one for the whole test, set as the COC is. It certifies that the test was run
+ * and passed: the job, each item with its test, test pressure, date and result, and the statement. The readings stay
+ * on the handwritten sheets filed behind it. Printed to be signed by hand: approved for release by the Workshop
+ * Manager and certified by the Quality Engineer; its signed scan is what goes in the data pack.
  */
 export function printPressureCertificate(c: PressureCertificateForm): Promise<Buffer> {
   return draw((doc) => {
-    const RH = 12.5;
-    const GREEN = '#15803d';
-    c.pages.forEach((pg, page) => {
-      const s = pg.sheet;
-      const type = testTypeOf(s);
-      if (page > 0) doc.addPage();
-      watermark(doc, M + FULL / 2, 470, 520, 0.07);
-      // The heading: logo, title and the certificate's number.
-      doc.lineWidth(0.8).rect(M, M, 120, 56).stroke(INK).rect(M + 120, M, FULL - 120, 56).stroke(INK);
-      logo(doc, M + 36, M + 5, 46);
-      doc.font('Helvetica-Bold').fontSize(17).fillColor(INK).text('PRESSURE TEST CERTIFICATE', M + 130, M + 12, { width: FULL - 140 });
-      doc.font('Helvetica').fontSize(9).text(`Certificate No. ${c.certificateNumber}`, M + 130, M + 36, { width: FULL - 140 });
-      let y = M + 66;
-      // The certificate's particulars, in two columns of label and value.
-      const facts: Array<[string, string]> = [
-        ['Date of issue', dayOf(c.issuedAt)], ['Date of test', pg.testDate ? paperDate(pg.testDate) : ''],
-        ['Project', c.project.number], ['Client', c.project.client ?? ''],
-        ['Order No.', c.orderNumber ?? ''], ['Drawing No.', c.drawingNumber ?? ''],
-        ['Item', c.item ?? c.project.name ?? ''], ['Test', type === 'MECHANICAL_SEAL' ? 'Mechanical seal water test' : type === 'DOUBLE_ACTING' ? 'Double acting cylinder test' : 'Single acting cylinder test'],
-        ['Serial No.', s.serialNo], ['Description', s.description],
-        ['Test record', c.testNumber], ['Request', c.requestNumber ?? ''],
-      ];
-      const cw = FULL / 2;
-      const lw = 78;
-      for (let i = 0; i < facts.length; i += 2) {
-        for (let j = 0; j < 2; j++) {
-          const [k, v] = facts[i + j]!;
-          const x = M + j * cw;
-          doc.lineWidth(0.6).rect(x, y, lw, RH).stroke(LINE).rect(x + lw, y, cw - lw, RH).stroke(LINE);
-          doc.font('Helvetica-Bold').fontSize(8).fillColor(INK).text(k, x + 4, y + 3, { width: lw - 8, height: 10, lineBreak: false, ellipsis: true });
-          doc.font('Helvetica').fontSize(8).text(v, x + lw + 4, y + 3, { width: cw - lw - 8, height: 10, lineBreak: false, ellipsis: true });
-        }
-        y += RH;
-      }
-      y += 10;
-      y = testSections(doc, s, type, y, true, RH);
-      // The result, beside it where the stamp was: the system's mark that the certificate is issued.
-      doc.font('Helvetica-Bold').fontSize(10).fillColor(GREEN).text('Result: PASS', M, y + 5, { lineBreak: false });
-      const mark = `Certified in Afrinov OMS, ${dayOf(c.issuedAt)}`;
-      const w = doc.widthOfString(mark) + 16;
-      doc.lineWidth(1.2).roundedRect(M + FULL - w, y, w, 20, 3).stroke(GREEN);
-      doc.fillColor(GREEN).text(mark, M + FULL - w + 8, y + 6, { lineBreak: false });
+    const X = CX;
+    const WIDTH = CWIDTH;
+    const unframe = certificateFrame(doc);
+    certificateHead(doc, c.certificateNumber, dayOf(c.issuedAt), 'PRESSURE TEST CERTIFICATE');
+
+    // The job, label and value, the label column shaded.
+    const rows: Array<[string, string]> = [
+      ['Certificate Number', c.certificateNumber],
+      ['Project', c.project.number],
+      ['Client', c.project.client ?? ''],
+      ['Order Number', c.orderNumber ?? ''],
+      ['Item Description', (c.item ?? c.project.name ?? '').toUpperCase()],
+      ['Drawing Number', c.drawingNumber ?? ''],
+      ['Test Record', c.requestNumber ? `${c.testNumber}, from ${c.requestNumber}` : c.testNumber],
+    ];
+    const LW = 150;
+    const VW = WIDTH - LW;
+    let y = 218;
+    const top = y;
+    for (const [label, value] of rows) {
+      doc.font('Helvetica').fontSize(10);
+      const h = doc.heightOfString(value || ' ', { width: VW - 20 }) + 9;
+      doc.rect(X, y, LW, h).fill('#f1f5f9');
+      doc.lineWidth(0.5).moveTo(X, y + h).lineTo(X + WIDTH, y + h).stroke('#cbd5e1');
+      doc.font('Helvetica-Bold').fontSize(9).fillColor('#334155').text(label, X + 10, y + 5.5, { width: LW - 20, lineBreak: false });
+      doc.font('Helvetica').fontSize(10).fillColor(INK).text(value, X + LW + 10, y + 4.5, { width: VW - 20 });
+      y += h;
+    }
+    doc.lineWidth(0.5).moveTo(X + LW, top).lineTo(X + LW, y).stroke('#cbd5e1');
+    doc.lineWidth(0.9).rect(X, top, WIDTH, y - top).stroke(NAVY);
+
+    // The items tested: one row each, with the test pressure; the readings are on the handwritten sheets.
+    y += 18;
+    doc.font('Helvetica-Bold').fontSize(8).fillColor('#64748b').text('ITEMS TESTED', X, y, { characterSpacing: 1.1, lineBreak: false });
+    y += 13;
+    const retested = c.attempts > 1;
+    const cols: Array<[string, number]> = [['Serial No.', 74], ['Description', 130], ['Test', 104], ['Test Pressure', 56], ['Date Tested', 58], ['Result', WIDTH - 422]];
+    const header = () => {
+      let x = X;
+      doc.rect(X, y, WIDTH, 26).fill(NAVY);
+      for (const [h, w] of cols) { doc.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff').text(h, x + 5, y + 4, { width: w - 10 }); x += w; }
       y += 26;
-      // The statement, and the attempt it passed in (ADR-072).
-      const passed = pg.attempt !== null && c.attempts > 1 ? ` on attempt ${pg.attempt} of ${c.attempts}` : '';
-      doc.font('Helvetica').fontSize(8.5).fillColor(INK).text(
-        `This is to certify that the item above was pressure tested by Afrinov (Pty) Ltd as recorded on the handwritten test sheet${c.attempts > 1 ? 's of every attempt' : ''}, kept with this certificate, and passed${passed}.`,
-        M, y, { width: FULL },
-      );
-      y = doc.y + 8;
-      // The approval: the ink signatures are on the handwritten sheet; Quality's are given in the system.
-      doc.font('Helvetica-Bold').fontSize(10).fillColor(INK).text('TEST APPROVAL', M, y, { lineBreak: false });
-      y += 13;
-      const aw = [190, 120, 125, FULL - 435];
-      const arow = (cells: string[], bold = false) => {
-        let x = M;
-        cells.forEach((t, i) => {
-          doc.lineWidth(0.6).rect(x, y, aw[i]!, RH + 2).stroke(INK);
-          doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(8).fillColor(i === 0 || bold ? INK : '#1d4ed8').text(t, x + 4, y + 4, { width: aw[i]! - 8, height: 10, lineBreak: false, ellipsis: true });
-          x += aw[i]!;
-        });
-        y += RH + 2;
-      };
-      arow(['', 'Name', 'Signature', 'Date'], true);
-      arow([type === 'MECHANICAL_SEAL' ? 'Tested by _ Technician' : 'Tested by _Hydraulic Technician', pg.technician ?? '', 'On the handwritten sheet', pg.testDate ? paperDate(pg.testDate) : '']);
-      arow(['Approved for release _ Workshop supervisor', '', 'On the handwritten sheet', '']);
-      arow(['Verified by _Quality', pg.verified?.by ?? '', pg.verified ? 'Signed off in system' : '', pg.verified ? dayOf(pg.verified.at) : '']);
-      arow([`Certified by _${c.issuedAs}`, c.issuedBy, 'Signed off in system', dayOf(c.issuedAt)]);
-    });
-    footers(doc, (i) => `${c.certificateNumber} · ${c.testNumber} · ${c.pages[i]?.sheet.serialNo ?? ''}`);
+    };
+    header();
+    for (const [i, it] of c.items.entries()) {
+      const cells = [it.serialNo, it.description, TEST_NAME[it.testType], it.testPressure ? `${it.testPressure} bar` : '', it.testDate ? paperDate(it.testDate) : '', retested && it.attempt ? `PASS\nattempt ${it.attempt}` : 'PASS'];
+      doc.font('Helvetica').fontSize(8.5);
+      const h = Math.max(...cells.map((t, j) => doc.heightOfString(t || ' ', { width: cols[j]![1] - 10 }))) + 8;
+      if (y + h > H - 100) { doc.addPage(); y = 70; header(); }
+      if (i % 2 === 1) doc.rect(X, y, WIDTH, h).fill('#f8fafc');
+      let x = X;
+      cells.forEach((t, j) => {
+        doc.font(j === 5 ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5).fillColor(j === 5 ? '#15803d' : INK).text(t, x + 5, y + 5, { width: cols[j]![1] - 10 });
+        x += cols[j]![1];
+      });
+      doc.lineWidth(0.5).moveTo(X, y + h).lineTo(X + WIDTH, y + h).stroke('#cbd5e1');
+      y += h;
+    }
+
+    // The statement: what the certificate certifies, and where the readings are.
+    const many = c.items.length > 1;
+    y = certificateStatement(doc,
+      `This is to certify that the ${many ? 'items' : 'item'} listed above ${many ? 'were' : 'was'} pressure tested by Afrinov (Pty) Ltd at the test pressure shown and passed, as recorded on the handwritten test ${c.attempts > 1 ? 'sheets' : 'sheet'} filed with this certificate.`,
+      y + 18);
+
+    // The signatures, by hand, always in the same place at the foot; on a page of its own if the text reaches it.
+    if (y + 16 > PTC_SIGN_Y) {
+      doc.addPage();
+      doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(`${c.certificateNumber} Pressure Test Certificate (continued)`, X, 70, { width: WIDTH });
+    }
+    const sy = PTC_SIGN_Y;
+    doc.font('Helvetica-Bold').fontSize(8).fillColor('#64748b').text('SIGNED FOR AFRINOV (PTY) LTD', X, sy, { width: WIDTH, characterSpacing: 1.1 });
+    const colW = (WIDTH - 30) / 2;
+    const signer = (x: number, title: string, role: string) => {
+      doc.font('Helvetica-Bold').fontSize(10).fillColor(INK).text(title, x, sy + 15, { width: colW, lineBreak: false });
+      doc.font('Helvetica').fontSize(9).fillColor('#475569').text(role, x, sy + 27, { width: colW, lineBreak: false });
+      ['Name', 'Signature', 'Date'].forEach((label, k) => {
+        const ly = sy + 56 + k * 22;
+        doc.font('Helvetica').fontSize(8.5).fillColor('#475569').text(label, x, ly - 9, { width: 58, lineBreak: false });
+        doc.lineWidth(0.8).moveTo(x + 60, ly).lineTo(x + colW, ly).stroke(INK);
+      });
+    };
+    signer(X, 'Approved for release', 'Workshop Manager');
+    signer(X + colW + 30, 'Certified by', 'Quality Engineer');
+
+    unframe();
+    certificateFeet(doc, c.certificateNumber, 'Pressure Test Certificate');
   }, `${c.certificateNumber} Pressure Test Certificate`);
 }

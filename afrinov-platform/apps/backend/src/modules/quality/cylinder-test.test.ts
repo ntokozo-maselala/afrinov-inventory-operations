@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FINAL_CHECKS, SEAL_CHECKS, attemptsOf, certificateNumber, certificateOf, checksOf, cylinderPages, forRetest, judge, leakageText, testTypeOf, type TestSheet } from './cylinder-test.js';
+import { FINAL_CHECKS, SEAL_CHECKS, attemptsOf, certificateNumber, certificateOf, certificateScans, checksOf, cylinderPages, forRetest, judge, leakageText, testTypeOf, type TestSheet } from './cylinder-test.js';
 
 const allYes = Object.fromEntries(FINAL_CHECKS.map(([k]) => [k, { ok: true, remarks: '' }]));
 const sheet = (over: Partial<TestSheet> = {}): TestSheet => ({
@@ -156,5 +156,19 @@ describe('the certificate (ADR-083)', () => {
     const certificate = { number: 'AFRI-PTC-1421-001', issuedAt: '2026-10-28T10:00:00.000Z', byId: 'u-1', by: 'M. Khoza', as: 'QUALITY_ENGINEER' };
     expect(certificateOf({ certificate })).toEqual(certificate);
     expect(certificateOf({ closedOn: '2026-10-28' })).toBeNull();
+  });
+});
+
+describe('the certificate signed by hand (ADR-083)', () => {
+  const issued = { certificate: { number: 'AFRI-PTC-1421-001', issuedAt: '2026-10-29T08:00:00.000Z', byId: 'u', by: 'M. Khoza', as: 'QUALITY_ENGINEER' }, attempts: [{ number: 1, sheetFiles: ['sheet-1'] }] };
+  const files = [{ id: 'sheet-1', signedCopy: true }, { id: 'photo', signedCopy: false }, { id: 'scan-1', signedCopy: true }, { id: 'scan-2', signedCopy: true }];
+
+  it('is a signed copy that is no attempt\'s handwritten sheet', () => {
+    expect(certificateScans(issued, files).map((f) => f.id)).toEqual(['scan-1', 'scan-2']);
+  });
+
+  it('is none before the certificate is issued, or on a test closed by its signed release', () => {
+    expect(certificateScans({ attempts: issued.attempts }, files)).toEqual([]);
+    expect(certificateScans({ closedOn: '2026-10-28' }, [{ id: 'release', signedCopy: true }])).toEqual([]);
   });
 });

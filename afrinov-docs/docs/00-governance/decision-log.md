@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>15/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Sbonakaliso Ngcobo" body=3166de78c0c4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=83e91b50dc36 -->
 
 # Architecture & Product Decision Log
 
@@ -3570,9 +3570,11 @@ certificate generated from the results entered from it, mirroring it.
   and, as before, its request. The certificate shows the final results as
   entered under the heading of each item's test, with the facts of the job,
   and is signed in the system by its issuer; the handwritten sheet keeps the
-  ink signatures, the release among them.
-- In the data pack the test goes in under its index item as each attempt's
-  handwritten sheets in order, then the certificate. An open test is a gap
+  ink signatures, the release among them. (ADR-086 replaced this: one
+  certificate for the test, without the readings, signed by hand.)
+- In the data pack the test goes in under its index item as the
+  certificate, then each attempt's handwritten sheets in order (the
+  certificate first since 2026-12-14; before, it followed the sheets). An open test is a gap
   ("results not submitted", or "retest not submitted" once an attempt has
   failed and the test is open again for the failed items), a submitted one
   too ("certificate not issued");
@@ -3668,3 +3670,38 @@ the plan they invite to. Column C must still be signed on every step that
 asks it before the project completes: steps not picked for anyone wait for
 another invite, or for a plan signed by hand (ADR-084). Email from the
 platform can be added later without changing the invite.
+
+### ADR-086 — The pressure test certificate certifies the test and is signed by hand
+
+**Date:** 2026-12-15 · **Status:** Accepted · Amends ADR-083
+
+**Context:** The certificate of ADR-083 printed a page per item with the
+test's sections as entered, so the pack showed the same figures twice: on
+the certificate and on the handwritten sheets behind it. On 15 Dec 2026 the
+owner asked for the certificate to do one thing, to prove and certify that
+the test was run and passed, and to be signed by hand.
+
+**Decision:**
+- One certificate for the whole test, set as the COC is (a framed page, the
+  logo and number at the top, the title over the logo's colours): the job
+  (project, client, order, item, drawing, test record and request), a row
+  per item with its serial number, description, test, **test pressure**, date
+  tested and result (with the attempt it passed in when there were several),
+  and the statement that the items were pressure tested and passed as
+  recorded on the handwritten sheets filed with it. No readings, cycles,
+  leakage, pressure drop or final inspection: those stay on the sheets.
+- `ISSUE` still numbers it (`AFRI-PTC-<job>-NNN`) and closes the test. Nothing
+  on it is signed in the system: it prints with two signatures to give by
+  hand, approved for release by the Workshop Manager and certified by the
+  Quality Engineer, each with name, signature and date.
+- Its signed scan is uploaded as the test's signed copy, now also taken on a
+  closed test with a certificate (event `ADD_SIGNED_COPY`); a signed copy
+  that is no attempt's handwritten sheet is the certificate's
+  (`certificateScans`). In the data pack the latest scan goes in first, then
+  the handwritten sheets; until one is uploaded the test stays out and is a
+  gap ("certificate … not signed yet: upload its signed copy").
+
+**Consequences:** A certificate issued before this change is printed in the
+new form and waits for its signed scan like any other before the next pack.
+A scan uploaded to a closed test can't be removed; a later one replaces it in
+the pack.

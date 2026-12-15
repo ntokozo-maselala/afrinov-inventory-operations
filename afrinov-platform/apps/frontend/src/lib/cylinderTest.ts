@@ -70,8 +70,22 @@ export interface TestAttempt {
   sheets: Array<{ serialNo: string; description: string; result?: 'PASS' | 'FAIL'; failures?: string[]; ncrRef?: string | null }>;
 }
 export interface CylinderSignatures { technician?: { name: string; on: string }; verified?: { byId: string; by: string; at: string } }
-/** The Pressure Test Certificate (ADR-083): issued once every item has passed, by the Quality Engineer or the Workshop Manager standing in. */
+/**
+ * The Pressure Test Certificate (ADR-083): issued once every item has passed, by the Quality Engineer or the Workshop
+ * Manager standing in, which numbers it and closes the test; then printed and signed by hand by both.
+ */
 export interface TestCertificate { number: string; issuedAt: string; by: string; as: 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER' }
+
+/**
+ * The signed scans of a test's certificate: signed copies that are not an attempt's handwritten sheet, uploaded once it
+ * is issued; the latest goes in the data pack. As the backend's `certificateScans` (cylinder-test.ts).
+ */
+export function certificateScans<F extends { id: string; signedCopy?: boolean }>(fields: Record<string, unknown>, files: F[]): F[] {
+  const c = fields.certificate as TestCertificate | undefined;
+  if (!c || typeof c.number !== 'string') return [];
+  const sheets = new Set(((fields.attempts as TestAttempt[] | undefined) ?? []).flatMap((a) => a.sheetFiles ?? []));
+  return files.filter((f) => f.signedCopy && !sheets.has(f.id));
+}
 
 export const blankCycle = (): StrokeCycle => ({ extendPressure: '', strokeAchieved: '', leakage: null, remarks: '' });
 export const blankSheet = (serialNo: string, description: string): TestSheet => ({

@@ -386,8 +386,12 @@ Use these forms; the older spellings still work but are deprecated or removed.
   removable), leakage and the pressure drop take N/A, and there is no Retracted
   column; once every item has passed, `ISSUE` (Quality Engineer, or Workshop
   Manager standing in) writes `fields.certificate` (`AFRI-PTC-<job>-NNN`,
-  `certificateNumber`) and closes it; in the pack its sheets go in, then the
-  certificate. A test closed before ADR-083 by an uploaded release keeps that; a
+  `certificateNumber`) and closes it. The certificate (ADR-086) is one page for
+  the test, each item with its test pressure and no readings, signed by hand
+  (Workshop Manager for release, Quality Engineer to certify); its scan is
+  uploaded as a signed copy of the closed test (`certificateScans`: a signed
+  copy that is no attempt's sheet), and in the pack the latest scan goes in,
+  then the sheets; without one the test is a gap. A test closed before ADR-083 by an uploaded release keeps that; a
   request closes once every report it asks for (`reportsAskedFor`) is closed. Requests stay
   out of the data pack (`NOT_IN_PACK`). A project is completed only with no NCR open. Files are PDF, JPEG or PNG up to
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`

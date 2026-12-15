@@ -14,7 +14,8 @@
 // handwritten sheet: a failed item is tested again, alone, the items that
 // passed keeping their result, until every item has passed. Then the Quality
 // Engineer, or the Workshop Manager standing in, issues the Pressure Test
-// Certificate, which closes the test.
+// Certificate, which numbers it and closes the test; it is then printed, signed
+// by hand by the Workshop Manager and the Quality Engineer, and its scan uploaded.
 import { useState } from 'react';
 import { Alert } from '../components/Alert';
 import { Badge } from '../components/Badge';
@@ -23,7 +24,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Field, Input, Select } from '../components/Field';
 import { formatDate, formatDateTime } from '../lib/format';
 import {
-  NOT_APPLICABLE, TEST_TYPES, TEST_TYPE_LABEL, checksOf, dropNotApplicable, judge, sheetOf,
+  NOT_APPLICABLE, TEST_TYPES, TEST_TYPE_LABEL, certificateScans, checksOf, dropNotApplicable, judge, sheetOf,
   type CylinderSignatures, type Leakage, type StrokeCycle, type TestAttempt, type TestCertificate, type TestSheet, type TestType, type WaterTest,
 } from '../lib/cylinderTest';
 
@@ -242,6 +243,8 @@ export function CylinderPanel({ fields, editable, busy, onSave, onSubmit, files 
   const withAttempts = new Set(attempts.flatMap((a) => a.sheetFiles ?? []));
   const byId = new Map(files.map((f) => [f.id, f]));
   const waitingSheets = files.filter((f) => f.signedCopy && !withAttempts.has(f.id));
+  // Once issued, the certificate signed by hand: its latest scan is what goes in the data pack.
+  const signedCertificate = certificateScans(fields, files).at(-1) ?? null;
   const fileLink = (f: SheetFile) => (onOpenFile ? <button key={f.id} type="button" className="underline text-left" onClick={() => onOpenFile(f)}>{f.fileName}</button> : <span key={f.id}>{f.fileName}</span>);
   return (
     <section aria-label="Pressure test" className="space-y-3">
@@ -301,7 +304,7 @@ export function CylinderPanel({ fields, editable, busy, onSave, onSubmit, files 
           <li className="flex flex-wrap justify-between gap-2 px-3 py-2">
             <span className="text-surface-700">Certificate</span>
             <span>{certificate
-              ? <><span className="font-medium">{certificate.number}</span> <span className="text-surface-600">issued by {certificate.by}{certificate.as === 'WORKSHOP_MANAGER' ? ', Workshop Manager for Quality' : ''}</span> <span className="text-surface-500">{formatDateTime(certificate.issuedAt)}</span></>
+              ? <><span className="font-medium">{certificate.number}</span> <span className="text-surface-600">issued by {certificate.by}{certificate.as === 'WORKSHOP_MANAGER' ? ', Workshop Manager for Quality' : ''}</span> <span className="text-surface-500">{formatDateTime(certificate.issuedAt)}</span>{' · '}{signedCertificate ? <>signed copy {fileLink(signedCertificate)}</> : <span className="text-warning-700">to be signed by hand, then its scan uploaded</span>}</>
               : <span className="text-surface-500">Issued once every item has passed</span>}</span>
           </li>
         </ul>
@@ -309,7 +312,7 @@ export function CylinderPanel({ fields, editable, busy, onSave, onSubmit, files 
       {canIssue && onIssue && (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="primary" loading={busy} onClick={() => setIssuing(true)}>Issue certificate</Button>
-          <span className="text-xs text-surface-500">Every item has passed: the certificate goes in the data pack after the handwritten sheets.</span>
+          <span className="text-xs text-surface-500">Every item has passed: issue the certificate, then print it to be signed by hand. It goes in the data pack before the handwritten sheets.</span>
         </div>
       )}
       {issuing && onIssue && (
@@ -317,7 +320,7 @@ export function CylinderPanel({ fields, editable, busy, onSave, onSubmit, files 
           open onClose={() => setIssuing(false)} loading={busy}
           onConfirm={() => { setIssuing(false); onIssue(); }}
           title="Issue the pressure test certificate?"
-          description="You sign it in the system as its issuer, with today's date. It shows the results as entered from the handwritten sheets, and closes the test."
+          description="It is numbered and dated today, and the test closes. Then print it: the Workshop Manager signs it as approved for release and the Quality Engineer as certified, and its signed scan is uploaded for the data pack."
           confirmLabel="Issue certificate"
         />
       )}

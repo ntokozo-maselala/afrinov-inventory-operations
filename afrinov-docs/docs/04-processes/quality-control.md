@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>13/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>15/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-13 by="Sbonakaliso Ngcobo" body=31704670a010 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=abfa9040f006 -->
 
 # Process: Quality Control of a Project
 
@@ -207,7 +207,12 @@ drawing. A COC needs an approved plan.
      their result and date. Once every item has passed (PENDING) the Quality
      Engineer, or the Workshop Manager standing in, issues the pressure test
      certificate (`AFRI-PTC-<job>-NNN`), which closes it; a test with a
-     failed item is never certified. A request asking
+     failed item is never certified. The certificate (ADR-086) is one page
+     for the whole test: the job, each item with its test, test pressure,
+     date and result, and the statement, with no readings. It is printed and
+     signed by hand, approved for release by the Workshop Manager and
+     certified by the Quality Engineer, and its scan uploaded as the test's
+     signed copy; the data pack waits for it. A request asking
      for both reports closes once both are closed.
    - Any record may be **withdrawn** with a reason: by whoever raised it while
      it is open, by the Quality Engineer at any time.
@@ -282,8 +287,8 @@ approve, queries and NCRs.
    scan (ADR-084), a divider per item and
    its records (drawn pages, a form signed on paper as its latest signed copy
    alone and one signed on screen as printed with its signatures, a form not
-   signed yet left out as a gap (ADR-078), a pressure test as its handwritten
-   sheets then its certificate (ADR-083), filed PDFs
+   signed yet left out as a gap (ADR-078), a pressure test as its signed
+   certificate then its handwritten sheets (ADR-083, ADR-086), filed PDFs
    and images merged), every page numbered. Generated only once nothing is
    missing (ADR-082): while anything is, the Data pack tab lists it and the
    button waits. The version is a draft for the Quality Engineer to download

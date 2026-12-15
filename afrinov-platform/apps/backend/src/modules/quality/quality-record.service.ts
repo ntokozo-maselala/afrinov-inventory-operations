@@ -44,7 +44,7 @@ import {
 } from './forms-pdf.js';
 import {
   MAX_CYCLES, NOT_APPLICABLE, TEST_TYPES, TEST_TYPE_LABEL, attemptsOf, certificateNumber, certificateOf, checksOf, cylinderPages, dropNotApplicable, forRetest, judge, testTypeOf,
-  CERTIFIED_AS_LABEL, type CertifiedAs, type CylinderSignatures, type TestCertificate, type Leakage, type TestAttempt, type TestSheet, type TestType,
+  type CertifiedAs, type CylinderSignatures, type TestCertificate, type Leakage, type TestAttempt, type TestSheet, type TestType,
 } from './cylinder-test.js';
 import { ROW_LABEL, approvalsOf, rejectionOf, whyNot, whyNotReject, type Approvals, type ConcessionRow } from './concession-approvals.js';
 import { saToday } from '../../shared/dates.js';
@@ -87,8 +87,8 @@ const PREFIX: Record<QualityRecordKind, string> = { NCR: 'NCR', CONCESSION: 'CR'
 const FIRST_STATUS: Record<QualityRecordKind, QualityRecordStatus> = { NCR: 'OPEN', CONCESSION: 'PENDING', TECHNICAL_QUERY: 'OPEN', COC: 'ISSUED', DOCUMENT: 'FILED', INSPECTION_REPORT: 'OPEN', INSPECTION_REQUEST: 'OPEN', CYLINDER_TEST: 'OPEN' };
 /**
  * Forms printed from the system and signed on paper, whose signed copy is uploaded (ADR-054). A concession is approved
- * on screen (ADR-062). A pressure test is no longer one (ADR-083): it takes its handwritten sheets and is certified on
- * screen; one closed before by its signed release keeps that scan.
+ * on screen (ADR-062). A pressure test is not one (ADR-083): it takes its handwritten sheets while open, and once issued
+ * its certificate's signed scan (`certificateScans`); one closed before by its signed release keeps that scan.
  */
 export const SIGNED_FORMS: QualityRecordKind[] = ['COC'];
 /** The reports prepared from a request for inspection (ADR-063, ADR-065). */
@@ -658,7 +658,8 @@ async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input:
       return;
     }
     case 'ISSUE': {
-      // ADR-083: the Pressure Test Certificate, once every item has passed, signed in the system.
+      // ADR-083: the Pressure Test Certificate, once every item has passed: numbered and the test closed here, then
+      // printed and signed by hand, its signed scan uploaded for the data pack.
       if (r.status === 'OPEN') throw Errors.invalidState(`Submit ${r.number}'s results first: the certificate is issued once every item has passed.`, { status: r.status });
       if (r.status !== 'PENDING') refuse('certified');
       const as: CertifiedAs | null = has(roles, 'QUALITY_ENGINEER') ? 'QUALITY_ENGINEER' : has(roles, 'WORKSHOP_MANAGER') ? 'WORKSHOP_MANAGER' : null;
@@ -685,8 +686,8 @@ async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input:
 }
 
 /**
- * What a pressure test's certificate prints (ADR-083), or null before it is issued: each item's sheet as it passed, with
- * the attempt it passed in, and the job's order, item and drawing from the plan in force.
+ * What a pressure test's certificate prints (ADR-083), or null before it is issued: each item with its test, test
+ * pressure, the date and attempt it passed in, and the job's order, item and drawing as kept when it was issued.
  */
 export async function pressureCertificateOf(id: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<PressureCertificateForm | null> {
   const r = await db.qualityRecord.findUnique({
@@ -701,18 +702,18 @@ export async function pressureCertificateOf(id: string, db: Prisma.TransactionCl
   const kept = 'item' in certificate;
   const plan = kept ? null : await db.qualityPlan.findFirst({ where: { projectNumber: r.projectNumber, status: QualityPlanStatus.APPROVED }, select: { clientOrderNumber: true, item: true, drawingNumber: true } });
   const attempts = attemptsOf(f);
-  const pages = ((f.sheets as TestSheet[] | undefined) ?? []).map((sheet) => {
+  const items = ((f.sheets as TestSheet[] | undefined) ?? []).map((sheet) => {
     const a = attempts.find((x) => x.number === sheet.attempt) ?? attempts.at(-1);
-    return { sheet, attempt: a?.number ?? null, attempts: attempts.length, technician: a?.technician ?? null, testDate: a?.testDate ?? null, verified: a ? { by: a.verified.by, at: a.verified.at } : null, releasable: true };
+    return { serialNo: sheet.serialNo, description: sheet.description, testType: testTypeOf(sheet), testPressure: sheet.testPressure ?? '', testDate: a?.testDate ?? null, attempt: a?.number ?? null };
   });
   return {
-    certificateNumber: certificate.number, issuedAt: certificate.issuedAt, issuedBy: certificate.by, issuedAs: CERTIFIED_AS_LABEL[certificate.as] ?? 'Quality Engineer',
+    certificateNumber: certificate.number, issuedAt: certificate.issuedAt,
     testNumber: r.number, requestNumber: r.inspectionRequest?.number ?? null,
     project: { number: r.projectNumber, name: r.project.name, client: r.project.client },
     orderNumber: kept ? certificate.orderNumber ?? null : plan?.clientOrderNumber ?? null,
     item: kept ? certificate.item ?? null : plan?.item ?? null,
     drawingNumber: kept ? certificate.drawingNumber ?? null : plan?.drawingNumber ?? null,
-    pages, attempts: attempts.length,
+    items, attempts: attempts.length,
   };
 }
 
@@ -1206,20 +1207,22 @@ export const QualityRecordService = {
       if (r.status === 'WITHDRAWN') throw Errors.invalidState(`${r.number} was withdrawn.`);
       const signedCopy = !!options.signedCopy;
       if (signedCopy) {
-        // ADR-083: a pressure test's signed copy is the handwritten sheet of the attempt being entered.
+        // ADR-083: a pressure test's signed copy is the handwritten sheet of the attempt being entered, or once issued
+        // the certificate signed by hand.
         if (!SIGNED_FORMS.includes(r.kind) && r.kind !== 'CYLINDER_TEST') {
           throw Errors.validation(r.kind === 'CONCESSION' ? 'A concession is approved on screen: it takes no signed copy'
             : r.kind === 'INSPECTION_REPORT' ? 'An inspection report is measured and signed on screen: it takes no signed copy'
-              : 'A signed copy is uploaded for a Certificate of Conformance printed from the system, or a pressure test\'s handwritten sheet');
+              : 'A signed copy is uploaded for a Certificate of Conformance printed from the system, or a pressure test\'s handwritten sheet or signed certificate');
         }
-        if (r.kind === 'CYLINDER_TEST' && r.status !== 'OPEN') {
+        const issued = r.kind === 'CYLINDER_TEST' && r.status === 'CLOSED' && !!certificateOf(r.fields as Record<string, unknown>);
+        if (r.kind === 'CYLINDER_TEST' && r.status !== 'OPEN' && !issued) {
           throw Errors.invalidState(r.status === 'PENDING'
             ? `${r.number} is submitted: its handwritten sheets are with its attempts. Send it back to enter an attempt again with another sheet.`
             : `${r.number} is closed: its handwritten sheets are kept.`, { status: r.status });
         }
       }
       const created = await tx.qualityFile.create({ data: { recordId: id, fileName, contentType, size: file.data.length, data: new Uint8Array(file.data), uploadedById: actorId, signedCopy } });
-      await event(tx, id, actorId, signedCopy ? (r.kind === 'CYLINDER_TEST' ? 'ADD_HANDWRITTEN_SHEET' : 'ADD_SIGNED_COPY') : 'ADD_FILE', null, { fileId: created.id, fileName, size: created.size });
+      await event(tx, id, actorId, signedCopy ? (r.kind === 'CYLINDER_TEST' && r.status === 'OPEN' ? 'ADD_HANDWRITTEN_SHEET' : 'ADD_SIGNED_COPY') : 'ADD_FILE', null, { fileId: created.id, fileName, size: created.size });
       return { id: created.id, fileName, contentType, size: created.size, signedCopy, uploadedAt: created.uploadedAt.toISOString() };
     });
   },

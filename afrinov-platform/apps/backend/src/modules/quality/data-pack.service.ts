@@ -25,11 +25,11 @@ import { qcpPrintFor } from './quality-plan.service.js';
 import { progressOf } from './quality-sign-offs.js';
 import { buildDataPackPdf, type PackFile, type PackRecord } from './data-pack-pdf.js';
 import { indexNumber, inPack, initialAndSurname, itemOf, paperDate, unplacedKinds, type IndexItem } from './data-pack-index.service.js';
-import { FORM_PAGES, SIGNED_FORMS, pressureCertificateOf } from './quality-record.service.js';
+import { FORM_PAGES, SIGNED_FORMS } from './quality-record.service.js';
 import { signaturesOf } from './inspection-readings.js';
 import { approvalsOf, rejectionOf } from './concession-approvals.js';
-import { printCoc, printConcession, printCylinderTest, printInspectionReport, printPressureCertificate, type InspectionPart } from './forms-pdf.js';
-import { attemptsOf, certificateOf, cylinderPages } from './cylinder-test.js';
+import { printCoc, printConcession, printCylinderTest, printInspectionReport, type InspectionPart } from './forms-pdf.js';
+import { attemptsOf, certificateOf, certificateScans, cylinderPages } from './cylinder-test.js';
 
 /** The pack's number: AFRI-02A-<job>-06-05-14, the folder of the paper pack. */
 export const packNumber = (projectNumber: string) => qcpNumber(projectNumber).replace(/-02$/, '-14');
@@ -94,12 +94,18 @@ function itemsOf(g: Gathered) {
 
 /**
  * A form not signed yet stays out of the pack and is a gap (ADR-078): a COC until its signed copy is uploaded, an
- * inspection report until its readings are submitted and signed, a pressure test until its certificate is issued
- * (ADR-083; one closed before by its signed release is in).
+ * inspection report until its readings are submitted and signed, a pressure test until its certificate is issued and
+ * its signed scan uploaded (ADR-083; one closed before by its signed release is in).
  */
-export const notSignedYet = (r: { kind: string; status: string; files: Array<{ signedCopy: boolean }> }) =>
+export const notSignedYet = (r: { kind: string; status: string; fields: unknown; files: Array<{ id: string; signedCopy: boolean }> }) =>
   (SIGNED_FORMS.includes(r.kind as (typeof SIGNED_FORMS)[number]) && !r.files.some((f) => f.signedCopy)) || (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN')
-  || (r.kind === 'CYLINDER_TEST' && r.status !== 'CLOSED');
+  || (r.kind === 'CYLINDER_TEST' && (r.status !== 'CLOSED' || unsignedCertificate(r)));
+
+/** A pressure test whose certificate is issued but whose signed scan isn't uploaded yet (ADR-083). */
+const unsignedCertificate = (r: { fields: unknown; files: Array<{ id: string; signedCopy: boolean }> }) => {
+  const f = (r.fields ?? {}) as Record<string, unknown>;
+  return !!certificateOf(f) && certificateScans(f, r.files).length === 0;
+};
 
 /** What is missing before the pack can be approved. */
 function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): string[] {
@@ -131,6 +137,9 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
         gaps.push(attemptsOf(r.fields as Record<string, unknown>).length > 0 ? `${r.number}: retest not submitted` : `${r.number}: results not submitted`);
       }
       if (r.kind === 'CYLINDER_TEST' && r.status === 'PENDING') gaps.push(`${r.number}: certificate not issued`);
+      if (r.kind === 'CYLINDER_TEST' && r.status === 'CLOSED' && unsignedCertificate(r)) {
+        gaps.push(`${r.number}: certificate ${certificateOf(r.fields as Record<string, unknown>)!.number} not signed yet: upload its signed copy`);
+      }
     }
   }
   // Filed under an item this index doesn't have, or marks not applicable (a revision took it out): it would be left out.
@@ -239,16 +248,17 @@ export const DataPackService = {
         const all = r.files.map((f) => ({ fileName: f.fileName, contentType: f.contentType, data: fileData.get(f.id) ?? Buffer.alloc(0), signedCopy: f.signedCopy }));
         // A concession approved on screen (ADR-062) prints with its approvals; one signed on paper before keeps its scan.
         if (!FORM_PAGES.includes(r.kind)) return all;
-        // ADR-083: a pressure test's handwritten sheet of every attempt, in order, then its certificate, then the rest.
-        const certificate = r.kind === 'CYLINDER_TEST' && certificateOf(r.fields as Record<string, unknown>) ? await pressureCertificateOf(r.id, tx) : null;
-        if (certificate) {
-          const order = attemptsOf(r.fields as Record<string, unknown>).flatMap((a) => a.sheetFiles ?? []);
-          const byId = new Map<string, PackFile>(r.files.map((f, i) => [f.id, all[i]!]));
+        // ADR-083: a pressure test's certificate as signed by hand (its latest scan) first, then the handwritten sheet of
+        // every attempt, in order, then the rest. Without a signed scan it stays out of the pack (a gap).
+        const f = r.fields as Record<string, unknown>;
+        if (r.kind === 'CYLINDER_TEST' && certificateOf(f)) {
+          const order = attemptsOf(f).flatMap((a) => a.sheetFiles ?? []);
+          const byId = new Map<string, PackFile>(r.files.map((x, i) => [x.id, all[i]!]));
           const sheets = order.flatMap((id) => byId.get(id) ?? []);
-          const page: PackFile = { fileName: `${certificate.certificateNumber}.pdf`, contentType: 'application/pdf', data: await printPressureCertificate(certificate) };
+          const scan = certificateScans(f, r.files).at(-1);
           // A sheet uploaded but never entered with an attempt isn't the test's record: it stays out.
-          const rest = r.files.flatMap((f, i) => (order.includes(f.id) || f.signedCopy ? [] : [all[i]!]));
-          return [...sheets, page, ...rest];
+          const rest = r.files.flatMap((x, i) => (order.includes(x.id) || x.signedCopy ? [] : [all[i]!]));
+          return [...(scan ? [byId.get(scan.id)!] : []), ...sheets, ...rest];
         }
         const signed = all.filter((f) => f.signedCopy);
         // Signed on paper: the latest signed copy alone, never the unsigned page it was printed from (ADR-078); signed on

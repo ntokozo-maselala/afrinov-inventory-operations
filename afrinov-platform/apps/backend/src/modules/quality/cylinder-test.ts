@@ -202,7 +202,6 @@ export interface TestAttempt { number: number; technician: string; testDate: str
 
 /** Who may issue the certificate (ADR-083): the Quality Engineer, the Workshop Manager standing in. */
 export type CertifiedAs = 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER';
-export const CERTIFIED_AS_LABEL: Record<CertifiedAs, string> = { QUALITY_ENGINEER: 'Quality Engineer', WORKSHOP_MANAGER: 'Workshop Manager, for Quality' };
 /** The Pressure Test Certificate (ADR-083), issued once every item has passed. */
 /**
  * A test's certificate (ADR-083). The order, item and drawing are kept as they stood when it was issued, so a later
@@ -217,6 +216,18 @@ export interface TestCertificate {
 export function certificateOf(fields: Record<string, unknown>): TestCertificate | null {
   const c = fields.certificate as TestCertificate | undefined;
   return c && typeof c === 'object' && typeof c.number === 'string' ? c : null;
+}
+
+/**
+ * The signed scans of a test's certificate: the signed copies uploaded once it is issued, which are not any attempt's
+ * handwritten sheet. The certificate is signed by hand (the Workshop Manager approves for release, the Quality Engineer
+ * certifies), and the latest scan goes in the data pack; until one is uploaded the test is a gap. A test with no
+ * certificate has none.
+ */
+export function certificateScans<F extends { id: string; signedCopy: boolean }>(fields: Record<string, unknown>, files: F[]): F[] {
+  if (!certificateOf(fields)) return [];
+  const sheets = new Set(attemptsOf(fields).flatMap((a) => a.sheetFiles ?? []));
+  return files.filter((f) => f.signedCopy && !sheets.has(f.id));
 }
 
 /** The certificate's number: AFRI-PTC-<job>-001, counted per project from 001 (ADR-083). */

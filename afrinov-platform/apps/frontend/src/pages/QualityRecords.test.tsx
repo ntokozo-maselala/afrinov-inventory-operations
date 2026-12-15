@@ -458,7 +458,7 @@ describe("A project's records", () => {
     expect(within(test).queryByText(/Still to fill in: AFRI-1420 i: /)).not.toBeInTheDocument();
   });
 
-  it('issues the certificate of a submitted test, the Quality Engineer or the Workshop Manager standing in, and takes no signed copy (ADR-083)', async () => {
+  it('issues the certificate of a submitted test, the Quality Engineer or the Workshop Manager standing in, and takes no signed copy before it (ADR-083)', async () => {
     const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1420 i', description: 'Cylinder', result: 'PASS', failures: [] }] }];
     const submitted = { kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'PENDING', title: 'Hydraulic cylinder test, AFRI-1420 i', files: [handwritten('f-h1', 'sheet-1.pdf')],
       fields: { sheets: [], attempts, technician: 'S. Phiri', testDate: '2026-10-28', signatures: { technician: { name: 'S. Phiri', on: '2026-10-28' }, verified: { byId: 'u-qe', by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' } } } };
@@ -481,16 +481,40 @@ describe("A project's records", () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-records/r-1/actions', { action: 'ISSUE' }));
   });
 
-  it('shows an issued certificate, its number and who issued it, and prints it (ADR-083)', async () => {
-    current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'CLOSED', title: 'Hydraulic cylinder test, AFRI-1420 i', files: [handwritten('f-h1', 'sheet-1.pdf')],
-      fields: { sheets: [], attempts: [], technician: 'S. Phiri', testDate: '2026-10-28', certificate: { number: 'AFRI-PTC-1404-001', issuedAt: '2026-10-29T08:00:00.000Z', byId: 'u-wm', by: 'D. Mokoena', as: 'WORKSHOP_MANAGER' } } });
+  it('shows an issued certificate, prints it to sign by hand and takes its signed scan (ADR-083)', async () => {
+    const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1420 i', description: 'Cylinder', result: 'PASS', failures: [] }] }];
+    const issued = { kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'CLOSED', title: 'Hydraulic cylinder test, AFRI-1420 i', files: [handwritten('f-h1', 'sheet-1.pdf')],
+      fields: { sheets: [], attempts, technician: 'S. Phiri', testDate: '2026-10-28', certificate: { number: 'AFRI-PTC-1404-001', issuedAt: '2026-10-29T08:00:00.000Z', byId: 'u-wm', by: 'D. Mokoena', as: 'WORKSHOP_MANAGER' } } };
+    expect(recordActions(record(issued) as never, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ uploadSigned: true, uploadSheet: false });
+    expect(recordActions(record(issued) as never, { id: 'u-x', roles: ['STOREMAN'] })).toMatchObject({ uploadSigned: false });
+    // Closed before ADR-083 by its signed release: no certificate, nothing more to upload.
+    expect(recordActions(record({ ...issued, fields: { sheets: [] } }) as never, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ uploadSigned: false });
+    current = record(issued);
     renderDialog();
     const dialog = await screen.findByRole('dialog', { name: /HCT-1404-001/ });
     expect(within(dialog).getByText('AFRI-PTC-1404-001')).toBeInTheDocument();
     expect(within(dialog).getByText(/issued by D\. Mokoena, Workshop Manager for Quality/)).toBeInTheDocument();
+    // The attempt's handwritten sheet is not the certificate's scan.
+    expect(within(dialog).getByText('to be signed by hand, then its scan uploaded')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Certificate not signed yet/)).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Issue certificate' })).not.toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Print certificate' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Print certificate to sign' }));
     expect(mockDownload).toHaveBeenCalledWith('/quality-records/r-1/print', 'HCT-1404-001.pdf');
+    const scan = new File(['%PDF-1.4'], 'AFRI-PTC-1404-001 signed.pdf', { type: 'application/pdf' });
+    fireEvent.change(within(dialog).getByLabelText('Upload signed copy'), { target: { files: [scan] } });
+    await waitFor(() => expect(mockSigned).toHaveBeenCalledWith('r-1', scan));
+  });
+
+  it('shows the signed scan of the certificate once uploaded (ADR-083)', async () => {
+    const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1420 i', description: 'Cylinder', result: 'PASS', failures: [] }] }];
+    current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'CLOSED', title: 'Hydraulic cylinder test, AFRI-1420 i', files: [handwritten('f-h1', 'sheet-1.pdf'), handwritten('f-c1', 'certificate signed.pdf')],
+      fields: { sheets: [], attempts, certificate: { number: 'AFRI-PTC-1404-001', issuedAt: '2026-10-29T08:00:00.000Z', byId: 'u-qe', by: 'M. Khoza', as: 'QUALITY_ENGINEER' } } });
+    renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: /HCT-1404-001/ });
+    const row = within(dialog).getByText('AFRI-PTC-1404-001').parentElement!;
+    expect(within(row).getByRole('button', { name: 'certificate signed.pdf' })).toBeInTheDocument();
+    expect(within(dialog).queryByText('to be signed by hand, then its scan uploaded')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/Certificate not signed yet/)).not.toBeInTheDocument();
   });
 
   it('offers each report a request asks for that is not prepared yet (ADR-065)', () => {

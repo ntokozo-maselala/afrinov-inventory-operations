@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-002</b></td>
 <td align="center"><b><i>Documentation Change Log</i></b><br><i>Change Log</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>15/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-14 by="Sbonakaliso Ngcobo" body=3f8a6838b7a2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=3e8d6b9ab5c3 -->
 
 # Documentation Change Log
 
@@ -15,6 +15,8 @@
 
 | Date | Document(s) | Change | Author |
 |---|---|---|---|
+| 2026-12-15 | `00-governance/decision-log.md` (ADR-086, ADR-083 noted), `04-processes/quality-control.md`, `00-governance/glossary.md`, `08-api/resource-model.md`, `AGENTS.md` | The pressure test certificate certifies the test and is signed by hand: one page for the whole test in the COC's design, the job and each item with its test, test pressure, date and result, with no readings; printed to be signed by the Workshop Manager (approved for release) and the Quality Engineer (certified); Issue still numbers it and closes the test, and its signed scan is uploaded as the closed test's signed copy, which the data pack waits for. | Engineering |
+| 2026-12-14 | `00-governance/decision-log.md` (ADR-083), `04-processes/quality-control.md`, `AGENTS.md` | In the data pack a pressure test's certificate comes first, then the handwritten test sheets of each attempt in order; before, the certificate followed the sheets. The pack's watermark is the header logo's own leaf, faded (code only). | Engineering |
 | 2026-12-14 | `00-governance/glossary.md`, `00-governance/decision-log.md` (ADR-083), `08-api/resource-model.md`, `09-frontend/page-inventory.md`, this log, `AGENTS.md` | Review corrections to the pressure test, the hand-signed plan and client invites (ADR-083 to ADR-085): a signed copy is the plan's either way, the certificate number written as code, a retest not submitted named as such, the plan's bulk sign-off route (ADR-075) listed, the invite page among the public routes, the migrations named in the last two entries; migration 113 keeps the hand-signed scans only added (rollback in `prisma/rollbacks/`). | Engineering |
 | 2026-12-13 | `00-governance/decision-log.md` (ADR-085), `04-processes/quality-control.md`, `00-governance/glossary.md`, `08-api/resource-model.md`, `13-project-management/roadmaps/quality-control-roadmap.md` | The Quality Engineer or the Workshop Manager invites a client's person from the plan in force to sign chosen column-C steps: a link given once, emailed from their own mailbox, lasting 7 days, sent again or revoked; accepting it makes the client's account or checks its password, and the person signs only the steps of their accepted invites not revoked; migration 112 (the invite tables, rollback in `prisma/rollbacks/`). | Engineering |
 | 2026-12-12 | `00-governance/decision-log.md` (ADR-084), `04-processes/quality-control.md`, `00-governance/glossary.md`, `08-api/resource-model.md`, `13-project-management/roadmaps/quality-control-roadmap.md` | A plan may be signed by hand: the Quality Engineer or the Workshop Manager chooses it, prints the plan with its clearances blank, and uploads the signed scan, which clears the plan at once for completion and the data pack; the plan in the system stays as the roadmap and may still be signed there, by the client too; the data pack holds the plan then its scan, the plan marked "System generated · signed in the Afrinov OMS" under its heading (not on the blank print). The Workshop Manager may send a step back too. Migration 111 (`quality_plans.signing` and the scans' table, rollback in `prisma/rollbacks/`). | Engineering |

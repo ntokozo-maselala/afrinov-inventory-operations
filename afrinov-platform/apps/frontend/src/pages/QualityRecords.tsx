@@ -42,7 +42,7 @@ import type { ReadingPart } from '../lib/inspection';
 import { ReadingsPanel, ReportSignatures } from './InspectionReadings';
 import { CylinderDetails, CylinderPanel } from './CylinderTest';
 import { SectionPicker } from './DocumentSections';
-import { TEST_TYPE_LABEL, blankSheet, sheetOf, type TestAttempt, type TestSheet } from '../lib/cylinderTest';
+import { TEST_TYPE_LABEL, blankSheet, certificateScans, sheetOf, type TestAttempt, type TestSheet } from '../lib/cylinderTest';
 
 /** The earliest day an inspection may be proposed for: the form's 48 hours' notice (ADR-063). */
 export function earliestInspection(from: string = today()): string {
@@ -823,7 +823,7 @@ type Acting = null | 'correct' | 'closeNcr' | 'closeReport' | 'reject' | 'answer
 function printLabel(r: QualityRecord) {
   if (SIGNED_FORMS.includes(r.kind)) return 'Print to sign';
   if (r.kind !== 'CYLINDER_TEST') return 'Print';
-  if (r.fields.certificate) return 'Print certificate';
+  if (r.fields.certificate) return 'Print certificate to sign';
   return r.status === 'OPEN' ? 'Print blank test sheet' : 'Print results';
 }
 
@@ -933,7 +933,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
     setBusy(true);
     try {
       await uploadRecordSignedCopy(r.id, file);
-      toast.success('Signed copy uploaded', 'It takes the printed page\'s place in the data pack.');
+      toast.success('Signed copy uploaded', r.kind === 'CYLINDER_TEST' ? 'The signed certificate goes in the data pack, before the handwritten sheets.' : 'It takes the printed page\'s place in the data pack.');
       rec.reload();
       onChanged();
     } catch (err) {
@@ -1028,6 +1028,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
                 </label>
               )}
               {SIGNED_FORMS.includes(r.kind) && !r.files.some((x) => x.signedCopy) && <span className="text-xs text-surface-500">Not signed yet: the data pack shows the printed form until the signed copy is uploaded.</span>}
+              {r.kind === 'CYLINDER_TEST' && can.uploadSigned && certificateScans(r.fields, r.files).length === 0 && <span className="text-xs text-surface-500">Certificate not signed yet: print it, have it signed by the Workshop Manager and the Quality Engineer, and upload the scan. The data pack waits for it.</span>}
             </div>
           )}
 

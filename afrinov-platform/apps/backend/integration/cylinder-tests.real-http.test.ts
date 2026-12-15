@@ -222,11 +222,10 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect(certificate).toMatchObject({ number: `AFRI-PTC-${projectNumber.slice(5)}-001`, by: `workshop ${run}`, as: 'WORKSHOP_MANAGER' });
     expect(issued.body.events.at(-1)).toMatchObject({ action: 'ISSUE', data: { certificate: certificate.number } });
     expect((await act(quality, testRec.id, { action: 'ISSUE' })).status).toBe(409);
-    expect((await handwritten(testRec.id)).status).toBe(409);
-    // The certificate: a page per cylinder, each as it passed.
+    // The certificate: one page for the whole test, printed to be signed by hand; its scan comes later.
     const cert = await printed(testRec.id);
     expect(cert.headers.get('content-disposition')).toContain(`${certificate.number} Pressure Test Certificate.pdf`);
-    expect((await PDFDocument.load(await cert.arrayBuffer())).getPageCount()).toBe(2);
+    expect((await PDFDocument.load(await cert.arrayBuffer())).getPageCount()).toBe(1);
     let req = await get(both.id);
     expect(req.status).toBe('OPEN');
     expect(req.events.at(-1)).toMatchObject({ action: 'REPORT_CLOSED', data: { report: testRec.number } });
@@ -241,8 +240,17 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
   it('goes under the index\'s test reports item in the data pack', async () => {
     const drafted = (await quality<{ id: string; items: Array<{ key: string; name: string; fixed: string | null; defaultSection: string | null }> }>('POST', `/projects/${projectNumber}/data-pack-index`, {})).body;
     const testItem = drafted.items.find((i) => i.defaultSection === 'TEST')!;
-    const over = await quality<{ items: Array<{ key: string; records: Array<{ number: string }> }> }>('GET', `/projects/${projectNumber}/data-pack`);
+    const overview = () => quality<{ gaps: string[]; items: Array<{ key: string; records: Array<{ number: string }> }> }>('GET', `/projects/${projectNumber}/data-pack`);
+    let over = await overview();
     expect(over.body.items.find((i) => i.key === testItem.key)!.records.map((r) => r.number)).toContain(testRec.number);
+    // Issued, its certificate is signed by hand: until its scan is uploaded the pack waits for it.
+    const number = `AFRI-PTC-${projectNumber.slice(5)}-001`;
+    expect(over.body.gaps).toContain(`${testRec.number}: certificate ${number} not signed yet: upload its signed copy`);
+    expect((await handwritten(testRec.id, `${number} signed.pdf`)).status).toBe(201);
+    const rec = await get(testRec.id);
+    expect(rec.events.at(-1)).toMatchObject({ action: 'ADD_SIGNED_COPY' });
+    over = await overview();
+    expect(over.body.gaps.filter((g) => g.startsWith(testRec.number))).toEqual([]);
   });
 
   it('takes the test picked for each item: a double acting cylinder and a mechanical seal on one record, the seal failed on a leak (ADR-067)', async () => {

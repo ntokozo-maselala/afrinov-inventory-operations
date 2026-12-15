@@ -131,7 +131,10 @@ describe('Quality forms over real HTTP', () => {
   it('prints the Certificate of Conformance and takes its signed copy', async () => {
     coc = (await record(quality, { kind: 'COC', stepId: step('1.2').id })).body;
     expect(coc.number).toBe(`AFRI-COC-${job}`);
-    expect((await print(coc.id)).status).toBe(200);
+    // Read to the end: a PDF left unread holds the response open, and the server's close waits for it.
+    const cocPdf = await print(coc.id);
+    expect(cocPdf.status).toBe(200);
+    expect(Buffer.from(await cocPdf.arrayBuffer()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     const doc = (await record(quality, { kind: 'DOCUMENT', section: 'PICTURE', title: 'Photo' })).body;
     expect((await signedCopy(qualityToken, doc.id, await onePagePdf())).status).toBe(400);
     expect((await print(doc.id)).status).toBe(400);
