@@ -38,7 +38,7 @@ import {
 } from '../modules/operations/project.routes.js';
 import {
   createQualityPlanSchema, createQualityRecordSchema, listQualityPlansQuerySchema, listQualityRecordsQuerySchema, qualityRecordActionSchema,
-  reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, signOffSchema, indexSignOffSchema,
+  reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, createDocumentSectionSchema, updateDocumentSectionSchema, signOffSchema, signManySchema, indexSignOffSchema, planSigningSchema, planPrintQuerySchema, clientInviteSchema, clientInviteTokenSchema, acceptClientInviteSchema,
 } from '../modules/quality/quality.routes.js';
 import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema, setTradeSchema } from '../modules/operations/recipient.routes.js';
 import { absenceSchema, clockTimesSchema, clockingPeopleSchema, jobCardReasonSchema, jobCardSaveSchema, timesheetReportQuerySchema, workloadQuerySchema } from '../modules/project-control/job-card.routes.js';
@@ -1065,7 +1065,7 @@ export const OPERATIONS: Operation[] = [
   // Quality Control (ADR-049)
   {
     method: 'get', path: '/quality-plans', tag: 'Quality', summary: "Each project's current Quality Control Plan",
-    description: "A project with a draft revision shows the draft. Superseded revisions only with ?status=SUPERSEDED. With view:quality; a client's person sees only the projects they were given (ADR-061). Each row carries its progress: clearances given and asked for.",
+    description: "A project with a draft revision shows the draft. Superseded revisions only with ?status=SUPERSEDED. With view:quality; a client's person sees only the projects they were given (ADR-061). Each row carries its progress: clearances given and asked for; and how it is signed (`signing`, SYSTEM or HAND) with `signedByHand` once its hand-signed scan is uploaded (ADR-085).",
     query: listQualityPlansQuerySchema, errors: [400, 403],
   },
   {
@@ -1118,19 +1118,89 @@ export const OPERATIONS: Operation[] = [
     errors: [403, 404, 409],
   },
   {
-    method: 'get', path: '/quality-plans/:id/print', tag: 'Quality', summary: "The plan in force on Afrinov's paper form, as signed in the system",
-    description: "The check activity of each step in columns A, B and C; the initials of whoever cleared each column; at the foot each party's name, \"Signed off in system\", the date of their last clearance and telephone (ADR-061), and a line that it was signed off in the system. A draft or superseded plan is refused (409). With view:quality, for the project's own manager, or for a client's person given the project.",
-    produces: ['application/pdf'], errors: [403, 404, 409],
+    method: 'get', path: '/quality-plans/:id/print', tag: 'Quality', summary: "The plan in force on Afrinov's paper form, as signed in the system, or blank to sign by hand",
+    description: "The check activity of each step in columns A, B and C; the initials of whoever cleared each column; at the foot each party's name, \"Signed off in system\", the date of their last clearance and telephone (ADR-061), and a line that it was signed off in the system. With blank=true, the clearance columns and the foot are left blank, to sign by hand on the floor (ADR-085). A draft or superseded plan is refused (409). With view:quality, for the project's own manager, or for a client's person given the project.",
+    query: planPrintQuerySchema, produces: ['application/pdf'], errors: [400, 403, 404, 409],
   },
   {
     method: 'post', path: '/quality-plan-steps/:id/sign-offs', tag: 'Quality', summary: "Clear a step's column on the plan in force",
-    description: "Column A by the Workshop Manager, B by the Quality Engineer, C by a client's person given the project, by role, so an Admin signs only by holding one (ADR-061). Only a column with a check, once (409 when already cleared); only the plan in force of an open project; B and C only once any request for inspection of the step is inspected, its report closed (409 while it waits, ADR-063). An optional remark of the signer's own, up to 500 characters, goes with the clearance and is printed in the plan's Remarks column (ADR-066). Answers with the plan. Audited.",
+    description: "Column A by the Workshop Manager, B by the Quality Engineer, C by a client's person given the project, by role, so an Admin signs only by holding one (ADR-061). Only a column with a check, once (409 when already cleared); only the plan in force of an open project; B and C only once any request for inspection of the step is inspected, its report closed (409 while it waits, ADR-063). A step that names its verification document is signed only once a record of it is on the step (a document with a file, a COC, an inspection report or a pressure test, not withdrawn or rejected); B and C only after A where the step asks A for anything; B not while an NCR on the step is open (409, ADR-075; the plan gives each step's reason in `waiting`). An optional remark of the signer's own, up to 500 characters, goes with the clearance and is printed in the plan's Remarks column (ADR-066). Answers with the plan. Audited.",
     body: signOffSchema, success: 201, errors: [400, 403, 404, 409],
   },
   {
     method: 'delete', path: '/quality-plan-steps/:id/sign-offs/:party', tag: 'Quality', summary: 'Take back a clearance given by mistake',
-    description: 'Only by whoever gave it, while the plan is in force and the project open (ADR-061); its remark goes with it (ADR-066). Answers with the plan. Audited.',
+    description: 'Only by whoever gave it, while the plan is in force and the project open (ADR-061); its remark goes with it (ADR-066). Column A not while B or C stands on it (409, ADR-075). Answers with the plan. Audited.',
     errors: [400, 403, 404, 409],
+  },
+  {
+    method: 'post', path: '/quality-plans/:id/sign-offs', tag: 'Quality', summary: 'Sign several steps of the plan in force in one column at once',
+    description: "As POST /quality-plan-steps/:id/sign-offs for each step, in the plan's order, all of them or none (ADR-076): a refusal names the first step it stops at. Any kind of check may be signed so; one optional remark goes with each clearance. A client's person signs column C of a project they were given. Answers with the plan. Each clearance is audited.",
+    body: signManySchema, errors: [400, 403, 404, 409],
+  },
+  {
+    method: 'post', path: '/quality-plan-steps/:id/send-back', tag: 'Quality', summary: 'Send a step back to the workshop, saying what to put right',
+    description: "By the Quality Engineer or the Workshop Manager (ADR-075, ADR-085): column A's clearance is taken back and kept, with the note, in quality_step_send_backs; the step shows the note until A is signed again. Only while A is signed and B and C are not, on the plan in force of an open project (409). Answers with the plan. Audited as SEND_BACK_STEP.",
+    body: reviseQualityPlanSchema, errors: [400, 403, 404, 409],
+  },
+  {
+    method: 'put', path: '/quality-plans/:id/signing', tag: 'Quality', summary: 'Choose how a plan is signed: in the system, or by hand',
+    description: "SYSTEM: column by column in the system (ADR-061). HAND: printed blank, signed on the floor and its scan uploaded, which clears the plan; the system's plan stays, still open to sign in the system (a client's column, their remarks), and both go in the data pack (ADR-085). By the Quality Engineer or the Workshop Manager, on a draft or the plan in force of an open project; a plan whose scan is uploaded stays signed by hand (409). A revision takes over the way. Answers with the plan. Audited as SET_SIGNING.",
+    body: planSigningSchema, errors: [400, 403, 404, 409],
+  },
+  {
+    method: 'post', path: '/quality-plans/:id/signed-copy', tag: 'Quality', summary: 'Upload the scan of the plan in force signed by hand',
+    description: "For a plan signed by hand (ADR-085): the scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. By the Quality Engineer or the Workshop Manager. Clears the plan the moment it is uploaded: the project may be completed and the pack generated without the clearances in the system. Scans are only added; the latest goes in the pack after the system's plan. Answers with the plan. Audited as ADD_SIGNED_COPY.",
+    consumes: 'application/octet-stream', success: 201, errors: [400, 403, 404, 409, 413, 415],
+  },
+  {
+    method: 'get', path: '/quality-plan-signed-copies/:id', tag: 'Quality', summary: "Download a plan's hand-signed scan",
+    description: "With view:quality, for the project's own manager, or for a client's person given the project (ADR-085).",
+    produces: ['application/pdf', 'image/jpeg', 'image/png'], errors: [403, 404],
+  },
+  {
+    method: 'get', path: '/quality-plans/:id/client-invites', tag: 'Quality', summary: "A plan's invites to the client's people",
+    description: 'Newest first, each with its address, state (WAITING, EXPIRED, ACCEPTED or REVOKED), the steps it asks to be signed, who sent it, when it expires and who accepted or revoked it (ADR-086). Never a token. To whoever sees the plan; a client is fenced out.',
+    errors: [403, 404],
+  },
+  {
+    method: 'post', path: '/quality-plans/:id/client-invites', tag: 'Quality', summary: "Invite a client's person to sign chosen steps of the plan in force",
+    description: "By the Quality Engineer or the Workshop Manager (ADR-086), on the plan in force of an open project: an address and the steps, each on the plan with a check in column C. Answers with the invite and its token, shown this once: the link is the app's /client-invite#<token>, copied into the sender's own email (the platform sends no mail). One waiting invite per address per plan (409, with its inviteId); an Afrinov account's address, or a switched-off client account's, is refused (409). Lasts 7 days. Audited as INVITE_CLIENT.",
+    body: clientInviteSchema, success: 201, errors: [400, 403, 404, 409],
+  },
+  {
+    method: 'post', path: '/client-invites/:id/resend', tag: 'Quality', summary: 'Send an invite again, with a new link',
+    description: 'A waiting or expired invite (ADR-086): a new token, the old link stops working, 7 days from now. By the Quality Engineer or the Workshop Manager, while the plan is in force. Answers as creating does. Audited as RESEND_CLIENT_INVITE.',
+    errors: [403, 404, 409],
+  },
+  {
+    method: 'post', path: '/client-invites/:id/revoke', tag: 'Quality', summary: 'Revoke an invite',
+    description: "A waiting link stops working; an accepted invite's steps are no longer signed by that person, though what they signed stays, as do their account and project (ADR-086). By the Quality Engineer or the Workshop Manager. Audited as REVOKE_CLIENT_INVITE.",
+    errors: [403, 404, 409],
+  },
+  {
+    method: 'post', path: '/client-invites/preview', tag: 'Quality', summary: 'What an invite link invites to', public: true,
+    description: "No sign-in: the token from the link (in the body, never the address). The project, the plan and its revision, the steps, who sent it, its state, whether the plan has been revised since (superseded) and whether the address has an account (account NEW or EXISTING), so the page asks for a name and new password or the password (ADR-086). An unknown token is 404.",
+    body: clientInviteTokenSchema, errors: [400, 404],
+  },
+  {
+    method: 'post', path: '/client-invites/accept', tag: 'Quality', summary: 'Accept an invite, and sign in', public: true,
+    description: "No sign-in (ADR-086). With no account for the address: a name and a new password (at least 8 characters) make a client account, the client role alone. With a client account already: its password, checked as a sign-in is (logged, counted per account). Either way the account is given the project and the invite marked accepted; answers as POST /auth/login does. Refused once expired, accepted or revoked, the plan revised since, or the project closed (409). Rate limited as a sign-in (RATE_LIMIT_AUTH). Audited as ACCEPT_CLIENT_INVITE.",
+    body: acceptClientInviteSchema, errors: [400, 401, 404, 409, 429],
+  },
+  {
+    method: 'get', path: '/quality-document-sections', tag: 'Quality', summary: "The data pack's document sections",
+    description: 'One list for every project (ADR-080), in order, retired sections too (active false: kept for the records and index items naming them, not offered). Names only: anyone signed in, as the manager of a project files records without a quality permission; a client is fenced out.',
+    errors: [403],
+  },
+  {
+    method: 'post', path: '/quality-document-sections', tag: 'Quality', summary: 'Add a data pack section',
+    description: 'Takes an Idempotency-Key. By the Quality Engineer or the Workshop Manager, while filing; added at the end of the list, its code made from its name. A name another section has, however spelt, is refused (409, details.code names it; restore a retired one instead).',
+    body: createDocumentSectionSchema, success: 201, errors: [403, 409],
+  },
+  {
+    method: 'patch', path: '/quality-document-sections/:code', tag: 'Quality', summary: 'Rename, move, retire or restore a data pack section',
+    description: 'By the Quality Engineer (ADR-080). A section is never deleted: retired, it is no longer offered and stays on what names it. Other is never retired (409), nor a section the default index names, since every new index takes it (409); a name another section has is refused (409).',
+    permissions: [P.ManageQuality], body: updateDocumentSectionSchema, errors: [403, 404, 409],
   },
   {
     method: 'get', path: '/projects/:projectNumber/quality-records', tag: 'Quality', summary: "A project's quality records",
@@ -1139,7 +1209,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/projects/:projectNumber/quality-records', tag: 'Quality', summary: 'Raise a quality record',
-    description: "Takes an Idempotency-Key. NCRs, queries and documents by the Quality Engineer or the Workshop Manager; a concession request by the Quality Engineer only (ADR-069); a COC by the Quality Engineer, only against the approved plan, with fields.issueDate (YYYY-MM-DD, today if not given), and optional fields.partNumber and fields.remarks (what it certifies, which names it; a job may have one per scope, ADR-068). A Request for Inspection (ADR-063) by the Workshop Manager or a Quality Engineer (ADR-070; fields.requestedAs records which, printed with the name), on a step (stepId) of the approved plan, with items, inspectionTypes and a proposedDate at least two days ahead (48 hours' notice); an inspection report by the Quality Engineer from an open request (inspectionRequestId), one at a time, its parts the request's items; a pressure test (ADR-065, ADR-067) likewise, only from a request ticking PRESSURE_TEST, one sheet per item, each with the test picked for it (fields.sheets[].testType: SINGLE_ACTING or DOUBLE_ACTING, with bore, rod, stroke, operating and test pressure and hydraulicFluid; or MECHANICAL_SEAL, with sealType, testPressure and testMedium); only the sections of the test picked are kept. A request asks for a pressure test by ticking PRESSURE_TEST and for the dimensional report by ticking anything else, and is closed once each is closed. Numbered NCR-<job>-001, CR-, TQ-, DOC-, RFI-, HCT-, and AFRI-COC-<job>. Needs manage:quality or contribute:quality.",
+    description: "Takes an Idempotency-Key. NCRs, queries and documents by the Quality Engineer or the Workshop Manager; a concession request by the Quality Engineer only (ADR-069); a COC by the Quality Engineer, only against the approved plan, with fields.issueDate (YYYY-MM-DD, today if not given), and optional fields.partNumber and fields.remarks (what it certifies, which names it; a job may have one per scope, ADR-068). A Request for Inspection (ADR-063) by the Workshop Manager or a Quality Engineer (ADR-070; fields.requestedAs records which, printed with the name), on a step (stepId) of the approved plan, with items, inspectionTypes and a proposedDate at least two days ahead (48 hours' notice); an inspection report by the Quality Engineer from an open request (inspectionRequestId), one at a time, its parts the request's items; a pressure test (ADR-065, ADR-067) likewise, only from a request ticking PRESSURE_TEST, one sheet per item, each with the test picked for it (fields.sheets[].testType: SINGLE_ACTING or DOUBLE_ACTING, with bore, rod, stroke, operating and test pressure and hydraulicFluid; or MECHANICAL_SEAL, with sealType, testPressure and testMedium); only the sections of the test picked are kept. A request asks for a pressure test by ticking PRESSURE_TEST and for the dimensional report by ticking anything else, and is closed once each is closed. Numbered NCR-<job>-001, CR-, TQ-, DOC-, RFI-, HCT-, and AFRI-COC-<job>. A document (ADR-080) is filed under an item of the project's data pack index (indexItemKey) and takes the item's section, or OTHER; before the project has an index, in an active section of the shared list (section). Needs manage:quality or contribute:quality.",
     body: createQualityRecordSchema, success: 201, errors: [403, 404, 409],
   },
   {
@@ -1158,7 +1228,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/quality-records/:id/actions', tag: 'Quality', summary: 'Move a record on: correct, close, approve, reject, answer, withdraw, or measure, submit, review and send back a report',
-    description: "NCR: CORRECT (Quality or the workshop), CLOSE (the Quality Engineer; not effective sends it back). Inspection report (ADR-064), measured and signed on screen: MEASURE saves data.parts, each part's rows with their reading (measured) and, where the tolerance can't be read, judged PASS or FAIL; SUBMIT (with or without data.parts) by the Quality Engineer drops blank rows, needs every row read and judged, rejects a part with a row out of tolerance and raises its NCR, and signs Created by; an internal report is then PENDING until REVIEW by a Quality Engineer and APPROVE by the Workshop Manager, an external one is CLOSED at once; SEND_BACK with a reason returns a submitted report to be measured again (a Quality Engineer or the Workshop Manager before review, the Workshop Manager after). A report signed on paper before keeps CLOSE with data.parts from its scan (ADR-059). Pressure test (ADR-065, ADR-067), by the Quality Engineer: MEASURE saves data.sheets (a cylinder's stroke cycles and static test, a seal's waterTest: testPressure, holdTime in minutes, leakage, remarks; and each test's final checks), data.technician and data.testDate; SUBMIT needs every figure and the technician's name, fails a cylinder on a short stroke, a leak, a failed retract (double acting), any pressure drop, rough rod movement or a NO, and a mechanical seal on a leak or a NO, raises its NCR, and signs Verified by Quality. Each SUBMIT is an attempt (ADR-072, fields.attempts): one with a failed item stays OPEN for that item's retest, the items that passed kept as they passed and a failure again added to the item's NCR; one where every item has passed waits for the release (PENDING). SEND_BACK with a reason before the release is uploaded undoes the last attempt. Concession (ADR-062): APPROVE with data.as, the row of the form: QUALITY or ENGINEERING by two different Quality Engineers, REQUESTER by whoever raised it, RELEASE by the Workshop Manager once the other three are given, which approves it; REJECT with reasons and data.as QUALITY, ENGINEERING or RELEASE. Closing an inspection report closes the request it was prepared from (ADR-063). Query: ANSWER and CLOSE (the Quality Engineer). Any: WITHDRAW with a reason (a request only once its report is withdrawn).",
+    description: "NCR: CORRECT (Quality or the workshop), CLOSE (the Quality Engineer; not effective sends it back). Inspection report (ADR-064), measured and signed on screen: MEASURE saves data.parts, each part's rows with their reading (measured) and, where the tolerance can't be read, judged PASS or FAIL; SUBMIT (with or without data.parts) by the Quality Engineer drops blank rows, needs every row read and judged, rejects a part with a row out of tolerance and raises its NCR, and signs Created by; an internal report is then PENDING until REVIEW by a Quality Engineer and APPROVE by the Workshop Manager, an external one is CLOSED at once; SEND_BACK with a reason returns a submitted report to be measured again (a Quality Engineer or the Workshop Manager before review, the Workshop Manager after). A report signed on paper before keeps CLOSE with data.parts from its scan (ADR-059). Pressure test (ADR-065, ADR-067), by the Quality Engineer: MEASURE saves data.sheets (a cylinder's stroke cycles and static test, a seal's waterTest: testPressure, holdTime in minutes, leakage, remarks; and each test's final checks), data.technician and data.testDate; a cylinder's leakage is true, false or 'NA', and its static pressureDrop may be 'N/A', as the handwritten sheet writes them (ADR-084); SUBMIT needs the handwritten sheet of the attempt uploaded first (409 otherwise; it is kept in the attempt's sheetFiles), every figure and the technician's name, fails a cylinder on a short stroke, a leak, any pressure drop, rough rod movement or a NO (an N/A fails nothing; there is no Retracted column), and a mechanical seal on a leak or a NO, raises its NCR, and signs Verified by Quality. Each SUBMIT is an attempt (ADR-072, fields.attempts): one with a failed item stays OPEN for that item's retest, the items that passed kept as they passed and a failure again added to the item's NCR; one where every item has passed waits for its certificate (PENDING). SEND_BACK with a reason before the certificate undoes the last attempt, its sheet freed for it. ISSUE (the Quality Engineer, or the Workshop Manager standing in) issues the Pressure Test Certificate, fields.certificate numbered AFRI-PTC-<job>-001 on per project, and CLOSES the test (ADR-084). Concession (ADR-062): APPROVE with data.as, the row of the form: QUALITY or ENGINEERING by two different Quality Engineers, REQUESTER by whoever raised it, RELEASE by the Workshop Manager once the other three are given, which approves it; REJECT with reasons and data.as QUALITY, ENGINEERING or RELEASE. Closing an inspection report closes the request it was prepared from (ADR-063). Query: ANSWER and CLOSE (the Quality Engineer). Any: WITHDRAW with a reason (a request only once its report is withdrawn).",
     body: qualityRecordActionSchema, errors: [403, 404, 409],
   },
   {
@@ -1168,12 +1238,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/projects/:projectNumber/data-pack', tag: 'Quality', summary: "A project's data pack: its index items and their records, gaps and versions",
-    description: "The index in use (its draft, else the signed one), the records under each item, records outside the pack, what is missing, and every version generated. With view:quality, or for the project's own manager.",
+    description: "The index in use (its draft, else the signed one), the records under each item, records outside the pack, the kinds of form no applicable item takes (unplaced, ADR-082), what is missing, and every version generated. With view:quality, or for the project's own manager.",
     errors: [403, 404],
   },
   {
     method: 'post', path: '/projects/:projectNumber/data-packs', tag: 'Quality', summary: 'Generate the next version of the data pack',
-    description: 'Takes an Idempotency-Key. The Quality Engineer only, from the plan in force and the index in use; gaps (an unsigned index or plan among them) are listed on it but do not stop a draft. The plan\'s page is its signed copy once uploaded, else the plan as printed for signing.',
+    description: 'Takes an Idempotency-Key. The Quality Engineer only, from the plan in force and the signed index, once nothing is missing (ADR-083): while anything is, it is refused with INVALID_STATE and the list in `details.gaps`, as it is when a filed file cannot be read. The version is a draft the Quality Engineer reviews, then approves. The plan\'s page is its signed copy once uploaded, else the plan as printed for signing.',
     permissions: [P.ManageQuality], success: 201, errors: [404, 409],
   },
   {
@@ -1201,27 +1271,13 @@ export const OPERATIONS: Operation[] = [
     produces: ['application/pdf'], errors: [403, 404, 409],
   },
   {
-    method: 'get', path: '/data-pack-indexes/waiting', tag: 'Quality', summary: 'Indexes waiting on me',
-    description: 'For the Workshop Manager and the Director, drafts Afrinov Quality has signed off, unless they signed off as Quality themselves (waitingFor SIGN_OFF); for Quality Engineers, drafts sent back by someone else (CHANGES). ADR-071.',
-  },
-  {
-    method: 'post', path: '/data-pack-indexes/:id/sign-offs', tag: 'Quality', summary: 'Sign off a draft index, as Afrinov Quality or Afrinov Workshop',
-    description: "ADR-071. QUALITY by a Quality Engineer, which locks the draft; then WORKSHOP by the Workshop Manager, or the Director standing in, which signs the index and supersedes the one signed before. By role, so an Admin signs only by holding one. The Workshop's signer is not Quality's (403); Quality signs off first (409). Each keeps the signer's name and role, an optional remark up to 500 characters, and the SHA-256 of the items signed off; the Workshop is refused if the items differ from Quality's (409). Answers with the index. Audited.",
+    method: 'post', path: '/data-pack-indexes/:id/sign-offs', tag: 'Quality', summary: 'Sign off a draft index as Afrinov Quality, which signs it',
+    description: "ADR-077 (amending ADR-071): the Quality Engineer alone approves the index, once something is filed under every applicable item (ADR-083; else INVALID_STATE, the items in `details.items`). By role, so an Admin signs only by holding it. The sign-off keeps the signer's name and role, an optional remark up to 500 characters, and the SHA-256 of the items signed off; the index is signed and supersedes the one signed before, and changes only by a new revision. party, if given, is QUALITY. Answers with the index. Audited.",
     body: indexSignOffSchema, success: 201, errors: [400, 403, 404, 409],
   },
   {
-    method: 'delete', path: '/data-pack-indexes/:id/sign-offs/:party', tag: 'Quality', summary: 'Take back my sign-off of a draft index',
-    description: 'Only the signer, only while the index is a draft (ADR-071); a signed index changes by a new revision. Unlocks the draft. Audited.',
-    errors: [400, 403, 404, 409],
-  },
-  {
-    method: 'post', path: '/data-pack-indexes/:id/send-back', tag: 'Quality', summary: 'Send a draft index back, saying what to change',
-    description: "The Workshop Manager's or the Director's role is required (ADR-071). Afrinov Quality's sign-off is taken back, so the Quality Engineer can edit it; the note shows on the draft until Quality signs off again. Audited.",
-    body: reviseQualityPlanSchema, errors: [400, 403, 404, 409],
-  },
-  {
     method: 'post', path: '/data-pack-indexes/:id/signed-copy', tag: 'Quality', summary: 'Upload the signed, stamped index, which signs it',
-    description: "For a client who asks for the index signed on paper; otherwise it is signed off in the system (ADR-071). The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required. Supersedes the index signed before; a sign-off begun in the system gives way to it.",
+    description: "For a client who asks for the index signed on paper; otherwise it is signed off in the system (ADR-071). Like a sign-off, refused while an applicable item has nothing filed (ADR-083). The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required. Supersedes the index signed before; a sign-off begun in the system gives way to it.",
     permissions: [P.ManageQuality], consumes: 'application/octet-stream', errors: [404, 409, 413, 415],
   },
   {
@@ -1229,13 +1285,13 @@ export const OPERATIONS: Operation[] = [
     produces: ['application/pdf', 'image/jpeg', 'image/png'], errors: [403, 404],
   },
   {
-    method: 'get', path: '/quality-records/:id/print', tag: 'Quality', summary: 'A Certificate of Conformance or pressure test to print, sign and stamp; an inspection report, a concession request or a request for inspection as signed on screen',
+    method: 'get', path: '/quality-records/:id/print', tag: 'Quality', summary: 'A Certificate of Conformance to print, sign and stamp; an inspection report, a concession request or a request for inspection as signed on screen; a pressure test\'s blank sheet for the floor while open, its certificate once issued (ADR-084)',
     description: "Afrinov's own layout, pre-filled; the measured sizes, disposition and signatures are left to fill in. A concession prints on FORM-AFRI-QAS-003 with its approvals given on screen: names, \"Signed off in system\" and dates, and \"Approved in Afrinov OMS\" where the stamp was (ADR-062). A request for inspection prints on FORM-AFRI-QAS-008, with \"Requested in Afrinov OMS\" where it was signed (ADR-063). An inspection report prints its readings (out of tolerance in red), each part's disposition and NCR, its signatures (\"Signed off in system\") and, done, \"Inspected in Afrinov OMS\" (ADR-064). With view:quality, or for the project's own manager.",
     produces: ['application/pdf'], errors: [400, 403, 404],
   },
   {
-    method: 'post', path: '/quality-records/:id/signed-copy', tag: 'Quality', summary: 'Upload the signed, stamped copy of a COC, or a pressure test\'s signed release',
-    description: 'As application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. Takes the printed page\'s place in the data pack. A pressure test takes its Workshop supervisor\'s signed release once every item has passed (ADR-072), which closes it and, once its other report is closed too, its request (ADR-065). A concession (ADR-062) and an inspection report (ADR-064) take none: they are signed on screen. Needs manage:quality or contribute:quality.',
+    method: 'post', path: '/quality-records/:id/signed-copy', tag: 'Quality', summary: 'Upload the signed, stamped copy of a COC, or a pressure test\'s handwritten sheet or signed certificate (ADR-084, ADR-087)',
+    description: 'As application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. Takes the printed page\'s place in the data pack. A pressure test takes it only while open: the scan of the handwritten sheet, tied to the next attempt on submission (kept in its sheetFiles and then not removable); once every item has passed it is closed by ISSUE, which writes its certificate, and, once its other report is closed too, its request (ADR-065, ADR-084). Closed with a certificate, it takes the certificate\'s scan, signed by hand by the Workshop Manager and the Quality Engineer; the latest goes in the data pack before the sheets, which waits for it (ADR-087). A concession (ADR-062) and an inspection report (ADR-064) take none: they are signed on screen. Needs manage:quality or contribute:quality.',
     consumes: 'application/octet-stream', success: 201, errors: [403, 404, 409, 413, 415],
   },
   {

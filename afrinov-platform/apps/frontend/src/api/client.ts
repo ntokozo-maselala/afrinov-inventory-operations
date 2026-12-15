@@ -242,10 +242,11 @@ export function parseErrorBody(data: unknown, status: number, headerRequestId?: 
   return headerRequestId ? { ...fallback, requestId: headerRequestId } : fallback;
 }
 
-/** The login endpoint is the one place a 401 is about the credentials the user
- * just typed, not about a session that has ended. */
+/** Signing in (`/auth/login`) and accepting a client's invite
+ * (`/client-invites/accept`) are the places a 401 is about the credentials the
+ * user just typed, not about a session that has ended. */
 function isLoginRequest(path: string): boolean {
-  return path.startsWith('/auth/login');
+  return path.startsWith('/auth/login') || path.startsWith('/client-invites/accept');
 }
 
 async function realRequest<T>(method: string, path: string, body?: unknown, options?: RequestOptions): Promise<T> {

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-009</b></td>
 <td align="center"><b><i>Security controls</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>13/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-11-27 by="Ntokozo Maselala" body=7bed7efca33b -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-12-13 by="Sbonakaliso Ngcobo" body=5bfe4cd9c3fc -->
 
 # Security controls
 
@@ -58,8 +58,9 @@ environment outside this repository. These are listed as open items in
   start with it (SEC-04).
 - **Headers.** `@fastify/helmet` sets HSTS, `X-Content-Type-Options`,
   `Referrer-Policy` and a restrictive CSP on API responses.
-- **Rate limiting.** Strict per-IP limit on `/api/v1/auth/login` and
-  `/api/v1/auth/password` (5/min by default), separate global budget, and 10
+- **Rate limiting.** Strict per-IP limit on `/api/v1/auth/login`,
+  `/api/v1/auth/password` and `/api/v1/client-invites/accept` (5/min by
+  default), separate global budget, and 10
   wrong passwords per account in 15 minutes; over-limit requests return a
   documented 429, not a 500. Behind a proxy, `TRUST_PROXY` names it, so the
   address counted is the person's (ADR-036).

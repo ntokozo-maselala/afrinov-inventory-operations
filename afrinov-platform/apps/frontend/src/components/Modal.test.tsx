@@ -65,6 +65,22 @@ describe('components/Modal.tsx', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    it('closes only the newest dialog on Escape, even after the one beneath re-renders', () => {
+      const under = vi.fn();
+      const over = vi.fn();
+      const { rerender } = render(<><Modal open onClose={() => under()} title="Record">R</Modal><Modal open onClose={over} title="File">F</Modal></>);
+      // The record beneath re-rendered with a new onClose: it stays beneath.
+      rerender(<><Modal open onClose={() => under()} title="Record">R again</Modal><Modal open onClose={over} title="File">F</Modal></>);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(over).toHaveBeenCalledTimes(1);
+      expect(under).not.toHaveBeenCalled();
+      // The file closed, Escape is the record's again.
+      rerender(<><Modal open onClose={() => under()} title="Record">R</Modal><Modal open={false} onClose={over} title="File">F</Modal></>);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(under).toHaveBeenCalledTimes(1);
+      expect(over).toHaveBeenCalledTimes(1);
+    });
+
     it('sets body overflow to hidden when open', () => {
       render(<Modal open={true} onClose={() => {}} title="Title">Content</Modal>);
       expect(document.body.style.overflow).toBe('hidden');

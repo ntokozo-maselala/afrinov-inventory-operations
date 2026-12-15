@@ -2,10 +2,12 @@
 // (ADR-065): prepared by the Quality Engineer from a request asking for a
 // pressure test, one sheet per cylinder; entered and submitted on screen, a
 // failed cylinder (any pressure drop among the reasons) raising its NCR;
-// released by the Workshop supervisor on the printed sheet, whose scan closes
-// it; a request asking for both reports closes once both are closed; each
-// item takes the test picked for it, a mechanical seal on its own sheet
-// (ADR-067); and migration 97 rolls back.
+// each attempt entered from its handwritten sheet, uploaded first, N/A taken
+// where the sheet says N/A, and certified once every item has passed, by the
+// Quality Engineer or the Workshop Manager standing in (ADR-084); a request
+// asking for both reports closes once both are closed; each item takes the
+// test picked for it, a mechanical seal on its own sheet (ADR-067); and
+// migration 97 rolls back.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -51,12 +53,14 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
   const record = (api: ReturnType<typeof client>, body: Record<string, unknown>) => api<Rec & ApiErrorBody>('POST', `/projects/${projectNumber}/quality-records`, body);
   const act = (api: ReturnType<typeof client>, id: string, body: Record<string, unknown>) => api<Rec & ApiErrorBody>('POST', `/quality-records/${id}/actions`, body);
   const get = async (id: string) => (await quality<Rec>('GET', `/quality-records/${id}`)).body;
-  const signedRelease = async (id: string) => {
+  /** ADR-084: the scan of an attempt's handwritten sheet, uploaded as the test's signed copy. */
+  const handwritten = async (id: string, name = 'sheet.pdf') => {
     const doc = await PDFDocument.create(); doc.addPage([595, 842]);
     return fetch(`http://127.0.0.1:${server.port}/api/v1/quality-records/${id}/signed-copy`, {
-      method: 'POST', headers: { authorization: `Bearer ${qualityToken}`, 'content-type': 'application/octet-stream', 'x-file-name': 'release.pdf' }, body: new Uint8Array(await doc.save()),
+      method: 'POST', headers: { authorization: `Bearer ${qualityToken}`, 'content-type': 'application/octet-stream', 'x-file-name': name }, body: new Uint8Array(await doc.save()),
     });
   };
+  const printed = (id: string) => fetch(`http://127.0.0.1:${server.port}/api/v1/quality-records/${id}/print`, { headers: { authorization: `Bearer ${qualityToken}` } });
   const request = (types: string[], items = [{ itemNo: 'AFRI-1420 i', description: 'Cylinder' }, { itemNo: 'AFRI-1420 ii', description: 'Cylinder' }]) =>
     record(workshop, { kind: 'INSPECTION_REQUEST', stepId: step('1.1').id, fields: { items, inspectionTypes: types, proposedDate: inDays(3) } });
 
@@ -117,18 +121,31 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
   });
 
   it('is submitted only complete; any pressure drop fails a cylinder, raises its NCR and keeps the test open for its retest (ADR-072)', async () => {
-    expect((await signedRelease(testRec.id)).status).toBe(409);
+    // ADR-084: the blank sheet for the floor, a page per cylinder, its serial and test printed in.
+    const blank = await printed(testRec.id);
+    expect(blank.headers.get('content-disposition')).toContain(`${testRec.number} Pressure Test Sheet.pdf`);
+    expect((await PDFDocument.load(await blank.arrayBuffer())).getPageCount()).toBe(2);
     expect((await act(workshop, testRec.id, { action: 'MEASURE', data: { sheets: [tested('0'), tested('0')] } })).status).toBe(403);
     expect((await act(quality, testRec.id, { action: 'MEASURE', data: { sheets: [tested('0'), tested('0.5')] } })).status).toBe(200);
     expect((await act(quality, testRec.id, { action: 'SUBMIT' })).body.error.message).toContain('name of the technician');
+    // Entered from the handwritten sheet, uploaded first.
+    const noSheet = await act(quality, testRec.id, { action: 'SUBMIT', data: { technician: 'S. Phiri', sheets: [tested('0'), tested('0.5')] } });
+    expect(noSheet.status).toBe(409);
+    expect(noSheet.body.error.message).toContain('Upload the handwritten sheet of attempt 1 first');
+    expect((await handwritten(testRec.id, 'attempt 1.pdf')).status).toBe(201);
     const incomplete = await act(quality, testRec.id, { action: 'SUBMIT', data: { technician: 'S. Phiri', sheets: [tested('0'), { ...tested('0.5'), hydraulicFluid: '' }] } });
     expect(incomplete.body.error.message).toContain('AFRI-1420 ii: the hydraulic fluid');
     const res = await act(quality, testRec.id, { action: 'SUBMIT', data: { technician: 'S. Phiri', testDate: '2026-10-28', sheets: [tested('0'), tested('0.5')] } });
     expect(res.status).toBe(200);
     // ADR-072: a failed cylinder isn't released: the test stays open for its retest.
     expect(res.body.status).toBe('OPEN');
-    const f = res.body.fields as unknown as { sheets: Sheet[]; attempts: Array<{ number: number; technician: string; testDate: string; verified: { by: string }; sheets: Sheet[] }>; testDate: string | null; signatures?: unknown };
+    const f = res.body.fields as unknown as { sheets: Sheet[]; attempts: Array<{ number: number; technician: string; testDate: string; verified: { by: string }; sheets: Sheet[]; sheetFiles: string[] }>; testDate: string | null; signatures?: unknown };
     expect(f.attempts).toHaveLength(1);
+    // The handwritten sheet goes with its attempt, and is kept.
+    expect(f.attempts[0]!.sheetFiles).toHaveLength(1);
+    const removed = await quality<ApiErrorBody>('DELETE', `/quality-files/${f.attempts[0]!.sheetFiles[0]}`);
+    expect(removed.status).toBe(409);
+    expect(removed.body.error.message).toContain('handwritten sheet of an attempt');
     expect(f.attempts[0]).toMatchObject({ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: `quality ${run}` } });
     const [i, ii] = f.attempts[0]!.sheets;
     expect(i).toMatchObject({ result: 'PASS', failures: [], attempt: 1 });
@@ -142,14 +159,19 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect(f.signatures).toBeUndefined();
     const ncrs = (await quality<Array<{ number: string }>>('GET', `/projects/${projectNumber}/quality-records?kind=NCR`)).body;
     expect(ncrs.map((n) => n.number)).toEqual([ii!.ncrRef]);
-    // Not released while a cylinder has failed.
-    expect((await signedRelease(testRec.id)).status).toBe(409);
+    // Not certified while a cylinder has failed.
+    expect((await act(quality, testRec.id, { action: 'ISSUE' })).body.error.message).toContain('Submit');
     const waiting = (await quality<Array<{ number: string; waitingFor: string }>>('GET', '/quality-records/waiting')).body.find((w) => w.number === testRec.number);
     expect(waiting?.waitingFor).toBe('Retest of AFRI-1420 ii (attempt 2)');
   });
 
   it('retests only the failed cylinder, each failure again on its NCR, until it passes; send back undoes only the last attempt (ADR-072)', async () => {
     // Attempt 2 fails again: no second NCR, the failure goes on the first. What is given for the passed cylinder is ignored.
+    // Its own handwritten sheet: attempt 1's is not taken again.
+    expect((await act(quality, testRec.id, { action: 'SUBMIT', data: { technician: 'S. Phiri', testDate: '2026-10-30', sheets: [tested('9'), tested('0.2')] } })).body.error.message).toContain('attempt 2');
+    // The blank sheet now holds only the cylinder still to test.
+    expect((await PDFDocument.load(await (await printed(testRec.id)).arrayBuffer())).getPageCount()).toBe(1);
+    expect((await handwritten(testRec.id, 'attempt 2.pdf')).status).toBe(201);
     const again = await act(quality, testRec.id, { action: 'SUBMIT', data: { technician: 'S. Phiri', testDate: '2026-10-30', sheets: [tested('9'), tested('0.2')] } });
     expect(again.body.status).toBe('OPEN');
     const f2 = again.body.fields as unknown as { sheets: Sheet[]; attempts: Array<{ number: number; sheets: Sheet[] }> };
@@ -159,7 +181,8 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect(ncrs).toHaveLength(1);
     const ncr = (await get(ncrs[0]!.id)) as unknown as { events: Array<{ action: string; note: string | null }> };
     expect(ncr.events.find((e) => e.action === 'RETEST_FAILED')?.note).toContain('AFRI-1420 ii failed its single acting cylinder test again, attempt 2 on 2026-10-30');
-    // Attempt 3 passes: now it waits for the release.
+    // Attempt 3 passes: now it waits for its certificate.
+    expect((await handwritten(testRec.id, 'attempt 3.pdf')).status).toBe(201);
     const passed = await act(quality, testRec.id, { action: 'SUBMIT', data: { technician: 'T. Mokoena', testDate: '2026-11-02', sheets: [tested('0'), tested('0')] } });
     expect(passed.body.status).toBe('PENDING');
     const f3 = passed.body.fields as unknown as { sheets: Sheet[]; attempts: Array<{ number: number; technician: string }>; result: string; signatures: { technician: { name: string; on: string } } };
@@ -167,7 +190,9 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect(f3.sheets.map((s) => [s.result, s.attempt])).toEqual([['PASS', 1], ['PASS', 3]]);
     expect(f3.result).toBe('PASS');
     expect(f3.signatures.technician).toEqual({ name: 'T. Mokoena', on: '2026-11-02' });
-    // Sent back: attempt 3 is undone, its figures kept; the first cylinder keeps its pass from attempt 1.
+    // Submitted, no sheet is added: they are with their attempts.
+    expect((await handwritten(testRec.id)).status).toBe(409);
+    // Sent back: attempt 3 is undone, its figures kept, its sheet free for the attempt again; the first cylinder keeps its pass from attempt 1.
     expect((await act(quality, testRec.id, { action: 'SEND_BACK' })).status).toBe(400);
     const back = await act(quality, testRec.id, { action: 'SEND_BACK', note: 'Hold time to correct' });
     expect(back.body.status).toBe('OPEN');
@@ -181,14 +206,26 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect((await quality<unknown[]>('GET', `/projects/${projectNumber}/quality-records?kind=NCR`)).body).toHaveLength(1);
   });
 
-  it('prints for the Workshop supervisor, and closes on the signed release; its request waits for the dimensional report too', async () => {
-    const pdf = await fetch(`http://127.0.0.1:${server.port}/api/v1/quality-records/${testRec.id}/print`, { headers: { authorization: `Bearer ${qualityToken}` } });
+  it('is certified by the Quality Engineer or the Workshop Manager standing in, which closes it; its request waits for the dimensional report too (ADR-084)', async () => {
+    const pdf = await printed(testRec.id);
     expect(pdf.status).toBe(200);
-    // Every attempt (ADR-072): both cylinders in attempt 1, then the second in attempts 2 and 3.
+    // Waiting for its certificate, it prints every attempt as entered (ADR-072): both cylinders in attempt 1, then the second in attempts 2 and 3.
     expect((await PDFDocument.load(await pdf.arrayBuffer())).getPageCount()).toBe(4);
-    expect((await signedRelease(testRec.id)).status).toBe(201);
-    expect((await get(testRec.id)).status).toBe('CLOSED');
-    expect((await signedRelease(testRec.id)).status).toBe(409);
+    const waiting = (await quality<Array<{ number: string; waitingFor: string }>>('GET', '/quality-records/waiting')).body.find((w) => w.number === testRec.number);
+    expect(waiting?.waitingFor).toBe('The pressure test certificate');
+    // Neither the Admin alone nor anyone else certifies it.
+    expect((await act(admin, testRec.id, { action: 'ISSUE' })).status).toBe(403);
+    const issued = await act(workshop, testRec.id, { action: 'ISSUE' });
+    expect(issued.status).toBe(200);
+    expect(issued.body.status).toBe('CLOSED');
+    const certificate = (issued.body.fields as unknown as { certificate: { number: string; by: string; as: string } }).certificate;
+    expect(certificate).toMatchObject({ number: `AFRI-PTC-${projectNumber.slice(5)}-001`, by: `workshop ${run}`, as: 'WORKSHOP_MANAGER' });
+    expect(issued.body.events.at(-1)).toMatchObject({ action: 'ISSUE', data: { certificate: certificate.number } });
+    expect((await act(quality, testRec.id, { action: 'ISSUE' })).status).toBe(409);
+    // The certificate: one page for the whole test, printed to be signed by hand; its scan comes later.
+    const cert = await printed(testRec.id);
+    expect(cert.headers.get('content-disposition')).toContain(`${certificate.number} Pressure Test Certificate.pdf`);
+    expect((await PDFDocument.load(await cert.arrayBuffer())).getPageCount()).toBe(1);
     let req = await get(both.id);
     expect(req.status).toBe('OPEN');
     expect(req.events.at(-1)).toMatchObject({ action: 'REPORT_CLOSED', data: { report: testRec.number } });
@@ -203,13 +240,26 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
   it('goes under the index\'s test reports item in the data pack', async () => {
     const drafted = (await quality<{ id: string; items: Array<{ key: string; name: string; fixed: string | null; defaultSection: string | null }> }>('POST', `/projects/${projectNumber}/data-pack-index`, {})).body;
     const testItem = drafted.items.find((i) => i.defaultSection === 'TEST')!;
-    const over = await quality<{ items: Array<{ key: string; records: Array<{ number: string }> }> }>('GET', `/projects/${projectNumber}/data-pack`);
+    const overview = () => quality<{ gaps: string[]; items: Array<{ key: string; records: Array<{ number: string }> }> }>('GET', `/projects/${projectNumber}/data-pack`);
+    let over = await overview();
     expect(over.body.items.find((i) => i.key === testItem.key)!.records.map((r) => r.number)).toContain(testRec.number);
+    // Issued, its certificate is signed by hand: until its scan is uploaded the pack waits for it.
+    const number = `AFRI-PTC-${projectNumber.slice(5)}-001`;
+    expect(over.body.gaps).toContain(`${testRec.number}: certificate ${number} not signed yet: upload its signed copy`);
+    expect((await handwritten(testRec.id, `${number} signed.pdf`)).status).toBe(201);
+    const rec = await get(testRec.id);
+    expect(rec.events.at(-1)).toMatchObject({ action: 'ADD_SIGNED_COPY' });
+    over = await overview();
+    expect(over.body.gaps.filter((g) => g.startsWith(testRec.number))).toEqual([]);
   });
 
   it('takes the test picked for each item: a double acting cylinder and a mechanical seal on one record, the seal failed on a leak (ADR-067)', async () => {
     const mixed = (await request(['PRESSURE_TEST'], [{ itemNo: 'AFRI-1437 i', description: 'Pump cylinder' }, { itemNo: 'AFRI-1437 ii', description: 'Mechanical seal' }])).body;
-    const doubleOk = { ...tested('0'), cylinderType: undefined, testType: 'DOUBLE_ACTING', cycles: [{ extendPressure: '10', strokeAchieved: '230', leakage: false, retracted: true, remarks: '' }] };
+    // As AFRI-1421's handwritten sheet: every leakage and the pressure drop written N/A (ADR-084).
+    const doubleOk = {
+      ...tested('0'), cylinderType: undefined, testType: 'DOUBLE_ACTING', cycles: [{ extendPressure: '10', strokeAchieved: '230', leakage: 'NA', retracted: true, remarks: '' }],
+      staticTest: { testPressure: '10', holdTime: '30 min', pressureDrop: 'n/a', leakage: 'NA', rodMovement: 'SMOOTH' },
+    };
     const seal = (leakage: boolean, holdTime = '10') => ({
       testType: 'MECHANICAL_SEAL', sealType: 'Mechanical seal 3AG-01', testPressure: '5', testMedium: 'Water',
       waterTest: { testPressure: '5', holdTime, leakage, remarks: '' }, checks: Object.fromEntries(SEAL_CHECKS.map((k) => [k, { ok: true, remarks: '' }])),
@@ -226,7 +276,11 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect(seal0).not.toHaveProperty('stroke');
     expect(seal0).not.toHaveProperty('cycles');
     expect(Object.keys(seal0!.checks as object).sort()).toEqual([...SEAL_CHECKS].sort());
+    // N/A kept as written; no Retracted column is kept.
+    expect(cyl0).toMatchObject({ cycles: expect.arrayContaining([expect.objectContaining({ leakage: 'NA' })]), staticTest: { pressureDrop: 'N/A', leakage: 'NA' } });
+    expect((cyl0!.cycles as Array<Record<string, unknown>>)[0]).not.toHaveProperty('retracted');
     expect((await act(quality, rec.id, { action: 'MEASURE', data: { sheets: [{ testType: 'PNEUMATIC' }, {}] } })).body.error.message).toContain('AFRI-1437 i: the test is');
+    expect((await handwritten(rec.id, 'AFRI-1437 attempt 1.jpg.pdf')).status).toBe(201);
     const incomplete = await act(quality, rec.id, { action: 'SUBMIT', data: { technician: 'C. Gaolatlhe', sheets: [doubleOk, seal(false, '')] } });
     expect(incomplete.body.error.message).toContain('AFRI-1437 ii: the hold time in minutes');
     const res = await act(quality, rec.id, { action: 'SUBMIT', data: { technician: 'C. Gaolatlhe', testDate: '2026-11-20', sheets: [doubleOk, seal(true)] } });
@@ -237,11 +291,16 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     const ncr = (await quality<Array<{ number: string; title: string }>>('GET', `/projects/${projectNumber}/quality-records?kind=NCR`)).body.find((n) => n.number === sl!.ncrRef)!;
     expect(ncr.title).toBe('AFRI-1437 ii failed its mechanical seal test');
     expect(res.body.status).toBe('OPEN');
-    // Printed a page per item, each on its own sheet: attempt 1's two, then the seal waiting for its retest (ADR-072).
-    const pdf = await fetch(`http://127.0.0.1:${server.port}/api/v1/quality-records/${rec.id}/print`, { headers: { authorization: `Bearer ${qualityToken}` } });
+    // The blank sheet for the retest: the seal alone, on its own sheet.
+    const pdf = await printed(rec.id);
     expect(pdf.status).toBe(200);
-    expect(pdf.headers.get('content-disposition')).toContain(`${rec.number} Pressure Test Report.pdf`);
-    expect((await PDFDocument.load(await pdf.arrayBuffer())).getPageCount()).toBe(3);
+    expect(pdf.headers.get('content-disposition')).toContain(`${rec.number} Pressure Test Sheet.pdf`);
+    expect((await PDFDocument.load(await pdf.arrayBuffer())).getPageCount()).toBe(1);
+    // Retested from its own sheet and passed, it is certified by the Quality Engineer: the project's second certificate.
+    expect((await handwritten(rec.id, 'AFRI-1437 attempt 2.pdf')).status).toBe(201);
+    expect((await act(quality, rec.id, { action: 'SUBMIT', data: { technician: 'C. Gaolatlhe', testDate: '2026-11-21', sheets: [doubleOk, seal(false)] } })).body.status).toBe('PENDING');
+    const issued = await act(quality, rec.id, { action: 'ISSUE' });
+    expect((issued.body.fields as unknown as { certificate: { number: string; as: string } }).certificate).toMatchObject({ number: `AFRI-PTC-${projectNumber.slice(5)}-002`, as: 'QUALITY_ENGINEER' });
   });
 
   it("isn't edited by PATCH, and withdrawn once released it reopens its request for another", async () => {
