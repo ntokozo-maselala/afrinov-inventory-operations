@@ -4,7 +4,7 @@
 // failed cylinder (any pressure drop among the reasons) raising its NCR;
 // each attempt entered from its handwritten sheet, uploaded first, N/A taken
 // where the sheet says N/A, and certified once every item has passed, by the
-// Quality Engineer or the Workshop Manager standing in (ADR-083); a request
+// Quality Engineer or the Workshop Manager standing in (ADR-084); a request
 // asking for both reports closes once both are closed; each item takes the
 // test picked for it, a mechanical seal on its own sheet (ADR-067); and
 // migration 97 rolls back.
@@ -53,7 +53,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
   const record = (api: ReturnType<typeof client>, body: Record<string, unknown>) => api<Rec & ApiErrorBody>('POST', `/projects/${projectNumber}/quality-records`, body);
   const act = (api: ReturnType<typeof client>, id: string, body: Record<string, unknown>) => api<Rec & ApiErrorBody>('POST', `/quality-records/${id}/actions`, body);
   const get = async (id: string) => (await quality<Rec>('GET', `/quality-records/${id}`)).body;
-  /** ADR-083: the scan of an attempt's handwritten sheet, uploaded as the test's signed copy. */
+  /** ADR-084: the scan of an attempt's handwritten sheet, uploaded as the test's signed copy. */
   const handwritten = async (id: string, name = 'sheet.pdf') => {
     const doc = await PDFDocument.create(); doc.addPage([595, 842]);
     return fetch(`http://127.0.0.1:${server.port}/api/v1/quality-records/${id}/signed-copy`, {
@@ -121,7 +121,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
   });
 
   it('is submitted only complete; any pressure drop fails a cylinder, raises its NCR and keeps the test open for its retest (ADR-072)', async () => {
-    // ADR-083: the blank sheet for the floor, a page per cylinder, its serial and test printed in.
+    // ADR-084: the blank sheet for the floor, a page per cylinder, its serial and test printed in.
     const blank = await printed(testRec.id);
     expect(blank.headers.get('content-disposition')).toContain(`${testRec.number} Pressure Test Sheet.pdf`);
     expect((await PDFDocument.load(await blank.arrayBuffer())).getPageCount()).toBe(2);
@@ -206,7 +206,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect((await quality<unknown[]>('GET', `/projects/${projectNumber}/quality-records?kind=NCR`)).body).toHaveLength(1);
   });
 
-  it('is certified by the Quality Engineer or the Workshop Manager standing in, which closes it; its request waits for the dimensional report too (ADR-083)', async () => {
+  it('is certified by the Quality Engineer or the Workshop Manager standing in, which closes it; its request waits for the dimensional report too (ADR-084)', async () => {
     const pdf = await printed(testRec.id);
     expect(pdf.status).toBe(200);
     // Waiting for its certificate, it prints every attempt as entered (ADR-072): both cylinders in attempt 1, then the second in attempts 2 and 3.
@@ -255,7 +255,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
 
   it('takes the test picked for each item: a double acting cylinder and a mechanical seal on one record, the seal failed on a leak (ADR-067)', async () => {
     const mixed = (await request(['PRESSURE_TEST'], [{ itemNo: 'AFRI-1437 i', description: 'Pump cylinder' }, { itemNo: 'AFRI-1437 ii', description: 'Mechanical seal' }])).body;
-    // As AFRI-1421's handwritten sheet: every leakage and the pressure drop written N/A (ADR-083).
+    // As AFRI-1421's handwritten sheet: every leakage and the pressure drop written N/A (ADR-084).
     const doubleOk = {
       ...tested('0'), cylinderType: undefined, testType: 'DOUBLE_ACTING', cycles: [{ extendPressure: '10', strokeAchieved: '230', leakage: 'NA', retracted: true, remarks: '' }],
       staticTest: { testPressure: '10', holdTime: '30 min', pressureDrop: 'n/a', leakage: 'NA', rodMovement: 'SMOOTH' },

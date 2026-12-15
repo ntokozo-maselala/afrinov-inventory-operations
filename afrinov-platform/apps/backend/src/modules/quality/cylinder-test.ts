@@ -9,7 +9,7 @@
 //   full stroke with no leakage; the static pressure test holds with no
 //   pressure drop at all, no leakage and smooth rod movement; and every final
 //   check is YES. A leakage or pressure drop written N/A on the sheet is
-//   entered N/A: it was not measured, and fails nothing (ADR-083).
+//   entered N/A: it was not measured, and fails nothing (ADR-084).
 // - Mechanical seal test, on the Mechanical Seal Test Report Sheet: a low
 //   pressure water leak test. A seal passes only when it doesn't leak and every
 //   final check is YES.
@@ -23,7 +23,7 @@
 // sheets tested in it. A retest takes only the items that failed; an item that
 // passed keeps its result and its date.
 //
-// ADR-083: the test is run on the floor on a printed blank sheet, written up by
+// ADR-084: the test is run on the floor on a printed blank sheet, written up by
 // hand; the handwritten sheet of each attempt is uploaded and its figures
 // entered as written, N/A included where the sheet says N/A for a leakage or a
 // pressure drop. Once every item has passed, the Quality Engineer (the Workshop
@@ -66,11 +66,11 @@ export const checksOf = (type: TestType): ReadonlyArray<readonly [FinalCheck, st
 /** The stroke test takes up to five cycles, as the sheet's rows. */
 export const MAX_CYCLES = 5;
 
-/** A cylinder's leakage as written on the sheet: Yes, No, or N/A (ADR-083); null until entered. */
+/** A cylinder's leakage as written on the sheet: Yes, No, or N/A (ADR-084); null until entered. */
 export type Leakage = boolean | 'NA' | null;
-/** What a pressure drop written N/A is kept as (ADR-083). */
+/** What a pressure drop written N/A is kept as (ADR-084). */
 export const NOT_APPLICABLE = 'N/A';
-/** A cycle; `retracted` is kept only on a sheet entered before ADR-083, and judges nothing. */
+/** A cycle; `retracted` is kept only on a sheet entered before ADR-084, and judges nothing. */
 export interface StrokeCycle { extendPressure: string; strokeAchieved: string; leakage: Leakage; retracted?: boolean | null; remarks: string }
 export interface StaticTest { testPressure: string; holdTime: string; pressureDrop: string; leakage: Leakage; rodMovement: 'SMOOTH' | 'NOT_SMOOTH' | null }
 /** The mechanical seal's water pressure test (ADR-067): the hold time in minutes. */
@@ -119,7 +119,7 @@ export function amountOf(value: unknown): number | null {
 /** A cycle with anything entered in it. */
 export const usedCycle = (c: StrokeCycle | undefined) => !!c && !!(c.extendPressure || c.strokeAchieved || (c.leakage !== null && c.leakage !== undefined) || c.remarks);
 
-/** A pressure drop written N/A (ADR-083). */
+/** A pressure drop written N/A (ADR-084). */
 export const dropNotApplicable = (v: unknown) => typeof v === 'string' && v.trim().toUpperCase() === NOT_APPLICABLE;
 
 /** A leakage as the sheet writes it: Yes, No or N/A; blank until entered. */
@@ -177,7 +177,7 @@ export function judge(sheet: TestSheet): { missing: string[]; failures: string[]
   const s = sheet.staticTest ?? { testPressure: '', holdTime: '', pressureDrop: '', leakage: null, rodMovement: null };
   if (amountOf(s.testPressure) === null) missing.push(`${name}: the static test pressure`);
   if (!s.holdTime?.trim()) missing.push(`${name}: the hold time`);
-  // ADR-083: a drop written N/A on the sheet was not measured, and fails nothing.
+  // ADR-084: a drop written N/A on the sheet was not measured, and fails nothing.
   const dropNa = dropNotApplicable(s.pressureDrop);
   const drop = dropNa ? null : amountOf(s.pressureDrop);
   if (drop === null && !dropNa) missing.push(`${name}: the pressure drop (0 if none, or N/A)`);
@@ -196,15 +196,15 @@ export interface CylinderSignatures { technician?: { name: string; on: string };
 
 /**
  * One attempt at the test (ADR-072): the sheets tested in it as submitted, who tested them and when, and Quality's
- * verification; and the files of its handwritten sheet (ADR-083), none on an attempt submitted before.
+ * verification; and the files of its handwritten sheet (ADR-084), none on an attempt submitted before.
  */
 export interface TestAttempt { number: number; technician: string; testDate: string; verified: { byId: string; by: string; at: string }; sheets: TestSheet[]; sheetFiles?: string[] }
 
-/** Who may issue the certificate (ADR-083): the Quality Engineer, the Workshop Manager standing in. */
+/** Who may issue the certificate (ADR-084): the Quality Engineer, the Workshop Manager standing in. */
 export type CertifiedAs = 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER';
-/** The Pressure Test Certificate (ADR-083), issued once every item has passed. */
+/** The Pressure Test Certificate (ADR-084), issued once every item has passed. */
 /**
- * A test's certificate (ADR-083). The order, item and drawing are kept as they stood when it was issued, so a later
+ * A test's certificate (ADR-084). The order, item and drawing are kept as they stood when it was issued, so a later
  * revision of the plan never changes an issued certificate; one issued before they were kept has none and reads the plan.
  */
 export interface TestCertificate {
@@ -212,7 +212,7 @@ export interface TestCertificate {
   orderNumber?: string | null; item?: string | null; drawingNumber?: string | null;
 }
 
-/** The certificate of a test, if issued; a test closed before ADR-083 by its signed release has none. */
+/** The certificate of a test, if issued; a test closed before ADR-084 by its signed release has none. */
 export function certificateOf(fields: Record<string, unknown>): TestCertificate | null {
   const c = fields.certificate as TestCertificate | undefined;
   return c && typeof c === 'object' && typeof c.number === 'string' ? c : null;
@@ -230,7 +230,7 @@ export function certificateScans<F extends { id: string; signedCopy: boolean }>(
   return files.filter((f) => f.signedCopy && !sheets.has(f.id));
 }
 
-/** The certificate's number: AFRI-PTC-<job>-001, counted per project from 001 (ADR-083). */
+/** The certificate's number: AFRI-PTC-<job>-001, counted per project from 001 (ADR-084). */
 export const certificateNumber = (projectNumber: string, n: number) => `AFRI-PTC-${projectNumber.replace(/^AFRI-/i, '')}-${String(n).padStart(3, '0')}`;
 
 /**

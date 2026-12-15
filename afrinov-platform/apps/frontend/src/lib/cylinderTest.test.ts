@@ -20,12 +20,12 @@ describe('a hydraulic cylinder test on screen', () => {
     expect(judge(passing())).toEqual({ missing: [], failures: [] });
   });
 
-  it('fails any pressure drop, and asks no double acting cylinder whether it retracted (ADR-083)', () => {
+  it('fails any pressure drop, and asks no double acting cylinder whether it retracted (ADR-084)', () => {
     expect(judge({ ...passing(), staticTest: { ...passing().staticTest, pressureDrop: '0,2' } }).failures).toEqual(['the pressure dropped 0.2 bar in the static test']);
     expect(judge({ ...passing(), testType: 'DOUBLE_ACTING' })).toEqual({ missing: [], failures: [] });
   });
 
-  it('takes N/A for leakage and the pressure drop, as written on the handwritten sheet, and fails neither (ADR-083)', () => {
+  it('takes N/A for leakage and the pressure drop, as written on the handwritten sheet, and fails neither (ADR-084)', () => {
     const cycles = passing().cycles.map((c, i) => (i === 0 ? { ...c, leakage: 'NA' as const } : c));
     expect(judge({ ...passing(), cycles, staticTest: { ...passing().staticTest, pressureDrop: 'N/A', leakage: 'NA' } })).toEqual({ missing: [], failures: [] });
     expect(judge({ ...passing(), staticTest: { ...passing().staticTest, pressureDrop: 'n/a' } })).toEqual({ missing: [], failures: [] });

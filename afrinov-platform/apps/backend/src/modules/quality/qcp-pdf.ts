@@ -8,7 +8,7 @@
 // signed off in the system. The same page is the plan in the data pack. Printed
 // with its clearances from the system, its heading says so ("System generated ·
 // signed in the Afrinov OMS"), so it is never taken for the plan signed by hand;
-// the blank print to sign by hand (ADR-084) carries the plain heading.
+// the blank print to sign by hand (ADR-085) carries the plain heading.
 import PDFDocument from 'pdfkit';
 import { logo } from './forms-pdf.js';
 import { qcpNo } from './qcp-template.js';
@@ -39,7 +39,7 @@ export interface QcpPrint {
   item: string; quantity: string | null; drawingNumber: string | null; drawingRevision: string | null;
   stages: Array<{ stageNo: number; name: string; steps: QcpPrintStep[] }>;
   signers?: Partial<Record<'A' | 'B' | 'C', QcpSigners>>;
-  /** Printed with its clearances from the system: marked as such under the heading. Not on the blank print to sign by hand (ADR-084). */
+  /** Printed with its clearances from the system: marked as such under the heading. Not on the blank print to sign by hand (ADR-085). */
   systemGenerated?: boolean;
 }
 

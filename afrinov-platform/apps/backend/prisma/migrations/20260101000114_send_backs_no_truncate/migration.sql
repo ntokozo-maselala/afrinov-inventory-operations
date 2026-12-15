@@ -1,4 +1,4 @@
--- ADR-074: the send-backs of plan steps are only added (migration 107). Its
+-- ADR-075: the send-backs of plan steps are only added (migration 112). Its
 -- row trigger refuses an UPDATE or a direct DELETE, but row triggers don't fire
 -- on TRUNCATE, which would empty the history at once; this statement trigger
 -- refuses it too. A step's own deletion still takes its rows (the cascade).

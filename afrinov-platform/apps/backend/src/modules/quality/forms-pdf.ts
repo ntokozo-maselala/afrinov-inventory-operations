@@ -8,7 +8,7 @@ import { AFRINOV_LOGO_PNG, AFRINOV_LOGO_RATIO } from './afrinov-logo.js';
 import { saDayOf } from '../../shared/dates.js';
 import { MAX_CYCLES, NOT_APPLICABLE, checksOf, dropNotApplicable, leakageText, testTypeOf, usedCycle, type CylinderPage, type TestSheet, type TestType } from './cylinder-test.js';
 
-/** A pressure drop as the sheet writes it: "0 Bar", or N/A (ADR-083); blank until entered. */
+/** A pressure drop as the sheet writes it: "0 Bar", or N/A (ADR-084); blank until entered. */
 const dropText = (v: string | undefined) => (!v ? '' : dropNotApplicable(v) ? NOT_APPLICABLE : `${v} Bar`);
 
 /** A time as the paper writes the day, 02/12/2026, in South African time. */
@@ -462,7 +462,7 @@ export function printCylinderTest(t: CylinderTestForm): Promise<Buffer> {
           ['Test Pressure', bar(s.testPressure)], ['Hydraulic Fluid', s.hydraulicFluid ?? ''],
         ]);
         section(`2. STROKE TEST – ${kind}`);
-        // ADR-083: no Retracted column; a leakage reads Yes, No or N/A as written.
+        // ADR-084: no Retracted column; a leakage reads Yes, No or N/A as written.
         const heads = ['Cycle', 'Extend Pressure (Bar)', 'Stroke Achieved (mm)', 'Leakage', 'Remarks'];
         const widths = [45, 120, 120, 75, FULL - 360];
         tableRow(widths, heads, true);
@@ -854,7 +854,7 @@ export function printConcession(c: ConcessionForm): Promise<Buffer> {
 
 /**
  * Draws one item's results as the Hydraulic Cylinder or Mechanical Seal Test Report Sheet lays them out: its details,
- * the test's sections and the final checks, with no Retracted column and N/A where written (ADR-083). A blank sheet
+ * the test's sections and the final checks, with no Retracted column and N/A where written (ADR-084). A blank sheet
  * (`filled` false) prints the rows empty and tall, to be written in by hand on the floor. Returns the y below it.
  */
 function testSections(doc: PDFKit.PDFDocument, s: TestSheet, type: TestType, y0: number, filled: boolean, RH: number): number {
@@ -879,7 +879,7 @@ function testSections(doc: PDFKit.PDFDocument, s: TestSheet, type: TestType, y0:
     y += RH;
   };
   const half = FULL * 0.6;
-  /** A detail of the item: on a blank sheet, the serial and type are printed in (ADR-083), the rest left to write. */
+  /** A detail of the item: on a blank sheet, the serial and type are printed in (ADR-084), the rest left to write. */
   const details = (rows: Array<[string, string, boolean?]>) => {
     for (const [k, v, always] of rows) {
       cell(X, y, half, RH); cell(X + half, y, FULL - half, RH);
@@ -972,7 +972,7 @@ export interface BlankTestSheetForm {
 }
 
 /**
- * The sheet taken to the floor (ADR-083): one page per item still to test, on Afrinov's sheet for its test, with the
+ * The sheet taken to the floor (ADR-084): one page per item still to test, on Afrinov's sheet for its test, with the
  * project, the test, the serial number and the type printed in and everything else left to write by hand, the
  * approval signed in ink. Its scan is the attempt's handwritten sheet.
  */
@@ -1032,7 +1032,7 @@ export const PTC_SIGN_Y = 646;
 const TEST_NAME: Record<TestType, string> = { SINGLE_ACTING: 'Single acting cylinder', DOUBLE_ACTING: 'Double acting cylinder', MECHANICAL_SEAL: 'Mechanical seal water test' };
 
 /**
- * The Pressure Test Certificate (ADR-083): one for the whole test, set as the COC is. It certifies that the test was run
+ * The Pressure Test Certificate (ADR-084): one for the whole test, set as the COC is. It certifies that the test was run
  * and passed: the job, each item with its test, test pressure, date and result, and the statement. The readings stay
  * on the handwritten sheets filed behind it. Printed to be signed by hand: approved for release by the Workshop
  * Manager and certified by the Quality Engineer; its signed scan is what goes in the data pack.

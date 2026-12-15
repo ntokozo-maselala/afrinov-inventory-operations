@@ -5,7 +5,7 @@
 //   full stroke and dry, no pressure drop at all, no leakage, smooth rod
 //   movement, and every final check YES; a leakage or pressure drop written
 //   N/A on the handwritten sheet fails nothing, and there is no Retracted
-//   column (ADR-083);
+//   column (ADR-084);
 // - a mechanical seal test passes only when the seal doesn't leak and every
 //   final check is YES.
 
@@ -36,9 +36,9 @@ export type FinalCheck = (typeof FINAL_CHECKS)[number][0] | (typeof SEAL_CHECKS)
 export const checksOf = (type: TestType): ReadonlyArray<readonly [FinalCheck, string]> => (type === 'MECHANICAL_SEAL' ? SEAL_CHECKS : FINAL_CHECKS);
 export const MAX_CYCLES = 5;
 
-/** A cylinder's leakage as the handwritten sheet writes it: Yes, No or N/A (ADR-083); null until entered. */
+/** A cylinder's leakage as the handwritten sheet writes it: Yes, No or N/A (ADR-084); null until entered. */
 export type Leakage = boolean | 'NA' | null;
-/** A pressure drop written N/A on the sheet (ADR-083). */
+/** A pressure drop written N/A on the sheet (ADR-084). */
 export const NOT_APPLICABLE = 'N/A';
 export const dropNotApplicable = (v: unknown) => typeof v === 'string' && v.trim().toUpperCase() === NOT_APPLICABLE;
 export interface StrokeCycle { extendPressure: string; strokeAchieved: string; leakage: Leakage; remarks: string }
@@ -65,13 +65,13 @@ export interface TestSheet {
 /** One attempt at the test (ADR-072): the sheets tested in it as submitted, who tested them and when, and Quality's verification. */
 export interface TestAttempt {
   number: number; technician: string; testDate: string; verified: { by: string; at: string };
-  /** The files of the attempt's handwritten sheet (ADR-083). */
+  /** The files of the attempt's handwritten sheet (ADR-084). */
   sheetFiles?: string[];
   sheets: Array<{ serialNo: string; description: string; result?: 'PASS' | 'FAIL'; failures?: string[]; ncrRef?: string | null }>;
 }
 export interface CylinderSignatures { technician?: { name: string; on: string }; verified?: { byId: string; by: string; at: string } }
 /**
- * The Pressure Test Certificate (ADR-083): issued once every item has passed, by the Quality Engineer or the Workshop
+ * The Pressure Test Certificate (ADR-084): issued once every item has passed, by the Quality Engineer or the Workshop
  * Manager standing in, which numbers it and closes the test; then printed and signed by hand by both.
  */
 export interface TestCertificate { number: string; issuedAt: string; by: string; as: 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER' }
@@ -102,7 +102,7 @@ export const blankSheet = (serialNo: string, description: string): TestSheet => 
 export function sheetOf(stored: Partial<TestSheet> & { cylinderType?: string; serialNo: string; description: string }): TestSheet {
   const blank = blankSheet(stored.serialNo, stored.description);
   const testType = stored.testType && TEST_TYPES.includes(stored.testType) ? stored.testType : stored.cylinderType === 'DOUBLE_ACTING' ? 'DOUBLE_ACTING' : 'SINGLE_ACTING';
-  // A retraction kept from a sheet entered before ADR-083 is dropped: the sheet has no Retracted column.
+  // A retraction kept from a sheet entered before ADR-084 is dropped: the sheet has no Retracted column.
   const cycles = Array.from({ length: MAX_CYCLES }, (_, i) => {
     const { extendPressure = '', strokeAchieved = '', leakage = null, remarks = '' } = stored.cycles?.[i] ?? {};
     return { extendPressure, strokeAchieved, leakage, remarks };

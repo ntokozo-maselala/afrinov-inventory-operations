@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>15/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=83e91b50dc36 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=17f545f0ee00 -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-074 to ADR-076 (migrations 105 to 109) against PR #237, 2026-12-09, and ADR-077 to ADR-082 (migration 110) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3221,7 +3221,7 @@ yet approved.
 103 and 104 (rollbacks tested). Who approves office staff
 and managers is not decided.
 
-### ADR-074 — A step of the plan is signed with its evidence, A first, and Quality may send it back
+### ADR-075 — A step of the plan is signed with its evidence, A first, and Quality may send it back
 **Date:** 2026-12-08 · **Status:** Accepted · Amends ADR-061, ADR-063
 
 **Context:** The plan in force was signed column by column (ADR-061), but a
@@ -3253,7 +3253,7 @@ step they were found on, shown on it and never counted as evidence.
 - **Send back.** The Quality Engineer may send a step back to the workshop
   while A is signed and B and C are not (`POST /quality-plan-steps/:id/send-back`,
   `sendBackStep`): A's clearance is taken back, and kept with the note in
-  `quality_step_send_backs` (migration 107), whose rows are only added (a
+  `quality_step_send_backs` (migration 112), whose rows are only added (a
   trigger refuses an update or a direct delete). The step shows the latest note
   until A is signed again. Audited as `SEND_BACK_STEP`.
 - **The only evidence of a signed step stays.** Such a record isn't withdrawn,
@@ -3274,10 +3274,10 @@ from a plan signed under the rule has the records the plan names. The client's
 column waits for the workshop's. A client is still invited by an Admin
 (ADR-061); an invitation by email is a later change.
 
-### ADR-075 — Steps ready to sign are signed together; a hold point not released is warned of
-**Date:** 2026-12-08 · **Status:** Accepted · Amends ADR-061, ADR-074
+### ADR-076 — Steps ready to sign are signed together; a hold point not released is warned of
+**Date:** 2026-12-08 · **Status:** Accepted · Amends ADR-061, ADR-075
 
-**Context:** With the evidence rule (ADR-074) each step is signed once its
+**Context:** With the evidence rule (ADR-075) each step is signed once its
 record is on file, which on a plan of forty steps is forty dialogs, and a
 signer had to scan the whole table to find what they could sign. The owner
 asked for a simpler way to work through the plan that keeps the plan and the
@@ -3315,11 +3315,11 @@ stay.
   and buttons.
 
 **Consequences:** A signer works from the list of what is ready rather than the
-whole table, and the rules of ADR-074 hold for every step signed. Whether a
+whole table, and the rules of ADR-075 hold for every step signed. Whether a
 hold point should block later steps is left open; making it block is a change
 to `signRefusal` alone. The QCP and index link and record pages come next.
 
-### ADR-076 — The data pack index is approved by the Quality Engineer alone
+### ADR-077 — The data pack index is approved by the Quality Engineer alone
 **Date:** 2026-12-09 · **Status:** Accepted · Amends ADR-071
 
 **Context:** ADR-071 had the index signed off in the system twice: Afrinov
@@ -3342,7 +3342,7 @@ Engineer only, and the Afrinov Workshop row is removed.
   (`index-pdf.ts`); the pack's gap reads that the Quality Engineer signs it off.
 - **What was there before.** Workshop sign-offs given under ADR-071 stay in
   `data_pack_index_sign_offs` and the audit log, but aren't shown or printed.
-  Migration 108 (data only) signs each draft Quality had already signed off,
+  Migration 113 (data only) signs each draft Quality had already signed off,
   waiting only for the Workshop, superseding the index signed before it; its
   rollback returns an index signed by Quality alone to a draft and signs the
   one it superseded again. A scan uploaded still signs an index for a client
@@ -3352,8 +3352,8 @@ Engineer only, and the Afrinov Workshop row is removed.
 Workshop; the Workshop Manager's part in the data pack is the plan and its
 records. The table's CHECK still allows WORKSHOP rows, for the history.
 
-### ADR-077 — The data pack carries the form the system prints, its signed copy after it
-**Date:** 2026-12-09 · **Status:** Superseded by ADR-078 · Amends ADR-054, ADR-065
+### ADR-078 — The data pack carries the form the system prints, its signed copy after it
+**Date:** 2026-12-09 · **Status:** Superseded by ADR-079 · Amends ADR-054, ADR-065
 
 **Context:** Under ADR-054 the latest signed copy of the COC replaced the page
 the system drew, and under ADR-065 the scan of the signed pressure test sheet
@@ -3378,10 +3378,10 @@ pressure test printed over several pages). The client sees what was entered in
 the system and the signatures on paper side by side, and a scan that differs
 from the record can be spotted in the pack.
 
-### ADR-078 — Only a signed form goes in the data pack
-**Date:** 2026-12-09 · **Status:** Accepted · Supersedes ADR-077, amends ADR-054
+### ADR-079 — Only a signed form goes in the data pack
+**Date:** 2026-12-09 · **Status:** Accepted · Supersedes ADR-078, amends ADR-054
 
-**Context:** ADR-077 put the form the system prints in the pack in front of
+**Context:** ADR-078 put the form the system prints in the pack in front of
 its signed copy. For the COC and the pressure test that page is unsigned: the
 COC's signature line and the Workshop supervisor's release are signed on
 paper. An unsigned form also went into a draft pack while it waited. On 9 Dec
@@ -3401,9 +3401,9 @@ paper. An unsigned form also went into a draft pack while it waited. On 9 Dec
 
 **Consequences:** Every form in a pack carries its signatures. A draft pack
 no longer shows a form waiting to be signed; the gaps name it instead. The
-pack built under ADR-077 for AFRI-1421 is replaced by a new version.
+pack built under ADR-078 for AFRI-1421 is replaced by a new version.
 
-### ADR-079 — Documents filed under the index; one list of sections
+### ADR-080 — Documents filed under the index; one list of sections
 **Date:** 2026-12-10 · **Status:** Accepted · Amends ADR-051, ADR-053
 
 **Context:** A document was filed in one of eleven fixed sections, and the
@@ -3420,7 +3420,7 @@ couldn't be added at all. On 10 Dec 2026 the owner decided both.
   `quality-record.service.ts`). Filed under another item later, it takes
   that item's section. Before the project has an index, it is filed in a
   section, as before.
-- **One list of sections** (`quality_document_sections`, migration 110, in
+- **One list of sections** (`quality_document_sections`, migration 115, in
   place of the `QualityDocumentSection` type). It starts with the eleven
   sections and is shared by every project. The Quality Engineer or the
   Workshop Manager adds a section while filing (`POST
@@ -3434,13 +3434,13 @@ couldn't be added at all. On 10 Dec 2026 the owner decided both.
 
 **Consequences:** The data pack and the filing agree by construction: a
 document is where its index item puts it. A project's index may take a
-section added for another job. The rollback of 105 puts the fixed type back,
+section added for another job. The rollback of 115 puts the fixed type back,
 moving a record in an added section to Other.
 
-### ADR-080 — No warning of a hold point not yet released
-**Date:** 2026-12-10 · **Status:** Accepted · Amends ADR-075
+### ADR-081 — No warning of a hold point not yet released
+**Date:** 2026-12-10 · **Status:** Accepted · Amends ADR-076
 
-**Context:** ADR-075 named, on every later step, the nearest hold point not
+**Context:** ADR-076 named, on every later step, the nearest hold point not
 yet signed by everyone holding it: in Ready to sign, the sign-off dialog and
 the step's panel. Signing was never refused for it. On a real job the
 workshop runs ahead of the paperwork, so almost every step in Ready to sign
@@ -3450,7 +3450,7 @@ carried the note, which said nothing the person signing could act on. On
 **Decision:** The warning is removed from the screens, and the plan no
 longer carries `holdBefore` (`unreleasedHoldBefore` is gone from
 `step-evidence.ts`). Signing after a hold point is unchanged: allowed. What
-a step waits for is still shown where it is refused (`waiting`, ADR-074):
+a step waits for is still shown where it is refused (`waiting`, ADR-075):
 its record, column A before B and C, an open NCR, a request for inspection
 (ADR-063).
 
@@ -3458,7 +3458,7 @@ its record, column A before B and C, an open NCR, a request for inspection
 points. Whether a hold point was respected is read from the plan's
 sign-off dates, as on paper.
 
-### ADR-081 — The index editor shows what each item holds
+### ADR-082 — The index editor shows what each item holds
 **Date:** 2026-12-10 · **Status:** Accepted · Amends ADR-053
 
 **Context:** Each item of the index editor showed a section dropdown reading
@@ -3503,8 +3503,8 @@ editing the index sees its effect before saving. A document whose item is
 missing no longer has to be abandoned to add it. The warning doesn't block
 saving or the pack: a job may have no record of some kind.
 
-### ADR-082 — The index is signed, and the pack generated, once nothing is missing
-**Date:** 2026-12-10 · **Status:** Accepted · Amends ADR-052, ADR-053 and ADR-076
+### ADR-083 — The index is signed, and the pack generated, once nothing is missing
+**Date:** 2026-12-10 · **Status:** Accepted · Amends ADR-052, ADR-053 and ADR-077
 
 **Context:** The index was signed off as soon as it was edited for the job,
 before anything was filed, and a data pack could be generated at any time
@@ -3537,8 +3537,8 @@ contents agreed early is sent the printed draft. A revision being drafted
 holds back generating until it is signed. Versions generated with gaps
 before this keep them; the Gaps column still shows them.
 
-### ADR-083 — A pressure test is run from a handwritten sheet and certified in the system
-**Date:** 2026-12-12 · **Status:** Accepted · Amends ADR-065, ADR-072 and ADR-078
+### ADR-084 — A pressure test is run from a handwritten sheet and certified in the system
+**Date:** 2026-12-12 · **Status:** Accepted · Amends ADR-065, ADR-072 and ADR-079
 
 **Context:** The pressure test was entered on screen and its printed results
 signed on paper by the Workshop supervisor, that scan closing the test. On
@@ -3570,7 +3570,7 @@ certificate generated from the results entered from it, mirroring it.
   and, as before, its request. The certificate shows the final results as
   entered under the heading of each item's test, with the facts of the job,
   and is signed in the system by its issuer; the handwritten sheet keeps the
-  ink signatures, the release among them. (ADR-086 replaced this: one
+  ink signatures, the release among them. (ADR-087 replaced this: one
   certificate for the test, without the readings, signed by hand.)
 - In the data pack the test goes in under its index item as the
   certificate, then each attempt's handwritten sheets in order (the
@@ -3585,8 +3585,8 @@ a clean certificate of it. A test closed before this change from a signed
 release keeps going in as it did. A test can no longer close from an
 uploaded scan, and a test sent back is resubmitted against its sheet.
 
-### ADR-084 — A plan may be signed by hand, its scan uploaded
-**Date:** 2026-12-12 · **Status:** Accepted · Amends ADR-061 and ADR-074
+### ADR-085 — A plan may be signed by hand, its scan uploaded
+**Date:** 2026-12-12 · **Status:** Accepted · Amends ADR-061 and ADR-075
 
 **Context:** A plan in force is signed in the system, column by column
 (ADR-061). On some jobs the floor signs the Operation/Event clearances on
@@ -3598,7 +3598,7 @@ client to sign their steps and add remarks; both in the data pack.
 
 **Decision:**
 - Each plan is signed `SYSTEM` (the default) or `HAND` (`quality_plans.signing`,
-  migration 111). The Quality Engineer or the Workshop Manager chooses, on a
+  migration 116). The Quality Engineer or the Workshop Manager chooses, on a
   draft or the plan in force of an open project (`PUT
   /quality-plans/:id/signing`, event `SET_SIGNING`); a revision keeps it.
 - A plan signed by hand prints with its clearance columns and foot blank
@@ -3619,7 +3619,7 @@ client to sign their steps and add remarks; both in the data pack.
   with no record of it and of steps with an NCR still open. These are
   warnings: the scan clears the plan all the same.
 - The Workshop Manager may now send a step back to the workshop too, as the
-  Quality Engineer does (ADR-074), on either kind of plan.
+  Quality Engineer does (ADR-075), on either kind of plan.
 - A client's person downloads the scan of their own project's plan
   (`GET /quality-plan-signed-copies/:id`).
 
@@ -3629,7 +3629,7 @@ be finished for such a plan, so its progress figure is shown beside
 "Signed by hand", not as a gap. The rules for signing in the system are
 unchanged for what is signed there.
 
-### ADR-085 — A client's person is invited to sign chosen steps of the plan
+### ADR-086 — A client's person is invited to sign chosen steps of the plan
 **Date:** 2026-12-13 · **Status:** Accepted · Amends ADR-061
 
 **Context:** A client's person signs column C of the plan in force, but only
@@ -3644,7 +3644,7 @@ from yet.
   Workshop Manager (`CLIENT_INVITE_ROLES`) invites a client's person: an
   address and the steps they are to sign, chosen per invite from the steps
   with a check in column C (`quality_plan_client_invites` and their steps,
-  migration 112). An Afrinov account's address, or a switched-off client
+  migration 117). An Afrinov account's address, or a switched-off client
   account's, is refused; one invite waits per address per plan.
 - The platform sends no mail. The invite gives a link once, `/client-invite#<token>`,
   with a message ready to paste, which the sender emails from their own
@@ -3668,14 +3668,14 @@ from yet.
 client accounts, though only client-only accounts limited to the project of
 the plan they invite to. Column C must still be signed on every step that
 asks it before the project completes: steps not picked for anyone wait for
-another invite, or for a plan signed by hand (ADR-084). Email from the
+another invite, or for a plan signed by hand (ADR-085). Email from the
 platform can be added later without changing the invite.
 
-### ADR-086 — The pressure test certificate certifies the test and is signed by hand
+### ADR-087 — The pressure test certificate certifies the test and is signed by hand
 
-**Date:** 2026-12-15 · **Status:** Accepted · Amends ADR-083
+**Date:** 2026-12-15 · **Status:** Accepted · Amends ADR-084
 
-**Context:** The certificate of ADR-083 printed a page per item with the
+**Context:** The certificate of ADR-084 printed a page per item with the
 test's sections as entered, so the pack showed the same figures twice: on
 the certificate and on the handwritten sheets behind it. On 15 Dec 2026 the
 owner asked for the certificate to do one thing, to prove and certify that

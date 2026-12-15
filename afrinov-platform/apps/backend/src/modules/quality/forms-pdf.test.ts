@@ -29,7 +29,7 @@ describe('the COC printed', () => {
   });
 });
 
-describe('the Pressure Test Certificate printed (ADR-086)', () => {
+describe('the Pressure Test Certificate printed (ADR-087)', () => {
   const item = (n: number, over: Partial<PressureCertificateForm['items'][number]> = {}) => ({ serialNo: `AFRI-1421 ${n}`, description: 'SQ cylinder', testType: 'DOUBLE_ACTING' as const, testPressure: '210', testDate: '2026-10-28', attempt: 1, ...over });
   const ptc = (over: Partial<PressureCertificateForm> = {}): PressureCertificateForm => ({
     certificateNumber: 'AFRI-PTC-1421-001', issuedAt: '2026-10-29T08:00:00.000Z', testNumber: 'HCT-1421-001', requestNumber: 'RFI-1421-002',

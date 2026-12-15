@@ -90,7 +90,7 @@ describe('the index in the data pack', () => {
     expect(text).not.toContain('once it is uploaded');
   });
 
-  it('prints Afrinov Quality\'s sign-off once signed, with nothing awaited (ADR-076)', async () => {
+  it('prints Afrinov Quality\'s sign-off once signed, with nothing awaited (ADR-077)', async () => {
     const text = pdfText((await pack({ QUALITY: { name: 'S. Dlamini', date: '05/12/2026' } })).pdf);
     for (const s of ['S. Dlamini', '05/12/2026', 'Signed off in system']) expect(text).toContain(s);
     expect(text).not.toContain('Awaiting sign-off');
@@ -98,7 +98,7 @@ describe('the index in the data pack', () => {
   });
 });
 
-describe('a plan signed by hand in the data pack (ADR-084)', () => {
+describe('a plan signed by hand in the data pack (ADR-085)', () => {
   const systemPlan = async () => ({ fileName: 'qcp.pdf', contentType: 'application/pdf', data: await labelled('SYSTEM PLAN 1', 'SYSTEM PLAN 2', 'SYSTEM PLAN 3') });
 
   it('puts the scan straight after the system\'s plan, and the items after both', async () => {

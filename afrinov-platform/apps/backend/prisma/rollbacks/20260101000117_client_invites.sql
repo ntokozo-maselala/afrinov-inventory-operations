@@ -1,4 +1,4 @@
--- Rollback of 20260101000112_client_invites (ADR-085).
+-- Rollback of 20260101000117_client_invites (ADR-086).
 --
 -- Drops the invites to clients and the steps they named. The client accounts
 -- made by accepting them stay, with their projects; with no invite left, each
@@ -7,7 +7,7 @@
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
 --
---   npx prisma db execute --file prisma/rollbacks/20260101000112_client_invites.sql
+--   npx prisma db execute --file prisma/rollbacks/20260101000117_client_invites.sql
 --
 -- Safe to run twice. integration/client-invites.real-http.test.ts runs it
 -- inside a transaction it then undoes.

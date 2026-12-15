@@ -56,12 +56,12 @@ export const updateQualityPlanSchema = z.object({
 
 export const reviseQualityPlanSchema = z.object({ note: z.string().max(1000) });
 
-/** How a plan is signed (ADR-084): in the system, column by column, or by hand with its scan uploaded. */
+/** How a plan is signed (ADR-085): in the system, column by column, or by hand with its scan uploaded. */
 export const QUALITY_PLAN_SIGNINGS = ['SYSTEM', 'HAND'] as const;
 export const planSigningSchema = z.object({ signing: z.enum(QUALITY_PLAN_SIGNINGS) });
-/** The plan printed to sign by hand: its clearance columns and foot left blank (ADR-084). */
+/** The plan printed to sign by hand: its clearance columns and foot left blank (ADR-085). */
 export const planPrintQuerySchema = z.object({ blank: z.enum(['true', 'false']).optional() });
-// ADR-085: an invite to a client's person to sign chosen steps of the plan in force, and the link's token.
+// ADR-086: an invite to a client's person to sign chosen steps of the plan in force, and the link's token.
 export const clientInviteSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
   stepIds: z.array(z.uuid()).min(1, 'Choose the steps the client is to sign').max(2000),
@@ -75,7 +75,7 @@ export const acceptClientInviteSchema = z.object({
 });
 
 export const QUALITY_RECORD_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'DOCUMENT', 'INSPECTION_REPORT', 'INSPECTION_REQUEST', 'CYLINDER_TEST'] as const;
-// A data pack section's code, from the shared list (ADR-079); the service checks it is on it.
+// A data pack section's code, from the shared list (ADR-080); the service checks it is on it.
 const sectionCode = z.string().regex(/^[A-Z][A-Z0-9_]{0,59}$/, 'That is not a data pack section');
 export const QUALITY_RECORD_ACTIONS = ['CORRECT', 'CLOSE', 'APPROVE', 'REJECT', 'ANSWER', 'WITHDRAW', 'MEASURE', 'SUBMIT', 'REVIEW', 'SEND_BACK', 'ISSUE'] as const;
 
@@ -141,7 +141,7 @@ const idOf = (req: { params: unknown }) => (req.params as { id: string }).id;
 const projectOf = (req: { params: unknown }) => (req.params as { projectNumber: string }).projectNumber;
 
 /**
- * A client's person sees on the plan in force which steps they sign (ADR-085): `invitedSteps`, the step ids of their
+ * A client's person sees on the plan in force which steps they sign (ADR-086): `invitedSteps`, the step ids of their
  * invites on it, or null when they were given the project by an Admin and sign every column-C step. Others see none.
  */
 async function withInvitedSteps<T extends { id: string }>(req: FastifyRequest, projectNumber: string, plan: T): Promise<T & { invitedSteps?: string[] | null }> {
@@ -183,14 +183,14 @@ export const signOffSchema = z.object({
   party: z.enum(['A', 'B', 'C']),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
 });
-// ADR-075: several steps of the plan in force signed in one column at once, with one optional remark.
+// ADR-076: several steps of the plan in force signed in one column at once, with one optional remark.
 export const signManySchema = z.object({
   party: z.enum(['A', 'B', 'C']),
   // As many as a plan holds: 20 stages of up to 100 steps.
   stepIds: z.array(z.uuid()).min(1, 'Choose the steps to sign').max(2000),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
 });
-// ADR-076: the index is approved by Afrinov Quality alone, with an optional remark.
+// ADR-077: the index is approved by Afrinov Quality alone, with an optional remark.
 export const indexSignOffSchema = z.object({
   party: z.literal('QUALITY', { error: 'The index is signed off by Afrinov Quality alone' }).default('QUALITY'),
   remark: z.string().trim().max(500, 'A remark is at most 500 characters').nullish().transform((v) => v || null),
@@ -246,7 +246,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(201).send(await QualityRecordService.addFile(idOf(req), { fileName, data: req.body }, actorId(req), { signedCopy: true }));
     });
 
-    // The scan of the plan in force signed by hand, which clears it (ADR-084): the role is checked before the file is read,
+    // The scan of the plan in force signed by hand, which clears it (ADR-085): the role is checked before the file is read,
     // and again by the service.
     files.post('/quality-plans/:id/signed-copy', {
       onRequest: [files.authenticate, async (req) => { await refuseUnlessHandSigner(actorId(req)); }],
@@ -314,7 +314,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
     return plans.approved ? { ...plans, approved: await withInvitedSteps(req, projectOf(req), plans.approved) } : plans;
   });
 
-  // ADR-085: invites to a client's person, by the Quality Engineer or the Workshop Manager (checked in the service).
+  // ADR-086: invites to a client's person, by the Quality Engineer or the Workshop Manager (checked in the service).
   app.get('/quality-plans/:id/client-invites', { preHandler: [app.authenticate] }, async (req) => {
     await requireSeesProject(req, await QualityPlanService.projectOf(idOf(req)));
     return ClientInviteService.list(idOf(req));
@@ -379,19 +379,19 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   // Taking back a clearance given by mistake: only whoever gave it.
   app.delete('/quality-plan-steps/:id/sign-offs/:party', { preHandler: [app.authenticate] }, async (req) => QualityPlanService.takeBack(idOf(req), partyOf(req), actorId(req)));
 
-  // ADR-075: several steps signed at once, all or none; the service checks the role, and for column C the project.
+  // ADR-076: several steps signed at once, all or none; the service checks the role, and for column C the project.
   app.post('/quality-plans/:id/sign-offs', { preHandler: [app.authenticate] }, async (req) => {
     const { party, stepIds, remark } = parse(signManySchema, req.body ?? {}, 'sign-offs');
     return QualityPlanService.signMany(idOf(req), party, stepIds, actorId(req), remark);
   });
 
-  // ADR-084: how the plan is signed, in the system or by hand; the service checks the role.
+  // ADR-085: how the plan is signed, in the system or by hand; the service checks the role.
   app.put('/quality-plans/:id/signing', { preHandler: [app.authenticate] }, async (req) => {
     const { signing } = parse(planSigningSchema, req.body ?? {}, 'signing');
     return QualityPlanService.setSigning(idOf(req), signing, actorId(req));
   });
 
-  // A hand-signed scan of a plan (ADR-084), to whoever sees the project.
+  // A hand-signed scan of a plan (ADR-085), to whoever sees the project.
   app.get('/quality-plan-signed-copies/:id', { preHandler: [app.authenticate] }, async (req, reply) => {
     const c = await QualityPlanService.getSignedCopy(idOf(req));
     await requireSeesProject(req, c.plan.projectNumber);
@@ -400,7 +400,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       .send(Buffer.from(c.data));
   });
 
-  // ADR-074, ADR-084: the Quality Engineer or the Workshop Manager sends a step back to the workshop, taking back column A with what to put right.
+  // ADR-075, ADR-085: the Quality Engineer or the Workshop Manager sends a step back to the workshop, taking back column A with what to put right.
   app.post('/quality-plan-steps/:id/send-back', { preHandler: [app.authenticate] }, async (req) => {
     const { note } = parse(reviseQualityPlanSchema, req.body ?? {}, 'send-back');
     return QualityPlanService.sendBackStep(idOf(req), note, actorId(req));
@@ -415,7 +415,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       .header('content-disposition', `attachment; filename="${fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"`).send(pdf);
   });
 
-  // ADR-079: the data pack's sections, one list for every project. Seen by anyone signed in (names only;
+  // ADR-080: the data pack's sections, one list for every project. Seen by anyone signed in (names only;
   // a project's manager reads its records without a quality permission; a client is fenced out); added by whoever files documents, kept by the Quality Engineer (the service checks roles).
   app.get('/quality-document-sections', { preHandler: [app.authenticate] }, async () => {
     return DocumentSectionService.list();
@@ -513,7 +513,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
       .header('content-disposition', `attachment; filename="${fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')}"`).send(pdf);
   });
 
-  // ADR-076: signed off in the system by Afrinov Quality alone, which signs the index; the service checks the role.
+  // ADR-077: signed off in the system by Afrinov Quality alone, which signs the index; the service checks the role.
   app.post('/data-pack-indexes/:id/sign-offs', { preHandler: [app.authenticate] }, async (req, reply) => {
     const { remark } = parse(indexSignOffSchema, req.body ?? {}, 'sign-off');
     return reply.code(201).send(await DataPackIndexService.signOff(idOf(req), actorId(req), remark));

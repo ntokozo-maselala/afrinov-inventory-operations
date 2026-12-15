@@ -1,4 +1,4 @@
--- Invites to a client's person to sign chosen steps of a plan (ADR-085). The
+-- Invites to a client's person to sign chosen steps of a plan (ADR-086). The
 -- Quality Engineer or the Workshop Manager picks steps of the plan in force that
 -- have a check in column C and an address, and copies the link the system makes
 -- into their own email. Only the token's SHA-256 is kept. Accepting creates a

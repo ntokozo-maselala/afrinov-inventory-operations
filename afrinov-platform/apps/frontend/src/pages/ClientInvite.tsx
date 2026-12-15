@@ -1,4 +1,4 @@
-// The page an invite link opens (ADR-085): /client-invite#<token>. The token is
+// The page an invite link opens (ADR-086): /client-invite#<token>. The token is
 // in the address's fragment, so it never reaches a server log or another site.
 // With no sign-in it shows what the client's person is invited to sign: the
 // project, the plan and its steps. With no account for the address they give

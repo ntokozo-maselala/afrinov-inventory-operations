@@ -74,7 +74,7 @@ export interface AuthContextValue {
    * sign-in page can explain why the user is suddenly signed out. */
   sessionExpired: boolean;
   login: (email: string, password: string) => Promise<{ user: AuthUser; landingPath: string }>;
-  /** Accepts a client's invite and signs in as that client (ADR-085), landing where given. */
+  /** Accepts a client's invite and signs in as that client (ADR-086), landing where given. */
   acceptClientInvite: (token: string, name: string | null, password: string, landingPath: string) => Promise<{ user: AuthUser; landingPath: string }>;
   /**
    * Where the last sign-in should land (by role or the Settings choice). The

@@ -31,13 +31,13 @@ describe('a hydraulic cylinder test (ADR-065)', () => {
     expect(judge(sheet({ staticTest: { testPressure: '10', holdTime: '20 min', pressureDrop: '0', leakage: true, rodMovement: 'SMOOTH' } })).failures).toEqual(['the static test leaked']);
   });
 
-  it('asks no retraction of a double acting cylinder: the sheet has no Retracted column (ADR-083)', () => {
+  it('asks no retraction of a double acting cylinder: the sheet has no Retracted column (ADR-084)', () => {
     expect(judge(sheet({ testType: 'DOUBLE_ACTING' }))).toEqual({ missing: [], failures: [] });
     // A retraction kept from a sheet entered before judges nothing.
     expect(judge(sheet({ testType: 'DOUBLE_ACTING', cycles: [{ extendPressure: '10', strokeAchieved: '210', leakage: false, retracted: false, remarks: '' }] })).failures).toEqual([]);
   });
 
-  it('takes a leakage or pressure drop written N/A, which fails nothing (ADR-083)', () => {
+  it('takes a leakage or pressure drop written N/A, which fails nothing (ADR-084)', () => {
     // As AFRI-1421's handwritten sheet: every leakage N/A, the drop N/A.
     const na = sheet({ cycles: [{ extendPressure: '150', strokeAchieved: '210', leakage: 'NA', remarks: '' }], staticTest: { testPressure: '150', holdTime: '30 min', pressureDrop: 'N/A', leakage: 'NA', rodMovement: 'SMOOTH' } });
     expect(judge(na)).toEqual({ missing: [], failures: [] });
@@ -146,7 +146,7 @@ describe('retests (ADR-072)', () => {
   });
 });
 
-describe('the certificate (ADR-083)', () => {
+describe('the certificate (ADR-084)', () => {
   it('is numbered AFRI-PTC-<job>-001 on, per project', () => {
     expect(certificateNumber('AFRI-1421', 1)).toBe('AFRI-PTC-1421-001');
     expect(certificateNumber('AFRI-1404', 12)).toBe('AFRI-PTC-1404-012');
@@ -159,7 +159,7 @@ describe('the certificate (ADR-083)', () => {
   });
 });
 
-describe('the certificate signed by hand (ADR-086)', () => {
+describe('the certificate signed by hand (ADR-087)', () => {
   const issued = { certificate: { number: 'AFRI-PTC-1421-001', issuedAt: '2026-10-29T08:00:00.000Z', byId: 'u', by: 'M. Khoza', as: 'QUALITY_ENGINEER' }, attempts: [{ number: 1, sheetFiles: ['sheet-1'] }] };
   const files = [{ id: 'sheet-1', signedCopy: true }, { id: 'photo', signedCopy: false }, { id: 'scan-1', signedCopy: true }, { id: 'scan-2', signedCopy: true }];
 

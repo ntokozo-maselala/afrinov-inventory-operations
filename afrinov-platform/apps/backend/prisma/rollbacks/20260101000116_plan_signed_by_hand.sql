@@ -1,4 +1,4 @@
--- Rollback of 20260101000111_plan_signed_by_hand.
+-- Rollback of 20260101000116_plan_signed_by_hand.
 --
 -- Drops the hand-signed scans and the plan's signing method: every plan is then
 -- signed in the system again (ADR-061), and a plan that was cleared by its scan

@@ -5,7 +5,7 @@
 // the static pressure test and the final checks) or a mechanical seal test (the
 // Mechanical Seal Test Report Sheet: the seal's details, the water pressure test
 // and its final checks). The test is run on the floor on the printed blank
-// sheet and written up by hand (ADR-083); its scan is uploaded, then the
+// sheet and written up by hand (ADR-084); its scan is uploaded, then the
 // Quality Engineer enters it as written, N/A included where the sheet says N/A
 // for a leakage or a pressure drop, and types the technician's name; each
 // sheet shows Pass or Fail as the figures are entered, as the server will
@@ -42,7 +42,7 @@ function YesNoSelect({ id, label, value, onChange, disabled, yes = 'Yes', no = '
   );
 }
 
-/** A cylinder's leakage as the handwritten sheet writes it: Yes, No or N/A (ADR-083). */
+/** A cylinder's leakage as the handwritten sheet writes it: Yes, No or N/A (ADR-084). */
 function LeakageSelect({ id, label, value, onChange, disabled }: { id?: string; label: string; value: Leakage | undefined; onChange: (v: Leakage) => void; disabled?: boolean }) {
   return (
     <Select id={id} aria-label={label} value={ynValue(value)} disabled={disabled} onChange={(e) => onChange(e.target.value === 'na' ? 'NA' : ynOf(e.target.value))}>
@@ -211,13 +211,13 @@ function SheetPanel({ sheet, onChange, editable, showAttempt }: { sheet: TestShe
 interface SheetFile { id: string; fileName: string; signedCopy?: boolean }
 
 /**
- * The test as entered: the handwritten sheet of the attempt (ADR-083), the technician, the date, each item's sheet;
+ * The test as entered: the handwritten sheet of the attempt (ADR-084), the technician, the date, each item's sheet;
  * Save and Submit while open; the certificate once every item has passed.
  */
 export function CylinderPanel({ fields, editable, busy, onSave, onSubmit, files = [], onUploadSheet, onOpenFile, canIssue = false, onIssue }: {
   fields: Record<string, unknown>; editable: boolean; busy: boolean;
   onSave: (data: Record<string, unknown>) => void; onSubmit: (data: Record<string, unknown>) => void;
-  /** The record's files: its handwritten sheets are its signed copies (ADR-083). */
+  /** The record's files: its handwritten sheets are its signed copies (ADR-084). */
   files?: SheetFile[];
   /** Uploads the handwritten sheet of the attempt being entered; given while the test is open to whoever may. */
   onUploadSheet?: (file: File) => void;
@@ -239,7 +239,7 @@ export function CylinderPanel({ fields, editable, busy, onSave, onSubmit, files 
   const missing = judged.flatMap((j) => j.missing);
   const next = attempts.length + 1;
   const certificate = (fields.certificate as TestCertificate | undefined) ?? null;
-  // ADR-083: the handwritten sheets, each attempt's, and those uploaded for the attempt being entered.
+  // ADR-084: the handwritten sheets, each attempt's, and those uploaded for the attempt being entered.
   const withAttempts = new Set(attempts.flatMap((a) => a.sheetFiles ?? []));
   const byId = new Map(files.map((f) => [f.id, f]));
   const waitingSheets = files.filter((f) => f.signedCopy && !withAttempts.has(f.id));

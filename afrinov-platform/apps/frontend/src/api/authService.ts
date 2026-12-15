@@ -135,7 +135,7 @@ export async function login(email: string, password: string): Promise<LoginResul
 }
 
 /**
- * Accepts a client's invite (ADR-085): a name and new password make the account, or the password of the client
+ * Accepts a client's invite (ADR-086): a name and new password make the account, or the password of the client
  * account already made; either way the person is signed in, landing on the plan they were invited to.
  */
 export async function acceptClientInvite(token: string, name: string | null, password: string, landingPath: string): Promise<LoginResult> {

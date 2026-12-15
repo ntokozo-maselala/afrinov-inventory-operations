@@ -9,7 +9,7 @@
 // plan still to sign, an applicable item with nothing filed, a document with no
 // file, a data book step with no record, an NCR still open, a concession still
 // waiting, a record filed under an item the index no longer has as applicable. A pack is generated only once
-// there are none, and every filed file can be read (ADR-082); each
+// there are none, and every filed file can be read (ADR-083); each
 // generation is a new version, kept with the index it used. The Quality
 // Engineer reviews it and approves the latest version only with no gaps still, built from the
 // signed index and the plan still in force, and nothing changed since; a
@@ -63,7 +63,7 @@ async function gather(projectNumber: string, db: Prisma.TransactionClient | type
           signOffs: { select: { party: true } },
         },
       },
-      // ADR-084: the latest scan of a plan signed by hand.
+      // ADR-085: the latest scan of a plan signed by hand.
       handCopies: { select: { id: true, fileName: true, contentType: true, uploadedAt: true }, orderBy: { uploadedAt: 'desc' }, take: 1 },
     },
   });
@@ -93,15 +93,15 @@ function itemsOf(g: Gathered) {
 }
 
 /**
- * A form not signed yet stays out of the pack and is a gap (ADR-078): a COC until its signed copy is uploaded, an
+ * A form not signed yet stays out of the pack and is a gap (ADR-079): a COC until its signed copy is uploaded, an
  * inspection report until its readings are submitted and signed, a pressure test until its certificate is issued and
- * its signed scan uploaded (ADR-083; one closed before by its signed release is in).
+ * its signed scan uploaded (ADR-084; one closed before by its signed release is in).
  */
 export const notSignedYet = (r: { kind: string; status: string; fields: unknown; files: Array<{ id: string; signedCopy: boolean }> }) =>
   (SIGNED_FORMS.includes(r.kind as (typeof SIGNED_FORMS)[number]) && !r.files.some((f) => f.signedCopy)) || (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN')
   || (r.kind === 'CYLINDER_TEST' && (r.status !== 'CLOSED' || unsignedCertificate(r)));
 
-/** A pressure test whose certificate is issued but whose signed scan isn't uploaded yet (ADR-083). */
+/** A pressure test whose certificate is issued but whose signed scan isn't uploaded yet (ADR-084). */
 const unsignedCertificate = (r: { fields: unknown; files: Array<{ id: string; signedCopy: boolean }> }) => {
   const f = (r.fields ?? {}) as Record<string, unknown>;
   return !!certificateOf(f) && certificateScans(f, r.files).length === 0;
@@ -112,9 +112,9 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
   const gaps: string[] = [];
   if (!g.plan) return ['There is no approved quality plan.'];
   if (!g.index) return ['There is no data pack index yet: draft it from the template.'];
-  // ADR-076: signed off in the system by Afrinov Quality; or, for a client who asks, on paper.
+  // ADR-077: signed off in the system by Afrinov Quality; or, for a client who asks, on paper.
   if (g.index.status !== 'SIGNED') gaps.push(`Index Rev ${g.index.revision} is not signed off yet: the Quality Engineer signs it off as Afrinov Quality.`);
-  // ADR-061: the plan is signed in the system, every column a step asks for; ADR-084: or by hand, cleared by its scan.
+  // ADR-061: the plan is signed in the system, every column a step asks for; ADR-085: or by hand, cleared by its scan.
   if (g.plan.signing === QualityPlanSigning.HAND) {
     if (g.plan.handCopies.length === 0) gaps.push(`Quality plan Rev ${g.plan.revision} is signed by hand: its signed scan is not uploaded yet.`);
   } else {
@@ -131,7 +131,7 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
       // ADR-064: measured and signed on screen; a report signed on paper before keeps its scan.
       if (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN') gaps.push(`${r.number}: readings not submitted`);
       if (r.kind === 'INSPECTION_REPORT' && r.status === 'PENDING') gaps.push(`${r.number}: waiting for review and approval`);
-      // ADR-083: entered from its handwritten sheets, then certified.
+      // ADR-084: entered from its handwritten sheets, then certified.
       // Open again after a failed attempt, it waits for the failed items' retest (ADR-072).
       if (r.kind === 'CYLINDER_TEST' && r.status === 'OPEN') {
         gaps.push(attemptsOf(r.fields as Record<string, unknown>).length > 0 ? `${r.number}: retest not submitted` : `${r.number}: results not submitted`);
@@ -196,7 +196,7 @@ export const DataPackService = {
         records: i.records.map((r) => ({ id: r.id, number: r.number, title: r.title, kind: r.kind, files: r.files.length })),
       })),
       outside: outside.map((r) => ({ id: r.id, number: r.number, title: r.title, kind: r.kind })),
-      // ADR-081: kinds of form no applicable item takes, so a record of one would be left out.
+      // ADR-082: kinds of form no applicable item takes, so a record of one would be left out.
       unplaced: g.index ? unplacedKinds((g.index.items ?? []) as unknown as IndexItem[]) : [],
       gaps: gapsOf(g, itemsOf(g)),
       packs: packs.map(packView),
@@ -204,7 +204,7 @@ export const DataPackService = {
   },
 
   /**
-   * Generates the next version from the plan in force and the signed index, once nothing is missing (ADR-082): the
+   * Generates the next version from the plan in force and the signed index, once nothing is missing (ADR-083): the
    * version is a draft the Quality Engineer reviews, then approves.
    * @throws {ApiError} FORBIDDEN unless the Quality Engineer; INVALID_STATE without an approved plan or an index, for a
    * closed project, or while anything is missing (`details.gaps`).
@@ -220,7 +220,7 @@ export const DataPackService = {
       const placed = itemsOf(g);
       const { items } = placed;
       const gaps = gapsOf(g, placed);
-      // ADR-082: generated only once nothing is missing, so every version is complete and ready to review.
+      // ADR-083: generated only once nothing is missing, so every version is complete and ready to review.
       if (gaps.length > 0) throw Errors.invalidState(`Close what is missing before the data pack is generated: ${gaps.slice(0, 3).join('; ')}${gaps.length > 3 ? ` and ${gaps.length - 3} more` : ''}.`, { gaps });
       const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
       const last = await tx.dataPack.aggregate({ where: { projectNumber }, _max: { version: true } });
@@ -248,7 +248,7 @@ export const DataPackService = {
         const all = r.files.map((f) => ({ fileName: f.fileName, contentType: f.contentType, data: fileData.get(f.id) ?? Buffer.alloc(0), signedCopy: f.signedCopy }));
         // A concession approved on screen (ADR-062) prints with its approvals; one signed on paper before keeps its scan.
         if (!FORM_PAGES.includes(r.kind)) return all;
-        // ADR-083: a pressure test's certificate as signed by hand (its latest scan) first, then the handwritten sheet of
+        // ADR-084: a pressure test's certificate as signed by hand (its latest scan) first, then the handwritten sheet of
         // every attempt, in order, then the rest. Without a signed scan it stays out of the pack (a gap).
         const f = r.fields as Record<string, unknown>;
         if (r.kind === 'CYLINDER_TEST' && certificateOf(f)) {
@@ -261,7 +261,7 @@ export const DataPackService = {
           return [...(scan ? [byId.get(scan.id)!] : []), ...sheets, ...rest];
         }
         const signed = all.filter((f) => f.signedCopy);
-        // Signed on paper: the latest signed copy alone, never the unsigned page it was printed from (ADR-078); signed on
+        // Signed on paper: the latest signed copy alone, never the unsigned page it was printed from (ADR-079); signed on
         // screen: the form as printed with its signatures. Then the other files.
         return [...(signed.length ? [signed.at(-1)!] : [await printed(r)]), ...all.filter((f) => !f.signedCopy)];
       };
@@ -282,7 +282,7 @@ export const DataPackService = {
       const plan = g.plan;
       // The plan's page: as printed, with the initials and names of those who cleared it in the system (ADR-061).
       const planPage: PackFile = { fileName: `${qcpNumber(projectNumber)}.pdf`, contentType: 'application/pdf', data: await printQcp(await qcpPrintFor(plan.id, tx)) };
-      // ADR-084: a plan signed by hand goes in as the system prints it, then its latest signed scan.
+      // ADR-085: a plan signed by hand goes in as the system prints it, then its latest signed scan.
       const scan = plan.signing === QualityPlanSigning.HAND ? plan.handCopies[0] : undefined;
       const handSigned: PackFile | null = scan
         ? { fileName: scan.fileName, contentType: scan.contentType, data: Buffer.from((await tx.qualityPlanHandCopy.findUniqueOrThrow({ where: { id: scan.id }, select: { data: true } })).data) }

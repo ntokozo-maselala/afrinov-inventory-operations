@@ -1,12 +1,12 @@
--- Rollback of 20260101000113_hand_copies_append_only.
+-- Rollback of 20260101000118_hand_copies_append_only.
 --
 -- Takes away the triggers that keep the hand-signed scans of a plan only added, and
--- puts the plan link back as migration 111 made it (a plan with a scan can't be
+-- puts the plan link back as migration 116 made it (a plan with a scan can't be
 -- deleted). The scans themselves are kept. No stock data is touched.
 --
 -- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
 --
---   npx prisma db execute --file prisma/rollbacks/20260101000113_hand_copies_append_only.sql
+--   npx prisma db execute --file prisma/rollbacks/20260101000118_hand_copies_append_only.sql
 --
 -- Safe to run twice. integration/quality-plans.real-http.test.ts runs it
 -- inside a transaction it then undoes.

@@ -1,6 +1,6 @@
--- The scans of a plan signed by hand are only added (ADR-084): the latest is the plan
+-- The scans of a plan signed by hand are only added (ADR-085): the latest is the plan
 -- as signed, and the ones before it stay as they were uploaded. As for the step
--- send-backs (migrations 107 and 109), a row trigger refuses an UPDATE, and a DELETE
+-- send-backs (migrations 112 and 114), a row trigger refuses an UPDATE, and a DELETE
 -- while the plan is still there, and a statement trigger refuses a TRUNCATE. A scan
 -- goes only with its plan, which now takes its scans with it.
 ALTER TABLE "quality_plan_hand_copies" DROP CONSTRAINT "quality_plan_hand_copies_plan_id_fkey";

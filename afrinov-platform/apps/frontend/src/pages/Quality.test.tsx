@@ -1,7 +1,7 @@
 // ADR-049: each project's Quality Control Plan. The Quality Engineer drafts
 // it from the template, edits stage 3 and revises it; the Workshop Manager
 // approves it (ADR-055); the plan in force is signed in the system (ADR-061) or
-// by hand, its scan uploaded (ADR-084); the workshop, management and the
+// by hand, its scan uploaded (ADR-085); the workshop, management and the
 // project's manager read it.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
@@ -356,7 +356,7 @@ describe('The plan in force, signed in the system', () => {
     expect(within(table).queryByRole('button', { name: 'Sign-off 1.1 column A' })).not.toBeInTheDocument();
   });
 
-  // ADR-074: a step naming its verification document is signed with a record of it, B after A, B not over an open NCR.
+  // ADR-075: a step naming its verification document is signed with a record of it, B after A, B not over an open NCR.
   describe('with the records that show each step was done', () => {
     const drawing = (extra: Record<string, unknown> = {}) => step('s-2', '1.2', 'Approval of Drawings', 'R', 'H', {
       verificationDocument: 'Drawing', dataBook: true, needsEvidence: true, records: [], openNcrs: [],
@@ -460,7 +460,7 @@ describe('The plan in force, signed in the system', () => {
     });
   });
 
-  // ADR-075: several steps signed at once, a step opened beside the table, a hold point not released warned of.
+  // ADR-076: several steps signed at once, a step opened beside the table, a hold point not released warned of.
   describe('several steps at once, and hold points', () => {
     beforeEach(() => {
       auth.id = 'u-wm';
@@ -520,7 +520,7 @@ describe('The plan in force, signed in the system', () => {
       expect(within(drawer).getByLabelText('Select all (2)')).toBeInTheDocument();
     });
 
-    it('signs a step after a hold point not yet released, with no warning of it (ADR-080)', async () => {
+    it('signs a step after a hold point not yet released, with no warning of it (ADR-081)', async () => {
       plans = { approved: approved({ stages: [
         { stageNo: 2, name: 'Material Control', steps: [step('s-2', '2.1', 'Traceability', 'S', 'H', { signOffs: signedA })] },
         { stageNo: 3, name: 'Workshop Fabrication', steps: [step('s-3', '3.1', 'Dye Pen Test', 'H', 'H', { clientCheck: 'W' })] },
@@ -563,7 +563,7 @@ describe('The plan in force, signed in the system', () => {
     });
   });
 
-  // ADR-084: the plan signed by hand, its scan clearing it; the plan here stays the roadmap.
+  // ADR-085: the plan signed by hand, its scan clearing it; the plan here stays the roadmap.
   describe('signed by hand', () => {
     const scan = { id: 'c-1', fileName: 'QCP Rev 0 signed.pdf', contentType: 'application/pdf', size: 2048, uploadedAt: '2026-12-10T08:00:00.000Z', uploadedBy: { id: 'u-wm', name: 'D. Mokoena' } };
     const byHand = (extra: Record<string, unknown> = {}) => approved({
@@ -635,7 +635,7 @@ describe('The plan in force, signed in the system', () => {
       expect(screen.queryByRole('region', { name: 'How the plan is signed' })).not.toBeInTheDocument();
     });
 
-    it('lets the Workshop Manager send a step back too (ADR-084)', async () => {
+    it('lets the Workshop Manager send a step back too (ADR-085)', async () => {
       auth.id = 'u-wm';
       auth.roles = ['WORKSHOP_MANAGER'];
       renderProject();
@@ -657,7 +657,7 @@ describe('The plan in force, signed in the system', () => {
     });
   });
 
-  // ADR-085: a client's person invited to sign chosen steps in column C.
+  // ADR-086: a client's person invited to sign chosen steps in column C.
   describe('inviting the client', () => {
     const withC = () => approved({
       stages: [{ stageNo: 1, name: 'Document Review', steps: [

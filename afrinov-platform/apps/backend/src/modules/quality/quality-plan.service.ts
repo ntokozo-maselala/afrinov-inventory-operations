@@ -15,7 +15,7 @@
 // signer's initials, and their name, "Signed off in system", the date and telephone at the
 // foot; the progress figure counts the clearances given against those asked for.
 //
-// A plan may be signed by hand instead (ADR-084): built on screen all the same,
+// A plan may be signed by hand instead (ADR-085): built on screen all the same,
 // printed with its clearance columns blank, signed on the floor, and its scan
 // uploaded by the Quality Engineer or the Workshop Manager. The scan clears the
 // plan the moment it is uploaded; the system's plan stays, as the roadmap for
@@ -43,9 +43,9 @@ import { isEvidence, isOpenNcr, loadStepForSigning, loadStepsForSigning, needsEv
 export const QUALITY_APPROVER_ROLES = ['WORKSHOP_MANAGER', 'DIRECTOR'] as const;
 /** Who drafts and edits a plan: mainly the Quality Engineer, and the Workshop Manager too (ADR-055). */
 export const QUALITY_DRAFTER_ROLES = ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'] as const;
-/** Who chooses how a plan is signed, and uploads its hand-signed scan (ADR-084). */
+/** Who chooses how a plan is signed, and uploads its hand-signed scan (ADR-085). */
 export const HAND_SIGNING_ROLES = ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'] as const;
-/** Who sends a step back to the workshop, taking back its column A (ADR-074, ADR-084). */
+/** Who sends a step back to the workshop, taking back its column A (ADR-075, ADR-085). */
 export const STEP_SEND_BACK_ROLES = ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'] as const;
 const holdsAny = (roles: string[], wanted: readonly string[]) => wanted.some((r) => roles.includes(r));
 /** Every step says how Workshop or Quality takes part: a draft the approver can approve. */
@@ -89,14 +89,14 @@ const withDetail = {
   createdBy: { select: { id: true, name: true } },
   approvedBy: { select: { id: true, name: true } },
   sentBackBy: { select: { id: true, name: true } },
-  // The scans of a plan signed by hand, oldest first: the last is the plan as signed (ADR-084).
+  // The scans of a plan signed by hand, oldest first: the last is the plan as signed (ADR-085).
   handCopies: { select: { id: true, fileName: true, contentType: true, size: true, uploadedAt: true, uploadedBy: { select: { id: true, name: true } } }, orderBy: { uploadedAt: 'asc' } },
   steps: {
     orderBy: [{ stageNo: 'asc' }, { position: 'asc' }],
     include: {
       records: { select: { id: true, kind: true, number: true, status: true, title: true, _count: { select: { files: true } } }, orderBy: { createdAt: 'asc' } },
       signOffs: { select: signOffSelect },
-      // The latest send-back to the Afrinov Workshop (ADR-074); shown until column A is signed again.
+      // The latest send-back to the Afrinov Workshop (ADR-075); shown until column A is signed again.
       sendBacks: { select: { note: true, sentAt: true, sentBy: { select: { id: true, name: true } } }, orderBy: { sentAt: 'desc' }, take: 1 },
     },
   },
@@ -145,7 +145,7 @@ function shape(p: PlanWithDetail) {
     stages,
     // Clearances given against those asked for, on the plan's steps (ADR-061).
     progress: progressOf(p.steps),
-    // ADR-084: signed in the system, or by hand with its scans; the latest scan clears the plan.
+    // ADR-085: signed in the system, or by hand with its scans; the latest scan clears the plan.
     signing: p.signing,
     signedCopies: p.handCopies.map((c) => ({ id: c.id, fileName: c.fileName, contentType: c.contentType, size: c.size, uploadedAt: c.uploadedAt.toISOString(), uploadedBy: c.uploadedBy })),
     signedByHand: p.signing === QualityPlanSigning.HAND && p.handCopies.length > 0,
@@ -171,14 +171,14 @@ function stepView(s: PlanWithDetail['steps'][number]) {
     qualityCheck: s.qualityCheck,
     clientCheck: s.clientCheck,
     remarks: s.remarks,
-    // Records on the step (ADR-051), each with its files and whether it is evidence of the step (ADR-074).
+    // Records on the step (ADR-051), each with its files and whether it is evidence of the step (ADR-075).
     records,
     needsEvidence: needsEvidence(s),
     openNcrs: records.filter(isOpenNcr).map((r) => r.number),
-    // Why each column still to sign can't be yet, by the step's own state (ADR-074); the role is checked on signing.
+    // Why each column still to sign can't be yet, by the step's own state (ADR-075); the role is checked on signing.
     waiting: Object.fromEntries(PARTIES.filter((p) => s[PARTY_COLUMN[p]] !== null && !signing.signed.includes(p))
       .flatMap((p) => { const why = signRefusal(signing, p); return why ? [[p, why]] : []; })) as Partial<Record<QualityParty, string>>,
-    // Sent back to the Afrinov Workshop, until column A is signed again (ADR-074).
+    // Sent back to the Afrinov Workshop, until column A is signed again (ADR-075).
     sentBack: last && (!a || a.signedAt < last.sentAt) ? { note: last.note, by: last.sentBy, at: last.sentAt.toISOString() } : null,
     // Who cleared each column, and when (ADR-061); the phone stays on the server, for the print.
     signOffs: Object.fromEntries(s.signOffs.map((o) => [o.party, { by: { id: o.signedBy.id, name: o.signedBy.name }, initials: initialsOf(o.signedBy.name), at: o.signedAt.toISOString(), remark: o.remark }])) as Partial<Record<QualityParty, { by: { id: string; name: string }; initials: string; at: string; remark: string | null }>>,
@@ -244,7 +244,7 @@ export function refuseUnlessInForce(plan: { status: QualityPlanStatus; revision:
 
 /**
  * Signs one column of one step of the locked plan (ADR-061): only a column with a check, once; its evidence first, B and
- * C after A, B with no NCR open on it (ADR-074); B and C once its inspection is done (ADR-063). Audited on the plan.
+ * C after A, B with no NCR open on it (ADR-075); B and C once its inspection is done (ADR-063). Audited on the plan.
  */
 type PlanStep = { id: string; stageNo: number; position: number; workshopCheck: QualityCheck | null; qualityCheck: QualityCheck | null; clientCheck: QualityCheck | null };
 
@@ -259,8 +259,8 @@ function signError(step: PlanStep, party: QualityParty, held: StepForSigning & {
 
 /**
  * Signs one column of the given steps of the locked plan, all or none, in the plan's order so a refusal names the first
- * step it stops at (ADR-061, ADR-075): only a column with a check, once; its evidence first, B and C after A, B with no
- * NCR open on it (ADR-074); B and C once its inspection is done (ADR-063). The steps are read in one query and the
+ * step it stops at (ADR-061, ADR-076): only a column with a check, once; its evidence first, B and C after A, B with no
+ * NCR open on it (ADR-075); B and C once its inspection is done (ADR-063). The steps are read in one query and the
  * sign-offs written together, so a whole plan signs well inside the transaction. Audited on the plan, a line a step.
  */
 async function signSteps(
@@ -290,7 +290,7 @@ async function refuseUnlessSigner(party: QualityParty, actorId: string, projectN
 }
 
 /**
- * A client's person who came by invite signs only the steps of their invites on this plan (ADR-085); one given the
+ * A client's person who came by invite signs only the steps of their invites on this plan (ADR-086); one given the
  * project by an Admin signs every column-C step, as before. Names the first step that isn't theirs.
  */
 async function refuseStepsNotInvited(tx: Prisma.TransactionClient, actorId: string, plan: { id: string; projectNumber: string; steps: PlanStep[] }, stepIds: ReadonlySet<string>) {
@@ -329,7 +329,7 @@ export function qcpPrintOf(p: PlanWithDetail, opts: { blank?: boolean } = {}) {
         signOffRemarks: opts.blank ? [] : [...s.signOffs].filter((o) => o.remark).sort((a, b) => a.party.localeCompare(b.party)).map((o) => ({ party: o.party, initials: initialsOf(o.signedBy.name), remark: o.remark! })),
       })),
     })),
-    // ADR-084: printed to sign by hand, the clearance columns and the foot are left blank.
+    // ADR-085: printed to sign by hand, the clearance columns and the foot are left blank.
     signers: opts.blank ? {} : { A: signers('A'), B: signers('B'), C: signers('C') },
     // Marked under its heading as generated and signed in the system; the blank print becomes the hand-signed original.
     systemGenerated: !opts.blank,
@@ -369,7 +369,7 @@ async function load(id: string, db: Prisma.TransactionClient | typeof prisma = p
 }
 
 /**
- * Refuses anyone but the Quality Engineer or the Workshop Manager before a signed plan's file is read (ADR-084); the
+ * Refuses anyone but the Quality Engineer or the Workshop Manager before a signed plan's file is read (ADR-085); the
  * upload checks it again inside its transaction.
  * @throws {ApiError} FORBIDDEN for anyone else
  */
@@ -426,7 +426,7 @@ export const QualityPlanService = {
       steps: p.steps.length,
       // Clearances given against those asked for (ADR-061).
       progress: progressOf(p.steps),
-      // ADR-084: how it is signed, and whether its hand-signed scan is uploaded.
+      // ADR-085: how it is signed, and whether its hand-signed scan is uploaded.
       signing: p.signing,
       signedByHand: p.signing === QualityPlanSigning.HAND && p._count.handCopies > 0,
       approvedBy: p.approvedBy,
@@ -647,7 +647,7 @@ export const QualityPlanService = {
           drawingRevision: plan.drawingRevision,
           revisionNote,
           createdById: actorId,
-          // ADR-084: a revision is signed the way the plan it revises was.
+          // ADR-085: a revision is signed the way the plan it revises was.
           signing: plan.signing,
           steps: {
             create: plan.steps.map((s) => ({
@@ -764,7 +764,7 @@ export const QualityPlanService = {
   },
 
   /**
-   * Signs several steps of the plan in force in one column at once (ADR-075), each as `signOff` would, with the same
+   * Signs several steps of the plan in force in one column at once (ADR-076), each as `signOff` would, with the same
    * remark if one is given: all of them or none. Any kind of check may be signed so.
    * @throws {ApiError} as `signOff`, naming the step refused; VALIDATION_ERROR for a step not on the plan, or none given.
    */
@@ -794,13 +794,13 @@ export const QualityPlanService = {
       const existing = await tx.qualityPlanSignOff.findUnique({ where: { stepId_party: { stepId, party } }, select: { id: true, signedById: true, remark: true } });
       if (!existing) throw Errors.notFound('Sign-off');
       if (existing.signedById !== actorId) throw Errors.forbidden('A clearance is taken back only by whoever gave it.');
-      // ADR-074: B and C were signed on the strength of A.
+      // ADR-075: B and C were signed on the strength of A.
       const after = takeBackRefusal((await loadStepForSigning(stepId, tx))!, party);
       if (after) throw Errors.invalidState(after);
       // Only while they may still sign the column: a client's person no longer given the project, or anyone whose role
       // changed, can't take it back.
       await refuseUnlessSigner(party, actorId, plan.projectNumber, tx);
-      // ADR-085: a client's person who came by invite takes back only on the steps they are still invited to; a revoked
+      // ADR-086: a client's person who came by invite takes back only on the steps they are still invited to; a revoked
       // invite leaves what they signed in place.
       if (party === 'C') {
         const invited = await invitedStepsOf(tx, actorId, plan.projectNumber, plan.id);
@@ -813,7 +813,7 @@ export const QualityPlanService = {
   },
 
   /**
-   * Sends a step back to the Afrinov Workshop (ADR-074): the Quality Engineer or the Workshop Manager (ADR-084), not satisfied with what column A cleared,
+   * Sends a step back to the Afrinov Workshop (ADR-075): the Quality Engineer or the Workshop Manager (ADR-085), not satisfied with what column A cleared,
    * takes A's clearance back with a note of what to put right. Only while B is unsigned (and C, which follows A). Kept in
    * quality_step_send_backs with the clearance it took back, and audited on the plan.
    * @throws {ApiError} FORBIDDEN unless the Quality Engineer or the Workshop Manager; VALIDATION_ERROR without a note; INVALID_STATE unless the
@@ -853,7 +853,7 @@ export const QualityPlanService = {
     const draft = plans.find((p) => p.status === QualityPlanStatus.DRAFT);
     if (draft) return `Its quality plan Rev ${draft.revision} is still a draft: approve it or discard it`;
     const inForce = plans.find((p) => p.status === QualityPlanStatus.APPROVED);
-    // ADR-084: a plan signed by hand is cleared by its scan, whatever was signed in the system.
+    // ADR-085: a plan signed by hand is cleared by its scan, whatever was signed in the system.
     if (inForce?.signing === QualityPlanSigning.HAND) {
       return inForce._count.handCopies > 0 ? null : `Its quality plan (Rev ${inForce.revision}) is signed by hand: upload its signed scan`;
     }
@@ -865,7 +865,7 @@ export const QualityPlanService = {
   },
 
   /**
-   * Chooses how a plan is signed (ADR-084): in the system, column by column, or by hand with its scan uploaded. The
+   * Chooses how a plan is signed (ADR-085): in the system, column by column, or by hand with its scan uploaded. The
    * Quality Engineer or the Workshop Manager, on a draft or the plan in force of an open project; a plan with a
    * hand-signed scan stays signed by hand (revise it to change). Clearances given in the system stay either way.
    * @throws {ApiError} FORBIDDEN without the role; INVALID_STATE for a superseded plan, a closed project, or a scan.
@@ -887,7 +887,7 @@ export const QualityPlanService = {
   },
 
   /**
-   * Uploads the scan of the plan in force signed by hand (ADR-084): the Quality Engineer or the Workshop Manager, PDF,
+   * Uploads the scan of the plan in force signed by hand (ADR-085): the Quality Engineer or the Workshop Manager, PDF,
    * JPEG or PNG up to 10 MB. It clears the plan the moment it is uploaded; a later scan takes its place in the pack.
    * @throws {ApiError} FORBIDDEN without the role; VALIDATION_ERROR for an empty, too large or unknown file; INVALID_STATE
    * unless the plan in force of an open project, signed by hand.

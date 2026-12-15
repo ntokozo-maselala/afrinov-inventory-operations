@@ -1,4 +1,4 @@
-// ADR-085: the page an invite link opens. It shows what the client's person is
+// ADR-086: the page an invite link opens. It shows what the client's person is
 // invited to sign, makes their account (or takes their password) and opens the plan.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -42,7 +42,7 @@ beforeEach(() => {
   mockLogout.mockReset();
 });
 
-describe('The invite link (ADR-085)', () => {
+describe('The invite link (ADR-086)', () => {
   it('reads the token from the fragment', () => {
     expect(tokenFromHash('#abc_DEF-1')).toBe('abc_DEF-1');
     expect(tokenFromHash('')).toBe('');

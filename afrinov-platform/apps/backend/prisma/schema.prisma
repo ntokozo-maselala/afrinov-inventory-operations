@@ -907,7 +907,7 @@ model QualityPlan {
   sentBackNote      String?            @map("sent_back_note")
   sentBackById      String?            @map("sent_back_by_id")
   sentBackAt        DateTime?          @map("sent_back_at")
-  // Signed in the system column by column (ADR-061), or by hand with its scan uploaded (ADR-084).
+  // Signed in the system column by column (ADR-061), or by hand with its scan uploaded (ADR-085).
   signing           QualityPlanSigning @default(SYSTEM)
 
   project       Project                   @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
@@ -924,14 +924,14 @@ model QualityPlan {
   @@map("quality_plans")
 }
 
-// How a plan is signed (ADR-084): in the system, column by column (ADR-061), or by
+// How a plan is signed (ADR-085): in the system, column by column (ADR-061), or by
 // hand on the printed plan, its scan uploaded. The system's plan stays either way.
 enum QualityPlanSigning {
   SYSTEM
   HAND
 }
 
-// The scans of a plan signed by hand (ADR-084): only added; the latest is the plan as
+// The scans of a plan signed by hand (ADR-085): only added; the latest is the plan as
 // signed, and clears it the moment it is uploaded. PDF, JPEG or PNG up to 10 MB.
 model QualityPlanHandCopy {
   id           String   @id @default(uuid())
@@ -951,7 +951,7 @@ model QualityPlanHandCopy {
 }
 
 // An invite to a client's person to sign chosen steps of the plan in force in
-// column C (ADR-085). Its link carries a token whose SHA-256 alone is kept; the
+// column C (ADR-086). Its link carries a token whose SHA-256 alone is kept; the
 // person accepting it sets their password (or gives it, with a client account
 // already), is given the project, and signs only the steps of their invites on
 // the plan in force. Expires after 7 days unless accepted; sent again with a new
@@ -981,7 +981,7 @@ model QualityPlanClientInvite {
   @@map("quality_plan_client_invites")
 }
 
-/// A step of the plan an invite asks the client's person to sign (ADR-085).
+/// A step of the plan an invite asks the client's person to sign (ADR-086).
 model QualityPlanClientInviteStep {
   inviteId String @map("invite_id")
   stepId   String @map("step_id")
@@ -1021,7 +1021,7 @@ model QualityPlanSignOff {
   @@map("quality_plan_sign_offs")
 }
 
-// A step sent back to the Afrinov Workshop by the Quality Engineer (ADR-074): column A's clearance is taken back with
+// A step sent back to the Afrinov Workshop by the Quality Engineer (ADR-075): column A's clearance is taken back with
 // a note of what to put right, and kept here as it stood. Rows are only added; the step shows the latest until A signs again.
 model QualityStepSendBack {
   id           String   @id @default(uuid())
@@ -2568,7 +2568,7 @@ enum QualityRecordStatus {
 }
 
 // The data pack section a document goes in, as the Index lists them.
-// The data pack's document sections (ADR-079): one list for every project, the
+// The data pack's document sections (ADR-080): one list for every project, the
 // eleven it started with and any added since, by Quality or the workshop while
 // filing. Retired, never deleted: a record or an index item may still name one.
 // Labels are unique whatever their case (quality_document_sections_label_ci_key).

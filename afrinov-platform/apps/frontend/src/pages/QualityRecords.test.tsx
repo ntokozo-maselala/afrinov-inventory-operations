@@ -31,7 +31,7 @@ const record = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 let current: ReturnType<typeof record>;
-/** A handwritten sheet of a pressure test, as its record lists it (ADR-083). */
+/** A handwritten sheet of a pressure test, as its record lists it (ADR-084). */
 const handwritten = (id: string, fileName: string) => ({ id, fileName, contentType: 'application/pdf', size: 9, uploadedAt: '2026-10-28T10:00:00.000Z', signedCopy: true, uploadedBy: { id: 'u-qe', name: 'M. Khoza' } });
 const planFigures = { stages: [{ steps }], client: 'Northam Platinum', clientOrderNumber: '4500606170', item: 'Hot Air Distribution Outlet Manifold', quantity: '90', drawingNumber: 'AFRI-05CB-032-D002' };
 let plansNow: { approved: typeof planFigures | null; draft: typeof planFigures | null };
@@ -163,7 +163,7 @@ describe("A project's records", () => {
     const dialog = await screen.findByRole('form', { name: 'New record' });
     fireEvent.change(within(dialog).getByLabelText(/^Kind/), { target: { value: 'DOCUMENT' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'File document' }));
-    // ADR-079: the project has an index, so the document is filed under one of its items open to records.
+    // ADR-080: the project has an index, so the document is filed under one of its items open to records.
     expect(await within(dialog).findByText('Choose the data pack index item the document is filed under.')).toBeInTheDocument();
     const item = within(dialog).getByLabelText(/^Data pack index item/);
     expect(within(item).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose…', 'Pickle and passivate', 'Add an item to the index…']);
@@ -183,7 +183,7 @@ describe("A project's records", () => {
     expect(await screen.findByText('Landed on /quality/AFRI-1404?tab=records&record=r-2')).toBeInTheDocument();
   });
 
-  it('files a document in a section before the project has an index, adding one not on the list (ADR-079)', async () => {
+  it('files a document in a section before the project has an index, adding one not on the list (ADR-080)', async () => {
     const base = mockGet.getMockImplementation()!;
     mockGet.mockImplementation(async (path: string) => (path === '/projects/AFRI-1404/data-pack-index' ? { signed: null, draft: null } : base(path)));
     renderRoutes('/quality/AFRI-1404/records/new?kind=DOCUMENT');
@@ -349,7 +349,7 @@ describe("A project's records", () => {
     // As kept before ADR-067: the cylinder's type instead of the test; it opens as a single acting cylinder test.
     const sheet = {
       serialNo: 'AFRI-1420 i', description: 'Cylinder', cylinderType: 'SINGLE_ACTING', bore: '82', rod: '80', stroke: '230', operatingPressure: '4', testPressure: '10', hydraulicFluid: 'ISO VG 46',
-      cycles: Array.from({ length: 5 }, () => ({ extendPressure: '', strokeAchieved: '', leakage: null, retracted: null, remarks: '' })), // retracted: as kept before ADR-083, ignored
+      cycles: Array.from({ length: 5 }, () => ({ extendPressure: '', strokeAchieved: '', leakage: null, retracted: null, remarks: '' })), // retracted: as kept before ADR-084, ignored
       staticTest: { testPressure: '', holdTime: '', pressureDrop: '', leakage: null, rodMovement: null },
       checks: {},
     };
@@ -357,7 +357,7 @@ describe("A project's records", () => {
     renderDialog();
     const dialog = await screen.findByRole('dialog', { name: /HCT-1404-001/ });
     let test = within(dialog).getByRole('region', { name: 'Pressure test' });
-    // ADR-083: the blank sheet is printed for the floor, and nothing is submitted before its handwritten copy is uploaded.
+    // ADR-084: the blank sheet is printed for the floor, and nothing is submitted before its handwritten copy is uploaded.
     fireEvent.click(within(dialog).getByRole('button', { name: 'Print blank test sheet' }));
     expect(mockDownload).toHaveBeenCalledWith('/quality-records/r-1/print', 'HCT-1404-001.pdf');
     expect(within(test).getByRole('button', { name: 'Submit' })).toBeDisabled();
@@ -449,7 +449,7 @@ describe("A project's records", () => {
     const listed = within(test).getByRole('region', { name: 'Attempts' });
     expect(within(listed).getByText(/AFRI-1420 ii: fail, NCR-1404-001/)).toBeInTheDocument();
     expect(within(listed).getByText('AFRI-1420 i: pass')).toBeInTheDocument();
-    // ADR-083: attempt 1 keeps its own handwritten sheet; the retest waits for a new one.
+    // ADR-084: attempt 1 keeps its own handwritten sheet; the retest waits for a new one.
     expect(within(listed).getByRole('button', { name: 'sheet-1.pdf' })).toBeInTheDocument();
     expect(within(test).getByRole('button', { name: 'Submit' })).toBeDisabled();
     expect(within(test).getByText(/Upload the handwritten sheet of attempt 2 first/)).toBeInTheDocument();
@@ -458,7 +458,7 @@ describe("A project's records", () => {
     expect(within(test).queryByText(/Still to fill in: AFRI-1420 i: /)).not.toBeInTheDocument();
   });
 
-  it('issues the certificate of a submitted test, the Quality Engineer or the Workshop Manager standing in, and takes no signed copy before it (ADR-083)', async () => {
+  it('issues the certificate of a submitted test, the Quality Engineer or the Workshop Manager standing in, and takes no signed copy before it (ADR-084)', async () => {
     const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1420 i', description: 'Cylinder', result: 'PASS', failures: [] }] }];
     const submitted = { kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'PENDING', title: 'Hydraulic cylinder test, AFRI-1420 i', files: [handwritten('f-h1', 'sheet-1.pdf')],
       fields: { sheets: [], attempts, technician: 'S. Phiri', testDate: '2026-10-28', signatures: { technician: { name: 'S. Phiri', on: '2026-10-28' }, verified: { byId: 'u-qe', by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' } } } };
@@ -481,13 +481,13 @@ describe("A project's records", () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-records/r-1/actions', { action: 'ISSUE' }));
   });
 
-  it('shows an issued certificate, prints it to sign by hand and takes its signed scan (ADR-083)', async () => {
+  it('shows an issued certificate, prints it to sign by hand and takes its signed scan (ADR-084)', async () => {
     const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1420 i', description: 'Cylinder', result: 'PASS', failures: [] }] }];
     const issued = { kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'CLOSED', title: 'Hydraulic cylinder test, AFRI-1420 i', files: [handwritten('f-h1', 'sheet-1.pdf')],
       fields: { sheets: [], attempts, technician: 'S. Phiri', testDate: '2026-10-28', certificate: { number: 'AFRI-PTC-1404-001', issuedAt: '2026-10-29T08:00:00.000Z', byId: 'u-wm', by: 'D. Mokoena', as: 'WORKSHOP_MANAGER' } } };
     expect(recordActions(record(issued) as never, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ uploadSigned: true, uploadSheet: false });
     expect(recordActions(record(issued) as never, { id: 'u-x', roles: ['STOREMAN'] })).toMatchObject({ uploadSigned: false });
-    // Closed before ADR-083 by its signed release: no certificate, nothing more to upload.
+    // Closed before ADR-084 by its signed release: no certificate, nothing more to upload.
     expect(recordActions(record({ ...issued, fields: { sheets: [] } }) as never, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ uploadSigned: false });
     current = record(issued);
     renderDialog();
@@ -505,7 +505,7 @@ describe("A project's records", () => {
     await waitFor(() => expect(mockSigned).toHaveBeenCalledWith('r-1', scan));
   });
 
-  it('shows the signed scan of the certificate once uploaded, badged apart from the sheets (ADR-086)', async () => {
+  it('shows the signed scan of the certificate once uploaded, badged apart from the sheets (ADR-087)', async () => {
     const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1420 i', description: 'Cylinder', result: 'PASS', failures: [] }] }];
     current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'CLOSED', title: 'Hydraulic cylinder test, AFRI-1420 i', files: [handwritten('f-h1', 'sheet-1.pdf'), handwritten('f-c1', 'certificate signed.pdf')],
       fields: { sheets: [], attempts, certificate: { number: 'AFRI-PTC-1404-001', issuedAt: '2026-10-29T08:00:00.000Z', byId: 'u-qe', by: 'M. Khoza', as: 'QUALITY_ENGINEER' } } });
@@ -805,7 +805,7 @@ describe('A record', () => {
   });
 });
 
-// ADR-081: an item the document should go under, added to the index from the record form, and the record kept.
+// ADR-082: an item the document should go under, added to the index from the record form, and the record kept.
 const { holdRecordDraft, takeRecordDraft } = await import('../lib/recordDraft');
 describe('Adding an index item from a new record', () => {
   function renderWithEditor(path: string) {

@@ -1,8 +1,8 @@
-// Real-HTTP + real-database tests for inviting a client's person to sign chosen steps of a plan (ADR-085): only the
+// Real-HTTP + real-database tests for inviting a client's person to sign chosen steps of a plan (ADR-086): only the
 // Quality Engineer or the Workshop Manager invites, to steps of the plan in force with a check in column C; the link
 // shows the invite and, accepted, makes a client account (or signs one in) given the project; that person signs only
 // the steps of their invites, while one given the project by an Admin signs every column-C step; an invite is sent
-// again with a new link, revoked, and expires; and the rollback of migration 112.
+// again with a new link, revoked, and expires; and the rollback of migration 117.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -10,8 +10,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ADMIN_EMAIL, client, clientPerson, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
-const ROLLBACK_112 = resolve(process.cwd(), 'prisma/rollbacks/20260101000112_client_invites.sql');
-const MIGRATION_112 = resolve(process.cwd(), 'prisma/migrations/20260101000112_client_invites/migration.sql');
+const ROLLBACK_117 = resolve(process.cwd(), 'prisma/rollbacks/20260101000117_client_invites.sql');
+const MIGRATION_117 = resolve(process.cwd(), 'prisma/migrations/20260101000117_client_invites/migration.sql');
 class LookedOnly extends Error {}
 const statements = (file: string) => readFileSync(file, 'utf8').split(/;\s*$/m).map((s) => s.trim()).filter((s) => s.replace(/--.*$/gm, '').trim());
 
@@ -21,7 +21,7 @@ interface Plan { id: string; revision: number; status: string; stages: Array<{ n
 interface Invite { id: string; email: string; state: string; steps: Array<{ id: string; number: string }>; invitedBy: { id: string } }
 interface ApiErrorBody { error: { code: string; message: string; details?: Record<string, unknown> } }
 
-describe("Inviting a client's person to sign chosen steps (ADR-085)", () => {
+describe("Inviting a client's person to sign chosen steps (ADR-086)", () => {
   const run = runId();
   const projectNumber = `AFRI-${parseInt(run, 16) + 11}`;
   let server: TestServer;
@@ -236,13 +236,13 @@ describe("Inviting a client's person to sign chosen steps (ADR-085)", () => {
     expect((await sign(guestApi, sameStep)).status).toBe(403);
   });
 
-  it('rolls migration 112 back and forward again, inside a transaction it then undoes', async () => {
+  it('rolls migration 117 back and forward again, inside a transaction it then undoes', async () => {
     const tables = async (db: Pick<typeof prisma, '$queryRaw'>) => Number((await db.$queryRaw<Array<{ n: bigint }>>`SELECT count(*) AS n FROM pg_tables WHERE tablename IN ('quality_plan_client_invites', 'quality_plan_client_invite_steps')`)[0]!.n);
     const attempt = prisma.$transaction(async (tx) => {
-      for (const s of statements(ROLLBACK_112)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_117)) await tx.$executeRawUnsafe(s);
       expect(await tables(tx)).toBe(0);
-      for (const s of statements(ROLLBACK_112)) await tx.$executeRawUnsafe(s);
-      for (const s of statements(MIGRATION_112)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(ROLLBACK_117)) await tx.$executeRawUnsafe(s);
+      for (const s of statements(MIGRATION_117)) await tx.$executeRawUnsafe(s);
       expect(await tables(tx)).toBe(2);
       throw new LookedOnly();
     }, { timeout: 30_000 });

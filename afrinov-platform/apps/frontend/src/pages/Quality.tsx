@@ -10,7 +10,7 @@
 // it back (ADR-055). The plan in force is signed here, column by column
 // (ADR-061), or, if the Quality Engineer or the Workshop Manager chooses, by hand:
 // printed with its clearances blank, signed on the floor and its scan uploaded,
-// which clears it; the plan here stays the roadmap for filing (ADR-084).
+// which clears it; the plan here stays the roadmap for filing (ADR-085).
 // QualityWaiting (/quality/waiting,
 // "Approvals"): the plans and records waiting on this person.
 // The server decides every rule; this page only offers what it would allow.
@@ -75,7 +75,7 @@ export function QualityPlans() {
     {
       // ADR-061: the plan in force is signed in the system; how far, against what it asks for.
       key: 'signed', header: 'Signed', width: '13rem',
-      // ADR-084: a plan signed by hand is cleared by its scan.
+      // ADR-085: a plan signed by hand is cleared by its scan.
       render: (p) => (p.status !== 'APPROVED' ? <span className="text-surface-500">—</span>
         : p.signedByHand ? <Badge tone="success" dot>Signed by hand</Badge>
           : p.signing === 'HAND' ? <span className="text-sm text-warning-700">By hand: scan to upload</span>
@@ -91,7 +91,7 @@ export function QualityPlans() {
         description="Each project's Quality Control Plan: the steps it is made in and who checks each one. Once approved, each step is signed here by the workshop, Quality and the client."
         actions={(
           <>
-            {/* ADR-079: the shared list of data pack sections. */}
+            {/* ADR-080: the shared list of data pack sections. */}
             <Button variant="secondary" onClick={() => navigate('/quality/sections')}>Data pack sections</Button>
             {canDraft && <Button variant="primary" leadingIcon={<Icon.Plus size={14} />} onClick={() => setCreating(true)}>New plan</Button>}
           </>
@@ -229,7 +229,7 @@ export function ProjectQuality() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   // ADR-066: the step and column being signed, asked for an optional remark first.
   const [toSign, setToSign] = useState<{ stepId: string; party: QualityParty } | null>(null);
-  // ADR-074: the step the Quality Engineer is sending back to the workshop, and a record opened from the plan.
+  // ADR-075: the step the Quality Engineer is sending back to the workshop, and a record opened from the plan.
   const [toSendBack, setToSendBack] = useState<string | null>(null);
   // The record to open on the Records tab (from the link's ?record=), opened once:
   // choosing a tab clears it, so coming back to Records later doesn't open it again.
@@ -249,7 +249,7 @@ export function ProjectQuality() {
   // The columns this person signs on the plan in force (ADR-061); a client's person sees the plan alone.
   const signs = partiesSignedBy(user);
   const client = isClientOnly(user?.roles);
-  // ADR-084: the Quality Engineer or the Workshop Manager chooses how it is signed, uploads its scan and sends a step back.
+  // ADR-085: the Quality Engineer or the Workshop Manager chooses how it is signed, uploads its scan and sends a step back.
   const handSigner = canSignByHand(user);
 
   if (project.data && !canView) return <NoAccess title="Quality plan" action="see this project's quality plan" section={{ label: 'Projects', to: `/projects/${enc}` }} />;
@@ -297,7 +297,7 @@ export function ProjectQuality() {
     }
   }
 
-  /** Signs several steps in one column at once, all or none (ADR-075). */
+  /** Signs several steps in one column at once, all or none (ADR-076). */
   async function signMany(party: QualityParty, stepIds: string[], remark: string | null): Promise<boolean> {
     if (!shown) return false;
     setBusy(true);
@@ -343,14 +343,14 @@ export function ProjectQuality() {
                 onClick={() => void downloadFrom(`/quality-plans/${shown.id}/print`, `${shown.number} QCP Rev ${shown.revision}.pdf`).catch((e: Error) => toast.error('Print failed', e.message))}
               >Print</Button>
             )}
-            {/* ADR-084: the plan with its clearance columns blank, to be signed on the floor. */}
+            {/* ADR-085: the plan with its clearance columns blank, to be signed on the floor. */}
             {shown.status === 'APPROVED' && shown.signing === 'HAND' && !client && (
               <Button
                 size="sm" variant="secondary"
                 onClick={() => void downloadFrom(`/quality-plans/${shown.id}/print?blank=true`, `${shown.number} QCP Rev ${shown.revision} to sign by hand.pdf`).catch((e: Error) => toast.error('Print failed', e.message))}
               >Print to sign by hand</Button>
             )}
-            {/* ADR-085: invite a client's person to sign chosen steps in column C. */}
+            {/* ADR-086: invite a client's person to sign chosen steps in column C. */}
             {handSigner && !closed && !client && shown.status === 'APPROVED' && (
               <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: 'invite' })}>Invite client</Button>
             )}
@@ -549,7 +549,7 @@ function SendBackDialog({ plan, onClose, onSent }: { plan: QualityPlan; onClose:
   );
 }
 
-/** Sends a step back to the Afrinov Workshop (ADR-074): column A's clearance is taken back with what to put right. */
+/** Sends a step back to the Afrinov Workshop (ADR-075): column A's clearance is taken back with what to put right. */
 function StepSendBackDialog({ step, onClose, onSent }: { step: QualityStep; onClose: () => void; onSent: () => void }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -611,16 +611,16 @@ function SignDialog({ stepLabel, party, busy, onClose, onSign }: { stepLabel: st
 interface Signing {
   parties: QualityParty[]; userId: string; busy: boolean; projectNumber: string;
   onSign: (stepId: string, party: QualityParty) => void; onTakeBack: (stepId: string, party: QualityParty) => void;
-  /** ADR-074, ADR-084: the Quality Engineer or the Workshop Manager sends a step back to the workshop. */
+  /** ADR-075, ADR-085: the Quality Engineer or the Workshop Manager sends a step back to the workshop. */
   canSendBack: boolean;
   onSendBack: (stepId: string) => void;
-  /** ADR-075: several steps signed in one column at once; true once signed. */
+  /** ADR-076: several steps signed in one column at once; true once signed. */
   onSignMany: (party: QualityParty, stepIds: string[], remark: string | null) => Promise<boolean>;
-  /** ADR-085: a client's person who came by invite signs only these steps in column C; null for every one. */
+  /** ADR-086: a client's person who came by invite signs only these steps in column C; null for every one. */
   invitedSteps?: string[] | null;
 }
 
-/** This person clears this column of the step: their column, and in column C one of their invited steps (ADR-085). */
+/** This person clears this column of the step: their column, and in column C one of their invited steps (ADR-086). */
 function signsStep(signing: Signing | undefined, stepId: string, col: QualityParty): boolean {
   if (!signing?.parties.includes(col)) return false;
   return col !== 'C' || !signing.invitedSteps || signing.invitedSteps.includes(stepId);
@@ -628,14 +628,14 @@ function signsStep(signing: Signing | undefined, stepId: string, col: QualityPar
 
 const COLUMN_OF: Record<QualityParty, 'workshopCheck' | 'qualityCheck' | 'clientCheck'> = { A: 'workshopCheck', B: 'qualityCheck', C: 'clientCheck' };
 
-/** The steps a party may sign now: asked of them, not signed, nothing holding it (ADR-075). */
+/** The steps a party may sign now: asked of them, not signed, nothing holding it (ADR-076). */
 function readyFor(plan: QualityPlan, party: QualityParty): QualityStep[] {
   return plan.stages.flatMap((st) => st.steps).filter((s) => s[COLUMN_OF[party]] !== null && !s.signOffs?.[party] && !s.waiting?.[party]
-    // ADR-085: an invited client's person, only the steps of their invites.
+    // ADR-086: an invited client's person, only the steps of their invites.
     && (party !== 'C' || !plan.invitedSteps || plan.invitedSteps.includes(s.id)));
 }
 
-/** Ready to sign (ADR-075): the steps this person may sign now, ticked and signed together, any kind of check. */
+/** Ready to sign (ADR-076): the steps this person may sign now, ticked and signed together, any kind of check. */
 function ReadyToSign({ plan, signing, onClose }: { plan: QualityPlan; signing: Signing; onClose: () => void }) {
   const parties = signing.parties.filter((p) => readyFor(plan, p).length > 0);
   const [chosenParty, setParty] = useState<QualityParty | undefined>(parties[0]);
@@ -699,7 +699,7 @@ function ReadyToSign({ plan, signing, onClose }: { plan: QualityPlan; signing: S
   );
 }
 
-/** One step of the plan in force, side by side with the table (ADR-075): its records, columns and what waits. */
+/** One step of the plan in force, side by side with the table (ADR-076): its records, columns and what waits. */
 function StepPanel({ step, signing, onOpenRecord, onClose }: { step: QualityStep; signing?: Signing; onOpenRecord?: (id: string) => void; onClose: () => void }) {
   return (
     <Drawer open onClose={onClose} width="md" title={`Step ${step.number}`} description={step.description}>
@@ -741,7 +741,7 @@ function StepPanel({ step, signing, onOpenRecord, onClose }: { step: QualityStep
             );
           })}
         </ul>
-        {/* ADR-074, ADR-084: the Quality Engineer or the Workshop Manager sends it back while A is signed and B and C are not, whether or not B asks anything. */}
+        {/* ADR-075, ADR-085: the Quality Engineer or the Workshop Manager sends it back while A is signed and B and C are not, whether or not B asks anything. */}
         {signing?.canSendBack && step.signOffs?.A && !step.signOffs?.B && !step.signOffs?.C && (
           <button type="button" className="text-xs text-surface-600 underline hover:text-danger-700 mt-1" disabled={signing.busy} onClick={() => signing.onSendBack(step.id)}>Send back to the workshop</button>
         )}
@@ -752,7 +752,7 @@ function StepPanel({ step, signing, onOpenRecord, onClose }: { step: QualityStep
 }
 
 /**
- * How the plan is signed (ADR-084): in the system, column by column, or by hand. Signed by hand, it is printed with its
+ * How the plan is signed (ADR-085): in the system, column by column, or by hand. Signed by hand, it is printed with its
  * clearances blank, signed on the floor and its scan uploaded, which clears it at once; the plan here stays the
  * roadmap for filing records, and may still be signed in the system (a client's remarks, column C). The checks before
  * uploading warn; they don't stop the upload.
@@ -852,7 +852,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** A new invite's link, shown once (ADR-085): to copy into the sender's own email, with the message ready to paste. */
+/** A new invite's link, shown once (ADR-086): to copy into the sender's own email, with the message ready to paste. */
 function InviteLinkView({ link, message, email, expiresAt }: { link: string; message: string; email: string; expiresAt: string }) {
   const toast = useToast();
   const copy = async (text: string, what: string) => {
@@ -879,7 +879,7 @@ function InviteLinkView({ link, message, email, expiresAt }: { link: string; mes
 }
 
 /**
- * Invites a client's person to sign chosen steps of the plan in force (ADR-085): the steps with a check in column C,
+ * Invites a client's person to sign chosen steps of the plan in force (ADR-086): the steps with a check in column C,
  * ticked, and the address. The link comes back once, to copy into the sender's own email.
  */
 function InviteClientDialog({ plan, sender, onClose, onSent }: { plan: QualityPlan; sender: string; onClose: () => void; onSent: () => void }) {
@@ -968,7 +968,7 @@ function InviteClientDialog({ plan, sender, onClose, onSent }: { plan: QualityPl
   );
 }
 
-/** The plan's invites to the client's people (ADR-085): who, which steps, where each stands; sent again or revoked. */
+/** The plan's invites to the client's people (ADR-086): who, which steps, where each stands; sent again or revoked. */
 function ClientInvitesPanel({ plan, canManage }: { plan: QualityPlan; canManage: boolean }) {
   const toast = useToast();
   const { user } = useAuth();
@@ -1128,7 +1128,7 @@ function PlanView({ plan, signing, onOpenRecord }: { plan: QualityPlan; signing?
   );
 }
 
-/** A step's verification document, with the records on it (ADR-074): what shows it was done, and its NCRs. */
+/** A step's verification document, with the records on it (ADR-075): what shows it was done, and its NCRs. */
 function StepRecords({ step, signing, onOpenRecord }: { step: QualityStep; signing?: Signing; onOpenRecord?: (id: string) => void }) {
   const records = (step.records ?? []).filter((r) => r.status !== 'WITHDRAWN');
   const evidence = records.some((r) => r.evidence);
@@ -1198,12 +1198,12 @@ function StageRows({ stage, signed, signing, onOpenRecord, onOpenStep }: { stage
             const off = s.signOffs?.[col];
             const asked = s[party.key] !== null;
             const mine = signsStep(signing, s.id, col);
-            // ADR-074: why it can't be signed yet, as the server words it.
+            // ADR-075: why it can't be signed yet, as the server words it.
             const waiting = s.waiting?.[col];
             // Column A is taken back only while nothing stands on it.
             const standsOnA = col === 'A' && !!(s.signOffs?.B || s.signOffs?.C);
             // The Quality Engineer or the Workshop Manager may send the step back while A is signed and B and C are not,
-            // whether or not column B has a check of its own (the server asks only that; ADR-074, ADR-084).
+            // whether or not column B has a check of its own (the server asks only that; ADR-075, ADR-085).
             const sendBack = col === 'B' && !!signing?.canSendBack && !!s.signOffs?.A && !off && !s.signOffs?.C;
             return (
               <td key={`sign-${party.key}`} className="p-2 text-center">
@@ -1457,7 +1457,7 @@ function ReviseDialog({ plan, onClose, onSaved }: { plan: QualityPlan; onClose: 
 /**
  * Approvals (/quality/waiting): plans to approve for the Workshop Manager and the Director, plans sent back for
  * those who draft (ADR-055), and records waiting for a decision. The data pack index waits on nobody: the Quality
- * Engineer alone signs it off (ADR-076).
+ * Engineer alone signs it off (ADR-077).
  */
 export function QualityWaiting() {
   const { hasPermission } = usePermissions();

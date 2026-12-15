@@ -1,5 +1,5 @@
 // Invites to a client's person to sign chosen steps of the plan in force in
-// column C (ADR-085). The Quality Engineer or the Workshop Manager picks the
+// column C (ADR-086). The Quality Engineer or the Workshop Manager picks the
 // steps (each with a check in column C) and the address; the system makes a link,
 // which they copy into their own email: the platform sends no mail. Only the
 // token's SHA-256 is kept. The person opening the link sees the project, the plan
@@ -68,7 +68,7 @@ async function refuseUnusableAddress(email: string, tx: Prisma.TransactionClient
 
 export const ClientInviteService = {
   /**
-   * Invites a client's person to sign the chosen steps of the plan in force (ADR-085). Each step must be on the plan
+   * Invites a client's person to sign the chosen steps of the plan in force (ADR-086). Each step must be on the plan
    * and have a check in column C. One waiting invite per address per plan: send that one again, or revoke it.
    * @returns the invite and the token for its link, shown once.
    * @throws {ApiError} FORBIDDEN without the role; VALIDATION_ERROR for no steps, a step not on the plan or with no

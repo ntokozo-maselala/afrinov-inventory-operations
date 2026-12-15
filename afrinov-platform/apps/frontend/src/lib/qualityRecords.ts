@@ -3,7 +3,7 @@
 
 export type RecordKind = 'NCR' | 'CONCESSION' | 'TECHNICAL_QUERY' | 'COC' | 'DOCUMENT' | 'INSPECTION_REPORT' | 'INSPECTION_REQUEST' | 'CYLINDER_TEST';
 export type RecordStatus = 'OPEN' | 'CORRECTED' | 'CLOSED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'ANSWERED' | 'ISSUED' | 'FILED' | 'WITHDRAWN';
-/** A data pack section's code, from the shared list (ADR-079): DRAWING, MATERIAL_CERTIFICATE, … and any added since. */
+/** A data pack section's code, from the shared list (ADR-080): DRAWING, MATERIAL_CERTIFICATE, … and any added since. */
 export type DocumentSection = string;
 
 /** GET /quality-document-sections: one list for every project, retired sections kept (active false). */
@@ -84,7 +84,7 @@ export const KIND_SHORT: Record<RecordKind, string> = { NCR: 'NCR', CONCESSION: 
 /**
  * Printed from the system, signed and stamped on paper, the signed copy uploaded (ADR-054). A concession (ADR-062) and
  * an inspection report (ADR-064) are signed on screen; a pressure test takes its handwritten sheets while open, and
- * once issued its certificate signed by hand (ADR-083, ADR-086, `certificateScans`).
+ * once issued its certificate signed by hand (ADR-084, ADR-087, `certificateScans`).
  */
 export const SIGNED_FORMS: RecordKind[] = ['COC'];
 /** The reports prepared from a request (ADR-063, ADR-065). */
@@ -153,7 +153,7 @@ function distance(a: string, b: string): number {
 }
 
 /**
- * The sections a new name is like (ADR-079), so a section isn't added twice under two spellings: the same name, a
+ * The sections a new name is like (ADR-080), so a section isn't added twice under two spellings: the same name, a
  * name differing by a slip of the keys, one holding the other's words whole, or one sharing a word that tells sections apart ("Hardness" in "Hardness
  * tests" and "Hardness reports"). Retired ones count too: restoring one beats adding it again.
  */
@@ -186,7 +186,7 @@ const EVENT_LABEL: Record<string, string> = {
   CLOSE: 'Closed', FILE_UNDER: 'Filed under another index item', APPROVE: 'Recorded as approved', REJECT: 'Recorded as rejected', ANSWER: 'Answered', WITHDRAW: 'Withdrawn', ADD_FILE: 'File added', REMOVE_FILE: 'File removed',
 };
 export const eventLabel = (action: string, data: unknown) => {
-  // ADR-083: a pressure test's certificate, by its number and the role it was issued in.
+  // ADR-084: a pressure test's certificate, by its number and the role it was issued in.
   const certificate = (data as { certificate?: string } | null)?.certificate;
   if (action === 'ISSUE' && certificate) return `Certificate ${certificate} issued${(data as { as?: string }).as === 'WORKSHOP_MANAGER' ? ' by the Workshop Manager, for Quality' : ''}`;
   const as = (data as { as?: string } | null)?.as;
@@ -255,15 +255,15 @@ export function recordActions(record: QualityRecord, user: User) {
     approveRows: concessionRowsFor(record, user),
     rejectAs: concessionRejectRow(record, user),
     answer: record.kind === 'TECHNICAL_QUERY' && record.status === 'OPEN' && qe,
-    // A pressure test prints its blank sheet while open and its certificate once issued (ADR-083).
+    // A pressure test prints its blank sheet while open and its certificate once issued (ADR-084).
     print: PRINTED_FORMS.includes(record.kind) && (!cylinder || record.status !== 'WITHDRAWN'),
-    // ADR-086: a pressure test's certificate, once issued, is signed by hand and its scan uploaded.
+    // ADR-087: a pressure test's certificate, once issued, is signed by hand and its scan uploaded.
     uploadSigned: (qe || wm) && ((SIGNED_FORMS.includes(record.kind) && record.status === 'ISSUED') || (cylinder && record.status === 'CLOSED' && !!record.fields.certificate)),
-    // ADR-083: the handwritten sheet of the attempt being entered, uploaded while the test is open.
+    // ADR-084: the handwritten sheet of the attempt being entered, uploaded while the test is open.
     uploadSheet: cylinder && record.status === 'OPEN' && (qe || wm),
     enterCylinder: cylinder && record.status === 'OPEN' && qe,
     sendBackCylinder: cylinder && record.status === 'PENDING' && qe,
-    // ADR-083: the certificate, by the Quality Engineer or the Workshop Manager standing in, once every item has passed.
+    // ADR-084: the certificate, by the Quality Engineer or the Workshop Manager standing in, once every item has passed.
     issueCertificate: cylinder && record.status === 'PENDING' && (qe || wm),
     closeReport: report && record.status === 'OPEN' && qe && onPaper,
     measure: report && record.status === 'OPEN' && qe && !onPaper,

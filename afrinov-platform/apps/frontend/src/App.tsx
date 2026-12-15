@@ -18,7 +18,7 @@ function importPage(
 }
 
 const Login = importPage(() => import('./pages/Login').then(m => ({ default: m.Login })));
-// ADR-085: the page an invite link opens, signed in or not.
+// ADR-086: the page an invite link opens, signed in or not.
 const ClientInvite = importPage(() => import('./pages/ClientInvite').then(m => ({ default: m.ClientInvite })));
 const Dashboard = importPage(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
 

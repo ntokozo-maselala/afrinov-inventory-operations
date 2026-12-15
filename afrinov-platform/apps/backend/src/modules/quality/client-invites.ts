@@ -1,4 +1,4 @@
-// Invites to a client's person to sign chosen steps of a plan (ADR-085): the
+// Invites to a client's person to sign chosen steps of a plan (ADR-086): the
 // token in the link and the one rule of which steps such a person signs. Kept
 // apart from the invite service so the plan's signing reads it without a cycle.
 import { createHash, randomBytes } from 'node:crypto';
@@ -29,7 +29,7 @@ export function inviteState(i: { acceptedAt: Date | null; revokedAt: Date | null
 }
 
 /**
- * The steps of the plan a client's person may sign in column C (ADR-085): null when they came by no invite on the
+ * The steps of the plan a client's person may sign in column C (ADR-086): null when they came by no invite on the
  * project (given it by an Admin, ADR-061), so every column-C step is theirs; otherwise the steps of their accepted
  * invites on this plan that are not revoked. An invite on an earlier revision gives nothing on the plan in force,
  * and a revoked one takes its steps away without opening the rest.

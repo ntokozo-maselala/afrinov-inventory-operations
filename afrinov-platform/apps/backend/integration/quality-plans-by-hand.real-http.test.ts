@@ -1,4 +1,4 @@
-// Real-HTTP + real-database tests for a Quality Control Plan signed by hand (ADR-084): the Quality Engineer or the
+// Real-HTTP + real-database tests for a Quality Control Plan signed by hand (ADR-085): the Quality Engineer or the
 // Workshop Manager chooses the method; the plan in force prints with its clearance columns blank, is signed on the
 // floor, and its scan, uploaded by either of them, clears it the moment it is uploaded, for the project's completion
 // and the data pack's gaps; a scan keeps it signed by hand, a revision keeps the method, and a client's person sees
@@ -18,7 +18,7 @@ interface Plan {
 }
 interface ApiErrorBody { error: { code: string; message: string } }
 
-describe('A quality plan signed by hand over real HTTP (ADR-084)', () => {
+describe('A quality plan signed by hand over real HTTP (ADR-085)', () => {
   const run = runId();
   const projectNumber = `AFRI-${parseInt(run, 16) + 7}`;
   const otherProject = `AFRI-${parseInt(run, 16) + 8}`;
@@ -55,7 +55,7 @@ describe('A quality plan signed by hand over real HTTP (ADR-084)', () => {
   });
 
   afterAll(async () => {
-    // A plan takes its scans with it (migration 113); a scan alone is never deleted.
+    // A plan takes its scans with it (migration 118); a scan alone is never deleted.
     await prisma.qualityPlan.deleteMany({ where: { projectNumber: { in: [projectNumber, otherProject] } } });
     await server?.close();
   });
@@ -162,7 +162,7 @@ describe('A quality plan signed by hand over real HTTP (ADR-084)', () => {
     expect((await quality('GET', `/quality-plan-signed-copies/00000000-0000-0000-0000-000000000000`)).status).toBe(404);
   });
 
-  it('keeps the scans as uploaded: no change, no delete, no TRUNCATE (migration 113)', async () => {
+  it('keeps the scans as uploaded: no change, no delete, no TRUNCATE (migration 118)', async () => {
     const copyId = plan.signedCopies[0]!.id;
     await expect(prisma.qualityPlanHandCopy.update({ where: { id: copyId }, data: { fileName: 'other.pdf' } })).rejects.toThrow(/rows are only added/);
     await expect(prisma.qualityPlanHandCopy.delete({ where: { id: copyId } })).rejects.toThrow(/rows are only added/);
