@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>15/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=abfa9040f006 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=456ad136d7cc -->
 
 # Process: Quality Control of a Project
 
@@ -19,9 +19,10 @@ checked at each step of the job, the records that prove each step, and the
 data pack the client receives at the end. The plan, the concession, the
 request for inspection and the inspection report are signed in the system
 (ADR-061 to ADR-064), and so is the data pack index, by the Quality Engineer alone (ADR-071, ADR-076); the COC is printed, signed and stamped on paper, and its scan uploaded; a pressure test is written up by hand on the
-floor, its sheet uploaded, and certified in the system (ADR-083); a plan may
+floor, its sheet uploaded, and certified by a certificate signed by hand,
+its scan uploaded (ADR-083, ADR-086); a plan may
 instead be signed by hand, its scan uploaded (ADR-084). Nothing here moves stock.
-Decisions: ADR-049 to ADR-059 and ADR-061 to ADR-085; the plan
+Decisions: ADR-049 to ADR-059 and ADR-061 to ADR-086; the plan
 and its status: the
 [Quality Control Roadmap](../13-project-management/roadmaps/quality-control-roadmap.md).
 
@@ -207,8 +208,9 @@ drawing. A COC needs an approved plan.
      their result and date. Once every item has passed (PENDING) the Quality
      Engineer, or the Workshop Manager standing in, issues the pressure test
      certificate (`AFRI-PTC-<job>-NNN`), which closes it; a test with a
-     failed item is never certified. The certificate (ADR-086) is one page
-     for the whole test: the job, each item with its test, test pressure,
+     failed item is never certified. The certificate (ADR-086) is one
+     certificate for the whole test (on one page, continued only when its
+     items fill it): the job, each item with its test, test pressure,
      date and result, and the statement, with no readings. It is printed and
      signed by hand, approved for release by the Workshop Manager and
      certified by the Quality Engineer, and its scan uploaded as the test's

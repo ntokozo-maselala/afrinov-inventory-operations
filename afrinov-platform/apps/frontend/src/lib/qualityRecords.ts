@@ -84,7 +84,7 @@ export const KIND_SHORT: Record<RecordKind, string> = { NCR: 'NCR', CONCESSION: 
 /**
  * Printed from the system, signed and stamped on paper, the signed copy uploaded (ADR-054). A concession (ADR-062) and
  * an inspection report (ADR-064) are signed on screen; a pressure test takes its handwritten sheets while open, and
- * once issued its certificate signed by hand (ADR-083, `certificateScans`).
+ * once issued its certificate signed by hand (ADR-083, ADR-086, `certificateScans`).
  */
 export const SIGNED_FORMS: RecordKind[] = ['COC'];
 /** The reports prepared from a request (ADR-063, ADR-065). */
@@ -257,7 +257,7 @@ export function recordActions(record: QualityRecord, user: User) {
     answer: record.kind === 'TECHNICAL_QUERY' && record.status === 'OPEN' && qe,
     // A pressure test prints its blank sheet while open and its certificate once issued (ADR-083).
     print: PRINTED_FORMS.includes(record.kind) && (!cylinder || record.status !== 'WITHDRAWN'),
-    // ADR-083: a pressure test's certificate, once issued, is signed by hand and its scan uploaded.
+    // ADR-086: a pressure test's certificate, once issued, is signed by hand and its scan uploaded.
     uploadSigned: (qe || wm) && ((SIGNED_FORMS.includes(record.kind) && record.status === 'ISSUED') || (cylinder && record.status === 'CLOSED' && !!record.fields.certificate)),
     // ADR-083: the handwritten sheet of the attempt being entered, uploaded while the test is open.
     uploadSheet: cylinder && record.status === 'OPEN' && (qe || wm),

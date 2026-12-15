@@ -386,8 +386,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   removable), leakage and the pressure drop take N/A, and there is no Retracted
   column; once every item has passed, `ISSUE` (Quality Engineer, or Workshop
   Manager standing in) writes `fields.certificate` (`AFRI-PTC-<job>-NNN`,
-  `certificateNumber`) and closes it. The certificate (ADR-086) is one page for
-  the test, each item with its test pressure and no readings, signed by hand
+  `certificateNumber`) and closes it. The certificate (ADR-086) is one for the
+  whole test (continued over a page only when its items fill one), each item with its test pressure and no readings, signed by hand
   (Workshop Manager for release, Quality Engineer to certify); its scan is
   uploaded as a signed copy of the closed test (`certificateScans`: a signed
   copy that is no attempt's sheet), and in the pack the latest scan goes in,

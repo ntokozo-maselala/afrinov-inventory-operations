@@ -108,10 +108,11 @@ describe('Quality Control Plans over real HTTP', () => {
   }
   const get = (token: string, path: string) => fetch(`http://127.0.0.1:${server.port}/api/v1${path}`, { headers: { authorization: `Bearer ${token}` } });
   /** A PDF served (200), read to its end. */
-  const printedOk = async (token: string, path: string) => {
+  // The status and the file's first bytes, so a failure shows a 403 or 500 as it came.
+  const printed = async (token: string, path: string) => {
     const res = await get(token, path);
     const body = Buffer.from(await res.arrayBuffer());
-    return res.status === 200 && body.subarray(0, 5).toString('latin1') === '%PDF-';
+    return `${res.status} ${body.subarray(0, 5).toString('latin1')}`;
   };
 
   beforeAll(async () => {
@@ -342,7 +343,7 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(Buffer.from(await sheet.arrayBuffer()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     // The project's own manager prints it too; a store controller doesn't see it.
     // Each PDF is read to the end: one left unread holds its response open, and the server's close waits for it.
-    expect(await printedOk(managerToken, `/quality-plans/${rev1.id}/print`)).toBe(true);
+    expect(await printed(managerToken, `/quality-plans/${rev1.id}/print`)).toBe('200 %PDF-');
     expect((await storeman('GET', `/quality-plans/${rev1.id}/print`)).status).toBe(403);
     const old = await get(qualityToken, `/quality-plans/${rev0.id}/print`);
     expect(old.status).toBe(409);
@@ -359,7 +360,7 @@ describe('Quality Control Plans over real HTTP', () => {
     expect((await customer.api('GET', `/quality-plans/${rev1.id}`)).status).toBe(200);
     expect((await customer.api('GET', `/projects/${projectNumber}/quality-plans`)).status).toBe(200);
     expect((await customer.api('GET', `/projects/${projectNumber}`)).status).toBe(200);
-    expect(await printedOk(customer.token, `/quality-plans/${rev1.id}/print`)).toBe(true);
+    expect(await printed(customer.token, `/quality-plans/${rev1.id}/print`)).toBe('200 %PDF-');
     // Nothing else, though many of these answer any other signed-in person.
     for (const path of ['/materials', '/suppliers', '/projects', `/projects/${closedProject}`, '/recipients', '/settings', `/projects/${projectNumber}/quality-records`, `/projects/${projectNumber}/data-pack`, '/quality-plans/waiting']) {
       expect((await customer.api('GET', path)).status, path).toBe(403);
@@ -589,7 +590,7 @@ describe('Quality Control Plans over real HTTP', () => {
     expect(bulk.body.stages.flatMap((st) => st.steps).find((st) => st.id === cStep.id)!.signOffs.C).toBeDefined();
     const done = await signWholePlan<Plan>((await quality<Plan>('GET', `/quality-plans/${rev1.id}`)).body, { A: workshop, B: quality, C: customer.api });
     expect(done.progress.cleared).toBe(done.progress.required);
-    expect(await printedOk(customer.token, `/quality-plans/${rev1.id}/print`)).toBe(true);
+    expect(await printed(customer.token, `/quality-plans/${rev1.id}/print`)).toBe('200 %PDF-');
   });
 
   it('discards an unwanted draft revision, and logs each step of a plan', async () => {

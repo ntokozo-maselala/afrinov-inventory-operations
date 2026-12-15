@@ -505,7 +505,7 @@ describe("A project's records", () => {
     await waitFor(() => expect(mockSigned).toHaveBeenCalledWith('r-1', scan));
   });
 
-  it('shows the signed scan of the certificate once uploaded (ADR-083)', async () => {
+  it('shows the signed scan of the certificate once uploaded, badged apart from the sheets (ADR-086)', async () => {
     const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1420 i', description: 'Cylinder', result: 'PASS', failures: [] }] }];
     current = record({ kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'CLOSED', title: 'Hydraulic cylinder test, AFRI-1420 i', files: [handwritten('f-h1', 'sheet-1.pdf'), handwritten('f-c1', 'certificate signed.pdf')],
       fields: { sheets: [], attempts, certificate: { number: 'AFRI-PTC-1404-001', issuedAt: '2026-10-29T08:00:00.000Z', byId: 'u-qe', by: 'M. Khoza', as: 'QUALITY_ENGINEER' } } });
@@ -515,6 +515,9 @@ describe("A project's records", () => {
     expect(within(row).getByRole('button', { name: 'certificate signed.pdf' })).toBeInTheDocument();
     expect(within(dialog).queryByText('to be signed by hand, then its scan uploaded')).not.toBeInTheDocument();
     expect(within(dialog).queryByText(/Certificate not signed yet/)).not.toBeInTheDocument();
+    const files = within(dialog).getByRole('region', { name: 'Files' });
+    expect(within(within(files).getByRole('button', { name: 'sheet-1.pdf' }).parentElement!).getByText('Handwritten sheet')).toBeInTheDocument();
+    expect(within(within(files).getByRole('button', { name: 'certificate signed.pdf' }).parentElement!).getByText('Signed certificate')).toBeInTheDocument();
   });
 
   it('offers each report a request asks for that is not prepared yet (ADR-065)', () => {

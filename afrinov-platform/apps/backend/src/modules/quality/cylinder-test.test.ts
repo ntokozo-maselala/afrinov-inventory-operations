@@ -159,7 +159,7 @@ describe('the certificate (ADR-083)', () => {
   });
 });
 
-describe('the certificate signed by hand (ADR-083)', () => {
+describe('the certificate signed by hand (ADR-086)', () => {
   const issued = { certificate: { number: 'AFRI-PTC-1421-001', issuedAt: '2026-10-29T08:00:00.000Z', byId: 'u', by: 'M. Khoza', as: 'QUALITY_ENGINEER' }, attempts: [{ number: 1, sheetFiles: ['sheet-1'] }] };
   const files = [{ id: 'sheet-1', signedCopy: true }, { id: 'photo', signedCopy: false }, { id: 'scan-1', signedCopy: true }, { id: 'scan-2', signedCopy: true }];
 

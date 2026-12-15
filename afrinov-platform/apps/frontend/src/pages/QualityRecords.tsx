@@ -1003,7 +1003,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
               {r.files.map((file) => (
                 <li key={file.id} className="py-1 flex flex-wrap items-center gap-2">
                   <button type="button" className="underline text-left" title="Shows the file; download it from there" onClick={() => setPreviewing(file)}>{file.fileName}</button>
-                  {file.signedCopy && <Badge tone="success">{r.kind === 'CYLINDER_TEST' ? 'Handwritten sheet' : 'Signed copy'}</Badge>}
+                  {file.signedCopy && <Badge tone="success">{r.kind !== 'CYLINDER_TEST' ? 'Signed copy' : certificateScans(r.fields, r.files).includes(file) ? 'Signed certificate' : 'Handwritten sheet'}</Badge>}
                   <span className="text-xs text-surface-500">{formatSize(file.size)} · {file.uploadedBy.name}, {formatDateTime(file.uploadedAt)}</span>
                   {can.removeFile(file.uploadedBy.id) && <Button size="sm" variant="ghost" aria-label={`Remove ${file.fileName}`} onClick={() => void removeFile(file.id, file.fileName)}>Remove</Button>}
                 </li>
