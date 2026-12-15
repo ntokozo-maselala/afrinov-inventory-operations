@@ -340,8 +340,12 @@ export interface ScheduleStep {
   done: boolean;
   assignee: { id: string; name: string } | null;
   notes: string | null;
-  /** The people on the step and their planned hours (ADR-060). Optional: older answers have none. */
+  /** The people on the step and their planned hours (ADR-060), as far as the reader may see them (ADR-074). Optional: older answers have none. */
   crew?: CrewMember[];
+  /** Everyone on it, named in `crew` or not. */
+  crewCount?: number;
+  /** Work given out for weekends and other closed days (ADR-074). */
+  dayOffWork?: Array<{ workDate: string; recipientId: string; name: string; hours: string }>;
   /** Σ the crew's planned hours, "0.00" for none. */
   plannedHours?: string;
   /** Job cards (ADR-073): its part of the job, the steps that must finish before it, and the order it waits for. */

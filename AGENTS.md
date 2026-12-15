@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1613, frontend 1880)
+npm test               # both workspaces (backend 1661, frontend 1950)
 npm run build          # both workspaces
 ```
 
@@ -397,8 +397,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 118, 117, 116, 115, 114, 113, 112, 111, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
-  82, 81, 80, 77; 110, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 118, 117, 116, 115, 114, 113, 112, 111, 109, 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  82, 81, 80, 77; 110, 107, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
   `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 110 again for their later values, then 115, 116, 117 and 118.
   A document's section is a row of `quality_document_sections` (ADR-080,
   migration 115), one list for every project: added while filing, kept by
@@ -461,8 +461,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   (partial unique index), replaced only with a reason; a current budget's
   quotation isn't cancelled. A step's crew is store recipients with a trade
   (`recipients.labour_rate_id`), set through `ProjectScheduleService.setCrew`.
-  A working day (`timesheets`) is recorded by `record:time` (once job cards start,
-  only one's own: `needOwnDay`), and approved only
+  A working day (`timesheets`) is recorded by `record:time`, only for a day before
+  job cards start (and then only one's own: `needOwnDay`), and approved only
   through `checkDecider`: the Workshop Manager or the Director, never anyone
   who recorded, changed or submitted it, nor the person themselves. Only
   APPROVED time counts as booked; RETURNED counts nowhere. Every figure is
@@ -477,17 +477,40 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `integration/project-control.real-http.test.ts`.
 - **A job card comes from the plan (ADR-073).** On from `projects.jobCardsFrom`
   (blank is off), `tickJobCards` (`project-control/job-card.job.ts`, every five
-  minutes) issues each worker's card, and closes one not sent by midnight at
-  the end of the next working day. Only its own person fills it in and sends
-  it. Its planned lines are fixed; its person may add others. Pay is the clocked
+  minutes) issues each worker's card, and closes one not sent by
+  `projects.jobCardCutOff` (24:00) on the next working day. Only its own person fills it in and sends
+  it. A line needs a reason only over plan (`lineProblem`), and a day that runs late needs
+  its own `late_reason`; a deadline is always `cutOff(day, closed, cutOffAt)` with
+  `planSettings` (`projects.jobCardCutOff`), counted from today when a card goes out or is sent back late. A clock-out before the clock-in is never taken as the next morning's: it needs `night` from HR. No hours are approved without HR's clock times: a card waits by `clockHoldUp`, a day recorded without one by `dayHoldUp`, and HR's times can't change while either is approved (a day approved before the rule can still be given them once). Only the project's manager or Admin gives out work (ADR-074): never add a path by which
+  someone gives themselves any. Weekend work is `day_off_work` (`setDayOffWork`, `giveOutDayOffWork`),
+  under the `afrinov:job-cards` lock, taken before any row. Work planned that
+  day joins today's card until it is sent or closed (`addNewWork`, never inside a plan's transaction). Pay is the clocked
   hours less lunch (`projects.lunchFrom`, `projects.lunchMinutes`, in the time rules), with none before a weekday's start unless approved work began then
-  (`paidSplit`); a job's cost is the booked ones. Hours left give the percentage,
+  (`paidSplit`); a job's cost is the booked ones. A card's unallocated time is worked out only in `cardTotals`
+  (`job-card.rules.ts`), never on the frontend (a day without a card: `timesheet-report.ts`), and has no other name. Hours left give the percentage,
   never typed, and a crewed step's progress comes only from approved cards.
   Approving posts the working day (`postJobCardDay`), changed after that
   only by reopening the card. A path that changes a step's dates, links, crew
   or progress ends with `settlePlan` (`schedule-plan.service.ts`), under the
   schedule's row lock. `overlapping` sees only ledger writes: race cards with
   `Promise.all`.
+- **The server decides whose work a person sees (ADR-074).** `workloadScope`
+  (`project-control/workload-scope.ts`) is the one answer: everyone's with
+  `view:workload` or managing an open project, else their own, never the person a
+  request names. A route that returns a crew's names or hours cuts them by
+  `crewScope` and gives the rest `crewCount` and the total; `ProjectScheduleService`
+  asks for a reader, so `EVERYONE` is passed only where the caller cuts the answer
+  itself. Clock times and overtime also need `view:time`. `SUPERVISOR` only reads.
+- **One rule gives a day's work (ADR-074).** `dayWork` (`job-card.rules.ts`) decides
+  what the plan gives each person on a day, for the morning's cards (`workFor`) and
+  for days to come (`planAhead`, which only reads). Never ask `workFor` for a later
+  day: it gives the same hours again. A change to either is held by
+  `integration/week-ahead.real-http.test.ts`: Monday's view is what each morning gives.
+- **A range adds up its days (ADR-074).** Who is busy and Timesheets read the same small
+  row for each person and day (`cardDays`, `otherDays` in `project-control/day-figures.ts`),
+  then `cardTotals` and `paidSplit` work out the hours: never write a lunch, overtime or
+  kept-rule in that SQL, and count or total from the small rows, not a page of full ones.
+  `projects.weekDays` hides columns only. Held by `integration/date-ranges.real-http.test.ts`.
 - **A setting on the page has an effect.** Add a key to `SETTING_CATALOG` only
   with the code that reads it; one nothing reads is retired with a migration
   that deletes its row (ADR-035). A changed description needs a migration too:

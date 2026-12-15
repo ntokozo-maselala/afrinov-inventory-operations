@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>15/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=dc3299ba2e6d -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-006 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=b67194bf5fe0 -->
 
 # Functional Requirements
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09; the Project control section against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; FR-INV-008, FR-PROC-001 and the Quality, Workbook import and Job tracking sections against 6bcf296, 2026-12-02; the Project control section against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09
 
 Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 
@@ -139,8 +139,9 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
 - **FR-PC-003** The system shall record each person's working day (clock-in,
   clock-out and stretches on steps or workshop activities), have it submitted
   and approved or sent back by someone who neither recorded, changed nor
-  submitted it, and keep every step of it. *(→ BR-018)*
-  *Status:* Implemented (ADR-060, `TimesheetService`).
+  submitted it, and keep every step of it. It is approved only once HR's clock
+  times are in and its hours fit them, and keeps those times. *(→ BR-018)*
+  *Status:* Implemented (ADR-060, ADR-074, `TimesheetService`).
 - **FR-PC-004** The system shall split each minute of an approved day into
   ordinary time and overtime by the rules in Settings → Projects, price it at
   the trade's rate and multiplier, and flag days over the daily or weekly
@@ -174,28 +175,52 @@ Traceable to Business Requirements (see `requirements-traceability-matrix.md`).
   up to seven days missed while it was off. *(→ BR-019)*
   *Status:* Implemented (ADR-073, `job-card.job.ts`).
 - **FR-JC-003** The system shall let only its own person fill in, send and take
-  back a card: hours, whether each job is finished, and work added. They may
-  start their own card for a weekend or other closed day. *(→ BR-019)*
-  *Status:* Implemented (ADR-073, `JobCardService`).
+  back a card: hours, and whether each job is finished. They can't add work to
+  it, take any off or start a card. To send it, they give a reason for each job
+  that took longer than planned, and one for a day that ran past midnight or the
+  overtime window when HR's clock times are in; sent before that, the approver is
+  told if it is missing. *(→ BR-019)*
+  *Status:* Implemented (ADR-073, ADR-074, `JobCardService`).
 - **FR-JC-004** The system shall have the Workshop Manager or the Director, never
   the card's own person or anyone who filled it in, approve, send back or reopen
   a card; approval posts the working day and moves the plan. *(→ BR-019)*
   *Status:* Implemented (ADR-073).
-- **FR-JC-005** The system shall close at zero a card not sent by midnight at the
-  end of the next working day. *(→ BR-019)*
-  *Status:* Implemented (ADR-073).
+- **FR-JC-005** The system shall close at zero a card not sent by the time set in
+  Settings → Projects on the next working day: midnight at its end to begin with.
+  *(→ BR-019)*
+  *Status:* Implemented (ADR-073, ADR-074, `cutOff`).
 - **FR-JC-006** The system shall take clock times from HR, from the clocking
-  system's file or typed, and leave, sickness and absence; and send back a sent
-  timesheet that books more than the clock times hold less lunch. *(→ BR-019)*
-  *Status:* Implemented (ADR-073).
+  system's file or typed (0700, 700, 7:00 or 07:00, each kept as 07:00), and leave, sickness and absence; ask
+  about a time out before the time in, and save it only as a night shift HR says
+  it is; and send back a sent timesheet that books more than the clock times hold
+  less lunch. *(→ BR-019)*
+  *Status:* Implemented (ADR-073, ADR-074).
 - **FR-JC-007** The system shall work out each person's hours for pay from the
   clock times, less lunch, split by the overtime rules, with lunch and overtime
   times set in Settings → Projects and kept with each approved day. *(→ BR-019)*
   *Status:* Implemented (ADR-073, `paidSplit`, `keptRules`).
 - **FR-JC-008** The system shall list every timesheet of a period by where it
-  stands, on screen and in Excel, and show who is busy, idle or unallocated.
-  *(→ BR-019)*
-  *Status:* Implemented (ADR-073).
+  stands, on screen and in Excel, and show who is busy and their unallocated
+  time, marked provisional until it is settled. *(→ BR-019)*
+  *Status:* Implemented (ADR-073, ADR-074, `cardTotals`).
+- **FR-JC-009** The system shall let only the project's manager or Admin give out
+  a step's work for a weekend or other closed day, to people on its crew, until
+  that day's cut-off; each gets a card that day with it. *(→ BR-019)*
+  *Status:* Implemented (ADR-074, `ProjectScheduleService.setDayOffWork`).
+- **FR-JC-010** The system shall show who is busy to those who see everyone's work
+  and to whoever manages an open project, and to anyone else only their own days;
+  and give the names and hours on a crew only to them, whoever plans the project and
+  the person themselves. *(→ BR-019)*
+  *Status:* Implemented (ADR-074, `workloadScope`, `crewScope`).
+- **FR-JC-011** The system shall show, for up to 184 days to come, the hours the plan
+  gives each person a day, marked provisional, to whoever may see that person's days
+  (FR-JC-010), and open Job cards for the Director on the week ahead. *(→ BR-019)*
+  *Status:* Implemented (ADR-074, `planAhead`).
+- **FR-JC-012** The system shall show Everyone, Who is busy and Timesheets for a day,
+  a week, a month or chosen dates (at most 184 days, both ends counted), with each person's totals, and
+  open a person's week from their name and a day's card from there, each for those who
+  may see it. *(→ BR-019)*
+  *Status:* Implemented (ADR-074, `RangePicker`, `PersonWeek`).
 
 ## Identity & Access
 - **FR-SEC-001** The system shall require authentication for any operation

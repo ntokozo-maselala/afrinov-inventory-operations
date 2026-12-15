@@ -385,6 +385,7 @@ function labelForKey(key: string): string {
     .replace(/^Overtime From$/, 'Weekday overtime starts')
     .replace(/^Overtime Until$/, 'Weekday overtime runs to')
     .replace(/^Weekday Overtime Rate$/, 'Weekday overtime (× rate)')
+    .replace(/^Week Days$/, 'Days a week shows')
     .replace(/^Saturday Rate$/, 'Saturday (× rate)')
     .replace(/^Sunday Rate$/, 'Sunday (× rate)')
     .replace(/^Public Holiday Rate$/, 'Public holiday (× rate)')
@@ -395,6 +396,9 @@ function labelForKey(key: string): string {
 
 /** Words for option values that do not read well as stored, such as the landing pages. */
 const OPTION_LABELS: Record<string, string> = {
+  // projects.weekDays
+  all: 'All seven days',
+  working: 'Monday to Friday',
   'by-role': 'By role (technicians on Issue stock, others on the Dashboard)',
   inventory: 'Stock',
   'issue-stock': 'Issue stock',

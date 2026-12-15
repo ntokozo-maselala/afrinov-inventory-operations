@@ -14,17 +14,13 @@ export const OUTCOME_LABEL: Record<Outcome, string> = { FINISHED: 'Yes', MORE_NE
 export type AbsenceKind = 'LEAVE' | 'SICK' | 'ABSENT';
 export const ABSENCE_LABEL: Record<AbsenceKind, string> = { LEAVE: 'On leave', SICK: 'Sick', ABSENT: 'Absent' };
 
-/** What can be added to a card. */
-export interface WorkToAdd { steps: Array<{ stepId: string; stepName: string; projectNumber: string; crew: string[] }>; activities: Array<{ id: string; name: string }> }
-
 /** Hours at work a shift is checked above. */
 export const LONG_SHIFT_HOURS = 14;
 
-/** Minutes from one time to another, "07:00" to "16:00"; a time out before the time in is the next morning's. */
-export function shiftMinutes(clockIn: string, clockOut: string): number {
+/** Minutes from one time to another, "07:00" to "16:00"; a night shift ends the next morning. Below 0 when it isn't one and the times are the wrong way round. */
+export function shiftMinutes(clockIn: string, clockOut: string, night: boolean): number {
   const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-  const m = at(clockOut) - at(clockIn);
-  return m >= 0 ? m : m + 1440;
+  return at(clockOut) - at(clockIn) + (night ? 1440 : 0);
 }
 
 interface Person { id: string; name: string; trade: string | null }
@@ -34,7 +30,7 @@ export interface JobCardLine {
   stepId: string | null;
   /** A workshop activity, not a job. */
   activityId?: string | null;
-  /** Put on the card by whoever filled it in. */
+  /** Put on the card by whoever filled it in, before only a manager gave out work (ADR-074). */
   added?: boolean;
   /** Only its hours are asked for. */
   hoursOnly?: boolean;
@@ -43,6 +39,8 @@ export interface JobCardLine {
   projectName: string | null;
   plannedMinutes: number;
   workedMinutes: number | null;
+  /** Worked less planned; null until it is sent. */
+  varianceMinutes: number | null;
   outcome: Outcome | null;
   leftMinutes: number | null;
   reason: string | null;
@@ -61,18 +59,23 @@ export interface JobCard {
   status: CardStatus;
   dueAt: string;
   dayMinutes: number;
-  /** Started by its own person, for a day off. */
+  /** For work given out on a weekend or other closed day. */
   extra?: boolean;
   /** South African times, "2026-12-07T07:00". */
   clock: { in: string; out: string | null } | null;
   /** Lunch as Settings hold it, "12:00" to "13:00"; null when none is taken off. */
   lunch: { from: string; to: string } | null;
   plannedMinutes: number;
-  /** Below 0: overbooked. */
-  plannedUnallocatedMinutes: number;
+  /** Planned beyond the standard day. */
+  overbookedMinutes: number;
   atWorkMinutes: number;
   bookedMinutes: number;
+  /** Worked less planned; null until it is sent. */
+  varianceMinutes: number | null;
+  /** Clocked less lunch, less worked: the server's figure, never worked out here. The standard day stands in until HR loads the clock times, and the plan until the card is sent. */
   unallocatedMinutes: number;
+  /** Until the card is sent and HR's clock times are in. */
+  provisional: boolean;
   lines: JobCardLine[];
   captured: boolean;
   submittedAt: string | null;
@@ -81,15 +84,23 @@ export interface JobCard {
   holdUp: string | null;
   canFill: boolean;
   canTakeBack?: boolean;
+  /** Why the day ran past midnight or the overtime window, apart from its jobs' reasons. */
+  lateReason?: string | null;
+  /** The clock times run that late, so a reason may be needed; the server decides when it is sent. */
+  mayRunLate?: boolean;
+  /** Sent without it: the approver is told. */
   lateWithNoReason?: boolean;
   canDecide: boolean;
   canReopen: boolean;
 }
 
-export interface MyJobCards { person: { id: string; name: string } | null; startsOn: string | null; cards: JobCard[]; daysOff?: DaysOff }
-
-/** Days off a person can still record work on, and the jobs to choose from. */
-export interface DaysOff { days: string[]; work: Array<{ stepId: string; stepName: string; projectNumber: string }> }
+export interface MyJobCards {
+  person: { id: string; name: string } | null;
+  startsOn: string | null;
+  cards: JobCard[];
+  /** Who is busy shows them everyone, not only themselves (ADR-074). */
+  seesWorkload?: boolean;
+}
 
 export interface JobCardDay {
   workDate: string;
@@ -97,7 +108,7 @@ export interface JobCardDay {
   workingDay: boolean;
   dayMinutes: number;
   cards: JobCard[];
-  preview: Array<{ recipient: Person; plannedMinutes: number; lines: Array<{ stepId: string; stepName: string; projectNumber: string; plannedMinutes: number }> }> | null;
+  preview: Array<{ recipient: Person; plannedMinutes: number; unallocatedMinutes: number; overbookedMinutes: number; lines: Array<{ stepId: string; stepName: string; projectNumber: string; plannedMinutes: number }> }> | null;
   clocksMissing: number;
   absent?: Array<{ name: string; kind: AbsenceKind }>;
   /** Who can't fill in their own card. */
@@ -106,17 +117,38 @@ export interface JobCardDay {
 
 export interface ClockDay {
   workDate: string;
-  people: Array<{ recipient: Person; clockIn: string | null; clockOut: string | null; atWorkMinutes: number | null; locked: boolean; absence?: AbsenceKind | null }>;
+  people: Array<{ recipient: Person; clockIn: string | null; clockOut: string | null; /** It ends the next morning. */ night?: boolean; atWorkMinutes: number | null; locked: boolean; absence?: AbsenceKind | null }>;
 }
 
-export interface JobCardBusy {
-  workDate: string;
-  people: Array<{
-    recipient: Person; status: CardStatus; sent: boolean; plannedMinutes: number; bookedMinutes: number; unallocatedMinutes: number;
-    overtimeMinutes: number; noClockOut: boolean; idleDays: number; idleFlag: boolean;
-  }>;
-  totals: { notPlannedMinutes: number; bookedMinutes: number; unallocatedMinutes: number; overtimeMinutes: number };
+/** Days added up: one person's, or everyone's. Overtime and clock-outs only for those who see time. */
+export interface WorkloadFigures {
+  /** With a card, or to come. */
+  days: number;
+  plannedMinutes: number; workedMinutes: number; varianceMinutes: number | null; unallocatedMinutes: number; overbookedMinutes: number; provisional: boolean;
+  overtimeMinutes?: number; noClockOut?: boolean;
 }
+
+/** Who is busy over a range (ADR-074): whose rows these are is the server's answer, in `scope`. */
+export interface Workload {
+  from: string;
+  to: string;
+  scope: 'all' | 'own';
+  by: 'day' | 'week' | 'month';
+  /** Show Monday to Friday only: every figure still counts all seven days. */
+  hidesWeekends: boolean;
+  /** What that leaves out, for everyone; null with nothing on those days. */
+  hidden: WorkloadFigures | null;
+  people: Array<{
+    recipient: Person; totals: WorkloadFigures; unallocatedDays: number; unallocatedFlag: boolean;
+    /** `status` and `cardId` only by day, each then one card; `cardId` only for those who may open it. `projected`: some of it is to come, as the plan gives it. */
+    periods: Array<WorkloadFigures & { from: string; to: string; status: CardStatus | null; cardId: string | null; projected: boolean }>;
+  }>;
+  totals: WorkloadFigures & { people: number; settledUnallocatedMinutes: number; provisionalPeople: number; /** Planned on the days to come. */ projectedMinutes: number };
+  nextPage: number | null;
+}
+
+/** Whether a day is shown: Settings can keep a week to Monday to Friday. */
+export const showsDay = (d: Pick<Workload, 'hidesWeekends'>, day: string) => !d.hidesWeekends || ![0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay());
 
 /** A timesheet of a period, wherever it stands: a job card, or a day recorded without one. */
 export interface TimesheetRow {
@@ -129,6 +161,9 @@ export interface TimesheetRow {
   work: Array<{ what: string; minutes: number }>;
   /** Given to jobs. */
   minutes: number;
+  /** Null for a day away. */
+  unallocatedMinutes: number | null;
+  provisional: boolean;
   clock: { in: string; out: string | null } | null;
   /** For pay, from the clock times. */
   paidMinutes: number | null;
@@ -140,17 +175,29 @@ export interface TimesheetRow {
 
 interface PaySplit { ordinary: number; weekdayOvertime: number; saturday: number; sunday: number; holiday: number }
 export interface TimesheetReport {
-  from: string; to: string; rows: TimesheetRow[];
+  from: string; to: string;
+  /** 100 at a time, newest first. */
+  rows: TimesheetRow[];
+  nextPage: number | null;
+  /** Of the whole period and the person chosen, as `pay` is. */
+  counts: Record<CardStatus, number> & { all: number };
+  /** Everyone with something in the period, whoever is chosen. */
+  people: Array<{ id: string; name: string }>;
   pay: Array<{ recipient: Person; days: number; minutes: number; split: PaySplit; noClockOut: number; leave: number; sick: number; absent: number }>;
 }
 
 /** "2.5 h". */
 export const hours = (minutes: number) => `${Number((minutes / 60).toFixed(2))} h`;
 
-/** When a card closes: "midnight on Tue 8 Dec". The instant is the start of the day after, in South Africa. */
+/** Over the plan "+1 h", under it "−2 h"; a dash when nothing is known yet. */
+export const overUnder = (minutes: number | null) => (minutes === null ? '—' : minutes === 0 ? '0 h' : `${minutes > 0 ? '+' : '−'}${hours(Math.abs(minutes))}`);
+
+/** When a card closes, in South African time: "12:00 on Tue 8 Dec", or "midnight on Tue 8 Dec" for the start of the day after. */
 export function dueText(dueAt: string): string {
-  const lastDay = new Date(Date.parse(dueAt) - 60_000);
-  return `midnight on ${lastDay.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' })}`;
+  const timeZone = 'Africa/Johannesburg';
+  const time = new Date(dueAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone });
+  const day = new Date(Date.parse(dueAt) - 60_000).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', timeZone });
+  return `${time === '00:00' ? 'midnight' : time} on ${day}`;
 }
 
 /** A line as it is being typed. */
@@ -163,7 +210,13 @@ export function readHours(text: string): number | null | undefined {
   return /^\d{1,4}(\.\d{1,2})?$/.test(t) ? Number(t) : undefined;
 }
 
-export function linesBody(on: ReadonlyArray<Pick<JobCardLine, 'id' | 'stepName'>>, drafts: LineDraft[]):
+/** Minutes a line is over plan as it is typed, 0 when it isn't: above 0 it needs a reason, as the server asks (C-3). */
+export function minutesOver(line: Pick<JobCardLine, 'plannedMinutes'>, d: LineDraft): number {
+  return Math.max(0, Math.round((readHours(d.worked) ?? 0) * 60) - line.plannedMinutes);
+}
+
+/** What is typed, as the server takes it, or what to put right. A missing reason stops only `send`. */
+export function linesBody(on: ReadonlyArray<Pick<JobCardLine, 'id' | 'stepName' | 'plannedMinutes'>>, drafts: LineDraft[], send: boolean):
   | { lines: Array<{ id: string; workedHours: number | null; outcome: Outcome | null; leftHours: number | null; reason: string | null }> }
   | { problem: string } {
   const lines = [];
@@ -173,6 +226,8 @@ export function linesBody(on: ReadonlyArray<Pick<JobCardLine, 'id' | 'stepName'>
     if (worked === undefined || left === undefined) return { problem: `${on[i]!.stepName}: give hours as a number, such as 2.5.` };
     if (worked !== null && worked > 24) return { problem: `${on[i]!.stepName}: a day has 24 hours.` };
     if (left !== null && left > 9999) return { problem: `${on[i]!.stepName}: at most 9999 hours still needed.` };
+    const over = minutesOver(on[i]!, d);
+    if (send && over > 0 && !d.reason.trim()) return { problem: `${on[i]!.stepName}: it took ${hours(over)} longer than planned. Say why.` };
     lines.push({ id: on[i]!.id, workedHours: worked, outcome: d.outcome || null, leftHours: left, reason: d.reason.trim() || null });
   }
   return { lines };

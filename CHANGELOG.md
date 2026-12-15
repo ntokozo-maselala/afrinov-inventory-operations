@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-010</b></td>
 <td align="center"><b><i>Changelog</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-11 by="Ntokozo Maselala" body=77415b42b13c -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=95018b327fba -->
 
 # Changelog
 
@@ -24,6 +24,15 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Fixed
 
+- Work given to someone after their job card went out that morning now shows on
+  the card, until they send the timesheet or its cut-off passes.
+- A job's forecast hours and cost, and **Capacity**, now use the hours people
+  say are still needed on their job cards. They used the larger of the plan and
+  the hours booked, so a job running over read too low.
+- **Not approved** hours and cost on a project now include job cards sent and
+  waiting for approval, which showed only once approved. So do the warning of
+  time waiting and the count of days not approved beside the month's overtime.
+  The hours of someone whose trade was taken off are listed under **No trade**.
 - The API document (`/api/docs`) lists the 400 that `GET /timesheets/day/:date`
   answers for a date that isn't a real YYYY-MM-DD day. The route already
   refused it; only the document left it out. Found by the API collection run
@@ -51,6 +60,84 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Changed
 
+- **Job cards for any dates** (ADR-074): Everyone, Timesheets and Who is busy each show a
+  day, a week, a month or chosen dates (at most 184 days, both ends counted), with a button for the last
+  three months and each person's totals. A name opens that person's week, and a day of it
+  their card, for those who may see each. Timesheets opens on the month and lists 100 at
+  a time; its counts, hours for pay and Excel cover all the dates. A new setting, **Days a
+  week shows**, can leave out Saturday and Sunday: their hours still count, and the page
+  says so. API: `GET /job-cards/timesheets` takes `page`, returns `nextPage`, `counts` and
+  `people`, and up to 184 days (it was 92); `GET /job-cards/workload` returns
+  `hidesWeekends`, `hidden` and, with view:time, each day's `cardId`. Run migration
+  `20260101000109`.
+- **Who is busy shows the days to come** (ADR-074): the hours the plan gives each person,
+  a day or a week at a time, marked provisional and worked out afresh each time. The
+  Director's Job cards page opens there, on the week ahead. A worker's **My week** shows
+  their own. The preview of a later day under **Everyone** no longer gives the same hours
+  out again. API: `GET /job-cards/workload` returns days up to 184 from today with
+  `projected: true`, and `totals.projectedMinutes`. Nothing is written, and there is no
+  migration.
+- Who sees whom on Job cards (ADR-074). A new **Supervisor** role sees everyone's job
+  cards, timesheets and who is busy, and changes nothing. Whoever manages an open project
+  sees who is busy, without clock times. A worker sees their own days under **My week**,
+  and the server sends them nobody else's. HR keeps Timesheets and Clock times, and loses
+  Everyone, Who is busy and Days without a card. The names and hours on a project's crews
+  go only to those who see who is busy, plan the project or are on it; others see how many
+  people and their hours together, and the audit log leaves those entries out for them.
+  API: `GET /job-cards/workload` (a range) replaces `GET /job-cards/busy/:date`;
+  `/job-cards/day/:date` and `/job-cards/waiting` need the new `view:workload` as well as
+  `view:time`; schedules and project control return `crewCount`. Upgrade: run migrations
+  `20260101000107` and `20260101000108`, then give each supervisor the role in Settings →
+  Users. Tell HR, and anyone in stores or sales who reads crew names on a project, the day
+  before. Overtime on Who is busy is now the overtime paid, as on Timesheets: less lunch,
+  and from the clock-in at a weekend. Rolling back: 107 can't be undone and does nothing unused; 108's rollback deletes
+  the Supervisor role and takes it off whoever holds it, so give them another role first.
+- A day recorded without a job card waits for HR's clock times, as a job card does
+  (ADR-074). It can't be approved until they are in with a clock-out, nor while its
+  hours are more than they hold less lunch or fall outside them, and **To approve** says
+  why. HR's times are then kept as the day's, and stay while it is approved. API:
+  `POST /timesheets/:id/approve` answers 409 with the reason; days return `holdUp` and
+  `hrClock`. Upgrade: no migration. Tell HR first: while job cards are switched off, they
+  load clock times for every day recorded by hand.
+- HR types clock times as 0700, 700, 7:00 or 07:00, and Tab goes down the times in, then
+  the times out, then to Save. A time out before the time in, typed or from the clocking
+  file, is no longer taken as the next morning's: HR fixes it or says it is a night shift,
+  and nothing is saved until then (ADR-074). API: `PUT /clock-times/:date` refuses a
+  clock-out before the clock-in without `night: true`, and `GET` returns `night`.
+  Upgrade: no migration; pages left open must be reloaded to save a night shift.
+- A job card asks for a reason only on a job that took longer than planned, from the
+  first minute, and the box says so (ADR-074). Work done in less time, not started,
+  or still needing hours no longer needs one, and work on a day off follows the same
+  rule; a note can be given on any line. A day that ran past midnight or the overtime
+  hours needs one reason of its own, **Why the day ran late**, when HR's clock times are
+  in before it is sent; otherwise the approver sees that there is none.
+- When an unsent card closes is now a setting, **Settings, Projects**: a time on the
+  next working day, 24:00 (midnight at its end) as before until an Admin changes it.
+  API: `PUT /job-cards/:id` takes `lateReason`, and cards return `lateReason` and
+  `mayRunLate`. Upgrade: run migration `20260101000106` (it adds `job_cards.late_reason`
+  and the setting `projects.jobCardCutOff`) before starting the new backend, and tell
+  workers the day before, as what their card asks changes.
+- **Unallocated** means one thing on job cards, Who is busy, Timesheets, the printed
+  card and Excel: the hours clocked less lunch, less the hours worked (ADR-074).
+  Until a card is sent the hours planned stand in, and until HR loads the clock
+  times the standard day does; the figure is marked **Provisional** until both are
+  in. "Not planned" and "idle hours" are gone, and **Over or under plan** is shown
+  beside it. A card closed at zero now shows the hours really clocked as
+  unallocated, not the standard day. Pay doesn't change.
+  API: on job cards `plannedUnallocatedMinutes` is replaced by `provisional`,
+  `varianceMinutes` and `overbookedMinutes`; `GET /job-cards/busy/:date` drops
+  `notPlannedMinutes` and renames `idleDays` and `idleFlag` to `unallocatedDays` and
+  `unallocatedFlag`; timesheet rows gain `unallocatedMinutes` and `provisional`.
+- Only a project's manager or an Admin gives out work (ADR-074). **Add work** and
+  the weekend card a worker started are gone from **My job card**, and a card with
+  nothing on it can be sent. Weekend and holiday work is given out with
+  **Weekend** beside a step on the project's page.
+- From the job card start date, no hours are recorded without a card.
+  API: `POST /job-cards/mine` and `GET /job-cards/work` are gone; `PUT /job-cards/:id`
+  answers **400** to `added` or `removed`; `PUT /project-steps/:id/day-off-work` is
+  new; `POST /timesheets` answers **409** for a day from the start date on.
+
+  Upgrade: run migration `20260101000105`. It adds one table and changes no rows.
 - `docker-compose.yml` publishes the database and the API on `127.0.0.1` only, as
   the production overlay already did. A developer stack is no longer reachable
   from other machines; use an SSH tunnel. Running containers keep their old ports

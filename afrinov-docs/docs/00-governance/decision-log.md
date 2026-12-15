@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>15/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=17f545f0ee00 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=0d90b3509bac -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3110,7 +3110,7 @@ NCR. The client sees the failures; the cylinders that passed first time are not
 re-dated by another's retest.
 
 ### ADR-073 — Job cards from the plan, with the timesheet beside them
-**Date:** 2026-12-07 · **Status:** Accepted · Amends ADR-032, ADR-060
+**Date:** 2026-12-07 · **Status:** Accepted; work added by its person, the self-started weekend card, the refusal to send an empty card and when a reason is asked for superseded by ADR-074 · Amends ADR-032, ADR-060
 
 **Context:** The Director asked on 7 Dec 2026 that each person start the day
 with a job card taken from the plan, and account for the day on a timesheet
@@ -3145,6 +3145,11 @@ with the workshop.
   time when they fit before the clock-out, so clocking in early isn't by itself
   overtime. A day that runs past midnight or the overtime window needs a
   reason on its card, as on Timesheets (ADR-060).
+
+**Amended 2026-12-11 and 2026-12-14:** work planned for someone after their card went out joins
+today's card until they send it or it closes at the cut-off, at once when a crew
+is saved or rework is added and otherwise within five minutes. A card started for
+a day off takes none. Work already on a card is still never changed or taken off.
 
 **Amended 2026-12-08:** the Timesheets page is gone, as people fill in their own
 on Job cards. Its overtime report, and recording a day without a card (cards go
@@ -3220,6 +3225,161 @@ yet approved.
 **Consequences:** Migrations 100 (the `HR` role value; no rollback), 101, 102,
 103 and 104 (rollbacks tested). Who approves office staff
 and managers is not decided.
+
+### ADR-074 — Only a manager gives out work
+**Date:** 2026-12-14 · **Status:** Accepted · Amends ADR-073
+
+**Context:** The owner's review of 11 Dec 2026 asked that every clocked hour be
+either on work given out or unallocated, and that only a manager or an Admin
+gives out work. Since 8 Dec a worker could add any job under way, or a workshop
+activity, to their own card, and start their own for a weekend. From the start
+of job cards, someone holding `record:time` could also record their own day
+without a card, on any started job.
+
+**Decision:**
+- **New work comes from the plan only.** Lines put on a card from now on come from a step's crew, or
+  from the weekend work below. `PUT /job-cards/:id` refuses `added` and
+  `removed` (400) rather than ignoring them, so a page opened before can't seem
+  to have saved work. `POST /job-cards/mine` and `GET /job-cards/work` are gone.
+- **The project's manager or an Admin gives out weekend and closed-day work**
+  (`PUT /project-steps/:id/day-off-work`, table `day_off_work`): a day, people
+  already on the step's crew, and their hours. The cards go out when that day
+  begins, or at once if it has, until its cut-off, so a Saturday call-out can be
+  put in on Monday. The hours are part of those planned for the person on the
+  step, not more. What is on a card doesn't change.
+- **A card with nothing on it can be sent.** Its clocked hours are unallocated.
+- **No day is recorded without a card from the start date on** (409): cards cover
+  working days, and weekends are given out. One recorded before can still be
+  changed, sent and approved.
+
+**Consequences:** Real work nobody planned shows as unallocated until its manager
+plans it; it then reaches a card not yet sent. Pay is unchanged: it comes from the
+clock. Work already added to a card stays on it, and can be sent with no hours as
+it can't be taken off. Migration 105; its rollback drops the table, and weekend
+work still to come with it.
+
+**Amended 2026-12-14 (one word, Unallocated):** the screens had two figures,
+"Not planned" and "Unallocated", worked out differently, and a card closed at zero
+showed the standard day whatever was clocked.
+- **One figure, worked out in one place** (`cardTotals`): the hours clocked less
+  lunch, less the hours worked on the card. Until the card is sent the hours
+  planned stand in for those worked, and until HR loads the clock times the
+  standard day stands in for those clocked. It is marked *provisional* until both
+  are in. A card closed at zero leaves all that was clocked unallocated.
+- **The screens show the server's figure** and never work out their own, so it
+  stays as it is while hours are typed and changes when the card is sent.
+- **Over or under plan** is hours worked less hours planned, apart from it, and
+  blank until the card is sent.
+- "Not planned" and "idle" are gone from the screens, the printed card, Excel and
+  the API (`plannedUnallocatedMinutes`, `notPlannedMinutes`, `idleDays` and
+  `idleFlag`); a test on each side keeps them out of the job card files. Nothing of pay reads unallocated time.
+
+**Amended 2026-12-14 (a reason only when over plan):** ADR-073 asked for a reason
+when hours were more than 15 minutes from plan either way, when work wasn't
+started, took longer than was left, or was finished with no hours, and for any
+work on a day off.
+- **A line needs a reason if, and only if, more was worked than planned**, from the
+  first minute (`lineProblem`). It is asked for on sending, not on saving for
+  later. Anything else may carry a note. A day off follows the same rule.
+- **A day that runs past midnight or the overtime window needs one reason of its
+  own** (`job_cards.late_reason`), apart from its jobs'. It is asked for when HR's
+  clock times are in before sending; otherwise the approver is told there is none,
+  and the posted day's note says so.
+- **The cut-off's time is a setting**, `projects.jobCardCutOff`: 24:00, as before,
+  until an Admin changes it, from 06:00 to 24:00 on the next working day. A card
+  keeps the deadline it was given.
+
+A late project will have fewer reasons to explain it: those given on work that took
+longer, and cards never sent. Migration 106; its rollback drops the late reasons from
+the cards and the setting, and an approved day keeps its own in its note.
+
+**Amended 2026-12-14 (typed clock times, and night shifts said, not guessed):**
+ADR-073 took a clock-out before the clock-in as the next morning's, so a
+mistyped time became a night at work.
+- **A clock-out before the clock-in is refused unless HR says it is a night shift**
+  (`night` for each person on `PUT /clock-times/:date`), on the screen and on the
+  server. It is never assumed, not even where the clocking file shows the morning
+  after. Night shifts saved before read back as night shifts.
+- **Times are typed as 0700, 700, 7:00 or 07:00** and become 07:00; Tab goes down the
+  times in, then the times out, then to Save. The server still takes HH:MM alone.
+- Equal times, times still to come and over 14 hours are treated as before.
+
+No migration. A page left open over the release can't save a night shift until it
+is reloaded.
+
+**Amended 2026-12-14 (days without a card wait for HR too):** a day recorded
+without a job card was approved on the clock times typed with it. Now, as a card:
+- **It isn't approved until HR's clock times are in with a clock-out**, nor while its
+  hours are more than they hold less lunch, or a stretch falls outside them
+  (`dayHoldUp`). The approver is told why and sends it back.
+- **HR's times are then kept as the day's**, not those typed with it; its history
+  keeps the typed ones. They can't be changed while it stays approved.
+- If HR's times run late and nobody said why, the day's note says so, as a card's does.
+
+Days approved before are left as they are, and HR can still load times for them
+once. No migration. While job cards are switched off, HR loads times for every day
+recorded by hand.
+
+**Amended 2026-12-14 (who sees whom):** `view:time` opened everyone's cards, hours
+and clock times together, so HR saw who was busy, a project's manager and a
+supervisor saw nothing, a worker couldn't see their own week, and the names and
+planned hours on every schedule's crews went to anyone signed in.
+- **Seeing everyone's work is a permission of its own**, `view:workload`: Admin,
+  Workshop Manager, Director, CEO, Timekeeper and the new `SUPERVISOR` role.
+  *Everyone*, *To approve* and *Days without a card* need it with `view:time`. HR
+  keeps Timesheets, which they pay from, and Clock times.
+- **Whoever manages an open project sees who is busy**, all of it but clock times and
+  overtime, until their last one closes. Anyone else sees their own week.
+- **The server decides whose rows come back** (`workloadScope`): someone who sees only
+  their own gets their own, whoever they ask for. `GET /job-cards/workload` takes a
+  range and replaces `GET /job-cards/busy/:date`.
+- **Names and hours on a crew** go to those who see who is busy, whoever plans that
+  project, and the person themselves. Everyone else has how many people are on the
+  step and their hours together, on the schedule, in Project control and its report.
+  The audit log leaves those entries, job cards and recorded days out for them too.
+- **A Supervisor only looks**: they approve, give out, record and load nothing.
+
+Capacity stays as it was, open to those who plan work or take it on, with its names.
+Migration 107 adds the role's name, which can't be taken back; 108 the permission,
+the role and its grants. 108's rollback deletes the role, so anyone who was only a
+Supervisor is left with none: give them another first.
+
+**Amended 2026-12-14 (the week ahead):** Who is busy answered nothing for days to
+come, and the preview of a later day under *Everyone* gave the same hours out again,
+as it took no work to be done before then.
+- **Days to come are what the plan gives**, walked forward a day at a time from today
+  (`planAhead`, `walkPlan`): each day's work is taken off what is left; a step with
+  nothing left opens those after it the next day; one with nobody on it, such as a
+  delivery, is done when expected; an earlier card not sent yet counts as done to plan,
+  except on a working day before its person's card for that day is out, as that card
+  will give them its hours again; someone
+  away gets none; a day off has only the work given out for it.
+- **One rule gives a day's work**, `dayWork`, to the morning's cards and to the view.
+- They are **provisional and marked `projected`**, worked out afresh each time, at
+  most 184 days from today. Asking writes nothing.
+- **The Director's Job cards open there:** this week on a Monday, otherwise the
+  coming Monday to Sunday. Signing in lands where it did.
+
+No migration and no setting.
+
+**Amended 2026-12-14 (date ranges):** *Everyone* showed one day, *Who is busy* a day
+or a week, and *Timesheets* two dates at most 92 days apart, read whole.
+- **One control** (`RangePicker`) for the three: a day, a week (Monday to Sunday), a
+  month or dates of one's own, a step back and on, and the last three months. At most
+  **184 days**, refused by the server beyond that.
+- **A person's name opens their week**, and a day of it their card, for those who see
+  time. HR's Timesheets names open nothing: HR sees nobody's week but their own.
+- **One small row for each person and day** (`day-figures.ts`): one query adds up a
+  card's lines and joins its clock times. `cardTotals` and `paidSplit` then work out the
+  hours, as before; SQL holds no second lunch or overtime rule.
+- **Timesheets come 100 at a time.** The counts by status and the hours for pay cover
+  the whole range, from the small rows. Excel still has every row.
+- **`projects.weekDays`** (migration 109): a week shows all seven days, as now, or Monday
+  to Friday. It only hides columns: every total counts all seven days, and the screen says
+  what was on the two it leaves out.
+
+60 people over 184 days answer in under a second, held by a test. The query uses the
+indexes there already are, so migration 109 adds none.
 
 ### ADR-075 — A step of the plan is signed with its evidence, A first, and Quality may send it back
 **Date:** 2026-12-08 · **Status:** Accepted · Amends ADR-061, ADR-063

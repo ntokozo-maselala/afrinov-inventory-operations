@@ -42,6 +42,8 @@ enum RoleName {
   TIMEKEEPER
   // Loads clock-in and clock-out times from the clocking system (ADR-073).
   HR
+  // Sees everyone's job cards, timesheets and who is busy, and changes nothing (ADR-074).
+  SUPERVISOR
   // A client's person: signs column C of the plans of the projects they are given, and sees nothing else (ADR-061).
   CLIENT
 }
@@ -148,6 +150,7 @@ model User {
   clockTimesLoaded        ClockTime[]                 @relation("ClockTimeLoadedBy")
   clockingPeopleSet       ClockingPerson[]            @relation("ClockingPersonSetBy")
   absencesMarked          Absence[]                   @relation("AbsenceMarkedBy")
+  dayOffWorkSet           DayOffWork[]                @relation("DayOffWorkSetBy")
   jobCardsFilled          JobCard[]                   @relation("JobCardFilledBy")
   jobCardsSubmitted       JobCard[]                   @relation("JobCardSubmittedBy")
   jobCardsDecided         JobCard[]                   @relation("JobCardDecidedBy")
@@ -480,15 +483,16 @@ model ProjectStep {
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  schedule ProjectSchedule   @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  assignee User?             @relation("ProjectStepAssignee", fields: [assigneeId], references: [id])
-  order    PurchaseOrder?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  crew     ProjectStepCrew[]
-  time     TimeEntry[]
+  schedule   ProjectSchedule   @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  assignee   User?             @relation("ProjectStepAssignee", fields: [assigneeId], references: [id])
+  order      PurchaseOrder?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  crew       ProjectStepCrew[]
+  dayOffWork DayOffWork[]
+  time       TimeEntry[]
   // Finish to start: this step begins once these have finished (ADR-073).
-  after    ProjectStepLink[] @relation("StepAfter")
-  before   ProjectStepLink[] @relation("StepBefore")
-  jobLines JobCardLine[]
+  after      ProjectStepLink[] @relation("StepAfter")
+  before     ProjectStepLink[] @relation("StepBefore")
+  jobLines   JobCardLine[]
 
   @@index([scheduleId, position])
   @@index([assigneeId])
@@ -782,6 +786,26 @@ model Absence {
   @@map("absences")
 }
 
+// Work the project's manager gives someone for a weekend or other closed day
+// (ADR-074): their card goes out that day with it. CHECK: above 0, at most 1440.
+model DayOffWork {
+  id          String   @id @default(uuid())
+  stepId      String   @map("step_id")
+  recipientId String   @map("recipient_id")
+  workDate    DateTime @map("work_date") @db.Date
+  minutes     Int
+  setById     String   @map("set_by_id")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  step      ProjectStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  recipient Recipient   @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  setBy     User        @relation("DayOffWorkSetBy", fields: [setById], references: [id])
+
+  @@unique([stepId, recipientId, workDate])
+  @@index([workDate])
+  @@map("day_off_work")
+}
+
 // CLOSED: not sent by its cut-off, so it stands at zero.
 enum JobCardStatus {
   OPEN
@@ -806,7 +830,7 @@ model JobCard {
   status        JobCardStatus @default(OPEN)
   // The ordinary day it was issued under, in minutes.
   dayMinutes    Int           @map("day_minutes")
-  // Started by its own person, for work on a weekend or other closed day.
+  // For work the project's manager gave out on a weekend or other closed day (ADR-074).
   dayOff        Boolean       @default(false) @map("day_off")
   issuedAt      DateTime      @default(now()) @map("issued_at")
   // The instant it closes at zero if it hasn't been sent.
@@ -817,6 +841,8 @@ model JobCard {
   decidedById   String?       @map("decided_by_id")
   decidedAt     DateTime?     @map("decided_at")
   returnReason  String?       @map("return_reason")
+  // Why the day ran past midnight or the overtime window, apart from its jobs' reasons (migration 106).
+  lateReason    String?       @map("late_reason")
   // The working day posted when it was first approved.
   timesheetId   String?       @unique @map("timesheet_id")
   updatedAt     DateTime      @updatedAt @map("updated_at")
@@ -1130,6 +1156,7 @@ model Recipient {
   clockTimes     ClockTime[]
   clockingPeople ClockingPerson[]
   absences       Absence[]
+  dayOffWork     DayOffWork[]
 
   inventoryTransactions InventoryTransaction[]
   adjustmentRequests    AdjustmentRequest[]

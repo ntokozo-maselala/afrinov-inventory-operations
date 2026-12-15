@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { Badge } from './Badge';
 import { Alert } from './Alert';
 import { formatMoney } from '../lib/poMoney';
-import { formatDay } from '../lib/projectSchedule';
+import { crewText, formatDay } from '../lib/projectSchedule';
 import { hoursText, nothingFlagged, varianceText, varianceTone, type ControlFigures } from '../lib/projectControl';
 
 const qty = (v: string) => {
@@ -109,8 +109,8 @@ export function ProjectControlPanel({ figures: f, printing = false }: { figures:
               </tbody>
             </table>
             <p className="text-xs text-surface-500 mt-2">
-              Allowed is from the budget (hours × each line&apos;s quantity). Booked is approved time only; a suggestion or a day not yet approved never counts.
-              Forecast adds what is left of each person&apos;s plan on steps not done.
+              Allowed is from the budget (hours × each line&apos;s quantity). Booked is approved time only. Not approved is time recorded, or on a job card sent, and still waiting.
+              Forecast is booked plus not approved, plus the hours left on steps not done: what each person last said is still needed, or what is left of their plan.
             </p>
           </div>
         )}
@@ -118,7 +118,7 @@ export function ProjectControlPanel({ figures: f, printing = false }: { figures:
 
       <section aria-label="Hours by step">
         <h3 className="text-sm font-semibold text-surface-800 mb-2">Hours by step and person</h3>
-        {f.steps.every((s) => s.crew.length === 0) ? <p className="text-sm text-surface-500">No crew planned and no time recorded on any step yet.</p> : (
+        {f.steps.every((s) => s.crewCount === 0) ? <p className="text-sm text-surface-500">No crew planned and no time recorded on any step yet.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm" aria-label="Hours by step and person">
               <thead>
@@ -131,7 +131,7 @@ export function ProjectControlPanel({ figures: f, printing = false }: { figures:
                 </tr>
               </thead>
               <tbody>
-                {f.steps.filter((s) => s.crew.length > 0).map((s) => (
+                {f.steps.filter((s) => s.crewCount > 0).map((s) => (
                   <FragmentRows key={s.stepId} step={s} />
                 ))}
               </tbody>
@@ -281,6 +281,9 @@ function FragmentRows({ step: s }: { step: ControlFigures['steps'][number] }) {
           <td className="py-1.5 pl-2 text-right text-num">{hoursText(c.forecast)}</td>
         </tr>
       ))}
+      {s.crew.length < s.crewCount && (
+        <tr className="border-b border-surface-100"><td colSpan={5} className="py-1.5 pl-4 text-surface-500">{s.crew.length > 0 ? `and ${crewText([], s.crewCount - s.crew.length)} more` : crewText([], s.crewCount)}</td></tr>
+      )}
     </>
   );
 }

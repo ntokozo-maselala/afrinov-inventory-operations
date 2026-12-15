@@ -41,9 +41,9 @@ import {
   reviseQualityPlanSchema, updateQualityPlanSchema, updateQualityRecordSchema, indexItemsSchema, recordIndexItemSchema, createDocumentSectionSchema, updateDocumentSectionSchema, signOffSchema, signManySchema, indexSignOffSchema, planSigningSchema, planPrintQuerySchema, clientInviteSchema, clientInviteTokenSchema, acceptClientInviteSchema,
 } from '../modules/quality/quality.routes.js';
 import { listRecipientsQuerySchema, createRecipientSchema, updateRecipientSchema, setPinSchema, resetPinSchema, setTradeSchema } from '../modules/operations/recipient.routes.js';
-import { absenceSchema, clockTimesSchema, clockingPeopleSchema, dayOffSchema, jobCardReasonSchema, jobCardSaveSchema, timesheetReportQuerySchema } from '../modules/project-control/job-card.routes.js';
+import { absenceSchema, clockTimesSchema, clockingPeopleSchema, jobCardReasonSchema, jobCardSaveSchema, timesheetReportQuerySchema, workloadQuerySchema } from '../modules/project-control/job-card.routes.js';
 import {
-  acceptBudgetSchema, activityCreateSchema, activityListQuerySchema, activityUpdateSchema, atRiskSchema, budgetOrderRefSchema, capacityQuerySchema, createDaySchema, crewSchema, reworkSchema,
+  acceptBudgetSchema, activityCreateSchema, activityListQuerySchema, activityUpdateSchema, atRiskSchema, budgetOrderRefSchema, capacityQuerySchema, createDaySchema, crewSchema, dayOffWorkSchema, reworkSchema,
   dayBodySchema, decisionReasonSchema, monthQuerySchema, rangeQuerySchema, timesheetListQuerySchema,
 } from '../modules/project-control/project-control.routes.js';
 import { confirmationSchema } from '../modules/inventory/receipt.routes.js';
@@ -732,7 +732,8 @@ export const OPERATIONS: Operation[] = [
     method: 'get', path: '/projects/:projectNumber/schedules', tag: 'Projects', summary: "List a project's schedules",
     description: 'Open schedules first. Each has its steps and its totals, worked out from the steps: start, planned and forecast end, '
       + 'progress weighted by planned working days, daysLate (working days the forecast end is after the planned end; negative when early), '
-      + 'daysPastDue, the current step and the first late step. `totals` covers the open schedules.',
+      + 'daysPastDue, the current step and the first late step. `totals` covers the open schedules. '
+      + 'Names and hours on a crew go only to those who see who is busy (view:workload, or managing an open project), whoever plans the project, and the person themselves; `crewCount` and `plannedHours` to everyone.',
     errors: [404],
   },
   {
@@ -746,7 +747,8 @@ export const OPERATIONS: Operation[] = [
     description: "Every active user's id and name, for those who may change the project's schedules (its manager or Admin), who don't all hold view:users.",
     permissions: [P.ManageProjectSchedule], errors: [403, 404],
   },
-  { method: 'get', path: '/project-schedules/:id', tag: 'Projects', summary: 'Get a schedule', errors: [404] },
+  { method: 'get', path: '/project-schedules/:id', tag: 'Projects', summary: 'Get a schedule',
+    description: 'Names and hours on a crew go only to those who see who is busy (view:workload, or managing an open project), whoever plans the project, and the person themselves; `crewCount` and `plannedHours` to everyone.', errors: [404] },
   {
     method: 'patch', path: '/project-schedules/:id', tag: 'Projects', summary: 'Change a schedule, or move it on',
     description: 'Status: Planning to Active once every step has its planned start and end (the plan is then locked, and each step’s '
@@ -811,6 +813,13 @@ export const OPERATIONS: Operation[] = [
     body: crewSchema, errors: [403, 404, 409],
   },
   {
+    method: 'put', path: '/project-steps/:id/day-off-work', tag: 'Project Control', summary: "Give out a step's weekend or closed-day work",
+    description: "Everyone on the step that day, and their hours: the list replaces the day's, and empty clears it. Their job cards go out when the day begins, or at once if it has. "
+      + 'Refused for a working day, a day past its deadline, someone not on the crew or a finished step (400), and for someone marked away, or whose card has been sent or already holds it (409). '
+      + "Only the project's manager or Admin (manage:project_schedule). Returns the schedule. Retry-safe with an Idempotency-Key header.",
+    body: dayOffWorkSchema, errors: [400, 403, 404, 409],
+  },
+  {
     method: 'post', path: '/project-steps/:id/rework', tag: 'Project Control', summary: 'Open a finished step again for rework',
     description: "Who redoes it, the hours it needs, and why. Only the project's manager or Admin (manage:project_schedule). Returns the schedule. Retry-safe with an Idempotency-Key header.",
     body: reworkSchema, errors: [400, 403, 404, 409],
@@ -828,7 +837,7 @@ export const OPERATIONS: Operation[] = [
     method: 'get', path: '/projects/:projectNumber/control', tag: 'Project Control', summary: "Get a project's control figures",
     description: 'Schedule totals; hours allowed, planned, booked (approved), pending and forecast, by trade and by step and person; material quantities received, issued, returned and held; '
       + 'signals; and what the figures can\'t show. spend (budget against forecast cost) only for view:project_budget or the project\'s own manager; margin with view:sales_rfq too; '
-      + "quality for view:quality or the project's own manager. Each figure's definition is in control.service.ts.",
+      + "quality for view:quality or the project's own manager. Each step's hours count everyone on it; the people behind them are cut as on a schedule, with `crewCount`. Each figure's definition is in control.service.ts.",
     errors: [404],
   },
   {
@@ -837,7 +846,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/capacity', tag: 'Project Control', summary: "Get a month's capacity and load",
-    description: 'Capacity per person is the month\'s working days × projects.hoursPerDay; load is time recorded in the month plus what is left of each plan, spread over the step\'s remaining working days. '
+    description: 'Capacity per person is the month\'s working days × projects.hoursPerDay; load is time recorded in the month, plus time on job cards sent and waiting, plus the hours left on each step (what each person last said is still needed, or what is left of their plan), spread over the step\'s remaining working days. '
       + 'By trade too. With salesRfqId, start and end, a job not yet won adds its hours by role over those dates, and `fits` says whether every trade it needs has room. '
       + 'For view:time, manage:project_schedule, view:project_budget, accept:project_budget, or anyone managing an open project.',
     query: capacityQuerySchema, errors: [403, 404],
@@ -884,7 +893,7 @@ export const OPERATIONS: Operation[] = [
     method: 'post', path: '/timesheets', tag: 'Timesheets', summary: "Record a person's working day",
     description: 'A draft: clock-in on the work date, clock-out (may be after midnight, within 24 hours; null while missing), and stretches inside them, each on a step of a started '
       + 'schedule of an open project or on a workshop activity, not overlapping. Times are South African, to the minute. Each stretch is split by the overtime rules and priced at the person\'s trade. '
-      + 'One day per person and date (409). Once job cards have started, only your own (403). Retry-safe with an Idempotency-Key header.',
+      + 'One day per person and date (409). Not for a day from the job card start date on: cards cover it (409). Retry-safe with an Idempotency-Key header.',
     permissions: [P.RecordTime], body: createDaySchema, success: 201, errors: [404, 409],
   },
   {
@@ -902,7 +911,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/timesheets/:id/approve', tag: 'Timesheets', summary: 'Approve a day',
-    description: 'By the Workshop Manager, or the Director standing in, who neither recorded, changed nor submitted it, and whose own day it isn\'t (403). Fixes the split, the trade rate and the rules. '
+    description: 'By the Workshop Manager, or the Director standing in, who neither recorded, changed nor submitted it, and whose own day it isn\'t (403). Refused (409) until HR\'s clock times are in with a clock-out, and while the day\'s hours are more than they hold less lunch or fall outside them; HR\'s times are then kept as the day\'s. Fixes the split, the trade rate and the rules. '
       + 'Retry-safe with an Idempotency-Key header.',
     permissions: [P.ApproveTime], errors: [403, 404, 409],
   },
@@ -918,45 +927,39 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/job-cards/mine', tag: 'Timesheets', summary: "My job cards",
-    description: "The signed-in person's own cards, the ten newest. `person` is null when no recipient is linked to their account; `startsOn` is when job cards start (null while off); `daysOff` is the weekends and closed days they can still record work on, and the jobs to choose from.",
-  },
-  {
-    method: 'post', path: '/job-cards/mine', tag: 'Timesheets', summary: 'Start my own card for a day off',
-    description: "For work on a weekend or other closed day, by the signed-in person, on jobs they are on that can be worked on now, until the cut-off. It is then filled in and approved as any other. Retry-safe with an Idempotency-Key header.",
-    body: dayOffSchema, success: 201, errors: [400, 409],
-  },
-  {
-    method: 'get', path: '/job-cards/work', tag: 'Timesheets', summary: 'List work that can be added to a job card',
-    description: 'Every job under way, and the workshop activities in use. For whoever has a job card.', errors: [403],
+    description: "The signed-in person's own cards, the ten newest. `person` is null when no recipient is linked to their account; `startsOn` is when job cards start (null while off). `seesWorkload` says whether Who is busy shows them everyone or only themselves.",
   },
   {
     method: 'get', path: '/job-cards/day/:date', tag: 'Timesheets', summary: "List a day's job cards",
-    description: "Everyone's cards for a day, with their timesheets. Before they are issued, `preview` is what the plan would put on them.",
-    permissions: [P.ViewTime], errors: [400, 403],
+    description: "Everyone's cards for a day, with their timesheets. Before they are issued, `preview` is what the plan would put on them, as the workload's days to come.",
+    permissions: [P.ViewTime, P.ViewWorkload], errors: [400, 403],
   },
   {
     method: 'get', path: '/job-cards/day/:date/print', tag: 'Timesheets', summary: "Print a day's job cards",
     description: "One person to a page, with blanks to fill in by hand.",
-    permissions: [P.ViewTime], produces: ['application/pdf'], errors: [400, 403, 404],
+    permissions: [P.ViewTime, P.ViewWorkload], produces: ['application/pdf'], errors: [400, 403, 404],
   },
   {
     method: 'get', path: '/job-cards/waiting', tag: 'Timesheets', summary: "List timesheets waiting for approval",
     description: "Oldest first. `holdUp` says why one cannot be approved yet, such as clock times HR has not loaded.",
-    permissions: [P.ViewTime], errors: [403],
+    permissions: [P.ViewTime, P.ViewWorkload], errors: [403],
   },
   {
-    method: 'get', path: '/job-cards/busy/:date', tag: 'Timesheets', summary: "Who is busy on a day",
-    description: "Hours booked and unallocated by person, overtime clocked, and days in a row with nothing booked (flagged at 7).",
-    permissions: [P.ViewTime], errors: [400, 403],
+    method: 'get', path: '/job-cards/workload', tag: 'Timesheets', summary: 'Who is busy over a range',
+    description: "Minutes planned, worked and unallocated by person, at most 184 days and 50 people a page (`nextPage`). `by` is the server's choice: days up to 14, weeks up to 100, months beyond; the periods are those with a card, or to come. `hidesWeekends` says a week shows Monday to Friday only (`projects.weekDays`), and `hidden` what was on the days left out; every total counts them all the same. Days to come, up to 184 from today, are what the plan gives if everything goes to plan, worked out afresh each time (`projected`, always `provisional`); asking writes nothing. "
+      + "`scope` says whose rows came back: `all` for holders of `view:workload` and whoever manages an open project, otherwise `own`, whatever `recipientId` asks for. "
+      + "`provisional` until each timesheet is sent and HR's clock times are in: the plan and the standard day stand in. `unallocatedDays` is the days in a row with nothing worked on a job (flagged at 7). "
+      + '`overtimeMinutes` (the overtime paid, as on Timesheets), `noClockOut` and, by day, the `cardId` of each period only for holders of `view:time`.',
+    query: workloadQuerySchema, errors: [400],
   },
   {
     method: 'get', path: '/job-cards/timesheets', tag: 'Timesheets', summary: "Every timesheet of a period",
-    description: "Newest first, by `kind`: job cards (CARD) and days recorded without one (DAY), with their status: approved, waiting (SUBMITTED), sent back (RETURNED), not sent yet (OPEN) or closed at zero; clock times with neither (CLOCK) and days away (ABSENCE), whose status is null. At most 92 days.",
+    description: "Newest first, by `kind`: job cards (CARD) and days recorded without one (DAY), with their status: approved, waiting (SUBMITTED), sent back (RETURNED), not sent yet (OPEN) or closed at zero; clock times with neither (CLOCK) and days away (ABSENCE), whose status is null. `unallocatedMinutes` is the time at work not given to a job, null for a day away. It is `provisional` on a CARD until it is sent or closed and HR's clock times are in; on a DAY until it is approved, or sent with HR's times in; never on a CLOCK, which has no timesheet to come. At most 184 days, and 100 rows a page (`nextPage`); `counts` by status, `pay` and `people` cover the whole range, whatever page or status is listed.",
     permissions: [P.ViewTime], query: timesheetReportQuerySchema, errors: [400, 403],
   },
   {
     method: 'get', path: '/job-cards/timesheets/export', tag: 'Timesheets', summary: "Every timesheet of a period, as Excel",
-    description: "The same list, and each person's hours for pay on a second sheet.",
+    description: "The same list with every row, whatever `page` says, and each person's hours for pay on a second sheet.",
     permissions: [P.ViewTime], query: timesheetReportQuerySchema, produces: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], errors: [400, 403],
   },
   {
@@ -966,7 +969,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'put', path: '/job-cards/:id', tag: 'Timesheets', summary: "Fill in the timesheet beside a job card",
-    description: "Your own only, until the cut-off: midnight at the end of the next working day. `added` puts work on the card that the plan did not, and `removed` takes it off again. With `send`, every line needs its hours, whether it is finished, and a reason when it was more than 15 minutes from the plan. Retry-safe with an Idempotency-Key header.",
+    description: "Your own only, until the cut-off: the time in `projects.jobCardCutOff` on the next working day, midnight at its end unless an Admin changed it. Work can't be added to it or taken off it: `added` and `removed` are refused (400), as only the project's manager gives out work. A card with nothing on it can be sent. With `send`, every line needs its hours, whether it is finished, and a `reason` when more was worked than planned; on any other line `reason` is an optional note. A day that runs past midnight or the overtime window needs `lateReason`, once HR's clock times are in. Retry-safe with an Idempotency-Key header.",
     body: jobCardSaveSchema, errors: [400, 403, 404, 409],
   },
   {
@@ -990,12 +993,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/clock-times/:date', tag: 'Timesheets', summary: "Get a day's clock times",
-    description: "With view:time or load:clock_times.",
+    description: "With view:time or load:clock_times. `night`: the clock-out is the next morning's.",
     errors: [400, 403],
   },
   {
     method: 'put', path: '/clock-times/:date', tag: 'Timesheets', summary: "Load a day's clock times",
-    description: "For the people listed; a null clock-in removes one. A clock-out at or before the clock-in is the next morning's. Times still to come are refused, and a shift over 14 hours unless `long` confirms it. Refused for a timesheet already approved.",
+    description: "For the people listed; a null clock-in removes one. Times are HH:MM, from 00:00 to 23:59. A clock-out before the clock-in is refused unless `night` is true, which makes it the next morning's. Equal times are always refused. Times still to come are refused, and a shift over 14 hours unless `long` confirms it. Refused while the day's job card is approved, or its day recorded without one is, unless that day was approved before any clock-out was loaded.",
     permissions: [P.LoadClockTimes], body: clockTimesSchema, errors: [400, 403, 409],
   },
   {

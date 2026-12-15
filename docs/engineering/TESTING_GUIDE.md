@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-010</b></td>
 <td align="center"><b><i>Testing guide</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-010 updated=2026-12-11 by="Ntokozo Maselala" body=3155c6eb30ed -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-010 updated=2026-12-14 by="Ntokozo Maselala" body=75bf68fc9a43 -->
 
 # Testing guide
 
@@ -17,11 +17,11 @@ replaces the tests themselves; it explains how to use them.
 
 ## Layers
 
-| Layer | Location | Count (03c6d0a, 2026-12-11) | Proves |
+| Layer | Location | Count (PR #245, 2026-12-14) | Proves |
 |---|---|---|---|
-| Backend unit | `apps/backend/src/**/*.test.ts` | 107 files / 1,613 tests | Business rules, validators, services in isolation (Prisma mocked at the module boundary) |
-| Frontend unit / component | `apps/frontend/src/**/*.test.{ts,tsx}`, and the browser suite's helpers in `apps/frontend/e2e/*.test.ts` | 166 files / 1,880 tests | Component rendering, interaction, form validation, states |
-| Backend integration | `apps/backend/integration/*.real-http.test.ts` | 55 files / 600 tests | Real HTTP → Fastify → Prisma → PostgreSQL, including authorization and concurrency |
+| Backend unit | `apps/backend/src/**/*.test.ts` | 107 files / 1,630 tests | Business rules, validators, services in isolation (Prisma mocked at the module boundary) |
+| Frontend unit / component | `apps/frontend/src/**/*.test.{ts,tsx}`, and the browser suite's helpers in `apps/frontend/e2e/*.test.ts` | 166 files / 1,886 tests | Component rendering, interaction, form validation, states |
+| Backend integration | `apps/backend/integration/*.real-http.test.ts` | 55 files / 614 tests | Real HTTP → Fastify → Prisma → PostgreSQL, including authorization and concurrency |
 | End-to-end | `apps/frontend/e2e/*.spec.ts` | 3 specs, 8 tests (sign-in, sign-out, failure handling) | The browser path through frontend + backend + database; run in CI by `frontend-ci.yml` `e2e` (system audit H5) |
 
 Counts move with every feature: run the suites and read the totals.

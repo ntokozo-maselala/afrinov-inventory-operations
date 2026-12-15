@@ -100,3 +100,10 @@ export function stepVariance(step: ScheduleStep, closed: ReadonlySet<string>): n
   const late = workingDaysBetween(step.baselineEnd, end, closed);
   return late === null ? null : (late === 0 ? 0 : -late);
 }
+
+/** Who is on a step, as far as the server names them (ADR-074): "Sipho, Lerato", "Sipho and 2 others", "3 people". */
+export function crewText(names: string[], count: number = names.length): string {
+  const more = count - names.length;
+  if (more <= 0) return names.join(', ');
+  return names.length ? `${names.join(', ')} and ${more} other${more === 1 ? '' : 's'}` : `${count} ${count === 1 ? 'person' : 'people'}`;
+}

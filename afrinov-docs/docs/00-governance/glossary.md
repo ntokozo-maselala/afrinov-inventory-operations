@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>15/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=accc84914d54 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-005 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=1aed94df0cfb -->
 
 # Glossary
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; terms added 2026-12-02 against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09; Project Control terms 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; terms added 2026-12-02 against 6bcf296; Project Control terms 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; the Timekeeper row (ADR-074) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09
 
 Terms are defined the way they are used **in this documentation and target
 system**. Where the current spreadsheet uses a different word for the same
@@ -70,12 +70,15 @@ idea, that's noted — this becomes the AS-IS → TO-BE terminology bridge.
 | Project budget | What a job was sold for, frozen from the approved Sales RFQ the client ordered: labour, material, other costs and delivery at cost (excl. VAT and markup), the hours each trade is allowed, and the client's order number; one current per project, superseded only with a reason (ADR-060) | The quotation in the job file |
 | Crew | The workers and contractors (store recipients with a trade) planned on a schedule step, each with planned hours (ADR-060) | ClickUp assignees |
 | Trade | A worker's or contractor's role on the Labour rates list: it prices their hours and decides which allowance they count against (ADR-060) | — |
-| Timekeeper | The role that records each person's working day and submits it (`TIMEKEEPER`, ADR-060). Once job cards start nobody records another person's, and the role stays until every worker has a sign-in linked on Recipients (ADR-073) | Paper timesheets |
+| Timekeeper | The role that records each person's working day and submits it (`TIMEKEEPER`, ADR-060). Once job cards start they record only their own days, and only those before the start date: from then on no day is recorded without a card (ADR-074), and the role stays until every worker has a sign-in linked on Recipients (ADR-073) | Paper timesheets |
+| Supervisor | The role that sees everyone's job cards, timesheets and who is busy, and changes nothing (`SUPERVISOR`, ADR-074) | Workshop supervisors |
 | Job card | One person's work for one working day, taken from the plan each morning, with their timesheet beside it; OPEN, SUBMITTED, RETURNED, APPROVED or CLOSED (ADR-073) | — |
 | Clock times | A person's clock-in and clock-out for a day, loaded by HR from the clocking system's file or typed (ADR-073) | The clocking system's Person Authentication Record |
 | Hours for pay | A day's clocked hours less lunch; on an ordinary weekday none before the ordinary start unless approved work began then (ADR-073) | HR's own summary |
-| Unallocated time | Clocked time less lunch, less the hours booked on the card (ADR-073) | — |
-| Cut-off | Midnight at the end of the next working day, when a job card not sent closes at zero (ADR-073) | — |
+| Unallocated time | Clocked time less lunch, less the hours worked on the card. Until the card is sent, less the hours planned; until HR loads the clock times, the standard day stands in for them; provisional until both are in (ADR-074) | Not planned, idle |
+| Over or under plan | Hours worked less hours planned on a sent card, line by line and for the day; never part of unallocated time (ADR-074) | — |
+| Cut-off | The time on the next working day when a job card not sent closes at zero: midnight at its end unless an Admin sets another (`projects.jobCardCutOff`, ADR-073, ADR-074) | — |
+| Late reason | Why a day ran past midnight or the overtime window: one for the day, apart from the reasons on its jobs (ADR-074) | — |
 | Working day (timesheet) | One person's day: clock-in, clock-out and stretches on schedule steps or workshop activities; DRAFT, SUBMITTED, RETURNED or APPROVED, with every step kept (ADR-060) | Paper timesheet |
 | Workshop activity | What time not on a project goes on: maintenance, cleaning, training, waiting (ADR-060) | — |
 | Overtime | Weekday time before the ordinary start (default 07:00) or from the overtime start (default 17:00), and all Saturday, Sunday and public holiday time, priced at its multiplier of the trade's rate; settings in Settings → Projects (ADR-060) | — |

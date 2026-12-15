@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { actualOf, canChangeSchedules, stepDays, stepVariance } from './projectSchedule';
+import { actualOf, canChangeSchedules, crewText, stepDays, stepVariance } from './projectSchedule';
 import type { ScheduleStep } from '../api/types';
 
 describe('who may change a project’s schedules on screen, as the server decides', () => {
@@ -43,5 +43,13 @@ describe('a step’s Actual columns and variance, as the workbook’s blue colum
     expect(stepDays('2026-03-02', '2026-03-06', new Set())).toBe(4);
     expect(stepDays('2026-03-02', '2026-03-02', new Set())).toBe(0);
     expect(stepDays(null, '2026-03-02', new Set())).toBeNull();
+  });
+});
+
+describe('crewText', () => {
+  it.each([
+    [['Sipho', 'Lerato'], undefined, 'Sipho, Lerato'], [['Sipho', 'Lerato'], 2, 'Sipho, Lerato'], [[], 0, ''], [[], 1, '1 person'], [[], 3, '3 people'], [['Sipho'], 2, 'Sipho and 1 other'], [['Sipho'], 4, 'Sipho and 3 others'],
+  ])('%j of %s reads "%s"', (names, count, text) => {
+    expect(crewText(names, count)).toBe(text);
   });
 });

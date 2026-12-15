@@ -68,6 +68,13 @@ describe('RolePermissions', () => {
     // Engineering's part of concessions and technical queries (ADR-051).
   });
 
+  it('shows who is busy to the workshop and management, not HR, and gives a Supervisor nothing but sight (ADR-074)', () => {
+    const holders = (code: string) => Object.entries(RolePermissions).filter(([, p]) => (p as string[]).includes(code)).map(([role]) => role).sort();
+    expect(holders(PermissionCode.ViewWorkload)).toEqual(['ADMIN', 'CEO', 'DIRECTOR', 'SUPERVISOR', 'TIMEKEEPER', 'WORKSHOP_MANAGER']);
+    expect(holders(PermissionCode.ViewTime)).toEqual(['ADMIN', 'CEO', 'DIRECTOR', 'HR', 'SUPERVISOR', 'TIMEKEEPER', 'WORKSHOP_MANAGER']);
+    expect(RolePermissions.SUPERVISOR).toEqual([PermissionCode.ViewTime, PermissionCode.ViewWorkload]);
+  });
+
   it('only references known permission codes', () => {
     const valid = new Set<string>(ALL_PERMISSION_CODES);
     for (const [role, perms] of Object.entries(RolePermissions)) {

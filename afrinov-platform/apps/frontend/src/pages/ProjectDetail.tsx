@@ -22,7 +22,7 @@ import { ProjectGantt } from '../components/ProjectGantt';
 import { ProjectBlocks } from '../components/ProjectBlocks';
 import { ProcurementStepNote, procurementStepOf } from '../components/ProcurementStep';
 import { RemoveStepDialog, ReplanDialog, ScheduleForm } from '../components/ProjectScheduleDialogs';
-import { AtRiskDialog, CrewDialog, ReworkDialog } from '../components/ProjectControlDialogs';
+import { AtRiskDialog, CrewDialog, DayOffWorkDialog, ReworkDialog } from '../components/ProjectControlDialogs';
 import { ProjectControlPanel } from '../components/ProjectControlPanel';
 import { FRONTEND_ONLY } from '../api/client';
 import { hoursText, type ControlFigures } from '../lib/projectControl';
@@ -31,7 +31,7 @@ import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { PROJECT_STATUS_TONE, projectStatusLabel, type ProjectStatus } from '../lib/projectStatus';
 import {
-  SCHEDULE_STATUS_LABEL, SCHEDULE_STATUS_TONE, actualOf, canChangeSchedules, formatDay, isOpenSchedule, latenessOf, stepDays, stepVariance,
+  SCHEDULE_STATUS_LABEL, SCHEDULE_STATUS_TONE, actualOf, canChangeSchedules, crewText, formatDay, isOpenSchedule, latenessOf, stepDays, stepVariance,
 } from '../lib/projectSchedule';
 import { parseClosedDays } from '../lib/workingDays';
 import { today } from '../lib/dates';
@@ -61,6 +61,7 @@ type Dialog =
   | { kind: 'next-month'; schedule: ProjectSchedule }
   | { kind: 'crew'; schedule: ProjectSchedule; step: ScheduleStep }
   | { kind: 'rework'; schedule: ProjectSchedule; step: ScheduleStep }
+  | { kind: 'day-off'; schedule: ProjectSchedule; step: ScheduleStep }
   | { kind: 'at-risk'; schedule: ProjectSchedule };
 
 const STATUS_CHANGE: Record<ScheduleStatus, { verb: string; description: string }> = {
@@ -214,6 +215,9 @@ export function ProjectDetail() {
 
       {dialog?.kind === 'rework' && (
         <ReworkDialog projectNumber={projectNumber} step={dialog.step} onCancel={() => setDialog(null)} onSaved={saved} />
+      )}
+      {dialog?.kind === 'day-off' && (
+        <DayOffWorkDialog step={dialog.step} closedDays={closedSet} onCancel={() => setDialog(null)} onSaved={saved} />
       )}
       {dialog?.kind === 'crew' && (
         <CrewDialog projectNumber={projectNumber} schedule={dialog.schedule} step={dialog.step} onCancel={() => setDialog(null)} onSaved={saved} />
@@ -462,9 +466,9 @@ function StepRow({ schedule, step: st, canChange, canRework, onAction, procureme
       </td>
       <td className="py-2 pr-2">
         {st.assignee?.name ?? <span className="text-surface-400">Nobody yet</span>}
-        {(st.crew ?? []).length > 0 && (
+        {(st.crewCount ?? st.crew?.length ?? 0) > 0 && (
           <div className="text-xs text-surface-600 mt-0.5" aria-label={`Crew of ${st.name}`}>
-            {(st.crew ?? []).map((c) => `${c.name} ${hoursText(c.plannedHours)}`).join(', ')}
+            {crewText((st.crew ?? []).map((c) => `${c.name} ${hoursText(c.plannedHours)}`), st.crewCount)}
             <span className="text-surface-500"> · {hoursText(st.plannedHours)} planned</span>
           </div>
         )}
@@ -503,6 +507,7 @@ function StepRow({ schedule, step: st, canChange, canRework, onAction, procureme
           <Button size="sm" variant="secondary" onClick={() => onAction({ kind: 'step', schedule, step: st })} aria-label={`Update ${st.name}`}>Update</Button>
           {canRework && st.done && schedule.status === 'ACTIVE' && <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'rework', schedule, step: st })} aria-label={`Rework ${st.name}`}>Rework</Button>}
           <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'crew', schedule, step: st })} aria-label={`Crew for ${st.name}`}>Crew</Button>
+          {canRework && !st.done && schedule.status === 'ACTIVE' && !!st.crew?.length && <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'day-off', schedule, step: st })} aria-label={`Weekend work for ${st.name}`}>Weekend</Button>}
           <Button size="sm" variant="ghost" onClick={() => onAction({ kind: 'remove-step', schedule, step: st })} aria-label={`Remove ${st.name}`}><Icon.Trash size={12} /></Button>
         </td>
       )}

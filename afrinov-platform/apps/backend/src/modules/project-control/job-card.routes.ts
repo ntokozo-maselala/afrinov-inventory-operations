@@ -9,10 +9,14 @@ import { parseDay } from '../../shared/working-days.js';
 import { idempotentMutation } from '../../shared/idempotency.js';
 import { JobCardService, type CardActor } from './job-card.service.js';
 import { JobCardReports } from './job-card.reports.js';
+import { workload } from './workload.service.js';
+import { workloadScope, workloadViewer } from './workload-scope.js';
 import { timesheetReport, timesheetXlsx, type TimesheetFilter } from './timesheet-report.js';
 import { jobCardsPdf } from './job-card-pdf.js';
 
 const day = z.string().refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && parseDay(v) !== null, 'A date that exists, as YYYY-MM-DD');
+/** The longest range Who is busy, Everyone and Timesheets are asked for at once. */
+const MAX_RANGE_DAYS = 184;
 const hours = z.number().min(0).max(24).nullable();
 export const jobCardSaveSchema = z.object({
   lines: z.array(z.object({
@@ -22,31 +26,28 @@ export const jobCardSaveSchema = z.object({
     leftHours: z.number().min(0).max(9999).nullable(),
     reason: z.string().max(500).nullable(),
   })).max(60),
-  /** Work not on the card, put on it: a step or a workshop activity. */
-  added: z.array(z.object({
-    stepId: z.uuid().nullable(),
-    activityId: z.uuid().nullable(),
-    workedHours: hours,
-    outcome: z.enum(['FINISHED', 'MORE_NEEDED', 'NOT_STARTED']).nullable(),
-    leftHours: z.number().min(0).max(9999).nullable(),
-    reason: z.string().max(500).nullable(),
-  })).max(20).optional(),
-  /** Work added before, taken off again. */
-  removed: z.array(z.uuid()).max(60).optional(),
   /** Send it for approval, not only save it. */
   send: z.boolean(),
+  /** Why the day ran past midnight or the overtime window; left out, it stays as it was. */
+  lateReason: z.string().max(500).nullable().optional(),
 });
-export const dayOffSchema = z.object({ workDate: day, stepIds: z.array(z.uuid()).max(60) });
-const MAX_REPORT_DAYS = 92;
 export const timesheetReportQuerySchema = z.object({
   from: day,
   to: day,
   status: z.enum(['OPEN', 'SUBMITTED', 'RETURNED', 'APPROVED', 'CLOSED']).optional(),
   recipientId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).max(1000).optional(),
+});
+export const workloadQuerySchema = z.object({
+  from: day,
+  to: day,
+  /** One person, for those who see everyone; anyone else gets their own whoever they ask for. */
+  recipientId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).max(1000).optional(),
 });
 export const jobCardReasonSchema = z.object({ reason: z.string().min(1).max(500) });
 export const clockTimesSchema = z.object({
-  people: z.array(z.object({ recipientId: z.uuid(), clockIn: z.string().max(5).nullable(), clockOut: z.string().max(5).nullable(), long: z.boolean().optional() })).max(500),
+  people: z.array(z.object({ recipientId: z.uuid(), clockIn: z.string().max(5).nullable(), clockOut: z.string().max(5).nullable(), long: z.boolean().optional(), night: z.boolean().optional() })).max(500),
 });
 
 export const clockingPeopleSchema = z.object({
@@ -69,11 +70,21 @@ const dateOf = (req: FastifyRequest) => {
   return d.data;
 };
 
+function checkRange(q: { from: string; to: string }): void {
+  if (q.to < q.from) throw Errors.validation('The period ends on or after the day it starts.');
+  if (parseDay(q.to)!.getTime() - parseDay(q.from)!.getTime() >= MAX_RANGE_DAYS * 86_400_000) throw Errors.validation(`Ask for at most ${MAX_RANGE_DAYS} days at a time.`);
+}
+
 function reportFilter(req: FastifyRequest): TimesheetFilter {
   const q = parse(timesheetReportQuerySchema, req.query, 'timesheet filter');
-  if (q.to < q.from) throw Errors.validation('The period ends on or after the day it starts.');
-  if (parseDay(q.to)!.getTime() - parseDay(q.from)!.getTime() >= MAX_REPORT_DAYS * 86_400_000) throw Errors.validation(`Ask for at most ${MAX_REPORT_DAYS} days at a time.`);
+  checkRange(q);
   return q;
+}
+
+/** Everyone's cards and timesheets of a day: who is busy, and their clock times with it (ADR-074). */
+async function requireEveryone(req: FastifyRequest): Promise<void> {
+  await requirePermission(req, PermissionCode.ViewWorkload);
+  await requirePermission(req, PermissionCode.ViewTime);
 }
 
 async function cardActor(req: FastifyRequest): Promise<CardActor> {
@@ -84,31 +95,19 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
   const signedIn = { preHandler: [app.authenticate] };
 
   // Anyone's own card: whose it is comes from the account, never the request.
-  app.get('/job-cards/mine', signedIn, async (req) => JobCardService.mine(await cardActor(req)));
-
-  // Their own work on a weekend or other closed day, which no morning's card covers.
-  app.post('/job-cards/mine', signedIn, async (req, reply) => {
-    const body = parse(dayOffSchema, req.body, 'day off');
-    const actor = await cardActor(req);
-    return idempotentMutation(req, reply, 'POST /job-cards/mine', async (tx) => {
-      const run = (t: NonNullable<typeof tx>) => JobCardService.startDayOff(body.workDate, body.stepIds, actor, t);
-      return { statusCode: 201, body: tx ? await run(tx) : await prisma.$transaction(run) };
-    });
-  });
-
-  app.get('/job-cards/work', signedIn, async (req) => {
-    // Only for someone with a card of their own to fill in.
-    if (!(await prisma.recipient.count({ where: { userId: userId(req), jobCards: { some: { status: { in: ['OPEN', 'RETURNED'] } } } } }))) throw Errors.forbidden();
-    return JobCardService.workToAdd();
-  });
+  app.get('/job-cards/mine', signedIn, async (req) => ({
+    ...await JobCardService.mine(await cardActor(req)),
+    /** Who is busy shows them everyone, not only themselves. */
+    seesWorkload: (await workloadScope(await workloadViewer(req))).all,
+  }));
 
   app.get('/job-cards/day/:date', signedIn, async (req) => {
-    await requirePermission(req, PermissionCode.ViewTime);
+    await requireEveryone(req);
     return JobCardService.day(dateOf(req), await cardActor(req));
   });
 
   app.get('/job-cards/day/:date/print', signedIn, async (req, reply) => {
-    await requirePermission(req, PermissionCode.ViewTime);
+    await requireEveryone(req);
     const date = dateOf(req);
     const { cards } = await JobCardService.day(date, await cardActor(req));
     if (!cards.length) throw Errors.notFound('Job cards for that day');
@@ -116,24 +115,28 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/job-cards/waiting', signedIn, async (req) => {
-    await requirePermission(req, PermissionCode.ViewTime);
+    await requireEveryone(req);
     return JobCardService.waiting(await cardActor(req));
   });
 
-  app.get('/job-cards/busy/:date', signedIn, async (req) => {
-    await requirePermission(req, PermissionCode.ViewTime);
-    return JobCardReports.busy(dateOf(req));
+  // Who is busy: anyone signed in may ask; whose rows come back is the server's answer, not the request's.
+  app.get('/job-cards/workload', signedIn, async (req) => {
+    const q = parse(workloadQuerySchema, req.query, 'range');
+    checkRange(q);
+    return workload(q, await workloadScope(await workloadViewer(req)), await userHasPermission(req, PermissionCode.ViewTime));
   });
 
   // Every timesheet of a period, approved or not.
   app.get('/job-cards/timesheets', signedIn, async (req) => {
     await requirePermission(req, PermissionCode.ViewTime);
-    return timesheetReport(reportFilter(req));
+    const filter = reportFilter(req);
+    return timesheetReport({ ...filter, page: filter.page ?? 1 });
   });
 
   app.get('/job-cards/timesheets/export', signedIn, async (req, reply) => {
     await requirePermission(req, PermissionCode.ViewTime);
-    const report = await timesheetReport(reportFilter(req));
+    // All of them, whatever page is on screen.
+    const report = await timesheetReport({ ...reportFilter(req), page: undefined });
     return reply.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .header('Content-Disposition', `attachment; filename="timesheets-${report.from}-to-${report.to}.xlsx"`)
       .header('Cache-Control', 'no-store')
@@ -145,10 +148,14 @@ export async function jobCardRoutes(app: FastifyInstance): Promise<void> {
   // Their own only; the service decides.
   app.put('/job-cards/:id', signedIn, async (req, reply) => {
     const id = param(req, 'id');
+    // Refused, not ignored: a page opened before ADR-074 mustn't seem to have saved work (I-2).
+    if (['added', 'removed'].some((k) => Object.hasOwn((req.body ?? {}) as object, k))) {
+      throw Errors.validation("Work can't be added to a card or taken off it: the project's manager gives it out. Load the page again.");
+    }
     const body = parse(jobCardSaveSchema, req.body, 'timesheet');
     const actor = await cardActor(req);
     return idempotentMutation(req, reply, 'PUT /job-cards/:id', async (tx) => {
-      const run = (t: NonNullable<typeof tx>) => JobCardService.save(id, body.lines, body.send, actor, t, new Date(), { added: body.added ?? [], removed: body.removed ?? [] });
+      const run = (t: NonNullable<typeof tx>) => JobCardService.save(id, body, actor, t);
       return { statusCode: 200, body: tx ? await run(tx) : await prisma.$transaction(run) };
     });
   });

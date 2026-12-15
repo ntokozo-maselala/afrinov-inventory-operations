@@ -7,8 +7,8 @@
 //    └─cut-off─▶ CLOSED (zero hours; an approver can reopen it)
 //
 // The person says how long each job took and whether it is finished; the
-// system works out the rest. Time not booked to a job is unallocated, never
-// typed: clocked by HR, less lunch, less booked. Approving a card posts its day
+// system works out the rest. Time not worked on the card is unallocated, never
+// typed (`cardTotals`): clocked by HR, less lunch, less worked. Approving a card posts its day
 // as a timesheet (ADR-060), so hours and cost count as they always have, and
 // moves the plan. The card's row is held FOR UPDATE for every change to it or
 // to the clock times it is judged by. What happens by itself (issuing, the
@@ -18,9 +18,10 @@ import { Prisma, type AbsenceKind, type JobCardStatus } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
 import { saDayOf, saToday } from '../../shared/dates.js';
-import { dayKey, isWorkingDay, parseDay, type ClosedDays } from '../../shared/working-days.js';
+import { dayKey, isWorkingDay, parseDay } from '../../shared/working-days.js';
+import { CARD_PEOPLE, planAhead } from './plan-ahead.js';
 import { approvedMinutes, jobCardsFrom, leftOf, planSettings, settlePlan, settleProgress } from '../operations/schedule-plan.service.js';
-import { LONG_SHIFT_MINUTES, atWorkMinutes, cutOff, dayShare, hoursText, layOut, lineProblem, percentDone, type Lunch, type Outcome } from './job-card.rules.js';
+import { LONG_SHIFT_MINUTES, atWorkMinutes, cardTotals, clockHoldUp, cutOff, hoursText, layOut, lineProblem, percentDone, varianceOf, type Lunch, type Outcome } from './job-card.rules.js';
 import { PEOPLE_TYPES, TIME_APPROVER_ROLES, postJobCardDay, reopenJobCardDay, rolesOf, timeRules } from './timesheet.service.js';
 import { clockText, dayFlags, keptRules, localInstant, localTimeText, parseClock, type TimeRules } from './time-rules.js';
 
@@ -30,17 +31,12 @@ type Db = Tx | typeof prisma;
 /** Who is asking, and whether they see everyone's cards. Only its own person fills one in. */
 export interface CardActor { id: string; sees: boolean }
 export interface LineInput { id: string; workedHours: number | null; outcome: Outcome | null; leftHours: number | null; reason: string | null }
-/** Work not on the card: a step, or a workshop activity. */
-export interface AddedInput extends Omit<LineInput, 'id'> { stepId: string | null; activityId: string | null }
-/** `long`: whoever loads it has checked a shift of over 14 hours. */
 export interface ClockingPersonInput { personNo: string; name: string; recipientId: string | null }
-export interface ClockInput { recipientId: string; clockIn: string | null; clockOut: string | null; long?: boolean }
+/** `long`: whoever loads it has checked a shift of over 14 hours. `night`: they say it ends the next morning. */
+export interface ClockInput { recipientId: string; clockIn: string | null; clockOut: string | null; long?: boolean; night?: boolean }
 export interface AbsenceInput { recipientId: string; kind: AbsenceKind | null; from: string; to: string }
 
 const STATUS_WORDS: Record<JobCardStatus, string> = { OPEN: 'still to be sent', SUBMITTED: 'waiting for approval', RETURNED: 'sent back', APPROVED: 'approved', CLOSED: 'closed at zero' };
-const CLOSED_PROJECT = ['COMPLETED', 'CANCELLED'] as const;
-/** Who gets a job card: active workers and contractors with a trade. */
-export const CARD_PEOPLE = { active: true, type: { in: [...PEOPLE_TYPES] }, labourRateId: { not: null } } satisfies Prisma.RecipientWhereInput;
 
 export const CARD_INCLUDE = {
   recipient: { select: { id: true, name: true, userId: true, labourRate: { select: { role: true } } } },
@@ -87,27 +83,8 @@ export async function clocksFor(db: Db, cards: ReadonlyArray<{ recipientId: stri
   return new Map(rows.map((r) => [cardKey(r.recipientId, r.workDate), r]));
 }
 
-/** A card's hours: the one definition, read by the card, the approval and Who is busy. */
-export function cardTotals(c: { status: JobCardStatus; dayMinutes: number; dayOff: boolean; lines: ReadonlyArray<{ plannedMinutes: number; workedMinutes: number | null }> }, clock: Clock | undefined, lunch: Lunch) {
-  const planned = c.lines.reduce((n, l) => n + l.plannedMinutes, 0);
-  const closed = c.status === 'CLOSED';
-  const booked = closed ? 0 : c.lines.reduce((n, l) => n + (l.workedMinutes ?? 0), 0);
-  // A day off asks for no hours.
-  const day = c.dayOff ? 0 : c.dayMinutes;
-  // Until HR has loaded the day, the ordinary day stands in for it.
-  const atWork = closed || !clock ? day : atWorkMinutes(clock, lunch);
-  return {
-    plannedMinutes: planned,
-    /** Below 0: overbooked. */
-    plannedUnallocatedMinutes: day - planned,
-    atWorkMinutes: atWork,
-    bookedMinutes: booked,
-    unallocatedMinutes: Math.max(0, atWork - booked),
-  };
-}
-
 /** The rules each card's hours are judged by: an approved card's are those it was approved under, kept with its day. */
-export async function rulesOfCards(db: Db, cards: ReadonlyArray<{ status: JobCardStatus; timesheetId: string | null }>, now: TimeRules) {
+async function rulesOfCards(db: Db, cards: ReadonlyArray<{ status: JobCardStatus; timesheetId: string | null }>, now: TimeRules) {
   const ids = cards.flatMap((c) => (c.status === 'APPROVED' && c.timesheetId ? [c.timesheetId] : []));
   const kept = ids.length ? await db.timesheet.findMany({ where: { id: { in: ids } }, select: { id: true, rules: true } }) : [];
   const byId = new Map(kept.map((t) => [t.id, keptRules(t.rules, now)]));
@@ -116,17 +93,13 @@ export async function rulesOfCards(db: Db, cards: ReadonlyArray<{ status: JobCar
 
 /** Why a sent card can't be approved yet, or null. */
 export function holdUp(c: Parameters<typeof cardTotals>[0], clock: Clock | undefined, lunch: Lunch): string | null {
-  if (c.status !== 'SUBMITTED') return null;
-  if (!clock) return "HR hasn't loaded the clock times yet.";
-  if (!clock.clockOut) return 'No clock-out: the day counts as zero until HR puts it right.';
-  const t = cardTotals(c, clock, lunch);
-  return t.bookedMinutes > t.atWorkMinutes ? `${hoursText(t.bookedMinutes)} booked, but only ${hoursText(t.atWorkMinutes)} clocked less lunch. Send it back.` : null;
+  return c.status === 'SUBMITTED' ? clockHoldUp(clock, cardTotals(c, clock, lunch).bookedMinutes, lunch) : null;
 }
 
-/** Whether the day runs past midnight, or the overtime window, with no reason given on any job. */
-function lateWithNoReason(workDate: string, lines: ReadonlyArray<{ workedMinutes: number | null; reason: string | null }>, clock: Clock | undefined, rules: TimeRules): boolean {
-  if (!clock?.clockOut || lines.some((l) => l.reason)) return false;
-  const worked = lines.filter((l) => l.workedMinutes).map((l) => ({ minutes: l.workedMinutes!, what: null }));
+/** Whether a day with these hours worked runs past midnight, or the overtime window: it needs one reason, apart from its jobs'. */
+function runsLate(workDate: string, minutes: ReadonlyArray<number | null>, clock: Clock | undefined, rules: TimeRules): boolean {
+  if (!clock?.clockOut) return false;
+  const worked = minutes.flatMap((m) => (m ? [{ minutes: m, what: null }] : []));
   return worked.length > 0 && dayFlags(workDate, layOut(clock.clockIn, clock.clockOut, workDate, rules, worked), rules, 0, clock.clockOut).noteNeeded;
 }
 
@@ -198,7 +171,7 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
       status: c.status,
       dueAt: c.dueAt.toISOString(),
       dayMinutes: c.dayMinutes,
-      /** Started by its own person, for a day off. */
+      /** For work given out on a weekend or other closed day. */
       extra: c.dayOff,
       clock: clock ? { in: localTimeText(clock.clockIn), out: clock.clockOut ? localTimeText(clock.clockOut) : null } : null,
       /** Lunch as Settings hold it, or as they did when the card was approved, HH:MM; null when none is taken off. */
@@ -215,7 +188,7 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
           id: l.id,
           stepId: l.stepId,
           activityId: l.activityId,
-          /** Put on the card by whoever filled it in. */
+          /** Put on the card by whoever filled it in, before only a manager gave out work (ADR-074). */
           added: l.added,
           hoursOnly: hoursOnly(l, c.recipientId),
           stepName: l.step?.name ?? l.activity!.name,
@@ -223,6 +196,8 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
           projectName: l.step ? l.step.schedule.project.name : 'Not a project',
           plannedMinutes: l.plannedMinutes,
           workedMinutes: l.workedMinutes,
+          /** Over the plan above 0; null until it is sent. */
+          varianceMinutes: varianceOf(c.status, l.plannedMinutes, l.workedMinutes ?? 0),
           outcome: l.outcome,
           leftMinutes: l.leftMinutes,
           reason: l.reason,
@@ -242,8 +217,12 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
       returnReason: c.returnReason,
       holdUp: holdUp(c, clock, rules),
       canFill: (c.status === 'OPEN' || c.status === 'RETURNED') && c.dueAt > now && own,
-      /** Runs past midnight with no reason given. */
-      lateWithNoReason: c.status === 'SUBMITTED' && lateWithNoReason(dayKey(c.workDate), c.lines, clock, rules),
+      /** Why the day ran past midnight or the overtime window. */
+      lateReason: c.lateReason,
+      /** It may need that reason: it would, with every hour clocked worked. */
+      mayRunLate: clock !== undefined && runsLate(dayKey(c.workDate), [atWorkMinutes(clock, rules)], clock, rules),
+      /** Runs late with no reason given. */
+      lateWithNoReason: c.status === 'SUBMITTED' && !c.lateReason && runsLate(dayKey(c.workDate), c.lines.map((l) => l.workedMinutes), clock, rules),
       canTakeBack: c.status === 'SUBMITTED' && own,
       canDecide: approver && !hands && c.status === 'SUBMITTED',
       canReopen: approver && !hands && (c.status === 'APPROVED' || c.status === 'CLOSED'),
@@ -280,7 +259,7 @@ const said = (lines: ReadonlyArray<{ stepId: string | null; activityId: string |
 
 async function audit(tx: Tx, actorId: string, action: string, c: CardRow, after: Prisma.InputJsonValue): Promise<void> {
   await tx.auditLogEntry.create({
-    data: { actorId, action, entityType: 'JobCard', entityId: c.id, before: { status: c.status, lines: said(c.lines) }, after },
+    data: { actorId, action, entityType: 'JobCard', entityId: c.id, before: { status: c.status, lines: said(c.lines), lateReason: c.lateReason }, after },
   });
 }
 
@@ -310,92 +289,6 @@ async function movePlan(tx: Tx, c: CardRow, now: Date): Promise<void> {
   for (const id of scheduleIds) await settlePlan(tx, id, now);
 }
 
-export interface Work { recipientId: string; stepId: string; stepName: string; projectNumber: string; minutes: number }
-
-/**
- * The steps that can be worked on, with every step before them done, and what
- * each person has left on them. A sent timesheet counts here before it is
- * approved; `before` leaves out those of that day and later.
- */
-async function openSteps(db: Db, before?: Date) {
-  const steps = await db.projectStep.findMany({
-    where: { schedule: { status: 'ACTIVE', project: { active: true, status: { notIn: [...CLOSED_PROJECT] } } } },
-    include: { crew: true, after: { select: { afterId: true } }, schedule: { select: { projectNumber: true } } },
-    orderBy: [{ schedule: { projectNumber: 'asc' } }, { scheduleId: 'asc' }, { position: 'asc' }],
-  });
-  const ids = steps.map((s) => s.id);
-  const booked = await approvedMinutes(db, ids);
-  const sent = await db.jobCardLine.findMany({
-    where: { stepId: { in: ids }, outcome: { in: ['FINISHED', 'MORE_NEEDED'] }, card: { status: 'SUBMITTED', ...(before ? { workDate: { lt: before } } : {}) } },
-    select: { stepId: true, outcome: true, leftMinutes: true, card: { select: { recipientId: true } } },
-    orderBy: { card: { workDate: 'asc' } },
-  });
-  type Step = (typeof steps)[number];
-  const left = (s: Step, c: Step['crew'][number]) => {
-    const last = sent.filter((l) => l.stepId === s.id && l.card.recipientId === c.recipientId).at(-1);
-    return last ? (last.outcome === 'FINISHED' ? 0 : last.leftMinutes ?? 0) : leftOf(c, booked.get(`${s.id}:${c.recipientId}`) ?? 0);
-  };
-  const done = new Set(steps.filter((s) => s.progress >= 100
-    || (sent.some((l) => l.stepId === s.id) && s.crew.every((c) => left(s, c) === 0))).map((s) => s.id));
-  return {
-    // One begun goes on, though a step before it was opened again for rework.
-    steps: steps.filter((s) => s.progress < 100 && (s.actualStart || s.after.every((a) => done.has(a.afterId)))),
-    left,
-    /** Its hours are used up, but they haven't said it is finished. */
-    unsaid: (s: Step, c: Step['crew'][number]) => left(s, c) === 0 && c.leftMinutes === null && !sent.some((l) => l.stepId === s.id && l.card.recipientId === c.recipientId),
-  };
-}
-
-/**
- * What the plan gives each person on a day: their steps begun by then, and work
- * of theirs left. A timesheet sent for an earlier day counts, so the next
- * morning's card doesn't repeat it.
- */
-export async function workFor(db: Db, workDate: string, closed: ClosedDays, dayMinutes: number): Promise<Work[]> {
-  const day = parseDay(workDate)!;
-  const { steps, left, unsaid } = await openSteps(db, day);
-  const out: Work[] = [];
-  for (const s of steps) {
-    const start = s.actualStart ?? s.forecastStart ?? s.baselineStart;
-    // Everything before it done lets it begin, but not ahead of its plan.
-    const begins = s.after.length ? s.baselineStart ?? start : start;
-    const end = s.forecastEnd ?? s.baselineEnd;
-    if (!begins || !end || begins > day) continue;
-    for (const c of s.crew) {
-      const minutes = dayShare(left(s, c), c.hoursPerDay ? Math.round(c.hoursPerDay.toNumber() * 60) : null, day, end, dayMinutes, closed);
-      if (minutes > 0 || unsaid(s, c)) out.push({ recipientId: c.recipientId, stepId: s.id, stepName: s.name, projectNumber: s.schedule.projectNumber, minutes });
-    }
-  }
-  return out;
-}
-
-/** Days off someone can still start a card for, newest first: from when job cards began, until the cut-off. */
-async function daysOff(db: Db, recipientId: string, now: Date, tx?: Tx): Promise<string[]> {
-  const from = await jobCardsFrom(tx);
-  if (!from) return [];
-  const { closed } = await planSettings(tx);
-  const out: string[] = [];
-  for (let d = parseDay(saDayOf(now))!; dayKey(d) >= from && cutOff(dayKey(d), closed) > now; d = new Date(d.getTime() - 86_400_000)) {
-    if (!isWorkingDay(d, closed)) out.push(dayKey(d));
-  }
-  if (!out.length) return [];
-  const where = { recipientId, workDate: { in: out.map((d) => parseDay(d)!) } };
-  const [cards, days] = await Promise.all([db.jobCard.findMany({ where, select: { workDate: true } }), db.timesheet.findMany({ where, select: { workDate: true } })]);
-  const taken = new Set([...cards, ...days].map((x) => dayKey(x.workDate)));
-  return out.filter((d) => !taken.has(d));
-}
-
-/** The jobs someone can work on now: on their crew, with work of theirs left and everything before it done. */
-async function openWork(db: Db, recipientId: string) {
-  const { steps, left, unsaid } = await openSteps(db);
-  return steps
-    .filter((s) => s.crew.some((c) => c.recipientId === recipientId && (left(s, c) > 0 || unsaid(s, c))))
-    .map((s) => ({ stepId: s.id, stepName: s.name, projectNumber: s.schedule.projectNumber }));
-}
-
-/** A step that takes hours: not finished, on a schedule under way of an open project. */
-const OPEN_STEP = { progress: { lt: 100 }, schedule: { status: 'ACTIVE', project: { active: true, status: { notIn: [...CLOSED_PROJECT] } } } } satisfies Prisma.ProjectStepWhereInput;
-
 /** What was typed on a line, as it is kept. */
 function lineData(g: Omit<LineInput, 'id'>) {
   const minutes = (hours: number | null) => (hours === null ? null : Math.round(hours * 60));
@@ -405,43 +298,15 @@ function lineData(g: Omit<LineInput, 'id'>) {
 export const JobCardService = {
   /** The signed-in person's own cards, newest first; `person` is null when no recipient is linked to their account. */
   async mine(actor: CardActor) {
-    const me = await prisma.recipient.findFirst({ where: { userId: actor.id }, select: { id: true, name: true, active: true, labourRateId: true } });
+    const me = await prisma.recipient.findFirst({ where: { userId: actor.id }, select: { id: true, name: true } });
     const newest = me ? await prisma.jobCard.findMany({ where: { recipientId: me.id }, select: { id: true }, orderBy: { workDate: 'desc' }, take: 10 }) : [];
     // However old, one they still have to fill in is there.
     const cards = me ? await prisma.jobCard.findMany({
       where: { recipientId: me.id, OR: [{ id: { in: newest.map((c) => c.id) } }, { status: { in: ['OPEN', 'RETURNED'] } }] }, include: CARD_INCLUDE, orderBy: { workDate: 'desc' },
     }) : [];
-    const days = me?.active && me.labourRateId ? await daysOff(prisma, me.id, new Date()) : [];
     return {
       person: me && { id: me.id, name: me.name }, startsOn: await jobCardsFrom(), cards: await viewsOf(prisma, cards, actor),
-      /** Days off they can record work on, and the work. */
-      daysOff: { days, work: days.length ? await openWork(prisma, me!.id) : [] },
     };
-  },
-
-  /** The signed-in person's own card for work on a weekend or other closed day: they choose the jobs, then fill it in as any other. */
-  async startDayOff(workDate: string, stepIds: string[], actor: CardActor, tx: Tx, now = new Date()): Promise<JobCardView> {
-    const me = await tx.recipient.findFirst({ where: { userId: actor.id, ...CARD_PEOPLE }, select: { id: true } });
-    if (!me) throw Errors.validation('Your account is not linked to a worker or contractor with a trade. Ask the store to link it on Recipients.');
-    // As the morning's cards (job-card.job.ts), so nobody gets two, or a card and a day both.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:job-cards'))::text`;
-    if (!(await daysOff(tx, me.id, now, tx)).includes(workDate)) {
-      throw Errors.conflict("A card can't be started for that day: it is a working day, too long ago, still to come, or already recorded.");
-    }
-    const open = await openWork(tx, me.id);
-    const chosen = open.filter((w) => stepIds.includes(w.stepId));
-    // None chosen: they add the work as they fill it in.
-    if (chosen.length !== new Set(stepIds).size) throw Errors.validation('Choose from the jobs you are on that can be worked on now.');
-    const { closed, dayMinutes } = await planSettings(tx);
-    const c = await tx.jobCard.create({
-      data: {
-        recipientId: me.id, workDate: parseDay(workDate)!, dayMinutes, dayOff: true, issuedAt: now, dueAt: cutOff(workDate, closed),
-        lines: { create: chosen.map((w, i) => ({ position: i + 1, stepId: w.stepId, plannedMinutes: 0 })) },
-      },
-      select: { id: true },
-    });
-    await tx.auditLogEntry.create({ data: { actorId: actor.id, action: 'JOB_CARD_STARTED', entityType: 'JobCard', entityId: c.id, after: { workDate, stepIds: chosen.map((w) => w.stepId) } } });
-    return viewOne(tx, c.id, actor);
   },
 
   async get(id: string, actor: CardActor): Promise<JobCardView> {
@@ -457,14 +322,14 @@ export const JobCardService = {
     const rows = await prisma.jobCard.findMany({ where: { workDate: day }, include: CARD_INCLUDE, orderBy: { recipient: { name: 'asc' } } });
     const cards = await viewsOf(prisma, rows, actor);
     const workingDay = isWorkingDay(day, closed);
-    let preview: Array<{ recipient: { id: string; name: string; trade: string | null }; plannedMinutes: number; lines: Array<{ stepId: string; stepName: string; projectNumber: string; plannedMinutes: number }> }> | null = null;
+    let preview: Array<{ recipient: { id: string; name: string; trade: string | null }; plannedMinutes: number; unallocatedMinutes: number; overbookedMinutes: number; lines: Array<{ stepId: string; stepName: string; projectNumber: string; plannedMinutes: number }> }> | null = null;
     if (workDate >= saToday() && rows.length === 0 && workingDay) {
-      const people = await prisma.recipient.findMany({ where: { ...CARD_PEOPLE, absences: { none: { workDate: day } } }, select: { id: true, name: true, labourRate: { select: { role: true } } }, orderBy: { name: 'asc' } });
-      const work = await workFor(prisma, workDate, closed, dayMinutes);
-      preview = people.map((p) => {
-        const lines = work.filter((w) => w.recipientId === p.id).map((w) => ({ stepId: w.stepId, stepName: w.stepName, projectNumber: w.projectNumber, plannedMinutes: w.minutes }));
-        return { recipient: { id: p.id, name: p.name, trade: p.labourRate?.role ?? null }, plannedMinutes: lines.reduce((n, l) => n + l.plannedMinutes, 0), lines };
-      });
+      const [{ people, days }, rules] = await Promise.all([planAhead(workDate, workDate), timeRules()]);
+      preview = people.flatMap((p) => days.filter((d) => d.recipientId === p.id).map(({ lines }) => {
+        // As the card will read when it goes out.
+        const t = cardTotals({ status: 'OPEN', dayMinutes, dayOff: false, lines: lines.map((l) => ({ ...l, workedMinutes: null })) }, undefined, rules);
+        return { recipient: { id: p.id, name: p.name, trade: p.labourRate?.role ?? null }, plannedMinutes: t.plannedMinutes, unallocatedMinutes: t.unallocatedMinutes, overbookedMinutes: t.overbookedMinutes, lines };
+      }));
     }
     const absent = await prisma.absence.findMany({ where: { workDate: day }, select: { kind: true, recipient: { select: { name: true } } }, orderBy: { recipient: { name: 'asc' } } });
     const noSignIn = await prisma.recipient.findMany({
@@ -486,54 +351,12 @@ export const JobCardService = {
     return viewsOf(prisma, rows, actor);
   },
 
-  /** What can be added to a card: every job under way, and the workshop's activities. */
-  async workToAdd() {
-    const [steps, activities] = await Promise.all([
-      prisma.projectStep.findMany({
-        where: OPEN_STEP, select: { id: true, name: true, crew: { select: { recipientId: true } }, schedule: { select: { projectNumber: true } } },
-        orderBy: [{ schedule: { projectNumber: 'asc' } }, { scheduleId: 'asc' }, { position: 'asc' }],
-      }),
-      prisma.workActivity.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
-    ]);
-    return {
-      steps: steps.map((s) => ({ stepId: s.id, stepName: s.name, projectNumber: s.schedule.projectNumber, crew: s.crew.map((c) => c.recipientId) })),
-      activities,
-    };
-  },
-
-  /** Puts work on a card that the plan didn't, and takes such work off again. */
-  async changeWork(tx: Tx, c: CardRow, added: AddedInput[], removed: string[]): Promise<void> {
-    if (removed.some((r) => !c.lines.some((l) => l.id === r && l.added))) throw Errors.validation('Only work added to the card can be taken off it.');
-    await tx.jobCardLine.deleteMany({ where: { cardId: c.id, id: { in: removed } } });
-    let position = Math.max(0, ...c.lines.map((l) => l.position));
-    const there = new Set(c.lines.filter((l) => !removed.includes(l.id)).map((l) => l.stepId ?? l.activityId));
-    for (const a of added) {
-      const target = a.stepId ?? a.activityId;
-      if (!target || (a.stepId && a.activityId)) throw Errors.validation('Work added is a job or a workshop activity: choose one.');
-      if (there.has(target)) throw Errors.validation('That work is already on the card.');
-      there.add(target);
-      // Held, so the project isn't closed meanwhile.
-      const step = a.stepId ? await tx.projectStep.findFirst({ where: { id: a.stepId, ...OPEN_STEP }, select: { schedule: { select: { projectNumber: true } } } }) : null;
-      if (step) await tx.$queryRaw`SELECT 1 FROM "projects" WHERE "project_number" = ${step.schedule.projectNumber} FOR SHARE`;
-      const open = a.stepId
-        ? await tx.projectStep.findFirst({ where: { id: a.stepId, ...OPEN_STEP }, select: { id: true } })
-        : await tx.workActivity.findFirst({ where: { id: a.activityId!, active: true }, select: { id: true } });
-      if (!open) throw Errors.validation('Work added is no longer under way: choose another.');
-      await tx.jobCardLine.create({ data: { cardId: c.id, position: ++position, stepId: a.stepId, activityId: a.activityId, added: true, plannedMinutes: 0, ...lineData(a) } });
-    }
-  },
-
-  /** Saves the timesheet beside a card, and sends it for approval when `send`. */
-  async save(id: string, lines: LineInput[], send: boolean, actor: CardActor, tx: Tx, now = new Date(), work: { added: AddedInput[]; removed: string[] } = { added: [], removed: [] }): Promise<JobCardView> {
-    let c = await held(tx, id);
-    const before = c;
+  /** Saves the timesheet beside a card, and sends it for approval when `send`. A late reason left out stays as it was. */
+  async save(id: string, { lines, send, lateReason: typed }: { lines: LineInput[]; send: boolean; lateReason?: string | null | undefined }, actor: CardActor, tx: Tx, now = new Date()): Promise<JobCardView> {
+    const c = await held(tx, id);
     needOwn(c, actor, 'Only the person whose timesheet it is fills it in and sends it.');
     needStatus(c, ['OPEN', 'RETURNED'], 'filled in');
     if (c.dueAt <= now) throw Errors.invalidState('The cut-off has passed, so this timesheet is closed at zero. Ask whoever approves it to reopen it.');
-    if (work.added.length || work.removed.length) {
-      await this.changeWork(tx, c, work.added, work.removed);
-      c = await tx.jobCard.findUniqueOrThrow({ where: { id }, include: CARD_INCLUDE });
-    }
     const given = new Map(lines.map((l) => [l.id, l]));
     if (given.size !== lines.length || lines.some((l) => !c.lines.some((x) => x.id === l.id))) throw Errors.validation('A line is not on this job card.');
     const next = c.lines.map((l) => {
@@ -542,18 +365,10 @@ export const JobCardService = {
         ? { ...l, ...lineData(g) }
         : l;
     });
+    const lateReason = typed === undefined ? c.lateReason : typed?.trim() || null;
     if (send) {
-      if (!next.length) throw Errors.validation('Nothing is on this card yet: add what you worked on first.');
-      const booked = await approvedMinutes(tx, stepLines(next).map((l) => l.stepId));
       for (const l of next) {
-        const crew = onCrew(l, c.recipientId);
-        const problem = lineProblem({
-          ...l,
-          name: lineName(l),
-          extra: c.dayOff,
-          hoursOnly: hoursOnly(l, c.recipientId),
-          neededBefore: crew ? leftOf(crew, booked.get(`${l.stepId}:${c.recipientId}`) ?? 0) : l.plannedMinutes,
-        });
+        const problem = lineProblem({ ...l, name: lineName(l), hoursOnly: hoursOnly(l, c.recipientId) });
         if (problem) throw Errors.validation(problem);
       }
       const clock = (await clocksFor(tx, [c])).get(cardKey(c.recipientId, c.workDate));
@@ -561,16 +376,16 @@ export const JobCardService = {
       // A missing clock-out is HR's to put right: it holds the approval, not the sending.
       const rules = await timeRules(tx);
       if (clock?.clockOut && total > atWorkMinutes(clock, rules)) throw Errors.validation(`${hoursText(total)} is more than the ${hoursText(atWorkMinutes(clock, rules))} clocked, less lunch.`);
-      if (lateWithNoReason(dayKey(c.workDate), next, clock, rules)) throw Errors.validation('The day runs late: give the reason beside one of its jobs.');
+      if (!lateReason && runsLate(dayKey(c.workDate), next.map((l) => l.workedMinutes), clock, rules)) throw Errors.validation('The day runs past midnight or the overtime hours: say why it ran late.');
     }
     for (const l of next) {
       await tx.jobCardLine.update({ where: { id: l.id }, data: { workedMinutes: l.workedMinutes, outcome: l.outcome, leftMinutes: l.leftMinutes, reason: l.reason } });
     }
     await tx.jobCard.update({
       where: { id },
-      data: { filledById: actor.id, ...(send ? { status: 'SUBMITTED' as const, submittedById: actor.id, submittedAt: now } : {}) },
+      data: { filledById: actor.id, lateReason, ...(send ? { status: 'SUBMITTED' as const, submittedById: actor.id, submittedAt: now } : {}) },
     });
-    await audit(tx, actor.id, send ? 'JOB_CARD_SENT' : 'JOB_CARD_SAVED', before, { lines: said(next) });
+    await audit(tx, actor.id, send ? 'JOB_CARD_SENT' : 'JOB_CARD_SAVED', c, { lines: said(next), lateReason });
     return viewOne(tx, id, actor);
   },
 
@@ -579,7 +394,8 @@ export const JobCardService = {
     const c = await held(tx, id);
     needOwn(c, actor, 'Only the person whose timesheet it is takes it back.');
     needStatus(c, ['SUBMITTED'], 'taken back');
-    const due = cutOff(saDayOf(now), (await planSettings(tx)).closed);
+    const { closed, cutOffAt } = await planSettings(tx);
+    const due = cutOff(saDayOf(now), closed, cutOffAt);
     await tx.jobCard.update({ where: { id }, data: { status: 'OPEN', submittedAt: null, dueAt: due > c.dueAt ? due : c.dueAt } });
     await audit(tx, actor.id, 'JOB_CARD_TAKEN_BACK', c, { status: 'OPEN' });
     return viewOne(tx, id, actor);
@@ -600,7 +416,7 @@ export const JobCardService = {
       timesheetId: c.timesheetId, recipientId: c.recipientId, workDate, clockIn: clock!.clockIn, clockOut: clock!.clockOut!,
       stretches: layOut(clock!.clockIn, clock!.clockOut!, workDate, rules, worked)
         .map((s) => ({ stepId: s.what.stepId, activityId: s.what.activityId, start: s.start, end: s.end, note: s.what.reason })),
-      reasons: c.lines.flatMap((l) => (l.reason ? [l.reason] : [])), filledById: c.submittedById!, deciderId: actor.id,
+      lateReason: c.lateReason, reasons: c.lines.flatMap((l) => (l.reason ? [l.reason] : [])), filledById: c.submittedById!, deciderId: actor.id,
     });
     await tx.jobCard.update({ where: { id }, data: { status: 'APPROVED', timesheetId, decidedById: actor.id, decidedAt: now, returnReason: null } });
     await audit(tx, actor.id, 'JOB_CARD_APPROVED', c, { status: 'APPROVED', timesheetId });
@@ -622,10 +438,10 @@ export const JobCardService = {
       if (stopped) throw Errors.invalidState(`${stopped.name} is ${stopped.status.toLowerCase()}, so its approved time stays as it is.`);
       await reopenJobCardDay(tx, c.timesheetId!, why, actor.id);
     }
-    const { closed } = await planSettings(tx);
+    const { closed, cutOffAt } = await planSettings(tx);
     await tx.jobCard.update({
       where: { id },
-      data: { status: 'RETURNED', returnReason: why, decidedById: actor.id, decidedAt: now, dueAt: cutOff(saDayOf(now), closed) },
+      data: { status: 'RETURNED', returnReason: why, decidedById: actor.id, decidedAt: now, dueAt: cutOff(saDayOf(now), closed, cutOffAt) },
     });
     await audit(tx, actor.id, reopening ? 'JOB_CARD_REOPENED' : 'JOB_CARD_RETURNED', c, { status: 'RETURNED', reason: why });
     if (c.status === 'APPROVED') await movePlan(tx, c, now);
@@ -636,14 +452,15 @@ export const JobCardService = {
   async clockTimes(workDate: string) {
     const day = parseDay(workDate)!;
     const person = { select: { id: true, name: true, labourRate: { select: { role: true } } } } as const;
-    const [rules, people, rows, approved, absences, gone] = await Promise.all([
+    const [rules, people, rows, approved, absences, gone, posted] = await Promise.all([
       timeRules(),
       prisma.recipient.findMany({ where: CARD_PEOPLE, ...person, orderBy: { name: 'asc' } }),
       prisma.clockTime.findMany({ where: { workDate: day }, include: { recipient: person } }),
       prisma.jobCard.findMany({ where: { workDate: day, status: 'APPROVED' }, select: { recipientId: true } }),
       prisma.absence.findMany({ where: { workDate: day } }),
-      // Someone who has left since is there while they have a card that day.
-      prisma.recipient.findMany({ where: { NOT: CARD_PEOPLE, jobCards: { some: { workDate: day } } }, ...person, orderBy: { name: 'asc' } }),
+      // Someone who has left since is there while they have a card, or a day recorded without one, that day.
+      prisma.recipient.findMany({ where: { NOT: CARD_PEOPLE, OR: [{ jobCards: { some: { workDate: day } } }, { timesheets: { some: { workDate: day } } }] }, ...person, orderBy: { name: 'asc' } }),
+      prisma.timesheet.findMany({ where: { workDate: day, status: 'APPROVED' }, select: { recipientId: true, rules: true, jobCard: { select: { id: true } } } }),
     ]);
     const all = [...people, ...gone];
     for (const r of rows) if (!all.some((p) => p.id === r.recipientId)) all.push(r.recipient);
@@ -651,14 +468,18 @@ export const JobCardService = {
       workDate,
       people: all.map((p) => {
         const r = rows.find((x) => x.recipientId === p.id);
+        const agreed = posted.find((t) => t.recipientId === p.id);
         return {
           recipient: { id: p.id, name: p.name, trade: p.labourRate?.role ?? null },
           clockIn: r ? localTimeText(r.clockIn).slice(11) : null,
           clockOut: r?.clockOut ? localTimeText(r.clockOut).slice(11) : null,
-          atWorkMinutes: r ? atWorkMinutes(r, rules) : null,
+          /** A night shift: it ends the next morning. */
+          night: !!r?.clockOut && localTimeText(r.clockOut).slice(0, 10) > workDate,
+          /** An approved day's by the lunch it was approved with. */
+          atWorkMinutes: r ? atWorkMinutes(r, agreed ? keptRules(agreed.rules, rules) : rules) : null,
           absence: absences.find((x) => x.recipientId === p.id)?.kind ?? null,
           /** Their timesheet is approved, so the times stay. */
-          locked: approved.some((c) => c.recipientId === p.id),
+          locked: approved.some((c) => c.recipientId === p.id) || (!!r?.clockOut && !!agreed && !agreed.jobCard),
         };
       }),
     };
@@ -695,7 +516,7 @@ export const JobCardService = {
     return this.clockingPeople();
   },
 
-  /** HR's clock times for a day. A clock-out at or before the clock-in is the next morning's. */
+  /** HR's clock times for a day. A clock-out before the clock-in is refused, unless they say it is a night shift. */
   async setClockTimes(workDate: string, rows: ClockInput[], actorId: string, now = new Date()) {
     if (workDate > saToday()) throw Errors.validation('Clock times are loaded once the day has begun, not ahead.');
     if (new Set(rows.map((r) => r.recipientId)).size !== rows.length) throw Errors.validation('Each person is listed once.');
@@ -718,7 +539,10 @@ export const JobCardService = {
         const clockIn = r.clockIn ? at(r.clockIn) : null;
         let clockOut = r.clockOut ? at(r.clockOut) : null;
         if (r.clockIn && r.clockIn === r.clockOut) throw Errors.validation(`${person.name}: the time out is the same as the time in.`);
-        if (clockIn && clockOut && clockOut <= clockIn) clockOut = new Date(clockOut.getTime() + 86_400_000);
+        if (clockIn && clockOut && clockOut < clockIn) {
+          if (!r.night) throw Errors.validation(`${person.name}: the time out is before the time in. Fix it, or say it is a night shift.`);
+          clockOut = new Date(clockOut.getTime() + 86_400_000);
+        }
 
         const early = clockIn && clockIn > now ? r.clockIn : clockOut && clockOut > now ? r.clockOut : null;
         if (early) throw Errors.validation(`${person.name}: ${early} hasn't come yet. Load times once they have happened.`);
@@ -726,12 +550,16 @@ export const JobCardService = {
         const where = { recipientId_workDate: { recipientId: r.recipientId, workDate: day } };
         await tx.$queryRaw`SELECT 1 FROM "job_cards" WHERE "recipient_id" = ${r.recipientId} AND "work_date" = ${workDate}::date FOR UPDATE`;
         const card = await tx.jobCard.findUnique({ where, select: { id: true, status: true, lines: { select: { workedMinutes: true } } } });
+        // Held as its approval holds it, so a day isn't approved on times being changed.
+        await tx.$queryRaw`SELECT 1 FROM "timesheets" WHERE "recipient_id" = ${r.recipientId} AND "work_date" = ${workDate}::date FOR UPDATE`;
         const old = await tx.clockTime.findUnique({ where });
         if (show(old?.clockIn) === show(clockIn) && show(old?.clockOut) === show(clockOut)) continue;
         if (clockIn && clockOut && !r.long && clockOut.getTime() - clockIn.getTime() > LONG_SHIFT_MINUTES * 60_000) {
           throw Errors.validation(`${person.name}: ${r.clockIn} to ${r.clockOut} is ${hoursText((clockOut.getTime() - clockIn.getTime()) / 60_000)}. Check the times, then confirm it.`);
         }
-        if (card?.status === 'APPROVED') throw Errors.invalidState(`${person.name}'s timesheet of ${workDate} is approved, so the clock times stay. Have it reopened first.`);
+        // A day recorded without a card keeps the times it was approved on; one approved before it waited for HR can still be given them.
+        const dayApproved = !!old?.clockOut && (await tx.timesheet.count({ where: { recipientId: r.recipientId, workDate: day, status: 'APPROVED', jobCard: null } })) > 0;
+        if (card?.status === 'APPROVED' || dayApproved) throw Errors.invalidState(`${person.name}'s timesheet of ${workDate} is approved, so the clock times stay. Have it reopened first.`);
         // They were at work, so it was no absence.
         if (clockIn) await tx.absence.deleteMany({ where: { recipientId: r.recipientId, workDate: day } });
         if (!clockIn) await tx.clockTime.delete({ where });
@@ -739,9 +567,9 @@ export const JobCardService = {
         // A timesheet sent before the clock times came, with more hours than they hold, goes back to its person at once.
         const booked = card?.lines.reduce((n, l) => n + (l.workedMinutes ?? 0), 0) ?? 0;
         if (card?.status === 'SUBMITTED' && clockIn && clockOut && booked > atWorkMinutes({ clockIn, clockOut }, rules)) {
-          const why = `${hoursText(booked)} booked, but only ${hoursText(atWorkMinutes({ clockIn, clockOut }, rules))} clocked less lunch. Put the hours right and send it again.`;
-          const { closed } = await planSettings(tx);
-          await tx.jobCard.update({ where: { id: card.id }, data: { status: 'RETURNED', returnReason: why, decidedById: actorId, decidedAt: now, dueAt: cutOff(saDayOf(now), closed) } });
+          const why = `${hoursText(booked)} worked, but only ${hoursText(atWorkMinutes({ clockIn, clockOut }, rules))} clocked less lunch. Put the hours right and send it again.`;
+          const { closed, cutOffAt } = await planSettings(tx);
+          await tx.jobCard.update({ where: { id: card.id }, data: { status: 'RETURNED', returnReason: why, decidedById: actorId, decidedAt: now, dueAt: cutOff(saDayOf(now), closed, cutOffAt) } });
           await tx.auditLogEntry.create({ data: { actorId, action: 'JOB_CARD_RETURNED', entityType: 'JobCard', entityId: card.id, before: { status: 'SUBMITTED' }, after: { status: 'RETURNED', reason: why, byClockTimes: true } } });
         }
         await tx.auditLogEntry.create({

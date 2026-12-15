@@ -1,7 +1,7 @@
 // The working days kept beside job cards (ADR-060, ADR-073), shown on Job cards:
 // a day nobody has a card for (a weekend, a public holiday, or before job cards
 // started). Until job cards start, the timekeeper or the Workshop Manager records
-// it; after that nobody records another person's. Someone else approves it; and the month's overtime. The server splits and prices the time.
+// it; from the start date on no day is recorded without a card (ADR-074). Someone else approves it; and the month's overtime. The server splits and prices the time.
 import { useMemo, useState } from 'react';
 import { useApi } from '../hooks/useApi';
 import { Button } from '../components/Button';
@@ -52,9 +52,9 @@ export function NoCardTab({ canRecord, canApprove }: { canRecord: boolean; canAp
   // The day before's answers stay until the new ones come.
   const ready = sheet.data?.workDate === date && cards.data?.workDate === date && (!sheet.error || sheet.stale) && (!cards.error || cards.stale);
   const carded = new Set(cards.data?.cards.map((c) => c.recipient.id));
-  // Today's cards may still be going out.
-  const cardsToCome = !!cards.data?.workingDay && !!cards.data.startsOn && cards.data.startsOn <= date && date >= today();
-  const rows = ready ? sheet.data!.people.filter((p) => !carded.has(p.recipient.id) && (p.timesheet || (p.canRecord && !cardsToCome))) : [];
+  // From the start date on, cards cover every day: work on any other is the manager's to give out (ADR-074).
+  const covered = !!cards.data?.startsOn && cards.data.startsOn <= date;
+  const rows = ready ? sheet.data!.people.filter((p) => !carded.has(p.recipient.id) && (p.timesheet || (p.canRecord && !covered))) : [];
   const ownOnly = !!sheet.data?.people.some((p) => !p.canRecord);
   const recorded = rows.filter((r) => r.timesheet).length;
   return (
@@ -74,10 +74,10 @@ export function NoCardTab({ canRecord, canApprove }: { canRecord: boolean; canAp
       {cards.error && !cards.stale && <ErrorState error={cards.error} onRetry={cards.reload} />}
       {cards.stale && !sheet.stale && <StaleDataNotice error={cards.error} onRetry={cards.reload} />}
       {!ready && !sheet.error && !cards.error && <Skeleton h={200} />}
-      {ready && rows.length === 0 && (ownOnly
-        ? <EmptyState title="No day recorded without a card" description="Each person records their own weekend and holiday work, on My job card." />
-        : carded.size > 0 || cardsToCome
-        ? <EmptyState title="Everyone's day is on a job card" description="Record only weekends, public holidays and other days without a card here." />
+      {ready && rows.length === 0 && (covered
+        ? <EmptyState title="Job cards cover this day" description="No hours are recorded without one. The project's manager gives out weekend and holiday work, on the project's page." />
+        : ownOnly
+        ? <EmptyState title="No day recorded without a card" description="Job cards have started, so each person records only their own." />
         : <EmptyState title="Nobody to record" description="Days are recorded for active workers and contractors with a trade. Give each their trade on Recipients." />
       )}
       {ready && rows.length > 0 && (
@@ -265,7 +265,7 @@ function DayDialog({ workDate, person, day, suggestions, ordinaryStart, canRecor
           {editable && <Button variant="secondary" loading={busy} onClick={() => void save(false)}>Save draft</Button>}
           {editable && <Button variant="primary" loading={busy} onClick={() => void save(true)}>Submit for approval</Button>}
           {canApprove && status === 'SUBMITTED' && <Button variant="secondary" loading={busy} onClick={() => void decide('return')}>Send back</Button>}
-          {canApprove && status === 'SUBMITTED' && <Button variant="primary" loading={busy} onClick={() => void decide('approve')}>Approve</Button>}
+          {canApprove && status === 'SUBMITTED' && <Button variant="primary" loading={busy} disabled={!!current?.holdUp} onClick={() => void decide('approve')}>Approve</Button>}
           {canApprove && status === 'APPROVED' && <Button variant="secondary" loading={busy} onClick={() => void decide('reopen')}>Reopen for correction</Button>}
         </>
       )}
@@ -278,6 +278,9 @@ function DayDialog({ workDate, person, day, suggestions, ordinaryStart, canRecor
             {current.returnReason && status === 'RETURNED' && <span className="text-warning-700">Sent back: {current.returnReason}</span>}
           </div>
         )}
+        {current && status === 'SUBMITTED' && (current.holdUp
+          ? <p className="text-sm text-warning-700">{current.holdUp}</p>
+          : current.hrClock?.out && <p className="text-sm text-surface-600">HR’s clock times: {clockOf(current.hrClock.in, workDate)} to {clockOf(current.hrClock.out, workDate)}. They are kept as the day’s when it is approved.</p>)}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Field label="Clock-in" htmlFor="day-in" required>
             <Input id="day-in" type="time" value={clockIn} onChange={(e) => setClockIn(e.target.value)} disabled={!editable} />
@@ -409,7 +412,7 @@ export function DaysWaiting({ canRecord, canApprove }: { canRecord: boolean; can
               <td className="py-2 px-2">{d.recipient.name}</td>
               <td className="py-2 px-2 text-right text-num">{minutesText(d.totals.workedMinutes)}</td>
               <td className="py-2 px-2 text-right text-num">{minutesText(d.totals.overtimeMinutes)}</td>
-              <td className="py-2 px-2"><FlagBadges day={d} /></td>
+              <td className="py-2 px-2"><FlagBadges day={d} />{d.holdUp && <div className="text-xs text-warning-700 max-w-xs">{d.holdUp}</div>}</td>
               <td className="py-2 px-2">{d.recordedBy.name}</td>
               <td className="py-2 px-3 text-right">
                 <Button size="sm" variant={d.canDecide ? 'primary' : 'secondary'} onClick={() => setOpen(d)}>{d.canDecide ? 'Decide' : 'Open'}</Button>

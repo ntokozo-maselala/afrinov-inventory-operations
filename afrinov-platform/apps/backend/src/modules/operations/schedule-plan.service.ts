@@ -7,6 +7,7 @@ import { saDayOf, saToday } from '../../shared/dates.js';
 import { addWorkingDays, dayKey, parseClosedDays, parseDay, type ClosedDays } from '../../shared/working-days.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { percentDone } from '../project-control/job-card.rules.js';
+import { parseClock } from '../project-control/time-rules.js';
 import { expectedDates, plannedDates, type PlanStep } from './schedule-plan.rules.js';
 
 type Tx = Prisma.TransactionClient;
@@ -23,11 +24,13 @@ export async function jobCardsOn(tx?: Tx, today = saToday()): Promise<boolean> {
   return from !== null && from <= today;
 }
 
-export async function planSettings(tx?: Tx): Promise<{ closed: ClosedDays; dayMinutes: number }> {
-  const [closed, hours] = await Promise.all([
+/** `cutOffAt`: when an unsent job card closes on the next working day, in minutes after midnight. */
+export async function planSettings(tx?: Tx): Promise<{ closed: ClosedDays; dayMinutes: number; cutOffAt: number }> {
+  const [closed, hours, cutOff] = await Promise.all([
     SettingsService.getValue<string>('projects.closedDays', tx), SettingsService.getValue<number>('projects.hoursPerDay', tx),
+    SettingsService.getValue<string>('projects.jobCardCutOff', tx),
   ]);
-  return { closed: parseClosedDays(typeof closed === 'string' ? closed : '').days, dayMinutes: Math.round((typeof hours === 'number' ? hours : 8) * 60) };
+  return { closed: parseClosedDays(typeof closed === 'string' ? closed : '').days, dayMinutes: Math.round((typeof hours === 'number' ? hours : 8) * 60), cutOffAt: parseClock(cutOff) ?? 1440 };
 }
 
 /** Approved minutes on steps, keyed "stepId:recipientId". */
@@ -47,6 +50,38 @@ export async function approvedMinutes(db: Tx | typeof prisma, stepIds: string[])
 /** What someone on a crew still has to do: what they last said, else planned less booked. */
 export function leftOf(c: { leftMinutes: number | null; plannedHours: Prisma.Decimal }, booked: number): number {
   return c.leftMinutes ?? Math.max(0, Math.round(c.plannedHours.toNumber() * 60) - booked);
+}
+
+/** Steps as their dates are worked out from: with `cards`, the hours each person still needs, a card not decided yet counting as done to plan. */
+export async function planSteps(
+  db: Tx | typeof prisma,
+  steps: ReadonlyArray<Prisma.ProjectStepGetPayload<{ include: { after: { select: { afterId: true } }; crew: true } }>>,
+  { today, closed, dayMinutes, cards, approved }: { today: Date; closed: ClosedDays; dayMinutes: number; cards: boolean; /** Where the caller has read them: `approvedMinutes` of these steps. */ approved?: Map<string, number> },
+): Promise<PlanStep[]> {
+  const ids = steps.map((s) => s.id);
+  const [booked, cardLines] = cards ? await Promise.all([
+    approved ?? approvedMinutes(db, ids),
+    db.jobCardLine.findMany({
+      where: { stepId: { in: ids }, card: { status: { not: 'CLOSED' } } },
+      select: { stepId: true, plannedMinutes: true, card: { select: { recipientId: true, workDate: true, status: true } } },
+    }),
+  ]) : [new Map<string, number>(), []];
+
+  return steps.map((s) => ({
+    id: s.id, baselineStart: s.baselineStart, baselineEnd: s.baselineEnd, forecastStart: s.forecastStart, forecastEnd: s.forecastEnd,
+    actualStart: s.actualStart, actualEnd: s.actualEnd, done: s.progress >= 100, after: s.after.map((a) => a.afterId),
+    crew: s.crew.map((c) => {
+      const mine = cardLines.filter((l) => l.stepId === s.id && l.card.recipientId === c.recipientId);
+      const waiting = mine.filter((l) => l.card.status !== 'APPROVED');
+      const last = mine.reduce<Date | null>((m, l) => (!m || l.card.workDate > m ? l.card.workDate : m), null);
+      const next = last ? addWorkingDays(last, 1, closed) : today;
+      return {
+        left: Math.max(0, leftOf(c, booked.get(`${s.id}:${c.recipientId}`) ?? 0) - waiting.reduce((n, l) => n + l.plannedMinutes, 0)),
+        perDay: c.hoursPerDay ? Math.round(c.hoursPerDay.toNumber() * 60) : dayMinutes,
+        from: next > today ? next : today,
+      };
+    }),
+  }));
 }
 
 /**
@@ -69,31 +104,7 @@ export async function settlePlan(tx: Tx, scheduleId: string, now = new Date()): 
   if (!linked && !cards) return;
   const { closed, dayMinutes } = await planSettings(tx);
   const today = parseDay(day)!;
-  const ids = schedule.steps.map((s) => s.id);
-
-  const [booked, cardLines] = cards ? await Promise.all([
-    approvedMinutes(tx, ids),
-    tx.jobCardLine.findMany({
-      where: { stepId: { in: ids }, card: { status: { not: 'CLOSED' } } },
-      select: { stepId: true, plannedMinutes: true, card: { select: { recipientId: true, workDate: true, status: true } } },
-    }),
-  ]) : [new Map<string, number>(), []];
-
-  const steps: PlanStep[] = schedule.steps.map((s) => ({
-    id: s.id, baselineStart: s.baselineStart, baselineEnd: s.baselineEnd, forecastStart: s.forecastStart, forecastEnd: s.forecastEnd,
-    actualStart: s.actualStart, actualEnd: s.actualEnd, done: s.progress >= 100, after: s.after.map((a) => a.afterId),
-    crew: s.crew.map((c) => {
-      const mine = cardLines.filter((l) => l.stepId === s.id && l.card.recipientId === c.recipientId);
-      const waiting = mine.filter((l) => l.card.status !== 'APPROVED');
-      const last = mine.reduce<Date | null>((m, l) => (!m || l.card.workDate > m ? l.card.workDate : m), null);
-      const next = last ? addWorkingDays(last, 1, closed) : today;
-      return {
-        left: Math.max(0, leftOf(c, booked.get(`${s.id}:${c.recipientId}`) ?? 0) - waiting.reduce((n, l) => n + l.plannedMinutes, 0)),
-        perDay: c.hoursPerDay ? Math.round(c.hoursPerDay.toNumber() * 60) : dayMinutes,
-        from: next > today ? next : today,
-      };
-    }),
-  }));
+  const steps = await planSteps(tx, schedule.steps, { today, closed, dayMinutes, cards });
 
   if (schedule.status === 'PLANNING') {
     for (const [id, d] of plannedDates(steps, closed)) {

@@ -45,6 +45,9 @@ export interface Day {
   decidedBy: { id: string; name: string } | null;
   decidedAt: string | null;
   returnReason: string | null;
+  /** While it waits for approval: HR's clock times, and why it can't be approved yet. */
+  hrClock?: { in: string; out: string | null } | null;
+  holdUp?: string | null;
   entries: DayEntry[];
   totals: {
     attendanceMinutes: number | null; workedMinutes: number; projectMinutes: number; otherWorkMinutes: number;
@@ -87,6 +90,8 @@ export interface ControlFigures {
   steps: Array<{
     stepId: string; scheduleId: string; scheduleName: string; name: string; done: boolean;
     planned: string; booked: string; pending: string; forecast: string;
+    /** Everyone behind the hours above; `crew` has those the reader may see (ADR-074). */
+    crewCount: number;
     crew: Array<{ recipientId: string; name: string; onCrew: boolean; trade: string | null; planned: string; booked: string; pending: string; forecast: string; left: string }>;
   }>;
   spend: {
