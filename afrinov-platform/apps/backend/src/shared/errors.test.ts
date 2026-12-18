@@ -151,6 +151,16 @@ describe('shared/errors', () => {
       }
     });
 
+    it('answers a NUL matched inside JSON (22P05) the same way (QA-01)', () => {
+      // As logged on 2026-12-18 from GET /stock-counts?locationId=%00.
+      const e = classifyPrismaError(driverFault('P2039', {
+        originalCode: '22P05', kind: 'postgres', code: '22P05', severity: 'ERROR',
+        originalMessage: 'unsupported Unicode escape sequence', detail: '\\u0000 cannot be converted to text.',
+      }));
+      expect(e?.statusCode).toBe(400);
+      expect(e?.code).toBe('VALIDATION_ERROR');
+    });
+
     it('leaves P2039 and P2010 with another driver cause unclassified, so they are still defects', () => {
       expect(classifyPrismaError(driverFault('P2039', { originalCode: '23514' }))).toBeNull();
       expect(classifyPrismaError(driverFault('P2010', { originalCode: '42P01' }))).toBeNull();

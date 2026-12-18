@@ -104,6 +104,15 @@ describe('path and text values over real HTTP', () => {
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
 
+    it('in a query value matched inside JSON, which PostgreSQL refuses as 22P05', async () => {
+      // Stock counts filter the audit log's JSON details by location.
+      for (const value of ['%00', 'a%00b']) {
+        const res = await api<ErrorBody>('GET', `/stock-counts?locationId=${value}`);
+        expect(res.status, value).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      }
+    });
+
     it('in a body, saving nothing', async () => {
       const name = `IT nul ${run}\u0000x`;
       const res = await api<ErrorBody>('POST', '/locations', { name, type: 'RACK' });
