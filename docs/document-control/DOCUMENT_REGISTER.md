@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-14 by="Ntokozo Maselala" body=1b839d4e26d0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-18 by="Ntokozo Maselala" body=0eaf9a45e913 -->
 
 # Document Register
 
@@ -114,7 +114,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-11-001 | [Acceptance Testing](../../afrinov-docs/docs/11-testing/acceptance-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-002 | [API Testing](../../afrinov-docs/docs/11-testing/api-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-003 | [Contract Testing](../../afrinov-docs/docs/11-testing/contract-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-11-004 | [End-to-End Testing](../../afrinov-docs/docs/11-testing/e2e-testing.md) | Testing | 30/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-11-004 | [End-to-End Testing](../../afrinov-docs/docs/11-testing/e2e-testing.md) | Testing | 18/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-005 | [Integration Testing](../../afrinov-docs/docs/11-testing/integration-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-006 | [Performance Testing](../../afrinov-docs/docs/11-testing/performance-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-007 | [Test Pyramid](../../afrinov-docs/docs/11-testing/test-pyramid.md) | Testing | 14/12/2026 | Ntokozo Maselala |

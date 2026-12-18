@@ -1,6 +1,6 @@
-// Playwright global setup: boots the REAL backend (current source) on port 4000
-// and the REAL frontend Vite dev server on port 5173 (proxied to the backend),
-// both on 127.0.0.1 only, never the local network (e2e/origin.ts),
+// Playwright global setup: boots the REAL backend (current source) and the REAL
+// frontend Vite dev server (proxied to that backend) at the addresses in
+// e2e/origin.ts, on 127.0.0.1 only, never the local network,
 // so E2E tests exercise the full browser -> frontend -> HTTP -> backend -> DB
 // stack. Both are stopped with everything they started: at teardown, by an
 // exit hook if the run ends before it (an error), and by the terminal's
@@ -13,7 +13,7 @@ import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { loadTestEnvironmentFile, requireIsolatedTestDatabaseUrl } from '../../backend/scripts/test-environment.js';
 import { frontendDir, backendDir } from '../playwright.config.js';
-import { FRONTEND_HOST, FRONTEND_ORIGIN, FRONTEND_PORT } from './origin.js';
+import { BACKEND_HOST, BACKEND_ORIGIN, BACKEND_PORT, FRONTEND_HOST, FRONTEND_ORIGIN, FRONTEND_PORT } from './origin.js';
 import { assertPortFree, assertRunning, startServer, stopServer, stopServersOnExit, waitUntilReady } from './servers.js';
 
 /** One readiness check: the URL answers 2xx within two seconds. */
@@ -31,7 +31,7 @@ export default async function globalSetup(_config: FullConfig): Promise<() => Pr
   if (!process.env.SEED_ADMIN_PASSWORD?.trim()) {
     throw new Error('SEED_ADMIN_PASSWORD is required for the seeded test admin in the Playwright suite.');
   }
-  await assertPortFree(4000, 'the backend');
+  await assertPortFree(BACKEND_PORT, 'the backend');
   await assertPortFree(FRONTEND_PORT, 'the frontend');
   // If the runner exits before teardown (an error, a process.exit), the
   // servers would outlive it: this stops them as it exits.
@@ -60,21 +60,23 @@ async function startBoth(databaseUrl: string): Promise<void> {
       DATABASE_URL: databaseUrl,
       JWT_SECRET: randomBytes(32).toString('base64url'),
       NODE_ENV: 'test',
-      PORT: '4000',
-      HOST: '127.0.0.1',
+      PORT: String(BACKEND_PORT),
+      HOST: BACKEND_HOST,
       CORS_ORIGIN: FRONTEND_ORIGIN,
     },
   );
   backend.stdout.on('data', (d) => process.stdout.write(`[backend] ${d}`));
   backend.stderr.on('data', (d) => process.stderr.write(`[backend] ${d}`));
 
-  await waitUntilReady(backend, 'the backend', answersOk('http://127.0.0.1:4000/health/ready'), 30_000);
+  await waitUntilReady(backend, 'the backend', answersOk(`${BACKEND_ORIGIN}/health/ready`), 30_000);
 
   frontend = startServer(
     'npx',
     ['vite', '--port', String(FRONTEND_PORT), '--host', FRONTEND_HOST, '--strictPort'],
     frontendDir,
     {
+      // Read by vite.config.ts: /api goes to this run's backend.
+      API_PROXY_TARGET: BACKEND_ORIGIN,
       VITE_FRONTEND_ONLY: 'false',
       VITE_DEMO_AUTH_ENABLED: 'false',
     },

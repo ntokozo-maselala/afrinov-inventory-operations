@@ -26,7 +26,9 @@ export default defineConfig(({ command, mode }) => ({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: 'http://localhost:4000', changeOrigin: true },
+      // The browser suite sets API_PROXY_TARGET to the backend it started
+      // (e2e/origin.ts), so its pages never reach a dev backend on 4000.
+      '/api': { target: process.env.API_PROXY_TARGET || 'http://localhost:4000', changeOrigin: true },
     },
   },
   build: {
