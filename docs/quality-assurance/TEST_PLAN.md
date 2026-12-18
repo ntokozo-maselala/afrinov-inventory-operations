@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-18 by="Ntokozo Maselala" body=88aeea76d68b -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-18 by="Ntokozo Maselala" body=e2506319f957 -->
 
 # Master test plan
 
@@ -95,7 +95,7 @@ So this plan does two things:
 | Concurrency | New suite `concurrent-decisions.real-http.test.ts`; repeated 6 times; one mutation run to show it can fail | The database afterwards: one decision row, one posting, balance equals ledger, no negative stock |
 | Authentication | P1: every route with no token | 401 on every protected route |
 | Authorization | P4: 14 roles × 278 routes. The expected answer comes from the permission each handler requires (`requirePermission`, or either of two where the handler checks one before the other), read from the source | On the 179 routes with a route-level permission: a role without it gets 403, and a 2xx without it is a failure unless the handler's own rule allows it (reviewed one by one: `kindsSeen` on `GET /purchase-orders`). On the 99 without one: any answer below 500 is expected, since the check is in the service or the read is open to any signed-in person (TD-014); a successful write there is reviewed. Any other answer is reviewed |
-| Client fence | P5: a client-only account on 276 of the 278 routes. Not called: `POST /auth/logout` and `POST /auth/password`, which are inside the fence and would end or change the probe's own sign-in; they are part of the authentication contract, tested in `auth` and `sessions` | 403 outside the fence (`shared/client-fence.ts`); their own project only |
+| Client fence | P5: a client-only account on 276 of the 278 routes. Not called: `POST /auth/logout` and `POST /auth/password`, which are inside the fence and would end or change the probe's own sign-in; they are part of the authentication contract, tested elsewhere: sign-out in `controls.real-http.test.ts`, `housekeeping.real-http.test.ts`, `auth.routes.test.ts` and the browser's `sign-out.spec.ts`; a password change in `auth.routes.test.ts` | 403 outside the fence (`shared/client-fence.ts`); their own project only |
 | Robustness | P3, as Admin: hostile path ids (10) on every GET route with a parameter, and (in the rerun after the fixes) every DELETE route; query values (18 × 25 parameter names) on every GET route; bodies (7) on every POST, PUT and PATCH route. Not called: `POST /auth/logout`, `POST /auth/password` and `POST /users/:id/password`, which would end or change the probe's own sign-in | No 5xx, no timeout; a 4xx with the error envelope |
 | Browser | Existing Playwright suite | Its assertions |
 | Performance | Latency of every probe request; a 60-second load baseline with 10 and 25 virtual users | Recorded, not judged: no target exists (QA-08) |
@@ -146,8 +146,12 @@ A finding below these bars is a defect, entered in the
 
 ## 8. Coverage gaps at the start
 
-The integration suite calls 241 of the 271 routes written as literal paths, and all 7 template routes. These 30 it doesn't call;
-the probe calls all of them.
+The integration suite calls 241 of the 271 routes written as literal paths, and all 7 template routes. These 30 it doesn't call.
+The no-token and role sweeps (P1, P4) call all of them, and the hostile-input
+phase (P3) all but `POST /auth/password` and `POST /users/:id/password`, which
+it skips so as not to change the probe's own sign-in. Of those two, a password
+change is tested in `auth.routes.test.ts`; the Admin's temporary password
+(`POST /users/:id/password`) has no test of what it does (QA-05).
 
 | Kind | Routes |
 |---|---|
