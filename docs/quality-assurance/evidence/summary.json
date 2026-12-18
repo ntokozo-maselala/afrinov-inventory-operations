@@ -1,0 +1,5552 @@
+{
+ "baseline": "63b80e62",
+ "date": "2026-12-18",
+ "rtm": {
+  "catalogueBaseline": {
+   "commit": "748873d8",
+   "date": "11 December 2026",
+   "branch": "main"
+  },
+  "total": 188,
+  "byVerdict": {
+   "Implemented, verified (integration)": 172,
+   "Implemented, verified (unit)": 14,
+   "Implemented, verified (structure)": 1,
+   "Partially implemented": 1
+  },
+  "byArea": {
+   "AUTH": {
+    "total": 15,
+    "integration": 13,
+    "unit": 2,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "SOD": {
+    "total": 14,
+    "integration": 14,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "CAT": {
+    "total": 13,
+    "integration": 13,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "LOC": {
+    "total": 6,
+    "integration": 6,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "RCV": {
+    "total": 8,
+    "integration": 7,
+    "unit": 1,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "ISS": {
+    "total": 7,
+    "integration": 7,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "POR": {
+    "total": 9,
+    "integration": 6,
+    "unit": 3,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "ADJ": {
+    "total": 7,
+    "integration": 7,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "LED": {
+    "total": 8,
+    "integration": 7,
+    "unit": 1,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "TOOL": {
+    "total": 8,
+    "integration": 8,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "REC": {
+    "total": 2,
+    "integration": 2,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "PRJ": {
+    "total": 6,
+    "integration": 6,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "SCH": {
+    "total": 11,
+    "integration": 11,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "SUP": {
+    "total": 3,
+    "integration": 3,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "RFQ": {
+    "total": 7,
+    "integration": 6,
+    "unit": 1,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "SRFQ": {
+    "total": 4,
+    "integration": 3,
+    "unit": 1,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "PO": {
+    "total": 12,
+    "integration": 10,
+    "unit": 2,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "RPT": {
+    "total": 6,
+    "integration": 4,
+    "unit": 1,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 1
+   },
+   "PC": {
+    "total": 7,
+    "integration": 7,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "JC": {
+    "total": 8,
+    "integration": 8,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "QC": {
+    "total": 13,
+    "integration": 13,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "SET": {
+    "total": 4,
+    "integration": 4,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "AUD": {
+    "total": 2,
+    "integration": 2,
+    "unit": 0,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   },
+   "MIG": {
+    "total": 8,
+    "integration": 5,
+    "unit": 3,
+    "unverified": 0,
+    "gap": 0,
+    "partial": 0
+   }
+  }
+ },
+ "routes": {
+  "total": 271,
+  "calledByIntegration": 240
+ },
+ "probe": {
+  "window": [
+   "2026-12-18T07:18:53.768Z",
+   "2026-12-18T07:38:55.985Z"
+  ],
+  "p1_noToken": {
+   "requests": 278,
+   "unexpected": []
+  },
+  "p3_hostile": {
+   "requests": 64490,
+   "byStatus": {
+    "0": 542,
+    "500": 175,
+    "2xx": 33790,
+    "4xx": 29983
+   },
+   "serverErrors": [
+    {
+     "route": "GET /api/v1/users/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/users/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions",
+     "input": "materialId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions",
+     "input": "materialId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions",
+     "input": "locationId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions",
+     "input": "locationId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions",
+     "input": "q=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions",
+     "input": "q=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/summary",
+     "input": "materialId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/summary",
+     "input": "materialId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/summary",
+     "input": "locationId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/summary",
+     "input": "locationId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/summary",
+     "input": "q=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/summary",
+     "input": "q=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "input": "materialId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "input": "materialId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "input": "locationId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "input": "locationId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "input": "q=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "input": "q=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/export",
+     "input": "materialId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/export",
+     "input": "materialId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/export",
+     "input": "locationId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/export",
+     "input": "locationId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/export",
+     "input": "q=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/export",
+     "input": "q=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-issues",
+     "input": "materialId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-issues",
+     "input": "materialId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-issues",
+     "input": "locationId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-issues",
+     "input": "locationId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-issues",
+     "input": "q=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-issues",
+     "input": "q=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/stock-receipts",
+     "input": "locationId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/stock-receipts",
+     "input": "locationId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/stock-receipts",
+     "input": "q=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/stock-receipts",
+     "input": "q=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/stock-counts",
+     "input": "locationId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/stock-counts",
+     "input": "locationId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/:id/outcomes",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/inventory-transactions/:id/outcomes",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/materials",
+     "input": "q=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/materials",
+     "input": "q=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/materials/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/materials/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/materials/:id/cost-history",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/materials/:id/cost-history",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/materials/:id/deactivation-check",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/materials/:id/deactivation-check",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/leftovers",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/leftovers",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/leftovers",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/locations",
+     "input": "q=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/locations",
+     "input": "q=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/locations/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/locations/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/locations/:id/deactivation-check",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/locations/:id/deactivation-check",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/slips/:slipId/confirmation/image",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/slips/:slipId/confirmation/image",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/tools/loans/:id/history",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/tools/loans/:id/history",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/procurement",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/procurement",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/procurement",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects",
+     "input": "status=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects",
+     "input": "status=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects",
+     "input": "q=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects",
+     "input": "q=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "POST /api/v1/projects",
+     "input": "body={\"name\":\"a\\u0000b\",\"reason\":\"\\u0000\",\"no",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/closing-check",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/closing-check",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/closing-check",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/schedules",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/schedules",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/schedules",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/assignees",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/assignees",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/assignees",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/project-schedules/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/project-schedules/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/project-schedules/:id",
+     "input": "kind=[]",
+     "status": 0,
+     "code": "CLIENT_TimeoutError"
+    },
+    {
+     "route": "GET /api/v1/recipients",
+     "input": "q=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/recipients",
+     "input": "q=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/recipients/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/recipients/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/suppliers",
+     "input": "q=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/suppliers",
+     "input": "q=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "POST /api/v1/suppliers",
+     "input": "body={\"name\":\"a\\u0000b\",\"reason\":\"\\u0000\",\"no",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/suppliers/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/suppliers/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/purchase-orders/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/purchase-orders/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/purchase-orders/:id/history",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/purchase-orders/:id/history",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/purchase-orders/:id/approval",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/purchase-orders/:id/approval",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/goods-receipts/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/goods-receipts/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/rfqs/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/rfqs/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/rfqs/:id/suppliers/:supplierId/quote-file",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/rfqs/:id/suppliers/:supplierId/quote-file",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/rfqs/:id/history",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/rfqs/:id/history",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/job-cards/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/job-cards/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/job-cards/:id",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/project-schedules/:id/delays",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/project-schedules/:id/delays",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/project-schedules/:id/delays",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/budget",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/budget",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/budget",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/crew-candidates",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/crew-candidates",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/crew-candidates",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/crew-candidates",
+     "input": "asOf=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/control",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/control",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/control",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/control",
+     "input": "limit=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/control",
+     "input": "limit=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/control",
+     "input": "page=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/control",
+     "input": "to={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/control",
+     "input": "type=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/control",
+     "input": "materialId=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/timesheets/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/timesheets/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/timesheets/:id",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/timesheets/:id/history",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/timesheets/:id/history",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/timesheets/:id/history",
+     "input": "path=%00",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/timesheets/:id/history",
+     "input": "outcome=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "POST /api/v1/work-activities",
+     "input": "body={\"name\":\"a\\u0000b\",\"reason\":\"\\u0000\",\"no",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/quality-plans/waiting",
+     "input": "from=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-plans/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/quality-plans/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/quality-plans",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/quality-plans",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/quality-plans/:id/print",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/quality-plans/:id/print",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/quality-records",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/quality-records",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/quality-records",
+     "input": "offset=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-records/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/quality-records/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/data-pack",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/data-pack",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/data-pack-index",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/projects/:projectNumber/data-pack-index",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/data-pack-indexes/:id/print",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/data-pack-indexes/:id/print",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/data-pack-indexes/:id/signed-copy",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/data-pack-indexes/:id/signed-copy",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/quality-records/:id/print",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/quality-records/:id/print",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "search=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "days=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "days=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "days=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "days=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "days=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "days={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "days=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "days=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "days=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "days=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "asOf=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "year=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "outcome=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/data-packs/:id/pdf",
+     "input": "state=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "path=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "path=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "path=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "path=1' OR '1'='1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "path=../../etc/passwd",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "path=%00",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "path=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "path=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "path=99999999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "path=12180c5f-63ce-4097-8b7c-0dfbb6e464ac",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "limit=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "offset=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "page=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "from=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "to=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "date=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "status=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "type=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "category=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "projectId=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "materialId=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "locationId=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "search=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "month=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "week=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "userId=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "kind=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "section=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "sort=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "days=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "asOf=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "year=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=99999999999999999999",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome='; DROP TABLE users;--",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=<script>alert(1)</script>",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=2026-13-45",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=2026-02-30",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=[]",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome={\"a\":1}",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=NaN",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=null",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=true",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "outcome=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "state=\u0000",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "state=a\u0000b",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "state=abc",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "state=-1",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "state=0",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/quality-files/:id",
+     "input": "state=1e309",
+     "status": 0,
+     "code": "CLIENT_TypeError"
+    },
+    {
+     "route": "GET /api/v1/reports/current-stock",
+     "input": "materialId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/current-stock",
+     "input": "materialId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/current-stock",
+     "input": "locationId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/current-stock",
+     "input": "locationId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/movement-history",
+     "input": "materialId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/movement-history",
+     "input": "materialId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/project-consumption/:projectNumber",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/project-consumption/:projectNumber",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory",
+     "input": "materialId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory",
+     "input": "materialId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory",
+     "input": "locationId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory",
+     "input": "locationId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory",
+     "input": "search=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory",
+     "input": "search=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory/export",
+     "input": "materialId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory/export",
+     "input": "materialId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory/export",
+     "input": "locationId=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory/export",
+     "input": "locationId=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory/export",
+     "input": "search=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/reports/inventory/export",
+     "input": "search=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/sales-rfqs/:id",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/sales-rfqs/:id",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "POST /api/v1/sales-rfqs",
+     "input": "body={\"name\":\"a\\u0000b\",\"reason\":\"\\u0000\",\"no",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/sales-rfqs/:id/history",
+     "input": "path=\u0000",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    },
+    {
+     "route": "GET /api/v1/sales-rfqs/:id/history",
+     "input": "path=a\u0000b",
+     "status": 500,
+     "code": "INTERNAL_ERROR"
+    }
+   ]
+  },
+  "p4_authorization": {
+   "requests": 3864,
+   "byVerdict": {
+    "ok-allowed": 639,
+    "ok-403": 1855,
+    "observe-no-route-permission": 1344,
+    "REVIEW-write-2xx": 14,
+    "FAIL-2xx-without-permission": 1,
+    "REVIEW-403-with-permission": 11
+   },
+   "failures": [
+    {
+     "role": "STORE_CONTROLLER",
+     "route": "GET /api/v1/purchase-orders",
+     "perm": "view:purchase_order",
+     "held": false,
+     "status": 200,
+     "verdict": "FAIL-2xx-without-permission"
+    }
+   ],
+   "review": [
+    {
+     "role": "STORE_CONTROLLER",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "PROCUREMENT",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "PROCUREMENT",
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "perm": "view:reports",
+     "held": true,
+     "status": 403,
+     "code": "FORBIDDEN",
+     "verdict": "REVIEW-403-with-permission"
+    },
+    {
+     "role": "APPROVER",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "APPROVER",
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "perm": "view:reports",
+     "held": true,
+     "status": 403,
+     "code": "FORBIDDEN",
+     "verdict": "REVIEW-403-with-permission"
+    },
+    {
+     "role": "PROCUREMENT_MANAGER",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "PROCUREMENT_MANAGER",
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "perm": "view:reports",
+     "held": true,
+     "status": 403,
+     "code": "FORBIDDEN",
+     "verdict": "REVIEW-403-with-permission"
+    },
+    {
+     "role": "DIRECTOR",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "DIRECTOR",
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "perm": "view:reports",
+     "held": true,
+     "status": 403,
+     "code": "FORBIDDEN",
+     "verdict": "REVIEW-403-with-permission"
+    },
+    {
+     "role": "CEO",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "CEO",
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "perm": "view:reports",
+     "held": true,
+     "status": 403,
+     "code": "FORBIDDEN",
+     "verdict": "REVIEW-403-with-permission"
+    },
+    {
+     "role": "WORKSHOP_MANAGER",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "WORKSHOP_MANAGER",
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "perm": "view:reports",
+     "held": true,
+     "status": 403,
+     "code": "FORBIDDEN",
+     "verdict": "REVIEW-403-with-permission"
+    },
+    {
+     "role": "QUALITY_ENGINEER",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "QUALITY_ENGINEER",
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "perm": "view:reports",
+     "held": true,
+     "status": 403,
+     "code": "FORBIDDEN",
+     "verdict": "REVIEW-403-with-permission"
+    },
+    {
+     "role": "SALES",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "SALES",
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "perm": "view:reports",
+     "held": true,
+     "status": 403,
+     "code": "FORBIDDEN",
+     "verdict": "REVIEW-403-with-permission"
+    },
+    {
+     "role": "TIMEKEEPER",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "TIMEKEEPER",
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "perm": "view:reports",
+     "held": true,
+     "status": 403,
+     "code": "FORBIDDEN",
+     "verdict": "REVIEW-403-with-permission"
+    },
+    {
+     "role": "SUPERVISOR",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "HR",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "TECHNICIAN",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "TECHNICIAN",
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "perm": "view:reports",
+     "held": true,
+     "status": 403,
+     "code": "FORBIDDEN",
+     "verdict": "REVIEW-403-with-permission"
+    },
+    {
+     "role": "VIEWER",
+     "route": "POST /api/v1/auth/refresh",
+     "perm": null,
+     "held": null,
+     "status": 200,
+     "verdict": "REVIEW-write-2xx"
+    },
+    {
+     "role": "VIEWER",
+     "route": "GET /api/v1/inventory-transactions/writeoffs-by-responsible",
+     "perm": "view:reports",
+     "held": true,
+     "status": 403,
+     "code": "FORBIDDEN",
+     "verdict": "REVIEW-403-with-permission"
+    }
+   ]
+  },
+  "latency": {
+   "requests": 68105,
+   "p50": 11,
+   "p95": 21,
+   "p99": 40,
+   "max": 911,
+   "slowest": [
+    [
+     "GET /api/v1/project-schedules/12180c5f-63ce-4097-8b7c-0dfbb6e464ac",
+     911
+    ],
+    [
+     "GET /api/v1/inventory-issues",
+     746
+    ],
+    [
+     "GET /api/v1/adjustment-requests/summary",
+     737
+    ],
+    [
+     "POST /api/v1/users",
+     470
+    ],
+    [
+     "GET /api/v1/activity",
+     439
+    ],
+    [
+     "PATCH /api/v1/project-steps/cccbb81b-3658-428e-a7d0-235bc25a900c",
+     221
+    ],
+    [
+     "PUT /api/v1/recipients/033262ae-d00b-4ec6-b144-6f58fd034437/pin",
+     204
+    ],
+    [
+     "POST /api/v1/quality-plans/202e9e42-a013-4b5a-9bcc-b0813940d88b/approve",
+     203
+    ],
+    [
+     "GET /api/v1/reports/self-issued",
+     138
+    ],
+    [
+     "GET /api/v1/adjustment-requests",
+     123
+    ],
+    [
+     "GET /api/v1/inventory-transactions/export",
+     105
+    ],
+    [
+     "GET /api/v1/data-exceptions/summary",
+     104
+    ],
+    [
+     "POST /api/v1/issue-requests",
+     103
+    ],
+    [
+     "GET /api/v1/stock-receipts",
+     102
+    ],
+    [
+     "POST /api/v1/recipients/e6ff2f46-9a62-4d75-b6fd-67a18a6881e3/pin/unlock",
+     102
+    ]
+   ]
+  }
+ },
+ "clientFence": {
+  "routes": 276,
+  "insideFence": 9,
+  "unexpected": [],
+  "ownProject": 200,
+  "otherProject": 403,
+  "planList": 200
+ },
+ "load10": {
+  "users": 10,
+  "seconds": 60.121,
+  "requests": 19172,
+  "rps": 318.9,
+  "p50": 16,
+  "p95": 172,
+  "p99": 196,
+  "errors": 0,
+  "rows": [
+   {
+    "label": "/materials/summary",
+    "n": 1078,
+    "p50": 13,
+    "p95": 19,
+    "p99": 22,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/projects",
+    "n": 1077,
+    "p50": 8,
+    "p95": 12,
+    "p99": 16,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/suppliers?limit=50",
+    "n": 1078,
+    "p50": 7,
+    "p95": 13,
+    "p99": 16,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/inventory-transactions/summary",
+    "n": 1077,
+    "p50": 13,
+    "p95": 20,
+    "p99": 24,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/purchase-orders?limit=50",
+    "n": 1077,
+    "p50": 17,
+    "p95": 23,
+    "p99": 30,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/reports/current-stock",
+    "n": 1077,
+    "p50": 18,
+    "p95": 25,
+    "p99": 33,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/slips/unconfirmed/summary",
+    "n": 1080,
+    "p50": 13,
+    "p95": 17,
+    "p99": 24,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/inventory-transactions?limit=50",
+    "n": 1077,
+    "p50": 21,
+    "p95": 28,
+    "p99": 35,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/reports/low-stock",
+    "n": 1080,
+    "p50": 20,
+    "p95": 26,
+    "p99": 32,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/reports/stock-value",
+    "n": 1079,
+    "p50": 21,
+    "p95": 28,
+    "p99": 33,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/job-cards/waiting",
+    "n": 1080,
+    "p50": 27,
+    "p95": 33,
+    "p99": 40,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/timesheets/waiting",
+    "n": 1080,
+    "p50": 19,
+    "p95": 25,
+    "p99": 29,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/quality-plans",
+    "n": 1080,
+    "p50": 16,
+    "p95": 21,
+    "p99": 26,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/settings",
+    "n": 1079,
+    "p50": 7,
+    "p95": 11,
+    "p99": 14,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/recipients",
+    "n": 1079,
+    "p50": 9,
+    "p95": 13,
+    "p99": 15,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/materials?limit=50",
+    "n": 1079,
+    "p50": 8,
+    "p95": 15,
+    "p99": 18,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "POST /inventory-adjustments",
+    "n": 1915,
+    "p50": 172,
+    "p95": 204,
+    "p99": 225,
+    "errors": 0,
+    "statuses": [
+     201
+    ]
+   }
+  ]
+ },
+ "load25": {
+  "users": 25,
+  "seconds": 60.171,
+  "requests": 18989,
+  "rps": 315.6,
+  "p50": 68,
+  "p95": 227,
+  "p99": 266,
+  "errors": 0,
+  "rows": [
+   {
+    "label": "/suppliers?limit=50",
+    "n": 1079,
+    "p50": 28,
+    "p95": 38,
+    "p99": 44,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/settings",
+    "n": 1060,
+    "p50": 28,
+    "p95": 38,
+    "p99": 43,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/projects",
+    "n": 1074,
+    "p50": 34,
+    "p95": 45,
+    "p99": 51,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/materials?limit=50",
+    "n": 1059,
+    "p50": 35,
+    "p95": 46,
+    "p99": 53,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/recipients",
+    "n": 1069,
+    "p50": 35,
+    "p95": 45,
+    "p99": 51,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/materials/summary",
+    "n": 1069,
+    "p50": 56,
+    "p95": 70,
+    "p99": 77,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/inventory-transactions/summary",
+    "n": 1064,
+    "p50": 56,
+    "p95": 68,
+    "p99": 78,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/slips/unconfirmed/summary",
+    "n": 1066,
+    "p50": 54,
+    "p95": 68,
+    "p99": 74,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/quality-plans",
+    "n": 1072,
+    "p50": 68,
+    "p95": 84,
+    "p99": 95,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/purchase-orders?limit=50",
+    "n": 1067,
+    "p50": 70,
+    "p95": 84,
+    "p99": 94,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/reports/current-stock",
+    "n": 1062,
+    "p50": 76,
+    "p95": 93,
+    "p99": 101,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/inventory-transactions?limit=50",
+    "n": 1073,
+    "p50": 74,
+    "p95": 89,
+    "p99": 96,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/reports/stock-value",
+    "n": 1071,
+    "p50": 89,
+    "p95": 106,
+    "p99": 119,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/reports/low-stock",
+    "n": 1077,
+    "p50": 82,
+    "p95": 99,
+    "p99": 112,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/timesheets/waiting",
+    "n": 1062,
+    "p50": 82,
+    "p95": 99,
+    "p99": 108,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "/job-cards/waiting",
+    "n": 1074,
+    "p50": 114,
+    "p95": 137,
+    "p99": 152,
+    "errors": 0,
+    "statuses": [
+     200
+    ]
+   },
+   {
+    "label": "POST /inventory-adjustments",
+    "n": 1891,
+    "p50": 227,
+    "p95": 280,
+    "p99": 332,
+    "errors": 0,
+    "statuses": [
+     201
+    ]
+   }
+  ]
+ },
+ "overtime": [
+  {
+   "id": "OT-01",
+   "label": "Weekday, inside ordinary hours",
+   "status": 201,
+   "expected": {
+    "ordinary": 180,
+    "weekdayOvertime": 0,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "got": {
+    "ordinary": 180,
+    "weekdayOvertime": 0,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "pass": true
+  },
+  {
+   "id": "OT-02",
+   "label": "Weekday, early clock-in before 07:00",
+   "status": 201,
+   "expected": {
+    "ordinary": 30,
+    "weekdayOvertime": 90,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "got": {
+    "ordinary": 30,
+    "weekdayOvertime": 90,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "pass": true
+  },
+  {
+   "id": "OT-03",
+   "label": "Weekday, across 17:00",
+   "status": 201,
+   "expected": {
+    "ordinary": 60,
+    "weekdayOvertime": 120,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "got": {
+    "ordinary": 60,
+    "weekdayOvertime": 120,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "pass": true
+  },
+  {
+   "id": "OT-04",
+   "label": "Friday, across 17:00 (no Friday rule exists)",
+   "status": 201,
+   "expected": {
+    "ordinary": 60,
+    "weekdayOvertime": 120,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "got": {
+    "ordinary": 60,
+    "weekdayOvertime": 120,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "pass": true
+  },
+  {
+   "id": "OT-05",
+   "label": "Saturday",
+   "status": 201,
+   "expected": {
+    "ordinary": 0,
+    "weekdayOvertime": 0,
+    "saturday": 240,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "got": {
+    "ordinary": 0,
+    "weekdayOvertime": 0,
+    "saturday": 240,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "pass": true
+  },
+  {
+   "id": "OT-06",
+   "label": "Sunday",
+   "status": 201,
+   "expected": {
+    "ordinary": 0,
+    "weekdayOvertime": 0,
+    "saturday": 0,
+    "sunday": 240,
+    "holiday": 0
+   },
+   "got": {
+    "ordinary": 0,
+    "weekdayOvertime": 0,
+    "saturday": 0,
+    "sunday": 240,
+    "holiday": 0
+   },
+   "pass": true
+  },
+  {
+   "id": "OT-07",
+   "label": "Public holiday on a Thursday",
+   "status": 201,
+   "expected": {
+    "ordinary": 0,
+    "weekdayOvertime": 0,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 240
+   },
+   "got": {
+    "ordinary": 0,
+    "weekdayOvertime": 0,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 240
+   },
+   "pass": true
+  },
+  {
+   "id": "OT-08",
+   "label": "Friday night into Saturday, split at midnight",
+   "status": 201,
+   "expected": {
+    "ordinary": 0,
+    "weekdayOvertime": 120,
+    "saturday": 120,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "got": {
+    "ordinary": 0,
+    "weekdayOvertime": 120,
+    "saturday": 120,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "pass": true
+  },
+  {
+   "id": "OT-09",
+   "label": "Saturday night into Sunday",
+   "status": 201,
+   "expected": {
+    "ordinary": 0,
+    "weekdayOvertime": 0,
+    "saturday": 120,
+    "sunday": 120,
+    "holiday": 0
+   },
+   "got": {
+    "ordinary": 0,
+    "weekdayOvertime": 0,
+    "saturday": 120,
+    "sunday": 120,
+    "holiday": 0
+   },
+   "pass": true
+  },
+  {
+   "id": "OT-10",
+   "label": "Boundary: entry ends exactly at 17:00",
+   "status": 201,
+   "expected": {
+    "ordinary": 120,
+    "weekdayOvertime": 0,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "got": {
+    "ordinary": 120,
+    "weekdayOvertime": 0,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "pass": true
+  },
+  {
+   "id": "OT-11",
+   "label": "Boundary: entry starts exactly at 17:00",
+   "status": 201,
+   "expected": {
+    "ordinary": 0,
+    "weekdayOvertime": 60,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "got": {
+    "ordinary": 0,
+    "weekdayOvertime": 60,
+    "saturday": 0,
+    "sunday": 0,
+    "holiday": 0
+   },
+   "pass": true
+  }
+ ],
+ "adminRace": [
+  {
+   "before": 3,
+   "statuses": [
+    200,
+    409
+   ],
+   "after": 2
+  },
+  {
+   "before": 3,
+   "statuses": [
+    200,
+    409
+   ],
+   "after": 2
+  },
+  {
+   "before": 3,
+   "statuses": [
+    200,
+    409
+   ],
+   "after": 2
+  },
+  {
+   "before": 3,
+   "statuses": [
+    200,
+    409
+   ],
+   "after": 2
+  },
+  {
+   "before": 3,
+   "statuses": [
+    200,
+    409
+   ],
+   "after": 2
+  },
+  {
+   "before": 3,
+   "statuses": [
+    200,
+    409
+   ],
+   "after": 2
+  },
+  {
+   "before": 3,
+   "statuses": [
+    200,
+    409
+   ],
+   "after": 2
+  },
+  {
+   "before": 3,
+   "statuses": [
+    200,
+    409
+   ],
+   "after": 2
+  },
+  {
+   "before": 3,
+   "statuses": [
+    200,
+    409
+   ],
+   "after": 2
+  },
+  {
+   "before": 3,
+   "statuses": [
+    200,
+    409
+   ],
+   "after": 2
+  }
+ ]
+}

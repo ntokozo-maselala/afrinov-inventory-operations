@@ -1,0 +1,142 @@
+<!-- afrinov:document-control: written by `npm run docs:stamp` from docs/document-control/register.json. Do not edit by hand. -->
+<table>
+<tr>
+<td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
+<td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-001</b></td>
+<td align="center"><b><i>Defect register</i></b><br><i>Quality Assurance</i></td>
+<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+</tr>
+</table>
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-18 by="Ntokozo Maselala" body=0d15cf8ed59c -->
+
+# Defect register
+
+**Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `63b80e62`, 2026-12-18 · **Edition:** 1
+
+Every defect and finding this verification raised, with its evidence. IDs
+`QA-nn` are new and never reused. Findings already registered elsewhere
+(SEC-03, SEC-05, SEC-06, SEC-07, OPS-01, TD-006, TD-014, TD-027) aren't
+repeated: the [release assessment](RELEASE_ASSESSMENT.md) lists them as they
+stand.
+
+**Severity** follows the master directive: Critical, High, Medium, Low,
+Informational. **Priority** follows the
+[remediation plan](../engineering/REMEDIATION_PLAN.md): P1 before release, P2
+soon, P3 when convenient, P4 informational.
+
+## Summary
+
+| ID | Title | Kind | Severity | Priority | Status |
+|---|---|---|---|---|---|
+| QA-01 | A NUL character in a path, query or body answers 500 | Defect | Low | P2 | Fixed, verified |
+| QA-02 | Project and time routes decode their parameter twice: a `%` in a project number makes its pages answer 500 | Defect | Medium | P2 | Fixed, verified |
+| QA-03 | The request body is parsed before authentication | Observation | Informational | P4 | Open: no action proposed |
+| QA-04 | The Admin floor was tested only without a database | Test gap | Low | P3 | Closed by evidence in this run; regression test proposed |
+| QA-05 | Four write routes have no integration test | Test gap | Low | P3 | Open |
+| QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Open |
+| QA-07 | The requirements aren't in the repository and predate the last six pull requests | Process | Informational | P3 | Open |
+| QA-08 | No performance targets exist | Process | Informational | P3 | Open |
+
+Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
+[traceability page](REQUIREMENTS_TRACEABILITY.md#5-gaps-and-decisions-needed).
+
+---
+
+## QA-01: A NUL character in a path, query or body answers 500
+
+| Field | Value |
+|---|---|
+| Module | All modules that read a text parameter into a query; shared error handling |
+| Severity / priority | Low / P2 |
+| Environment | Throwaway API `127.0.0.1:4710`, database `afrinov_qa_api_test`, baseline `63b80e62` |
+| Preconditions | Signed in as any user who may call the route |
+| Reproduction | `curl -H "authorization: Bearer $T" http://127.0.0.1:4710/api/v1/projects/%00` (also `/timesheets/%00`, `/job-cards/%00`, `/materials/%00`, `/suppliers/%00`) |
+| Expected | 400 `VALIDATION_ERROR` (or 404): a value that can't be stored is the caller's mistake |
+| Actual | 500 `INTERNAL_ERROR`, and the server logs `Unhandled error` at error level as a defect |
+| Evidence | Probe run 1: 13 × 500 on routes that decode their parameter twice (QA-02). Probe run 2, with a real NUL: see [execution report](TEST_EXECUTION_REPORT.md#x-03-hostile-input-probe). Server log: `PrismaClientKnownRequestError` `P2039`, driver cause PostgreSQL `22021` `invalid byte sequence for encoding "UTF8": 0x00` |
+| Root cause | PostgreSQL refuses the NUL character in `text`. Prisma reports it as `P2039`, which `classifyPrismaError` (`src/shared/errors.ts:97`) doesn't recognise, so it falls through to the internal-error path. The same class of fault as TD-029 (an unknown enum value reaching Prisma) |
+| Business impact | None to data: nothing is written, and the answer leaks nothing (the envelope is generic). But any client or bot can fill the error log with false defects, which blunts the alerting OPS-01 asks for |
+| Security impact | No disclosure, no bypass. Noise in the defect log |
+| Recommended fix | In `classifyPrismaError`, answer a Prisma error whose driver cause is SQLSTATE `22021` as `Errors.validation('One of the values provided is not valid.')`. One change covers paths, queries and bodies |
+| Fix | Authorised by the owner on 18 December 2026. `classifyPrismaError` (`src/shared/errors.ts`) answers any Prisma error whose `meta.driverAdapterError.cause.originalCode` is `22021` with 400 `VALIDATION_ERROR`, logged as a warning. The server log showed a second shape the recommendation missed: a raw query (`$executeRaw` in `rfq.service.ts`) reports the same cause as `P2010`, so the driver's code decides, not the P-code. Every other `P2039` and `P2010` is still a 500 logged as a defect |
+| Regression test | `src/shared/errors.test.ts`: `P2039` and `P2010` with cause `22021` give 400 and no driver text; with another cause, null. `integration/path-and-text-values.real-http.test.ts`: a NUL in a path (`/projects/%00`), a query (`/materials?q=a%00b`) and a body (`POST /locations`) gives 400, and nothing is saved |
+| Verification | The new integration tests fail on the old code (500) and pass with the fix. Backend unit tests 1,664 / 1,664; the full integration suite: see the [execution report](TEST_EXECUTION_REPORT.md#fixes-qa-01-and-qa-02) |
+| Status | Fixed, verified |
+
+## QA-02: Project and time routes decode their parameter twice
+
+| Field | Value |
+|---|---|
+| Module | operations (`project.routes.ts`), inventory (`material.routes.ts` project leftovers), project-control (`job-card.routes.ts:66`, `project-control.routes.ts:89`), `shared/client-fence.ts:23` |
+| Severity / priority | Medium / P2 |
+| Preconditions | Signed in as Admin, or anyone who may create a project |
+| Reproduction | 1. `POST /api/v1/projects` `{"projectNumber":"QA 50% OFF","name":"QA percent project","status":"ACTIVE"}` → 201. 2. `GET /api/v1/projects/QA%2050%25%20OFF` → **500**. 3. `GET /api/v1/projects/QA%2050%25%20OFF/schedules` → **500**. Also `/projects/abc%25zz`, `/timesheets/x%25`, `/job-cards/x%25` → 500, while `/materials/x%25` → 404 |
+| Expected | A project the API accepts can be opened. A malformed parameter answers 400 or 404 |
+| Actual | Fastify already decodes path parameters. These routes call `decodeURIComponent` again. A literal `%` not followed by two hex digits makes it throw `URIError`, answered 500. A `%` that is followed by two hex digits is silently turned into another character, so `/projects/A%2541` reads project `AA` |
+| Evidence | Responses above, request ids `req-217x`, `req-2183` in the QA API's log; 13 `decodeURIComponent` calls on route parameters: 10 in project and material routes, two shared `param` helpers used by every job-card and Project Control route, and the fence (`grep -rn decodeURIComponent src`; the other four decode upload file-name headers, which is correct) |
+| Root cause | A second decode of a value the router has decoded. The project number schema allows any 1 to 64 characters (`project.routes.ts:14`), so the app can create a project it can't then open |
+| Business impact | A project whose number holds `%` can't be opened, planned, budgeted or closed in the app. Real numbers follow `AFRI-nnnn`, so it is unlikely, but nothing stops it |
+| Security impact | **A narrow client-fence bypass** (corrected on 18 December 2026; the first entry said "none found", which was wrong). The fence decodes the raw path once and the route decoded it twice, so they could read different projects. A client given a project numbered `X%41` who asks for `/projects/X%2541` passes the fence, which checks `X%41`, and reads project `XA`, which they were not given. It needs an Admin to give a client a project whose number holds `%` and two hex digits, so it is unlikely, but it is a cross-project read. Shown on the old code by the integration test below |
+| Recommended fix | Remove the second decode in the 12 route places: use the parameter as Fastify gives it. The fence is the exception: it reads the raw path, so its one decode is what makes it check the project the route reads, and it stays |
+| Fix | Authorised by the owner on 18 December 2026. The 10 project and material route reads and the two `param` helpers use the parameter as given. The fence keeps its single decode through `decodedOnce`, which refuses a malformed escape instead of throwing. Refusing `%` in a new project number was not done: it would be a new business rule |
+| Regression test | `integration/path-and-text-values.real-http.test.ts`: a project numbered `IT 50% OFF …` opens with its schedules, closing check, leftovers, control, budget and procurement pages, and can be changed; `IT-%41-…` reads itself, not `IT-A-…`; `/projects/abc%25zz`, `/job-cards/x%25` and `/timesheets/x%25` answer below 500; a client's person opens the project they were given and is refused the others, and given `IT-%41-…` reads that project, not `IT-A-…`. `src/shared/client-fence.test.ts`: the fence decodes once and refuses `%ZZ` and a lone `%` |
+| Verification | All nine integration tests fail on the old code (500, or the wrong project) and pass with the fix. The frontend encodes each project number once (`encodeURIComponent`), which is what the router decodes, so it needs no change |
+| Status | Fixed, verified |
+
+## QA-03: The request body is parsed before authentication
+
+| Field | Value |
+|---|---|
+| Severity / priority | Informational / P4 |
+| Observation | `authenticate` is a `preHandler` hook (it runs after Fastify parses the body). An unauthenticated request with a malformed JSON body gets 400 `FST_ERR_CTP_INVALID_JSON_BODY` instead of 401. The client-fence sweep showed the same: a DELETE with a JSON content type and no body got 400 before the fence was checked |
+| Evidence | Client-fence sweep, run 1: 8 DELETE routes answered 400 `BAD_REQUEST`. Run 2, sent as a browser sends a DELETE: all 403 |
+| Impact | No handler runs, and the body limit (1 MB, 10 MB for the two upload routes) bounds the work. The order only changes which error is given |
+| Recommendation | None needed. If an attacker-facing 401 first is wanted, move `authenticate` to `onRequest` |
+
+## QA-04: The Admin floor was tested only without a database
+
+| Field | Value |
+|---|---|
+| Severity / priority | Low / P3 |
+| Finding | "Someone always holds Admin; never two or more down to one" (ADR-036) is enforced under the `afrinov:admins` advisory lock. Its only tests were unit tests against an in-memory database (`identity.service.test.ts:197`, `:200`); no test raced two deactivations on PostgreSQL |
+| This run | Race X-08: three active Admins, two deactivations at once, 10 repetitions on a real database: every time one 200, one 409 "This would leave one active Admin…", two Admins left |
+| Recommendation | Move the race into `integration/concurrent-decisions.real-http.test.ts` on its own database state (the suite's shared database holds other suites' Admins, so it must count first) |
+| Status | Behaviour verified; regression test not yet in the suite |
+
+## QA-05: Four write routes have no integration test
+
+`POST /users/:id/password` (an Admin sets a temporary password),
+`DELETE /locations/:id`, `PATCH /projects/:projectNumber/budget` (replace the
+current budget with a reason) and `POST /project-steps/:id/rework`. Each was
+called by the probes (no 5xx, correct 403s) but no test asserts what they do on
+a real database. **Recommendation:** one integration test each. The budget
+replacement and the temporary password carry the most risk.
+
+## QA-06: No business workflow is tested through the browser
+
+The Playwright suite holds 8 tests: signing in, a wrong password, signing out,
+and five failure cases. None issues stock, approves an order, fills a job card
+or signs a plan through the screens. The frontend's 1,961 unit tests mock the
+API. So "what the screen shows equals what the server stored" is tested only
+on each side separately. **Impact:** a field the screen sends under the wrong
+name, or a figure it shows from the wrong property, passes every suite.
+**Recommendation:** one Playwright spec per critical workflow on the real
+backend, starting with BP-02 (issue and confirm a slip), BP-03 (project issue
+approval), BP-09 (job card to approved day) and BP-11 (sign a plan).
+
+## QA-07: The requirements aren't in the repository
+
+The 235 requirements this verification traced were read from code on 11
+December 2026 and live outside the repository. They predate PRs #243 to #252.
+**Recommendation:** keep the requirements catalogue under document control
+beside this folder and regenerate it with each release, so the traceability
+matrix can be rebuilt from the repository alone.
+
+## QA-08: No performance targets exist
+
+No document sets a response time, throughput or concurrency target. This
+verification measured a baseline (execution report, X-09) but can't judge it.
+**Recommendation, for the owner to agree:** p95 under 500 ms and no errors for
+reads at 25 simultaneous users on the production host; exports under 10 s.
+These are about ten times the baseline measured here, which leaves room for a
+smaller server and a larger database.

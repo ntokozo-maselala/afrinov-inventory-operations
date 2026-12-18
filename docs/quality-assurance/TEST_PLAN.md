@@ -1,0 +1,157 @@
+<!-- afrinov:document-control: written by `npm run docs:stamp` from docs/document-control/register.json. Do not edit by hand. -->
+<table>
+<tr>
+<td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
+<td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-007</b></td>
+<td align="center"><b><i>Master test plan</i></b><br><i>Quality Assurance</i></td>
+<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+</tr>
+</table>
+<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-18 by="Ntokozo Maselala" body=7f8e7c3bdc4d -->
+
+# Master test plan
+
+**Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `63b80e62`, 2026-12-18 · **Edition:** 1
+
+How the system was verified on 18 December 2026: what was tested, how, where,
+and what was left out and why. The results are in the
+[test execution report](TEST_EXECUTION_REPORT.md); the system it was planned
+against is in the [system inventory](SYSTEM_INVENTORY.md).
+
+## 1. Starting point
+
+The last full verification ran on `9dfe496` on 30 November 2026
+([ENG-014](../engineering/READINESS_EVIDENCE_REPORT.md)). The hostile-input
+probe and the role-by-route authorization sweep last ran on 27 November
+([ENG-012](../engineering/PRODUCTION_READINESS_ASSESSMENT.md)). Since then 33
+migrations (77–109) and four large areas have landed: Quality Control (ADR-049
+to 072), Project Control (ADR-060), job cards (ADR-073/074) and date ranges.
+They add about 10,000 lines and roughly 85 routes that no probe or sweep has
+ever called.
+
+So this plan does two things:
+
+1. **Re-run every gate** on the new baseline, as ENG-014 did, so the evidence is
+   current.
+2. **Point the black-box tests at the new surface**: probe every route with
+   hostile input, sweep every route as every role, sweep the client fence
+   route by route, and race the decisions the new modules added.
+
+## 2. Scope
+
+**In scope**
+
+- Both workspaces in `afrinov-platform/` at `63b80e62`, with a clean tree.
+- All 278 API routes, all 16 roles and all 109 migrations.
+- The business processes BP-01 to BP-14 of the inventory, through the
+  integration suite.
+- Concurrency of the decisions added since the last review.
+- Single-user latency of every route, and a load baseline.
+
+**Out of scope, and why**
+
+| Not tested | Why | What would be needed |
+|---|---|---|
+| Production host, production data, deployed instance | Not reachable from this machine; nothing is deployed (OPS-01) | An installed host (`deployment.md` Parts 1–9) |
+| External integrations, e-mail, notifications | There are none (system inventory §1) | — |
+| Business workflows driven through the browser | The browser suite holds 8 tests of sign-in and failure handling; writing workflow specs is new development, not verification | A Playwright spec per critical workflow (recommended, QA-06) |
+| Penetration test by a third party | Outside the means of this exercise | An independent tester |
+| Two API processes at once | The supported deployment is one process; scheduled jobs run inside it | Decision on scaling first |
+| Load beyond 25 simultaneous users | The business has one store controller and a workshop of tens | An agreed service level (QA-08) |
+| Restore on the production host | Same as OPS-01 | The host |
+
+## 3. Environment and safety
+
+| Rule | How it was kept |
+|---|---|
+| Never touch production | Production isn't reachable from this machine |
+| Never touch the developer's data | Every database used was created for this run (`afrinov_qa_it_test`, `afrinov_qa_api_test`, `afrinov_qa_e2e_test`, `afrinov_qa_drift_test`) and dropped afterwards. A script refused any other name. The dev servers on :4000 and :5173 were not stopped or called |
+| Isolated API | A throwaway API on `127.0.0.1:4710` with its own random `JWT_SECRET`. Rate limits were raised there only, so the probe measured the routes rather than the limiter. Browser tests ran on ports 4810 and 5810 |
+| No secrets in the evidence | The seed admin password was read from the git-ignored `.env.test` into the shell, never printed. Probe accounts used generated passwords and `@example.test` addresses |
+| Preserve the working tree | The tree was clean at the start. The only change to product code was a temporary mutation of one line, restored with `git checkout` and checked with `git diff --quiet` (TEST_EXECUTION_REPORT, X-07) |
+| No security control weakened | No control was switched off. The rate limit was raised on the throwaway API only, and its own test (`server.root.test.ts`) still ran |
+
+## 4. Test data
+
+- **Seeded:** reference data plus demo data (`SEED_DEMO_DATA=true`) through
+  `db:test:seed`, which refuses any database not named `*_test`.
+- **Made by each test:** every integration suite and the new race suite make
+  their own records, named with a run id (`runId()`), so a suite never depends
+  on another's data.
+- **Probe accounts:** one account per role, `qa-<role>-<stamp>@example.test`,
+  plus one client account given one demo project.
+- **Clean-up:** each database is dropped after its check, so nothing is left
+  to clean up.
+- **No real data:** no real item names, people or figures from the workbook were
+  used (the repository is public).
+
+## 5. Test levels and techniques
+
+| Level | Technique | Oracle (how a pass is decided) |
+|---|---|---|
+| Static | Typecheck, lint, dependency audit, migration drift | Exit status; an empty drift diff |
+| Unit | Existing suites | Their assertions |
+| Integration (real HTTP, real PostgreSQL) | Existing 58 suites; state-transition and decision-table tests inside them | Their assertions, including database reads after each step |
+| Concurrency | New suite `concurrent-decisions.real-http.test.ts`; repeated 6 times; one mutation run to show it can fail | The database afterwards: one decision row, one posting, balance equals ledger, no negative stock |
+| Authentication | P1: every route with no token | 401 on every protected route |
+| Authorization | P4: 14 roles × 278 routes. The expected answer comes from the permission each handler requires (`requirePermission`), read from the source | A role without the permission gets 403. Any 2xx without the permission fails. Any other answer is reviewed |
+| Client fence | P5: a client-only account on every route | 403 outside the fence (`shared/client-fence.ts`); their own project only |
+| Robustness | P3: hostile path ids (8), query values (16 × 25 parameter names) and bodies (6) on every route, as Admin | No 5xx, no timeout; a 4xx with the error envelope |
+| Browser | Existing Playwright suite | Its assertions |
+| Performance | Latency of every probe request; a 60-second load baseline with 10 and 25 virtual users | Recorded, not judged: no target exists (QA-08) |
+| Recovery | Backup and restore drill | Ran in CI on the last backend change; not re-run locally (see the execution report) |
+
+Equivalence classes for the hostile inputs: valid-looking but unknown UUIDs,
+wrong type (`abc`), boundaries (`-1`, `0`, `1e309`, 20-digit numbers), empty,
+injection strings (SQL, HTML, path traversal, NUL), impossible dates
+(`2026-02-30`, `2026-13-45`), JSON in a query string, oversized values (3,000
+and 5,000 characters, a 100,000-character name), and malformed or
+prototype-polluting bodies.
+
+## 6. Risk-based priorities
+
+Highest first. Each risk is matched to the tests that address it.
+
+| # | Risk | Likelihood × impact | Tests |
+|---|---|---|---|
+| 1 | Stock goes negative or the ledger and balance disagree | Low × Critical | Stock-floor suites, reconciliation suite, new issue-request races |
+| 2 | A role does what it shouldn't on the new modules | Medium × High | P4, P5 |
+| 3 | A decision is made twice (double approval, double posting, double pay) | Medium × High | New race suite |
+| 4 | Hostile input crashes a route (500) on the new modules | Medium × Medium | P3 |
+| 5 | Overtime or labour cost miscalculated | Medium × High | `time-rules.test.ts`, project-control, job-card and date-range suites |
+| 6 | A migration doesn't match the schema | Low × High | Drift check |
+| 7 | A vulnerable dependency | Low × High | `npm audit`, CI's audit job |
+
+## 7. Entry and exit criteria
+
+**Entry:** a clean tree at a commit on `main`; the test database container up;
+ports free for the throwaway servers.
+
+**Exit, for a pass of this verification:**
+
+- every gate exits 0;
+- no 5xx from any probe;
+- no 2xx without the permission;
+- nothing outside the client fence reaches a client;
+- every race leaves the database consistent, on every repetition.
+
+A finding below these bars is a defect, entered in the
+[defect register](DEFECT_REGISTER.md).
+
+## 8. Coverage gaps at the start
+
+The integration suite calls 240 of the 271 routes written as literal paths, and all 7 template routes. These 31 it doesn't call;
+the probe calls all of them.
+
+| Kind | Routes |
+|---|---|
+| Exports (Excel) | `GET /inventory-transactions/export`, `/reports/month-end/export`, `/reports/consumption/export`, `/reports/procurement-savings/export`, `/reports/reorder-list/export`, `/reports/inventory/export` |
+| Prints and files | `GET /job-cards/day/:date/print`, `/data-pack-indexes/:id/print`, `/data-pack-indexes/:id/signed-copy`, `/quality-records/:id/print`, `/data-packs/:id/pdf`, `/quality-files/:id`, `/rfqs/:id/suppliers/:supplierId/quote-file` |
+| Lookups and lists | `GET /activity/actors`, `/users/lookup`, `/inventory-transactions/actors`, `/projects`, `/purchase-orders/projects-by-material`, `/job-cards/waiting`, `/project-control/overview`, `/timesheets/bookable-steps`, `/trades`, `/reports/low-stock`, `/settings/values` |
+| Writes | `POST /auth/password`, `POST /users/:id/password`, `DELETE /locations/:id`, `PATCH /projects/:projectNumber/budget`, `POST /project-steps/:id/rework` |
+| Health | `GET /health`, `GET /health/ready` |
+
+Some of these are called by the browser suite (`/auth/password` through
+sign-in flows), the Postman collection or a unit test of the route. The list is
+what the integration suite's own literals show. The four writes are the ones
+that matter: they are recommended for integration tests (QA-05).

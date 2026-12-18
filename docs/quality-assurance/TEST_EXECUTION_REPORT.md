@@ -1,0 +1,449 @@
+<!-- afrinov:document-control: written by `npm run docs:stamp` from docs/document-control/register.json. Do not edit by hand. -->
+<table>
+<tr>
+<td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
+<td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-006</b></td>
+<td align="center"><b><i>Test execution report</i></b><br><i>Quality Assurance</i></td>
+<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+</tr>
+</table>
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-18 by="Ntokozo Maselala" body=aca0a6b29466 -->
+
+# Test execution report
+
+**Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `63b80e62`, 2026-12-18 · **Edition:** 1
+
+What was run on 18 December 2026, what each run showed, and where the evidence
+is. Failed and invalid runs are kept as well as the runs that replaced them. The
+plan is in the [test plan](TEST_PLAN.md) and defects are in the
+[defect register](DEFECT_REGISTER.md). The machine-readable totals are in
+[`evidence/summary.json`](evidence/summary.json). The run also wrote four
+tables. The repository ignores every `*.csv` (they are usually workbook exports with business data), so these four are kept with the run's evidence outside git, not committed:
+
+- `summary.json`: totals for every experiment below;
+- `authorization-matrix.csv`: 3,864 role × route results;
+- `client-fence.csv`;
+- `route-coverage.csv`;
+- `rtm.csv`.
+
+**Environment** for every run: Windows 11, Node v24.21.0, npm 11.19.0,
+PostgreSQL 16 in `backend-test-db-1`, a new `afrinov_qa_*_test` database per
+check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
+
+## Summary
+
+| # | Experiment | Kind | Result |
+|---|---|---|---|
+| X-01 | Typecheck, lint, build, dependency audit, migration drift | Static | **Pass**: all exit 0; 0 vulnerabilities; 109 migrations, empty drift diff |
+| X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files) |
+| X-03 | Hostile-input probe, every route | Robustness, security | **Fail**: 175 × 500 on 66 routes, all from a NUL character or a double-decoded `%` (QA-01, QA-02). No other input caused a 5xx. Both since fixed: see [Fixes](#fixes-qa-01-and-qa-02) |
+| X-04 | No-token sweep, every route | Authentication | **Pass**: 278 / 278 answer 401, or are public |
+| X-05 | Role × route authorization sweep | Authorization | **Pass**: no role got a 2xx without the route's permission; 1,855 correct 403s |
+| X-06 | Client fence, every route | Authorization | **Pass**: 276 / 276 as expected; own project 200, another's 403 |
+| X-07 | Decision races (new suite) and a mutation run | Concurrency, integrity | **Pass**: 7 / 7, six runs; the suite catches a removed lock |
+| X-08 | Admin-floor race | Concurrency | **Pass**: 10 / 10 |
+| X-09 | Latency and load baseline | Performance | **Recorded**: no target exists to judge it (QA-08) |
+| X-10 | Overtime decision table | Business rules | **Pass**: 11 / 11 |
+| X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s) |
+| X-12 | Browser suite (Playwright, real backend) | End-to-end | **Pass**: 8 / 8 (16 s) |
+| X-13 | Data integrity after all of the above | Integrity | **Pass**: every balance equals its ledger, none negative; five `check:*` scripts clean |
+| X-14 | Backup and restore drill | Recovery | **Pass in CI**, on a backend identical to the baseline |
+| X-15 | Security configuration | Security | **Pass**: headers, CORS allow-list, API docs gated by environment |
+| X-16 | CI, CodeQL, secret scan on the baseline | Supply chain | **Pass**: every check on `63b80e62` succeeded; 0 open CodeQL alerts |
+
+**Totals of executed tests and requests:**
+
+| Source | Count | Passed | Failed | Notes |
+|---|---:|---:|---:|---|
+| Unit tests | 3,622 | 3,622 | 0 | |
+| Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11 |
+| Browser tests | 8 | 8 | 0 | |
+| Overtime decisions | 11 | 11 | 0 | |
+| Race repetitions | 6 runs × 7 tests, 10 Admin races | all | 0 | |
+| Probe requests (X-03 to X-06) | 68,908 | — | 175 server errors | Judged per request, not as test cases |
+
+## X-01: Static gates
+
+- **Hypothesis:** the baseline compiles, lints, builds and has no known
+  vulnerable dependency; the migrations match the schema.
+- **Procedure:** from `afrinov-platform/`: `npm run typecheck`, `lint`, `build`;
+  `npm audit --omit=dev --audit-level=high` and `npm audit`. In
+  `apps/backend`, on the empty `afrinov_qa_drift_test`:
+  `npx prisma migrate deploy`, then
+  `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script --exit-code`.
+- **Observed:**
+  - typecheck exit 0 (30 s);
+  - lint exit 0 (28 s);
+  - build exit 0 (28 s);
+  - 0 vulnerabilities, production and all;
+  - 109 migrations applied; `-- This is an empty migration.`, exit 0.
+- **Conclusion:** supported. Prisma's diff can't see CHECK constraints; the
+  stock floor's CHECK is asserted by `stock-floor.real-http.test.ts` in X-11.
+
+## X-02: Unit tests
+
+`npm test`:
+
+- backend: 108 files, 1,661 passed, 61 s;
+- frontend: 169 files, 1,961 passed.
+
+The log holds error lines (for example "Workbook generation failed", 429s and
+"Readiness check failed"). Those are tests of error paths, not failures. No
+test was retried.
+
+## X-03: Hostile-input probe
+
+- **Hypothesis:** no input to any route makes the server answer 5xx or hang;
+  bad input gets a 4xx in the error envelope.
+- **Independent variables:**
+  - path ids: NUL, `a<NUL>b`, `abc`, SQL, traversal, `%00`, 5,000 characters,
+    `-1`, a 23-digit number, an unknown UUID;
+  - query values: 18 values under 25 parameter names;
+  - bodies: 7 (a NUL in every string field, not JSON, `[]`, `null`, a string,
+    `__proto__`, impossible values and a 100,000-character name).
+- **Controlled:** one API, Admin token, rate limits raised, one database.
+- **Procedure:** `probe.mjs` P3, every GET and every non-DELETE write, as Admin.
+- **Run 1** (09:03–09:18): 57,218 requests, 13 × 500. The probe's `%00` was
+  itself URL-encoded (`%2500`), so most routes received the text `%00`. Only
+  the 13 routes that decode their parameter a second time turned it into a
+  NUL. That is how QA-02 was found.
+- **Run 2** (09:21–09:41, real NUL added, the 7 decision routes the first run
+  missed added): 64,490 requests.
+  - 2xx: 33,790; 4xx: 29,983.
+  - **500: 175**, on 66 routes:
+    - NUL in a path on 46 routes;
+    - NUL in a query on 16 (`materialId`, `locationId`, `q`, `search`,
+      `status`, `type`, `from`);
+    - NUL in a body on 4 (`POST /projects`, `/suppliers`, `/work-activities`,
+      `/sales-rfqs`);
+    - `%00` double-decoded on 13 project and time routes.
+  - The server log: 201 `PrismaClientKnownRequestError` P2039 (PostgreSQL
+    22021), 7 `URIError: URI malformed`, 6 "Inventory report export failed".
+  - **No 500 came from any other input**: SQL strings, scripts, traversal,
+    impossible dates, huge numbers and prototype pollution all got 4xx or a
+    correct 2xx.
+  - **Status 0 (no answer reached the client): 542**, in one burst of 529
+    consecutive requests (`/data-packs/:id/pdf` then `/quality-files/:id`)
+    and 13 isolated ones. Replayed exactly, all 913 answered correctly
+    (404, or 200 for a list) in under 50 ms each. The API stayed up the whole
+    time, and its log has no error at those moments. **Classified as
+    environment**: the client machine dropping connections after about 52,000
+    requests. Not a product defect, and not counted as a pass for those
+    requests until replayed.
+- **Data after the refused writes:** no sales RFQ, supplier or project row
+  was left by any 500 (a database query found none). Each create runs in one
+  transaction.
+- **Conclusion:** hypothesis rejected for NUL characters and `%`. Defects
+  QA-01 and QA-02.
+
+## X-04: No-token sweep
+
+Every route without a token, with an unknown UUID for path parameters: 278 of
+278 answered 401, or were public (`/auth/login`, `/health`, `/health/ready`).
+**Supported.**
+
+## X-05: Authorization sweep
+
+- **Hypothesis:** a role without the permission a route requires gets 403
+  and nothing else.
+- **Oracle:** the permission each handler requires, read from the route
+  source: the first `requirePermission(req, PermissionCode.X)`, or "A or B"
+  where a handler checks `userHasPermission(A)` before `requirePermission(B)`
+  (9 routes). Each role's permissions come from `RolePermissions`.
+- **Procedure:** the 14 roles other than Admin and Client, each with its own
+  signed-in account, called all 278 routes with unknown ids and an empty body:
+  3,864 requests.
+- **Observed:**
+  - **1,855** correct 403s;
+  - **639** allowed for a role that holds the permission (2xx, or 400/404
+    for the empty body and unknown ids);
+  - **1,344** on routes with no route-level permission: reads open to any
+    signed-in person (TD-014, registered), or checked in the service;
+  - **14** successful writes without a route-level permission, all
+    `POST /auth/refresh`, which any signed-in person may call;
+  - **11** 403s for roles that hold `view:reports`: `GET
+    /inventory-transactions/writeoffs-by-responsible` also requires
+    `adjust:inventory` or `approve:write_off` (`inventory.routes.ts:282`), by
+    design;
+  - **1** 2xx without the route-level permission: Store Controller on
+    `GET /purchase-orders`. By design: `kindsSeen` (`procurement.routes.ts:317`)
+    lets whoever handles Stores orders list them. The oracle doesn't read that
+    form.
+- **Conclusion:** supported. No role reached a write it lacks the permission
+  for.
+- **Run 1 (invalid):** the probe sent a body with GET requests, which `fetch`
+  refuses before sending. All 1,960 GET results were client errors, so run 1
+  is discarded. Its route list had also missed 7 routes registered from a
+  template string (`/job-cards/:id/${path}`, `/timesheets/:id/${path}`). Both
+  were fixed for run 2.
+
+## X-06: Client fence
+
+- **Hypothesis:** a client-only account (ADR-061) gets 403 on every route
+  outside `shared/client-fence.ts`, and sees only the project it was given.
+- **Procedure:** `probe-client.mjs`, with a client given one demo project, on
+  all routes except sign-out and password change (276).
+- **Observed:**
+  - 276 / 276 as expected, 9 of them inside the fence;
+  - its own project's page 200, another project's 403;
+  - the plan list answered with only its own projects (none had a plan).
+- **Run 1:** 8 DELETE routes answered 400. The script sent a JSON content type
+  with no body, and Fastify refused the body before authentication ran
+  (QA-03). Sent as a browser sends a DELETE, all 8 were 403.
+- **Conclusion:** supported.
+
+## X-07: Decision races
+
+**New suite:** `apps/backend/integration/concurrent-decisions.real-http.test.ts`
+(7 tests). Each fires two requests with `Promise.all`, then reads the database.
+
+| Test | Hypothesis | Observed |
+|---|---|---|
+| Same day recorded twice at once | One day, the other 409 | [201, 409]; 1 row |
+| Two approvers approve one day at once | One approval, one priced entry | [200, 409]; 1 `APPROVED` event; 1 entry |
+| Workshop Manager and Director approve one issue request at once | One issue, one confirmation | [201, 409]; 1 ledger line; 1 receipt confirmation; held stock 10 → 6 |
+| Two requests asked at once for more than is held | Asking reserves stock; one is accepted | [202, 422]; 1 waiting |
+| Stock falls after asking; both approved at once | One issued; never below zero | [201, 422 `INSUFFICIENT_BALANCE`]; held 4 → 1; balance equals ledger |
+| Two people approve one write-off at once | One posting | [201, 409]; on hand 20 → 12; 1 `APPROVED` event |
+| One approval sent twice at once with one idempotency key | Posted once, no 5xx | 2xx/4xx only; on hand 12 → 6; 1 `APPROVED` event |
+
+- **Runs:**
+  - First run: 1 failure. The test's hypothesis was wrong, not the system: it
+    expected two requests for 4 of 6 held to be accepted, and the system
+    refused the second at asking, because asking reserves stock
+    (`issue-request.service.ts:177-190`). The test was redesigned into the two
+    rows above.
+  - Second run: a wrong body field on the test's own clean-up call (`note`
+    for `reason`).
+  - Then 7 / 7, and 7 / 7 on each of five more runs.
+- **Mutation check:** the timesheet row lock (`timesheet.service.ts:450`,
+  `SELECT … FOR UPDATE`) was removed for the run, and the file restored with
+  `git checkout` (checked by `git diff --quiet`).
+  - The first attempt was invalid: its test filter skipped the test that
+    creates the day.
+  - With both timesheet tests selected, 3 / 3 runs failed as they should.
+    Both approvals succeeded ([200, 200]), and the day was priced twice: two
+    entries, 600 minutes worked against 540 at work.
+  - So the test detects the fault it targets.
+
+## X-08: Admin-floor race
+
+- **Hypothesis (ADR-036):** with three active Admins, two deactivations at
+  once can't leave one.
+- **Procedure:** `admin-race.mjs`, 10 repetitions, each starting at exactly
+  three active Admins.
+- **Observed:** 10 / 10 [200, 409]: "This would leave one active Admin, and
+  nobody to reset their password…"; two Admins remained.
+- **Invalid first attempt:** its set-up deactivated survivors from earlier
+  iterations, which the rule itself refused, so iterations 2–5 started at
+  four Admins. That attempt's first iteration was valid and passed.
+- **Conclusion:** supported (QA-04).
+
+## X-09: Latency and load baseline
+
+- **Single requests (X-03 to X-05, 68,105 timed requests on a developer
+  machine):** p50 11 ms, p95 21 ms, p99 40 ms, max 911 ms. The slowest single
+  answers were a project schedule (911 ms), the issue list (746 ms) and the
+  adjustment summary (737 ms), each once, during the probe's heaviest load.
+- **Load:** `load.mjs`, 60 s each, 15 common reads plus one stock write in ten,
+  every write on the same stock (worst-case contention).
+
+  | Users | Requests | Req/s | p50 | p95 | p99 | Errors | Writes (all 201) | Write p95 |
+  |---:|---:|---:|---:|---:|---:|---:|---:|---:|
+  | 10 | 19,172 | 319 | 16 ms | 172 ms | 196 ms | 0 | 1,915 | 204 ms |
+  | 25 | 18,989 | 316 | 68 ms | 227 ms | 266 ms | 0 | 1,891 | 280 ms |
+
+  At 25 users, reads alone had a p95 between 34 ms (suppliers) and 126 ms (job
+  cards waiting). Writes to one stock row queue on its lock, as designed
+  (ADR-047).
+
+- **Invalid first load run:** the test item's opening stock (R200,000) went
+  to approval, so every write was correctly refused 409, "already has an
+  adjustment waiting". The item was repriced and the run repeated. Reads in
+  that run: p95 41 ms (10 users), 102 ms (25 users), no errors.
+- **Not measured:** memory and CPU of the process, frontend load time, the
+  production host.
+
+## X-10: Overtime decision table
+
+- **Hypothesis:** the server splits time exactly as the owner's rules say:
+  - ordinary time is 07:00–17:00 on weekdays;
+  - weekday time before 07:00 or from 17:00 is overtime;
+  - Saturday is all Saturday time, and Sunday all Sunday time;
+  - a listed public holiday is all holiday time;
+  - a shift is split at midnight into the day each part falls in.
+- **Procedure:** `overtime.mjs`: `POST /timesheets` with one entry each, one
+  new person per case; 2026-09-24 set as a public holiday for the run, then
+  cleared.
+
+| Case | Situation | Expected (minutes) | Result |
+|---|---|---|---|
+| OT-01 | Weekday 08:00–11:00 | ordinary 180 | Pass |
+| OT-02 | Weekday 05:30–07:30 (early clock-in) | overtime 90, ordinary 30 | Pass |
+| OT-03 | Weekday 16:00–19:00 | ordinary 60, overtime 120 | Pass |
+| OT-04 | Friday 16:00–19:00 | ordinary 60, overtime 120 | Pass (Friday is an ordinary weekday: RQ-1) |
+| OT-05 | Saturday 08:00–12:00 | Saturday 240 | Pass |
+| OT-06 | Sunday 08:00–12:00 | Sunday 240 | Pass |
+| OT-07 | Public holiday (Thursday) 07:00–11:00 | holiday 240 | Pass |
+| OT-08 | Friday 22:00 – Saturday 02:00 | overtime 120, Saturday 120 | Pass |
+| OT-09 | Saturday 22:00 – Sunday 02:00 | Saturday 120, Sunday 120 | Pass |
+| OT-10 | Weekday 15:00–17:00 | ordinary 120 | Pass |
+| OT-11 | Weekday 17:00–18:00 | overtime 60 | Pass |
+
+The multipliers (1.5, 1.5, 2, 2) are checked by `project-control.real-http.test.ts`
+("fixes the rate and rules") in X-11. What isn't settled is the rules, not
+the arithmetic: RQ-1 to RQ-5.
+
+## X-11: Integration suite
+
+- **Run 1** on the new `afrinov_qa_it_test`: `db:test:migrate`, `db:test:seed`,
+  `test:integration`: **58 files, 663 / 663, 297 s**, exit 0.
+- **Run 2**, with X-07's suite added, on the new `afrinov_qa_it2_test`:
+  **59 files, 670 / 670, 251 s** (265 s with migrate and seed), exit 0.
+
+These suites are the end-to-end workflow evidence for BP-01 to BP-14. Each
+signs in real accounts over HTTP, runs a business process step by step against
+PostgreSQL, and reads the database after each step:
+
+- `procurement`, `stock-receipts`;
+- `project-issue-approval`, `receipts`;
+- `write-off-approval`, `stock-counts`, `tool-loans`;
+- `sales-rfqs`, `project-schedules`, `job-cards`, `project-control`;
+- `quality-*`, `data-packs`, `month-end`, `closing-safely`;
+- and the rest.
+
+## X-12: Browser suite
+
+`CI=true E2E_BACKEND_PORT=4810 E2E_FRONTEND_PORT=5810 npx playwright test` on
+`afrinov_qa_e2e_test`: **8 / 8** in 16.2 s, none retried. Ports 4810 and 5810
+were free afterwards. The developer's servers on 4000 and 5173 were not
+touched. Scope is sign-in and failure handling only (QA-06).
+
+## X-13: Data integrity after everything
+
+After X-03 to X-10 on `afrinov_qa_api_test`, about 140,000 requests in all:
+
+- **Every balance equals its ledger.** SQL over every balance, with Stores
+  stock as `held_for_project = ''` and NULL in the ledger: 0 different, 0
+  ledger groups without a balance, **0 negative**.
+- **The load test's two items add up exactly:**
+  - 90,000 − 1,891 = 88,109 on 1,892 ledger lines;
+  - 90,000 − 1,915 = 88,085 on 1,916 lines.
+- **The repository's read-only checks:** `check:issued-stock` ("Everything
+  adds up"), `check:units`, `check:catalogue`, `check:item-status` and
+  `check:receipts` all exit 0.
+
+## X-14: Backup and restore drill
+
+Not re-run locally. The last backend change is `74e264d4`, and the backend
+tree there is identical to the baseline (`git diff 74e264d4 63b80e62 --
+afrinov-platform/apps/backend` is empty). On `74e264d4`, CI's integration job
+(run 49335034620):
+
+- kept an encrypted dump of 82 tables (493,003 bytes);
+- restored it into a new database, which matched the backup: 408 ledger rows,
+  135 balances, 109 migrations;
+- dropped the restored database and wrote `RESTORE_TEST OK` and `BACKUP OK`.
+
+That shows the backup service works. It doesn't show the production host is
+backed up (OPS-01).
+
+## X-15: Security configuration
+
+On the throwaway API:
+
+- **Helmet headers present:**
+  - CSP `default-src 'none'` with `frame-ancestors 'none'`;
+  - HSTS one year;
+  - `nosniff`;
+  - `X-Frame-Options SAMEORIGIN`;
+  - `Referrer-Policy no-referrer`.
+- **CORS:** a request from `https://evil.example` gets no
+  `Access-Control-Allow-Origin`, and its preflight is answered only for the
+  allow-listed origin.
+- **API docs:** served only when `isApiDocsEnabled` allows it for the
+  environment.
+
+The bearer token is kept in `localStorage`: SEC-06, registered, unchanged.
+
+## X-16: CI and supply chain on the baseline
+
+GitHub check runs for `63b80e62` all succeeded:
+
+- frontend jobs, browser tests;
+- `Analyze` for JavaScript/TypeScript and Actions;
+- the production dependency audit;
+- secret scanning (gitleaks with the baseline);
+- no spreadsheets;
+- document control.
+
+The backend jobs were skipped as unchanged; they passed on `74e264d4`.
+CodeQL reports **0 open alerts**. gitleaks isn't installed on this machine, so
+the secret scan is CI's.
+
+## Fixes: QA-01 and QA-02
+
+The owner authorised both fixes on 18 December 2026. They were made on branch
+`fix/qa-01-02-null-and-percent`, from the baseline.
+
+**Hypothesis.** QA-01 answers 500 only because `classifyPrismaError` doesn't
+know PostgreSQL's refusal of a NUL, and QA-02 only because 12 route reads
+decode a parameter the router has already decoded. Then the fixes turn every
+500 found into a 400 or 404, and nothing else changes.
+
+**Procedure.**
+
+1. Wrote `integration/path-and-text-values.real-http.test.ts` (9 tests) and
+   unit tests in `errors.test.ts` (2) and `client-fence.test.ts` (1).
+2. Ran the new integration file on a fresh `afrinov_qa_fix_test` with the
+   fixes: 9 / 9.
+3. Set the fixes aside (`git stash` of the source only) and ran it again on
+   the old code: **9 / 9 failed**, each with a 500 or the wrong project, so the
+   tests detect both faults. Then restored the fixes.
+4. Ran typecheck, lint, the backend unit tests and the full integration suite
+   on a fresh database.
+
+**Observations.**
+
+- The server log showed a second shape of QA-01 the register's first fix
+  missed: a raw query (`$executeRaw` in `rfq.service.ts`) reports the NUL as
+  `P2010`, not `P2039`. The fix keys on the driver's SQLSTATE `22021`, so
+  both are covered and every other `P2039` and `P2010` is still a defect.
+- **QA-02 was worse than first recorded.** The old code let a client's person
+  given project `IT-%41-…` read project `IT-A-…`, which they were not given:
+  the fence decoded the raw path once and the route decoded it twice. The
+  register said "no fence bypass"; that is corrected there.
+- The fence's own single decode was right and stays; the register's first
+  recommendation to remove it was wrong, because the fence reads the raw path.
+- The frontend encodes each project number once, so it needs no change.
+- One full integration run was invalid: the source was set aside for step 3
+  while it ran, so some files may have loaded the old code. It was stopped,
+  its processes ended, and the suite was run again on a fresh
+  `afrinov_qa_fix3_test`.
+
+**Results.**
+
+| Check | Result |
+|---|---|
+| Backend typecheck, lint | exit 0, exit 0 |
+| Backend unit tests | 108 files, **1,664 / 1,664** (1,661 + 3) |
+| New integration tests, old code | 9 / 9 failed, as expected |
+| New integration tests, fixed code | 9 / 9 |
+| Full integration suite, fixed code | 60 files, **679 / 679**, 252 s |
+
+**Conclusion.** The hypothesis holds: both faults are fixed, the regression
+tests fail without the fixes, and nothing else in the suite changed. QA-01 and
+QA-02 are closed as fixed and verified. Not re-run after the fix: the full
+hostile-input probe (X-03); the new tests cover each route class it failed on.
+
+## Reproduction
+
+The probe and race scripts were written for this run and are kept outside the
+repository with the run's raw logs. They can be rebuilt from the procedures
+above. The race suite (X-07) is in the repository. To repeat a probe:
+
+1. create a `*_test` database, then migrate and seed it;
+2. start an API on a spare loopback port with the test `.env` and raised rate
+   limits;
+3. sign in one account per role;
+4. call every route the [system inventory](SYSTEM_INVENTORY.md) counts, as above.
