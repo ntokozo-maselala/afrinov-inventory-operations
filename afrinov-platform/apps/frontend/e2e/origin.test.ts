@@ -50,8 +50,18 @@ describe('where the browser suite listens', () => {
     expect(viteConfig).toContain('process.env.API_PROXY_TARGET');
   });
 
-  it('writes no address or port anywhere else in the suite', () => {
-    const files = readdirSync(here).filter((f) => f.endsWith('.ts') && f !== 'origin.ts' && !f.endsWith('.test.ts'));
+  it('reads ports set in .env.test: the config loads it before origin.ts', () => {
+    const config = readFileSync(join(here, '..', 'playwright.config.ts'), 'utf8');
+    const loads = config.indexOf("import './e2e/test-env.js'");
+    expect(loads).toBeGreaterThanOrEqual(0);
+    expect(loads).toBeLessThan(config.indexOf("from './e2e/origin.js'"));
+  });
+
+  it('writes no loopback URL, 4000 or 5173 in any other file of the suite', () => {
+    // Every folder, as Playwright finds specs in every folder.
+    const files = readdirSync(here, { recursive: true, encoding: 'utf8' })
+      .map((f) => f.replaceAll('\\', '/'))
+      .filter((f) => f.endsWith('.ts') && f !== 'origin.ts' && !f.endsWith('.test.ts'));
     expect(files).toContain('sign-out.spec.ts');
     for (const file of files) {
       const text = readFileSync(join(here, file), 'utf8');
