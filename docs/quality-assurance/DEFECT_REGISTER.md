@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-18 by="Ntokozo Maselala" body=7d9fbe168440 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-18 by="Ntokozo Maselala" body=6db6a179d51f -->
 
 # Defect register
 
@@ -32,7 +32,7 @@ soon, P3 when convenient, P4 informational.
 | QA-02 | Project and time routes decode their parameter twice: a `%` in a project number makes its pages answer 500 | Defect | Medium | P2 | Fixed, verified |
 | QA-03 | The request body is parsed before authentication | Observation | Informational | P4 | Open: no action proposed |
 | QA-04 | The Admin floor was tested only without a database | Test gap | Low | P3 | Closed by evidence in this run; regression test proposed |
-| QA-05 | Three write routes have no integration test | Test gap | Low | P3 | Closed: tests added |
+| QA-05 | Three write routes had no integration test | Test gap | Low | P3 | Closed: tests added |
 | QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Open |
 | QA-07 | The requirements aren't in the repository and predate the last six pull requests | Process | Informational | P3 | Open |
 | QA-08 | No performance targets exist | Process | Informational | P3 | Open |
@@ -103,15 +103,15 @@ Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
 | Recommendation | Move the race into `integration/concurrent-decisions.real-http.test.ts` on its own database state (the suite's shared database holds other suites' Admins, so it must count first) |
 | Status | Behaviour verified; regression test not yet in the suite |
 
-## QA-05: Three write routes have no integration test
+## QA-05: Three write routes had no integration test (closed)
 
-`POST /users/:id/password` (an Admin sets a temporary password),
+**At the baseline:** `POST /users/:id/password` (an Admin sets a temporary password),
 `DELETE /locations/:id` and `PATCH /projects/:projectNumber/budget` (correct
 the client's order number on the budget in force; the first entry called it
 "replace the current budget with a reason", which is
 `POST /sales-rfqs/:id/accept-budget`, already tested). Each was
-called by the probes (no 5xx, correct 403s) but no test asserts what they do on
-a real database. **Recommendation:** one integration test each.
+called by the probes (no 5xx, correct 403s) but no test asserted what they did
+on a real database. The recommendation was one integration test each.
 (Corrected on 18 December 2026: the first entry also listed
 `POST /project-steps/:id/rework`, which `job-card-edge-cases.real-http.test.ts`
 does test, through a helper whose path the route tracer couldn't read.)

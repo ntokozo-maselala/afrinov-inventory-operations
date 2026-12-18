@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-18 by="Ntokozo Maselala" body=7f1101f3604b -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-18 by="Ntokozo Maselala" body=128563f96140 -->
 
 # System verification and release assessment
 
@@ -92,7 +92,7 @@ training, the parallel run against the workbook, and the production import.
 | BP-04 Adjustments and write-offs | `write-off-approval`, `writeoff-responsible`, X-07 | Verified, including races |
 | BP-05 Count stock | `stock-counts`, `stock-accuracy` | Verified |
 | BP-06 Tools | `tool-loans` | Verified |
-| BP-07 Price a job, accept a budget | `sales-rfqs`, `project-control` | Verified; `PATCH …/budget` (replace) not tested (QA-05) |
+| BP-07 Price a job, accept a budget | `sales-rfqs`, `project-control` | Verified; correcting the order number (`PATCH …/budget`) tested since QA-05 closed |
 | BP-08 Plan a job | `project-schedules`, `week-ahead` | Verified |
 | BP-09 Record and approve time | `job-cards`, `job-card-edge-cases`, `project-control`, `date-ranges`, X-07, X-10 | Verified; rules RQ-1 to RQ-5 open |
 | BP-10 Control a job | `project-control` | Verified |
@@ -158,7 +158,7 @@ ENG-012's table stands. This verification changes only these rows:
 | Security | Conditional | **Conditional** (QA-01/02 fixed) | The probe and sweeps now cover 278 routes, not 186 |
 | Data integrity | Meets, with recorded debt | **Meets, with recorded debt** | New race evidence on approvals and the Admin floor |
 | Performance | Adequate for the expected load | **Adequate for the expected load** | First load baseline: 25 users, 0 errors |
-| Test maturity | Meets | **Meets, with gaps** | QA-05, QA-06 |
+| Test maturity | Meets | **Meets, with gaps** | QA-06 (QA-05 closed with tests) |
 
 ## Known limitations of this verification
 
