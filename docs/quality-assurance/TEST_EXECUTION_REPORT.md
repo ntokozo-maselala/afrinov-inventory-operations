@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-18 by="Ntokozo Maselala" body=c99636d0f10f -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-18 by="Ntokozo Maselala" body=4d25e3f9bf2a -->
 
 # Test execution report
 
@@ -256,6 +256,9 @@ Every route without a token, with an unknown UUID for path parameters: 278 of
   iterations, which the rule itself refused, so iterations 2–5 started at
   four Admins. That attempt's first iteration was valid and passed.
 - **Conclusion:** supported (QA-04).
+- **Into the suite (18 December 2026):** the race now runs in CI, in
+  `concurrent-decisions.real-http.test.ts`; see
+  [QA-04: the Admin-floor race in the suite](#qa-04-the-admin-floor-race-in-the-suite).
 
 ## X-09: Latency and load baseline
 
@@ -457,6 +460,38 @@ decode a parameter the router has already decoded. Then the fixes turn every
 tests fail without the fixes, and nothing else in the suite changed. QA-01 and
 QA-02 are closed as fixed and verified, and the hostile-input probe passes
 (X-03 run 4).
+
+## QA-04: The Admin-floor race in the suite
+
+Added on 18 December 2026, at the owner's request.
+
+**Hypothesis (ADR-036).** With exactly three active Admins, two changes at
+once that each remove one Admin can't both succeed: the `afrinov:admins` lock
+makes the second count see the first.
+
+**Set-up.** The integration suite shares one database, and earlier suites
+leave Admins active. Each round makes two Admins for itself, deactivates every
+other active Admin but the bootstrap one through the API (each step leaves
+three or more, so the floor allows it), and checks that three are active. The
+Admins it found are put back afterwards.
+
+**Tests**, in `concurrent-decisions.real-http.test.ts`:
+
+| Test | Rounds | Must hold |
+|---|---:|---|
+| Two Admins removing each other at once | 5 | One succeeds; the other 409 "one active Admin", or 401 if the other's change landed before its sign-in was checked; two Admins left; one of the pair active |
+| One Admin deactivating one and removing another's Admin role at once | 3 | `[200, 409]`; two Admins left |
+
+**Results.**
+
+| Check | Result |
+|---|---|
+| Typecheck, lint | exit 0 |
+| The suite alone, fresh `afrinov_qa_qa04_test`, 3 runs | 9 / 9 each |
+| With the lock taken out (`pg_advisory_xact_lock` line removed) | Both fail in round 0: `[200, 200]`, one Admin left. Restored with `git checkout` |
+| Full integration suite, fresh `afrinov_qa_qa04b_test` | 61 files, **688 / 688** |
+
+**Conclusion.** Supported. QA-04 is closed.
 
 ## QA-05: Tests for the three untested writes
 

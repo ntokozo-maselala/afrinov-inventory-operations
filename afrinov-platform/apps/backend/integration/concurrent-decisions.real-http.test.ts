@@ -195,4 +195,72 @@ describe('Concurrent decisions over real HTTP', () => {
       expect(await prisma.adjustmentRequestEvent.count({ where: { requestId: asked.body.requestId, kind: 'APPROVED' } })).toBe(1);
     });
   });
+
+  // Someone always holds Admin, and once two do, two stay (ADR-036). Each
+  // change takes the `afrinov:admins` lock before counting, so two changes at
+  // once can't both see the other Admin still there (QA-04).
+  describe('the Admin floor (ADR-036)', () => {
+    const activeAdmins = () => prisma.user.count({ where: { active: true, roles: { some: { role: { name: 'ADMIN' } } } } });
+    let bootId: string;
+    /** Admins other suites left active, retired for the race and put back after. */
+    const retired: string[] = [];
+    const madeHere = new Set<string>();
+
+    beforeAll(async () => {
+      bootId = (await admin<{ id: string }>('GET', '/auth/me')).body.id;
+    });
+    afterAll(async () => {
+      for (const id of retired) expect((await admin('PATCH', `/users/${id}`, { active: true })).status).toBe(200);
+    });
+
+    /** Exactly three active Admins: the bootstrap one and two made now. */
+    async function threeAdmins() {
+      const a = await as('ADMIN');
+      const b = await as('ADMIN');
+      madeHere.add(a.id).add(b.id);
+      const others = await prisma.user.findMany({
+        where: { active: true, id: { notIn: [bootId, a.id, b.id] }, roles: { some: { role: { name: 'ADMIN' } } } }, select: { id: true },
+      });
+      // Each leaves three or more, so the floor allows it.
+      for (const { id } of others) {
+        expect((await admin('PATCH', `/users/${id}`, { active: false })).status).toBe(200);
+        if (!madeHere.has(id)) retired.push(id);
+      }
+      expect(await activeAdmins()).toBe(3);
+      return { a, b };
+    }
+
+    it('two Admins removing each other at once leave two Admins, never one', async () => {
+      for (let round = 0; round < 5; round++) {
+        const { a, b } = await threeAdmins();
+        const both = await Promise.all([
+          a.api<Failure>('PATCH', `/users/${b.id}`, { active: false }),
+          b.api<Failure>('PATCH', `/users/${a.id}`, { active: false }),
+        ]);
+        expect(both.filter((r) => r.status === 200), `round ${round}`).toHaveLength(1);
+        const refused = both.find((r) => r.status !== 200)!;
+        // Refused by the floor, or, if the other's change landed first, because its sender is no longer active.
+        expect([401, 409], `round ${round}`).toContain(refused.status);
+        if (refused.status === 409) {
+          expect(refused.body.error.code).toBe('INVALID_STATE');
+          expect(refused.body.error.message).toMatch(/one active Admin/);
+        }
+        expect(await activeAdmins(), `round ${round}`).toBe(2);
+        expect(await prisma.user.count({ where: { id: { in: [a.id, b.id] }, active: true } })).toBe(1);
+      }
+    }, 120_000);
+
+    it("one Admin's deactivation and another's role removal at once leave two Admins", async () => {
+      for (let round = 0; round < 3; round++) {
+        const { a, b } = await threeAdmins();
+        const both = await Promise.all([
+          admin<Failure>('PATCH', `/users/${a.id}`, { active: false }),
+          admin<Failure>('PATCH', `/users/${b.id}`, { roleNames: ['VIEWER'] }),
+        ]);
+        expect(statuses(both), `round ${round}`).toEqual([200, 409]);
+        expect(both.find((r) => r.status === 409)!.body.error.message).toMatch(/one active Admin/);
+        expect(await activeAdmins(), `round ${round}`).toBe(2);
+      }
+    }, 120_000);
+  });
 });

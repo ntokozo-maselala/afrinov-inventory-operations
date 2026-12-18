@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-18 by="Ntokozo Maselala" body=6db6a179d51f -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-18 by="Ntokozo Maselala" body=01686739cdb2 -->
 
 # Defect register
 
@@ -31,7 +31,7 @@ soon, P3 when convenient, P4 informational.
 | QA-01 | A NUL character in a path, query or body answers 500 | Defect | Low | P2 | Fixed, verified |
 | QA-02 | Project and time routes decode their parameter twice: a `%` in a project number makes its pages answer 500 | Defect | Medium | P2 | Fixed, verified |
 | QA-03 | The request body is parsed before authentication | Observation | Informational | P4 | Open: no action proposed |
-| QA-04 | The Admin floor was tested only without a database | Test gap | Low | P3 | Closed by evidence in this run; regression test proposed |
+| QA-04 | The Admin floor was tested only without a database | Test gap | Low | P3 | Closed: race tests added |
 | QA-05 | Three write routes had no integration test | Test gap | Low | P3 | Closed: tests added |
 | QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Open |
 | QA-07 | The requirements aren't in the repository and predate the last six pull requests | Process | Informational | P3 | Open |
@@ -101,7 +101,9 @@ Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
 | Finding | "Someone always holds Admin; never two or more down to one" (ADR-036) is enforced under the `afrinov:admins` advisory lock. Its only tests were unit tests against an in-memory database (`identity.service.test.ts:197`, `:200`); no test raced two deactivations on PostgreSQL |
 | This run | Race X-08: three active Admins, two deactivations at once, 10 repetitions on a real database: every time one 200, one 409 "This would leave one active Admin…", two Admins left |
 | Recommendation | Move the race into `integration/concurrent-decisions.real-http.test.ts` on its own database state (the suite's shared database holds other suites' Admins, so it must count first) |
-| Status | Behaviour verified; regression test not yet in the suite |
+| Fix | 18 December 2026, at the owner's request: `concurrent-decisions.real-http.test.ts`, "the Admin floor (ADR-036)". Each round starts at exactly three active Admins: Admins other suites left active are deactivated through the API (each step leaves three or more) and put back afterwards. Two Admins removing each other at once, 5 rounds: one succeeds, the other is refused (409 "one active Admin", or 401 if the other's change landed first), two Admins left, one of the pair active. One Admin's deactivation of one and role removal of the other at once, 3 rounds: [200, 409], two left |
+| Verification | 3 runs of the suite alone, 9 / 9 each. With the `afrinov:admins` lock taken out, both tests fail in round 0 (`[200, 200]`, one Admin left); restored. Full integration suite on a fresh database: 61 files, 688 / 688 |
+| Status | Closed: race tests in the suite |
 
 ## QA-05: Three write routes had no integration test (closed)
 
