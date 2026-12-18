@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-18 by="Ntokozo Maselala" body=7f8e7c3bdc4d -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-18 by="Ntokozo Maselala" body=88aeea76d68b -->
 
 # Master test plan
 
@@ -94,9 +94,9 @@ So this plan does two things:
 | Integration (real HTTP, real PostgreSQL) | Existing 58 suites; state-transition and decision-table tests inside them | Their assertions, including database reads after each step |
 | Concurrency | New suite `concurrent-decisions.real-http.test.ts`; repeated 6 times; one mutation run to show it can fail | The database afterwards: one decision row, one posting, balance equals ledger, no negative stock |
 | Authentication | P1: every route with no token | 401 on every protected route |
-| Authorization | P4: 14 roles × 278 routes. The expected answer comes from the permission each handler requires (`requirePermission`), read from the source | A role without the permission gets 403. Any 2xx without the permission fails. Any other answer is reviewed |
-| Client fence | P5: a client-only account on every route | 403 outside the fence (`shared/client-fence.ts`); their own project only |
-| Robustness | P3: hostile path ids (8), query values (16 × 25 parameter names) and bodies (6) on every route, as Admin | No 5xx, no timeout; a 4xx with the error envelope |
+| Authorization | P4: 14 roles × 278 routes. The expected answer comes from the permission each handler requires (`requirePermission`, or either of two where the handler checks one before the other), read from the source | On the 179 routes with a route-level permission: a role without it gets 403, and a 2xx without it is a failure unless the handler's own rule allows it (reviewed one by one: `kindsSeen` on `GET /purchase-orders`). On the 99 without one: any answer below 500 is expected, since the check is in the service or the read is open to any signed-in person (TD-014); a successful write there is reviewed. Any other answer is reviewed |
+| Client fence | P5: a client-only account on 276 of the 278 routes. Not called: `POST /auth/logout` and `POST /auth/password`, which are inside the fence and would end or change the probe's own sign-in; they are part of the authentication contract, tested in `auth` and `sessions` | 403 outside the fence (`shared/client-fence.ts`); their own project only |
+| Robustness | P3, as Admin: hostile path ids (10) on every GET route with a parameter, and (in the rerun after the fixes) every DELETE route; query values (18 × 25 parameter names) on every GET route; bodies (7) on every POST, PUT and PATCH route. Not called: `POST /auth/logout`, `POST /auth/password` and `POST /users/:id/password`, which would end or change the probe's own sign-in | No 5xx, no timeout; a 4xx with the error envelope |
 | Browser | Existing Playwright suite | Its assertions |
 | Performance | Latency of every probe request; a 60-second load baseline with 10 and 25 virtual users | Recorded, not judged: no target exists (QA-08) |
 | Recovery | Backup and restore drill | Ran in CI on the last backend change; not re-run locally (see the execution report) |
@@ -135,12 +135,18 @@ ports free for the throwaway servers.
 - nothing outside the client fence reaches a client;
 - every race leaves the database consistent, on every repetition.
 
+**Outcome (18 December 2026).** "No 5xx from any probe" was **not met on the
+baseline**: X-03 found 175 (QA-01, QA-02). After the fixes the probe was run
+again and found 2 more of the same fault (X-03 run 3); with the fix completed,
+run 4 gave **0 × 5xx** on the 275 routes it calls. The other criteria were
+met on the baseline. The probe's three skipped routes are named in §5.
+
 A finding below these bars is a defect, entered in the
 [defect register](DEFECT_REGISTER.md).
 
 ## 8. Coverage gaps at the start
 
-The integration suite calls 240 of the 271 routes written as literal paths, and all 7 template routes. These 31 it doesn't call;
+The integration suite calls 241 of the 271 routes written as literal paths, and all 7 template routes. These 30 it doesn't call;
 the probe calls all of them.
 
 | Kind | Routes |
@@ -148,10 +154,14 @@ the probe calls all of them.
 | Exports (Excel) | `GET /inventory-transactions/export`, `/reports/month-end/export`, `/reports/consumption/export`, `/reports/procurement-savings/export`, `/reports/reorder-list/export`, `/reports/inventory/export` |
 | Prints and files | `GET /job-cards/day/:date/print`, `/data-pack-indexes/:id/print`, `/data-pack-indexes/:id/signed-copy`, `/quality-records/:id/print`, `/data-packs/:id/pdf`, `/quality-files/:id`, `/rfqs/:id/suppliers/:supplierId/quote-file` |
 | Lookups and lists | `GET /activity/actors`, `/users/lookup`, `/inventory-transactions/actors`, `/projects`, `/purchase-orders/projects-by-material`, `/job-cards/waiting`, `/project-control/overview`, `/timesheets/bookable-steps`, `/trades`, `/reports/low-stock`, `/settings/values` |
-| Writes | `POST /auth/password`, `POST /users/:id/password`, `DELETE /locations/:id`, `PATCH /projects/:projectNumber/budget`, `POST /project-steps/:id/rework` |
+| Writes | `POST /auth/password`, `POST /users/:id/password`, `DELETE /locations/:id`, `PATCH /projects/:projectNumber/budget` |
 | Health | `GET /health`, `GET /health/ready` |
 
 Some of these are called by the browser suite (`/auth/password` through
 sign-in flows), the Postman collection or a unit test of the route. The list is
-what the integration suite's own literals show. The four writes are the ones
+what the integration suite's own literals show. The first count, 240, missed
+`POST /project-steps/:id/rework`: `job-card-edge-cases.real-http.test.ts`
+calls it through a helper whose path holds a quote inside `${…}`, which the
+tracer's pattern stopped at; corrected, it finds that route and no other. The
+three writes after `/auth/password` are the ones
 that matter: they are recommended for integration tests (QA-05).

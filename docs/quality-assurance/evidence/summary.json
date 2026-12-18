@@ -211,7 +211,9 @@
  },
  "routes": {
   "total": 271,
-  "calledByIntegration": 240
+  "calledByIntegration": 241,
+  "templateRoutes": 7,
+  "templateRoutesCalled": 7
  },
  "probe": {
   "window": [
@@ -4837,6 +4839,25 @@
      102
     ]
    ]
+  },
+  "p3_afterFix": {
+   "run": 4,
+   "requests": 64580,
+   "routes": 275,
+   "deleteRoutes": 9,
+   "skipped": [
+    "POST /api/v1/auth/logout",
+    "POST /api/v1/auth/password",
+    "POST /api/v1/users/:id/password"
+   ],
+   "status2xx": 33791,
+   "status4xx": 30789,
+   "status5xx": 0,
+   "status0": 0,
+   "classifiedNul": {
+    "22021": 182,
+    "22P05": 2
+   }
   }
  },
  "clientFence": {

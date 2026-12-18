@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-18 by="Ntokozo Maselala" body=0d15cf8ed59c -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-18 by="Ntokozo Maselala" body=34b762ffbc14 -->
 
 # Defect register
 
@@ -32,7 +32,7 @@ soon, P3 when convenient, P4 informational.
 | QA-02 | Project and time routes decode their parameter twice: a `%` in a project number makes its pages answer 500 | Defect | Medium | P2 | Fixed, verified |
 | QA-03 | The request body is parsed before authentication | Observation | Informational | P4 | Open: no action proposed |
 | QA-04 | The Admin floor was tested only without a database | Test gap | Low | P3 | Closed by evidence in this run; regression test proposed |
-| QA-05 | Four write routes have no integration test | Test gap | Low | P3 | Open |
+| QA-05 | Three write routes have no integration test | Test gap | Low | P3 | Open |
 | QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Open |
 | QA-07 | The requirements aren't in the repository and predate the last six pull requests | Process | Informational | P3 | Open |
 | QA-08 | No performance targets exist | Process | Informational | P3 | Open |
@@ -58,9 +58,9 @@ Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
 | Business impact | None to data: nothing is written, and the answer leaks nothing (the envelope is generic). But any client or bot can fill the error log with false defects, which blunts the alerting OPS-01 asks for |
 | Security impact | No disclosure, no bypass. Noise in the defect log |
 | Recommended fix | In `classifyPrismaError`, answer a Prisma error whose driver cause is SQLSTATE `22021` as `Errors.validation('One of the values provided is not valid.')`. One change covers paths, queries and bodies |
-| Fix | Authorised by the owner on 18 December 2026. `classifyPrismaError` (`src/shared/errors.ts`) answers any Prisma error whose `meta.driverAdapterError.cause.originalCode` is `22021` with 400 `VALIDATION_ERROR`, logged as a warning. The server log showed a second shape the recommendation missed: a raw query (`$executeRaw` in `rfq.service.ts`) reports the same cause as `P2010`, so the driver's code decides, not the P-code. Every other `P2039` and `P2010` is still a 500 logged as a defect |
-| Regression test | `src/shared/errors.test.ts`: `P2039` and `P2010` with cause `22021` give 400 and no driver text; with another cause, null. `integration/path-and-text-values.real-http.test.ts`: a NUL in a path (`/projects/%00`), a query (`/materials?q=a%00b`) and a body (`POST /locations`) gives 400, and nothing is saved |
-| Verification | The new integration tests fail on the old code (500) and pass with the fix. Backend unit tests 1,664 / 1,664; the full integration suite: see the [execution report](TEST_EXECUTION_REPORT.md#fixes-qa-01-and-qa-02) |
+| Fix | Authorised by the owner on 18 December 2026. `classifyPrismaError` (`src/shared/errors.ts`) answers any Prisma error whose `meta.driverAdapterError.cause.originalCode` is `22021`, or `22P05` (a NUL matched inside JSON, found by rerunning the probe on the first fix), with 400 `VALIDATION_ERROR`, logged as a warning. The server log showed a second shape the recommendation missed: a raw query (`$executeRaw` in `rfq.service.ts`) reports the same cause as `P2010`, so the driver's code decides, not the P-code. Other driver causes are unchanged: the two the database refuses with a known meaning (the stock floor's CHECK under `P2039`, and a deadlock or write conflict under `P2010`/`P2034`) are still answered by `classifyDatabaseRefusal` first, as 422 and 409 (ADR-047), and any cause neither recognises is still a 500 logged as a defect |
+| Regression test | `src/shared/errors.test.ts`: `P2039` and `P2010` with cause `22021` give 400 and no driver text; with another cause, null. `integration/path-and-text-values.real-http.test.ts`: a NUL in a path (`/projects/%00`), a query (`/materials?q=a%00b`) and a body (`POST /locations`) gives 400, and nothing is saved; a NUL matched inside JSON (`/stock-counts?locationId=%00`, `22P05`) gives 400 too |
+| Verification | The new integration tests fail on the old code (500) and pass with the fix. The hostile-input probe on the fixed code: 64,580 requests, 0 × 5xx (X-03 run 4). Backend unit tests 1,665 / 1,665; the full integration suite: see the [execution report](TEST_EXECUTION_REPORT.md#fixes-qa-01-and-qa-02) |
 | Status | Fixed, verified |
 
 ## QA-02: Project and time routes decode their parameter twice
@@ -103,13 +103,16 @@ Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
 | Recommendation | Move the race into `integration/concurrent-decisions.real-http.test.ts` on its own database state (the suite's shared database holds other suites' Admins, so it must count first) |
 | Status | Behaviour verified; regression test not yet in the suite |
 
-## QA-05: Four write routes have no integration test
+## QA-05: Three write routes have no integration test
 
 `POST /users/:id/password` (an Admin sets a temporary password),
-`DELETE /locations/:id`, `PATCH /projects/:projectNumber/budget` (replace the
-current budget with a reason) and `POST /project-steps/:id/rework`. Each was
+`DELETE /locations/:id` and `PATCH /projects/:projectNumber/budget` (replace
+the current budget with a reason). Each was
 called by the probes (no 5xx, correct 403s) but no test asserts what they do on
-a real database. **Recommendation:** one integration test each. The budget
+a real database. **Recommendation:** one integration test each.
+(Corrected on 18 December 2026: the first entry also listed
+`POST /project-steps/:id/rework`, which `job-card-edge-cases.real-http.test.ts`
+does test, through a helper whose path the route tracer couldn't read.) The budget
 replacement and the temporary password carry the most risk.
 
 ## QA-06: No business workflow is tested through the browser

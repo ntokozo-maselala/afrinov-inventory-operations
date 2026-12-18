@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-18 by="Ntokozo Maselala" body=6d726621e060 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-18 by="Ntokozo Maselala" body=d12d48511592 -->
 
 # System verification and release assessment
 
@@ -24,12 +24,16 @@ differ, this page says why.
 
 **NOT RELEASE READY.**
 
-**As integrated software, it works, with two input-handling defects to fix.**
+**As integrated software, it works.** The verification found two input-handling
+defects (QA-01, QA-02); both are now fixed and verified.
 The verification checked the whole system on real PostgreSQL:
 
-- every gate and every automated suite;
-- every route without a token, as every role, and as a client;
-- every route with hostile input;
+- every local gate and every automated suite, and on PR #253 every CI check
+  (15 of 15 passed);
+- every route without a token and as every role; as a client, 276 of the 278
+  (not sign-out and password change, which would end the probe's sign-in);
+- 275 of the 278 routes with hostile input (not sign-out and the two password
+  routes), DELETE routes included in the rerun after the fixes;
 - races on the decisions that pay people and move stock;
 - the overtime rules case by case;
 - the database afterwards.
@@ -70,9 +74,9 @@ training, the parallel run against the workbook, and the production import.
 | Measure | Value |
 |---|---|
 | Automated tests run | 4,300 (1,661 backend unit, 1,961 frontend unit, 670 integration, 8 browser); 0 failed |
-| New tests written and run | 7 race tests (six runs each, one mutation run), 11 overtime decisions, 10 Admin-floor races; for the fixes, 9 integration and 4 unit regression tests |
-| Probe requests | 68,908 over 278 routes and 16 roles; 175 server errors, all QA-01/02 (since fixed) |
-| Routes called by the integration suite | 247 of 278 (89%): 240 of the 271 literal routes, and all 7 template (decision) routes |
+| New tests written and run | 7 race tests (six runs each, one mutation run), 11 overtime decisions, 10 Admin-floor races; for the fixes, 10 integration and 4 unit regression tests |
+| Probe requests | 68,908 over 278 routes and 16 roles; 175 server errors, all QA-01/02. After the fixes, the hostile-input phase again: 64,580 requests over 275 routes, 0 server errors |
+| Routes called by the integration suite | 248 of 278 (89%): 241 of the 271 literal routes, and all 7 template (decision) routes |
 | Requirements | 188 functional: 172 verified by integration, 15 by unit or structure, 1 partial (RPT-06), 0 unverified. 47 non-functional checked by their own experiments |
 | Defects | 2 found (QA-01 Low, QA-02 Medium), both fixed and verified; 0 open; 0 Critical, 0 High |
 | Test gaps and process findings | 6 (QA-03 to QA-08) |
@@ -180,7 +184,7 @@ In order:
    BP-11.
 4. **RQ-1 to RQ-5** (owner): settle the Friday, overtime-start, lunch,
    office-approval and unallocated-time questions before job cards go live.
-5. **QA-04, QA-05** (engineering, P3): add the Admin-floor race and the four
+5. **QA-04, QA-05** (engineering, P3): add the Admin-floor race and the three
    untested writes to the integration suite.
 6. **QA-07, QA-08** (owner and engineering, P3): put the requirements under
    document control; agree performance targets.

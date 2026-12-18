@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-18 by="Ntokozo Maselala" body=aca0a6b29466 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-18 by="Ntokozo Maselala" body=de7b8dfd6eca -->
 
 # Test execution report
 
@@ -36,7 +36,7 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 |---|---|---|---|
 | X-01 | Typecheck, lint, build, dependency audit, migration drift | Static | **Pass**: all exit 0; 0 vulnerabilities; 109 migrations, empty drift diff |
 | X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files) |
-| X-03 | Hostile-input probe, every route | Robustness, security | **Fail**: 175 × 500 on 66 routes, all from a NUL character or a double-decoded `%` (QA-01, QA-02). No other input caused a 5xx. Both since fixed: see [Fixes](#fixes-qa-01-and-qa-02) |
+| X-03 | Hostile-input probe, 275 of 278 routes | Robustness, security | **Fail on the baseline**: 175 × 500 on 66 routes, all from a NUL character or a double-decoded `%` (QA-01, QA-02); no other input caused a 5xx. **Pass after the fixes** (run 4, DELETE routes included): 64,580 requests, 0 × 5xx. See [Fixes](#fixes-qa-01-and-qa-02) |
 | X-04 | No-token sweep, every route | Authentication | **Pass**: 278 / 278 answer 401, or are public |
 | X-05 | Role × route authorization sweep | Authorization | **Pass**: no role got a 2xx without the route's permission; 1,855 correct 403s |
 | X-06 | Client fence, every route | Authorization | **Pass**: 276 / 276 as expected; own project 200, another's 403 |
@@ -102,7 +102,13 @@ test was retried.
   - bodies: 7 (a NUL in every string field, not JSON, `[]`, `null`, a string,
     `__proto__`, impossible values and a 100,000-character name).
 - **Controlled:** one API, Admin token, rate limits raised, one database.
-- **Procedure:** `probe.mjs` P3, every GET and every non-DELETE write, as Admin.
+- **Procedure:** `probe.mjs` P3, as Admin: hostile path ids and query values
+  on every GET route, hostile bodies on every POST, PUT and PATCH route. Runs 1
+  and 2 skipped the 9 DELETE routes; runs 3 and 4 (`probe-p3.mjs`, after the
+  fixes) send them the hostile path ids too. Every run skips three routes that
+  would end or change the probe's own sign-in: `POST /auth/logout`,
+  `POST /auth/password` and `POST /users/:id/password`. So the probe covers 275
+  of the 278 routes, not every one.
 - **Run 1** (09:03–09:18): 57,218 requests, 13 × 500. The probe's `%00` was
   itself URL-encoded (`%2500`), so most routes received the text `%00`. Only
   the 13 routes that decode their parameter a second time turned it into a
@@ -133,8 +139,20 @@ test was retried.
 - **Data after the refused writes:** no sales RFQ, supplier or project row
   was left by any 500 (a database query found none). Each create runs in one
   transaction.
-- **Conclusion:** hypothesis rejected for NUL characters and `%`. Defects
-  QA-01 and QA-02.
+- **Conclusion on the baseline:** hypothesis rejected for NUL characters and
+  `%`. Defects QA-01 and QA-02.
+- **Run 3** (after the first fix, DELETE routes added, fresh
+  `afrinov_qa_p3_test`): 64,580 requests over 275 routes, 0 status 0.
+  **500: 2**, both `GET /stock-counts?locationId=` with a NUL. The stock-count
+  list matches the location inside the audit log's JSON, where PostgreSQL
+  refuses a NUL as SQLSTATE `22P05`, not `22021`: the first fix covered only
+  one of the two. The fix was completed (both SQLSTATEs) with a unit and an
+  integration test, the integration test first shown failing.
+- **Run 4** (the completed fix, fresh `afrinov_qa_p3b_test`, 470 s): 64,580
+  requests over 275 routes, 9 of them DELETE: 2xx 33,791, 4xx 30,789,
+  **5xx 0**, status 0 none. The API log has no `Unhandled error`; its 184
+  NUL refusals were classified (182 × `22021`, 2 × `22P05`).
+- **Conclusion after the fixes:** supported for the 275 routes probed.
 
 ## X-04: No-token sweep
 
@@ -413,6 +431,9 @@ decode a parameter the router has already decoded. Then the fixes turn every
   given project `IT-%41-…` read project `IT-A-…`, which they were not given:
   the fence decoded the raw path once and the route decoded it twice. The
   register said "no fence bypass"; that is corrected there.
+- The hostile-input probe, rerun on the fixed code (X-03 run 3), found the
+  first QA-01 fix incomplete: inside JSON, PostgreSQL refuses a NUL as
+  `22P05`. The fix now covers `22021` and `22P05`; run 4 gave 0 × 5xx.
 - The fence's own single decode was right and stays; the register's first
   recommendation to remove it was wrong, because the fence reads the raw path.
 - The frontend encodes each project number once, so it needs no change.
@@ -426,15 +447,16 @@ decode a parameter the router has already decoded. Then the fixes turn every
 | Check | Result |
 |---|---|
 | Backend typecheck, lint | exit 0, exit 0 |
-| Backend unit tests | 108 files, **1,664 / 1,664** (1,661 + 3) |
-| New integration tests, old code | 9 / 9 failed, as expected |
-| New integration tests, fixed code | 9 / 9 |
-| Full integration suite, fixed code | 60 files, **679 / 679**, 252 s |
+| Backend unit tests | 108 files, **1,665 / 1,665** (1,661 + 4) |
+| New integration tests, old code | 10 / 10 failed, as expected (the `22P05` one against the first fix) |
+| New integration tests, fixed code | 10 / 10 |
+| Full integration suite, fixed code | 60 files, **679 / 679**, 252 s, before the `22P05` test was added; with it, 680, run by CI on the PR |
+| Hostile-input probe, fixed code | Run 4: 64,580 requests, 275 routes, **0 × 5xx** |
 
 **Conclusion.** The hypothesis holds: both faults are fixed, the regression
 tests fail without the fixes, and nothing else in the suite changed. QA-01 and
-QA-02 are closed as fixed and verified. Not re-run after the fix: the full
-hostile-input probe (X-03); the new tests cover each route class it failed on.
+QA-02 are closed as fixed and verified, and the hostile-input probe passes
+(X-03 run 4).
 
 ## Reproduction
 

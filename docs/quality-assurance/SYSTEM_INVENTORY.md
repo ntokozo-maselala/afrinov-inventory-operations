@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-18 by="Ntokozo Maselala" body=e5bfa48eb5e1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-18 by="Ntokozo Maselala" body=ac422c6e3e5c -->
 
 # System inventory
 
@@ -36,9 +36,14 @@ is given beside it, so it can be counted again.
 dependencies (`apps/backend/package.json`) hold no mail, SMS, payment, storage
 or HTTP client library, and no service calls `fetch` to another host. Excel and
 PDF files are generated in the process (`exceljs`, `pdfkit`, `pdf-lib`). The
-only systems outside the process are PostgreSQL and the backup container. So
-the master directive's tests of "external integrations", notifications and
-e-mail are **not applicable**: there is nothing to send to. Imports from the
+product calls no outside service: no e-mail, notifications, payment or
+third-party API. So the master directive's tests of product "external
+integrations" are **not applicable**: there is nothing to send to. Outside the
+API process there are PostgreSQL and the backup container, and one
+operational integration: the backup copies each encrypted dump off site with
+`rclone` when `BACKUP_REMOTE` is set (`backup/backup.sh`, ADR-037). That copy
+is covered by the backup verification (X-14, CI's backup and restore test),
+not by an API test; the off-site store itself was not reached from here. Imports from the
 stock workbook are file uploads, tested as part of the migration module.
 
 ## 2. Modules
@@ -130,7 +135,7 @@ outside git because the repository ignores every `*.csv`.
 | Projects | `projects`, `project_schedules`, `project_steps`, `project_budgets` | Status decides `active` (CHECK); one current budget (partial unique index) |
 | Time | `timesheets`, `time_entries`, `timesheet_events`, `job_cards`, `job_card_lines`, `clock_times`, `day_off_work`, `labour_rates` | `@@unique([recipientId, workDate])` on timesheets; rows `FOR UPDATE` |
 | Quality | `quality_plans`, `quality_plan_sign_offs`, `quality_records`, `quality_files`, `data_packs`, `data_pack_indexes`, `data_pack_index_sign_offs` | Kind CHECKs; one DRAFT and one APPROVED plan (partial unique indexes); same-project triggers |
-| Operations | `settings`, `audit_log_entries`, `idempotency_keys`, `month_closes`, `backup_runs`, `stock_reconciliation_runs`, `data_exceptions` | Append-only by convention (TD-006) |
+| Operations | `settings`, `audit_log_entries`, `idempotency_keys`, `month_closes`, `backup_runs`, `stock_reconciliation_runs`, `data_exceptions` | Mixed. `audit_log_entries` is append-only by convention (TD-006); `backup_runs` and `stock_reconciliation_runs` are written by their jobs and only read by the app. `settings` are changed in place (each change audited). `month_closes` are closed and reopened with a reason. A `data_exceptions` row is never deleted but is resolved once (`resolved_at`). `idempotency_keys` are pruned after their retention period (`src/shared/idempotency.ts`) |
 
 The full verbatim schema is in `prisma/schema.prisma`; the integrity rules
 each table depends on are in [`DATABASE_ASSURANCE.md`](../engineering/DATABASE_ASSURANCE.md).
@@ -165,8 +170,8 @@ each table depends on are in [`DATABASE_ASSURANCE.md`](../engineering/DATABASE_A
 | Backup and restore drill | — | 1 | last step of the integration job |
 | Migration drift | — | 1 | `Backend: migration drift and database integrity` |
 
-**Integration route coverage:** the integration suite calls 240 of the 271
-literal routes (89%), and all 7 template routes through its `api('METHOD', '/path')` client. The 31 it doesn't
+**Integration route coverage:** the integration suite calls 241 of the 271
+literal routes (89%), and all 7 template routes through its `api('METHOD', '/path')` client. The 30 it doesn't
 call are listed in the [test plan](TEST_PLAN.md#coverage-gaps-at-the-start);
 most are exports, prints and lookups. Counted by matching every
 `'METHOD', '/path'` literal in `integration/*.ts` to the route patterns. A

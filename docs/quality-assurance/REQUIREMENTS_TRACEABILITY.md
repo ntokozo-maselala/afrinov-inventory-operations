@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-18 by="Ntokozo Maselala" body=d0325750b774 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-18 by="Ntokozo Maselala" body=e8d6e7afa893 -->
 
 # Requirements traceability
 
@@ -136,7 +136,7 @@ Each was read against the assertions of the named test, not only its name.
 | JC | No hours approved without HR's clock times | `job-cards`, `job-card-edge-cases`: approval refused while waiting for clock times | Holds |
 | JC | A card's unallocated time worked out once | `job-cards`: card totals from `cardTotals` | Holds |
 | QC | An approved plan is never edited; revision supersedes | `quality-plans` | Holds |
-| QC | A project closes only with no NCR open and every clearance signed | `quality-records`: "keeps the project from being completed while it is open"; `quality-plans`: "completes the project once its plan in force is signed throughout" | Holds |
+| QC | A project closes only with no plan still a draft, no NCR open and every clearance signed | `quality-plans`: "discards an unwanted draft revision…" (completing is refused, 409 "Rev 2 is still a draft"); `quality-records`: "keeps the project from being completed while it is open"; `quality-plans`: "completes the project once its plan in force is signed throughout" | Holds |
 | QC | Concession approved row by row by two different Quality Engineers, then released | `quality-records`: "approves a concession on screen, row by row … (ADR-062)" | Holds |
 | SET | A setting change by Admin only; two-person settings need a reason | `controls` | Holds |
 | MIG | Import keeps exceptions, never deletes them | `data-exceptions`, `workbook-memory` | Holds |
