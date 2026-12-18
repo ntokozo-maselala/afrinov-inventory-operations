@@ -8,7 +8,16 @@
 // except a project's own page, whose project is checked here.
 import { prisma } from './db.js';
 
-type Rule = { method: string; path: RegExp; project?: (m: RegExpMatchArray) => string };
+type Rule = { method: string; path: RegExp; project?: (m: RegExpMatchArray) => string | null };
+
+/** A raw path segment decoded once, or null when its escapes are malformed (refused, never thrown). */
+function decodedOnce(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
 
 const P = '/api/v1';
 const RULES: Rule[] = [
@@ -20,7 +29,8 @@ const RULES: Rule[] = [
   { method: 'GET', path: new RegExp(`^${P}/quality-plans/(?!waiting$|template$)[^/]+(/print)?$`) },
   { method: 'GET', path: new RegExp(`^${P}/projects/([^/]+)/quality-plans$`) },
   // The project's name and client, for the plan's page: only a project they were given.
-  { method: 'GET', path: new RegExp(`^${P}/projects/([^/]+)$`), project: (m) => decodeURIComponent(m[1]!) },
+  // The fence reads the raw path, so it decodes once, as the router does for the route (QA-02).
+  { method: 'GET', path: new RegExp(`^${P}/projects/([^/]+)$`), project: (m) => decodedOnce(m[1]!) },
   // Signing column C, and taking back their own clearance.
   { method: 'POST', path: new RegExp(`^${P}/quality-plan-steps/[^/]+/sign-offs$`) },
   { method: 'DELETE', path: new RegExp(`^${P}/quality-plan-steps/[^/]+/sign-offs/[ABC]$`) },
@@ -34,6 +44,7 @@ export async function clientMayCall(userId: string, method: string, pathname: st
     if (!m) continue;
     if (!rule.project) return true;
     const projectNumber = rule.project(m);
+    if (projectNumber === null) return false;
     return !!(await prisma.clientProjectAccess.findUnique({ where: { userId_projectNumber: { userId, projectNumber } }, select: { userId: true } }));
   }
   return false;

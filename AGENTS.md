@@ -168,6 +168,9 @@ Use these forms; the older spellings still work but are deprecated or removed.
   name)` (`src/shared/query-filters.ts`), never `as Prisma.…WhereInput['type']`;
   a route that parses its query with a Zod schema uses `z.enum` there instead
   (as `/reports/inventory` does).
+  A path parameter arrives decoded: never `decodeURIComponent` it again (a
+  `%` in a project number was a 500, and `%2541` read another project, past
+  the client fence, QA-02); only code that reads the raw path decodes, once.
   Prisma's refusal of an unknown enum value has no error code, so it was a 500
   logged as a defect (TD-029); `integration/query-filters.real-http.test.ts`
   lists the routes. A test fixture uses real enum values: the in-memory fakes

@@ -136,6 +136,27 @@ describe('shared/errors', () => {
       expect(classifyPrismaError(null)).toBeNull();
     });
 
+    it('answers a NUL character the database refuses as a validation error, from a model or a raw query (QA-01)', () => {
+      // As logged on 2026-12-18: PostgreSQL 22021 under P2039 for a model
+      // query and P2010 for $executeRaw.
+      const nul = {
+        originalCode: '22021', kind: 'postgres', code: '22021', severity: 'ERROR',
+        originalMessage: 'invalid byte sequence for encoding "UTF8": 0x00',
+      };
+      for (const code of ['P2039', 'P2010']) {
+        const e = classifyPrismaError(driverFault(code, nul));
+        expect(e?.statusCode).toBe(400);
+        expect(e?.code).toBe('VALIDATION_ERROR');
+        expect(e?.message).not.toMatch(/0x00|UTF8|5432|db\.internal/);
+      }
+    });
+
+    it('leaves P2039 and P2010 with another driver cause unclassified, so they are still defects', () => {
+      expect(classifyPrismaError(driverFault('P2039', { originalCode: '23514' }))).toBeNull();
+      expect(classifyPrismaError(driverFault('P2010', { originalCode: '42P01' }))).toBeNull();
+      expect(classifyPrismaError({ code: 'P2039' })).toBeNull();
+    });
+
     it('returns null for an unmapped Prisma code so it is logged as a defect', () => {
       // Transaction and raw-query failures (P2010, P2028, P2034) are not
       // classified operational faults: returning null lets the central handler
