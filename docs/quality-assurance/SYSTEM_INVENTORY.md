@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-18 by="Ntokozo Maselala" body=ac422c6e3e5c -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-18 by="Ntokozo Maselala" body=e670a229e2a7 -->
 
 # System inventory
 
@@ -170,8 +170,8 @@ each table depends on are in [`DATABASE_ASSURANCE.md`](../engineering/DATABASE_A
 | Backup and restore drill | — | 1 | last step of the integration job |
 | Migration drift | — | 1 | `Backend: migration drift and database integrity` |
 
-**Integration route coverage:** the integration suite calls 241 of the 271
-literal routes (89%), and all 7 template routes through its `api('METHOD', '/path')` client. The 30 it doesn't
+**Integration route coverage:** at the baseline, the integration suite calls 241 of the 271
+literal routes (89%; 245 once QA-05's tests were added), and all 7 template routes through its `api('METHOD', '/path')` client. The 30 it doesn't
 call are listed in the [test plan](TEST_PLAN.md#coverage-gaps-at-the-start);
 most are exports, prints and lookups. Counted by matching every
 `'METHOD', '/path'` literal in `integration/*.ts` to the route patterns. A

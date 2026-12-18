@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-18 by="Ntokozo Maselala" body=de7b8dfd6eca -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-18 by="Ntokozo Maselala" body=c99636d0f10f -->
 
 # Test execution report
 
@@ -457,6 +457,47 @@ decode a parameter the router has already decoded. Then the fixes turn every
 tests fail without the fixes, and nothing else in the suite changed. QA-01 and
 QA-02 are closed as fixed and verified, and the hostile-input probe passes
 (X-03 run 4).
+
+## QA-05: Tests for the three untested writes
+
+Added on 18 December 2026, at the owner's request.
+
+**What the routes do, read from the code.** `POST /users/:id/password`
+(`UserService.setTemporaryPassword`): sets a temporary password with
+`mustChangePassword` and `passwordChangedAt`, audits `PASSWORD_RESET`, clears
+the sign-in lockout; refused for one's own account. `DELETE /locations/:id`
+(`LocationService.remove`): refused while a location is inside it or anything
+refers to it (receipt lines, ledger lines, balances); otherwise deleted and
+audited. `PATCH /projects/:projectNumber/budget`
+(`ProjectBudgetService.setClientOrderRef`): changes the client's order number
+on the budget in force and audits the old and new; it does not replace the
+budget, as QA-05 first said.
+
+**Tests.** 5 in `integration/admin-writes.real-http.test.ts`, 1 in
+`integration/project-control.real-http.test.ts` (where a budget exists). On a
+fresh `afrinov_qa_qa05_test`: both files 32 / 32, typecheck and lint exit 0.
+
+**Can they fail?** Each rule was broken in the source, the test run, and the
+file restored (`git checkout`):
+
+| # | Fault put in | Result |
+|---|---|---|
+| M1 | Temporary password doesn't clear the lockout | Caught (1 failed) |
+| M2 | Temporary password doesn't set `passwordChangedAt` | Caught |
+| M3 | An Admin may set their own temporary password | Caught |
+| M4 | A location with stock history may be deleted | Caught |
+| M5 | Deleting a location isn't audited | Caught |
+| M6 | Correcting the order number isn't audited | Caught: `expected undefined to deeply equal { clientOrderRef: 'PO 4500123' }` |
+
+M4 to M6 were first run straight after M3 on the same database and are
+**invalid**: under M3 the Admin had set their own temporary password, so every
+later sign-in failed and every test was skipped. They were rerun on a fresh
+`afrinov_qa_qa05b_test`. M6's first rerun used a name filter that skipped the
+tests which make the budget, so it was run again on the whole file, where it
+failed on the missing audit row, the fault put in.
+
+**Coverage after.** 252 of 278 routes (245 of 271 literal, all 7 template);
+the 26 left are all reads.
 
 ## Reproduction
 

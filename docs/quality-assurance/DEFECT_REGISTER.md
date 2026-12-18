@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-18 by="Ntokozo Maselala" body=34b762ffbc14 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-18 by="Ntokozo Maselala" body=7d9fbe168440 -->
 
 # Defect register
 
@@ -32,7 +32,7 @@ soon, P3 when convenient, P4 informational.
 | QA-02 | Project and time routes decode their parameter twice: a `%` in a project number makes its pages answer 500 | Defect | Medium | P2 | Fixed, verified |
 | QA-03 | The request body is parsed before authentication | Observation | Informational | P4 | Open: no action proposed |
 | QA-04 | The Admin floor was tested only without a database | Test gap | Low | P3 | Closed by evidence in this run; regression test proposed |
-| QA-05 | Three write routes have no integration test | Test gap | Low | P3 | Open |
+| QA-05 | Three write routes have no integration test | Test gap | Low | P3 | Closed: tests added |
 | QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Open |
 | QA-07 | The requirements aren't in the repository and predate the last six pull requests | Process | Informational | P3 | Open |
 | QA-08 | No performance targets exist | Process | Informational | P3 | Open |
@@ -106,13 +106,31 @@ Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
 ## QA-05: Three write routes have no integration test
 
 `POST /users/:id/password` (an Admin sets a temporary password),
-`DELETE /locations/:id` and `PATCH /projects/:projectNumber/budget` (replace
-the current budget with a reason). Each was
+`DELETE /locations/:id` and `PATCH /projects/:projectNumber/budget` (correct
+the client's order number on the budget in force; the first entry called it
+"replace the current budget with a reason", which is
+`POST /sales-rfqs/:id/accept-budget`, already tested). Each was
 called by the probes (no 5xx, correct 403s) but no test asserts what they do on
 a real database. **Recommendation:** one integration test each.
 (Corrected on 18 December 2026: the first entry also listed
 `POST /project-steps/:id/rework`, which `job-card-edge-cases.real-http.test.ts`
-does test, through a helper whose path the route tracer couldn't read.) The budget
+does test, through a helper whose path the route tracer couldn't read.)
+
+**Closed on 18 December 2026** with tests, each first shown able to fail by
+breaking the rule it checks (see the
+[execution report](TEST_EXECUTION_REPORT.md#qa-05-tests-for-the-three-untested-writes)):
+
+- `integration/admin-writes.real-http.test.ts`: a temporary password ends the
+  person's sign-ins, clears a lockout from wrong guesses, allows nothing but
+  choosing a new password, and is audited without the password; refused for
+  one's own account, an unknown person and anyone without `manage:users`.
+  Deleting a location nothing refers to removes it and audits it; one with a
+  location inside it, or with stock history, is refused and kept; refused
+  without `delete:location`.
+- `integration/project-control.real-http.test.ts`: correcting the order
+  number changes the budget in force only, audits the old and new numbers,
+  and is refused over 100 characters, without `accept:project_budget`, or
+  with no budget. The budget
 replacement and the temporary password carry the most risk.
 
 ## QA-06: No business workflow is tested through the browser

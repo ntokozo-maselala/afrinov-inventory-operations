@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-18 by="Ntokozo Maselala" body=d12d48511592 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-18 by="Ntokozo Maselala" body=7f1101f3604b -->
 
 # System verification and release assessment
 
@@ -76,10 +76,10 @@ training, the parallel run against the workbook, and the production import.
 | Automated tests run | 4,300 (1,661 backend unit, 1,961 frontend unit, 670 integration, 8 browser); 0 failed |
 | New tests written and run | 7 race tests (six runs each, one mutation run), 11 overtime decisions, 10 Admin-floor races; for the fixes, 10 integration and 4 unit regression tests |
 | Probe requests | 68,908 over 278 routes and 16 roles; 175 server errors, all QA-01/02. After the fixes, the hostile-input phase again: 64,580 requests over 275 routes, 0 server errors |
-| Routes called by the integration suite | 248 of 278 (89%): 241 of the 271 literal routes, and all 7 template (decision) routes |
+| Routes called by the integration suite | 248 of 278 (89%) at the baseline: 241 of the 271 literal routes, and all 7 template (decision) routes. 252 of 278 (91%) with QA-05's tests; the 26 left are all reads |
 | Requirements | 188 functional: 172 verified by integration, 15 by unit or structure, 1 partial (RPT-06), 0 unverified. 47 non-functional checked by their own experiments |
 | Defects | 2 found (QA-01 Low, QA-02 Medium), both fixed and verified; 0 open; 0 Critical, 0 High |
-| Test gaps and process findings | 6 (QA-03 to QA-08) |
+| Test gaps and process findings | 6 (QA-03 to QA-08); QA-05 closed with tests |
 | Decisions needed from the owner | 5 (RQ-1 to RQ-5) |
 
 ## Critical workflow results
@@ -184,8 +184,9 @@ In order:
    BP-11.
 4. **RQ-1 to RQ-5** (owner): settle the Friday, overtime-start, lunch,
    office-approval and unallocated-time questions before job cards go live.
-5. **QA-04, QA-05** (engineering, P3): add the Admin-floor race and the three
-   untested writes to the integration suite.
+5. **QA-04** (engineering, P3): add the Admin-floor race to the integration
+   suite. QA-05, the three untested writes, was closed with tests on 18
+   December 2026.
 6. **QA-07, QA-08** (owner and engineering, P3): put the requirements under
    document control; agree performance targets.
 7. Merge `concurrent-decisions.real-http.test.ts` so the races run in CI.

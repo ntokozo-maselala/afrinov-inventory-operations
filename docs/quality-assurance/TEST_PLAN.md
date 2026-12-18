@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-18 by="Ntokozo Maselala" body=e2506319f957 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-18 by="Ntokozo Maselala" body=5364749aea20 -->
 
 # Master test plan
 
@@ -169,3 +169,8 @@ calls it through a helper whose path holds a quote inside `${…}`, which the
 tracer's pattern stopped at; corrected, it finds that route and no other. The
 three writes after `/auth/password` are the ones
 that matter: they are recommended for integration tests (QA-05).
+
+**After QA-05's tests (18 December 2026)** the suite calls 245 of the 271
+literal routes and all 7 template routes, 252 of 278: the four writes above
+now have tests (`POST /auth/password` through the temporary-password test).
+The 26 left are all reads: exports, prints and files, lookups, and health.

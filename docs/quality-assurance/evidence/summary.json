@@ -213,7 +213,9 @@
   "total": 271,
   "calledByIntegration": 241,
   "templateRoutes": 7,
-  "templateRoutesCalled": 7
+  "templateRoutesCalled": 7,
+  "calledByIntegrationAfterQa05": 245,
+  "allCalledAfterQa05": "252 of 278"
  },
  "probe": {
   "window": [
