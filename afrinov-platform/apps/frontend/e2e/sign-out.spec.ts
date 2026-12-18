@@ -6,8 +6,7 @@
 // specs running alongside.
 import { test, expect } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-
-const API = 'http://127.0.0.1:4000/api/v1';
+import { API_BASE as API } from './origin.js';
 
 function testAdminPassword(): string {
   const password = process.env.SEED_ADMIN_PASSWORD;

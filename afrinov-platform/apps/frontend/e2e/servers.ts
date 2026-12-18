@@ -3,7 +3,7 @@
 // They start through a shell (`npx tsx …`, `npx vite …`), so the process the
 // suite holds is the shell, and the server listening on the port is one or
 // two processes below it. Stopping only the shell left those running: on
-// Windows every run left Vite on 5173, and the next run, or a developer's own
+// Windows every run left Vite on its port, and the next run, or a developer's own
 // dev server, then met a port already taken, or a stale server answering.
 // So a server is stopped with everything it started, and the suite waits
 // until it has gone; and a port that something already answers on is refused
