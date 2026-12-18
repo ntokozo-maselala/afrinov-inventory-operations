@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-18 by="Ntokozo Maselala" body=4d25e3f9bf2a -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-18 by="Ntokozo Maselala" body=acb3a9d03847 -->
 
 # Test execution report
 
@@ -35,7 +35,7 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | # | Experiment | Kind | Result |
 |---|---|---|---|
 | X-01 | Typecheck, lint, build, dependency audit, migration drift | Static | **Pass**: all exit 0; 0 vulnerabilities; 109 migrations, empty drift diff |
-| X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files) |
+| X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files). Latest, with the fixes' tests, CI on `107c1bed` (PR #253): backend 1,665 / 1,665 |
 | X-03 | Hostile-input probe, 275 of 278 routes | Robustness, security | **Fail on the baseline**: 175 × 500 on 66 routes, all from a NUL character or a double-decoded `%` (QA-01, QA-02); no other input caused a 5xx. **Pass after the fixes** (run 4, DELETE routes included): 64,580 requests, 0 × 5xx. See [Fixes](#fixes-qa-01-and-qa-02) |
 | X-04 | No-token sweep, every route | Authentication | **Pass**: 278 / 278 answer 401, or are public |
 | X-05 | Role × route authorization sweep | Authorization | **Pass**: no role got a 2xx without the route's permission; 1,855 correct 403s |
@@ -44,7 +44,7 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | X-08 | Admin-floor race | Concurrency | **Pass**: 10 / 10 |
 | X-09 | Latency and load baseline | Performance | **Recorded**: no target exists to judge it (QA-08) |
 | X-10 | Overtime decision table | Business rules | **Pass**: 11 / 11 |
-| X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s) |
+| X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s). Latest, with every test this verification added, CI on `107c1bed` (PR #253): 61 files, 688 / 688 |
 | X-12 | Browser suite (Playwright, real backend) | End-to-end | **Pass**: 8 / 8 (16 s) |
 | X-13 | Data integrity after all of the above | Integrity | **Pass**: every balance equals its ledger, none negative; five `check:*` scripts clean |
 | X-14 | Backup and restore drill | Recovery | **Pass in CI**, on a backend identical to the baseline |
@@ -55,8 +55,8 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 
 | Source | Count | Passed | Failed | Notes |
 |---|---:|---:|---:|---|
-| Unit tests | 3,622 | 3,622 | 0 | |
-| Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11 |
+| Unit tests | 3,622 | 3,622 | 0 | At the baseline. Latest, CI on `107c1bed` (PR #253): 3,626 (1,665 backend, 1,961 frontend) |
+| Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11. Latest, CI on `107c1bed` (PR #253): 688 (670 + 10 for QA-01/02, 6 for QA-05, 2 for QA-04) |
 | Browser tests | 8 | 8 | 0 | |
 | Overtime decisions | 11 | 11 | 0 | |
 | Race repetitions | 6 runs × 7 tests, 10 Admin races | all | 0 | |
@@ -256,8 +256,9 @@ Every route without a token, with an unknown UUID for path parameters: 278 of
   iterations, which the rule itself refused, so iterations 2–5 started at
   four Admins. That attempt's first iteration was valid and passed.
 - **Conclusion:** supported (QA-04).
-- **Into the suite (18 December 2026):** the race now runs in CI, in
-  `concurrent-decisions.real-http.test.ts`; see
+- **Into the suite (18 December 2026):** the race is now in
+  `concurrent-decisions.real-http.test.ts`, which CI's integration job runs:
+  it passed in CI on `107c1bed` (PR #253) (61 files, 688 / 688); see
   [QA-04: the Admin-floor race in the suite](#qa-04-the-admin-floor-race-in-the-suite).
 
 ## X-09: Latency and load baseline
@@ -321,6 +322,9 @@ the arithmetic: RQ-1 to RQ-5.
   `test:integration`: **58 files, 663 / 663, 297 s**, exit 0.
 - **Run 2**, with X-07's suite added, on the new `afrinov_qa_it2_test`:
   **59 files, 670 / 670, 251 s** (265 s with migrate and seed), exit 0.
+- **Latest**, with the tests added for QA-01, QA-02, QA-04 and QA-05: locally
+  on a fresh `afrinov_qa_qa04b_test`, 61 files, 688 / 688; and in CI on `107c1bed` (PR #253),
+  the "Backend: integration tests (real Postgres)" job, **61 files, 688 / 688**.
 
 These suites are the end-to-end workflow evidence for BP-01 to BP-14. Each
 signs in real accounts over HTTP, runs a business process step by step against
@@ -490,6 +494,7 @@ Admins it found are put back afterwards.
 | The suite alone, fresh `afrinov_qa_qa04_test`, 3 runs | 9 / 9 each |
 | With the lock taken out (`pg_advisory_xact_lock` line removed) | Both fail in round 0: `[200, 200]`, one Admin left. Restored with `git checkout` |
 | Full integration suite, fresh `afrinov_qa_qa04b_test` | 61 files, **688 / 688** |
+| CI on `107c1bed` (PR #253), integration job | 61 files, **688 / 688** |
 
 **Conclusion.** Supported. QA-04 is closed.
 
