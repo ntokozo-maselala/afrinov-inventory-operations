@@ -101,6 +101,11 @@
       "type": "Engineering Assurance"
     },
     {
+      "code": "QA",
+      "path": "docs/quality-assurance/",
+      "type": "Quality Assurance"
+    },
+    {
       "code": "BE",
       "path": "docs/backend/",
       "type": "Backend Reference"
@@ -1329,6 +1334,41 @@
       "id": "AFRI-OMS-GEN-013",
       "path": "docs/proposals/2026-12-job-cards/02-plan.md",
       "type": "General"
+    },
+    {
+      "id": "AFRI-OMS-QA-001",
+      "path": "docs/quality-assurance/DEFECT_REGISTER.md",
+      "type": "Quality Assurance"
+    },
+    {
+      "id": "AFRI-OMS-QA-002",
+      "path": "docs/quality-assurance/README.md",
+      "type": "Index"
+    },
+    {
+      "id": "AFRI-OMS-QA-003",
+      "path": "docs/quality-assurance/RELEASE_ASSESSMENT.md",
+      "type": "Quality Assurance"
+    },
+    {
+      "id": "AFRI-OMS-QA-004",
+      "path": "docs/quality-assurance/REQUIREMENTS_TRACEABILITY.md",
+      "type": "Quality Assurance"
+    },
+    {
+      "id": "AFRI-OMS-QA-005",
+      "path": "docs/quality-assurance/SYSTEM_INVENTORY.md",
+      "type": "Quality Assurance"
+    },
+    {
+      "id": "AFRI-OMS-QA-006",
+      "path": "docs/quality-assurance/TEST_EXECUTION_REPORT.md",
+      "type": "Quality Assurance"
+    },
+    {
+      "id": "AFRI-OMS-QA-007",
+      "path": "docs/quality-assurance/TEST_PLAN.md",
+      "type": "Quality Assurance"
     }
   ],
   "retired": []

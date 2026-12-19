@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-const given = new Set(['u-1|AFRI-1404']);
+const given = new Set(['u-1|AFRI-1404', 'u-1|QA 50% OFF']);
 vi.mock('./db.js', () => ({
   prisma: {
     clientProjectAccess: {
@@ -24,6 +24,15 @@ describe('the client fence (ADR-061)', () => {
     expect(await clientMayCall('u-1', 'GET', '/api/v1/projects/AFRI-1404')).toBe(true);
     expect(await clientMayCall('u-1', 'GET', '/api/v1/projects/AFRI-1402')).toBe(false);
     expect(await clientMayCall('u-2', 'GET', '/api/v1/projects/AFRI-1404')).toBe(false);
+  });
+
+  it('decodes the raw path once, as the router does, and refuses a malformed escape (QA-02)', async () => {
+    // The route reads the parameter the router decoded once; the fence must check the same project.
+    expect(await clientMayCall('u-1', 'GET', '/api/v1/projects/QA%2050%25%20OFF')).toBe(true);
+    // Decoded twice this would read AFRI-1404; once, it is AFRI-%31404, which was not given.
+    expect(await clientMayCall('u-1', 'GET', '/api/v1/projects/AFRI-%2531404')).toBe(false);
+    expect(await clientMayCall('u-1', 'GET', '/api/v1/projects/AFRI%ZZ')).toBe(false);
+    expect(await clientMayCall('u-1', 'GET', '/api/v1/projects/AFRI%')).toBe(false);
   });
 
   it('refuses everything else, the routes any signed-in person may read among them', async () => {

@@ -119,7 +119,7 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
   // prices. Only while purchase orders are switched on, as their own routes.
   if (opts.procurementEnabled) {
     app.get('/projects/:projectNumber/procurement', { preHandler: [app.authenticate] }, async (req) => {
-      const projectNumber = decodeURIComponent((req.params as { projectNumber: string }).projectNumber);
+      const projectNumber = (req.params as { projectNumber: string }).projectNumber;
       const q = parse(procurementQuerySchema, req.query, 'query');
       const seesOrders = await userHasPermission(req, PermissionCode.ViewPurchaseOrder)
         || await userHasPermission(req, PermissionCode.ReceivePurchaseOrder);
@@ -137,7 +137,7 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
   });
 
   app.get('/projects/:projectNumber', { preHandler: [app.authenticate] }, async (req) => {
-    const projectNumber = decodeURIComponent((req.params as { projectNumber: string }).projectNumber);
+    const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     return ProjectService.getById(projectNumber);
   });
 
@@ -155,7 +155,7 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
 
   app.patch('/projects/:projectNumber', { preHandler: [app.authenticate] }, async (req, reply) => {
     await requirePermission(req, PermissionCode.ManageProjects);
-    const projectNumber = decodeURIComponent((req.params as { projectNumber: string }).projectNumber);
+    const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     const parsed = updateProjectSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.code(400).send({
@@ -169,14 +169,14 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
   // System audit E1: what must be dealt with before completing or cancelling it.
   app.get('/projects/:projectNumber/closing-check', { preHandler: [app.authenticate] }, async (req) => {
     await requirePermission(req, PermissionCode.ManageProjects);
-    const projectNumber = decodeURIComponent((req.params as { projectNumber: string }).projectNumber);
+    const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     const to = (req.query as { to?: string }).to === 'COMPLETED' ? 'COMPLETED' : 'CANCELLED';
     return ProjectService.closingCheck(projectNumber, to);
   });
 
   app.delete('/projects/:projectNumber', { preHandler: [app.authenticate] }, async (req, reply) => {
     await requirePermission(req, PermissionCode.ManageProjects);
-    const projectNumber = decodeURIComponent((req.params as { projectNumber: string }).projectNumber);
+    const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     const after = await ProjectService.archive(projectNumber, actorId(req), { canClose: await userHasPermission(req, PermissionCode.CloseProject) });
     return reply.send(after);
   });
@@ -195,12 +195,12 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
   app.get('/my-project-steps', { preHandler: [app.authenticate] }, async (req) => ProjectScheduleService.mySteps(actorId(req)));
 
   app.get('/projects/:projectNumber/schedules', { preHandler: [app.authenticate] }, async (req) => {
-    const projectNumber = decodeURIComponent((req.params as { projectNumber: string }).projectNumber);
+    const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     return ProjectScheduleService.listForProject(projectNumber, await workloadViewer(req));
   });
 
   app.post('/projects/:projectNumber/schedules', { preHandler: [app.authenticate] }, async (req, reply) => {
-    const projectNumber = decodeURIComponent((req.params as { projectNumber: string }).projectNumber);
+    const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     const body = parse(createScheduleSchema, req.body, 'schedule');
     const actor = await scheduleActor(req);
     return idempotentMutation(req, reply, 'POST /projects/:projectNumber/schedules', async (tx) => ({
@@ -210,7 +210,7 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
   });
 
   app.get('/projects/:projectNumber/assignees', { preHandler: [app.authenticate] }, async (req) => {
-    const projectNumber = decodeURIComponent((req.params as { projectNumber: string }).projectNumber);
+    const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     return ProjectScheduleService.assignees(projectNumber, await scheduleActor(req));
   });
 

@@ -86,7 +86,7 @@ function parse<T>(schema: z.ZodType<T>, body: unknown, what: string): T {
 }
 
 const actorId = (req: unknown) => (req as { user: { id: string } }).user.id;
-const param = (req: FastifyRequest, name: string) => decodeURIComponent((req.params as Record<string, string>)[name] ?? '');
+const param = (req: FastifyRequest, name: string) => (req.params as Record<string, string>)[name] ?? '';
 
 function checkRange(from: string, to: string): void {
   if (to < from) throw Errors.validation('The range ends on or after the day it starts.');
