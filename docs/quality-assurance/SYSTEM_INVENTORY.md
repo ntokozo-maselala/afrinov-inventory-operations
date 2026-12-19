@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-19 by="Ntokozo Maselala" body=aea0f7f25180 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-19 by="Ntokozo Maselala" body=88a6ded59d4f -->
 
 # System inventory
 
@@ -166,7 +166,7 @@ each table depends on are in [`DATABASE_ASSURANCE.md`](../engineering/DATABASE_A
 | Backend unit | 108 | 1,661 | `Backend: typecheck, lint, unit tests, build` |
 | Frontend unit (jsdom) | 169 | 1,961 | `Frontend: typecheck, lint, unit tests, build` |
 | Backend integration (real HTTP, real PostgreSQL) | 58 before this verification, 59 after | see the [execution report](TEST_EXECUTION_REPORT.md) | `Backend: integration tests (real Postgres)` |
-| Browser (Playwright, real backend) | 3 specs | 8 | `Frontend: browser tests` |
+| Browser (Playwright, real backend) | 7 specs (3 at the baseline) | 12 (8 at the baseline) | `Frontend: browser tests` |
 | Backup and restore drill | — | 1 | last step of the integration job |
 | Migration drift | — | 1 | `Backend: migration drift and database integrity` |
 

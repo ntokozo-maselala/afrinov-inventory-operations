@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=41e8ea14ab9c -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=1720f59e2cc6 -->
 
 # Defect register
 
@@ -33,9 +33,10 @@ soon, P3 when convenient, P4 informational.
 | QA-03 | The request body is parsed before authentication | Observation | Informational | P4 | Closed: kept, held by tests |
 | QA-04 | The Admin floor was tested only without a database | Test gap | Low | P3 | Closed: race tests added |
 | QA-05 | Three write routes had no integration test | Test gap | Low | P3 | Closed: tests added |
-| QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Open |
+| QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Closed: four workflow specs added |
 | QA-07 | The requirements aren't in the repository and predate the last six pull requests | Process | Informational | P3 | Open |
 | QA-08 | No performance targets exist | Process | Informational | P3 | Open |
+| QA-09 | Under heavy parallel load, a stock adjustment ran past the 5-second transaction limit | Observation | Low | P3 | Open: for the owner, with QA-08 |
 
 Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
 [traceability page](REQUIREMENTS_TRACEABILITY.md#5-gaps-and-decisions-needed).
@@ -150,6 +151,36 @@ name, or a figure it shows from the wrong property, passes every suite.
 backend, starting with BP-02 (issue and confirm a slip), BP-03 (project issue
 approval), BP-09 (job card to approved day) and BP-11 (sign a plan).
 
+**Tests added** (19 December 2026, at the owner's request): one Playwright
+spec per workflow, on the real backend, each setting up its own data through
+the API, doing the work a person does through the screens, then reading back
+through the API what the server stored:
+
+| Spec | Workflow | Through the screens | Read back from the server |
+|---|---|---|---|
+| `issue-and-confirm.spec.ts` | BP-02 | A store controller issues 3 of an item to a worker; the worker checks the slip and confirms it with their PIN on the same screen | One slip, to the worker, issued by the store controller, one line of 3; receipt `PIN` signed by the worker; 47 left of 50; the screen then offers "47 each on hand" |
+| `project-issue-approval.spec.ts` | BP-03 | The store controller asks for 5 for a project; the Workshop Manager approves 4 with a note on Issues to approve | A request of 5, nothing moved while it waited; then approved at 4, by the Workshop Manager, with the note; 16 left of 20 held for the project; one slip of 4 confirmed by `APPROVAL`; the Approved list shows "(approved 4 each)" |
+| `job-card-to-approved-day.spec.ts` | BP-09 | The fitter fills in 4 h, finished, and sends the card; the Workshop Manager agrees on To approve | The card sent at 240 min, then approved; the step at 100 %, started and finished that day; 4 h booked to the project; the fitter's page shows the card approved |
+| `sign-quality-plan.spec.ts` | BP-11 | The Workshop Manager approves the plan and signs column A with a remark; the Quality Engineer, offered only column B, signs it; the client's person signs C | The plan approved at Rev 0; a sign-off per column, each by its own party, the remark kept; three `SIGN` entries on the audit log; every signer's screen shows the three marks |
+
+A job card is issued by the backend's morning job, not through the API, so
+that spec runs the job (loaded by a computed path, so the frontend's typecheck
+doesn't take in the backend) on a past working day, as the integration suite
+does, and runs one at a time: the job settles every active plan as of the
+morning it is given, so two runs side by side moved each other's plan.
+
+**Can they fail?** Six faults of the kind this finding names, each put in the
+screen's code, its spec run, and the file restored: the issue sending `qty`
+for `quantity`; the stock list not reloaded after an issue (the old figure
+shown); an approval sending `id` for `lineId`; the Approved list showing the
+quantity asked for as the quantity approved; a job card sending `hours` for
+`workedHours`; a sign-off sending `column` for `party`. All six were caught.
+
+**Runs.** Each spec alone, then all 12 browser tests on 12 workers, none
+retried: 12 / 12. The four specs three times each on 4 workers: 12 / 12.
+
+**Status:** closed.
+
 ## QA-07: The requirements aren't in the repository
 
 The 235 requirements this verification traced were read from code on 11
@@ -166,3 +197,15 @@ verification measured a baseline (execution report, X-09) but can't judge it.
 reads at 25 simultaneous users on the production host; exports under 10 s.
 These are about ten times the baseline measured here, which leaves room for a
 smaller server and a larger database.
+
+## QA-09: Under heavy parallel load, a stock adjustment ran past the 5-second transaction limit
+
+| Field | Value |
+|---|---|
+| Severity / priority | Low / P3 |
+| Observation | Found on 19 December 2026 while running QA-06's specs three times each on 12 browser workers at once, on the verifier's laptop, minutes after Docker had restarted. Three `POST /inventory-adjustments` calls ran past Prisma's default 5-second limit for an interactive transaction (in `recomputeBalance`, `src/shared/inventory/balances.ts:57`) and were refused: "A query cannot be executed on an expired transaction … 5021 ms passed". They were answered 500 `INTERNAL_ERROR` |
+| Is that answer right? | By design, yes: `classifyPrismaError` leaves transaction failures to the internal-error path so they are logged at error severity as defects, never played down (`src/shared/errors.ts:135`). The transaction was rolled back, so nothing was written |
+| Not reproduced | On 4 workers, the same specs three times each: 12 / 12, no refusal. The load baseline (X-09, 25 users) saw no errors |
+| Impact | At a load well beyond the expected one, a stock write can fail outright rather than slow down. Nothing is half written, but the person sees a server fault |
+| Recommendation | For the owner and engineering, with QA-08: decide the load a stock write must survive, then either raise the transaction limit on the stock paths or keep 5 s and treat a refusal as the signal it is. No code change is proposed without that decision |
+| Status | Open |

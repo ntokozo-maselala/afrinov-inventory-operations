@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=4cf399ad5838 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=f8dab4ee07d1 -->
 
 # Test execution report
 
@@ -45,7 +45,7 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | X-09 | Latency and load baseline | Performance | **Recorded**: no target exists to judge it (QA-08) |
 | X-10 | Overtime decision table | Business rules | **Pass**: 11 / 11 |
 | X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s). Latest, CI on `5e1439b7` (PR #253), with every test this verification added: 62 files, 696 / 696 |
-| X-12 | Browser suite (Playwright, real backend) | End-to-end | **Pass**: 8 / 8 (16 s) |
+| X-12 | Browser suite (Playwright, real backend) | End-to-end | **Pass**: 8 / 8 (16 s). With QA-06's four workflow specs, locally: 12 / 12 |
 | X-13 | Data integrity after all of the above | Integrity | **Pass**: every balance equals its ledger, none negative; five `check:*` scripts clean |
 | X-14 | Backup and restore drill | Recovery | **Pass in CI**, on a backend identical to the baseline |
 | X-15 | Security configuration | Security | **Pass**: headers, CORS allow-list, API docs gated by environment |
@@ -57,7 +57,7 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 |---|---:|---:|---:|---|
 | Unit tests | 3,622 | 3,622 | 0 | At the baseline. Latest, CI on `5e1439b7` (PR #253): 3,626 (1,665 backend, 1,961 frontend) |
 | Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11. Latest, CI on `5e1439b7` (PR #253): 696 (670 + 10 for QA-01/02, 6 for QA-05, 2 for QA-04, 8 for QA-03) |
-| Browser tests | 8 | 8 | 0 | |
+| Browser tests | 8 | 8 | 0 | With QA-06's specs, locally: 12 |
 | Overtime decisions | 11 | 11 | 0 | |
 | Race repetitions | 6 runs × 7 tests, 10 Admin races | all | 0 | |
 | Probe requests (X-03 to X-06) | 68,908 | — | 175 server errors | Judged per request, not as test cases |
@@ -348,7 +348,9 @@ PostgreSQL, and reads the database after each step:
 `CI=true E2E_BACKEND_PORT=4810 E2E_FRONTEND_PORT=5810 npx playwright test` on
 `afrinov_qa_e2e_test`: **8 / 8** in 16.2 s, none retried. Ports 4810 and 5810
 were free afterwards. The developer's servers on 4000 and 5173 were not
-touched. Scope is sign-in and failure handling only (QA-06).
+touched. Scope is sign-in and failure handling only (QA-06). Since QA-06's
+specs (19 December 2026), it also drives four workflows: see
+[QA-06](#qa-06-browser-workflow-tests).
 
 ## X-13: Data integrity after everything
 
@@ -588,6 +590,59 @@ the client-account test and the hashed footprint, on a fresh
 
 **Conclusion.** Supported. QA-03 is closed: the order is kept, and the
 tests hold what makes it harmless.
+
+## QA-06: Browser workflow tests
+
+Added on 19 December 2026, at the owner's request: four Playwright specs in
+`apps/frontend/e2e/`, with `workflow.ts` beside them for the API set-up,
+the run's own accounts and signing in through the sign-in page. What each
+does and checks is in the [defect register](DEFECT_REGISTER.md#qa-06-no-business-workflow-is-tested-through-the-browser).
+
+**Procedure.** A fresh `afrinov_qa_qa06_test`, migrated and seeded with demo
+data as CI seeds it; the suite's own servers on ports 4720 and 5720
+(`E2E_BACKEND_PORT`, `E2E_FRONTEND_PORT`), leaving 4000 and 5173 alone.
+
+**Runs.**
+
+| Run | Result |
+|---|---|
+| Each spec alone | 1 / 1 each, after fixes to the specs (below) |
+| The whole browser suite, 12 workers, no retries | **12 / 12** (23 s) |
+| The four specs three times each, 12 workers | 10 / 12, **invalid**: two job-card runs fought over the morning job (below) |
+| The same, after the spec waits for another run of itself | job-card spec three times: 3 / 3; the four specs three times each on 4 workers: **12 / 12** |
+| Typecheck, lint (frontend) | exit 0 |
+
+**What the runs showed about the specs.** The job-card spec at first used one
+day for every run. The morning job issues a card to every worker and settles
+every active plan as of the morning it is given, so one run moved another's
+not-yet-started step and that run's fitter got an empty card. The spec now
+holds a lock in the temp folder while it runs; CI runs it once, so it never
+waits there. In the BP-11 spec a signer's remark carries the same tooltip as
+the mark in the column, so the check looks for the mark itself.
+
+**What the runs showed about the system.** On 12 workers, three times each,
+three stock adjustments in the set-up ran past Prisma's 5-second limit for a
+transaction and were refused with 500: recorded as QA-09. On 4 workers it
+didn't happen.
+
+**Can they fail?** Six faults put in the screens' code, one at a time, each
+file restored from git:
+
+| # | Fault put in | Spec | Result |
+|---|---|---|---|
+| M1 | Issue sends `qty` for `quantity` | BP-02 | Caught: the issue refused, 400 not 201 |
+| M2 | Stock not reloaded after an issue | BP-02 | Caught: the screen offered the old figure, not "47 each on hand" |
+| M3 | Approval sends `id` for `lineId` | BP-03 | Caught: the approval refused |
+| M4 | Approved list shows the quantity asked for as approved | BP-03 | Caught: no "(approved 4 each)" |
+| M5 | Job card sends `hours` for `workedHours` | BP-09 | Caught: the card refused |
+| M6 | Sign-off sends `column` for `party` | BP-11 | Caught: the sign-off refused |
+
+**Frontend unit tests on this machine.** The full run, three times, failed 6
+to 9 tests that differ each run, mostly 5-second timeouts, in files these
+specs don't touch; run alone, the failing files pass (66 / 66). CI is the
+record for them.
+
+**Conclusion.** Supported. QA-06 is closed.
 
 ## Correction: three routes the route list missed
 

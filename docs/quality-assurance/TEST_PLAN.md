@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-19 by="Ntokozo Maselala" body=7e547d636c88 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-19 by="Ntokozo Maselala" body=21507bd260e0 -->
 
 # Master test plan
 
@@ -56,7 +56,7 @@ So this plan does two things:
 |---|---|---|
 | Production host, production data, deployed instance | Not reachable from this machine; nothing is deployed (OPS-01) | An installed host (`deployment.md` Parts 1–9) |
 | External integrations, e-mail, notifications | There are none (system inventory §1) | — |
-| Business workflows driven through the browser | The browser suite holds 8 tests of sign-in and failure handling; writing workflow specs is new development, not verification | A Playwright spec per critical workflow (recommended, QA-06) |
+| Business workflows driven through the browser | The browser suite holds 8 tests of sign-in and failure handling; writing workflow specs is new development, not verification | A Playwright spec per critical workflow (recommended, QA-06). Four were added on 19 December 2026, at the owner's request |
 | Penetration test by a third party | Outside the means of this exercise | An independent tester |
 | Two API processes at once | The supported deployment is one process; scheduled jobs run inside it | Decision on scaling first |
 | Load beyond 25 simultaneous users | The business has one store controller and a workshop of tens | An agreed service level (QA-08) |
