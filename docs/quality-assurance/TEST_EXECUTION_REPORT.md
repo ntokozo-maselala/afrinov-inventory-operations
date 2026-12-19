@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=3fd9075690bb -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=4cf399ad5838 -->
 
 # Test execution report
 
@@ -35,7 +35,7 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | # | Experiment | Kind | Result |
 |---|---|---|---|
 | X-01 | Typecheck, lint, build, dependency audit, migration drift | Static | **Pass**: all exit 0; 0 vulnerabilities; 109 migrations, empty drift diff |
-| X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files). Latest, with the fixes' tests, CI on `e5605c55` (PR #253): backend 1,665 / 1,665 |
+| X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files). Latest, with the fixes' tests, CI on `5e1439b7` (PR #253): backend 1,665 / 1,665 |
 | X-03 | Hostile-input probe, 275 of the 278 routes listed (281 exist: see [the correction](#correction-three-routes-the-route-list-missed)) | Robustness, security | **Fail on the baseline**: 175 × 500 on 66 routes, all from a NUL character or a double-decoded `%` (QA-01, QA-02); no other input caused a 5xx. **Pass after the fixes** (run 4, DELETE routes included): 64,580 requests, 0 × 5xx. See [Fixes](#fixes-qa-01-and-qa-02) |
 | X-04 | No-token sweep, every route listed | Authentication | **Pass**: 278 / 278 answer 401, or are public. The three routes the list missed: 401 in QA-03's tests |
 | X-05 | Role × route authorization sweep, 278 routes listed | Authorization | **Pass**: no role got a 2xx without the route's permission; 1,855 correct 403s. Not swept: the three routes the list missed |
@@ -44,7 +44,7 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | X-08 | Admin-floor race | Concurrency | **Pass**: 10 / 10 |
 | X-09 | Latency and load baseline | Performance | **Recorded**: no target exists to judge it (QA-08) |
 | X-10 | Overtime decision table | Business rules | **Pass**: 11 / 11 |
-| X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s). Latest, CI on `e5605c55` (PR #253), with every test this verification added but QA-03's client-account test: 62 files, 695 / 695 |
+| X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s). Latest, CI on `5e1439b7` (PR #253), with every test this verification added: 62 files, 696 / 696 |
 | X-12 | Browser suite (Playwright, real backend) | End-to-end | **Pass**: 8 / 8 (16 s) |
 | X-13 | Data integrity after all of the above | Integrity | **Pass**: every balance equals its ledger, none negative; five `check:*` scripts clean |
 | X-14 | Backup and restore drill | Recovery | **Pass in CI**, on a backend identical to the baseline |
@@ -55,8 +55,8 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 
 | Source | Count | Passed | Failed | Notes |
 |---|---:|---:|---:|---|
-| Unit tests | 3,622 | 3,622 | 0 | At the baseline. Latest, CI on `e5605c55` (PR #253): 3,626 (1,665 backend, 1,961 frontend) |
-| Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11. CI on `e5605c55` (PR #253): 695 (670 + 10 for QA-01/02, 6 for QA-05, 2 for QA-04, 7 for QA-03). Latest, locally with QA-03's eighth test: 696 |
+| Unit tests | 3,622 | 3,622 | 0 | At the baseline. Latest, CI on `5e1439b7` (PR #253): 3,626 (1,665 backend, 1,961 frontend) |
+| Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11. Latest, CI on `5e1439b7` (PR #253): 696 (670 + 10 for QA-01/02, 6 for QA-05, 2 for QA-04, 8 for QA-03) |
 | Browser tests | 8 | 8 | 0 | |
 | Overtime decisions | 11 | 11 | 0 | |
 | Race repetitions | 6 runs × 7 tests, 10 Admin races | all | 0 | |
@@ -329,7 +329,8 @@ the arithmetic: RQ-1 to RQ-5.
   `afrinov_qa_qa03full_test`, 62 files, 695 / 695 (320 s); and in CI on
   `e5605c55` (PR #253), **62 files, 695 / 695**.
 - **Latest**, with QA-03's client-account test: locally on a fresh
-  `afrinov_qa_qa03e_test`, **62 files, 696 / 696**.
+  `afrinov_qa_qa03e_test`, 62 files, 696 / 696; and in CI on `5e1439b7`
+  (PR #253), **62 files, 696 / 696**.
 
 These suites are the end-to-end workflow evidence for BP-01 to BP-14. Each
 signs in real accounts over HTTP, runs a business process step by step against
@@ -582,7 +583,8 @@ source restored (`git checkout`):
 7 / 7; in CI on `e5605c55`, with the whole suite, 62 files, 695 / 695. With
 the client-account test and the hashed footprint, on a fresh
 `afrinov_qa_qa03d_test`, 8 / 8; the whole suite on a fresh
-`afrinov_qa_qa03e_test`, **62 files, 696 / 696**.
+`afrinov_qa_qa03e_test`, 62 files, 696 / 696; in CI on `5e1439b7`,
+**62 files, 696 / 696**.
 
 **Conclusion.** Supported. QA-03 is closed: the order is kept, and the
 tests hold what makes it harmless.

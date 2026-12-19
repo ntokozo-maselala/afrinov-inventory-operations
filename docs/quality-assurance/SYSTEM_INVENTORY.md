@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-19 by="Ntokozo Maselala" body=6cd2eb098933 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-19 by="Ntokozo Maselala" body=aea0f7f25180 -->
 
 # System inventory
 
@@ -111,7 +111,7 @@ another's figures:
 |---|---:|---|
 | Route registrations | 281 | Registered under `/api/v1`, read with Fastify's `onRoute` hook; 7 of them from a template loop. First given as 278 (see §2) |
 | OpenAPI operations | 281 | `/api/docs/json` from the running API: the same 281 routes (first explained here as including root-level health, which was wrong) |
-| Routes with a route-level permission | 179 | First `requirePermission(req, PermissionCode.X)` in each handler; 9 accept either of two permissions |
+| Routes with a route-level permission | 182 | First `requirePermission(req, PermissionCode.X)` in each handler or its `onRequest` hook; 11 accept either of two permissions. First given as 179: the three quality uploads the route list missed check theirs in `onRequest` (two `contribute:quality` or `manage:quality`, the index scan `manage:quality`) |
 | Routes with no route-level permission | 99 | The remainder: checked in the service (own card, own day, the client fence) or open to any signed-in person (TD-014), plus 3 public routes |
 | Public routes | 3 (+ root `GET /`) | `POST /auth/login`, `GET /health`, `GET /health/ready` |
 | Roles | 16 | `ROLE_NAMES` in `user.routes.ts` |
@@ -171,9 +171,9 @@ each table depends on are in [`DATABASE_ASSURANCE.md`](../engineering/DATABASE_A
 | Migration drift | — | 1 | `Backend: migration drift and database integrity` |
 
 **Integration route coverage:** at the baseline, the integration suite calls 241 of the 271
-literal routes it then counted (89%; 245 once QA-05's tests were added), and all 7 template routes through its `api('METHOD', '/path')` client. On the corrected count, 255 of 281: the three uploads it missed are called through `fetch`. The 30 it doesn't
-call are listed in the [test plan](TEST_PLAN.md#coverage-gaps-at-the-start);
-most are exports, prints and lookups. Counted by matching every
+literal routes it then counted (89%; 245 once QA-05's tests were added), and all 7 template routes through its `api('METHOD', '/path')` client. On the corrected count, 255 of 281: the three uploads it missed are called through `fetch`. The 30 it didn't
+call at the baseline are listed in the [test plan](TEST_PLAN.md#coverage-gaps-at-the-start);
+now 26 remain, all reads: exports, prints and files, lookups, and health. Counted by matching every
 `'METHOD', '/path'` literal in `integration/*.ts` to the route patterns. A
 call built from a variable path is not seen, so the true figure is at least
 this.
