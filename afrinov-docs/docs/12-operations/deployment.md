@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-19 by="Ntokozo Maselala" body=254ca9e1b9e1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-19 by="Ntokozo Maselala" body=131642b9d59a -->
 
 # Deployment
 
@@ -466,18 +466,23 @@ Cutover and go-live):
      It ends with "Every performance target is met." (exit 0); a line marked
      MISS names what was slow or failed.
    - **The rehearsal on the production server:** don't run the check against
-     it. After go-live (Part 10), run it read-only against production, before
-     people start work, without `--writes` and without
-     `PERF_THROWAWAY_DATABASE`. It ends with exit 3, "Incomplete": the pages
-     and exports are measured on the production host, the stock writes are
-     not. Record it as that.
+     it. The stock writes then can't be measured before go-live, which the
+     performance gate requires, so going live needs an exception recorded in
+     `docs/engineering/EXCEPTIONS.md` (the gate, why, who accepts it, until
+     when), as `QUALITY_GATES.md` sets out for any gate. After go-live (Part
+     10), run the check read-only against production, before people start
+     work, without `--writes` and without `PERF_THROWAWAY_DATABASE`. Exit 3,
+     "Incomplete", means every page and export measured on the production host
+     met its target and the writes weren't measured: record it with the
+     exception. Exit 1, with lines marked MISS, means a page or export missed
+     its target: treat it as a failed check.
 4. At the go/no-go meeting, check the go-live gate in the roadmap. Then
    delete the rehearsal stack, its database included.
 
 - [ ] Rehearsal done, go-live gate passed, rehearsal deleted
 - [ ] Performance check: exit 0 on the rehearsal's own machine, or, with the
-      rehearsal on the production server, exit 3 read-only on production after
-      go-live, recorded as incomplete
+      rehearsal on the production server, an exception in `EXCEPTIONS.md`
+      before go-live and exit 3 read-only on production after it
 
 ---
 

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-19 by="Ntokozo Maselala" body=e90b0c26f461 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-19 by="Ntokozo Maselala" body=433d6580c3d7 -->
 
 # Quality gates
 
@@ -35,7 +35,7 @@ reproduced locally with the same commands.
 | Workflow lint | `actionlint` | Exit 0 | Local / review | Advisory |
 | Document control | `npm run docs:test` and `npm run docs:check` | All pass; every controlled document's header current | Every PR / push | Block |
 | Relative links | `npm run docs:links` | — | Every PR / push | Advisory only |
-| Performance | `npm run check:performance --workspace=@afrinov/backend` | Every target in "Performance targets" below met (exit 0) on a stack sized like production. Where the only such host is the production server itself, writes can't be measured there safely: a read-only run on production (exit 3) is recorded as incomplete | Before go-live, at the rehearsal (deployment guide, Part 9, step 3); again after a change that may slow a page, an export or a stock write | Blocks go-live. Not in CI: it measures a host, and CI's shared runners vary too much to judge one |
+| Performance | `npm run check:performance --workspace=@afrinov/backend` | Exit 0 (every target in "Performance targets" below met, writes included) on a rehearsal with a machine of its own, sized like production | Before go-live, at the rehearsal (deployment guide, Part 9, step 3); again after a change that may slow a page, an export or a stock write. Where the rehearsal shares the production server, writes can't be measured safely before go-live: that needs an exception in `EXCEPTIONS.md`, and a read-only run on production after go-live, exit 3 (exit 1 fails) | Blocks go-live. Not in CI: it measures a host, and CI's shared runners vary too much to judge one |
 
 ## Where each gate runs
 

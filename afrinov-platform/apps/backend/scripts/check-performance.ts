@@ -102,7 +102,9 @@ async function main(): Promise<number> {
   // read says which, so nothing is asked twice (an export is generated once). Its
   // routes are then skipped and listed, never counted as a pass or a miss.
   const probe = await fetch(`${base}/purchase-orders?limit=1`, { headers });
-  const procurementOff = probe.status === 404 && /"Route not found"/.test(await probe.text());
+  // Read whatever the answer, so its connection is free for the load.
+  const probeBody = await probe.text();
+  const procurementOff = probe.status === 404 && /"Route not found"/.test(probeBody);
   const procurementOnly = (path: string) => path.startsWith('/purchase-orders') || path.startsWith('/reports/procurement-savings');
   const skipped = procurementOff ? [...READS, ...EXPORTS].filter(procurementOnly) : [];
   const reads = READS.filter((path) => !skipped.includes(path));

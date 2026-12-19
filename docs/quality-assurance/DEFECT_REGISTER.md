@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=419c1bacffd3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=50f405354324 -->
 
 # Defect register
 
@@ -229,7 +229,7 @@ the slowest page 80 ms, writes p95 142 ms, the inventory PDF 140 ms). The first 
 timesheet export answered 400 without a date range, as the check had asked
 without one; the check now asks for this month, as the page does.
 
-**Still to do:** the run on the production server (OPS-01), at the rehearsal.
+**Still to do** (OPS-01): the full check, writes included, at the rehearsal on a machine of its own sized like production (deployment guide, Part 9, step 3). If the rehearsal shares the production server, writes can't be measured safely before go-live: going live then needs an exception in `docs/engineering/EXCEPTIONS.md`, and a read-only run on production after go-live ends at best incomplete (exit 3).
 
 **Status:** closed.
 

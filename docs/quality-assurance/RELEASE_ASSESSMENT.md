@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=e453bc530e68 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=e088d5a1187a -->
 
 # System verification and release assessment
 
@@ -78,7 +78,7 @@ training, the parallel run against the workbook, and the production import.
 
 | Measure | Value |
 |---|---|
-| Automated tests run | At the baseline, 4,300 (1,661 backend unit, 1,961 frontend unit, 670 integration, 8 browser). Latest, CI on `3130af58` (PR #253), with every test this verification added: **4,343** (1,672 backend unit, 1,961 frontend unit, 698 integration, 12 browser). 0 failed |
+| Automated tests run | At the baseline, 4,300 (1,661 backend unit, 1,961 frontend unit, 670 integration, 8 browser). Latest counts, CI on `3130af58` (PR #253), with every test this verification added (later commits changed the performance check and the reports, not the tests): **4,343** (1,672 backend unit, 1,961 frontend unit, 698 integration, 12 browser). 0 failed |
 | New tests written and run | 7 race tests (six runs each, one mutation run), 11 overtime decisions, 10 Admin-floor races; for the fixes, 10 integration and 4 unit regression tests; for QA-04 and QA-05, 2 race and 6 integration tests; for QA-03, 8 integration tests; for QA-06, 4 browser workflow specs |
 | Probe requests | 68,908 over the 278 routes listed (281 exist; the three quality uploads were missed, see the execution report's correction) and 16 roles; 175 server errors, all QA-01/02. After the fixes, the hostile-input phase again: 64,580 requests over 275 routes, 0 server errors |
 | Routes called by the integration suite | 248 of 278 (89%) at the baseline: 241 of the 271 literal routes, and all 7 template (decision) routes. 252 of 278 (91%) with QA-05's tests. On the corrected count, 255 of 281 (91%): the three quality uploads the route list missed are called through `fetch`. The 26 left are all reads. QA-03's sweep sends a request to every route but the three public ones, but only without signing in, so it isn't counted here |
@@ -150,7 +150,10 @@ TD-014 (reads open to any signed-in person).
   92 ms against 500, the slowest page 416 ms (484 ms under stress), writes
   p95 457 ms against 1,000, exports under 0.1 s against 10 s. Page by page
   the margin is small.
-- Production hardware is untested: the check runs there at the rehearsal.
+- Production hardware is untested. The full check runs at the rehearsal on
+  a machine sized like production; if the rehearsal shares the production
+  server, the writes stay unmeasured and going live needs a recorded
+  exception.
 
 **Reliability and recovery:**
 
@@ -168,7 +171,7 @@ ENG-012's table stands. This verification changes only these rows:
 | Functional correctness | Meets | **Meets** | Re-verified on the new baseline, which adds Quality, Project Control and job cards |
 | Security | Conditional | **Conditional** (QA-01/02 fixed) | The probe and sweeps now cover 278 of the 281 routes, not 186; the other three are the quality uploads, covered by tests instead |
 | Data integrity | Meets, with recorded debt | **Meets, with recorded debt** | New race evidence on approvals and the Admin floor |
-| Performance | Adequate for the expected load | **Meets its targets on a developer machine** | Targets agreed (QA-08); every one met at 25 users, though the slowest pages came close (484 ms against 500 under stress); the production server is measured at the rehearsal |
+| Performance | Adequate for the expected load | **Meets its targets on a developer machine** | Targets agreed (QA-08); every one met at 25 users, though the slowest pages came close (484 ms against 500 under stress); measured on a production-sized host at the rehearsal, or, if it shares the production server, read-only after go-live with an exception for the writes |
 | Test maturity | Meets | **Meets** | QA-03 to QA-06 closed with tests: the four critical workflows now run through the browser |
 
 ## Known limitations of this verification
@@ -202,6 +205,6 @@ In order:
    that isn't signed in can do with its body; that order is kept).
 6. **QA-07** (owner and engineering, P3): put the requirements under
    document control. **QA-08**: closed on 19 December 2026 (targets agreed;
-   run `check:performance` on the production server at the rehearsal).
+   the check runs at the rehearsal: deployment guide, Part 9, step 3).
 7. Merge PR #253. Its race and regression tests already pass in CI on the
    PR (CI on `3130af58` (PR #253): 698 integration tests); merging runs them on `main` too.
