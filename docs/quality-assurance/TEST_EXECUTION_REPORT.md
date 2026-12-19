@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=5c857c3f0ca8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=7b1e2dfd8065 -->
 
 # Test execution report
 
@@ -621,9 +621,9 @@ holds a lock in the temp folder while it runs, touching it every 5 seconds;
 a lock untouched for 30 seconds was left by a run that died and is taken
 over. Whether the run passes or fails, it then puts back what it changed
 beyond its own records: the job-card setting, its browser and API sessions,
-its database connection and the lock, newest first. The records it made
-(accounts, a project, a plan, a card) stay, each marked with the run's id, as
-every browser spec leaves its own. CI runs the spec once, so it never waits there. After cubic's review
+its database connection and the lock, newest first. The records it made stay,
+as every browser spec leaves its own: the accounts and the project carry the
+run's id in their names, and the plan and the job card belong to that project. CI runs the spec once, so it never waits there. After cubic's review
 of `e4f865e0` (the lock outlived a failed set-up, and a slow run could pass
 for a dead one), on a fresh `afrinov_qa_qa06b_test`: the job-card spec three
 times, 3 / 3, the lock gone afterwards; the whole browser suite, 12 / 12. In the BP-11 spec a signer's remark carries the same tooltip as
