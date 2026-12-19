@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-19 by="Ntokozo Maselala" body=131642b9d59a -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-19 by="Ntokozo Maselala" body=f1deee1aec86 -->
 
 # Deployment
 
@@ -468,8 +468,13 @@ Cutover and go-live):
    - **The rehearsal on the production server:** don't run the check against
      it. The stock writes then can't be measured before go-live, which the
      performance gate requires, so going live needs an exception recorded in
-     `docs/engineering/EXCEPTIONS.md` (the gate, why, who accepts it, until
-     when), as `QUALITY_GATES.md` sets out for any gate. After go-live (Part
+     `docs/engineering/EXCEPTIONS.md` with every field `QUALITY_GATES.md`
+     asks of one: the gate (Performance); the reason (the rehearsal shares
+     the production server, so writes can't be measured safely); the
+     mitigating control (the read-only run below, and someone watching the
+     API log for refused stock writes, `Unhandled error` with an expired
+     transaction, in the first weeks); the accountable owner; and a review
+     date. After go-live (Part
      10), run the check read-only against production, before people start
      work, without `--writes` and without `PERF_THROWAWAY_DATABASE`. Exit 3,
      "Incomplete", means every page and export measured on the production host
