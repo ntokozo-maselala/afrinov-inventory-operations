@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=9e2a9fec06b2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=5c857c3f0ca8 -->
 
 # Test execution report
 
@@ -619,8 +619,11 @@ every active plan as of the morning it is given, so one run moved another's
 not-yet-started step and that run's fitter got an empty card. The spec now
 holds a lock in the temp folder while it runs, touching it every 5 seconds;
 a lock untouched for 30 seconds was left by a run that died and is taken
-over, and every step after taking the lock is undone in order if the run
-fails. CI runs the spec once, so it never waits there. After cubic's review
+over. Whether the run passes or fails, it then puts back what it changed
+beyond its own records: the job-card setting, its browser and API sessions,
+its database connection and the lock, newest first. The records it made
+(accounts, a project, a plan, a card) stay, each marked with the run's id, as
+every browser spec leaves its own. CI runs the spec once, so it never waits there. After cubic's review
 of `e4f865e0` (the lock outlived a failed set-up, and a slow run could pass
 for a dead one), on a fresh `afrinov_qa_qa06b_test`: the job-card spec three
 times, 3 / 3, the lock gone afterwards; the whole browser suite, 12 / 12. In the BP-11 spec a signer's remark carries the same tooltip as
