@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=f8dab4ee07d1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=9e2a9fec06b2 -->
 
 # Test execution report
 
@@ -35,7 +35,7 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | # | Experiment | Kind | Result |
 |---|---|---|---|
 | X-01 | Typecheck, lint, build, dependency audit, migration drift | Static | **Pass**: all exit 0; 0 vulnerabilities; 109 migrations, empty drift diff |
-| X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files). Latest, with the fixes' tests, CI on `5e1439b7` (PR #253): backend 1,665 / 1,665 |
+| X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files). Latest, with the fixes' tests, CI on `e4f865e0` (PR #253): backend 1,665 / 1,665 |
 | X-03 | Hostile-input probe, 275 of the 278 routes listed (281 exist: see [the correction](#correction-three-routes-the-route-list-missed)) | Robustness, security | **Fail on the baseline**: 175 × 500 on 66 routes, all from a NUL character or a double-decoded `%` (QA-01, QA-02); no other input caused a 5xx. **Pass after the fixes** (run 4, DELETE routes included): 64,580 requests, 0 × 5xx. See [Fixes](#fixes-qa-01-and-qa-02) |
 | X-04 | No-token sweep, every route listed | Authentication | **Pass**: 278 / 278 answer 401, or are public. The three routes the list missed: 401 in QA-03's tests |
 | X-05 | Role × route authorization sweep, 278 routes listed | Authorization | **Pass**: no role got a 2xx without the route's permission; 1,855 correct 403s. Not swept: the three routes the list missed |
@@ -44,8 +44,8 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | X-08 | Admin-floor race | Concurrency | **Pass**: 10 / 10 |
 | X-09 | Latency and load baseline | Performance | **Recorded**: no target exists to judge it (QA-08) |
 | X-10 | Overtime decision table | Business rules | **Pass**: 11 / 11 |
-| X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s). Latest, CI on `5e1439b7` (PR #253), with every test this verification added: 62 files, 696 / 696 |
-| X-12 | Browser suite (Playwright, real backend) | End-to-end | **Pass**: 8 / 8 (16 s). With QA-06's four workflow specs, locally: 12 / 12 |
+| X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s). Latest, CI on `e4f865e0` (PR #253), with every test this verification added: 62 files, 696 / 696 |
+| X-12 | Browser suite (Playwright, real backend) | End-to-end | **Pass**: 8 / 8 (16 s). Latest, with QA-06's four workflow specs, CI on `e4f865e0` (PR #253): 12 / 12 |
 | X-13 | Data integrity after all of the above | Integrity | **Pass**: every balance equals its ledger, none negative; five `check:*` scripts clean |
 | X-14 | Backup and restore drill | Recovery | **Pass in CI**, on a backend identical to the baseline |
 | X-15 | Security configuration | Security | **Pass**: headers, CORS allow-list, API docs gated by environment |
@@ -55,9 +55,9 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 
 | Source | Count | Passed | Failed | Notes |
 |---|---:|---:|---:|---|
-| Unit tests | 3,622 | 3,622 | 0 | At the baseline. Latest, CI on `5e1439b7` (PR #253): 3,626 (1,665 backend, 1,961 frontend) |
-| Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11. Latest, CI on `5e1439b7` (PR #253): 696 (670 + 10 for QA-01/02, 6 for QA-05, 2 for QA-04, 8 for QA-03) |
-| Browser tests | 8 | 8 | 0 | With QA-06's specs, locally: 12 |
+| Unit tests | 3,622 | 3,622 | 0 | At the baseline. Latest, CI on `e4f865e0` (PR #253): 3,626 (1,665 backend, 1,961 frontend) |
+| Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11. Latest, CI on `e4f865e0` (PR #253): 696 (670 + 10 for QA-01/02, 6 for QA-05, 2 for QA-04, 8 for QA-03) |
+| Browser tests | 8 | 8 | 0 | Latest, CI on `e4f865e0` (PR #253): 12 (8 + 4 for QA-06) |
 | Overtime decisions | 11 | 11 | 0 | |
 | Race repetitions | 6 runs × 7 tests, 10 Admin races | all | 0 | |
 | Probe requests (X-03 to X-06) | 68,908 | — | 175 server errors | Judged per request, not as test cases |
@@ -611,13 +611,19 @@ data as CI seeds it; the suite's own servers on ports 4720 and 5720
 | The four specs three times each, 12 workers | 10 / 12, **invalid**: two job-card runs fought over the morning job (below) |
 | The same, after the spec waits for another run of itself | job-card spec three times: 3 / 3; the four specs three times each on 4 workers: **12 / 12** |
 | Typecheck, lint (frontend) | exit 0 |
+| CI on `e4f865e0` (PR #253), browser job | **12 / 12** |
 
 **What the runs showed about the specs.** The job-card spec at first used one
 day for every run. The morning job issues a card to every worker and settles
 every active plan as of the morning it is given, so one run moved another's
 not-yet-started step and that run's fitter got an empty card. The spec now
-holds a lock in the temp folder while it runs; CI runs it once, so it never
-waits there. In the BP-11 spec a signer's remark carries the same tooltip as
+holds a lock in the temp folder while it runs, touching it every 5 seconds;
+a lock untouched for 30 seconds was left by a run that died and is taken
+over, and every step after taking the lock is undone in order if the run
+fails. CI runs the spec once, so it never waits there. After cubic's review
+of `e4f865e0` (the lock outlived a failed set-up, and a slow run could pass
+for a dead one), on a fresh `afrinov_qa_qa06b_test`: the job-card spec three
+times, 3 / 3, the lock gone afterwards; the whole browser suite, 12 / 12. In the BP-11 spec a signer's remark carries the same tooltip as
 the mark in the column, so the check looks for the mark itself.
 
 **What the runs showed about the system.** On 12 workers, three times each,

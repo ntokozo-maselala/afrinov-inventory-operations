@@ -12,7 +12,7 @@
 // backend's code: loaded by a computed path, so the frontend's typecheck
 // doesn't take in the backend.
 import { test, expect } from '@playwright/test';
-import { mkdir, rm, stat } from 'node:fs/promises';
+import { mkdir, rm, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -40,17 +40,19 @@ async function backendCode(): Promise<Backend> {
 /**
  * The morning job works on the whole database: it brings every active plan up to the morning it is told it is,
  * and issues a card to every worker. Two runs of this spec side by side would move each other's plan, so a
- * second waits for the first. A lock left by a run that died is taken over after five minutes.
+ * second waits for the first. The run holding the lock touches it every few seconds, so a lock untouched
+ * for half a minute was left by a run that died, and is taken over; a slow run is never mistaken for one.
  */
 async function oneAtATime(): Promise<() => Promise<void>> {
   const lock = resolve(tmpdir(), 'afrinov-e2e-job-cards.lock');
   for (const waitUntil = Date.now() + 240_000; ;) {
     try {
       await mkdir(lock);
-      return () => rm(lock, { recursive: true, force: true });
+      const beat = setInterval(() => { const now = new Date(); void utimes(lock, now, now).catch(() => {}); }, 5_000);
+      return async () => { clearInterval(beat); await rm(lock, { recursive: true, force: true }); };
     } catch {
       const age = await stat(lock).then((s) => Date.now() - s.mtimeMs, () => 0);
-      if (age > 300_000) await rm(lock, { recursive: true, force: true });
+      if (age > 30_000) await rm(lock, { recursive: true, force: true });
       else if (Date.now() > waitUntil) throw new Error(`Another run of this spec still holds ${lock}`);
       else await new Promise((settle) => setTimeout(settle, 250));
     }
@@ -65,12 +67,15 @@ test('a job card is filled in by its worker and agreed by the Workshop Manager',
   test.setTimeout(330_000); // with time to wait for another run of it
   const run = runId();
   const projectNumber = `E2E-JC-${run}`;
-  const release = await oneAtATime();
-  const { api: admin, dispose } = await adminApi();
-  const backend = await backendCode();
-  const before = (await backend.prisma.setting.findUnique({ where: { key: 'projects.jobCardsFrom' } }))?.value ?? '';
-  const closers: Array<() => Promise<void>> = [];
+  // Everything after the lock is undone in order, set-up included, so a failure anywhere still releases it.
+  const closers: Array<() => Promise<void>> = [await oneAtATime()];
   try {
+    const { api: admin, dispose } = await adminApi();
+    closers.push(dispose);
+    const backend = await backendCode();
+    closers.push(() => backend.prisma.$disconnect());
+    const before = (await backend.prisma.setting.findUnique({ where: { key: 'projects.jobCardsFrom' } }))?.value ?? '';
+    closers.push(async () => { await backend.prisma.setting.update({ where: { key: 'projects.jobCardsFrom' }, data: { value: before } }); });
     // Set-up: a fitter who signs in, their HR, their Workshop Manager, and a plan with 4 h of cutting on the day.
     const manager = await person(admin, run, 'Workshop', ['WORKSHOP_MANAGER']);
     const hrPerson = await person(admin, run, 'HR', ['HR']);
@@ -141,10 +146,7 @@ test('a job card is filled in by its worker and agreed by the Workshop Manager',
     const asLine = worker.page.getByText('Approved', { exact: true }).locator('..').filter({ hasText: '4 h worked' });
     await expect(inFull.or(asLine).first()).toBeVisible();
   } finally {
-    for (const close of closers.reverse()) await close();
-    await backend.prisma.setting.update({ where: { key: 'projects.jobCardsFrom' }, data: { value: before } });
-    await backend.prisma.$disconnect();
-    await dispose();
-    await release();
+    // Newest first, the lock last; one that fails doesn't stop the rest, nor hide the test's own failure.
+    for (const close of closers.reverse()) await close().catch((err: unknown) => console.error('Clean-up step failed:', err));
   }
 });

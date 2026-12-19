@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=1720f59e2cc6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=f9e6e8853688 -->
 
 # Defect register
 
@@ -160,13 +160,13 @@ through the API what the server stored:
 |---|---|---|---|
 | `issue-and-confirm.spec.ts` | BP-02 | A store controller issues 3 of an item to a worker; the worker checks the slip and confirms it with their PIN on the same screen | One slip, to the worker, issued by the store controller, one line of 3; receipt `PIN` signed by the worker; 47 left of 50; the screen then offers "47 each on hand" |
 | `project-issue-approval.spec.ts` | BP-03 | The store controller asks for 5 for a project; the Workshop Manager approves 4 with a note on Issues to approve | A request of 5, nothing moved while it waited; then approved at 4, by the Workshop Manager, with the note; 16 left of 20 held for the project; one slip of 4 confirmed by `APPROVAL`; the Approved list shows "(approved 4 each)" |
-| `job-card-to-approved-day.spec.ts` | BP-09 | The fitter fills in 4 h, finished, and sends the card; the Workshop Manager agrees on To approve | The card sent at 240 min, then approved; the step at 100 %, started and finished that day; 4 h booked to the project; the fitter's page shows the card approved |
+| `job-card-to-approved-day.spec.ts` | BP-09 | On My job card, the fitter fills in the timesheet beside their job card (4 h, finished) and sends it for approval; the Workshop Manager approves the timesheet on To approve | The job card's timesheet sent at 240 min, then approved; the step at 100 %, started and finished that day; 4 h booked to the project; the fitter's page shows it approved |
 | `sign-quality-plan.spec.ts` | BP-11 | The Workshop Manager approves the plan and signs column A with a remark; the Quality Engineer, offered only column B, signs it; the client's person signs C | The plan approved at Rev 0; a sign-off per column, each by its own party, the remark kept; three `SIGN` entries on the audit log; every signer's screen shows the three marks |
 
 A job card is issued by the backend's morning job, not through the API, so
 that spec runs the job (loaded by a computed path, so the frontend's typecheck
 doesn't take in the backend) on a past working day, as the integration suite
-does, and runs one at a time: the job settles every active plan as of the
+does, and runs one at a time, under a lock it keeps alive while it runs: the job settles every active plan as of the
 morning it is given, so two runs side by side moved each other's plan.
 
 **Can they fail?** Six faults of the kind this finding names, each put in the
