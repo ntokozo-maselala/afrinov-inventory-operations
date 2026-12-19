@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-006</b></td>
 <td align="center"><b><i>Quality gates</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-11-27 by="Ntokozo Maselala" body=e0595215f516 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-19 by="Ntokozo Maselala" body=102bee6d2e5f -->
 
 # Quality gates
 
@@ -35,6 +35,7 @@ reproduced locally with the same commands.
 | Workflow lint | `actionlint` | Exit 0 | Local / review | Advisory |
 | Document control | `npm run docs:test` and `npm run docs:check` | All pass; every controlled document's header current | Every PR / push | Block |
 | Relative links | `npm run docs:links` | — | Every PR / push | Advisory only |
+| Performance | `npm run check:performance --workspace=@afrinov/backend` | Every target in "Performance targets" below met (exit 0) | Before go-live, on the production server's rehearsal stack (deployment guide, Part 9); again after a change that may slow a page, an export or a stock write | Blocks go-live. Not in CI: it measures a host, and CI's shared runners vary too much to judge one |
 
 ## Where each gate runs
 
@@ -92,6 +93,45 @@ gitleaks detect --source . --redact --no-banner \
 | Dependency audit | The advisory's package and severity; check whether a patched version exists in range |
 | Secret scan | The file, line and commit in the report. **Do not paste the value anywhere.** If it is real: rotate, then remove |
 | Document control | The files it names. Run `npm run docs:stamp` and commit what it writes; never edit a header by hand. See `docs/document-control/README.md` |
+
+## Performance targets
+
+Agreed by the owner on 19 December 2026 (QA-08). On a developer's laptop all
+reads together came to about a fifth of the read target, which leaves room
+for a smaller server and a larger database; the slowest pages came closer
+(484 ms under stress), so they are the ones to watch
+(`docs/quality-assurance/TEST_EXECUTION_REPORT.md`, QA-08). The figures live in code too
+(`src/shared/performance-targets.ts`, which `check:performance` judges by):
+change both together.
+
+| What | Target |
+|---|---|
+| The load | 25 people at once for 60 s, each opening a page about every 2 s |
+| Page reads | 95 in 100 answered within **500 ms**, for every page and for all pages together |
+| Exports (spreadsheets and PDFs) | Each answered within **10 s** |
+| Stock writes during the load | 95 in 100 within **1 s** |
+| Failures | **None**: a request with no answer, or with an answer of 400 or above (a 429 from the rate limit included), misses the targets |
+
+The pages are the ones people open most: the item, stock, movement, order,
+supplier, project, recipient, quality plan and settings lists, and the
+Dashboard's summaries. The pace keeps one machine running the check under the
+production rate limit (1,000 requests a minute from one address), as 25
+people on 25 machines would be.
+
+**Running it.** The check signs in once (an Admin, so every page opens) and
+only reads unless asked to write:
+
+```sh
+PERF_API_URL=https://<host>/api/v1 PERF_EMAIL=<admin> PERF_PASSWORD=<password> \
+  npm run check:performance --workspace=@afrinov/backend
+```
+
+`--writes` adds the stock writes, one request in ten, all on one new item (the
+worst case for its balance lock). It creates records, so it is refused unless
+`PERF_THROWAWAY_DATABASE=yes`: use it only on a stack that is deleted
+afterwards, such as the rehearsal. `--think-ms 0` runs the same load with no
+pause, a stress run for a stack with its rate limits raised. Never put the
+password in a script or a commit.
 
 ## Exceptions
 

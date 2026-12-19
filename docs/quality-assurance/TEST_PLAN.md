@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-19 by="Ntokozo Maselala" body=38c150693250 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-19 by="Ntokozo Maselala" body=b37276788e26 -->
 
 # Master test plan
 
@@ -59,7 +59,7 @@ So this plan does two things:
 | Business workflows driven through the browser | At the baseline the browser suite held 8 tests of sign-in and failure handling; writing workflow specs was new development, not verification. Since 19 December 2026, at the owner's request, four workflows run through the browser (BP-02, BP-03, BP-09, BP-11, QA-06); the other ten are verified through the API only | A Playwright spec for each of the other workflows that matter, as they are next changed |
 | Penetration test by a third party | Outside the means of this exercise | An independent tester |
 | Two API processes at once | The supported deployment is one process; scheduled jobs run inside it | Decision on scaling first |
-| Load beyond 25 simultaneous users | The business has one store controller and a workshop of tens | An agreed service level (QA-08) |
+| Load beyond 25 simultaneous users | The business has one store controller and a workshop of tens | The targets agreed on 19 December 2026 are set at 25 people (QA-08); a larger target would need a new decision |
 | Restore on the production host | Same as OPS-01 | The host |
 
 ## 3. Environment and safety
@@ -100,7 +100,7 @@ So this plan does two things:
 | Client fence | P5: a client-only account on 276 of the 278 routes. Not called: `POST /auth/logout` and `POST /auth/password`, which are inside the fence and would end or change the probe's own sign-in; they are part of the authentication contract, tested elsewhere: sign-out in `controls.real-http.test.ts`, `housekeeping.real-http.test.ts`, `auth.routes.test.ts` and the browser's `sign-out.spec.ts`; a password change in `auth.routes.test.ts` | 403 outside the fence (`shared/client-fence.ts`); their own project only |
 | Robustness | P3, as Admin: hostile path ids (10) on every GET route with a parameter, and (in the rerun after the fixes) every DELETE route; query values (18 × 25 parameter names) on every GET route; bodies (7) on every POST, PUT and PATCH route. Not called: `POST /auth/logout`, `POST /auth/password` and `POST /users/:id/password`, which would end or change the probe's own sign-in | No 5xx, no timeout; a 4xx with the error envelope |
 | Browser | Existing Playwright suite | Its assertions |
-| Performance | Latency of every probe request; a 60-second load baseline with 10 and 25 virtual users | Recorded, not judged: no target exists (QA-08) |
+| Performance | Latency of every probe request; a 60-second load baseline with 10 and 25 virtual users | Recorded, not judged at the time: no target existed. Judged since QA-08's targets: met |
 | Recovery | Backup and restore drill | Ran in CI on the last backend change; not re-run locally (see the execution report) |
 
 Equivalence classes for the hostile inputs: valid-looking but unknown UUIDs,

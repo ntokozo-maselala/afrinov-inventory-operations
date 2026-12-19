@@ -1,0 +1,140 @@
+// Measures the system against its performance targets (QA-08) and says
+// whether it meets them: docs/engineering/QUALITY_GATES.md, "Performance
+// targets". Exits 0 when every target is met, 1 when one is missed, 2 when the
+// run couldn't start.
+//
+//   PERF_API_URL=https://oms.example/api/v1 PERF_EMAIL=… PERF_PASSWORD=… \
+//     npm run check:performance --workspace=@afrinov/backend
+//
+// It signs in once as the account given and, by default, only reads: the
+// pages people open most, at PERFORMANCE_TARGETS.users people at once, then
+// every export once. So it may be run on the production host before go-live.
+// Use an account that sees every page (an Admin), or the pages it may not
+// open count as failures.
+//
+// Options:
+//   --users N      people at once (default the target, 25)
+//   --seconds N    how long the load runs (default 60)
+//   --think-ms N   each person's pause between pages (default 2000; 0 for a
+//                  stress run, which a production rate limit will throttle)
+//   --writes       also post stock adjustments, one request in ten, all on one
+//                  new item, as the worst case for its balance lock. Writes
+//                  records, so it is refused unless PERF_THROWAWAY_DATABASE=yes
+//                  says the API runs on a database that may be thrown away.
+import { randomUUID } from 'node:crypto';
+import { saDayOf } from '../src/shared/dates.js';
+import { PERFORMANCE_TARGETS, judge, type Sample } from '../src/shared/performance-targets.js';
+
+/** The pages people open most: lists, summaries and the Dashboard's figures. */
+export const READS = [
+  '/materials?limit=50', '/materials/summary', '/reports/current-stock', '/inventory-transactions?limit=50',
+  '/inventory-transactions/summary', '/projects', '/purchase-orders?limit=50', '/suppliers?limit=50',
+  '/reports/stock-value', '/reports/low-stock', '/slips/unconfirmed/summary', '/job-cards/waiting',
+  '/timesheets/waiting', '/quality-plans', '/settings', '/recipients',
+];
+
+/** This month so far, in South African days, as Timesheets opens on. */
+const today = saDayOf(new Date());
+const monthSoFar = `from=${today.slice(0, 8)}01&to=${today}`;
+
+/** Every export, as the Reports, Movements and Timesheets pages ask for them. */
+export const EXPORTS = [
+  '/inventory-transactions/export', '/reports/inventory/export?format=xlsx', '/reports/consumption/export',
+  '/reports/month-end/export', '/reports/reorder-list/export', '/reports/procurement-savings/export',
+  `/job-cards/timesheets/export?${monthSoFar}`,
+];
+
+function option(name: string, fallback: number): number {
+  const at = process.argv.indexOf(`--${name}`);
+  if (at < 0) return fallback;
+  const value = Number(process.argv[at + 1]);
+  if (!Number.isFinite(value) || value < 0) throw new Error(`--${name} needs a number`);
+  return value;
+}
+
+function required(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`${name} is required`);
+  return value;
+}
+
+async function main(): Promise<number> {
+  const base = required('PERF_API_URL').replace(/\/+$/, '');
+  const users = option('users', PERFORMANCE_TARGETS.users);
+  const seconds = option('seconds', PERFORMANCE_TARGETS.seconds);
+  const thinkMs = option('think-ms', PERFORMANCE_TARGETS.thinkMs);
+  const writes = process.argv.includes('--writes');
+  if (writes && process.env.PERF_THROWAWAY_DATABASE !== 'yes') {
+    throw new Error('--writes posts stock adjustments: set PERF_THROWAWAY_DATABASE=yes only for an API on a database that may be thrown away');
+  }
+
+  const signIn = await fetch(`${base}/auth/login`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: required('PERF_EMAIL'), password: required('PERF_PASSWORD') }),
+  });
+  if (signIn.status !== 200) throw new Error(`Signing in answered ${signIn.status}`);
+  const token = ((await signIn.json()) as { token: string }).token;
+  const headers = { authorization: `Bearer ${token}` };
+
+  const samples: Sample[] = [];
+  async function timed(label: string, kind: Sample['kind'], send: () => Promise<Response>): Promise<number> {
+    const started = performance.now();
+    let status = 0;
+    try {
+      const res = await send();
+      await res.arrayBuffer();
+      status = res.status;
+    } catch {
+      status = 0;
+    }
+    samples.push({ label, kind, ms: performance.now() - started, status });
+    return status;
+  }
+  const post = (path: string, body: unknown) => fetch(`${base}${path}`, {
+    method: 'POST', headers: { ...headers, 'content-type': 'application/json', 'idempotency-key': randomUUID() }, body: JSON.stringify(body),
+  });
+
+  // For --writes: an item of its own with enough stock, priced so its adjustments post at once.
+  let stock: { materialId: string; locationId: string } | null = null;
+  if (writes) {
+    const run = randomUUID().slice(0, 8);
+    const location = (await (await post('/locations', { name: `Performance check ${run}`, type: 'RACK' })).json()) as { id: string };
+    const material = (await (await post('/materials', { sku: `PERF-${run}`, name: `Performance check ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', unitCost: 0.01 })).json()) as { id: string };
+    const opening = await post('/inventory-adjustments', { materialId: material.id, locationId: location.id, quantity: 90_000, reasonCode: 'FOUND', reasonNote: 'Performance check opening stock' });
+    if (opening.status !== 201) throw new Error(`The check's opening stock answered ${opening.status}`);
+    stock = { materialId: material.id, locationId: location.id };
+  }
+
+  console.log(`Load: ${users} people at once for ${seconds} s, a page every ${thinkMs} ms each${writes ? ', one request in ten a stock write' : ''}, on ${base}`);
+  const until = Date.now() + seconds * 1000;
+  const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms));
+  await Promise.all(Array.from({ length: users }, async (_, person) => {
+    // Spread the start, as people don't all click in the same instant.
+    await pause(Math.random() * thinkMs);
+    for (let n = 0; Date.now() < until; n++) {
+      if (stock && n % 10 === 9) {
+        await timed('POST /inventory-adjustments', 'write', () => post('/inventory-adjustments', { ...stock, quantity: -1, reasonCode: 'DAMAGE', reasonNote: 'Performance check' }));
+      } else {
+        const path = READS[(person + n) % READS.length]!;
+        await timed(path, 'read', () => fetch(`${base}${path}`, { headers }));
+      }
+      if (thinkMs) await pause(thinkMs * (0.5 + Math.random()));
+    }
+  }));
+
+  console.log('Exports, one at a time');
+  for (const path of EXPORTS) await timed(path, 'export', () => fetch(`${base}${path}`, { headers }));
+
+  const verdict = judge(samples);
+  const line = (r: { label: string; n: number; p50: number; p95: number; max: number; failed: number; measured: number; target: number; ok: boolean }) =>
+    `${r.ok ? 'ok  ' : 'MISS'} ${r.label.padEnd(40)} n=${String(r.n).padStart(5)}  p50=${Math.round(r.p50)}  p95=${Math.round(r.p95)}  max=${Math.round(r.max)}  failed=${r.failed}  ${Math.round(r.measured)} ms against ${r.target} ms`;
+  for (const r of verdict.rows) console.log(line(r));
+  if (verdict.reads) console.log(line(verdict.reads));
+  console.log(verdict.ok ? 'Every performance target is met.' : 'A performance target is missed: see MISS above.');
+  return verdict.ok ? 0 : 1;
+}
+
+main().then((code) => process.exit(code), (err: unknown) => {
+  console.error(`The check could not run: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(2);
+});

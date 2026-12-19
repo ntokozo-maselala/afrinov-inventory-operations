@@ -56,6 +56,12 @@ inactive items still holding stock, run
 `npm run check:item-status --workspace=@afrinov/backend` (read-only).
 To see how slips were confirmed by the people collecting them, and which still
 wait, run `npm run check:receipts --workspace=@afrinov/backend` (read-only).
+To measure a running API against the performance targets (QA-08,
+`docs/engineering/QUALITY_GATES.md`), run
+`npm run check:performance --workspace=@afrinov/backend` with `PERF_API_URL`,
+`PERF_EMAIL` and `PERF_PASSWORD` set (read-only; `--writes` only on a stack
+that is deleted afterwards, with `PERF_THROWAWAY_DATABASE=yes`). A change to a
+target goes in `src/shared/performance-targets.ts` and that page together.
 
 Integration tests need a real Postgres and a throwaway database. See
 `apps/backend/README.md` ("Running it locally") and `.github/workflows/backend-ci.yml`

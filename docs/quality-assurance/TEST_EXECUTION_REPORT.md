@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=c685d95facda -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=c6435e75b68a -->
 
 # Test execution report
 
@@ -44,7 +44,7 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | X-06 | Client fence, every route listed | Authorization | **Pass**: 276 / 276 as expected; own project 200, another's 403. The three routes the list missed refuse a client account (QA-03's tests) |
 | X-07 | Decision races (new suite) and a mutation run | Concurrency, integrity | **Pass**: 7 / 7, six runs; the suite catches a removed lock |
 | X-08 | Admin-floor race | Concurrency | **Pass**: 10 / 10 |
-| X-09 | Latency and load baseline | Performance | **Recorded**: no target exists to judge it (QA-08) |
+| X-09 | Latency and load baseline | Performance | **Recorded**: no target existed to judge it (QA-08). Since QA-08's targets: **Pass**, every target met; see [QA-08](#qa-08-performance-targets-and-their-check) |
 | X-10 | Overtime decision table | Business rules | **Pass**: 11 / 11 |
 | X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s). Latest, CI on `48002217` (PR #253), with every test this verification added: 63 files, 698 / 698 |
 | X-12 | Browser suite (Playwright, real backend) | End-to-end | **Pass**: 8 / 8 (16 s). Latest, with QA-06's four workflow specs, CI on `48002217` (PR #253): 12 / 12 |
@@ -694,6 +694,40 @@ arrives through the API.
 | CI on `48002217` (PR #253), integration job | **63 files, 698 / 698** |
 
 **Conclusion.** Supported. QA-09 is fixed.
+
+## QA-08: Performance targets and their check
+
+On 19 December 2026, at the owner's request. The targets are in
+`docs/engineering/QUALITY_GATES.md`, "Performance targets"; the check is
+`npm run check:performance --workspace=@afrinov/backend`.
+
+**Procedure.** A fresh `afrinov_qa_qa08_test`, migrated and seeded with demo
+data as CI seeds it; a throwaway API on `127.0.0.1:4712`. The check signed in
+as the seeded Admin and ran with `--writes` (`PERF_THROWAWAY_DATABASE=yes`).
+
+| Run | Rate limits | Result |
+|---|---|---|
+| Target load: 25 people, a page about every 2 s, 60 s, one request in ten a write | Production's (1,000 a minute, 5 sign-ins) | Exit 1, **correctly**: the timesheet export answered 400, as it needs a date range the check hadn't sent. Every page and write met its target |
+| The same, the check now asking for this month | Production's | **Exit 0, every target met**: 669 reads, p95 92 ms, max 674 ms; the slowest page, the Movements list, p95 416 ms; 60 writes, p95 457 ms, max 1,714 ms; 7 exports, the slowest 94 ms; nothing failed or throttled |
+| Stress: no pause between pages | Raised | **Exit 0**: 7,305 reads, p95 326 ms, max 932 ms; the slowest page, Job cards waiting, p95 484 ms; 802 writes, all on one item, p95 828 ms, max 1,398 ms; nothing failed |
+
+The judging is unit-tested (`src/shared/performance-targets.test.ts`, 7
+tests): nearest-rank percentiles, a single failed or throttled request failing
+a run, each page judged alone and all reads together, an export by its
+slowest answer, and an empty run failing.
+
+**The margin.** Taken together, reads are well inside the target. Page by
+page they are not: at the target pace each page gets about 40 requests, so
+its p95 is close to its slowest answer, and one slow answer moves it (the
+Movements list's 416 ms). In the stress run the slowest page came within
+16 ms of the target. The pages to watch on the production server are the
+Movements list, Job cards waiting, the stock value and the low-stock report.
+
+**Not measured.** The production server; memory and CPU of the process;
+the screens' own load time.
+
+**Conclusion.** Supported on a developer machine. QA-08 is closed; the
+production run is part of the rehearsal (deployment guide, Part 9, step 3).
 
 ## Correction: three routes the route list missed
 

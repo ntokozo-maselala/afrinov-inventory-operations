@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=024b9c1cce86 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=7a8de5dacfcc -->
 
 # System verification and release assessment
 
@@ -84,7 +84,7 @@ training, the parallel run against the workbook, and the production import.
 | Routes called by the integration suite | 248 of 278 (89%) at the baseline: 241 of the 271 literal routes, and all 7 template (decision) routes. 252 of 278 (91%) with QA-05's tests. On the corrected count, 255 of 281 (91%): the three quality uploads the route list missed are called through `fetch`. The 26 left are all reads. QA-03's sweep sends a request to every route but the three public ones, but only without signing in, so it isn't counted here |
 | Requirements | 188 functional: 172 verified by integration, 15 by unit or structure, 1 partial (RPT-06), 0 unverified. 47 non-functional checked by their own experiments |
 | Defects | 3 found (QA-01 Low, QA-02 Medium, QA-09 Low), all fixed and verified; 0 open; 0 Critical, 0 High |
-| Test gaps and process findings | 6 (QA-03 to QA-08); QA-03 to QA-06 closed with tests |
+| Test gaps and process findings | 6 (QA-03 to QA-08); QA-03 to QA-06 closed with tests, QA-08 with agreed targets and a check that measures them |
 | Decisions needed from the owner | 5 (RQ-1 to RQ-5) |
 
 ## Critical workflow results
@@ -145,8 +145,12 @@ TD-014 (reads open to any signed-in person).
 - At 25 simultaneous users on a developer machine, reads have a p95 of
   34–126 ms.
 - Writes to one stock row queue on its lock, with a p95 of 280 ms.
-- There are no errors and no target to judge against (QA-08).
-- Production hardware is untested.
+- There are no errors. Since 19 December there are targets (QA-08), and
+  `check:performance` meets every one on a developer machine: all reads p95
+  92 ms against 500, the slowest page 416 ms (484 ms under stress), writes
+  p95 457 ms against 1,000, exports under 0.1 s against 10 s. Page by page
+  the margin is small.
+- Production hardware is untested: the check runs there at the rehearsal.
 
 **Reliability and recovery:**
 
@@ -164,7 +168,7 @@ ENG-012's table stands. This verification changes only these rows:
 | Functional correctness | Meets | **Meets** | Re-verified on the new baseline, which adds Quality, Project Control and job cards |
 | Security | Conditional | **Conditional** (QA-01/02 fixed) | The probe and sweeps now cover 278 of the 281 routes, not 186; the other three are the quality uploads, covered by tests instead |
 | Data integrity | Meets, with recorded debt | **Meets, with recorded debt** | New race evidence on approvals and the Admin floor |
-| Performance | Adequate for the expected load | **Adequate for the expected load** | First load baseline: 25 users, 0 errors |
+| Performance | Adequate for the expected load | **Meets its targets on a developer machine** | Targets agreed (QA-08); every one met at 25 users, though the slowest pages came close (484 ms against 500 under stress); the production server is measured at the rehearsal |
 | Test maturity | Meets | **Meets** | QA-03 to QA-06 closed with tests: the four critical workflows now run through the browser |
 
 ## Known limitations of this verification
@@ -196,7 +200,8 @@ In order:
 5. **QA-03, QA-04, QA-05**: closed with tests on 18 and 19 December 2026
    (the Admin-floor race, the three untested writes, and what a request
    that isn't signed in can do with its body; that order is kept).
-6. **QA-07, QA-08** (owner and engineering, P3): put the requirements under
-   document control; agree performance targets.
+6. **QA-07** (owner and engineering, P3): put the requirements under
+   document control. **QA-08**: closed on 19 December 2026 (targets agreed;
+   run `check:performance` on the production server at the rehearsal).
 7. Merge PR #253. Its race and regression tests already pass in CI on the
    PR (CI on `48002217` (PR #253): 698 integration tests); merging runs them on `main` too.

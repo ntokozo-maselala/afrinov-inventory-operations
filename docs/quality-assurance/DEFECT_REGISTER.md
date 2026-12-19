@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=12af489cc83a -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=e3fa43af564a -->
 
 # Defect register
 
@@ -35,7 +35,7 @@ soon, P3 when convenient, P4 informational.
 | QA-05 | Three write routes had no integration test | Test gap | Low | P3 | Closed: tests added |
 | QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Closed: four workflow specs added |
 | QA-07 | The requirements aren't in the repository and predate the last six pull requests | Process | Informational | P3 | Open |
-| QA-08 | No performance targets exist | Process | Informational | P3 | Open |
+| QA-08 | No performance targets exist | Process | Informational | P3 | Closed: targets agreed, a check measures them |
 | QA-09 | A stock write that waits more than 5 seconds inside its transaction is refused with 500 | Defect | Low | P3 | Fixed, verified |
 
 Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
@@ -197,6 +197,35 @@ verification measured a baseline (execution report, X-09) but can't judge it.
 reads at 25 simultaneous users on the production host; exports under 10 s.
 These are about ten times the baseline measured here, which leaves room for a
 smaller server and a larger database.
+
+**Decision** (19 December 2026, the owner, by asking for QA-08 to be fixed):
+the recommended targets, made exact, and one added for stock writes after
+QA-09. 25 people at once for 60 s, each opening a page about every 2 s;
+every page read and all reads together p95 within 500 ms; every export within
+10 s; stock writes p95 within 1 s; no request failed (a 429 included). Written
+in `docs/engineering/QUALITY_GATES.md`, "Performance targets", with a gate row
+that blocks go-live.
+
+**The check:** `npm run check:performance --workspace=@afrinov/backend`
+(`scripts/check-performance.ts`), judged by `src/shared/performance-targets.ts`
+(unit-tested, 7 tests). It reads 16 common pages and every export, and with
+`--writes` (refused unless the database may be thrown away) posts stock
+writes. Exit 0 when every target is met. The deployment guide runs it on the
+rehearsal stack before go-live (Part 9, step 3).
+
+**Measured** on a throwaway API with a fresh, seeded database, on the
+verifier's laptop: at the target load, under the production rate limits, every
+target met (all reads p95 92 ms, the slowest page p95 416 ms, writes p95
+457 ms, the slowest export 94 ms, nothing failed); as a stress run with no
+pause, still met (reads p95 326 ms, the slowest page p95 484 ms, writes on one
+item p95 828 ms). Page by page the margin is small: each page gets about 40
+requests at the target pace, so one slow answer moves its p95. The first run missed one target, correctly: the
+timesheet export answered 400 without a date range, as the check had asked
+without one; the check now asks for this month, as the page does.
+
+**Still to do:** the run on the production server (OPS-01), at the rehearsal.
+
+**Status:** closed.
 
 ## QA-09: A stock write that waits more than 5 seconds inside its transaction is refused with 500
 

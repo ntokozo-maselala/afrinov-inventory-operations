@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-004</b></td>
 <td align="center"><b><i>Deployment</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-14 by="Ntokozo Maselala" body=15fdfb372931 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-19 by="Ntokozo Maselala" body=b6bba193f23a -->
 
 # Deployment
 
@@ -445,10 +445,25 @@ Cutover and go-live):
    Parts 2 to 5 with `SEED_DEMO_DATA` unset.
 2. Run the import into it (Part 10, steps 10.2 to 10.5) and work in it beside
    the workbook for two weeks.
-3. At the go/no-go meeting, check the go-live gate in the roadmap. Then
+3. At the end of the parallel run, before the go/no-go meeting, run the
+   performance check against the rehearsal stack, writes included (they add
+   a test item and its adjustments, which go when the stack is deleted). Run
+   it on the production server, or one like it, so it measures that host:
+
+   ```sh
+   PERF_API_URL=https://<rehearsal address>/api/v1 PERF_EMAIL=<admin> \
+     PERF_PASSWORD=<password> PERF_THROWAWAY_DATABASE=yes \
+     npm run check:performance --workspace=@afrinov/backend -- --writes
+   ```
+
+   It ends with "Every performance target is met." (exit 0); a line marked
+   MISS names what was slow or failed. The targets are in
+   `docs/engineering/QUALITY_GATES.md`, "Performance targets". Never run
+   `--writes` against production.
+4. At the go/no-go meeting, check the go-live gate in the roadmap. Then
    delete the rehearsal stack, its database included.
 
-- [ ] Rehearsal done, go-live gate passed, rehearsal deleted
+- [ ] Rehearsal done, performance targets met, go-live gate passed, rehearsal deleted
 
 ---
 
