@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-006</b></td>
 <td align="center"><b><i>Test execution report</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-18 by="Ntokozo Maselala" body=acb3a9d03847 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=06c2c6ef8098 -->
 
 # Test execution report
 
@@ -322,9 +322,11 @@ the arithmetic: RQ-1 to RQ-5.
   `test:integration`: **58 files, 663 / 663, 297 s**, exit 0.
 - **Run 2**, with X-07's suite added, on the new `afrinov_qa_it2_test`:
   **59 files, 670 / 670, 251 s** (265 s with migrate and seed), exit 0.
-- **Latest**, with the tests added for QA-01, QA-02, QA-04 and QA-05: locally
-  on a fresh `afrinov_qa_qa04b_test`, 61 files, 688 / 688; and in CI on `107c1bed` (PR #253),
+- With the tests added for QA-01, QA-02, QA-04 and QA-05: locally on a fresh
+  `afrinov_qa_qa04b_test`, 61 files, 688 / 688; and in CI on `107c1bed` (PR #253),
   the "Backend: integration tests (real Postgres)" job, **61 files, 688 / 688**.
+- **Latest**, with QA-03's 7 tests as well: locally on a fresh
+  `afrinov_qa_qa03full_test`, **62 files, 695 / 695** (320 s).
 
 These suites are the end-to-end workflow evidence for BP-01 to BP-14. Each
 signs in real accounts over HTTP, runs a business process step by step against
@@ -538,6 +540,44 @@ failed on the missing audit row, the fault put in.
 
 **Coverage after.** 252 of 278 routes (245 of 271 literal, all 7 template);
 the 26 left are all reads.
+
+## QA-03: Tests for a request's body before sign-in
+
+Added on 19 December 2026, at the owner's request. The order QA-03 records is
+kept: most routes check sign-in in `preHandler`, after the body is parsed.
+
+**What the tests hold.** `integration/body-before-sign-in.real-http.test.ts`,
+7 tests. The routes are collected as the server registers them, so a new route
+is covered without a change to the test.
+
+| Test | Holds |
+|---|---|
+| Routes known | The three public routes exist; more than 100 write routes seen |
+| Sign-in on every route | Every route but `GET /health`, `GET /health/ready` and `POST /auth/login` has `authenticate` in its own `onRequest` or `preHandler` |
+| Large bodies | All five routes allowed more than 1 MB have `authenticate` in `onRequest` |
+| No-token sweep | All 278 signed-in routes answer 401 `UNAUTHENTICATED` to a well-formed request; no rows written |
+| Bad bodies | 140 write routes × 7 bodies without a token: only 400, 401 or 415, each in the error envelope with a request id; no rows written |
+| Size | 1 MB + 10 bytes to `POST /locations`: 413 `PAYLOAD_TOO_LARGE`. 8 MB to each large route: 401 |
+| The order | Forged token: malformed JSON to `POST /locations` is 400, `{}` is 401. DELETE with a JSON content type and no body is 400, without one 401. A large route is 401 even with malformed JSON |
+
+"No rows written" compares the counts of audit entries, ledger lines, users
+and locations before and after the sweep.
+
+**Can they fail?** Each fault was put in the source, the file run, and the
+source restored (`git checkout`):
+
+| # | Fault put in | Result |
+|---|---|---|
+| M1 | `authenticate` removed from `DELETE /locations/:id` | First version of the file: **not caught**, the route still answered 401 because `requirePermission` refuses a request nobody signed in (but it skips the account checks: deactivated, signed out, password changed). The "Sign-in on every route" test was added for it, and it was caught: `['DELETE /api/v1/locations/:id']` |
+| M2 | The RFQ quotation file checks sign-in in `preHandler` (after reading up to 10 MB) | Caught by "Large bodies" |
+| M3 | Fastify's own refusals answered as 500 | Caught by "Bad bodies" (405 wrong answers), "Size" and "The order" |
+
+**Results.** Typecheck and lint exit 0. On a fresh `afrinov_qa_qa03_test`,
+7 / 7. Full integration suite on a fresh `afrinov_qa_qa03full_test`:
+**62 files, 695 / 695** (320 s).
+
+**Conclusion.** Supported. QA-03 is closed: the order is kept, and the
+tests hold what makes it harmless.
 
 ## Reproduction
 

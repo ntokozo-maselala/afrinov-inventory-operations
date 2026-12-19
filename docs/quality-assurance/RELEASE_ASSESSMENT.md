@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-003</b></td>
 <td align="center"><b><i>System verification and release assessment</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-18 by="Ntokozo Maselala" body=90858df890b1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=e5ebe52aa196 -->
 
 # System verification and release assessment
 
@@ -74,12 +74,12 @@ training, the parallel run against the workbook, and the production import.
 | Measure | Value |
 |---|---|
 | Automated tests run | At the baseline, 4,300 (1,661 backend unit, 1,961 frontend unit, 670 integration, 8 browser). Latest, CI on `107c1bed` (PR #253), with every test this verification added: **4,322** (1,665 backend unit, 1,961 frontend unit, 688 integration, 8 browser). 0 failed |
-| New tests written and run | 7 race tests (six runs each, one mutation run), 11 overtime decisions, 10 Admin-floor races; for the fixes, 10 integration and 4 unit regression tests; for QA-04 and QA-05, 2 race and 6 integration tests |
+| New tests written and run | 7 race tests (six runs each, one mutation run), 11 overtime decisions, 10 Admin-floor races; for the fixes, 10 integration and 4 unit regression tests; for QA-04 and QA-05, 2 race and 6 integration tests; for QA-03, 7 integration tests |
 | Probe requests | 68,908 over 278 routes and 16 roles; 175 server errors, all QA-01/02. After the fixes, the hostile-input phase again: 64,580 requests over 275 routes, 0 server errors |
-| Routes called by the integration suite | 248 of 278 (89%) at the baseline: 241 of the 271 literal routes, and all 7 template (decision) routes. 252 of 278 (91%) with QA-05's tests; the 26 left are all reads |
+| Routes called by the integration suite | 248 of 278 (89%) at the baseline: 241 of the 271 literal routes, and all 7 template (decision) routes. 252 of 278 (91%) with QA-05's tests; the 26 left are all reads. QA-03's sweep sends a request to every route, but only without signing in, so it isn't counted here |
 | Requirements | 188 functional: 172 verified by integration, 15 by unit or structure, 1 partial (RPT-06), 0 unverified. 47 non-functional checked by their own experiments |
 | Defects | 2 found (QA-01 Low, QA-02 Medium), both fixed and verified; 0 open; 0 Critical, 0 High |
-| Test gaps and process findings | 6 (QA-03 to QA-08); QA-04 and QA-05 closed with tests |
+| Test gaps and process findings | 6 (QA-03 to QA-08); QA-03, QA-04 and QA-05 closed with tests |
 | Decisions needed from the owner | 5 (RQ-1 to RQ-5) |
 
 ## Critical workflow results
@@ -158,7 +158,7 @@ ENG-012's table stands. This verification changes only these rows:
 | Security | Conditional | **Conditional** (QA-01/02 fixed) | The probe and sweeps now cover 278 routes, not 186 |
 | Data integrity | Meets, with recorded debt | **Meets, with recorded debt** | New race evidence on approvals and the Admin floor |
 | Performance | Adequate for the expected load | **Adequate for the expected load** | First load baseline: 25 users, 0 errors |
-| Test maturity | Meets | **Meets, with gaps** | QA-06 (QA-04 and QA-05 closed with tests) |
+| Test maturity | Meets | **Meets, with gaps** | QA-06 (QA-03, QA-04 and QA-05 closed with tests) |
 
 ## Known limitations of this verification
 
@@ -184,8 +184,9 @@ In order:
    BP-11.
 4. **RQ-1 to RQ-5** (owner): settle the Friday, overtime-start, lunch,
    office-approval and unallocated-time questions before job cards go live.
-5. **QA-04, QA-05**: closed with tests on 18 December 2026 (the Admin-floor
-   race and the three untested writes).
+5. **QA-03, QA-04, QA-05**: closed with tests on 18 and 19 December 2026
+   (the Admin-floor race, the three untested writes, and what a request
+   that isn't signed in can do with its body; that order is kept).
 6. **QA-07, QA-08** (owner and engineering, P3): put the requirements under
    document control; agree performance targets.
 7. Merge PR #253. Its race and regression tests already pass in CI on the

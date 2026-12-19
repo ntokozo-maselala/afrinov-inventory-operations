@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-001</b></td>
 <td align="center"><b><i>Defect register</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-18 by="Ntokozo Maselala" body=01686739cdb2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=61ecf96ed760 -->
 
 # Defect register
 
@@ -30,7 +30,7 @@ soon, P3 when convenient, P4 informational.
 |---|---|---|---|---|---|
 | QA-01 | A NUL character in a path, query or body answers 500 | Defect | Low | P2 | Fixed, verified |
 | QA-02 | Project and time routes decode their parameter twice: a `%` in a project number makes its pages answer 500 | Defect | Medium | P2 | Fixed, verified |
-| QA-03 | The request body is parsed before authentication | Observation | Informational | P4 | Open: no action proposed |
+| QA-03 | The request body is parsed before authentication | Observation | Informational | P4 | Closed: kept, held by tests |
 | QA-04 | The Admin floor was tested only without a database | Test gap | Low | P3 | Closed: race tests added |
 | QA-05 | Three write routes had no integration test | Test gap | Low | P3 | Closed: tests added |
 | QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Open |
@@ -90,8 +90,11 @@ Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
 | Severity / priority | Informational / P4 |
 | Observation | `authenticate` is a `preHandler` hook (it runs after Fastify parses the body). An unauthenticated request with a malformed JSON body gets 400 `FST_ERR_CTP_INVALID_JSON_BODY` instead of 401. The client-fence sweep showed the same: a DELETE with a JSON content type and no body got 400 before the fence was checked |
 | Evidence | Client-fence sweep, run 1: 8 DELETE routes answered 400 `BAD_REQUEST`. Run 2, sent as a browser sends a DELETE: all 403 |
-| Impact | No handler runs, and the body limit (1 MB, 10 MB for the two upload routes) bounds the work. The order only changes which error is given |
+| Impact | No handler runs, and the default 1 MB body limit bounds the work. The five routes allowed more (the slip confirmation, 7.5 MB; the RFQ quotation file and three quality files, 10 MB) check sign-in in `onRequest`, before the body is read, so a request that isn't signed in can't make the server read more than 1 MB. (This entry first said the upload routes' 10 MB bounded it; corrected 19 December 2026.) The order only changes which error is given |
 | Recommendation | None needed. If an attacker-facing 401 first is wanted, move `authenticate` to `onRequest` |
+| Tests | 19 December 2026, at the owner's request: `integration/body-before-sign-in.real-http.test.ts` holds what makes the order harmless. (1) Every route but the three public ones (`GET /health`, `GET /health/ready`, `POST /auth/login`) has `authenticate` in its own `onRequest` or `preHandler`. (2) Every route allowed more than 1 MB has it in `onRequest`. (3) All 278 signed-in routes answer 401 `UNAUTHENTICATED` to a well-formed request without a token. (4) The 140 write routes, each sent seven bad bodies (malformed, empty, `null`, a NUL, plain text, form data, no content type) without a token, answer only 400, 401 or 415 in the error envelope with a request id. (5) 1 MB + 10 bytes to `POST /locations` is 413; 8 MB to each large route is 401. Audit, ledger, user and location rows are unchanged after each sweep. (6) The order itself: with a forged token, malformed JSON to `POST /locations` is 400 and `{}` is 401; a DELETE with a JSON content type and no body is 400, without one 401; a large route is 401 even with malformed JSON. Moving `authenticate` to `onRequest` changes (6) only |
+| Verification | 7 / 7 on a fresh database. Each of three changes made on purpose was caught, then put back. (a) `authenticate` removed from `DELETE /locations/:id`: caught by (1). From outside it still answered 401, because `requirePermission` refuses a request nobody signed in, but it skips the account checks. (b) The RFQ quotation file signing in at `preHandler`: caught by (2). (c) Fastify's own refusals answered as 500: caught by (4), (5) and (6) |
+| Status | Closed: the order is kept, and the tests above hold it |
 
 ## QA-04: The Admin floor was tested only without a database
 
