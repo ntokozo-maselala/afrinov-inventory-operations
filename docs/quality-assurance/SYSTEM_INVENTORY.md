@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-005</b></td>
 <td align="center"><b><i>System inventory</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-18 by="Ntokozo Maselala" body=e670a229e2a7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-19 by="Ntokozo Maselala" body=6cd2eb098933 -->
 
 # System inventory
 
@@ -49,12 +49,12 @@ stock workbook are file uploads, tested as part of the migration module.
 ## 2. Modules
 
 Counted with `find src/modules/<m> -name '*.ts' ! -name '*.test.ts' | xargs cat | wc -l`;
-routes from the route files (`app.get|post|put|patch|delete`), 278 in all: 271 written as literal paths, and 7 registered in a loop from a template (job-card and timesheet decisions).
+routes as the server registers them under `/api/v1`, 281 in all: 274 written as literal paths, and 7 registered in a loop from a template (job-card and timesheet decisions). Corrected on 19 December 2026: this first said 278, read from the route files with `app.get|post|put|patch|delete`, which misses the three quality file uploads registered as `files.post` (see the [execution report](TEST_EXECUTION_REPORT.md#correction-three-routes-the-route-list-missed)).
 
 | Module | Lines (no tests) | Routes | Unit test files | What it does |
 |---|---:|---:|---:|---|
 | inventory | 8,389 | 66 | 23 | Items, stock, receipts, issues, returns, transfers, adjustments, write-offs, counts, tools, ledger, reconciliation |
-| quality | 5,673 | 38 | 6 | Quality Control Plans, sign-offs, records (NCR, concession, COC, inspection, request for inspection, pressure test), data packs |
+| quality | 5,673 | 41 | 6 | Quality Control Plans, sign-offs, records (NCR, concession, COC, inspection, request for inspection, pressure test), data packs |
 | project-control | 4,755 | 49 | 3 | Budgets, timesheets, overtime, job cards, workload, Project Control figures |
 | reporting | 3,935 | 18 | 9 | Inventory, consumption, month-end, movements, savings, exports |
 | procurement | 3,515 | 37 | 12 | Suppliers, purchase orders, approval, receiving, RFQs |
@@ -109,8 +109,8 @@ another's figures:
 
 | Kind | Count | How counted |
 |---|---:|---|
-| Route registrations | 278 | Route files under `src/modules`, `/api/v1` prefix; 7 of them from a template loop |
-| OpenAPI operations | 281 | `/api/docs/json` from the running API (includes root-level health) |
+| Route registrations | 281 | Registered under `/api/v1`, read with Fastify's `onRoute` hook; 7 of them from a template loop. First given as 278 (see §2) |
+| OpenAPI operations | 281 | `/api/docs/json` from the running API: the same 281 routes (first explained here as including root-level health, which was wrong) |
 | Routes with a route-level permission | 179 | First `requirePermission(req, PermissionCode.X)` in each handler; 9 accept either of two permissions |
 | Routes with no route-level permission | 99 | The remainder: checked in the service (own card, own day, the client fence) or open to any signed-in person (TD-014), plus 3 public routes |
 | Public routes | 3 (+ root `GET /`) | `POST /auth/login`, `GET /health`, `GET /health/ready` |
@@ -171,7 +171,7 @@ each table depends on are in [`DATABASE_ASSURANCE.md`](../engineering/DATABASE_A
 | Migration drift | — | 1 | `Backend: migration drift and database integrity` |
 
 **Integration route coverage:** at the baseline, the integration suite calls 241 of the 271
-literal routes (89%; 245 once QA-05's tests were added), and all 7 template routes through its `api('METHOD', '/path')` client. The 30 it doesn't
+literal routes it then counted (89%; 245 once QA-05's tests were added), and all 7 template routes through its `api('METHOD', '/path')` client. On the corrected count, 255 of 281: the three uploads it missed are called through `fetch`. The 30 it doesn't
 call are listed in the [test plan](TEST_PLAN.md#coverage-gaps-at-the-start);
 most are exports, prints and lookups. Counted by matching every
 `'METHOD', '/path'` literal in `integration/*.ts` to the route patterns. A

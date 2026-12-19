@@ -10,14 +10,16 @@
 //   - whatever the body, such a request gets a 4xx in the error envelope, never
 //     a 2xx or a 5xx, and writes nothing;
 //   - it can make the server read at most the default 1 MB: every route that
-//     takes more checks sign-in when the request arrives, before reading it.
+//     takes more checks sign-in when the request arrives, before reading it,
+//     and refuses a client account there too.
+// "Writes nothing" is checked against a hash of every table's rows.
 // The last test pins the order itself, so a change to it is a decision, not
 // an accident.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { RouteOptions } from 'fastify';
-import { prisma, runId, startServer, type TestServer } from './helpers.js';
+import { ADMIN_EMAIL, client, clientPerson, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
 const API = '/api/v1';
 const DEFAULT_BODY_LIMIT = 1_000_000;
@@ -57,12 +59,19 @@ describe('A request that is not signed in, whatever its body (QA-03)', () => {
     return { status: res.status, body };
   }
 
-  /** What the database holds that a write would change. */
-  async function footprint() {
-    const [audit, ledger, users, locations] = await Promise.all([
-      prisma.auditLogEntry.count(), prisma.inventoryTransaction.count(), prisma.user.count(), prisma.location.count(),
-    ]);
-    return { audit, ledger, users, locations };
+  /** Every table's rows, hashed, so a write of any kind (added, changed or removed) shows. */
+  async function footprint(): Promise<Record<string, string>> {
+    const tables = await prisma.$queryRaw<Array<{ name: string }>>`
+      SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' ORDER BY tablename`;
+    expect(tables.length).toBeGreaterThan(50);
+    const out: Record<string, string> = {};
+    for (const { name } of tables) {
+      const quoted = `"${name.replaceAll('"', '""')}"`;
+      const [row] = await prisma.$queryRawUnsafe<Array<{ rows: number; hash: string | null }>>(
+        `SELECT count(*)::int AS rows, md5(string_agg(md5(t::text), '' ORDER BY md5(t::text))) AS hash FROM ${quoted} t`);
+      out[name] = `${row!.rows}:${row!.hash ?? ''}`;
+    }
+    return out;
   }
 
   const guarded = () => routes.filter((r) => !PUBLIC_ROUTES.has(`${r.method} ${r.url.slice(API.length)}`));
@@ -171,6 +180,23 @@ describe('A request that is not signed in, whatever its body (QA-03)', () => {
       const res = await send(route.method, pathOf(route.url), { contentType, body: eightMb });
       expect(res.status, `${route.method} ${route.url}`).toBe(401);
       expect(res.body?.error?.code).toBe('UNAUTHENTICATED');
+    }
+    expect(await footprint()).toEqual(before);
+  });
+
+  it('refuses a client account a large route before reading its body', async () => {
+    // Signed in, but fenced off every large route (ADR-061): the fence runs in
+    // the same onRequest hook, so the 8 MB is never read.
+    const admin = client(server.port, await login(server.port, ADMIN_EMAIL, requireAdminPassword()));
+    const project = await prisma.project.findFirst({ where: { active: true }, select: { projectNumber: true } });
+    expect(project).not.toBeNull();
+    const fenced = await clientPerson(server.port, admin, `qa03-${run}`, [project!.projectNumber]);
+    const before = await footprint();
+    const large = routes.filter((r) => (r.options.bodyLimit ?? DEFAULT_BODY_LIMIT) > DEFAULT_BODY_LIMIT);
+    for (const route of large) {
+      const res = await send(route.method, pathOf(route.url), { contentType: 'application/octet-stream', body: new Blob([new Uint8Array(8 * 1024 * 1024)]), token: fenced.token });
+      expect(res.status, `${route.method} ${route.url}`).toBe(403);
+      expect(res.body?.error?.message).toMatch(/client account/);
     }
     expect(await footprint()).toEqual(before);
   });

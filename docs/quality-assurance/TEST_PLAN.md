@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-007</b></td>
 <td align="center"><b><i>Master test plan</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-18 by="Ntokozo Maselala" body=5364749aea20 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-19 by="Ntokozo Maselala" body=00c6a840f606 -->
 
 # Master test plan
 
@@ -42,7 +42,9 @@ So this plan does two things:
 **In scope**
 
 - Both workspaces in `afrinov-platform/` at `63b80e62`, with a clean tree.
-- All 278 API routes, all 16 roles and all 109 migrations.
+- All 278 API routes then listed, all 16 roles and all 109 migrations. The
+  server registers 281: the list missed the three quality file uploads (see
+  the execution report's correction).
 - The business processes BP-01 to BP-14 of the inventory, through the
   integration suite.
 - Concurrency of the decisions added since the last review.
@@ -174,3 +176,5 @@ that matter: they are recommended for integration tests (QA-05).
 literal routes and all 7 template routes, 252 of 278: the four writes above
 now have tests (`POST /auth/password` through the temporary-password test).
 The 26 left are all reads: exports, prints and files, lookups, and health.
+On the corrected count of 281 routes, 255: the three quality uploads the
+list missed are called through `fetch`.

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=e5ebe52aa196 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=f29f05099895 -->
 
 # System verification and release assessment
 
@@ -30,8 +30,11 @@ The verification checked the whole system on real PostgreSQL:
 
 - every local gate and every automated suite, and on PR #253 every CI check
   (15 of 15 passed);
-- every route without a token and as every role; as a client, 276 of the 278
-  (not sign-out and password change, which would end the probe's sign-in);
+- every route listed without a token and as every role; as a client, 276 of
+  the 278 (not sign-out and password change, which would end the probe's
+  sign-in). The list missed three of the 281 routes, the quality file
+  uploads; QA-03's tests and the integration suite cover them, but the role
+  and hostile-input sweeps didn't call them;
 - 275 of the 278 routes with hostile input (not sign-out and the two password
   routes), DELETE routes included in the rerun after the fixes;
 - races on the decisions that pay people and move stock;
@@ -73,10 +76,10 @@ training, the parallel run against the workbook, and the production import.
 
 | Measure | Value |
 |---|---|
-| Automated tests run | At the baseline, 4,300 (1,661 backend unit, 1,961 frontend unit, 670 integration, 8 browser). Latest, CI on `107c1bed` (PR #253), with every test this verification added: **4,322** (1,665 backend unit, 1,961 frontend unit, 688 integration, 8 browser). 0 failed |
-| New tests written and run | 7 race tests (six runs each, one mutation run), 11 overtime decisions, 10 Admin-floor races; for the fixes, 10 integration and 4 unit regression tests; for QA-04 and QA-05, 2 race and 6 integration tests; for QA-03, 7 integration tests |
-| Probe requests | 68,908 over 278 routes and 16 roles; 175 server errors, all QA-01/02. After the fixes, the hostile-input phase again: 64,580 requests over 275 routes, 0 server errors |
-| Routes called by the integration suite | 248 of 278 (89%) at the baseline: 241 of the 271 literal routes, and all 7 template (decision) routes. 252 of 278 (91%) with QA-05's tests; the 26 left are all reads. QA-03's sweep sends a request to every route, but only without signing in, so it isn't counted here |
+| Automated tests run | At the baseline, 4,300 (1,661 backend unit, 1,961 frontend unit, 670 integration, 8 browser). CI on `e5605c55` (PR #253), with every test this verification added but QA-03's client-account test: **4,329** (1,665 backend unit, 1,961 frontend unit, 695 integration, 8 browser). 0 failed. With that test, locally: 696 integration |
+| New tests written and run | 7 race tests (six runs each, one mutation run), 11 overtime decisions, 10 Admin-floor races; for the fixes, 10 integration and 4 unit regression tests; for QA-04 and QA-05, 2 race and 6 integration tests; for QA-03, 8 integration tests |
+| Probe requests | 68,908 over the 278 routes listed (281 exist; the three quality uploads were missed, see the execution report's correction) and 16 roles; 175 server errors, all QA-01/02. After the fixes, the hostile-input phase again: 64,580 requests over 275 routes, 0 server errors |
+| Routes called by the integration suite | 248 of 278 (89%) at the baseline: 241 of the 271 literal routes, and all 7 template (decision) routes. 252 of 278 (91%) with QA-05's tests. On the corrected count, 255 of 281 (91%): the three quality uploads the route list missed are called through `fetch`. The 26 left are all reads. QA-03's sweep sends a request to every route but the three public ones, but only without signing in, so it isn't counted here |
 | Requirements | 188 functional: 172 verified by integration, 15 by unit or structure, 1 partial (RPT-06), 0 unverified. 47 non-functional checked by their own experiments |
 | Defects | 2 found (QA-01 Low, QA-02 Medium), both fixed and verified; 0 open; 0 Critical, 0 High |
 | Test gaps and process findings | 6 (QA-03 to QA-08); QA-03, QA-04 and QA-05 closed with tests |
@@ -116,7 +119,8 @@ and the routes decoding a path differently.
 
 **Security:**
 
-- Authentication holds on all 278 routes.
+- Authentication holds on all 281 routes (278 in the sweep, the three
+  quality uploads in QA-03's tests).
 - Authorization holds: 1,855 correct refusals, none breached.
 - The client fence holds route by route. One cross-project read through a
   `%` in a given project's number (QA-02) is fixed.
@@ -155,7 +159,7 @@ ENG-012's table stands. This verification changes only these rows:
 | Dimension | ENG-012 | Now | Why |
 |---|---|---|---|
 | Functional correctness | Meets | **Meets** | Re-verified on the new baseline, which adds Quality, Project Control and job cards |
-| Security | Conditional | **Conditional** (QA-01/02 fixed) | The probe and sweeps now cover 278 routes, not 186 |
+| Security | Conditional | **Conditional** (QA-01/02 fixed) | The probe and sweeps now cover 278 of the 281 routes, not 186; the other three are the quality uploads, covered by tests instead |
 | Data integrity | Meets, with recorded debt | **Meets, with recorded debt** | New race evidence on approvals and the Admin floor |
 | Performance | Adequate for the expected load | **Adequate for the expected load** | First load baseline: 25 users, 0 errors |
 | Test maturity | Meets | **Meets, with gaps** | QA-06 (QA-03, QA-04 and QA-05 closed with tests) |
@@ -190,4 +194,4 @@ In order:
 6. **QA-07, QA-08** (owner and engineering, P3): put the requirements under
    document control; agree performance targets.
 7. Merge PR #253. Its race and regression tests already pass in CI on the
-   PR (CI on `107c1bed` (PR #253): 688 integration tests); merging runs them on `main` too.
+   PR (CI on `e5605c55` (PR #253): 695 integration tests); merging runs them on `main` too.

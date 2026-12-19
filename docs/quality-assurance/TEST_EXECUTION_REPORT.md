@@ -7,13 +7,13 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=06c2c6ef8098 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=3fd9075690bb -->
 
 # Test execution report
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `63b80e62`, 2026-12-18 · **Edition:** 1
 
-What was run on 18 December 2026, what each run showed, and where the evidence
+What was run on 18 and 19 December 2026, what each run showed, and where the evidence
 is. Failed and invalid runs are kept as well as the runs that replaced them. The
 plan is in the [test plan](TEST_PLAN.md) and defects are in the
 [defect register](DEFECT_REGISTER.md). The machine-readable totals are in
@@ -35,16 +35,16 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | # | Experiment | Kind | Result |
 |---|---|---|---|
 | X-01 | Typecheck, lint, build, dependency audit, migration drift | Static | **Pass**: all exit 0; 0 vulnerabilities; 109 migrations, empty drift diff |
-| X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files). Latest, with the fixes' tests, CI on `107c1bed` (PR #253): backend 1,665 / 1,665 |
-| X-03 | Hostile-input probe, 275 of 278 routes | Robustness, security | **Fail on the baseline**: 175 × 500 on 66 routes, all from a NUL character or a double-decoded `%` (QA-01, QA-02); no other input caused a 5xx. **Pass after the fixes** (run 4, DELETE routes included): 64,580 requests, 0 × 5xx. See [Fixes](#fixes-qa-01-and-qa-02) |
-| X-04 | No-token sweep, every route | Authentication | **Pass**: 278 / 278 answer 401, or are public |
-| X-05 | Role × route authorization sweep | Authorization | **Pass**: no role got a 2xx without the route's permission; 1,855 correct 403s |
-| X-06 | Client fence, every route | Authorization | **Pass**: 276 / 276 as expected; own project 200, another's 403 |
+| X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files). Latest, with the fixes' tests, CI on `e5605c55` (PR #253): backend 1,665 / 1,665 |
+| X-03 | Hostile-input probe, 275 of the 278 routes listed (281 exist: see [the correction](#correction-three-routes-the-route-list-missed)) | Robustness, security | **Fail on the baseline**: 175 × 500 on 66 routes, all from a NUL character or a double-decoded `%` (QA-01, QA-02); no other input caused a 5xx. **Pass after the fixes** (run 4, DELETE routes included): 64,580 requests, 0 × 5xx. See [Fixes](#fixes-qa-01-and-qa-02) |
+| X-04 | No-token sweep, every route listed | Authentication | **Pass**: 278 / 278 answer 401, or are public. The three routes the list missed: 401 in QA-03's tests |
+| X-05 | Role × route authorization sweep, 278 routes listed | Authorization | **Pass**: no role got a 2xx without the route's permission; 1,855 correct 403s. Not swept: the three routes the list missed |
+| X-06 | Client fence, every route listed | Authorization | **Pass**: 276 / 276 as expected; own project 200, another's 403. The three routes the list missed refuse a client account (QA-03's tests) |
 | X-07 | Decision races (new suite) and a mutation run | Concurrency, integrity | **Pass**: 7 / 7, six runs; the suite catches a removed lock |
 | X-08 | Admin-floor race | Concurrency | **Pass**: 10 / 10 |
 | X-09 | Latency and load baseline | Performance | **Recorded**: no target exists to judge it (QA-08) |
 | X-10 | Overtime decision table | Business rules | **Pass**: 11 / 11 |
-| X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s). Latest, with every test this verification added, CI on `107c1bed` (PR #253): 61 files, 688 / 688 |
+| X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s). Latest, CI on `e5605c55` (PR #253), with every test this verification added but QA-03's client-account test: 62 files, 695 / 695 |
 | X-12 | Browser suite (Playwright, real backend) | End-to-end | **Pass**: 8 / 8 (16 s) |
 | X-13 | Data integrity after all of the above | Integrity | **Pass**: every balance equals its ledger, none negative; five `check:*` scripts clean |
 | X-14 | Backup and restore drill | Recovery | **Pass in CI**, on a backend identical to the baseline |
@@ -55,8 +55,8 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 
 | Source | Count | Passed | Failed | Notes |
 |---|---:|---:|---:|---|
-| Unit tests | 3,622 | 3,622 | 0 | At the baseline. Latest, CI on `107c1bed` (PR #253): 3,626 (1,665 backend, 1,961 frontend) |
-| Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11. Latest, CI on `107c1bed` (PR #253): 688 (670 + 10 for QA-01/02, 6 for QA-05, 2 for QA-04) |
+| Unit tests | 3,622 | 3,622 | 0 | At the baseline. Latest, CI on `e5605c55` (PR #253): 3,626 (1,665 backend, 1,961 frontend) |
+| Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11. CI on `e5605c55` (PR #253): 695 (670 + 10 for QA-01/02, 6 for QA-05, 2 for QA-04, 7 for QA-03). Latest, locally with QA-03's eighth test: 696 |
 | Browser tests | 8 | 8 | 0 | |
 | Overtime decisions | 11 | 11 | 0 | |
 | Race repetitions | 6 runs × 7 tests, 10 Admin races | all | 0 | |
@@ -325,8 +325,11 @@ the arithmetic: RQ-1 to RQ-5.
 - With the tests added for QA-01, QA-02, QA-04 and QA-05: locally on a fresh
   `afrinov_qa_qa04b_test`, 61 files, 688 / 688; and in CI on `107c1bed` (PR #253),
   the "Backend: integration tests (real Postgres)" job, **61 files, 688 / 688**.
-- **Latest**, with QA-03's 7 tests as well: locally on a fresh
-  `afrinov_qa_qa03full_test`, **62 files, 695 / 695** (320 s).
+- With QA-03's first 7 tests as well: locally on a fresh
+  `afrinov_qa_qa03full_test`, 62 files, 695 / 695 (320 s); and in CI on
+  `e5605c55` (PR #253), **62 files, 695 / 695**.
+- **Latest**, with QA-03's client-account test: locally on a fresh
+  `afrinov_qa_qa03e_test`, **62 files, 696 / 696**.
 
 These suites are the end-to-end workflow evidence for BP-01 to BP-14. Each
 signs in real accounts over HTTP, runs a business process step by step against
@@ -547,21 +550,24 @@ Added on 19 December 2026, at the owner's request. The order QA-03 records is
 kept: most routes check sign-in in `preHandler`, after the body is parsed.
 
 **What the tests hold.** `integration/body-before-sign-in.real-http.test.ts`,
-7 tests. The routes are collected as the server registers them, so a new route
-is covered without a change to the test.
+8 tests. The routes are collected as the server registers them, so a new route
+is covered without a change to the test: 281 under `/api/v1`, 3 of them public.
 
 | Test | Holds |
 |---|---|
 | Routes known | The three public routes exist; more than 100 write routes seen |
 | Sign-in on every route | Every route but `GET /health`, `GET /health/ready` and `POST /auth/login` has `authenticate` in its own `onRequest` or `preHandler` |
 | Large bodies | All five routes allowed more than 1 MB have `authenticate` in `onRequest` |
-| No-token sweep | All 278 signed-in routes answer 401 `UNAUTHENTICATED` to a well-formed request; no rows written |
-| Bad bodies | 140 write routes × 7 bodies without a token: only 400, 401 or 415, each in the error envelope with a request id; no rows written |
+| No-token sweep | All 278 routes besides the three public ones answer 401 `UNAUTHENTICATED` to a well-formed request; nothing written |
+| Bad bodies | 140 write routes × 7 bodies without a token: only 400, 401 or 415, each in the error envelope with a request id; nothing written |
 | Size | 1 MB + 10 bytes to `POST /locations`: 413 `PAYLOAD_TOO_LARGE`. 8 MB to each large route: 401 |
+| Client account | Signed in as a client: 8 MB to each large route is 403 (the fence, in the same `onRequest` hook); nothing written |
 | The order | Forged token: malformed JSON to `POST /locations` is 400, `{}` is 401. DELETE with a JSON content type and no body is 400, without one 401. A large route is 401 even with malformed JSON |
 
-"No rows written" compares the counts of audit entries, ledger lines, users
-and locations before and after the sweep.
+"Nothing written" compares a hash of every table's rows (all but
+`_prisma_migrations`) before and after, so a row added, changed or removed in
+any table fails it. The first version compared only the counts of four tables;
+cubic's review of `e5605c55` pointed out that this didn't hold the claim.
 
 **Can they fail?** Each fault was put in the source, the file run, and the
 source restored (`git checkout`):
@@ -573,11 +579,46 @@ source restored (`git checkout`):
 | M3 | Fastify's own refusals answered as 500 | Caught by "Bad bodies" (405 wrong answers), "Size" and "The order" |
 
 **Results.** Typecheck and lint exit 0. On a fresh `afrinov_qa_qa03_test`,
-7 / 7. Full integration suite on a fresh `afrinov_qa_qa03full_test`:
-**62 files, 695 / 695** (320 s).
+7 / 7; in CI on `e5605c55`, with the whole suite, 62 files, 695 / 695. With
+the client-account test and the hashed footprint, on a fresh
+`afrinov_qa_qa03d_test`, 8 / 8; the whole suite on a fresh
+`afrinov_qa_qa03e_test`, **62 files, 696 / 696**.
 
 **Conclusion.** Supported. QA-03 is closed: the order is kept, and the
 tests hold what makes it harmless.
+
+## Correction: three routes the route list missed
+
+Found on 19 December 2026, while writing QA-03's tests, which collect the
+routes as the server registers them. The server registers **281** routes
+under `/api/v1`, not 278: 274 written as literal paths and 7 from a
+template. The route list behind the [system inventory](SYSTEM_INVENTORY.md)
+and every probe and sweep (X-03 to X-06) was read from the route files with
+`app.get|post|put|patch|delete`, which misses three routes the Quality module
+registers as `files.post` in a scope of its own (so only they take
+`application/octet-stream`):
+
+- `POST /quality-records/:id/files`
+- `POST /quality-records/:id/signed-copy`
+- `POST /data-pack-indexes/:id/signed-copy`
+
+The inventory first explained the 281 OpenAPI operations as including
+root-level health; they are the same 281 routes.
+
+**What covers the three now.**
+
+| Check | Covered by |
+|---|---|
+| No token | QA-03's tests: 401; `authenticate` runs in `onRequest`, before the body is read |
+| Client account | QA-03's tests: 403, before the body is read |
+| A role without the permission | `quality-records.real-http.test.ts`: a store controller is refused an upload (403). The 14-role sweep (X-05) didn't call them |
+| Hostile input | Not probed (X-03). The file's type is read from its first bytes, and its name header is decoded once inside a `try` (400 if malformed) |
+| Called by the integration suite | Yes, through `fetch`, which the static count doesn't see: `quality-records`, `data-packs`, `data-pack-index` and `cylinder-tests` |
+
+**The figures, corrected.** Every figure in these reports stays as it was run
+over the 278 routes listed. On the full 281: the integration suite calls 255
+(252 found by the static count, plus the three uploads), 91%; the 26 it
+doesn't call are all reads.
 
 ## Reproduction
 

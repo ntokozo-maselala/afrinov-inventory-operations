@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-19 by="Ntokozo Maselala" body=8833112c3a96 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-19 by="Ntokozo Maselala" body=76eadb2c5611 -->
 
 # Document Register
 
@@ -257,9 +257,9 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-QA-002 | [Quality assurance](../quality-assurance/README.md) | Index | 18/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-003 | [System verification and release assessment](../quality-assurance/RELEASE_ASSESSMENT.md) | Quality Assurance | 19/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-004 | [Requirements traceability](../quality-assurance/REQUIREMENTS_TRACEABILITY.md) | Quality Assurance | 18/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-005 | [System inventory](../quality-assurance/SYSTEM_INVENTORY.md) | Quality Assurance | 18/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-005 | [System inventory](../quality-assurance/SYSTEM_INVENTORY.md) | Quality Assurance | 19/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-006 | [Test execution report](../quality-assurance/TEST_EXECUTION_REPORT.md) | Quality Assurance | 19/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-007 | [Master test plan](../quality-assurance/TEST_PLAN.md) | Quality Assurance | 18/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-007 | [Master test plan](../quality-assurance/TEST_PLAN.md) | Quality Assurance | 19/12/2026 | Ntokozo Maselala |
 
 ## Retired IDs
 

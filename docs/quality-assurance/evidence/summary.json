@@ -215,7 +215,19 @@
   "templateRoutes": 7,
   "templateRoutesCalled": 7,
   "calledByIntegrationAfterQa05": 245,
-  "allCalledAfterQa05": "252 of 278"
+  "allCalledAfterQa05": "252 of 278",
+  "correction": {
+   "date": "2026-12-19",
+   "registered": 281,
+   "literal": 274,
+   "templateRoutes": 7,
+   "missedByRouteList": [
+    "POST /api/v1/quality-records/:id/files",
+    "POST /api/v1/quality-records/:id/signed-copy",
+    "POST /api/v1/data-pack-indexes/:id/signed-copy"
+   ],
+   "allCalledCorrected": "255 of 281"
+  }
  },
  "probe": {
   "window": [
