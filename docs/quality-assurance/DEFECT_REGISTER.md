@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=f9e6e8853688 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=08483eb1ada4 -->
 
 # Defect register
 
@@ -36,7 +36,7 @@ soon, P3 when convenient, P4 informational.
 | QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Closed: four workflow specs added |
 | QA-07 | The requirements aren't in the repository and predate the last six pull requests | Process | Informational | P3 | Open |
 | QA-08 | No performance targets exist | Process | Informational | P3 | Open |
-| QA-09 | Under heavy parallel load, a stock adjustment ran past the 5-second transaction limit | Observation | Low | P3 | Open: for the owner, with QA-08 |
+| QA-09 | A stock write that waits more than 5 seconds inside its transaction is refused with 500 | Defect | Low | P3 | Fixed, verified |
 
 Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
 [traceability page](REQUIREMENTS_TRACEABILITY.md#5-gaps-and-decisions-needed).
@@ -198,14 +198,20 @@ reads at 25 simultaneous users on the production host; exports under 10 s.
 These are about ten times the baseline measured here, which leaves room for a
 smaller server and a larger database.
 
-## QA-09: Under heavy parallel load, a stock adjustment ran past the 5-second transaction limit
+## QA-09: A stock write that waits more than 5 seconds inside its transaction is refused with 500
+
+First recorded as an observation under heavy parallel load; its cause, found
+on the owner's request to fix it, is the wait, not the load.
 
 | Field | Value |
 |---|---|
 | Severity / priority | Low / P3 |
 | Observation | Found on 19 December 2026 while running QA-06's specs three times each on 12 browser workers at once, on the verifier's laptop, minutes after Docker had restarted. Three `POST /inventory-adjustments` calls ran past Prisma's default 5-second limit for an interactive transaction (in `recomputeBalance`, `src/shared/inventory/balances.ts:57`) and were refused: "A query cannot be executed on an expired transaction … 5021 ms passed". They were answered 500 `INTERNAL_ERROR` |
 | Is that answer right? | By design, yes: `classifyPrismaError` leaves transaction failures to the internal-error path so they are logged at error severity as defects, never played down (`src/shared/errors.ts:135`). The transaction was rolled back, so nothing was written |
-| Not reproduced | On 4 workers, the same specs three times each: 12 / 12, no refusal. The load baseline (X-09, 25 users) saw no errors |
+| Not the load | On a throwaway API (fresh `afrinov_qa_qa09_test`), simultaneous adjustments each on an item of its own, three rounds of 10, 20, 40 and 80: all 201, slowest 385 ms. Then with all 28 logical cores kept busy, two rounds of 40, 80 and 160: all 201, slowest 860 ms, and no expired transaction in the API's log. So nothing in the code makes adjustments queue behind each other |
+| Cause | The 5 seconds passed inside the transaction, while it waited on the database. A stock write takes its balance lock before it reads (ADR-047), so it waits for whoever holds that stock: a count with many lines, the daily reconciliation, another write; or for a database slow after a restart, as on the verifier's machine. Prisma's default allows an interactive transaction 5 s; past it the write was refused and nothing posted. Reproduced exactly: with the balance lock held 7 s by another transaction, an adjustment of that stock answered 500 `INTERNAL_ERROR` |
 | Impact | At a load well beyond the expected one, a stock write can fail outright rather than slow down. Nothing is half written, but the person sees a server fault |
-| Recommendation | For the owner and engineering, with QA-08: decide the load a stock write must survive, then either raise the transaction limit on the stock paths or keep 5 s and treat a refusal as the signal it is. No code change is proposed without that decision |
-| Status | Open |
+| Recommendation | Raise the transaction limit; keep the 500 for a transaction that still runs out, as a defect to look into |
+| Fix | 19 December 2026, at the owner's request: the shared client gives every interactive transaction `TRANSACTION_TIMEOUT_MS`, 15 s, unless its call sets its own (`src/shared/db.ts`). Every call that set its own already allowed 20 s or more, so none is shortened. 15 s is well inside the 30 s a request may take. `AGENTS.md` records the rule |
+| Verification | `integration/transaction-waits.real-http.test.ts`: with the balance lock held 7 s by another transaction, the adjustment waits about 7 s, then posts once (201), ledger and balance both 12; and the limit is checked to sit above 7 s and below 30 s. With the client's default taken out, the adjustment fails: 500 `INTERNAL_ERROR`, the fault recorded; restored. Typecheck, lint, backend unit tests 1,665 / 1,665; full integration suite on a fresh database, 63 files, 698 / 698 |
+| Status | Fixed, verified |

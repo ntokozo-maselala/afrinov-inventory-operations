@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=7b1e2dfd8065 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=0ad9c3819c9f -->
 
 # Test execution report
 
@@ -631,7 +631,8 @@ the mark in the column, so the check looks for the mark itself.
 
 **What the runs showed about the system.** On 12 workers, three times each,
 three stock adjustments in the set-up ran past Prisma's 5-second limit for a
-transaction and were refused with 500: recorded as QA-09. On 4 workers it
+transaction and were refused with 500: recorded as QA-09, since fixed (see
+[QA-09](#qa-09-a-stock-write-that-waited-on-the-database)). On 4 workers it
 didn't happen.
 
 **Can they fail?** Six faults put in the screens' code, one at a time, each
@@ -652,6 +653,42 @@ specs don't touch; run alone, the failing files pass (66 / 66). CI is the
 record for them.
 
 **Conclusion.** Supported. QA-06 is closed.
+
+## QA-09: A stock write that waited on the database
+
+Investigated and fixed on 19 December 2026, at the owner's request.
+
+**Is it the load?** A throwaway API on `127.0.0.1:4711` with a fresh
+`afrinov_qa_qa09_test`, and a script sending simultaneous adjustments, each
+on an item of its own:
+
+| Batch | Rounds | Answers | Slowest |
+|---:|---:|---|---:|
+| 10, 20, 40, 80 | 3 each | all 201 | 385 ms |
+| 40, 80, 160, with all 28 logical cores kept busy | 2 each | all 201 | 860 ms |
+
+No expired transaction in the API's log. The load alone doesn't do it.
+
+**The cause.** The 5 seconds passed inside the transaction, waiting on the
+database: for the stock's balance lock, which a write takes before it reads
+(ADR-047), or for a database slow after a restart. Prisma allows an
+interactive transaction 5 s by default.
+
+**The fix.** `TRANSACTION_TIMEOUT_MS`, 15 s, the shared client's default
+(`src/shared/db.ts`); calls that set their own already allowed 20 s or more.
+
+**Test.** `integration/transaction-waits.real-http.test.ts`, 2 tests: another
+transaction holds the stock's balance lock 7 s while an adjustment of it
+arrives through the API.
+
+| Run | Result |
+|---|---|
+| With the fix, fresh `afrinov_qa_qa09b_test` | 2 / 2; the adjustment waited about 7 s, then posted once; ledger and balance 12 |
+| With the client's default taken out | **Fails**: 500 `INTERNAL_ERROR`, the fault QA-09 recorded; restored |
+| Typecheck, lint, backend unit tests | exit 0; 1,665 / 1,665 |
+| Full integration suite, fresh `afrinov_qa_qa09c_test` | **63 files, 698 / 698** (749 s, on a machine slow since a restart that day) |
+
+**Conclusion.** Supported. QA-09 is fixed.
 
 ## Correction: three routes the route list missed
 

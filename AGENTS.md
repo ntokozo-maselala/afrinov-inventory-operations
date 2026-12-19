@@ -554,6 +554,13 @@ Use these forms; the older spellings still work but are deprecated or removed.
 - **Behind a proxy, `TRUST_PROXY` names it** (addresses only; `true` and hop
   counts are refused), or every person counts as the proxy's address for the
   sign-in limit (`afrinov-docs/docs/12-operations/reverse-proxy.md`).
+- **A transaction has 15 seconds unless it says otherwise (QA-09).** The
+  client's default is `TRANSACTION_TIMEOUT_MS` (`src/shared/db.ts`), not
+  Prisma's 5 s, because a stock write waits for its balance lock inside its
+  transaction. Pass a `timeout` only for longer work (a job, the
+  reconciliation, an import), never a shorter one, and keep a request's below
+  the 30 s request timeout. `integration/transaction-waits.real-http.test.ts`
+  holds it.
 - `pino-pretty` is loaded by name as a Fastify transport target
   (`src/server.ts`), so it looks unused to static analysers but is required.
 - **Icons come from two SVGs.** `public/favicon.svg` is the tab icon (16 and

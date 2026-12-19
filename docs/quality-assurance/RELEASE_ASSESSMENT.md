@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=48504ce5eac5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=e6197d15dad3 -->
 
 # System verification and release assessment
 
@@ -25,7 +25,8 @@ differ, this page says why.
 **NOT RELEASE READY.**
 
 **As integrated software, it works.** The verification found two input-handling
-defects (QA-01, QA-02); both are now fixed and verified.
+defects (QA-01, QA-02) and a stock write refused after waiting 5 seconds on
+the database (QA-09); all three are now fixed and verified.
 The verification checked the whole system on real PostgreSQL:
 
 - every local gate and every automated suite, and on PR #253 every CI check
@@ -80,8 +81,8 @@ training, the parallel run against the workbook, and the production import.
 | Probe requests | 68,908 over the 278 routes listed (281 exist; the three quality uploads were missed, see the execution report's correction) and 16 roles; 175 server errors, all QA-01/02. After the fixes, the hostile-input phase again: 64,580 requests over 275 routes, 0 server errors |
 | Routes called by the integration suite | 248 of 278 (89%) at the baseline: 241 of the 271 literal routes, and all 7 template (decision) routes. 252 of 278 (91%) with QA-05's tests. On the corrected count, 255 of 281 (91%): the three quality uploads the route list missed are called through `fetch`. The 26 left are all reads. QA-03's sweep sends a request to every route but the three public ones, but only without signing in, so it isn't counted here |
 | Requirements | 188 functional: 172 verified by integration, 15 by unit or structure, 1 partial (RPT-06), 0 unverified. 47 non-functional checked by their own experiments |
-| Defects | 2 found (QA-01 Low, QA-02 Medium), both fixed and verified; 0 open; 0 Critical, 0 High |
-| Test gaps and process findings | 7 (QA-03 to QA-09); QA-03 to QA-06 closed with tests; QA-09 (a transaction past its limit under heavy load) is an observation for the owner |
+| Defects | 3 found (QA-01 Low, QA-02 Medium, QA-09 Low), all fixed and verified; 0 open; 0 Critical, 0 High |
+| Test gaps and process findings | 6 (QA-03 to QA-08); QA-03 to QA-06 closed with tests |
 | Decisions needed from the owner | 5 (RQ-1 to RQ-5) |
 
 ## Critical workflow results
@@ -186,8 +187,8 @@ In order:
 2. **QA-01, QA-02** (engineering, P2): done on 18 December 2026; merge the
    fix with its regression tests.
 3. **QA-06**: closed with tests on 19 December 2026 (Playwright specs for
-   BP-02, BP-03, BP-09 and BP-11). **QA-09** (owner and engineering, P3):
-   decide, with QA-08's targets, the load a stock write must survive.
+   BP-02, BP-03, BP-09 and BP-11). **QA-09**: fixed on 19 December 2026
+   (a transaction now has 15 s, not 5).
 4. **RQ-1 to RQ-5** (owner): settle the Friday, overtime-start, lunch,
    office-approval and unallocated-time questions before job cards go live.
 5. **QA-03, QA-04, QA-05**: closed with tests on 18 and 19 December 2026
