@@ -1,16 +1,18 @@
 // Measures the system against its performance targets (QA-08) and says
 // whether it meets them: docs/engineering/QUALITY_GATES.md, "Performance
 // targets". Exits 0 when every target is met, 1 when one is missed, 2 when the
-// run couldn't start.
+// run couldn't start, and 3 when it met every target it measured but didn't
+// measure stock writes (a run without --writes): incomplete, not a pass.
 //
-//   PERF_API_URL=https://oms.example/api/v1 PERF_EMAIL=… PERF_PASSWORD=… \
+//   PERF_API_URL=http://127.0.0.1:4000/api/v1 PERF_EMAIL=… PERF_PASSWORD=… \
 //     npm run check:performance --workspace=@afrinov/backend
 //
 // It signs in once as the account given and, by default, only reads: the
 // pages people open most, at PERFORMANCE_TARGETS.users people at once, then
-// every export once. So it may be run on the production host before go-live.
-// Use an account that sees every page (an Admin), or the pages it may not
-// open count as failures.
+// every export once. So a read-only run may be made on production. Use an
+// account that sees every page (an Admin), or the pages it may not open count
+// as failures. A page or export this deployment doesn't have (procurement
+// switched off) is listed as skipped, not counted.
 //
 // Options:
 //   --users N      people at once (default the target, 25)
@@ -37,18 +39,20 @@ export const READS = [
 const today = saDayOf(new Date());
 const monthSoFar = `from=${today.slice(0, 8)}01&to=${today}`;
 
-/** Every export, as the Reports, Movements and Timesheets pages ask for them. */
+/** Every export, spreadsheet and PDF, as the Reports, Movements and Timesheets pages ask for them. */
 export const EXPORTS = [
-  '/inventory-transactions/export', '/reports/inventory/export?format=xlsx', '/reports/consumption/export',
-  '/reports/month-end/export', '/reports/reorder-list/export', '/reports/procurement-savings/export',
+  '/inventory-transactions/export', '/reports/inventory/export?format=xlsx', '/reports/inventory/export?format=pdf',
+  '/reports/consumption/export', '/reports/month-end/export', '/reports/reorder-list/export',
+  '/reports/procurement-savings/export?format=xlsx', '/reports/procurement-savings/export?format=pdf',
   `/job-cards/timesheets/export?${monthSoFar}`,
 ];
 
-function option(name: string, fallback: number): number {
+/** A whole number, at least `least`. */
+function option(name: string, fallback: number, least: number): number {
   const at = process.argv.indexOf(`--${name}`);
   if (at < 0) return fallback;
   const value = Number(process.argv[at + 1]);
-  if (!Number.isFinite(value) || value < 0) throw new Error(`--${name} needs a number`);
+  if (!Number.isInteger(value) || value < least) throw new Error(`--${name} needs a whole number of at least ${least}`);
   return value;
 }
 
@@ -60,9 +64,9 @@ function required(name: string): string {
 
 async function main(): Promise<number> {
   const base = required('PERF_API_URL').replace(/\/+$/, '');
-  const users = option('users', PERFORMANCE_TARGETS.users);
-  const seconds = option('seconds', PERFORMANCE_TARGETS.seconds);
-  const thinkMs = option('think-ms', PERFORMANCE_TARGETS.thinkMs);
+  const users = option('users', PERFORMANCE_TARGETS.users, 1);
+  const seconds = option('seconds', PERFORMANCE_TARGETS.seconds, 1);
+  const thinkMs = option('think-ms', PERFORMANCE_TARGETS.thinkMs, 0);
   const writes = process.argv.includes('--writes');
   if (writes && process.env.PERF_THROWAWAY_DATABASE !== 'yes') {
     throw new Error('--writes posts stock adjustments: set PERF_THROWAWAY_DATABASE=yes only for an API on a database that may be thrown away');
@@ -94,6 +98,23 @@ async function main(): Promise<number> {
     method: 'POST', headers: { ...headers, 'content-type': 'application/json', 'idempotency-key': randomUUID() }, body: JSON.stringify(body),
   });
 
+  // A route this deployment doesn't register (procurement switched off) answers the
+  // envelope's "Route not found": it is skipped and listed, never counted as a pass or a miss.
+  const missing = async (path: string) => {
+    const res = await fetch(`${base}${path}`, { headers });
+    const body = await res.text();
+    return res.status === 404 && /"Route not found"/.test(body);
+  };
+  const skipped: string[] = [];
+  const present = async (paths: readonly string[]) => {
+    const kept: string[] = [];
+    for (const path of paths) (await missing(path) ? skipped : kept).push(path);
+    return kept;
+  };
+  const reads = await present(READS);
+  const exports = await present(EXPORTS);
+  if (reads.length === 0) throw new Error('None of the pages answered: is PERF_API_URL the API, ending in /api/v1?');
+
   // For --writes: an item of its own with enough stock, priced so its adjustments post at once.
   let stock: { materialId: string; locationId: string } | null = null;
   if (writes) {
@@ -115,7 +136,7 @@ async function main(): Promise<number> {
       if (stock && n % 10 === 9) {
         await timed('POST /inventory-adjustments', 'write', () => post('/inventory-adjustments', { ...stock, quantity: -1, reasonCode: 'DAMAGE', reasonNote: 'Performance check' }));
       } else {
-        const path = READS[(person + n) % READS.length]!;
+        const path = reads[(person + n) % reads.length]!;
         await timed(path, 'read', () => fetch(`${base}${path}`, { headers }));
       }
       if (thinkMs) await pause(thinkMs * (0.5 + Math.random()));
@@ -123,15 +144,24 @@ async function main(): Promise<number> {
   }));
 
   console.log('Exports, one at a time');
-  for (const path of EXPORTS) await timed(path, 'export', () => fetch(`${base}${path}`, { headers }));
+  for (const path of exports) await timed(path, 'export', () => fetch(`${base}${path}`, { headers }));
 
   const verdict = judge(samples);
   const line = (r: { label: string; n: number; p50: number; p95: number; max: number; failed: number; measured: number; target: number; ok: boolean }) =>
     `${r.ok ? 'ok  ' : 'MISS'} ${r.label.padEnd(40)} n=${String(r.n).padStart(5)}  p50=${Math.round(r.p50)}  p95=${Math.round(r.p95)}  max=${Math.round(r.max)}  failed=${r.failed}  ${Math.round(r.measured)} ms against ${r.target} ms`;
   for (const r of verdict.rows) console.log(line(r));
   if (verdict.reads) console.log(line(verdict.reads));
-  console.log(verdict.ok ? 'Every performance target is met.' : 'A performance target is missed: see MISS above.');
-  return verdict.ok ? 0 : 1;
+  for (const path of skipped) console.log(`skip ${path} (not on this deployment)`);
+  if (!verdict.ok) {
+    console.log('A performance target is missed: see MISS above.');
+    return 1;
+  }
+  if (!writes) {
+    console.log('Incomplete: every page and export met its target, but stock writes were not measured. Run with --writes on a stack that may be thrown away.');
+    return 3;
+  }
+  console.log('Every performance target is met.');
+  return 0;
 }
 
 main().then((code) => process.exit(code), (err: unknown) => {

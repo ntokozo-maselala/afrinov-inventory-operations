@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-19 by="Ntokozo Maselala" body=102bee6d2e5f -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-19 by="Ntokozo Maselala" body=e8a8350ba1e8 -->
 
 # Quality gates
 
@@ -122,7 +122,7 @@ people on 25 machines would be.
 only reads unless asked to write:
 
 ```sh
-PERF_API_URL=https://<host>/api/v1 PERF_EMAIL=<admin> PERF_PASSWORD=<password> \
+PERF_API_URL=http://127.0.0.1:<API port>/api/v1 PERF_EMAIL=<admin> PERF_PASSWORD=<password> \
   npm run check:performance --workspace=@afrinov/backend
 ```
 
@@ -130,8 +130,17 @@ PERF_API_URL=https://<host>/api/v1 PERF_EMAIL=<admin> PERF_PASSWORD=<password> \
 worst case for its balance lock). It creates records, so it is refused unless
 `PERF_THROWAWAY_DATABASE=yes`: use it only on a stack that is deleted
 afterwards, such as the rehearsal. `--think-ms 0` runs the same load with no
-pause, a stress run for a stack with its rate limits raised. Never put the
-password in a script or a commit.
+pause, a stress run for a stack with its rate limits raised. `--users` and
+`--seconds` take whole numbers of at least 1. Never put the password in a
+script or a commit.
+
+It ends with one of four exit codes: **0** every target met, writes included
+(the only pass); **1** a target missed, each named on a line marked MISS;
+**2** the check could not run; **3** incomplete, every page and export met its
+target but stock writes were not measured (a run without `--writes`). Exports
+are measured as spreadsheets and, where a report offers one, as PDFs. A page
+or export the deployment doesn't register (procurement switched off) is
+listed as skipped, neither passed nor missed.
 
 ## Exceptions
 

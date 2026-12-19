@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-19 by="Ntokozo Maselala" body=b6bba193f23a -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-19 by="Ntokozo Maselala" body=e3fc05554cb5 -->
 
 # Deployment
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12; accounts (7.3), the import's kept data and Data to check (10.5) and upkeep against 6bcf296, 2026-12-02; the job cards steps of 7.5 against PR #239, 2026-12-08; the job cards settings, accounts and checklist of Part 7 against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12; accounts (7.3), the import's kept data and Data to check (10.5) and upkeep against 6bcf296, 2026-12-02; the job cards steps of 7.5 against PR #239, 2026-12-08; the job cards settings, accounts and checklist of Part 7 against 03c6d0a, 2026-12-11; the performance check of Part 9 (QA-08) against `scripts/check-performance.ts` on PR #253, 2026-12-19
 
 This is the step-by-step guide for putting Afrinov Inventory into production,
 from an empty server to the day the workbook is retired, and for looking after
@@ -448,16 +448,20 @@ Cutover and go-live):
 3. At the end of the parallel run, before the go/no-go meeting, run the
    performance check against the rehearsal stack, writes included (they add
    a test item and its adjustments, which go when the stack is deleted). Run
-   it on the production server, or one like it, so it measures that host:
+   it on the production server, or one like it, so it measures that host,
+   from the server itself against the rehearsal API's own port (plain HTTP on
+   127.0.0.1, as Part 4 checks the API; the rehearsal has no nginx):
 
    ```sh
-   PERF_API_URL=https://<rehearsal address>/api/v1 PERF_EMAIL=<admin> \
+   cd /opt/afrinov/afrinov-platform     # any checkout: it only calls the URL
+   PERF_API_URL=http://127.0.0.1:<rehearsal API port>/api/v1 PERF_EMAIL=<admin> \
      PERF_PASSWORD=<password> PERF_THROWAWAY_DATABASE=yes \
      npm run check:performance --workspace=@afrinov/backend -- --writes
    ```
 
    It ends with "Every performance target is met." (exit 0); a line marked
-   MISS names what was slow or failed. The targets are in
+   MISS names what was slow or failed, and exit 3 means writes weren't
+   measured. The targets are in
    `docs/engineering/QUALITY_GATES.md`, "Performance targets". Never run
    `--writes` against production.
 4. At the go/no-go meeting, check the go-live gate in the roadmap. Then

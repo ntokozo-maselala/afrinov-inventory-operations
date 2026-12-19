@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=c6435e75b68a -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=a48b94182311 -->
 
 # Test execution report
 
@@ -710,6 +710,10 @@ as the seeded Admin and ran with `--writes` (`PERF_THROWAWAY_DATABASE=yes`).
 | Target load: 25 people, a page about every 2 s, 60 s, one request in ten a write | Production's (1,000 a minute, 5 sign-ins) | Exit 1, **correctly**: the timesheet export answered 400, as it needs a date range the check hadn't sent. Every page and write met its target |
 | The same, the check now asking for this month | Production's | **Exit 0, every target met**: 669 reads, p95 92 ms, max 674 ms; the slowest page, the Movements list, p95 416 ms; 60 writes, p95 457 ms, max 1,714 ms; 7 exports, the slowest 94 ms; nothing failed or throttled |
 | Stress: no pause between pages | Raised | **Exit 0**: 7,305 reads, p95 326 ms, max 932 ms; the slowest page, Job cards waiting, p95 484 ms; 802 writes, all on one item, p95 828 ms, max 1,398 ms; nothing failed |
+| After cubic's review of `1c49ddfc`: PDF exports added, missing routes skipped, a run without writes incomplete | — | See below |
+| Procurement switched off, read-only, 15 s | Production's | **Exit 3, as designed**: the purchase-order list and both procurement-savings exports listed as skipped; 183 reads, p95 51 ms; every export met; "Incomplete: … stock writes were not measured" |
+| `--users 0` | — | **Exit 2**: "--users needs a whole number of at least 1" |
+| Target load with writes, procurement on, 9 exports (two PDFs) | Production's | **Exit 0, every target met**: 672 reads, p95 56 ms, the slowest page p95 80 ms; 61 writes, p95 142 ms; the slowest export, the inventory PDF, 140 ms |
 
 The judging is unit-tested (`src/shared/performance-targets.test.ts`, 7
 tests): nearest-rank percentiles, a single failed or throttled request failing
@@ -717,9 +721,10 @@ a run, each page judged alone and all reads together, an export by its
 slowest answer, and an empty run failing.
 
 **The margin.** Taken together, reads are well inside the target. Page by
-page they are not: at the target pace each page gets about 40 requests, so
-its p95 is close to its slowest answer, and one slow answer moves it (the
-Movements list's 416 ms). In the stress run the slowest page came within
+page they are not always: at the target pace each page gets about 40
+requests, so its p95 (the 38th of 40, nearest rank) is set by its three
+slowest answers, and three slow answers move it (the Movements list's 416 ms
+in one run, 67 ms in the next). In the stress run the slowest page came within
 16 ms of the target. The pages to watch on the production server are the
 Movements list, Job cards waiting, the stock value and the low-stock report.
 

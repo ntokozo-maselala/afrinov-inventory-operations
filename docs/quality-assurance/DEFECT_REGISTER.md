@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=e3fa43af564a -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=419c1bacffd3 -->
 
 # Defect register
 
@@ -208,9 +208,12 @@ that blocks go-live.
 
 **The check:** `npm run check:performance --workspace=@afrinov/backend`
 (`scripts/check-performance.ts`), judged by `src/shared/performance-targets.ts`
-(unit-tested, 7 tests). It reads 16 common pages and every export, and with
-`--writes` (refused unless the database may be thrown away) posts stock
-writes. Exit 0 when every target is met. The deployment guide runs it on the
+(unit-tested, 7 tests). It reads 16 common pages and every export, as a
+spreadsheet and, where offered, a PDF; skips a route the deployment doesn't
+register (procurement off); and with `--writes` (refused unless the database
+may be thrown away) posts stock writes. Exit 0 only when every target is met
+with writes measured; 3 when writes weren't measured, so a read-only run is
+never a pass. The deployment guide runs it on the
 rehearsal stack before go-live (Part 9, step 3).
 
 **Measured** on a throwaway API with a fresh, seeded database, on the
@@ -219,7 +222,10 @@ target met (all reads p95 92 ms, the slowest page p95 416 ms, writes p95
 457 ms, the slowest export 94 ms, nothing failed); as a stress run with no
 pause, still met (reads p95 326 ms, the slowest page p95 484 ms, writes on one
 item p95 828 ms). Page by page the margin is small: each page gets about 40
-requests at the target pace, so one slow answer moves its p95. The first run missed one target, correctly: the
+requests at the target pace, so its p95 (nearest rank, the 38th of 40) is
+set by its three slowest answers. A later run, with PDF exports added and the
+check refusing an incomplete run, met every target again (reads p95 56 ms,
+the slowest page 80 ms, writes p95 142 ms, the inventory PDF 140 ms). The first run missed one target, correctly: the
 timesheet export answered 400 without a date range, as the check had asked
 without one; the check now asks for this month, as the page does.
 

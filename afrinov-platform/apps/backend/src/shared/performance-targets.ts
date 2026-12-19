@@ -69,7 +69,9 @@ export function judge(samples: readonly Sample[]): Verdict {
   const groups = new Map<string, Sample[]>();
   for (const s of samples) {
     const key = `${s.kind} ${s.label}`;
-    groups.set(key, [...(groups.get(key) ?? []), s]);
+    const group = groups.get(key);
+    if (group) group.push(s);
+    else groups.set(key, [s]);
   }
   const rows = [...groups.values()].map((g) => rowOf(g[0]!.label, g[0]!.kind, g));
   const readSamples = samples.filter((s) => s.kind === 'read');
