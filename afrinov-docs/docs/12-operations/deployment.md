@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-19 by="Ntokozo Maselala" body=e3fc05554cb5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-19 by="Ntokozo Maselala" body=254ca9e1b9e1 -->
 
 # Deployment
 
@@ -446,28 +446,38 @@ Cutover and go-live):
 2. Run the import into it (Part 10, steps 10.2 to 10.5) and work in it beside
    the workbook for two weeks.
 3. At the end of the parallel run, before the go/no-go meeting, run the
-   performance check against the rehearsal stack, writes included (they add
-   a test item and its adjustments, which go when the stack is deleted). Run
-   it on the production server, or one like it, so it measures that host,
-   from the server itself against the rehearsal API's own port (plain HTTP on
-   127.0.0.1, as Part 4 checks the API; the rehearsal has no nginx):
+   performance check. The targets are in `docs/engineering/QUALITY_GATES.md`,
+   "Performance targets". **Never run `--writes` where it could reach
+   production:** the Compose files map every stack's API to `127.0.0.1:4000`,
+   so on the production server that address may be production's.
 
-   ```sh
-   cd /opt/afrinov/afrinov-platform     # any checkout: it only calls the URL
-   PERF_API_URL=http://127.0.0.1:<rehearsal API port>/api/v1 PERF_EMAIL=<admin> \
-     PERF_PASSWORD=<password> PERF_THROWAWAY_DATABASE=yes \
-     npm run check:performance --workspace=@afrinov/backend -- --writes
-   ```
+   - **The rehearsal on a machine of its own**, the size of the production
+     server: run the full check there, writes included (they add a test item
+     and its adjustments, which go when the stack is deleted), against its
+     API on that machine (plain HTTP on 127.0.0.1, as Part 4 checks the API):
 
-   It ends with "Every performance target is met." (exit 0); a line marked
-   MISS names what was slow or failed, and exit 3 means writes weren't
-   measured. The targets are in
-   `docs/engineering/QUALITY_GATES.md`, "Performance targets". Never run
-   `--writes` against production.
+     ```sh
+     cd <the rehearsal's folder>/afrinov-platform
+     PERF_API_URL=http://127.0.0.1:4000/api/v1 PERF_EMAIL=<admin> \
+       PERF_PASSWORD=<password> PERF_THROWAWAY_DATABASE=yes \
+       npm run check:performance --workspace=@afrinov/backend -- --writes
+     ```
+
+     It ends with "Every performance target is met." (exit 0); a line marked
+     MISS names what was slow or failed.
+   - **The rehearsal on the production server:** don't run the check against
+     it. After go-live (Part 10), run it read-only against production, before
+     people start work, without `--writes` and without
+     `PERF_THROWAWAY_DATABASE`. It ends with exit 3, "Incomplete": the pages
+     and exports are measured on the production host, the stock writes are
+     not. Record it as that.
 4. At the go/no-go meeting, check the go-live gate in the roadmap. Then
    delete the rehearsal stack, its database included.
 
-- [ ] Rehearsal done, performance targets met, go-live gate passed, rehearsal deleted
+- [ ] Rehearsal done, go-live gate passed, rehearsal deleted
+- [ ] Performance check: exit 0 on the rehearsal's own machine, or, with the
+      rehearsal on the production server, exit 3 read-only on production after
+      go-live, recorded as incomplete
 
 ---
 

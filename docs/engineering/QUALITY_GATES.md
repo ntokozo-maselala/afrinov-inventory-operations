@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-19 by="Ntokozo Maselala" body=e8a8350ba1e8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-19 by="Ntokozo Maselala" body=e90b0c26f461 -->
 
 # Quality gates
 
@@ -35,7 +35,7 @@ reproduced locally with the same commands.
 | Workflow lint | `actionlint` | Exit 0 | Local / review | Advisory |
 | Document control | `npm run docs:test` and `npm run docs:check` | All pass; every controlled document's header current | Every PR / push | Block |
 | Relative links | `npm run docs:links` | — | Every PR / push | Advisory only |
-| Performance | `npm run check:performance --workspace=@afrinov/backend` | Every target in "Performance targets" below met (exit 0) | Before go-live, on the production server's rehearsal stack (deployment guide, Part 9); again after a change that may slow a page, an export or a stock write | Blocks go-live. Not in CI: it measures a host, and CI's shared runners vary too much to judge one |
+| Performance | `npm run check:performance --workspace=@afrinov/backend` | Every target in "Performance targets" below met (exit 0) on a stack sized like production. Where the only such host is the production server itself, writes can't be measured there safely: a read-only run on production (exit 3) is recorded as incomplete | Before go-live, at the rehearsal (deployment guide, Part 9, step 3); again after a change that may slow a page, an export or a stock write | Blocks go-live. Not in CI: it measures a host, and CI's shared runners vary too much to judge one |
 
 ## Where each gate runs
 
@@ -136,11 +136,14 @@ script or a commit.
 
 It ends with one of four exit codes: **0** every target met, writes included
 (the only pass); **1** a target missed, each named on a line marked MISS;
-**2** the check could not run; **3** incomplete, every page and export met its
+**2** the check could not run; **3** incomplete, every page and export measured met its
 target but stock writes were not measured (a run without `--writes`). Exports
 are measured as spreadsheets and, where a report offers one, as PDFs. A page
 or export the deployment doesn't register (procurement switched off) is
-listed as skipped, neither passed nor missed.
+listed as skipped, neither passed nor missed: one small read says whether
+procurement is on. Before the load it reads each page once, unmeasured, as a
+server just started pays a one-off cost on each route's first call that
+people using a running system never see; exports are measured cold, once each.
 
 ## Exceptions
 

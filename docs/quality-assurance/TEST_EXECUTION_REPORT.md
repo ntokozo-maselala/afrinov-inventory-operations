@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=a48b94182311 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=fd30f9249da3 -->
 
 # Test execution report
 
@@ -37,7 +37,7 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | # | Experiment | Kind | Result |
 |---|---|---|---|
 | X-01 | Typecheck, lint, build, dependency audit, migration drift | Static | **Pass**: all exit 0; 0 vulnerabilities; 109 migrations, empty drift diff |
-| X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files). Latest, with the fixes' tests, CI on `48002217` (PR #253): backend 1,665 / 1,665 |
+| X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files). Latest, with the fixes' tests and QA-08's, CI on `3130af58` (PR #253): backend 1,672 / 1,672 |
 | X-03 | Hostile-input probe, 275 of the 278 routes listed (281 exist: see [the correction](#correction-three-routes-the-route-list-missed)) | Robustness, security | **Fail on the baseline**: 175 × 500 on 66 routes, all from a NUL character or a double-decoded `%` (QA-01, QA-02); no other input caused a 5xx. **Pass after the fixes** (run 4, DELETE routes included): 64,580 requests, 0 × 5xx. See [Fixes](#fixes-qa-01-and-qa-02) |
 | X-04 | No-token sweep, every route listed | Authentication | **Pass**: 278 / 278 answer 401, or are public. The three routes the list missed: 401 in QA-03's tests |
 | X-05 | Role × route authorization sweep, 278 routes listed | Authorization | **Pass**: no role got a 2xx without the route's permission; 1,855 correct 403s. Not swept: the three routes the list missed |
@@ -46,8 +46,8 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | X-08 | Admin-floor race | Concurrency | **Pass**: 10 / 10 |
 | X-09 | Latency and load baseline | Performance | **Recorded**: no target existed to judge it (QA-08). Since QA-08's targets: **Pass**, every target met; see [QA-08](#qa-08-performance-targets-and-their-check) |
 | X-10 | Overtime decision table | Business rules | **Pass**: 11 / 11 |
-| X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s). Latest, CI on `48002217` (PR #253), with every test this verification added: 63 files, 698 / 698 |
-| X-12 | Browser suite (Playwright, real backend) | End-to-end | **Pass**: 8 / 8 (16 s). Latest, with QA-06's four workflow specs, CI on `48002217` (PR #253): 12 / 12 |
+| X-11 | Integration suite, real PostgreSQL | Integration, end-to-end | **Pass**: 58 files, 663 / 663 (297 s); with X-07's suite, 59 files, 670 / 670 (251 s). Latest, CI on `3130af58` (PR #253), with every test this verification added: 63 files, 698 / 698 |
+| X-12 | Browser suite (Playwright, real backend) | End-to-end | **Pass**: 8 / 8 (16 s). Latest, with QA-06's four workflow specs, CI on `3130af58` (PR #253): 12 / 12 |
 | X-13 | Data integrity after all of the above | Integrity | **Pass**: every balance equals its ledger, none negative; five `check:*` scripts clean |
 | X-14 | Backup and restore drill | Recovery | **Pass in CI**, on a backend identical to the baseline |
 | X-15 | Security configuration | Security | **Pass**: headers, CORS allow-list, API docs gated by environment |
@@ -57,9 +57,9 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 
 | Source | Count | Passed | Failed | Notes |
 |---|---:|---:|---:|---|
-| Unit tests | 3,622 | 3,622 | 0 | At the baseline. Latest, CI on `48002217` (PR #253): 3,626 (1,665 backend, 1,961 frontend) |
-| Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11. Latest, CI on `48002217` (PR #253): 698 (670 + 10 for QA-01/02, 6 for QA-05, 2 for QA-04, 8 for QA-03, 2 for QA-09) |
-| Browser tests | 8 | 8 | 0 | Latest, CI on `48002217` (PR #253): 12 (8 + 4 for QA-06) |
+| Unit tests | 3,622 | 3,622 | 0 | At the baseline. Latest, CI on `3130af58` (PR #253): 3,633 (1,672 backend, 1,961 frontend) |
+| Integration tests | 670 (663 + 7 new) | 670 | 0 | Run 2 of X-11. Latest, CI on `3130af58` (PR #253): 698 (670 + 10 for QA-01/02, 6 for QA-05, 2 for QA-04, 8 for QA-03, 2 for QA-09) |
+| Browser tests | 8 | 8 | 0 | Latest, CI on `3130af58` (PR #253): 12 (8 + 4 for QA-06) |
 | Overtime decisions | 11 | 11 | 0 | |
 | Race repetitions | 6 runs × 7 tests, 10 Admin races | all | 0 | |
 | Probe requests (X-03 to X-06) | 68,908 | — | 175 server errors | Judged per request, not as test cases |
@@ -711,9 +711,13 @@ as the seeded Admin and ran with `--writes` (`PERF_THROWAWAY_DATABASE=yes`).
 | The same, the check now asking for this month | Production's | **Exit 0, every target met**: 669 reads, p95 92 ms, max 674 ms; the slowest page, the Movements list, p95 416 ms; 60 writes, p95 457 ms, max 1,714 ms; 7 exports, the slowest 94 ms; nothing failed or throttled |
 | Stress: no pause between pages | Raised | **Exit 0**: 7,305 reads, p95 326 ms, max 932 ms; the slowest page, Job cards waiting, p95 484 ms; 802 writes, all on one item, p95 828 ms, max 1,398 ms; nothing failed |
 | After cubic's review of `1c49ddfc`: PDF exports added, missing routes skipped, a run without writes incomplete | — | See below |
-| Procurement switched off, read-only, 15 s | Production's | **Exit 3, as designed**: the purchase-order list and both procurement-savings exports listed as skipped; 183 reads, p95 51 ms; every export met; "Incomplete: … stock writes were not measured" |
+| Procurement switched off, read-only, 15 s | Production's | **Exit 3, as designed**: the purchase-order list and both procurement-savings exports listed as skipped; 183 reads, p95 51 ms; every measured export met (the two procurement exports skipped); "Incomplete: … stock writes were not measured" |
 | `--users 0` | — | **Exit 2**: "--users needs a whole number of at least 1" |
 | Target load with writes, procurement on, 9 exports (two PDFs) | Production's | **Exit 0, every target met**: 672 reads, p95 56 ms, the slowest page p95 80 ms; 61 writes, p95 142 ms; the slowest export, the inventory PDF, 140 ms |
+| After cubic's review of `3130af58`: one small read (`/purchase-orders?limit=1`) says whether procurement is on, instead of fetching every route twice | — | See below |
+| Procurement off, read-only, 10 s, on an API just started | Production's | Exit 1: three pages missed, each only by its first call (545 to 596 ms, nothing failed): a just-started server pays a one-off cost on each route's first call, which the old probe had been paying unseen. The check now reads each page once, unmeasured, before the load; exports are not warmed |
+| The same, 60 s | Production's | **Exit 3, as designed**: 738 reads, p95 73 ms; three procurement routes skipped |
+| Target load with writes, procurement on, on an API started cold | Production's | **Exit 0, every target met**: 668 reads, p95 82 ms, the slowest page p95 117 ms; 58 writes, p95 409 ms; the slowest export, the inventory PDF, 184 ms |
 
 The judging is unit-tested (`src/shared/performance-targets.test.ts`, 7
 tests): nearest-rank percentiles, a single failed or throttled request failing

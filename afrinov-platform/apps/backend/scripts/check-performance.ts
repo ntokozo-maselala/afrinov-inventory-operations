@@ -98,22 +98,20 @@ async function main(): Promise<number> {
     method: 'POST', headers: { ...headers, 'content-type': 'application/json', 'idempotency-key': randomUUID() }, body: JSON.stringify(body),
   });
 
-  // A route this deployment doesn't register (procurement switched off) answers the
-  // envelope's "Route not found": it is skipped and listed, never counted as a pass or a miss.
-  const missing = async (path: string) => {
-    const res = await fetch(`${base}${path}`, { headers });
-    const body = await res.text();
-    return res.status === 404 && /"Route not found"/.test(body);
-  };
-  const skipped: string[] = [];
-  const present = async (paths: readonly string[]) => {
-    const kept: string[] = [];
-    for (const path of paths) (await missing(path) ? skipped : kept).push(path);
-    return kept;
-  };
-  const reads = await present(READS);
-  const exports = await present(EXPORTS);
-  if (reads.length === 0) throw new Error('None of the pages answered: is PERF_API_URL the API, ending in /api/v1?');
+  // Procurement may be switched off, and then its routes aren't registered: one small
+  // read says which, so nothing is asked twice (an export is generated once). Its
+  // routes are then skipped and listed, never counted as a pass or a miss.
+  const probe = await fetch(`${base}/purchase-orders?limit=1`, { headers });
+  const procurementOff = probe.status === 404 && /"Route not found"/.test(await probe.text());
+  const procurementOnly = (path: string) => path.startsWith('/purchase-orders') || path.startsWith('/reports/procurement-savings');
+  const skipped = procurementOff ? [...READS, ...EXPORTS].filter(procurementOnly) : [];
+  const reads = READS.filter((path) => !skipped.includes(path));
+  const exports = EXPORTS.filter((path) => !skipped.includes(path));
+
+  // One unmeasured read of each page first: a server just started pays a one-off cost
+  // on each route's first call, which people using a running system never see. Exports
+  // aren't warmed: they are the costly requests, and each is measured once, cold.
+  for (const path of reads) await (await fetch(`${base}${path}`, { headers })).arrayBuffer();
 
   // For --writes: an item of its own with enough stock, priced so its adjustments post at once.
   let stock: { materialId: string; locationId: string } | null = null;
@@ -157,7 +155,7 @@ async function main(): Promise<number> {
     return 1;
   }
   if (!writes) {
-    console.log('Incomplete: every page and export met its target, but stock writes were not measured. Run with --writes on a stack that may be thrown away.');
+    console.log('Incomplete: every page and export measured met its target, but stock writes were not measured. Run with --writes on a stack that may be thrown away.');
     return 3;
   }
   console.log('Every performance target is met.');
