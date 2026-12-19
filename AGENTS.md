@@ -558,8 +558,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   client's default is `TRANSACTION_TIMEOUT_MS` (`src/shared/db.ts`), not
   Prisma's 5 s, because a stock write waits for its balance lock inside its
   transaction. Pass a `timeout` only for longer work (a job, the
-  reconciliation, an import), never a shorter one, and keep a request's below
-  the 30 s request timeout. `integration/transaction-waits.real-http.test.ts`
+  reconciliation, an import), never a shorter one, and keep any transaction a
+  request runs below the 30 s request timeout. `integration/transaction-waits.real-http.test.ts`
   holds it.
 - `pino-pretty` is loaded by name as a Fastify transport target
   (`src/server.ts`), so it looks unused to static analysers but is required.

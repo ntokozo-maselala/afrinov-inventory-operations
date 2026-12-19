@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=08483eb1ada4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=12af489cc83a -->
 
 # Defect register
 
@@ -208,7 +208,7 @@ on the owner's request to fix it, is the wait, not the load.
 | Severity / priority | Low / P3 |
 | Observation | Found on 19 December 2026 while running QA-06's specs three times each on 12 browser workers at once, on the verifier's laptop, minutes after Docker had restarted. Three `POST /inventory-adjustments` calls ran past Prisma's default 5-second limit for an interactive transaction (in `recomputeBalance`, `src/shared/inventory/balances.ts:57`) and were refused: "A query cannot be executed on an expired transaction … 5021 ms passed". They were answered 500 `INTERNAL_ERROR` |
 | Is that answer right? | By design, yes: `classifyPrismaError` leaves transaction failures to the internal-error path so they are logged at error severity as defects, never played down (`src/shared/errors.ts:135`). The transaction was rolled back, so nothing was written |
-| Not the load | On a throwaway API (fresh `afrinov_qa_qa09_test`), simultaneous adjustments each on an item of its own, three rounds of 10, 20, 40 and 80: all 201, slowest 385 ms. Then with all 28 logical cores kept busy, two rounds of 40, 80 and 160: all 201, slowest 860 ms, and no expired transaction in the API's log. So nothing in the code makes adjustments queue behind each other |
+| Not the load | On a throwaway API (fresh `afrinov_qa_qa09_test`), simultaneous adjustments each on an item of its own, three rounds of 10, 20, 40 and 80: all 201, slowest 385 ms. Then with all 28 logical cores kept busy, two rounds of 40, 80 and 160: all 201, slowest 860 ms, and no expired transaction in the API's log. So CPU load alone made no adjustment wait. Adjustments of the same stock do queue behind its balance lock, by design (ADR-047), which is the wait described next |
 | Cause | The 5 seconds passed inside the transaction, while it waited on the database. A stock write takes its balance lock before it reads (ADR-047), so it waits for whoever holds that stock: a count with many lines, the daily reconciliation, another write; or for a database slow after a restart, as on the verifier's machine. Prisma's default allows an interactive transaction 5 s; past it the write was refused and nothing posted. Reproduced exactly: with the balance lock held 7 s by another transaction, an adjustment of that stock answered 500 `INTERNAL_ERROR` |
 | Impact | At a load well beyond the expected one, a stock write can fail outright rather than slow down. Nothing is half written, but the person sees a server fault |
 | Recommendation | Raise the transaction limit; keep the 500 for a transaction that still runs out, as a defect to look into |

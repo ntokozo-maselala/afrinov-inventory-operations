@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=e6197d15dad3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=6143892d81aa -->
 
 # System verification and release assessment
 
@@ -44,11 +44,13 @@ The verification checked the whole system on real PostgreSQL:
 
 Stock never went below zero, and every balance matched its ledger after about
 140,000 requests. No role reached anything it lacks the permission for, and no
-decision was made twice. The only failures were two ways that unusual text in
+decision was made twice. The only failures in those runs were two ways that unusual text in
 a request makes the server answer 500 (QA-01, QA-02). Neither writes
 anything. Fixing QA-02 showed it also let a client's person read one other
 project in a narrow case (see the defect register). Both are now fixed and
-verified.
+verified. A third defect came out of the browser runs on 19 December: a
+stock write that waited more than 5 seconds on the database was refused
+with 500, nothing posted (QA-09). It is fixed and verified too.
 
 The verdict doesn't change, for the reasons ENG-012 gives. They are outside
 the code, and this verification can't close them:
@@ -76,7 +78,7 @@ training, the parallel run against the workbook, and the production import.
 
 | Measure | Value |
 |---|---|
-| Automated tests run | At the baseline, 4,300 (1,661 backend unit, 1,961 frontend unit, 670 integration, 8 browser). Latest, CI on `e4f865e0` (PR #253), with every test this verification added: **4,334** (1,665 backend unit, 1,961 frontend unit, 696 integration, 12 browser). 0 failed |
+| Automated tests run | At the baseline, 4,300 (1,661 backend unit, 1,961 frontend unit, 670 integration, 8 browser). Latest, CI on `48002217` (PR #253), with every test this verification added: **4,338** (1,665 backend unit, 1,961 frontend unit, 698 integration, 12 browser). 0 failed |
 | New tests written and run | 7 race tests (six runs each, one mutation run), 11 overtime decisions, 10 Admin-floor races; for the fixes, 10 integration and 4 unit regression tests; for QA-04 and QA-05, 2 race and 6 integration tests; for QA-03, 8 integration tests; for QA-06, 4 browser workflow specs |
 | Probe requests | 68,908 over the 278 routes listed (281 exist; the three quality uploads were missed, see the execution report's correction) and 16 roles; 175 server errors, all QA-01/02. After the fixes, the hostile-input phase again: 64,580 requests over 275 routes, 0 server errors |
 | Routes called by the integration suite | 248 of 278 (89%) at the baseline: 241 of the 271 literal routes, and all 7 template (decision) routes. 252 of 278 (91%) with QA-05's tests. On the corrected count, 255 of 281 (91%): the three quality uploads the route list missed are called through `fetch`. The 26 left are all reads. QA-03's sweep sends a request to every route but the three public ones, but only without signing in, so it isn't counted here |
@@ -197,4 +199,4 @@ In order:
 6. **QA-07, QA-08** (owner and engineering, P3): put the requirements under
    document control; agree performance targets.
 7. Merge PR #253. Its race and regression tests already pass in CI on the
-   PR (CI on `e4f865e0` (PR #253): 696 integration tests); merging runs them on `main` too.
+   PR (CI on `48002217` (PR #253): 698 integration tests); merging runs them on `main` too.
