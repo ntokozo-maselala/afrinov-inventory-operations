@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-003</b></td>
 <td align="center"><b><i>System verification and release assessment</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-19 by="Ntokozo Maselala" body=e088d5a1187a -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-20 by="Ntokozo Maselala" body=93cbcf6a88ad -->
 
 # System verification and release assessment
 
@@ -82,9 +82,9 @@ training, the parallel run against the workbook, and the production import.
 | New tests written and run | 7 race tests (six runs each, one mutation run), 11 overtime decisions, 10 Admin-floor races; for the fixes, 10 integration and 4 unit regression tests; for QA-04 and QA-05, 2 race and 6 integration tests; for QA-03, 8 integration tests; for QA-06, 4 browser workflow specs |
 | Probe requests | 68,908 over the 278 routes listed (281 exist; the three quality uploads were missed, see the execution report's correction) and 16 roles; 175 server errors, all QA-01/02. After the fixes, the hostile-input phase again: 64,580 requests over 275 routes, 0 server errors |
 | Routes called by the integration suite | 248 of 278 (89%) at the baseline: 241 of the 271 literal routes, and all 7 template (decision) routes. 252 of 278 (91%) with QA-05's tests. On the corrected count, 255 of 281 (91%): the three quality uploads the route list missed are called through `fetch`. The 26 left are all reads. QA-03's sweep sends a request to every route but the three public ones, but only without signing in, so it isn't counted here |
-| Requirements | 188 functional: 172 verified by integration, 15 by unit or structure, 1 partial (RPT-06), 0 unverified. 47 non-functional checked by their own experiments |
+| Requirements | 188 functional: 172 verified by integration, 15 by unit or structure, 1 partial (RPT-06), 0 unverified. 47 non-functional checked by their own experiments. Since QA-07, in the repository at `fce66061`: 193 functional, all traced to tests (179 integration, 10 their screens' tests, 4 unit); 53 non-functional |
 | Defects | 3 found (QA-01 Low, QA-02 Medium, QA-09 Low), all fixed and verified; 0 open; 0 Critical, 0 High |
-| Test gaps and process findings | 6 (QA-03 to QA-08); QA-03 to QA-06 closed with tests, QA-08 with agreed targets and a check that measures them |
+| Test gaps and process findings | 6 (QA-03 to QA-08), all closed: QA-03 to QA-06 with tests, QA-07 with the requirements under document control, QA-08 with agreed targets and a check that measures them |
 | Decisions needed from the owner | 5 (RQ-1 to RQ-5) |
 
 ## Critical workflow results
@@ -203,8 +203,9 @@ In order:
 5. **QA-03, QA-04, QA-05**: closed with tests on 18 and 19 December 2026
    (the Admin-floor race, the three untested writes, and what a request
    that isn't signed in can do with its body; that order is kept).
-6. **QA-07** (owner and engineering, P3): put the requirements under
-   document control. **QA-08**: closed on 19 December 2026 (targets agreed;
+6. **QA-07**: closed on 20 December 2026 (the catalogue and its matrix are
+   controlled documents; rebuild the matrix at each release with
+   `npm run docs:requirements`). **QA-08**: closed on 19 December 2026 (targets agreed;
    the check runs at the rehearsal: deployment guide, Part 9, step 3).
 7. Merge PR #253. Its race and regression tests already pass in CI on the
    PR (CI on `3130af58` (PR #253): 698 integration tests); merging runs them on `main` too.

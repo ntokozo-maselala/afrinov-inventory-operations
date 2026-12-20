@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-006</b></td>
 <td align="center"><b><i>Test execution report</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-19 by="Ntokozo Maselala" body=fd30f9249da3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-20 by="Ntokozo Maselala" body=38bb95ce39ee -->
 
 # Test execution report
 
@@ -737,6 +737,38 @@ the screens' own load time.
 
 **Conclusion.** Supported on a developer machine. QA-08 is closed; the
 production run is part of the rehearsal (deployment guide, Part 9, step 3).
+
+## QA-07: The requirements under document control
+
+On 20 December 2026, at the owner's request.
+
+**What was done.** The catalogue (`requirements/catalogue.mjs`) was copied
+into the repository and brought from `748873d8` to `fce66061`, pull request
+by pull request (#241 to #253), the rules checked against the code where one
+is named (the Supervisor's permissions, the cut-off and days-a-week
+settings, the decision routes). `npm run docs:requirements` then wrote the
+catalogue page and the matrix, and `docs:stamp` their headers.
+
+**Runs.**
+
+| Check | Result |
+|---|---|
+| The catalogue loads; duplicate ids | 193 functional, 53 non-functional, 16 roles; none |
+| First trace, as the first run made it | 177 integration, 9 frontend, 4 unit, 3 none (AUTH-08, SOD-07, PO-02) |
+| Frontend counted only with a test file beside the page or library | 7 frontend; POR-01 and POR-08 had none beside their files |
+| Each untraced requirement searched by hand | All five tested: AUTH-08 by `landingPath` and `App.landing`; SOD-07 by `procurement` (closing short needs a reason), `write-off-approval` and `project-issue-approval` (an empty rejection reason is 400); PO-02 by `procurement` (the order's fields); POR-01 by `HandoverPanel` (Required) and `IssueStock` (Off); POR-08 by `Movements` (who confirmed; the paper lines on a slip not confirmed). Recorded in the catalogue as `tests` |
+| Final trace | **All 193 traced**: 177 integration, 2 by hand; 7 frontend, 3 by hand; 4 unit |
+| `npm run docs:test` | 23 / 23, three new for this tool |
+| `docs:requirements:check` after one requirement's text changed without regenerating | **Fails**, naming the page and the command to run; restored, passes |
+| `docs:check` | Every header current, 240 documents |
+
+**Not done.** The 188 requirements carried over were not each read against
+the code again: what changed since `748873d8` was read from each pull
+request and its code. The matrix is a trace, as in section 2 of the
+[traceability page](REQUIREMENTS_TRACEABILITY.md): it shows a test reaches a
+requirement's code, not that it asserts every rule.
+
+**Conclusion.** Supported. QA-07 is closed.
 
 ## Correction: three routes the route list missed
 

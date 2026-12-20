@@ -472,6 +472,14 @@ Use these forms; the older spellings still work but are deprecated or removed.
   then `cardTotals` and `paidSplit` work out the hours: never write a lunch, overtime or
   kept-rule in that SQL, and count or total from the small rows, not a page of full ones.
   `projects.weekDays` hides columns only. Held by `integration/date-ranges.real-http.test.ts`.
+- **The requirements live in one catalogue (QA-07).** What the system does,
+  rule by rule, is `docs/quality-assurance/requirements/catalogue.mjs`. A
+  change that adds or alters a behaviour adds or amends its requirement
+  there; then run `npm run docs:requirements` and `npm run docs:stamp` (from
+  `afrinov-platform/`) and commit the catalogue page and matrix they write.
+  `docs-ci.yml` fails while the page and the data differ. Where the trace
+  finds no test, name the test in the requirement's `tests`, never leave it
+  untraced. Rebuild the matrix at each release.
 - **A setting on the page has an effect.** Add a key to `SETTING_CATALOG` only
   with the code that reads it; one nothing reads is retired with a migration
   that deletes its row (ADR-035). A changed description needs a migration too:

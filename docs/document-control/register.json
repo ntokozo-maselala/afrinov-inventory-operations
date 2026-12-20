@@ -1369,6 +1369,16 @@
       "id": "AFRI-OMS-QA-007",
       "path": "docs/quality-assurance/TEST_PLAN.md",
       "type": "Quality Assurance"
+    },
+    {
+      "id": "AFRI-OMS-QA-008",
+      "path": "docs/quality-assurance/REQUIREMENTS_CATALOGUE.md",
+      "type": "Quality Assurance"
+    },
+    {
+      "id": "AFRI-OMS-QA-009",
+      "path": "docs/quality-assurance/REQUIREMENTS_MATRIX.md",
+      "type": "Quality Assurance"
     }
   ],
   "retired": []

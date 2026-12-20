@@ -1,0 +1,61 @@
+// Tests for the requirements tool (QA-07): the catalogue page, the check, and
+// the real catalogue's shape. Run with `npm run docs:test`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { renderCatalogue, renderMatrix, problemsOf } from './requirements.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+const tiny = {
+  BASELINE: { commit: 'abc12345', date: '1 January 2027', branch: 'main' },
+  CONTEXT: [['What it is', 'A | test']],
+  ROLES: [['ADMIN', 'Administrator', 'Everything']],
+  AREAS: [{
+    id: 'a', code: 'AUTH', title: 'Access', intro: 'Who gets in.',
+    reqs: [
+      { id: 'AUTH-01', title: 'Sign in', text: 'With a password.', rules: ['Same answer for a wrong password.'], src: ['modules/identity/auth.routes.ts'] },
+      { id: 'AUTH-02', title: 'Landing page', text: 'By role.', status: 'partial', tests: ['frontend src/App.landing.test.tsx'] },
+    ],
+  }],
+  NFR: [{ id: 'security', title: 'Security', items: [['NFR-SEC-01', 'Secrets are required.', 'shared/config.ts']] }],
+  LIFECYCLES: [{ name: 'Order', states: ['Draft', 'Approved'], side: 'Cancelled' }],
+  GAPS: [['High', 'One person', 'A gap.', 'AUTH-01']],
+};
+
+test('the catalogue page holds every part, its rules, sources and hand traces', () => {
+  const page = renderCatalogue(tiny);
+  assert.match(page, /^# Requirements catalogue/);
+  assert.match(page, /\*\*Baseline:\*\* `abc12345`, 1 January 2027/);
+  assert.match(page, /## AUTH: Access\n\nWho gets in\./);
+  assert.match(page, /### AUTH-01: Sign in\n\nWith a password\.\n\n- Same answer for a wrong password\.\n\n\*\*Where:\*\* `modules\/identity\/auth\.routes\.ts`/);
+  assert.match(page, /### AUTH-02: Landing page\n\n\*\*Status:\*\* partial/);
+  assert.match(page, /\*\*Tested by\*\* \(traced by hand\): `frontend src\/App\.landing\.test\.tsx`/);
+  assert.match(page, /\| What it is \| A \\\| test \|/, 'a pipe in a cell is escaped');
+  assert.match(page, /\| NFR-SEC-01 \| Secrets are required\. \| shared\/config\.ts \|/);
+  assert.match(page, /\| Order \| Draft → Approved \| Cancelled \|/);
+  assert.match(page, /\| High \| One person \| A gap\. \| AUTH-01 \|/);
+});
+
+test('the check passes a page and matrix in step, and names what is out of step', () => {
+  const rows = [{ id: 'AUTH-01', title: 'Sign in', status: 'built', level: 'Unit', it: [], unit: ['x.test.ts'] }, { id: 'AUTH-02', title: 'Landing page', status: 'partial', level: 'Frontend', it: [], unit: [] }];
+  const matrix = renderMatrix(tiny, { rows, routes: [] });
+  assert.deepEqual(problemsOf(tiny, renderCatalogue(tiny), matrix), []);
+  const edited = renderCatalogue(tiny).replace('With a password.', 'With a pass phrase.');
+  assert.match(problemsOf(tiny, edited, matrix).join(), /doesn't match/);
+  const short = renderMatrix(tiny, { rows: rows.slice(0, 1), routes: [] });
+  assert.match(problemsOf(tiny, renderCatalogue(tiny), short).join(), /missing AUTH-02; not in the catalogue none/);
+});
+
+test('the real catalogue: unique ids, every requirement with a text and a source or a hand trace', async () => {
+  const c = await import(pathToFileURL(resolve(here, '../../docs/quality-assurance/requirements/catalogue.mjs')).href);
+  const ids = [...c.AREAS.flatMap((a) => a.reqs.map((r) => r.id)), ...c.NFR.flatMap((g) => g.items.map((i) => i[0]))];
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], 'ids are unique');
+  for (const a of c.AREAS) for (const r of a.reqs) {
+    assert.ok(r.text, `${r.id} has a text`);
+    assert.ok(r.src?.length || r.tests?.length, `${r.id} says where it lives or what tests it`);
+  }
+  assert.match(c.BASELINE.commit, /^[0-9a-f]{8}$/);
+});

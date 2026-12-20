@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-001</b></td>
 <td align="center"><b><i>Defect register</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-19 by="Ntokozo Maselala" body=50f405354324 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-20 by="Ntokozo Maselala" body=695f0a74d4e8 -->
 
 # Defect register
 
@@ -34,7 +34,7 @@ soon, P3 when convenient, P4 informational.
 | QA-04 | The Admin floor was tested only without a database | Test gap | Low | P3 | Closed: race tests added |
 | QA-05 | Three write routes had no integration test | Test gap | Low | P3 | Closed: tests added |
 | QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Closed: four workflow specs added |
-| QA-07 | The requirements aren't in the repository and predate the last six pull requests | Process | Informational | P3 | Open |
+| QA-07 | The requirements aren't in the repository and predate the last six pull requests | Process | Informational | P3 | Closed: catalogue and matrix under document control |
 | QA-08 | No performance targets exist | Process | Informational | P3 | Closed: targets agreed, a check measures them |
 | QA-09 | A stock write that waits more than 5 seconds inside its transaction is refused with 500 | Defect | Low | P3 | Fixed, verified |
 
@@ -188,6 +188,45 @@ December 2026 and live outside the repository. They predate PRs #243 to #252.
 **Recommendation:** keep the requirements catalogue under document control
 beside this folder and regenerate it with each release, so the traceability
 matrix can be rebuilt from the repository alone.
+
+**Correction.** The catalogue predated thirteen pull requests, not ten: PRs
+#241 and #242 (the job card forecast) came after it too, and so did #253.
+
+**Fix** (20 December 2026, at the owner's request):
+
+- **The catalogue is in the repository**, as data under the QA folder:
+  [`requirements/catalogue.mjs`](requirements/catalogue.mjs). Its baseline
+  is now `fce66061`. Brought up to date from each pull request since, read
+  against the code where a rule is named: 5 functional requirements added
+  (JC-09 to JC-13: unallocated time, days waiting for HR, who sees whom, the
+  week ahead, any dates), 6 non-functional (NFR-SEC-13 and 14, NFR-ERR-06,
+  NFR-REL-11, NFR-PERF-01 and 02, from QA-01 to QA-03, QA-08 and QA-09), 9
+  amended (AUTH-03, PC-04, PC-06, JC-01 to JC-03, JC-05, JC-06, JC-08), the
+  Supervisor role added to the roles, and the job cards gap tied to RQ-1 to
+  RQ-5. The town
+  the company is in was left out, as the public repository doesn't carry it.
+  193 functional and 53 non-functional requirements.
+- **Two controlled documents are generated from it:** the
+  [catalogue](REQUIREMENTS_CATALOGUE.md) (AFRI-OMS-QA-008) and the
+  [traceability matrix](REQUIREMENTS_MATRIX.md) (AFRI-OMS-QA-009), which
+  replaces the `rtm.csv` kept outside git.
+- **`npm run docs:requirements`** writes both; `docs-ci.yml` runs
+  `docs:requirements:check`, which fails when the catalogue page and its
+  data differ or the matrix lists other requirements. The matrix itself is
+  rebuilt when the catalogue changes and at each release, as it depends on
+  every test. The tool's own tests run with `docs:test`.
+- **The trace is stricter than the first one.** It finds routes registered
+  on any receiver (the first missed the quality uploads), counts only the
+  suites (`helpers.ts` traces nothing on its own), and counts a
+  frontend requirement as tested only when its page or library has a test
+  file. That last check found two requirements with no test beside their
+  file (POR-01, POR-08); both are tested elsewhere (`HandoverPanel`,
+  `IssueStock`, `Movements`), and those tests are recorded in the catalogue
+  as hand traces, with three more (AUTH-08, SOD-07, PO-02).
+
+**Result:** all 193 traced to tests: 177 to integration suites on a real
+database, 2 more by hand; 7 to their screens' tests, 3 more by hand; 4 to
+unit tests. **Status:** closed.
 
 ## QA-08: No performance targets exist
 

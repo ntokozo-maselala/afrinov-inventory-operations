@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-004</b></td>
 <td align="center"><b><i>Requirements traceability</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-18 by="Ntokozo Maselala" body=e8d6e7afa893 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-20 by="Ntokozo Maselala" body=e673717d4ffe -->
 
 # Requirements traceability
 
@@ -16,7 +16,10 @@
 Which requirements the system has, and what evidence shows each one works. The
 full matrix, one row per requirement with its tests and source files, was
 written as `rtm.csv`, kept outside git because the repository ignores every
-`*.csv`. This page summarises it, says how it
+`*.csv`. Since 20 December 2026 (QA-07) the catalogue and the matrix are in
+the repository: [catalogue](REQUIREMENTS_CATALOGUE.md), generated from
+[`requirements/catalogue.mjs`](requirements/catalogue.mjs), and
+[matrix](REQUIREMENTS_MATRIX.md), both written by `npm run docs:requirements`. This page summarises it, says how it
 was built and how far to trust it, and lists the requirements that need a
 decision.
 
@@ -25,7 +28,7 @@ decision.
 There is no single signed requirements specification. The requirements below
 are the 188 functional and 47 non-functional requirements read from the code
 on 11 December 2026 (commit `748873d8`), each with its rules and source files.
-That catalogue was built for the owner and is kept outside the repository. It was checked against:
+That catalogue was built for the owner and was then kept outside the repository; since QA-07 it is in it, at `fce66061` with 193 functional and 53 non-functional requirements. It was checked against:
 
 - the 74 decisions in [`decision-log.md`](../../afrinov-docs/docs/00-governance/decision-log.md) (ADR-001 to ADR-074);
 - the specification set in `afrinov-docs/docs/` (processes, domain, API);
@@ -40,8 +43,9 @@ doesn't. The parallel run against the workbook (Phase 4 of the
 [roadmap](../../workbook-replacement-roadmap.md)) is where the business
 confirms it.
 
-The catalogue predates PRs #243 to #252 (job cards' five changes, date ranges,
-browser-test ports). The rules those added are in `AGENTS.md` ("A job card
+The catalogue as traced here predated PRs #241 to #253 (the job card forecast,
+job cards' five changes, date ranges, browser-test ports and this
+verification's fixes); since QA-07 it includes them. The rules those added are in `AGENTS.md` ("A job card
 comes from the plan", "One rule gives a day's work", "A range adds up its
 days"), and their integration suites (`week-ahead`, `date-ranges`,
 `job-card-edge-cases`) are traced under JC below.

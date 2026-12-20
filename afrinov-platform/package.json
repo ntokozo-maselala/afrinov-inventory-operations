@@ -21,7 +21,9 @@
     "docs:check": "node scripts/doc-control.mjs --check",
     "docs:links": "node scripts/doc-control.mjs --links",
     "docs:logo": "node scripts/doc-control.mjs --logo",
-    "docs:test": "node --test scripts/doc-control.test.mjs"
+    "docs:test": "node --test scripts/doc-control.test.mjs scripts/requirements.test.mjs",
+    "docs:requirements": "node scripts/requirements.mjs",
+    "docs:requirements:check": "node scripts/requirements.mjs --check"
   },
   "devDependencies": {
     "cross-env": "^10.1.0"
