@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-20 by="Ntokozo Maselala" body=38bb95ce39ee -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-20 by="Ntokozo Maselala" body=f6cffc121caf -->
 
 # Test execution report
 
@@ -757,7 +757,8 @@ catalogue page and the matrix, and `docs:stamp` their headers.
 | First trace, as the first run made it | 177 integration, 9 frontend, 4 unit, 3 none (AUTH-08, SOD-07, PO-02) |
 | Frontend counted only with a test file beside the page or library | 7 frontend; POR-01 and POR-08 had none beside their files |
 | Each untraced requirement searched by hand | All five tested: AUTH-08 by `landingPath` and `App.landing`; SOD-07 by `procurement` (closing short needs a reason), `write-off-approval` and `project-issue-approval` (an empty rejection reason is 400); PO-02 by `procurement` (the order's fields); POR-01 by `HandoverPanel` (Required) and `IssueStock` (Off); POR-08 by `Movements` (who confirmed; the paper lines on a slip not confirmed). Recorded in the catalogue as `tests` |
-| Final trace | **All 193 traced**: 177 integration, 2 by hand; 7 frontend, 3 by hand; 4 unit |
+| Credit by reachability, after cubic's review of `2ff6a1f4`: a source is credited only with the routes whose route file reaches it through its imports, no longer every route in its module | 36 requirements lose suites they never reached; 2 rise from unit to integration (LED-03, MIG-01) |
+| Final trace | **All 193 traced**: 179 integration, 2 by hand; 7 frontend, 3 by hand; 2 unit. RPT-06 stays partial |
 | `npm run docs:test` | 23 / 23, three new for this tool |
 | `docs:requirements:check` after one requirement's text changed without regenerating | **Fails**, naming the page and the command to run; restored, passes |
 | `docs:check` | Every header current, 240 documents |

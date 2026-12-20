@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-20 by="Ntokozo Maselala" body=695f0a74d4e8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-20 by="Ntokozo Maselala" body=8aeb09669eec -->
 
 # Defect register
 
@@ -34,7 +34,7 @@ soon, P3 when convenient, P4 informational.
 | QA-04 | The Admin floor was tested only without a database | Test gap | Low | P3 | Closed: race tests added |
 | QA-05 | Three write routes had no integration test | Test gap | Low | P3 | Closed: tests added |
 | QA-06 | No business workflow is tested through the browser | Test gap | Medium | P2 | Closed: four workflow specs added |
-| QA-07 | The requirements aren't in the repository and predate the last six pull requests | Process | Informational | P3 | Closed: catalogue and matrix under document control |
+| QA-07 | The requirements weren't in the repository and predated the last thirteen pull requests (#241 to #253) | Process | Informational | P3 | Closed: catalogue and matrix under document control |
 | QA-08 | No performance targets exist | Process | Informational | P3 | Closed: targets agreed, a check measures them |
 | QA-09 | A stock write that waits more than 5 seconds inside its transaction is refused with 500 | Defect | Low | P3 | Fixed, verified |
 
@@ -184,7 +184,8 @@ retried: 12 / 12. The four specs three times each on 4 workers: 12 / 12.
 ## QA-07: The requirements aren't in the repository
 
 The 235 requirements this verification traced were read from code on 11
-December 2026 and live outside the repository. They predate PRs #243 to #252.
+December 2026 and live outside the repository. They predate PRs #241 to
+#253 (first recorded here as #243 to #252; see the correction below).
 **Recommendation:** keep the requirements catalogue under document control
 beside this folder and regenerate it with each release, so the traceability
 matrix can be rebuilt from the repository alone.
@@ -216,17 +217,20 @@ matrix can be rebuilt from the repository alone.
   rebuilt when the catalogue changes and at each release, as it depends on
   every test. The tool's own tests run with `docs:test`.
 - **The trace is stricter than the first one.** It finds routes registered
-  on any receiver (the first missed the quality uploads), counts only the
-  suites (`helpers.ts` traces nothing on its own), and counts a
-  frontend requirement as tested only when its page or library has a test
-  file. That last check found two requirements with no test beside their
+  on any receiver (the first missed the quality uploads); counts only the
+  suites (`helpers.ts` traces nothing on its own); credits a requirement's
+  source only with the routes whose route file reaches it through its
+  imports, where the first credited every route in the same module (36
+  requirements lose suites they never reached); and counts a frontend
+  requirement as tested only when its page or library has a test file. That last check found two requirements with no test beside their
   file (POR-01, POR-08); both are tested elsewhere (`HandoverPanel`,
   `IssueStock`, `Movements`), and those tests are recorded in the catalogue
   as hand traces, with three more (AUTH-08, SOD-07, PO-02).
 
-**Result:** all 193 traced to tests: 177 to integration suites on a real
-database, 2 more by hand; 7 to their screens' tests, 3 more by hand; 4 to
-unit tests. **Status:** closed.
+**Result:** all 193 traced to tests: 179 to integration suites on a real
+database, 2 more by hand; 7 to their screens' tests, 3 more by hand; 2 to
+unit tests. RPT-06 stays partial (endpoints with no screen). A trace shows a
+test reaches the code, not that it asserts every rule. **Status:** closed.
 
 ## QA-08: No performance targets exist
 

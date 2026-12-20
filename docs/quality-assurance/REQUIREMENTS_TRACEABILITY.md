@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-20 by="Ntokozo Maselala" body=e673717d4ffe -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-20 by="Ntokozo Maselala" body=6bca0a8a5390 -->
 
 # Requirements traceability
 
@@ -71,6 +71,11 @@ requirements that carry the most risk were read against their tests'
 assertions (section 4).
 
 ## 3. Results
+
+The figures below are the baseline run's, on the catalogue of 11 December
+(188 functional, 47 non-functional). Since QA-07 the current figures, on 193
+and 53, are in the [matrix](REQUIREMENTS_MATRIX.md), made with a stricter
+trace ([QA-07](DEFECT_REGISTER.md#qa-07-the-requirements-arent-in-the-repository)).
 
 | Verdict | Count |
 |---|---:|

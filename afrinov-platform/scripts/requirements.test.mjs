@@ -17,10 +17,10 @@ const tiny = {
     id: 'a', code: 'AUTH', title: 'Access', intro: 'Who gets in.',
     reqs: [
       { id: 'AUTH-01', title: 'Sign in', text: 'With a password.', rules: ['Same answer for a wrong password.'], src: ['modules/identity/auth.routes.ts'] },
-      { id: 'AUTH-02', title: 'Landing page', text: 'By role.', status: 'partial', tests: ['frontend src/App.landing.test.tsx'] },
+      { id: 'AUTH-02', title: 'Landing page', text: 'By role.', note: 'No screen yet.', status: 'partial', tests: ['frontend src/App.landing.test.tsx'] },
     ],
   }],
-  NFR: [{ id: 'security', title: 'Security', items: [['NFR-SEC-01', 'Secrets are required.', 'shared/config.ts']] }],
+  NFR: [{ id: 'security', title: 'Security', items: [['NFR-SEC-01', 'Secrets are required.', 'shared/config.ts'], ['NFR-SEC-02', 'A path like a\\|b.', 'x.ts', 'partial']] }],
   LIFECYCLES: [{ name: 'Order', states: ['Draft', 'Approved'], side: 'Cancelled' }],
   GAPS: [['High', 'One person', 'A gap.', 'AUTH-01']],
 };
@@ -35,6 +35,8 @@ test('the catalogue page holds every part, its rules, sources and hand traces', 
   assert.match(page, /\*\*Tested by\*\* \(traced by hand\): `frontend src\/App\.landing\.test\.tsx`/);
   assert.match(page, /\| What it is \| A \\\| test \|/, 'a pipe in a cell is escaped');
   assert.match(page, /\| NFR-SEC-01 \| Secrets are required\. \| shared\/config\.ts \|/);
+  assert.match(page, /\*Note:\* No screen yet\./, "a requirement's note is kept");
+  assert.match(page, /\| NFR-SEC-02 \| A path like a\\\\\\\|b\. \(\*\*partial\*\*\) \| x\.ts \|/, 'a backslash before a pipe is escaped too, and the status kept');
   assert.match(page, /\| Order \| Draft → Approved \| Cancelled \|/);
   assert.match(page, /\| High \| One person \| A gap\. \| AUTH-01 \|/);
 });
@@ -56,6 +58,12 @@ test('the real catalogue: unique ids, every requirement with a text and a source
   for (const a of c.AREAS) for (const r of a.reqs) {
     assert.ok(r.text, `${r.id} has a text`);
     assert.ok(r.src?.length || r.tests?.length, `${r.id} says where it lives or what tests it`);
+  }
+  for (const g of c.NFR) for (const [id, text, where, status] of g.items) {
+    assert.match(id, /^NFR-[A-Z]+-\d+$/, `${id} is an NFR id`);
+    assert.ok(text?.trim(), `${id} has a text`);
+    assert.ok(where?.trim(), `${id} says where it lives`);
+    assert.ok(status === undefined || ['built', 'partial', 'gap'].includes(status), `${id} has a known status`);
   }
   assert.match(c.BASELINE.commit, /^[0-9a-f]{8}$/);
 });

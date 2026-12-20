@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-002 updated=2026-12-20 by="Ntokozo Maselala" body=6bc0ba64fe57 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-002 updated=2026-12-20 by="Ntokozo Maselala" body=bc40d3d817ab -->
 
 # Quality assurance
 
@@ -34,7 +34,7 @@ on a production host (OPS-01) and a leaked password has no recorded rotation
 | [Test execution report](TEST_EXECUTION_REPORT.md) | Experiments X-01 to X-16, with hypothesis, procedure, observation and conclusion, including failed and invalid runs |
 | [Defect register](DEFECT_REGISTER.md) | QA-01 to QA-09 |
 | [Release assessment](RELEASE_ASSESSMENT.md) | Verdict, statistics, workflow results, limitations, actions |
-| [`evidence/summary.json`](evidence/summary.json) | Totals for every experiment. The run's four CSV tables (requirements matrix, route coverage, authorization matrix, client fence) are kept outside git, because the repository ignores every `*.csv`; the requirements matrix is now also the controlled page above |
+| [`evidence/summary.json`](evidence/summary.json) | Totals for every experiment. The run's four CSV tables (requirements matrix, route coverage, authorization matrix, client fence) are kept outside git, because the repository ignores every `*.csv`; the current requirements matrix (193 requirements) is the controlled page above, and the baseline run's `rtm.csv` (188) stays outside git |
 
 The race tests written for this run are in
 `afrinov-platform/apps/backend/integration/concurrent-decisions.real-http.test.ts`.

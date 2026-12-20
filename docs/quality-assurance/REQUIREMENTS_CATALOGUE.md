@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-20 by="Ntokozo Maselala" body=8383a49b20df -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-20 by="Ntokozo Maselala" body=54a3f616de64 -->
 
 # Requirements catalogue
 
@@ -1279,6 +1279,8 @@ Stock health, stock value by category and by location, current exceptions and in
 
 Current stock, stock value, low stock, movement history, project consumption, and an inventory report with Excel and PDF export built from the same query.
 
+*Note:* The inventory report page now redirects to the Dashboard, and movement history and project consumption have no screen; the endpoints are live.
+
 **Where:** `modules/reporting/reporting.routes.ts`, `modules/reporting/report-export.ts`
 
 ## PC: Project Control
@@ -1753,7 +1755,7 @@ The store controller works through the defaults the import took on the Data to c
 | NFR-OPS-02 | Each request is logged with a request id that also appears in any error body, tying a user's error to the log line. | server.ts:72, 194 |
 | NFR-OPS-03 | At start-up and each hour the server prunes expired idempotency keys, removes receipt images past their keep period and sign-in rows past 12 months. A failure is logged and never stops the server. | server.ts |
 | NFR-OPS-04 | The API is described in OpenAPI 3 at /api/docs. A test fails if any route lacks an entry. | openapi/document.ts |
-| NFR-OPS-05 | Procurement can be switched off (PROCUREMENT_ENABLED and VITE_PROCUREMENT_ENABLED). Its routes and menus then disappear. The two switches must be kept in step by hand. | shared/config.ts:89, frontend config/features.ts |
+| NFR-OPS-05 | Procurement can be switched off (PROCUREMENT_ENABLED and VITE_PROCUREMENT_ENABLED). Its routes and menus then disappear. The two switches must be kept in step by hand. (**partial**) | shared/config.ts:89, frontend config/features.ts |
 
 ### Usability
 

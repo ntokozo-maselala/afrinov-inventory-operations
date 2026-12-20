@@ -41,7 +41,8 @@ function frontendTests(source) {
 const HEADER = /^<!-- afrinov:document-control[^\n]*-->[\s\S]*?<!-- \/afrinov:document-control (.*?) -->[ \t]*(?:\r?\n)*/;
 
 const posix = (p) => p.replace(/\\/g, '/');
-const cell = (text) => String(text).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+// Backslashes first, so text holding \| can't undo the escape of its pipe.
+const cell = (text) => String(text).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const code = (s) => `\`${s.replace(/`/g, "'")}\``;
 
 function bodyOf(file) {
@@ -106,6 +107,7 @@ export function renderCatalogue(c) {
       out.push(`### ${r.id}: ${r.title}`, '');
       if (r.status && r.status !== 'built') out.push(`**Status:** ${r.status}`, '');
       out.push(r.text, '');
+      if (r.note) out.push(`*Note:* ${r.note}`, '');
       for (const rule of r.rules ?? []) out.push(`- ${rule}`);
       if (r.rules?.length) out.push('');
       if (r.src?.length) out.push(`**Where:** ${r.src.map(code).join(', ')}`, '');
@@ -115,7 +117,7 @@ export function renderCatalogue(c) {
   out.push('## Non-functional requirements', '');
   for (const group of c.NFR) {
     out.push(`### ${group.title}`, '', '| ID | Requirement | Where |', '|---|---|---|');
-    for (const [id, text, where] of group.items) out.push(`| ${id} | ${cell(text)} | ${cell(where)} |`);
+    for (const [id, text, where, status] of group.items) out.push(`| ${id} | ${cell(text)}${status && status !== 'built' ? ` (**${status}**)` : ''} | ${cell(where)} |`);
     out.push('');
   }
   if (c.LIFECYCLES?.length) {
@@ -167,6 +169,23 @@ export function trace(c) {
   for (const f of unitFiles) for (const imp of importsOf(f)) unitBySrc.set(imp, new Set([...(unitBySrc.get(imp) ?? []), posix(relative(src, f))]));
   const itBySrc = new Map();
   for (const f of itFiles) for (const imp of importsOf(f)) itBySrc.set(imp, new Set([...(itBySrc.get(imp) ?? []), basename(f)]));
+  // What each route file reaches through its imports, directly or through the services it calls:
+  // a source is credited with the routes whose file reaches it, and no others.
+  const importCache = new Map();
+  const importsOfFile = (file) => {
+    if (!importCache.has(file)) importCache.set(file, existsSync(file) ? importsOf(file) : []);
+    return importCache.get(file);
+  };
+  const reachable = (start) => {
+    const seen = new Set();
+    const queue = [start];
+    while (queue.length) {
+      const file = queue.pop();
+      for (const next of importsOfFile(file)) if (!seen.has(next) && next.startsWith(posix(src))) { seen.add(next); queue.push(next); }
+    }
+    return seen;
+  };
+  const routeFileImports = new Map([...new Set(routes.map((r) => r.file))].map((file) => [file, reachable(posix(join(src, file)))]));
 
   const rows = [];
   for (const area of c.AREAS) for (const q of area.reqs) {
@@ -178,8 +197,7 @@ export function trace(c) {
       (unitBySrc.get(s) ?? []).forEach((t) => unit.add(t));
       (itBySrc.get(s) ?? []).forEach((t) => it.add(t));
       const rel = posix(relative(src, s));
-      const mod = rel.split('/').slice(0, 2).join('/');
-      for (const r of routes) if (r.file === rel || (!rel.endsWith('.routes.ts') && r.file.startsWith(mod + '/'))) r.tests.forEach((t) => it.add(t));
+      for (const r of routes) if (r.file === rel || routeFileImports.get(r.file)?.has(s)) r.tests.forEach((t) => it.add(t));
     }
     for (const s of q.src ?? []) {
       const route = s.match(/^(GET|POST|PUT|PATCH|DELETE) (\/\S+)/);
@@ -214,8 +232,16 @@ export function renderMatrix(c, { rows, routes }) {
     '# Requirements traceability matrix', '',
     '**Status:** DRAFT · **Owner:** Product/Engineering · **Catalogue baseline:** ' + `${code(c.BASELINE.commit)}, ${c.BASELINE.date}` + ' · **Edition:** 1', '',
     'Each functional requirement of the [catalogue](REQUIREMENTS_CATALOGUE.md), traced to',
-    'the tests that reach its code. How the trace is made, and how far to trust it,',
-    'is in [Requirements traceability](REQUIREMENTS_TRACEABILITY.md#2-how-each-requirement-was-traced).',
+    'the tests that reach its code:', '',
+    '- **Integration:** a suite calls a route whose route file is, or reaches through its',
+    '  imports, one of the requirement\'s source files; or imports one of them; or names',
+    '  its ADR or its function.',
+    '- **Unit:** a unit test imports one of its source files.',
+    '- **Frontend:** its page or library has a test file beside it.',
+    '- **By hand:** where none of these finds a test, the catalogue names it (`tests`).', '',
+    'A trace shows a test reaches the code, not that it asserts every rule: see',
+    '[Requirements traceability](REQUIREMENTS_TRACEABILITY.md#2-how-each-requirement-was-traced)',
+    'for how far to trust one.',
     'Non-functional requirements are checked by the experiments in the',
     '[test execution report](TEST_EXECUTION_REPORT.md), not traced here.',
     '',
