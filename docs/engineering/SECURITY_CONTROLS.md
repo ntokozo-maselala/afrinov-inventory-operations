@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-12-21 by="Ntokozo Maselala" body=f3a198c0d54d -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-12-21 by="Ntokozo Maselala" body=4bc3c8624c79 -->
 
 # Security controls
 
@@ -148,9 +148,12 @@ A gitleaks scan over full history found a real credential:
    service.
 4. EX-01 records it as accepted.
 
-The value stays in public history, readable but accepted nowhere. The baseline
-keeps suppressing that one finding. A production install seeds its admin from
-its own `SEED_ADMIN_PASSWORD` (`deployment.md`), never from history.
+The value stays in public history. What closes the risk is the scope above:
+no database checked accepts it, and on the owner's word it was used nowhere
+else. The baseline keeps suppressing that one finding. A production install
+seeds its admin from a new random `SEED_ADMIN_PASSWORD` (`openssl rand`,
+`deployment.md` Part 3), never the committed value, and that password is
+changed at first sign-in. EX-01 is reviewed at the first production install.
 
 Rewriting public Git history is **not** recommended here: the value has already
 been disclosed, history rewriting is disruptive to every clone, and rotation is

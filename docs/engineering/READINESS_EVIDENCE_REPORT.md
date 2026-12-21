@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-014</b></td>
 <td align="center"><b><i>Readiness evidence report</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-014 updated=2026-11-30 by="Ntokozo Maselala" body=635b4f9ef40f -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-014 updated=2026-12-21 by="Ntokozo Maselala" body=84f3a4ce9c5c -->
 
 # Readiness evidence report
 
@@ -37,7 +37,9 @@ assessment of 2026-11-27 listed that as not attempted.
 things outside the code still do, and both are owner actions:
 
 - **SEC-07:** rotate the bootstrap admin password that is still in the public
-  history.
+  history. *Closed since, on 2026-12-21: no local database accepts it and the
+  owner reports no other use (`EXCEPTIONS.md`, EX-01). OPS-01 alone now
+  blocks.*
 - **OPS-01:** show the platform installed, restored and watched on the
   production host.
 
@@ -150,7 +152,7 @@ Changed with this report, so these are not left to do:
 
 | ID | What is needed | Who | Evidence this run adds |
 |---|---|---|---|
-| SEC-07 | Rotate or remove the bootstrap admin account wherever the committed password was used, and record it in `EXCEPTIONS.md` (EX-01) | Owner | The secret scan still finds it in commit `db1501ac0b`, and only it. Rotating it doesn't remove it from history; the baseline keeps the scan green meanwhile |
+| SEC-07 | Rotate or remove the bootstrap admin account wherever the committed password was used, and record it in `EXCEPTIONS.md` (EX-01) | Owner | The secret scan still finds it in commit `db1501ac0b`, and only it. Rotating it doesn't remove it from history; the baseline keeps the scan green meanwhile. *Closed 2026-12-21 (EX-01)* |
 | OPS-01 | Install on the production host (`deployment.md` Parts 1–9, `TRUST_PROXY` set), prove a restore there, agree RPO and RTO, prove alerting | Owner and operator | The drill passes here and in CI. That shows the backup service works, not that the production host is backed up |
 
 When both are done, the assessment's verdict moves to **CONDITIONALLY READY**.

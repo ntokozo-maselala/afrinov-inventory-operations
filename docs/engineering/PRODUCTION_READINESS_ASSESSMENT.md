@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-12-21 by="Ntokozo Maselala" body=838327899084 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-12-21 by="Ntokozo Maselala" body=ed830c77a6f7 -->
 
 # Production readiness assessment
 
@@ -41,7 +41,7 @@ A third, **GATE-02**, is closed: `main`, from which production is installed, is
 protected and requires all eleven CI checks (2026-11-27; PRs #220 and #221). This
 review's fixes are merged (PR #220).
 
-It becomes **CONDITIONALLY READY** when both are done, leaving the P2 items in the remediation plan to be accepted or
+It becomes **CONDITIONALLY READY** when OPS-01 is done too, leaving the P2 items in the remediation plan to be accepted or
 scheduled by the owner. It becomes **READY FOR RELEASE** when the Phase 4 go-live
 checklist (`workbook-replacement-roadmap.md`) is also complete: accounts, training,
 the parallel run and the production import.
@@ -75,8 +75,9 @@ the [readiness evidence report](READINESS_EVIDENCE_REPORT.md).
 ## Before a production release
 
 1. ~~**Rotate SEC-07** wherever that password was ever used, and record it in
-   `EXCEPTIONS.md` (EX-01).~~ **Done** 2026-12-21: no account anywhere accepts
-   it, so nothing needed rotating; recorded in EX-01.
+   `EXCEPTIONS.md` (EX-01).~~ **Done** 2026-12-21: no local database accepts
+   it, and the owner reports no other use, so nothing needed rotating;
+   recorded in EX-01.
 2. ~~**Protect `main`**~~ **Done** 2026-11-27: eleven required checks, Backend and
    Frontend CI included (PR #221; `CI_CD_ARCHITECTURE.md`, "Branch protection").
 3. ~~**Merge this review's fixes**~~ **Done** (PR #220, CI green). CodeQL's next
@@ -106,7 +107,8 @@ the [readiness evidence report](READINESS_EVIDENCE_REPORT.md).
    code, and `71395dc` (`git diff` empty), so those checks still hold.
 4. **Security.** Branch protection off at the baseline (P1; now on, with all
    eleven checks required), four CodeQL alerts (fixed, and closed by CodeQL), the base
-   Compose file open to the network (fixed); SEC-07 still to be done by the owner.
+   Compose file open to the network (fixed); SEC-07 left to the owner, closed
+   since (2026-12-21, EX-01).
 5. **Functional and reliability.** Eleven routes answered 500 to a bad filter
    (fixed). Nothing else gave a 5xx in 11,343 hostile calls.
 6. **Changes implemented.** PRR-02, PRR-03, PRR-04, PRR-06 (part), PRR-07.

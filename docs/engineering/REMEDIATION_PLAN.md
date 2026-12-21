@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-12-21 by="Ntokozo Maselala" body=de907e834b66 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-12-21 by="Ntokozo Maselala" body=3d62e9155fcc -->
 
 # Remediation plan
 
@@ -74,7 +74,8 @@ only. Containers already running keep their old ports until they are recreated.
 ### P0
 
 None open. SEC-07 would have been P0 had the committed password still been in
-use anywhere; on 2026-12-21 it was shown not to be (below).
+use. On 2026-12-21 no local database accepted it, and the owner confirmed no
+other use (below).
 
 ### P1 — before a production release
 

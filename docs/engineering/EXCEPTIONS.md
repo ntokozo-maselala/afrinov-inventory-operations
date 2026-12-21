@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-004 updated=2026-12-21 by="Ntokozo Maselala" body=28ae2bed16d9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-004 updated=2026-12-21 by="Ntokozo Maselala" body=03f6352dc7c2 -->
 
 # Exceptions register
 
@@ -17,7 +17,7 @@ an expiry or review date. No exception may be added silently.
 
 | ID | Gate / control | Reason | Mitigating control | Owner | Review by | Status |
 |---|---|---|---|---|---|---|
-| EX-01 | Secret scanning (`gitleaks`) | One real credential exists in reachable history and cannot be removed by a code change (see SEC-07) | The value is not reproduced in any committed artifact; the scan baseline is redacted and suppresses only this one finding. On 2026-12-21 every database in the six local PostgreSQL containers was checked against it and no account accepts it; the owner confirmed the app was never installed anywhere else and the password was never used anywhere else. It stays in history, readable but no longer accepted (SEC-07) | Application/security owner | Before the first production install: the seed there must run with its own `SEED_ADMIN_PASSWORD` | **Accepted** — risk closed 2026-12-21 |
+| EX-01 | Secret scanning (`gitleaks`) | One real credential exists in reachable history and cannot be removed by a code change (see SEC-07) | The value is not reproduced in any committed artifact; the scan baseline is redacted and suppresses only this one finding. On 2026-12-21 every database in the six local PostgreSQL containers was checked against it and no account there accepts it; the owner confirmed the app was never installed anywhere else and the password was never used anywhere else. Production's `SEED_ADMIN_PASSWORD` is a new random value (`openssl rand`, `deployment.md` Part 3), never the committed one, and is changed at first sign-in. The value stays in history (SEC-07) | Application/security owner; residual risk accepted by Ntokozo Maselala on 2026-12-21 | 2027-06-21, or the first production install if sooner: confirm its admin password was generated there | **Accepted** — risk closed 2026-12-21 |
 | EX-02 | Dependency audit (dev-only findings) | `npm audit` (full) can report dev-only advisories in build/test tooling | The blocking gate uses `--omit=dev`; the full report runs informationally so findings stay visible | Engineering productivity | Each weekly run | Informational |
 
 ## Rules

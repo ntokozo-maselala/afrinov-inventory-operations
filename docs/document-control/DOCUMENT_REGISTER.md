@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-21 by="Ntokozo Maselala" body=5182e29c06dc -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-21 by="Ntokozo Maselala" body=9375e8b24f2c -->
 
 # Document Register
 
@@ -226,7 +226,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-DOC-002 | [Document Control](README.md) | Index | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-DOC-003 | [Afrinov Documentation Style Guide](STYLE_GUIDE.md) | Style Guide | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-DOC-004 | [Documentation Standardisation Report](STANDARDISATION_REPORT.md) | Document Control | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-001 | [Engineering baseline assessment](../engineering/BASELINE_ASSESSMENT.md) | Engineering Assurance | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-001 | [Engineering baseline assessment](../engineering/BASELINE_ASSESSMENT.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-002 | [CI/CD architecture](../engineering/CI_CD_ARCHITECTURE.md) | Engineering Assurance | 27/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-003 | [Database assurance](../engineering/DATABASE_ASSURANCE.md) | Engineering Assurance | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-004 | [Exceptions register](../engineering/EXCEPTIONS.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
@@ -239,7 +239,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-ENG-011 | [Verification evidence](../engineering/VERIFICATION_EVIDENCE.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-012 | [Production readiness assessment](../engineering/PRODUCTION_READINESS_ASSESSMENT.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-013 | [Remediation plan](../engineering/REMEDIATION_PLAN.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-014 | [Readiness evidence report](../engineering/READINESS_EVIDENCE_REPORT.md) | Engineering Assurance | 30/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-014 | [Readiness evidence report](../engineering/READINESS_EVIDENCE_REPORT.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-001 | [Afrinov Inventory & Operations Platform](../../README.md) | Repository Overview | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-002 | [Afrinov Inventory & Operations Platform — Documentation](../../afrinov-docs/docs/README.md) | Index | 06/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-GEN-003 | [Architecture & Product Decision Log](../../decision-log.md) | Decision Records | 26/11/2026 | Ntokozo Maselala |

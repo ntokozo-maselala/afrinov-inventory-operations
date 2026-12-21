@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-21 by="Ntokozo Maselala" body=65d192c66e18 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-21 by="Ntokozo Maselala" body=0a7570783ae8 -->
 
 # Changelog
 
@@ -147,9 +147,9 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   named `Backend: …` / `Frontend: …`. `main` is protected and requires all eleven
   CI checks, so nothing merges with failing tests, a migration that drifts or a
   newly introduced secret (GATE-02, PRs #220 and #221). The secret scan's
-  baseline still allows the one known password in history. Nothing accepts it:
-  no account in any database checked on 21 December 2026, and it was never
-  used elsewhere (SEC-07, closed).
+  baseline still allows the one known password in history. No account in
+  any local database checked on 21 December 2026 accepts it, and the owner
+  reports no other use (SEC-07, closed).
 - A production build no longer contains the demo's in-memory mock data: the
   `mockApi` and `mockReceipts` chunks (about 30 kB) are left out, and only a
   169-byte refusal stays. The demo bundle (`npm run build:frontend-only`) and a

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-005 updated=2026-12-21 by="Ntokozo Maselala" body=3e295f1e4656 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-005 updated=2026-12-21 by="Ntokozo Maselala" body=fd3be0516f55 -->
 
 # Implementation roadmap
 
@@ -59,13 +59,19 @@ jobs on a weekly schedule.
 `docs/engineering/` — baseline, evidence, gates, security, database assurance,
 CI/CD, risk register, exceptions, roadmap, and this file's siblings.
 
+### SEC-07 — the committed admin password (2026-12-21)
+
+No account in the six local PostgreSQL containers accepts it (checked
+read-only); the owner confirmed the app was never installed elsewhere and the
+password never used elsewhere, so there was nothing to rotate. Recorded in
+`EXCEPTIONS.md` (EX-01).
+
 ## Outstanding work
 
 ### Priority 1 — Immediate, owner action required
 
 | Item | Why | Acceptance criteria |
 |---|---|---|
-| ~~**SEC-07** rotate the committed admin password~~ **Done** 2026-12-21 | The value is in public history | No account in any local database accepts it; the app was never installed elsewhere and the password never reused (owner); recorded in `EXCEPTIONS.md` (EX-01) |
 | **An approving review** on `main` | Branch protection is in force (GATE-02, done 2026-11-27: eleven required checks, `CI_CD_ARCHITECTURE.md`), but with one maintainer no review can be required: an author can't approve their own pull request | Require one approving review once there is a second maintainer |
 | **CODEOWNERS** | Route auth/authz/migration/ledger paths to the right reviewers | File added once owning teams are named; those paths require an owner review |
 

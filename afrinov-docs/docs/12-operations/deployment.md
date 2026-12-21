@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=5ae5ce545ed7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=5dc46df97158 -->
 
 # Deployment
 
@@ -147,6 +147,9 @@ openssl rand -hex 24   # POSTGRES_PASSWORD
 openssl rand -hex 48   # JWT_SECRET
 openssl rand -hex 12   # SEED_ADMIN_PASSWORD (the first admin password; changed at first sign-in)
 ```
+
+Use these new values, never one found in the repository or its history: an
+old development admin password is readable there (SEC-07, `EXCEPTIONS.md`).
 
 Create the file with `nano .env` (put each value straight in; never paste them
 into email or chat):
