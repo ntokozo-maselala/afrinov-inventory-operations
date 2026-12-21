@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-12-21 by="Ntokozo Maselala" body=45f035e72772 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-12-21 by="Ntokozo Maselala" body=20e975d30878 -->
 
 # Verification evidence
 
@@ -238,7 +238,10 @@ checked and stopped again; nothing was written.
   | Outcomes demo (5451) | 2 (71 accounts) | 0 |
   | Demo (5439) | 1 (6 accounts) | 0 |
 
-  None of them holds the account the committed file seeded.
+  No stored hash in any of them accepts the committed value. Whether the
+  account that file seeded exists was not checked in every database, and
+  doesn't decide the result: an account there with another password is not
+  at risk from this value.
 - **Not verified, the owner's confirmation:** the app was never installed on
   any other machine or server, and the value was never used for any other
   account or service.
