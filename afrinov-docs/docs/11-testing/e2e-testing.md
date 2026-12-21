@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-11-004</b></td>
 <td align="center"><b><i>End-to-End Testing</i></b><br><i>Testing</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-11-004 updated=2026-11-30 by="Ntokozo Maselala" body=2c43be92f65e -->
+<!-- /afrinov:document-control id=AFRI-OMS-11-004 updated=2026-12-18 by="Ntokozo Maselala" body=fe49ef09bdbf -->
 
 # End-to-End Testing
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6a122ff, 2026-11-24; the CI job name and when it runs at `e2bdab7` (PR #221), 2026-11-27; where its servers listen at `38ce61e` (PR #225), 2026-11-30
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6a122ff, 2026-11-24; the CI job name and when it runs at `e2bdab7` (PR #221), 2026-11-27; where its servers listen at `38ce61e` (PR #225), 2026-11-30; their addresses in one place, set by `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT`, at `1536fbc` (PR #252), 2026-12-18
 
 Target: automate the critical journeys from `01-product/user-journeys.md`
 (technician issues material against a project; store controller receives
@@ -27,15 +27,31 @@ backend, the workspace manifests (`package.json`, `package-lock.json`) or
 over the live stack (`error-handling.spec.ts`). The seeded admin's password
 comes from `SEED_ADMIN_PASSWORD`; the database must be a local `*_test` one.
 
-`e2e/global-setup.ts` starts the real backend on 4000 and Vite on 5173 for
-the run, both on `127.0.0.1` only (`e2e/origin.ts`), so the test backend is
-never reachable from the local network, and stops them after, through
-`e2e/servers.ts`:
+`e2e/global-setup.ts` starts the real backend and Vite for the run, by
+default on 4000 and 5173 (`E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` set
+others), both on `127.0.0.1` only, so the test backend is never reachable
+from the local network, and stops them after, through `e2e/servers.ts`.
 
-- It refuses to start if anything already answers on 4000 or 5173 (a dev
+The addresses are written in one place, `e2e/origin.ts`. The setup starts
+the servers there, Vite's `/api` goes to that backend (`API_PROXY_TARGET`,
+read by `vite.config.ts`), and a spec that calls the API directly uses
+`API_BASE`. A spec never writes its own address or port: one that did once
+reached a dev backend on 4000 while the suite's own ran elsewhere.
+`e2e/origin.test.ts` fails on a loopback URL, 4000 or 5173 written in any
+other TypeScript file under `e2e/` except its unit tests. The ports can be
+set in the shell or in `apps/backend/.env.test`, which `e2e/test-env.ts`
+loads before the addresses are read (the shell wins). To run the suite
+while the dev app holds 4000 and 5173, set other ports:
+
+```sh
+cd afrinov-platform/apps/frontend
+E2E_BACKEND_PORT=4810 E2E_FRONTEND_PORT=5183 npx playwright test
+```
+
+- It refuses to start if anything already answers on its ports (a dev
   server, or one left by an earlier run), since the readiness check would
   take that server's answer for its own and the suite would test it, and
-  whatever database it uses. Stop it and run again.
+  whatever database it uses. Stop it, or set other ports, and run again.
 - The ports are checked once, before the start, so another process could
   still take one in the moments between. A server counts as ready only
   while it is still running, and the backend is checked again once Vite is

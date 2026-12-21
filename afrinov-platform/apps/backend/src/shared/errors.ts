@@ -86,6 +86,12 @@ const DB_UNAVAILABLE_CODES = new Set([
 ]);
 
 /**
+ * SQLSTATEs for a NUL character the database can't hold: 22021 in text, and
+ * 22P05 when it is matched inside JSON ("\u0000 cannot be converted to text").
+ */
+const INVALID_TEXT_SQLSTATES = new Set(['22021', '22P05']);
+
+/**
  * Translate a thrown Prisma error into the stable application error contract,
  * or return null when the error is not a recognisable Prisma failure (so the
  * caller falls through to the generic internal-error response).
@@ -99,6 +105,14 @@ export function classifyPrismaError(err: unknown): ApiError | null {
   if (typeof code !== 'string' || !/^P\d{4}$/.test(code)) return null;
   if (DB_UNAVAILABLE_CODES.has(code)) {
     return Errors.serviceUnavailable();
+  }
+  // PostgreSQL refuses a NUL character (SQLSTATE 22021, or 22P05 inside JSON).
+  // It can only have come in with the request, in a path, query or body, so it
+  // is the person's mistake, not a defect (QA-01). A model query reports it as
+  // P2039 and a raw one as P2010, so the driver's code decides, not the P-code.
+  const sqlState = driverCause(err)?.originalCode;
+  if (typeof sqlState === 'string' && INVALID_TEXT_SQLSTATES.has(sqlState)) {
+    return Errors.validation('One of the values provided is not valid.');
   }
   switch (code) {
     case 'P2002': // unique constraint violated

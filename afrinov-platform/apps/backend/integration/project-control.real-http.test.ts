@@ -204,6 +204,30 @@ describe('Project Control over real HTTP', () => {
       expect(all.body.history.find((b) => b.supersededAt !== null)?.supersededReason).toBe('Client changed the delivery address');
       expect((await s('POST', `/sales-rfqs/${firstQuote}/cancel`, { reason: 'Superseded' })).status).toBe(200);
     });
+
+    it("corrects the client's order number on the budget in force only, keeping the old one in the audit log (QA-05)", async () => {
+      const s = (await sales()).api;
+      const before = (await (await director()).api<{ current: Budget; history: Budget[] }>('GET', `/projects/${projectNumber}/budget`)).body;
+      const fixed = await s<Budget>('PATCH', `/projects/${projectNumber}/budget`, { clientOrderRef: '  PO 4500124  ' });
+      expect(fixed.status, JSON.stringify(fixed.body)).toBe(200);
+      expect(fixed.body).toMatchObject({ id: before.current.id, clientOrderRef: 'PO 4500124', cost: before.current.cost, supersededAt: null });
+      const after = (await (await director()).api<{ current: Budget; history: Budget[] }>('GET', `/projects/${projectNumber}/budget`)).body;
+      expect(after.history).toHaveLength(2);
+      // The superseded budget keeps the number it was accepted with.
+      expect(after.history.find((b) => b.supersededAt !== null)?.clientOrderRef).toBe('PO 4500123');
+      const audit = await prisma.auditLogEntry.findFirst({
+        where: { action: 'PROJECT_BUDGET_ORDER_REF', entityId: before.current.id }, orderBy: { createdAt: 'desc' },
+      });
+      expect(audit?.before).toEqual({ clientOrderRef: 'PO 4500123' });
+      expect(audit?.after).toEqual({ clientOrderRef: 'PO 4500124' });
+
+      expect((await s('PATCH', `/projects/${projectNumber}/budget`, { clientOrderRef: 'x'.repeat(101) })).status).toBe(400);
+      expect((await (await store()).api('PATCH', `/projects/${projectNumber}/budget`, { clientOrderRef: 'PO 1' })).status).toBe(403);
+      expect((await (await manager()).api('PATCH', `/projects/${projectNumber}/budget`, { clientOrderRef: 'PO 1' })).status).toBe(403);
+      expect((await s('PATCH', `/projects/NO-BUDGET-${run}/budget`, { clientOrderRef: 'PO 1' })).status).toBe(404);
+      // Nothing refused changed it.
+      expect((await (await director()).api<{ current: Budget }>('GET', `/projects/${projectNumber}/budget`)).body.current.clientOrderRef).toBe('PO 4500124');
+    });
   });
 
   describe('crews', () => {

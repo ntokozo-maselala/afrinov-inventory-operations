@@ -195,13 +195,13 @@ export async function materialRoutes(app: FastifyInstance): Promise<void> {
 
   // A project's material still in stock: once it is closed, its leftovers to move to Stores.
   app.get('/projects/:projectNumber/leftovers', { preHandler: [app.authenticate] }, async (req) => {
-    const projectNumber = decodeURIComponent((req.params as { projectNumber: string }).projectNumber);
+    const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     return ProjectLeftoversService.list(projectNumber);
   });
 
   app.post('/projects/:projectNumber/leftovers/move', { preHandler: [app.authenticate] }, async (req, reply) => {
     await requirePermission(req, PermissionCode.EditMaterial);
-    const projectNumber = decodeURIComponent((req.params as { projectNumber: string }).projectNumber);
+    const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     const parsed = moveLeftoversSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.code(400).send({

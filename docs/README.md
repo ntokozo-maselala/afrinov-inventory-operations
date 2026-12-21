@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-004</b></td>
 <td align="center"><b><i>Documentation index</i></b><br><i>Index</i></td>
-<td align="center"><sub>Last updated</sub><br><b>03/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>18/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-004 updated=2026-12-03 by="Ntokozo Maselala" body=4bd2349cd19d -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-004 updated=2026-12-18 by="Ntokozo Maselala" body=b484aefcf786 -->
 
 # Documentation index
 
@@ -30,6 +30,7 @@ audits, project entry points, and code-adjacent guides.
 - **Security:** [`10-security`](../afrinov-docs/docs/10-security/).
 - **Testing and quality:** [`11-testing`](../afrinov-docs/docs/11-testing/) and the CI workflows in `.github/workflows/`.
 - **Engineering assurance:** [`docs/engineering/`](engineering/README.md) — the verification controls, quality gates, security controls, database assurance, CI/CD architecture, risk register, exceptions, and roadmap that govern this repository. Start there to understand how a change is verified before it merges.
+- **Quality assurance:** [`docs/quality-assurance/`](quality-assurance/README.md) — the independent system verification of December 2026: inventory, test plan, requirements traceability, defects, the test execution report and the release assessment.
 - **Infrastructure:** environment, deployment, and CI/CD references in [`12-operations`](../afrinov-docs/docs/12-operations/).
 - **Operations:** monitoring, logging, alerting, backup and recovery, and incident management in [`12-operations`](../afrinov-docs/docs/12-operations/).
 
