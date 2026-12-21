@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=cfe098194a8d -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=5ae5ce545ed7 -->
 
 # Deployment
 
@@ -448,6 +448,7 @@ Cutover and go-live):
    ```sh
    COMPOSE_PROJECT_NAME=afrinov-rehearsal
    COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:docker-compose.rehearsal.yml
+   DATABASE_URL=postgresql://afrinov:<its password>@127.0.0.1:5442/afrinov?schema=public
    ```
 
    The Compose files name no project, so without the first line a stack in
@@ -455,8 +456,13 @@ Cutover and go-live):
    and would take over production's containers and database volume. The
    override (`docker-compose.rehearsal.yml`) gives the rehearsal ports
    production doesn't use, its database on `127.0.0.1:5442` and its API on
-   `127.0.0.1:4100`, and no backup service. Wherever Parts 4 to 10 name
-   `127.0.0.1:5432` or `127.0.0.1:4000`, the rehearsal uses these.
+   `127.0.0.1:4100`. Its `DATABASE_URL` must name port 5442: the import and
+   check scripts of Part 10 connect through it, and Part 3's, on 5432, is
+   production's, so the rehearsal's data would go into production. Wherever
+   Parts 4 to 10 name `127.0.0.1:5432` or `127.0.0.1:4000`, the rehearsal
+   uses these. Its backup service doesn't start, and if run it writes only to
+   the rehearsal's own volume and copies nothing off site; leave Part 8 out,
+   and skip the backups of Part 10 (10.4, 10.9) on the rehearsal.
 2. Run the import into it (Part 10, steps 10.2 to 10.5) and work in it beside
    the workbook for two weeks.
 3. At the end of the parallel run, before the go/no-go meeting, run the
