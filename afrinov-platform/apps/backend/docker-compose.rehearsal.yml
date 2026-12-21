@@ -27,4 +27,6 @@ services:
       BACKUP_REMOTE: ""
     volumes: !override
       - afrinov_backups:/backups
-      - ${BACKUP_SECRETS:-./secrets}:/run/secrets:ro
+      # The rehearsal folder's own secrets, never BACKUP_SECRETS: that may
+      # name production's backup key and off-site settings.
+      - ./secrets:/run/secrets:ro
