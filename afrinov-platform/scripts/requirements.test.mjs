@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderCatalogue, renderMatrix, problemsOf } from './requirements.mjs';
+import { renderCatalogue, renderMatrix, problemsOf, handTraceFile, missingHandTraces } from './requirements.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -57,6 +57,10 @@ test('the check passes a page and matrix in step, and names what is out of step'
   assert.match(problemsOf(tiny, renderCatalogue(tiny), restated).join(), /gives AUTH-02 another name or status/);
   const piped = { ...tiny, AREAS: [{ ...tiny.AREAS[0], reqs: [{ ...tiny.AREAS[0].reqs[0], title: 'In | out \\ back' }] }] };
   assert.deepEqual(problemsOf(piped, renderCatalogue(piped), renderMatrix(piped, { rows: [{ ...rows[0], title: 'In | out \\ back' }], routes: [] })), []);
+  const lower = matrix.replace(/(\| AUTH-02 \|[^\n]*\n)/, '$1| auth-03 | Stray | Unit | — | — |\n');
+  assert.match(problemsOf(tiny, renderCatalogue(tiny), lower).join(), /not in the catalogue auth-03/);
+  const untraced = renderMatrix(tiny, { rows: [rows[0], { ...rows[1], level: 'No automated test traced' }], routes: [] });
+  assert.match(problemsOf(tiny, renderCatalogue(tiny), untraced).join(), /leaves AUTH-02 untraced/);
 });
 
 test('the real catalogue: unique ids, every requirement with a text and a source or a hand trace', async () => {
@@ -64,8 +68,9 @@ test('the real catalogue: unique ids, every requirement with a text and a source
   const ids = [...c.AREAS.flatMap((a) => a.reqs.map((r) => r.id)), ...c.NFR.flatMap((g) => g.items.map((i) => i[0]))];
   assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], 'ids are unique');
   for (const a of c.AREAS) for (const r of a.reqs) {
-    assert.ok(r.text, `${r.id} has a text`);
+    assert.ok(r.text?.trim(), `${r.id} has a text`);
     assert.ok(r.src?.length || r.tests?.length, `${r.id} says where it lives or what tests it`);
+    for (const s of [...(r.src ?? []), ...(r.tests ?? [])]) assert.ok(typeof s === 'string' && s.trim(), `${r.id} names no empty source or test`);
   }
   for (const g of c.NFR) for (const [id, text, where, status] of g.items) {
     assert.match(id, /^NFR-[A-Z]+-\d+$/, `${id} is an NFR id`);
@@ -73,5 +78,13 @@ test('the real catalogue: unique ids, every requirement with a text and a source
     assert.ok(where?.trim(), `${id} says where it lives`);
     assert.ok(status === undefined || ['built', 'partial', 'gap'].includes(status), `${id} has a known status`);
   }
+  assert.deepEqual(missingHandTraces(c), [], 'every hand trace names a test that exists');
   assert.match(c.BASELINE.commit, /^[0-9a-f]{8}$/);
+});
+
+test('a hand trace must name a test file in a known place', () => {
+  const c = { AREAS: [{ reqs: [{ id: 'X-01', tests: ['frontend src/Gone.test.tsx', 'here.real-http.test.ts', 'somewhere/else.ts'] }] }] };
+  assert.ok(handTraceFile('frontend src/a/B.test.tsx').replace(/\\/g, '/').endsWith('apps/frontend/src/a/B.test.tsx'));
+  assert.ok(handTraceFile('x.real-http.test.ts').replace(/\\/g, '/').endsWith('apps/backend/integration/x.real-http.test.ts'));
+  assert.deepEqual(missingHandTraces(c, (p) => p.includes('here')), ['X-01: frontend src/Gone.test.tsx', 'X-01: somewhere/else.ts']);
 });

@@ -266,17 +266,48 @@ export function renderMatrix(c, { rows, routes }) {
 }
 
 /**
+ * The file a hand trace names: `frontend src/…` in the frontend, a
+ * `*.real-http.test.ts` among the integration suites; null for any other form.
+ */
+export function handTraceFile(t) {
+  if (t.startsWith('frontend src/')) return join(FRONTEND, t.slice('frontend src/'.length));
+  if (/^[\w.-]+\.real-http\.test\.ts$/.test(t)) return join(BACKEND, 'integration', t);
+  return null;
+}
+
+/** Hand traces that name no file, or a file that isn't there. */
+export function missingHandTraces(c, exists = existsSync) {
+  return c.AREAS.flatMap((a) => a.reqs).flatMap((r) => (r.tests ?? [])
+    .filter((t) => { const file = handTraceFile(t); return !file || !exists(file); })
+    .map((t) => `${r.id}: ${t}`));
+}
+
+/** The rows of the matrix's "By requirement" table, every one, whatever its ID looks like. */
+function matrixRows(matrixBody) {
+  const table = matrixBody.split(/^## By requirement\s*$/m)[1] ?? '';
+  return table.split(/\r?\n/)
+    .filter((line) => line.startsWith('| ') && !line.startsWith('| ID |'))
+    .map((line) => {
+      const m = line.match(/^\| (.*?) \| (.*?) \| (.*?) \| /);
+      return m ? { id: m[1], label: m[2], level: m[3] } : { id: line, label: '', level: '' };
+    });
+}
+
+/**
  * What is out of step: the catalogue page against its data, and the matrix's
  * rows against the catalogue's requirements: each once, under its name and
- * status as the catalogue gives them. (Its traces aren't checked: they change
- * with the tests, and the matrix is rebuilt at each release.)
+ * status as the catalogue gives them, and none left untraced. (Which tests
+ * each row names isn't checked: they change with the tests, and the matrix is
+ * rebuilt at each release.)
  */
 export function problemsOf(c, catalogueBody, matrixBody) {
   const problems = [];
   if (catalogueBody !== renderCatalogue(c)) problems.push('REQUIREMENTS_CATALOGUE.md doesn\'t match requirements/catalogue.mjs');
   const reqs = c.AREAS.flatMap((a) => a.reqs);
   const ids = reqs.map((r) => r.id);
-  const rows = [...matrixBody.matchAll(/^\| ([A-Z]+-\d+) \| (.*?) \| [^|]+ \| /gm)].map((m) => ({ id: m[1], label: m[2] }));
+  const rows = matrixRows(matrixBody);
+  const untraced = rows.filter((r) => r.level.startsWith('No automated test')).map((r) => r.id);
+  if (untraced.length) problems.push(`the matrix leaves ${untraced.join(', ')} untraced: name its test in the catalogue's \`tests\``);
   const listed = rows.map((r) => r.id);
   const missing = ids.filter((id) => !listed.includes(id));
   const extra = listed.filter((id) => !ids.includes(id));
@@ -293,6 +324,7 @@ async function main() {
   const catalogue = renderCatalogue(c);
   if (process.argv.includes('--check')) {
     const problems = problemsOf(c, bodyOf(CATALOGUE_DOC).body, bodyOf(MATRIX_DOC).body);
+    for (const t of missingHandTraces(c)) problems.push(`a hand trace names no test that exists (${t})`);
     const ids = c.AREAS.flatMap((a) => a.reqs.map((r) => r.id));
     if (problems.length) {
       for (const p of problems) console.error(`Requirements: ${p}.`);

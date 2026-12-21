@@ -31,7 +31,7 @@ export interface Row {
   p50: number;
   p95: number;
   max: number;
-  /** No answer, or an answer of 400 or above. */
+  /** No answer, or an answer of 400 or above; for a stock write, anything but 201 (posted). */
   failed: number;
   /** The figure the target applies to: p95 for reads and writes, the slowest for exports. */
   measured: number;
@@ -48,7 +48,9 @@ export function percentile(values: readonly number[], p: number): number {
   return sorted[Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)]!;
 }
 
-const failedOf = (s: Sample) => s.status === 0 || s.status >= 400;
+// A stock write counts only if it posted: a 202 means it is waiting for approval
+// (a write-off threshold), which measures no balance lock and no ledger line.
+const failedOf = (s: Sample) => s.status === 0 || s.status >= 400 || (s.kind === 'write' && s.status !== 201);
 
 function rowOf(label: string, kind: SampleKind, samples: Sample[]): Row {
   const ms = samples.map((s) => s.ms);

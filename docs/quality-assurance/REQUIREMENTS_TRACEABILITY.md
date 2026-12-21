@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-21 by="Ntokozo Maselala" body=c6e32d5792a8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-21 by="Ntokozo Maselala" body=1909266bcc41 -->
 
 # Requirements traceability
 
@@ -61,8 +61,9 @@ A script matched each requirement's source files to the tests that reach them:
 3. **Frontend:** the requirement lives in the browser app, and its page or
    library has a test.
 
-Five requirements had no match. They were traced by hand (column
-`manualTrace`).
+Five requirements had no match. They were traced by hand: their tests are
+named in the catalogue's `tests` field, and the matrix shows their trace as
+"by hand".
 
 **How far to trust a trace.** A trace shows that a test reaches the
 requirement's code: on a real database for an integration trace, in isolation
@@ -162,7 +163,7 @@ Each was read against the assertions of the named test, not only its name.
 | Medium | Quality Control built, pilot not started; who stands in for the Quality Engineer, and when a Witness point is waived, still with the business | Owner |
 | Medium | Job cards built, switched off until a start day is set | Owner |
 | Low | A job's other costs and delivery show at budget: supplier invoices aren't recorded | Owner |
-| Low | Endpoints with no screen (movement history, project consumption, inventory export) are still surface to secure | Engineering |
+| Low | Endpoints with no screen (movement history, project consumption, inventory export) are live and answer requests, though no screen calls them: they are attack surface, kept behind their permissions and secured like any other route | Engineering |
 | Low | Two procurement switches, backend and frontend, must match | Operator |
 
 **Requirements that are ambiguous or open.** These weren't resolved by

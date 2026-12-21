@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-21 by="Ntokozo Maselala" body=c09171b3f5fb -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-21 by="Ntokozo Maselala" body=5a5261f3fc87 -->
 
 # System inventory
 
@@ -71,7 +71,7 @@ routes as the server registers them under `/api/v1`, 281 in all: 274 written as 
 Shared code (`src/shared`) holds the rules every module uses: authorization,
 the client fence, errors, idempotency, units, dates, paging and query filters.
 
-The frontend has 51 page components (`src/pages`: the `.ts` and `.tsx` files that aren't tests). Some pages serve more than one route, so the app's 79 routes (`<Route>` in `App.tsx`) outnumber them.
+The frontend has 51 page components (`src/pages`: the `.ts` and `.tsx` files that aren't tests). Some pages serve more than one route, so the app's 80 routes (each `<Route` in `App.tsx`, one of them written over two lines) outnumber them.
 
 ## 3. Dependencies between modules
 
@@ -172,7 +172,7 @@ each table depends on are in [`DATABASE_ASSURANCE.md`](../engineering/DATABASE_A
 
 **Integration route coverage:** at the baseline, the integration suite calls 241 of the 271
 literal routes it then counted (89%; 245 once QA-05's tests were added), and all 7 template routes through its `api('METHOD', '/path')` client. On the corrected count, 255 of 281: the three uploads it missed are called through `fetch`. The 30 it didn't
-call at the baseline are listed in the [test plan](TEST_PLAN.md#coverage-gaps-at-the-start);
+call at the baseline are listed in the [test plan](TEST_PLAN.md#8-coverage-gaps-at-the-start);
 now 26 remain, all reads: exports, prints and files, lookups, and health. Counted by matching every
 `'METHOD', '/path'` literal in `integration/*.ts` to the route patterns. A
 call built from a variable path is not seen, so the true figure is at least

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-21 by="Ntokozo Maselala" body=9f1ba01aab83 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-21 by="Ntokozo Maselala" body=8934ff0c2024 -->
 
 # Defect register
 
@@ -227,7 +227,7 @@ matrix can be rebuilt from the repository alone.
   `IssueStock`, `Movements`), and those tests are recorded in the catalogue
   as hand traces, with three more (AUTH-08, SOD-07, PO-02).
 
-**Result:** all 193 traced to tests: 179 to integration suites on a real
+**Result:** all 193 traced, 188 by the tool and 5 by hand: 179 to integration suites on a real
 database, 2 more by hand; 7 to their screens' tests, 3 more by hand; 2 to
 unit tests. RPT-06 stays partial (endpoints with no screen). A trace shows a
 test reaches the code, not that it asserts every rule. **Status:** closed.

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-21 by="Ntokozo Maselala" body=737f35950d82 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-21 by="Ntokozo Maselala" body=27a74ca40cb5 -->
 
 # Quality gates
 
@@ -101,7 +101,7 @@ reads together came to about a fifth of the read target, which leaves room
 for a smaller server and a larger database; the slowest pages came closer
 (484 ms under stress), so they are the ones to watch
 (`docs/quality-assurance/TEST_EXECUTION_REPORT.md`, QA-08). The figures live in code too
-(`src/shared/performance-targets.ts`, which `check:performance` judges by):
+(`apps/backend/src/shared/performance-targets.ts`, which `check:performance` judges by):
 change both together.
 
 | What | Target |
@@ -110,7 +110,7 @@ change both together.
 | Page reads | 95 in 100 answered within **500 ms**, for every page and for all pages together |
 | Exports (spreadsheets and PDFs) | Each answered within **10 s** |
 | Stock writes during the load | 95 in 100 within **1 s** |
-| Failures | **None**: a request with no answer, or with an answer of 400 or above (a 429 from the rate limit included), misses the targets |
+| Failures | **None**: a request with no answer, or with an answer of 400 or above (a 429 from the rate limit included), misses the targets; so does a stock write answered 202 (waiting for approval), which posted nothing |
 
 The pages are the ones people open most: the item, stock, movement, order,
 supplier, project, recipient, quality plan and settings lists, and the

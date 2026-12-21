@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-21 by="Ntokozo Maselala" body=68cfd60a4d63 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-21 by="Ntokozo Maselala" body=b5e8bafa9ab4 -->
 
 # Master test plan
 
@@ -48,7 +48,8 @@ So this plan does two things:
 - The business processes BP-01 to BP-14 of the inventory, through the
   integration suite.
 - Concurrency of the decisions added since the last review.
-- Single-user latency of every route, and a load baseline.
+- Single-user latency of the routes the probes and sweeps called (X-03 to X-05),
+  and a load baseline.
 
 **Out of scope, and why**
 
@@ -67,7 +68,7 @@ So this plan does two things:
 | Rule | How it was kept |
 |---|---|
 | Never touch production | Production isn't reachable from this machine |
-| Never touch the developer's data | Every database used was created for this run (`afrinov_qa_it_test`, `afrinov_qa_api_test`, `afrinov_qa_e2e_test`, `afrinov_qa_drift_test`) and dropped afterwards. A script refused any other name. The dev servers on :4000 and :5173 were not stopped or called |
+| Never touch the developer's data | Every database used was created for its check, named `afrinov_qa_<check>_test` (the [execution report](TEST_EXECUTION_REPORT.md) names each one), in the test container only, and dropped afterwards. A script refused any other name. The dev servers on :4000 and :5173 were not stopped or called |
 | Isolated API | A throwaway API on `127.0.0.1:4710` with its own random `JWT_SECRET`. Rate limits were raised there only, so the probe measured the routes rather than the limiter. Browser tests ran on ports 4810 and 5810 |
 | No secrets in the evidence | The seed admin password was read from the git-ignored `.env.test` into the shell, never printed. Probe accounts used generated passwords and `@example.test` addresses |
 | Preserve the working tree | The tree was clean at the start. The only change to product code was a temporary mutation of one line, restored with `git checkout` and checked with `git diff --quiet` (TEST_EXECUTION_REPORT, X-07) |

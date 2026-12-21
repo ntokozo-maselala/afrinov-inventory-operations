@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=3326612b9c46 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=2828f234ac2a -->
 
 # Deployment
 
@@ -455,7 +455,8 @@ Cutover and go-live):
      server: run the full check there, writes included (they add a test item
      and its adjustments, which stay in the database's `afrinov_pg` volume:
      `docker compose down` keeps it, so delete the rehearsal afterwards with
-     `docker compose down -v` in its own folder, never production's), against its
+     `docker compose down -v` run in the rehearsal's `afrinov-platform/apps/backend`,
+     where its Compose files are, never production's), against its
      API on that machine (plain HTTP on 127.0.0.1, as Part 4 checks the API):
 
      ```sh

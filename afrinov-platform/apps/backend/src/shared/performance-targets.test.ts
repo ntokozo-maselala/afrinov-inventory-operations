@@ -49,6 +49,12 @@ describe('performance targets (QA-08)', () => {
     expect(writes.rows[0]).toMatchObject({ measured: 300, target: 1_000, ok: true });
   });
 
+  it('fails a stock write that only waits for approval (202), since nothing posted', () => {
+    const waiting = judge(many(20, (i) => ({ label: 'POST /inventory-adjustments', kind: 'write', ms: 50, status: i === 0 ? 202 : 201 })));
+    expect(waiting.rows[0]).toMatchObject({ failed: 1, ok: false });
+    expect(waiting.ok).toBe(false);
+  });
+
   it('judges a stress run with more samples than a function call takes arguments', () => {
     const v = judge(many(500_000, (i) => read('/materials', i === 0 ? 700 : 50)));
     expect(v.rows[0]).toMatchObject({ n: 500_000, max: 700, p95: 50, ok: true });
