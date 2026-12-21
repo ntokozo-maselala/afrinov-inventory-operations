@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-005</b></td>
 <td align="center"><b><i>System inventory</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-19 by="Ntokozo Maselala" body=88a6ded59d4f -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-21 by="Ntokozo Maselala" body=c09171b3f5fb -->
 
 # System inventory
 
@@ -71,7 +71,7 @@ routes as the server registers them under `/api/v1`, 281 in all: 274 written as 
 Shared code (`src/shared`) holds the rules every module uses: authorization,
 the client fence, errors, idempotency, units, dates, paging and query filters.
 
-The frontend has 58 page components (`src/pages`, excluding tests and CSS).
+The frontend has 51 page components (`src/pages`: the `.ts` and `.tsx` files that aren't tests). Some pages serve more than one route, so the app's 79 routes (`<Route>` in `App.tsx`) outnumber them.
 
 ## 3. Dependencies between modules
 
@@ -115,7 +115,7 @@ another's figures:
 | Routes with no route-level permission | 99 | The remainder: checked in the service (own card, own day, the client fence) or open to any signed-in person (TD-014), plus 3 public routes |
 | Public routes | 3 (+ root `GET /`) | `POST /auth/login`, `GET /health`, `GET /health/ready` |
 | Roles | 16 | `ROLE_NAMES` in `user.routes.ts` |
-| Permission codes | 43 | `PermissionCode` in `shared/permissions.ts` |
+| Permission codes | 53 | `PermissionCode` in `shared/permissions.ts` (the entries of the object; `ALL_PERMISSION_CODES` is its values) |
 
 The machine-readable list of routes, with each one's permission and the
 integration tests that call it, was written as `route-coverage.csv`, kept

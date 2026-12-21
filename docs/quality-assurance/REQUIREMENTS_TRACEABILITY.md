@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-004</b></td>
 <td align="center"><b><i>Requirements traceability</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-20 by="Ntokozo Maselala" body=6bca0a8a5390 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-21 by="Ntokozo Maselala" body=c6e32d5792a8 -->
 
 # Requirements traceability
 
@@ -65,7 +65,8 @@ Five requirements had no match. They were traced by hand (column
 `manualTrace`).
 
 **How far to trust a trace.** A trace shows that a test reaches the
-requirement's code on a real database. It doesn't show that the test asserts
+requirement's code: on a real database for an integration trace, in isolation
+for a unit or frontend one. It doesn't show that the test asserts
 every rule the requirement lists. To check that, the rules of the 20
 requirements that carry the most risk were read against their tests'
 assertions (section 4).

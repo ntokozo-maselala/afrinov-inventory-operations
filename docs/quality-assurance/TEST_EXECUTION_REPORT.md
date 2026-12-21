@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-006</b></td>
 <td align="center"><b><i>Test execution report</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-20 by="Ntokozo Maselala" body=f6cffc121caf -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-21 by="Ntokozo Maselala" body=9f88dc3c5c6f -->
 
 # Test execution report
 
@@ -40,7 +40,7 @@ check. The throwaway API ran on `127.0.0.1:4710` (system inventory §8).
 | X-02 | Unit tests | Regression | **Pass**: backend 1,661 / 1,661 (108 files); frontend 1,961 / 1,961 (169 files). Latest, with the fixes' tests and QA-08's, CI on `3130af58` (PR #253): backend 1,672 / 1,672 |
 | X-03 | Hostile-input probe, 275 of the 278 routes listed (281 exist: see [the correction](#correction-three-routes-the-route-list-missed)) | Robustness, security | **Fail on the baseline**: 175 × 500 on 66 routes, all from a NUL character or a double-decoded `%` (QA-01, QA-02); no other input caused a 5xx. **Pass after the fixes** (run 4, DELETE routes included): 64,580 requests, 0 × 5xx. See [Fixes](#fixes-qa-01-and-qa-02) |
 | X-04 | No-token sweep, every route listed | Authentication | **Pass**: 278 / 278 answer 401, or are public. The three routes the list missed: 401 in QA-03's tests |
-| X-05 | Role × route authorization sweep, 278 routes listed | Authorization | **Pass**: no role got a 2xx without the route's permission; 1,855 correct 403s. Not swept: the three routes the list missed |
+| X-05 | Role × route authorization sweep, 276 of the 278 routes listed (not sign-out or password change) | Authorization | **Pass**: no role got a 2xx without the route's permission; 1,855 correct 403s. Not swept: the three routes the list missed |
 | X-06 | Client fence, every route listed | Authorization | **Pass**: 276 / 276 as expected; own project 200, another's 403. The three routes the list missed refuse a client account (QA-03's tests) |
 | X-07 | Decision races (new suite) and a mutation run | Concurrency, integrity | **Pass**: 7 / 7, six runs; the suite catches a removed lock |
 | X-08 | Admin-floor race | Concurrency | **Pass**: 10 / 10 |
@@ -171,7 +171,9 @@ Every route without a token, with an unknown UUID for path parameters: 278 of
   where a handler checks `userHasPermission(A)` before `requirePermission(B)`
   (9 routes). Each role's permissions come from `RolePermissions`.
 - **Procedure:** the 14 roles other than Admin and Client, each with its own
-  signed-in account, called all 278 routes with unknown ids and an empty body:
+  signed-in account, called 276 of the 278 routes listed (all but `POST /auth/logout` and
+  `POST /auth/password`, which would end or change its own sign-in) with
+  unknown ids and an empty body, 14 × 276 =
   3,864 requests.
 - **Observed:**
   - **1,855** correct 403s;

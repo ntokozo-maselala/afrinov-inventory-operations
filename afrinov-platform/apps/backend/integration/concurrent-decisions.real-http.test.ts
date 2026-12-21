@@ -4,14 +4,16 @@
 // database, not only in the answers: one decision, one posting, a balance
 // that matches its ledger.
 //
-// Decisions are raced with Promise.all, as AGENTS.md says for anything that
-// isn't a ledger write; the two that end in a ledger write also hold the
-// stock rows, so they are what `overlapping` would see too.
+// A decision that ends in a ledger write (an issue or write-off approved) is
+// raced with `overlapping`, as AGENTS.md says: both requests are held inside
+// their transactions until each has reached a lock, so neither can finish
+// before the other starts, and the test fails if both could post. The rest
+// write no ledger line, which `overlapping` can't see, so they use Promise.all.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { ADMIN_EMAIL, client, ledgerAndBalance, login, prisma, requireAdminPassword, runId, startServer, workshopManager, type TestServer } from './helpers.js';
+import { ADMIN_EMAIL, client, ledgerAndBalance, login, overlapping, prisma, requireAdminPassword, runId, startServer, workshopManager, type TestServer } from './helpers.js';
 
 type Api = ReturnType<typeof client>;
 interface Failure { error: { code: string; message: string } }
@@ -111,7 +113,7 @@ describe('Concurrent decisions over real HTTP', () => {
     it('issues once when the Workshop Manager and the Director approve the same request at once', async () => {
       const asked = await ask(4);
       expect(asked.status).toBe(202);
-      const both = await Promise.all([manager<Failure>('POST', `/issue-requests/${asked.body.requestId}/approve`, {}), director<Failure>('POST', `/issue-requests/${asked.body.requestId}/approve`, {})]);
+      const both = await overlapping([() => manager<Failure>('POST', `/issue-requests/${asked.body.requestId}/approve`, {}), () => director<Failure>('POST', `/issue-requests/${asked.body.requestId}/approve`, {})]);
       expect(statuses(both), JSON.stringify(both.map((b) => b.body))).toEqual([201, 409]);
       expect(await held()).toBe('6');
       const request = await prisma.issueRequest.findUniqueOrThrow({ where: { id: asked.body.requestId } });
@@ -137,7 +139,7 @@ describe('Concurrent decisions over real HTTP', () => {
       const lost = await admin<Failure & { status: string }>('POST', '/inventory-adjustments', { materialId: plate, locationId: rack, quantity: -2, reasonCode: 'LOSS', reasonNote: 'Dropped in the yard', heldForProject: job });
       expect(lost.status, JSON.stringify(lost.body)).toBe(201);
       expect(await held()).toBe('4');
-      const both = await Promise.all([manager<Failure>('POST', `/issue-requests/${a.body.requestId}/approve`, {}), director<Failure>('POST', `/issue-requests/${b.body.requestId}/approve`, {})]);
+      const both = await overlapping([() => manager<Failure>('POST', `/issue-requests/${a.body.requestId}/approve`, {}), () => director<Failure>('POST', `/issue-requests/${b.body.requestId}/approve`, {})]);
       expect(statuses(both), JSON.stringify(both.map((r) => r.body))).toEqual([201, 422]);
       expect(both.find((r) => r.status === 422)!.body.error.code).toBe('INSUFFICIENT_BALANCE');
       expect(await held()).toBe('1');
@@ -177,7 +179,7 @@ describe('Concurrent decisions over real HTTP', () => {
     it('posts once when two people approve it at the same moment', async () => {
       const asked = await storeman<{ requestId: string; status: string }>('POST', '/inventory-adjustments', { materialId, locationId, quantity: -8, reasonCode: 'LOSS', reasonNote: 'Missing after the weekend' });
       expect([asked.status, asked.body.status]).toEqual([202, 'PENDING_APPROVAL']);
-      const both = await Promise.all([admin<Failure>('POST', `/adjustment-requests/${asked.body.requestId}/approve`), colleague<Failure>('POST', `/adjustment-requests/${asked.body.requestId}/approve`)]);
+      const both = await overlapping([() => admin<Failure>('POST', `/adjustment-requests/${asked.body.requestId}/approve`), () => colleague<Failure>('POST', `/adjustment-requests/${asked.body.requestId}/approve`)]);
       expect(statuses(both), JSON.stringify(both.map((b) => b.body))).toEqual([201, 409]);
       expect(await onHand()).toBe('12');
       const events = await prisma.adjustmentRequestEvent.findMany({ where: { requestId: asked.body.requestId, kind: 'APPROVED' } });
@@ -188,7 +190,7 @@ describe('Concurrent decisions over real HTTP', () => {
       const asked = await storeman<{ requestId: string; status: string }>('POST', '/inventory-adjustments', { materialId, locationId, quantity: -6, reasonCode: 'LOSS', reasonNote: 'Cut short twice' });
       expect(asked.status).toBe(202);
       const key = randomUUID();
-      const both = await Promise.all([0, 1].map(() => admin<Failure>('POST', `/adjustment-requests/${asked.body.requestId}/approve`, undefined, { 'Idempotency-Key': key })));
+      const both = await overlapping([0, 1].map(() => () => admin<Failure>('POST', `/adjustment-requests/${asked.body.requestId}/approve`, undefined, { 'Idempotency-Key': key })));
       for (const r of both) expect(r.status, JSON.stringify(r.body)).toBeLessThan(500);
       expect(both.some((r) => r.status === 201)).toBe(true);
       expect(await onHand()).toBe('6');

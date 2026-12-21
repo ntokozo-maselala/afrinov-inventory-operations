@@ -53,7 +53,8 @@ const failedOf = (s: Sample) => s.status === 0 || s.status >= 400;
 function rowOf(label: string, kind: SampleKind, samples: Sample[]): Row {
   const ms = samples.map((s) => s.ms);
   const p95 = percentile(ms, 95);
-  const max = Math.max(...ms);
+  // Not Math.max(...ms): a stress run can hold more samples than a call takes arguments.
+  const max = ms.reduce((a, b) => (b > a ? b : a), 0);
   const failed = samples.filter(failedOf).length;
   const measured = kind === 'export' ? max : p95;
   const target = kind === 'read' ? PERFORMANCE_TARGETS.readP95Ms : kind === 'export' ? PERFORMANCE_TARGETS.exportMaxMs : PERFORMANCE_TARGETS.writeP95Ms;

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-001</b></td>
 <td align="center"><b><i>Defect register</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-20 by="Ntokozo Maselala" body=8aeb09669eec -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-21 by="Ntokozo Maselala" body=9f1ba01aab83 -->
 
 # Defect register
 
@@ -81,7 +81,7 @@ Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
 | Recommended fix | Remove the second decode in the 12 route places: use the parameter as Fastify gives it. The fence is the exception: it reads the raw path, so its one decode is what makes it check the project the route reads, and it stays |
 | Fix | Authorised by the owner on 18 December 2026. The 10 project and material route reads and the two `param` helpers use the parameter as given. The fence keeps its single decode through `decodedOnce`, which refuses a malformed escape instead of throwing. Refusing `%` in a new project number was not done: it would be a new business rule |
 | Regression test | `integration/path-and-text-values.real-http.test.ts`: a project numbered `IT 50% OFF …` opens with its schedules, closing check, leftovers, control, budget and procurement pages, and can be changed; `IT-%41-…` reads itself, not `IT-A-…`; `/projects/abc%25zz`, `/job-cards/x%25` and `/timesheets/x%25` answer below 500; a client's person opens the project they were given and is refused the others, and given `IT-%41-…` reads that project, not `IT-A-…`. `src/shared/client-fence.test.ts`: the fence decodes once and refuses `%ZZ` and a lone `%` |
-| Verification | All nine integration tests fail on the old code (500, or the wrong project) and pass with the fix. The frontend encodes each project number once (`encodeURIComponent`), which is what the router decodes, so it needs no change |
+| Verification | All ten integration tests in that file (nine at first, then one for the second shape of QA-01) fail on the old code (500, or the wrong project) and pass with the fix, as the [execution report](TEST_EXECUTION_REPORT.md#fixes-qa-01-and-qa-02) records (10 / 10). The frontend encodes each project number once (`encodeURIComponent`), which is what the router decodes, so it needs no change |
 | Status | Fixed, verified |
 
 ## QA-03: The request body is parsed before authentication

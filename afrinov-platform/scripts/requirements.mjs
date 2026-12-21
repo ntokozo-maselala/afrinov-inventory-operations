@@ -43,6 +43,8 @@ const HEADER = /^<!-- afrinov:document-control[^\n]*-->[\s\S]*?<!-- \/afrinov:do
 const posix = (p) => p.replace(/\\/g, '/');
 // Backslashes first, so text holding \| can't undo the escape of its pipe.
 const cell = (text) => String(text).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+/** A requirement's name in the matrix, with its status unless it is built. */
+const labelOf = (r) => `${cell(r.title)}${(r.status ?? 'built') !== 'built' ? ` (${r.status})` : ''}`;
 const code = (s) => `\`${s.replace(/`/g, "'")}\``;
 
 function bodyOf(file) {
@@ -257,21 +259,32 @@ export function renderMatrix(c, { rows, routes }) {
     'A call built from a variable path isn\'t seen, so the true figure is at least this.', '',
     '## By requirement', '',
     '| ID | Requirement | Trace | Integration suites | Unit tests |', '|---|---|---|---|---|',
-    ...rows.map((r) => `| ${r.id} | ${cell(r.title)}${r.status !== 'built' ? ` (${r.status})` : ''} | ${r.level} | ${r.it.map(suite).join(', ') || '—'} | ${r.unit.length ? `${r.unit.length}: ${r.unit.slice(0, 3).map((u) => basename(u)).join(', ')}${r.unit.length > 3 ? ', …' : ''}` : '—'} |`),
+    ...rows.map((r) => `| ${r.id} | ${labelOf(r)} | ${r.level} | ${r.it.map(suite).join(', ') || '—'} | ${r.unit.length ? `${r.unit.length}: ${r.unit.slice(0, 3).map((u) => basename(u)).join(', ')}${r.unit.length > 3 ? ', …' : ''}` : '—'} |`),
     '',
   ];
   return out.join('\n');
 }
 
-/** What is out of step: the catalogue page against its data, and the matrix's requirements against the catalogue's. */
+/**
+ * What is out of step: the catalogue page against its data, and the matrix's
+ * rows against the catalogue's requirements: each once, under its name and
+ * status as the catalogue gives them. (Its traces aren't checked: they change
+ * with the tests, and the matrix is rebuilt at each release.)
+ */
 export function problemsOf(c, catalogueBody, matrixBody) {
   const problems = [];
   if (catalogueBody !== renderCatalogue(c)) problems.push('REQUIREMENTS_CATALOGUE.md doesn\'t match requirements/catalogue.mjs');
-  const ids = c.AREAS.flatMap((a) => a.reqs.map((r) => r.id));
-  const listed = [...matrixBody.matchAll(/^\| ([A-Z]+-\d+) \|/gm)].map((m) => m[1]);
+  const reqs = c.AREAS.flatMap((a) => a.reqs);
+  const ids = reqs.map((r) => r.id);
+  const rows = [...matrixBody.matchAll(/^\| ([A-Z]+-\d+) \| (.*?) \| [^|]+ \| /gm)].map((m) => ({ id: m[1], label: m[2] }));
+  const listed = rows.map((r) => r.id);
   const missing = ids.filter((id) => !listed.includes(id));
   const extra = listed.filter((id) => !ids.includes(id));
   if (missing.length || extra.length) problems.push(`the matrix lists other requirements than the catalogue (missing ${missing.join(', ') || 'none'}; not in the catalogue ${extra.join(', ') || 'none'})`);
+  const twice = [...new Set(listed.filter((id, i) => listed.indexOf(id) !== i))];
+  if (twice.length) problems.push(`the matrix lists ${twice.join(', ')} more than once`);
+  const renamed = reqs.filter((r) => rows.some((row) => row.id === r.id && row.label !== labelOf(r))).map((r) => r.id);
+  if (renamed.length) problems.push(`the matrix gives ${renamed.join(', ')} another name or status than the catalogue`);
   return problems;
 }
 

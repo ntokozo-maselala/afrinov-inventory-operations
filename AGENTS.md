@@ -568,8 +568,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
 - **Behind a proxy, `TRUST_PROXY` names it** (addresses only; `true` and hop
   counts are refused), or every person counts as the proxy's address for the
   sign-in limit (`afrinov-docs/docs/12-operations/reverse-proxy.md`).
-- **A transaction has 15 seconds unless it says otherwise (QA-09).** The
-  client's default is `TRANSACTION_TIMEOUT_MS` (`src/shared/db.ts`), not
+- **An interactive transaction has 15 seconds unless it says otherwise (QA-09).**
+  The client's default for `$transaction(async (tx) => …)` is `TRANSACTION_TIMEOUT_MS` (`src/shared/db.ts`), not
   Prisma's 5 s, because a stock write waits for its balance lock inside its
   transaction. Pass a `timeout` only for longer work (a job, the
   reconciliation, an import), never a shorter one, and keep any transaction a

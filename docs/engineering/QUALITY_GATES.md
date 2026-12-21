@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-006</b></td>
 <td align="center"><b><i>Quality gates</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-19 by="Ntokozo Maselala" body=433d6580c3d7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-21 by="Ntokozo Maselala" body=737f35950d82 -->
 
 # Quality gates
 
@@ -129,7 +129,7 @@ PERF_API_URL=http://127.0.0.1:<API port>/api/v1 PERF_EMAIL=<admin> PERF_PASSWORD
 `--writes` adds the stock writes, one request in ten, all on one new item (the
 worst case for its balance lock). It creates records, so it is refused unless
 `PERF_THROWAWAY_DATABASE=yes`: use it only on a stack that is deleted
-afterwards, such as the rehearsal. `--think-ms 0` runs the same load with no
+afterwards with its database volume (`docker compose down -v`), such as the rehearsal. `--think-ms 0` runs the same load with no
 pause, a stress run for a stack with its rate limits raised. `--users` and
 `--seconds` take whole numbers of at least 1. Never put the password in a
 script or a commit.
@@ -143,7 +143,10 @@ or export the deployment doesn't register (procurement switched off) is
 listed as skipped, neither passed nor missed: one small read says whether
 procurement is on. Before the load it reads each page once, unmeasured, as a
 server just started pays a one-off cost on each route's first call that
-people using a running system never see; exports are measured cold, once each.
+people using a running system never see; its time isn't counted, but a
+warm-up that fails (400 or above, or no answer) fails the run, marked MISS.
+Exports are measured cold, once each. A request unanswered after two minutes
+counts as failed, so an endpoint that hangs can't hold the check.
 
 ## Exceptions
 

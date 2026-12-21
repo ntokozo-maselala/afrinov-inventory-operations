@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-003</b></td>
 <td align="center"><b><i>System verification and release assessment</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-20 by="Ntokozo Maselala" body=9a05c25fc2d1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-21 by="Ntokozo Maselala" body=897f48712956 -->
 
 # System verification and release assessment
 
@@ -67,6 +67,9 @@ are fixed), the release becomes **CONDITIONALLY READY**. It is conditional on th
 owner accepting:
 
 - RQ-1 to RQ-5: the open time rules;
+- the P2 items in ENG-012's remediation plan, each decided, accepted with its
+  risk written down, or scheduled
+  ([before a production release](../engineering/PRODUCTION_READINESS_ASSESSMENT.md#before-a-production-release), step 7);
 - the recorded gaps: one store controller, Quality and job cards not yet in
   use.
 

@@ -41,7 +41,9 @@ const monthSoFar = `from=${today.slice(0, 8)}01&to=${today}`;
 
 /** Every export, spreadsheet and PDF, as the Reports, Movements and Timesheets pages ask for them. */
 export const EXPORTS = [
-  '/inventory-transactions/export', '/reports/inventory/export?format=xlsx', '/reports/inventory/export?format=pdf',
+  // Movements as the page exports them, for a range: one of all time is refused past
+  // its row limit (MOVEMENTS_EXPORT_LIMIT) on a system with a working history.
+  `/inventory-transactions/export?${monthSoFar}`, '/reports/inventory/export?format=xlsx', '/reports/inventory/export?format=pdf',
   '/reports/consumption/export', '/reports/month-end/export', '/reports/reorder-list/export',
   '/reports/procurement-savings/export?format=xlsx', '/reports/procurement-savings/export?format=pdf',
   `/job-cards/timesheets/export?${monthSoFar}`,
@@ -81,11 +83,14 @@ async function main(): Promise<number> {
   const headers = { authorization: `Bearer ${token}` };
 
   const samples: Sample[] = [];
-  async function timed(label: string, kind: Sample['kind'], send: () => Promise<Response>): Promise<number> {
+  // A request still unanswered after this long, its body included, is recorded as
+  // failed (status 0), so an endpoint that hangs can't keep the run going for ever.
+  const REQUEST_TIMEOUT_MS = 120_000;
+  async function timed(label: string, kind: Sample['kind'], send: (signal: AbortSignal) => Promise<Response>): Promise<number> {
     const started = performance.now();
     let status = 0;
     try {
-      const res = await send();
+      const res = await send(AbortSignal.timeout(REQUEST_TIMEOUT_MS));
       await res.arrayBuffer();
       status = res.status;
     } catch {
@@ -94,9 +99,10 @@ async function main(): Promise<number> {
     samples.push({ label, kind, ms: performance.now() - started, status });
     return status;
   }
-  const post = (path: string, body: unknown) => fetch(`${base}${path}`, {
-    method: 'POST', headers: { ...headers, 'content-type': 'application/json', 'idempotency-key': randomUUID() }, body: JSON.stringify(body),
+  const post = (path: string, body: unknown, signal?: AbortSignal) => fetch(`${base}${path}`, {
+    method: 'POST', headers: { ...headers, 'content-type': 'application/json', 'idempotency-key': randomUUID() }, body: JSON.stringify(body), signal,
   });
+  const get = (path: string, signal: AbortSignal) => fetch(`${base}${path}`, { headers, signal });
 
   // Procurement may be switched off, and then its routes aren't registered: one small
   // read says which, so nothing is asked twice (an export is generated once). Its
@@ -113,7 +119,19 @@ async function main(): Promise<number> {
   // One unmeasured read of each page first: a server just started pays a one-off cost
   // on each route's first call, which people using a running system never see. Exports
   // aren't warmed: they are the costly requests, and each is measured once, cold.
-  for (const path of reads) await (await fetch(`${base}${path}`, { headers })).arrayBuffer();
+  // A warm-up's time isn't counted, but its answer is: a page that fails here fails the run.
+  const warmFailed: string[] = [];
+  for (const path of reads) {
+    let status = 0;
+    try {
+      const warm = await get(path, AbortSignal.timeout(REQUEST_TIMEOUT_MS));
+      await warm.arrayBuffer();
+      status = warm.status;
+    } catch {
+      status = 0;
+    }
+    if (status === 0 || status >= 400) warmFailed.push(`${path} answered ${status || 'nothing'}`);
+  }
 
   // For --writes: an item of its own with enough stock, priced so its adjustments post at once.
   let stock: { materialId: string; locationId: string } | null = null;
@@ -134,17 +152,17 @@ async function main(): Promise<number> {
     await pause(Math.random() * thinkMs);
     for (let n = 0; Date.now() < until; n++) {
       if (stock && n % 10 === 9) {
-        await timed('POST /inventory-adjustments', 'write', () => post('/inventory-adjustments', { ...stock, quantity: -1, reasonCode: 'DAMAGE', reasonNote: 'Performance check' }));
+        await timed('POST /inventory-adjustments', 'write', (signal) => post('/inventory-adjustments', { ...stock, quantity: -1, reasonCode: 'DAMAGE', reasonNote: 'Performance check' }, signal));
       } else {
         const path = reads[(person + n) % reads.length]!;
-        await timed(path, 'read', () => fetch(`${base}${path}`, { headers }));
+        await timed(path, 'read', (signal) => get(path, signal));
       }
       if (thinkMs) await pause(thinkMs * (0.5 + Math.random()));
     }
   }));
 
   console.log('Exports, one at a time');
-  for (const path of exports) await timed(path, 'export', () => fetch(`${base}${path}`, { headers }));
+  for (const path of exports) await timed(path, 'export', (signal) => get(path, signal));
 
   const verdict = judge(samples);
   const line = (r: { label: string; n: number; p50: number; p95: number; max: number; failed: number; measured: number; target: number; ok: boolean }) =>
@@ -152,7 +170,8 @@ async function main(): Promise<number> {
   for (const r of verdict.rows) console.log(line(r));
   if (verdict.reads) console.log(line(verdict.reads));
   for (const path of skipped) console.log(`skip ${path} (not on this deployment)`);
-  if (!verdict.ok) {
+  for (const failure of warmFailed) console.log(`MISS warm-up: ${failure}`);
+  if (!verdict.ok || warmFailed.length) {
     console.log('A performance target is missed: see MISS above.');
     return 1;
   }

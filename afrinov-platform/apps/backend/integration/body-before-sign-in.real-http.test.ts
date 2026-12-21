@@ -20,6 +20,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { RouteOptions } from 'fastify';
 import { ADMIN_EMAIL, client, clientPerson, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
+import { isProcurementEnabled } from '../src/shared/config.js';
 
 const API = '/api/v1';
 const DEFAULT_BODY_LIMIT = 1_000_000;
@@ -114,8 +115,9 @@ describe('A request that is not signed in, whatever its body (QA-03)', () => {
   it('lets a route take more than 1 MB only if it checks sign-in before reading the body', () => {
     const authenticate = server.app.authenticate;
     const large = routes.filter((r) => (r.options.bodyLimit ?? DEFAULT_BODY_LIMIT) > DEFAULT_BODY_LIMIT);
-    // The slip confirmation (photos), the RFQ quotation file and the quality files.
-    expect(large.length).toBeGreaterThanOrEqual(5);
+    // The slip confirmation (photos) and the quality files, and the RFQ quotation
+    // file when procurement is on (it is off with PROCUREMENT_ENABLED=false).
+    expect(large.length).toBeGreaterThanOrEqual(isProcurementEnabled() ? 5 : 4);
     for (const route of large) {
       expect(holds(route.options.onRequest, authenticate), `${route.method} ${route.url} reads up to ${route.options.bodyLimit} bytes before sign-in`).toBe(true);
     }

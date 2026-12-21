@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-004</b></td>
 <td align="center"><b><i>Deployment</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>19/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-19 by="Ntokozo Maselala" body=f1deee1aec86 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=3326612b9c46 -->
 
 # Deployment
 
@@ -453,7 +453,9 @@ Cutover and go-live):
 
    - **The rehearsal on a machine of its own**, the size of the production
      server: run the full check there, writes included (they add a test item
-     and its adjustments, which go when the stack is deleted), against its
+     and its adjustments, which stay in the database's `afrinov_pg` volume:
+     `docker compose down` keeps it, so delete the rehearsal afterwards with
+     `docker compose down -v` in its own folder, never production's), against its
      API on that machine (plain HTTP on 127.0.0.1, as Part 4 checks the API):
 
      ```sh

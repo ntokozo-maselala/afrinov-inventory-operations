@@ -49,6 +49,14 @@ test('the check passes a page and matrix in step, and names what is out of step'
   assert.match(problemsOf(tiny, edited, matrix).join(), /doesn't match/);
   const short = renderMatrix(tiny, { rows: rows.slice(0, 1), routes: [] });
   assert.match(problemsOf(tiny, renderCatalogue(tiny), short).join(), /missing AUTH-02; not in the catalogue none/);
+  const twice = renderMatrix(tiny, { rows: [...rows, rows[0]], routes: [] });
+  assert.match(problemsOf(tiny, renderCatalogue(tiny), twice).join(), /lists AUTH-01 more than once/);
+  const renamed = renderMatrix(tiny, { rows: [{ ...rows[0], title: 'Log in' }, rows[1]], routes: [] });
+  assert.match(problemsOf(tiny, renderCatalogue(tiny), renamed).join(), /gives AUTH-01 another name or status/);
+  const restated = renderMatrix(tiny, { rows: [rows[0], { ...rows[1], status: 'built' }], routes: [] });
+  assert.match(problemsOf(tiny, renderCatalogue(tiny), restated).join(), /gives AUTH-02 another name or status/);
+  const piped = { ...tiny, AREAS: [{ ...tiny.AREAS[0], reqs: [{ ...tiny.AREAS[0].reqs[0], title: 'In | out \\ back' }] }] };
+  assert.deepEqual(problemsOf(piped, renderCatalogue(piped), renderMatrix(piped, { rows: [{ ...rows[0], title: 'In | out \\ back' }], routes: [] })), []);
 });
 
 test('the real catalogue: unique ids, every requirement with a text and a source or a hand trace', async () => {
