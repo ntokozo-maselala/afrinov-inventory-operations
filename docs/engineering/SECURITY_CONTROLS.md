@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-12-21 by="Ntokozo Maselala" body=6dbdcf754efe -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-12-21 by="Ntokozo Maselala" body=e080d3567973 -->
 
 # Security controls
 
@@ -140,7 +140,7 @@ A gitleaks scan over full history found a real credential:
    (the test server, the development database holding the stock import, the
    rehearsal, the presentation and two demo databases) was checked, read-only:
    each account's bcrypt hash was compared with the committed value. No account
-   accepts it, and none of them holds the account it seeded. The comparison was
+   accepts it. The comparison was
    shown to work: it matches a fresh hash of the value and refuses a wrong one.
 2. There was nothing to rotate: the owner confirmed the app was never installed
    on any other machine or server.
