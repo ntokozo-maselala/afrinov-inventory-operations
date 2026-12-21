@@ -1,0 +1,21 @@
+# Rehearsal overrides (afrinov-docs/docs/12-operations/deployment.md, Part 9).
+# For a rehearsal stack on the same server as production, used after the two
+# production files: in the rehearsal's own apps/backend/.env set
+#   COMPOSE_PROJECT_NAME=afrinov-rehearsal
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:docker-compose.rehearsal.yml
+# so its containers and database volume are its own, and it answers on ports
+# production doesn't use. Still only on the server itself. Needs Docker
+# Compose 2.24 or later (!override).
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:5442:5432"
+
+  backend:
+    ports: !override
+      - "127.0.0.1:4100:4000"
+
+  # Production's backup service stays production's: the rehearsal has none.
+  # A service with a profile starts only when that profile is asked for.
+  backup:
+    profiles: ["never"]

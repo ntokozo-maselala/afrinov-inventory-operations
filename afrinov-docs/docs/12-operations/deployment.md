@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=1e1c1a4d8ef9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=cfe098194a8d -->
 
 # Deployment
 
@@ -441,12 +441,22 @@ rehearsal copy, never on production (`workbook-replacement-roadmap.md`,
 Cutover and go-live):
 
 1. On another machine (or the same server, as a second stack in another
-   folder with its own `.env`, other ports and no backup service), follow
-   Parts 2 to 5 with `SEED_DEMO_DATA` unset. In the rehearsal's `.env`, also
-   set `COMPOSE_PROJECT_NAME=afrinov-rehearsal` before its first `up`. The
-   Compose files name no project, so without it a stack in any `apps/backend`
-   folder is the project `backend`, production's name: on the same server it
-   would take over production's containers and its database volume.
+   folder with its own `.env`), follow Parts 2 to 5 with `SEED_DEMO_DATA`
+   unset. **On the same server**, before the rehearsal's first `up`, set in
+   its `apps/backend/.env`:
+
+   ```sh
+   COMPOSE_PROJECT_NAME=afrinov-rehearsal
+   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:docker-compose.rehearsal.yml
+   ```
+
+   The Compose files name no project, so without the first line a stack in
+   any `apps/backend` folder is the project `backend`, production's name,
+   and would take over production's containers and database volume. The
+   override (`docker-compose.rehearsal.yml`) gives the rehearsal ports
+   production doesn't use, its database on `127.0.0.1:5442` and its API on
+   `127.0.0.1:4100`, and no backup service. Wherever Parts 4 to 10 name
+   `127.0.0.1:5432` or `127.0.0.1:4000`, the rehearsal uses these.
 2. Run the import into it (Part 10, steps 10.2 to 10.5) and work in it beside
    the workbook for two weeks.
 3. At the end of the parallel run, before the go/no-go meeting, run the
