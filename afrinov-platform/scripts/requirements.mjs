@@ -170,7 +170,7 @@ export function trace(c) {
     for (const m of text.matchAll(callRe)) credit(name, m[1], m[2] ?? m[3] ?? m[4]);
     for (const m of text.matchAll(fetchRe)) {
       const options = text.slice(m.index + m[0].length).split(/fetch\(|\n\s*\}\)/)[0].slice(0, 400);
-      credit(name, options.match(/method:\s*'(GET|POST|PUT|PATCH|DELETE)'/)?.[1] ?? 'GET', m[1] ?? m[2]);
+      credit(name, options.match(/method:\s*['"`](GET|POST|PUT|PATCH|DELETE)['"`]/)?.[1] ?? 'GET', m[1] ?? m[2]);
     }
   }
   const importsOf = (f) => [...readFileSync(f, 'utf8').matchAll(/from\s+'(\.{1,2}\/[^']+)'/g)]

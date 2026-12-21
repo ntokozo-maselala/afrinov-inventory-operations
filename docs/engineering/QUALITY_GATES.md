@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-21 by="Ntokozo Maselala" body=27a74ca40cb5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-006 updated=2026-12-21 by="Ntokozo Maselala" body=ee8377d0eb4e -->
 
 # Quality gates
 
@@ -110,7 +110,7 @@ change both together.
 | Page reads | 95 in 100 answered within **500 ms**, for every page and for all pages together |
 | Exports (spreadsheets and PDFs) | Each answered within **10 s** |
 | Stock writes during the load | 95 in 100 within **1 s** |
-| Failures | **None**: a request with no answer, or with an answer of 400 or above (a 429 from the rate limit included), misses the targets; so does a stock write answered 202 (waiting for approval), which posted nothing |
+| Failures | **None**: a request with no answer, or with an answer of 400 or above (a 429 from the rate limit included), misses the targets; and a stock write counts only if it answers **201** (posted): any other answer, a 202 (waiting for approval) included, is a failure |
 
 The pages are the ones people open most: the item, stock, movement, order,
 supplier, project, recipient, quality plan and settings lists, and the

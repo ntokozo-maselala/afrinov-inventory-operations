@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=2828f234ac2a -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=1e1c1a4d8ef9 -->
 
 # Deployment
 
@@ -442,7 +442,11 @@ Cutover and go-live):
 
 1. On another machine (or the same server, as a second stack in another
    folder with its own `.env`, other ports and no backup service), follow
-   Parts 2 to 5 with `SEED_DEMO_DATA` unset.
+   Parts 2 to 5 with `SEED_DEMO_DATA` unset. In the rehearsal's `.env`, also
+   set `COMPOSE_PROJECT_NAME=afrinov-rehearsal` before its first `up`. The
+   Compose files name no project, so without it a stack in any `apps/backend`
+   folder is the project `backend`, production's name: on the same server it
+   would take over production's containers and its database volume.
 2. Run the import into it (Part 10, steps 10.2 to 10.5) and work in it beside
    the workbook for two weeks.
 3. At the end of the parallel run, before the go/no-go meeting, run the
@@ -453,10 +457,11 @@ Cutover and go-live):
 
    - **The rehearsal on a machine of its own**, the size of the production
      server: run the full check there, writes included (they add a test item
-     and its adjustments, which stay in the database's `afrinov_pg` volume:
-     `docker compose down` keeps it, so delete the rehearsal afterwards with
-     `docker compose down -v` run in the rehearsal's `afrinov-platform/apps/backend`,
-     where its Compose files are, never production's), against its
+     and its adjustments, which stay in its database volume; `docker compose
+     down` keeps it, so delete the rehearsal afterwards with `docker compose -p
+     afrinov-rehearsal down -v`, run in the rehearsal's own
+     `afrinov-platform/apps/backend`, never on a server running production's
+     stack), against its
      API on that machine (plain HTTP on 127.0.0.1, as Part 4 checks the API):
 
      ```sh
