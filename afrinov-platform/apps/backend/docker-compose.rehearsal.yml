@@ -1,0 +1,32 @@
+# Rehearsal overrides (afrinov-docs/docs/12-operations/deployment.md, Part 9).
+# For a rehearsal stack on the same server as production, used after the two
+# production files: in the rehearsal's own apps/backend/.env set
+#   COMPOSE_PROJECT_NAME=afrinov-rehearsal
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:docker-compose.rehearsal.yml
+#   DATABASE_URL=postgresql://afrinov:<its password>@127.0.0.1:5442/afrinov?schema=public
+# so its containers and database volume are its own, it answers on ports
+# production doesn't use, and the import and check scripts reach its database,
+# never production's. Still only on the server itself. Needs Docker Compose
+# 2.24 or later (!override).
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:5442:5432"
+
+  backend:
+    ports: !override
+      - "127.0.0.1:4100:4000"
+
+  # Production's backups stay production's. The rehearsal's backup service
+  # doesn't start with the stack (a profile no one asks for), and if it is
+  # run by name it writes only to the rehearsal's own volume, whatever
+  # BACKUP_DISK says, and copies nothing off site.
+  backup:
+    profiles: ["never"]
+    environment:
+      BACKUP_REMOTE: ""
+    volumes: !override
+      - afrinov_backups:/backups
+      # The rehearsal folder's own secrets, never BACKUP_SECRETS: that may
+      # name production's backup key and off-site settings.
+      - ./secrets:/run/secrets:ro

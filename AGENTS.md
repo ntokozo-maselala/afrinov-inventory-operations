@@ -56,6 +56,12 @@ inactive items still holding stock, run
 `npm run check:item-status --workspace=@afrinov/backend` (read-only).
 To see how slips were confirmed by the people collecting them, and which still
 wait, run `npm run check:receipts --workspace=@afrinov/backend` (read-only).
+To measure a running API against the performance targets (QA-08,
+`docs/engineering/QUALITY_GATES.md`), run
+`npm run check:performance --workspace=@afrinov/backend` with `PERF_API_URL`,
+`PERF_EMAIL` and `PERF_PASSWORD` set (read-only; `--writes` only on a stack
+that is deleted afterwards, with `PERF_THROWAWAY_DATABASE=yes`). A change to a
+target goes in `src/shared/performance-targets.ts` and that page together.
 
 Integration tests need a real Postgres and a throwaway database. See
 `apps/backend/README.md` ("Running it locally") and `.github/workflows/backend-ci.yml`
@@ -168,6 +174,9 @@ Use these forms; the older spellings still work but are deprecated or removed.
   name)` (`src/shared/query-filters.ts`), never `as Prisma.…WhereInput['type']`;
   a route that parses its query with a Zod schema uses `z.enum` there instead
   (as `/reports/inventory` does).
+  A path parameter arrives decoded: never `decodeURIComponent` it again (a
+  `%` in a project number was a 500, and `%2541` read another project, past
+  the client fence, QA-02); only code that reads the raw path decodes, once.
   Prisma's refusal of an unknown enum value has no error code, so it was a 500
   logged as a defect (TD-029); `integration/query-filters.real-http.test.ts`
   lists the routes. A test fixture uses real enum values: the in-memory fakes
@@ -463,6 +472,14 @@ Use these forms; the older spellings still work but are deprecated or removed.
   then `cardTotals` and `paidSplit` work out the hours: never write a lunch, overtime or
   kept-rule in that SQL, and count or total from the small rows, not a page of full ones.
   `projects.weekDays` hides columns only. Held by `integration/date-ranges.real-http.test.ts`.
+- **The requirements live in one catalogue (QA-07).** What the system does,
+  rule by rule, is `docs/quality-assurance/requirements/catalogue.mjs`. A
+  change that adds or alters a behaviour adds or amends its requirement
+  there; then run `npm run docs:requirements` and `npm run docs:stamp` (from
+  `afrinov-platform/`) and commit the catalogue page and matrix they write.
+  `docs-ci.yml` fails while the page and the data differ. Where the trace
+  finds no test, name the test in the requirement's `tests`, never leave it
+  untraced. Rebuild the matrix at each release.
 - **A setting on the page has an effect.** Add a key to `SETTING_CATALOG` only
   with the code that reads it; one nothing reads is retired with a migration
   that deletes its row (ADR-035). A changed description needs a migration too:
@@ -551,6 +568,13 @@ Use these forms; the older spellings still work but are deprecated or removed.
 - **Behind a proxy, `TRUST_PROXY` names it** (addresses only; `true` and hop
   counts are refused), or every person counts as the proxy's address for the
   sign-in limit (`afrinov-docs/docs/12-operations/reverse-proxy.md`).
+- **An interactive transaction has 15 seconds unless it says otherwise (QA-09).**
+  The client's default for `$transaction(async (tx) => …)` is `TRANSACTION_TIMEOUT_MS` (`src/shared/db.ts`), not
+  Prisma's 5 s, because a stock write waits for its balance lock inside its
+  transaction. Pass a `timeout` only for longer work (a job, the
+  reconciliation, an import), never a shorter one, and keep any transaction a
+  request runs below the 30 s request timeout. `integration/transaction-waits.real-http.test.ts`
+  holds it.
 - `pino-pretty` is loaded by name as a Fastify transport target
   (`src/server.ts`), so it looks unused to static analysers but is required.
 - **Icons come from two SVGs.** `public/favicon.svg` is the tab icon (16 and

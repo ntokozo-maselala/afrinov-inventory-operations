@@ -63,7 +63,7 @@ function parse<T>(schema: z.ZodType<T>, body: unknown, what: string): T {
 }
 
 const userId = (req: unknown) => (req as { user: { id: string } }).user.id;
-const param = (req: FastifyRequest, name: string) => decodeURIComponent((req.params as Record<string, string>)[name] ?? '');
+const param = (req: FastifyRequest, name: string) => (req.params as Record<string, string>)[name] ?? '';
 const dateOf = (req: FastifyRequest) => {
   const d = day.safeParse(param(req, 'date'));
   if (!d.success) throw Errors.validation('The day is a date as YYYY-MM-DD.');

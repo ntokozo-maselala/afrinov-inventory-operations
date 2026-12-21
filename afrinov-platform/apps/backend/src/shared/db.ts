@@ -14,6 +14,17 @@ const CONNECT_TIMEOUT_MS = 5_000;
 const IDLE_TIMEOUT_MS = 10_000;
 const MAX_POOL_SIZE = 10;
 
+/**
+ * How long an interactive transaction may run, unless its call sets its own
+ * (QA-09). Prisma's default is 5 s, and a stock write spends some of that
+ * waiting: it takes its balance lock before it reads (ADR-047), so it queues
+ * behind a count or the reconciliation holding the same stock, or behind a
+ * database slow after a restart. Past the limit the write was refused with
+ * 500 and nothing posted. 15 s lets it finish, and is still well inside the
+ * 30 s a request may take, so the person gets an answer either way.
+ */
+export const TRANSACTION_TIMEOUT_MS = 15_000;
+
 function requireDatabaseUrl(): string {
   const url = process.env.DATABASE_URL;
   if (!url) {
@@ -67,6 +78,7 @@ function createClient(): PrismaClient {
   );
   return new PrismaClient({
     adapter,
+    transactionOptions: { timeout: TRANSACTION_TIMEOUT_MS },
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   });
 }

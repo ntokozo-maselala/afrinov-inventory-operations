@@ -37,6 +37,13 @@ jobs:
         working-directory: afrinov-platform
         run: npm run docs:check
 
+      # QA-07: the requirements catalogue page matches its data, and the matrix
+      # lists the same requirements. The matrix itself is rebuilt with the
+      # catalogue and at each release, not on every change to the tests.
+      - name: Requirements catalogue current
+        working-directory: afrinov-platform
+        run: npm run docs:requirements:check
+
       # Advisory: lists relative links that lead nowhere without failing the build.
       - name: Relative links (informational)
         if: always()
