@@ -729,6 +729,16 @@ describe('The plan in force, signed in the system', () => {
       await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/client-invites/i-2/revoke', {}));
     });
 
+    it("doesn't ask for the invites for someone who sends none: the addresses are the client's people's", async () => {
+      clientInvites = [sent];
+      auth.id = 'u-d';
+      auth.roles = ['DIRECTOR'];
+      renderProject();
+      await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+      expect(screen.queryByRole('region', { name: 'Client invites' })).not.toBeInTheDocument();
+      expect(mockGet.mock.calls.some(([path]) => String(path).endsWith('/client-invites'))).toBe(false);
+    });
+
     it('lets an invited client sign only the steps of their invites', async () => {
       auth.id = 'u-c';
       auth.roles = ['CLIENT'];

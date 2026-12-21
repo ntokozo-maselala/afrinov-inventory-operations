@@ -157,8 +157,14 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect(f.sheets[1]).not.toHaveProperty('result');
     expect(f.testDate).toBeNull();
     expect(f.signatures).toBeUndefined();
-    const ncrs = (await quality<Array<{ number: string }>>('GET', `/projects/${projectNumber}/quality-records?kind=NCR`)).body;
+    const ncrs = (await quality<Array<{ id: string; number: string }>>('GET', `/projects/${projectNumber}/quality-records?kind=NCR`)).body;
     expect(ncrs.map((n) => n.number)).toEqual([ii!.ncrRef]);
+    // Only a pressure test has a certificate to issue: ISSUE on any other kind is refused and records nothing.
+    const ncrId = ncrs[0]!.id;
+    const notIssued = await act(quality, ncrId, { action: 'ISSUE' });
+    expect(notIssued.status).toBe(400);
+    expect(notIssued.body.error.message).toBe('Only a pressure test has a certificate to issue');
+    expect(await prisma.qualityRecordEvent.count({ where: { recordId: ncrId, action: 'ISSUE' } })).toBe(0);
     // Not certified while a cylinder has failed.
     expect((await act(quality, testRec.id, { action: 'ISSUE' })).body.error.message).toContain('Submit');
     const waiting = (await quality<Array<{ number: string; waitingFor: string }>>('GET', '/quality-records/waiting')).body.find((w) => w.number === testRec.number);

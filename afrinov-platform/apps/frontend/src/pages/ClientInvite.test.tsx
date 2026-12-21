@@ -125,6 +125,15 @@ describe('The invite link (ADR-086)', () => {
     expect(screen.queryByRole('button', { name: 'Accept and open the plan' })).not.toBeInTheDocument();
   });
 
+  it('sends someone whose invite is accepted to sign in, offering nothing to accept', async () => {
+    mockPost.mockResolvedValue(preview({ state: 'ACCEPTED' }));
+    renderAt();
+    expect(await screen.findByText('This invite is already accepted. Sign in to see the plan.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept and open the plan' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Sign-in page')).toBeInTheDocument();
+  });
+
   it('asks someone signed in to sign out first', async () => {
     auth.user = { id: 'u-qe', name: 'M. Khoza', roles: ['QUALITY_ENGINEER'] };
     renderAt();

@@ -422,7 +422,7 @@ export function ProjectQuality() {
       {shown && !editing && tab === 'plan' && !client && shown.status !== 'SUPERSEDED' && (
         <HandSigningPanel plan={shown} canChoose={handSigner && !closed} onChanged={() => { plans.reload(); setPackChanged((n) => n + 1); }} />
       )}
-      {shown && !editing && tab === 'plan' && !client && shown.status === 'APPROVED' && (
+      {shown && !editing && tab === 'plan' && !client && handSigner && shown.status === 'APPROVED' && (
         <ClientInvitesPanel key={`${shown.id}-${invitesChanged}`} plan={shown} canManage={handSigner && !closed} />
       )}
       {shown && !editing && (tab === 'plan' || client) && (

@@ -117,6 +117,9 @@ describe("Inviting a client's person to sign chosen steps (ADR-086)", () => {
     expect(listed.body.map((i) => i.email)).toEqual([guest]);
     expect(listed.body[0]!.token).toBeUndefined();
     expect((await storeman('GET', `/quality-plans/${plan.id}/client-invites`)).status).toBe(403);
+    // Seeing the plan isn't enough: the addresses are listed only to those who send invites.
+    expect((await admin('GET', `/quality-plans/${plan.id}`)).status).toBe(200);
+    expect((await admin('GET', `/quality-plans/${plan.id}/client-invites`)).status).toBe(403);
   });
 
   let guestToken: string;

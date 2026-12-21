@@ -271,6 +271,13 @@ export const DataPackIndexService = {
       if (!project.active) throw Errors.invalidState(`Project ${projectNumber} is ${project.status.toLowerCase()}.`);
       if (await tx.dataPackIndex.count({ where: { projectNumber } })) throw Errors.conflict(`Project ${projectNumber} already has a data pack index: open it, or start a new revision.`);
       const template = await tx.dataPackIndexTemplateItem.findMany({ orderBy: { position: 'asc' } });
+      // ADR-080: a new index takes only sections still offered. A section the default names can't be retired
+      // (DocumentSectionService.update), so this holds the same rule from the other side.
+      for (const t of template) {
+        if (!t.defaultSection) continue;
+        const s = await DocumentSectionService.check(t.defaultSection, tx, true);
+        if (!s.active) throw Errors.invalidState(`The default data pack index files "${t.name}" in "${s.label}", which is retired: restore it on the Data pack sections page first.`);
+      }
       const items = checkedItems(template.map((t) => ({ name: t.name, fixed: t.fixed as FixedItem | null, applicable: true, defaultSection: t.defaultSection, defaultKinds: t.defaultKinds })));
       const created = await tx.dataPackIndex.create({ data: { projectNumber, revision: 0, items: items as unknown as Prisma.InputJsonValue, createdById: actorId }, select });
       await audit(tx, actorId, 'CREATE', created.id, { revision: 0, items: items.length });

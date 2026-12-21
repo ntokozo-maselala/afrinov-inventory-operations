@@ -43,7 +43,7 @@ function shape(i: InviteRow) {
   };
 }
 
-async function refuseUnlessInviter(actorId: string, tx: Prisma.TransactionClient) {
+async function refuseUnlessInviter(actorId: string, tx: Prisma.TransactionClient | typeof prisma) {
   const roles = await rolesOf(actorId, tx);
   if (!CLIENT_INVITE_ROLES.some((r) => roles.includes(r))) throw Errors.forbidden('A client is invited by the Quality Engineer or the Workshop Manager.');
 }
@@ -101,8 +101,13 @@ export const ClientInviteService = {
     });
   },
 
-  /** The invites on a plan, newest first. */
-  async list(planId: string) {
+  /**
+   * The invites on a plan, newest first: for those who send them only, the Quality Engineer or the Workshop Manager.
+   * The addresses are the client's people's, so seeing the plan is not enough.
+   * @throws {ApiError} FORBIDDEN without the role.
+   */
+  async list(planId: string, actorId: string) {
+    await refuseUnlessInviter(actorId, prisma);
     const rows = await prisma.qualityPlanClientInvite.findMany({ where: { planId }, select: INVITE_SELECT, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] });
     return rows.map(shape);
   },

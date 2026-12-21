@@ -10,6 +10,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
+import { DataPackIndexService } from '../src/modules/quality/data-pack-index.service.js';
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000082_data_pack_index.sql');
 const MIGRATION = resolve(process.cwd(), 'prisma/migrations/20260101000082_data_pack_index/migration.sql');
@@ -105,6 +106,21 @@ describe('Data pack index over real HTTP', () => {
     expect(index.items.map((i) => i.name)).toEqual(template.map((t) => t.name));
     expect(index.items.every((i) => i.applicable)).toBe(true);
     expect((await quality('POST', `/projects/${projectNumber}/data-pack-index`, {})).status).toBe(409);
+  });
+
+  it("doesn't draft an index taking a retired section from the default (ADR-080)", async () => {
+    // The app refuses to retire a section the default names (below); here it is retired underneath, in a
+    // transaction then undone, for the project's first index to meet it.
+    const other = `AFRI-${parseInt(run, 16) + 18}`;
+    const qualityId = (await prisma.user.findUniqueOrThrow({ where: { email: `it-dpi-quality-${run}@example.test` }, select: { id: true } })).id;
+    const attempt = prisma.$transaction(async (tx) => {
+      await tx.project.create({ data: { projectNumber: other, name: `Retired ${run}`, status: 'ACTIVE' } });
+      await tx.qualityDocumentSection.update({ where: { code: 'DRAWING' }, data: { active: false, retiredAt: new Date() } });
+      await expect(DataPackIndexService.create(other, qualityId, tx)).rejects.toThrow(/which is retired: restore it/);
+      throw new LookedOnly();
+    }, { timeout: 30_000 });
+    await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
+    expect((await prisma.qualityDocumentSection.findUniqueOrThrow({ where: { code: 'DRAWING' } })).active).toBe(true);
   });
 
   it('is edited for the job: renamed, items added and marked not applicable, keys kept', async () => {

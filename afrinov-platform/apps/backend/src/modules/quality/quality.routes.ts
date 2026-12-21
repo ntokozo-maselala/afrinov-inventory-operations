@@ -317,7 +317,7 @@ export async function qualityRoutes(app: FastifyInstance): Promise<void> {
   // ADR-086: invites to a client's person, by the Quality Engineer or the Workshop Manager (checked in the service).
   app.get('/quality-plans/:id/client-invites', { preHandler: [app.authenticate] }, async (req) => {
     await requireSeesProject(req, await QualityPlanService.projectOf(idOf(req)));
-    return ClientInviteService.list(idOf(req));
+    return ClientInviteService.list(idOf(req), actorId(req));
   });
   app.post('/quality-plans/:id/client-invites', { preHandler: [app.authenticate] }, async (req, reply) => {
     const body = parse(clientInviteSchema, req.body ?? {}, 'invite');
