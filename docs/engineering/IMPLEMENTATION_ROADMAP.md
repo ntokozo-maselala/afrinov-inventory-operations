@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-005</b></td>
 <td align="center"><b><i>Implementation roadmap</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-005 updated=2026-11-27 by="Ntokozo Maselala" body=a709a55644aa -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-005 updated=2026-12-21 by="Ntokozo Maselala" body=3e295f1e4656 -->
 
 # Implementation roadmap
 
@@ -65,7 +65,7 @@ CI/CD, risk register, exceptions, roadmap, and this file's siblings.
 
 | Item | Why | Acceptance criteria |
 |---|---|---|
-| **SEC-07** rotate the committed admin password | The value is in public history | Account rotated or deleted; no reuse; outcome recorded in `EXCEPTIONS.md` |
+| ~~**SEC-07** rotate the committed admin password~~ **Done** 2026-12-21 | The value is in public history | No account in any local database accepts it; the app was never installed elsewhere and the password never reused (owner); recorded in `EXCEPTIONS.md` (EX-01) |
 | **An approving review** on `main` | Branch protection is in force (GATE-02, done 2026-11-27: eleven required checks, `CI_CD_ARCHITECTURE.md`), but with one maintainer no review can be required: an author can't approve their own pull request | Require one approving review once there is a second maintainer |
 | **CODEOWNERS** | Route auth/authz/migration/ledger paths to the right reviewers | File added once owning teams are named; those paths require an owner review |
 

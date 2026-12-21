@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-012</b></td>
 <td align="center"><b><i>Production readiness assessment</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-11-30 by="Ntokozo Maselala" body=cd511e75af0a -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-12-21 by="Ntokozo Maselala" body=838327899084 -->
 
 # Production readiness assessment
 
@@ -25,13 +25,17 @@ the go-live checklist in `workbook-replacement-roadmap.md` (Phase 4) or the step
 **NOT READY** for a production release today.
 
 The software itself meets every gate the repository sets, and on the evidence of
-this review the code holds no known critical or high defect. The release is blocked
-by two things outside the code, each recorded as High or as a release gate:
+this review the code holds no known critical or high defect. The release was blocked
+by two things outside the code, each recorded as High or as a release gate; the
+first still blocks:
 
 1. **OPS-01:** there is no evidence from a production host: no installed instance,
    no restore test there, no agreed RPO/RTO, no proven alerting.
-2. **SEC-07:** a real bootstrap admin password is in the public repository's
-   history, and nobody has recorded that it was rotated wherever it was used.
+2. ~~**SEC-07:** a real bootstrap admin password is in the public repository's
+   history, and nobody has recorded that it was rotated wherever it was used.~~
+   **Closed** 2026-12-21: no local database accepts it, and the owner confirmed
+   the app was never installed elsewhere and the password never used elsewhere
+   (`EXCEPTIONS.md`, EX-01). OPS-01 alone now blocks.
 
 A third, **GATE-02**, is closed: `main`, from which production is installed, is
 protected and requires all eleven CI checks (2026-11-27; PRs #220 and #221). This
@@ -57,7 +61,7 @@ the [readiness evidence report](READINESS_EVIDENCE_REPORT.md).
 | Functional correctness | **Meets** | 1,464 backend and 1,672 frontend unit tests, 423 integration tests on real PostgreSQL, 1,223 Postman checks over every workflow: all pass. Browser tests passed in CI on `02e4146` | Phase 4 acceptance (parallel run against the workbook) not done | Business rules confirmed only against the workbook rehearsal still to come | None from the code; acceptance is part of go-live |
 | Architectural integrity | **Meets, with recorded debt** | One ledger with a database floor (ADR-047); one error envelope; idempotent writes; 47 ADRs | TD-004, TD-007, TD-027 | A new stock path must follow the lock order by hand (TD-027) | None |
 | Code quality | **Meets** | Lint and typecheck clean; no `@ts-ignore`, no `eslint-disable`; 6 `any` outside tests | PRR-05, PRR-06 (P3/P4) | Low | None |
-| Security | **Conditional** | 183 endpoints 401 without a token; 5 low-privilege roles × 88 writes, none succeeded; record-level checks 403; bound SQL; no XSS sink; fail-closed configuration; 0 vulnerabilities; CodeQL alerts fixed | SEC-07 (High); SEC-03 rest, SEC-05, SEC-06, TD-006, TD-014 (Medium or conditional). GATE-02 closed: eleven required checks on `main` | A reused leaked password; an API compromise holding owner rights on the database | **Blocks** until SEC-07 is done |
+| Security | **Conditional** | 183 endpoints 401 without a token; 5 low-privilege roles × 88 writes, none succeeded; record-level checks 403; bound SQL; no XSS sink; fail-closed configuration; 0 vulnerabilities; CodeQL alerts fixed | SEC-03 rest, SEC-05, SEC-06, TD-006, TD-014 (Medium or conditional). SEC-07 closed 2026-12-21 (EX-01). GATE-02 closed: eleven required checks on `main` | An API compromise holding owner rights on the database | None since SEC-07 closed (2026-12-21) |
 | Data integrity | **Meets, with recorded debt** | 76 migrations apply cleanly; no drift; `CHECK (quantity >= 0)`; daily reconciliation; race tests pass | TD-006 immutability by convention | Direct SQL could edit history | None, if database access is limited to the operator |
 | Test maturity | **Meets** | Four layers in CI; every regression test in this review failed on the old code first; unit, integration and browser tests re-run on a developer machine at `9dfe496` (2026-11-30), browser tests 8 / 8; the Postman collection last ran on 2026-11-27 | No load test | Behaviour under many simultaneous users unmeasured | None for the one store the business has (one store controller) |
 | Performance | **Adequate for the expected load** | p50 10 ms, p95 56 ms, p99 290 ms over 426 requests; first load 147 kB + 258 kB, heavy libraries on demand | No load test; rate limits per process | Unknown beyond a handful of users | None |
@@ -70,8 +74,9 @@ the [readiness evidence report](READINESS_EVIDENCE_REPORT.md).
 
 ## Before a production release
 
-1. **Rotate SEC-07** wherever that password was ever used, and record it in
-   `EXCEPTIONS.md` (EX-01).
+1. ~~**Rotate SEC-07** wherever that password was ever used, and record it in
+   `EXCEPTIONS.md` (EX-01).~~ **Done** 2026-12-21: no account anywhere accepts
+   it, so nothing needed rotating; recorded in EX-01.
 2. ~~**Protect `main`**~~ **Done** 2026-11-27: eleven required checks, Backend and
    Frontend CI included (PR #221; `CI_CD_ARCHITECTURE.md`, "Branch protection").
 3. ~~**Merge this review's fixes**~~ **Done** (PR #220, CI green). CodeQL's next
@@ -125,12 +130,12 @@ the [readiness evidence report](READINESS_EVIDENCE_REPORT.md).
     `docs/audits/current-defects-report.md` (edition 4, baseline `a69749d`: 11 open
     in the code, 12 open outside it; TD-020, TD-021, TD-023, TD-029, SEC-08 and
     GATE-02 closed).
-14. **Residual risks.** SEC-07, OPS-01 (blocking); SEC-03 rest, SEC-05,
+14. **Residual risks.** OPS-01 (blocking; SEC-07 closed 2026-12-21); SEC-03 rest, SEC-05,
     SEC-06, TD-006, TD-014 (decisions).
 15. **Deferred.** TD-027, TD-004, TD-007, TD-011, TD-012, TD-015, ARCH-02, PRR-05,
     PRR-06 rest, PRR-08, dependency patches.
 16. **Prerequisites.** The eight steps above.
-17. **Recommendation.** Steps 2 and 3 are done; do steps 1 and 4–6. Do not go
+17. **Recommendation.** Steps 1, 2 and 3 are done; do steps 4–6. Do not go
     live before they are done.
 
 | Work | State |
@@ -141,6 +146,6 @@ the [readiness evidence report](READINESS_EVIDENCE_REPORT.md).
 | Browser tests on a developer machine | Completed 2026-11-30 at `9dfe496`: 8 / 8 ([evidence report](READINESS_EVIDENCE_REPORT.md)) |
 | OPS-01 evidence | Blocked: needs a production host |
 | Branch protection on `main` (GATE-02) | Completed 2026-11-27: eleven required checks (PR #220, PR #221, then the setting) |
-| SEC-07 | Waiting on the owner |
+| SEC-07 | Completed 2026-12-21: no local database accepts the value; never installed or reused elsewhere (owner); EX-01 |
 | Committing this branch and opening its pull request | Completed: PR #220 |
 | Every P2 decision | Waiting on approval |
