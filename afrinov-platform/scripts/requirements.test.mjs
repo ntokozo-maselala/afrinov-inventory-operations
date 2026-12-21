@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderCatalogue, renderMatrix, problemsOf, handTraceFile, missingHandTraces } from './requirements.mjs';
+import { renderCatalogue, renderMatrix, problemsOf, handTraceFile, missingHandTraces, trace } from './requirements.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -87,4 +87,33 @@ test('a hand trace must name a test file in a known place', () => {
   assert.ok(handTraceFile('frontend src/a/B.test.tsx').replace(/\\/g, '/').endsWith('apps/frontend/src/a/B.test.tsx'));
   assert.ok(handTraceFile('x.real-http.test.ts').replace(/\\/g, '/').endsWith('apps/backend/integration/x.real-http.test.ts'));
   assert.deepEqual(missingHandTraces(c, (p) => p.includes('here')), ['X-01: frontend src/Gone.test.tsx', 'X-01: somewhere/else.ts']);
+  // Only a test, and only inside its folder: never a source file, never out of src/ or integration/.
+  for (const t of [
+    'frontend src/pages/IssueStock.tsx', 'frontend src/../vite.config.test.ts', 'frontend src/a/../../b.test.ts',
+    'frontend src/./a.test.ts', 'frontend ../src/a.test.ts', '../x.real-http.test.ts', 'sub/x.real-http.test.ts',
+    'x.real-http.ts', 'modules/identity/auth.routes.ts',
+  ]) assert.equal(handTraceFile(t), null, t);
+});
+
+test('the trace on the real repository: every requirement traced, by each kind of evidence', async () => {
+  const c = await import(pathToFileURL(resolve(here, '../../docs/quality-assurance/requirements/catalogue.mjs')).href);
+  const { rows, routes } = trace(c);
+  const row = (id) => rows.find((r) => r.id === id);
+  assert.equal(rows.length, c.AREAS.flatMap((a) => a.reqs).length);
+  assert.deepEqual(rows.filter((r) => r.level.startsWith('No automated test')).map((r) => r.id), [], 'none untraced');
+  assert.ok(routes.length > 250, 'the route files are read');
+  // A route called as 'METHOD', '/path' credits the requirement whose source the route file reaches.
+  assert.ok(row('AUTH-01').it.includes('admin-writes.real-http.test.ts'));
+  // A suite's own fetch to a literal path counts, with the method from its options.
+  assert.ok(routes.find((r) => r.method === 'POST' && r.path === '/auth/login').tests.has('auth.real-http.test.ts'));
+  assert.ok(row('AUTH-01').it.includes('auth.real-http.test.ts'));
+  assert.ok(routes.find((r) => r.method === 'POST' && r.path === '/quality-records/:id/signed-copy').tests.size > 0);
+  // A unit test that imports the source.
+  assert.equal(row('MIG-05').level, 'Unit');
+  assert.ok(row('MIG-05').unit.includes('modules/migration/vendor-list.test.ts'));
+  // Hand traces, to an integration suite and to the frontend's tests.
+  assert.equal(row('PO-02').level, 'Integration (real database), by hand');
+  assert.ok(row('PO-02').it.includes('procurement.real-http.test.ts'));
+  assert.equal(row('POR-01').level, 'Frontend (its page or library tests), by hand');
+  assert.ok(row('POR-01').unit.includes('frontend: src/components/HandoverPanel.test.tsx'));
 });

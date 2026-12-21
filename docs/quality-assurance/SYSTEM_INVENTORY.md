@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-21 by="Ntokozo Maselala" body=5a5261f3fc87 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-005 updated=2026-12-21 by="Ntokozo Maselala" body=04ea3a4c8ba0 -->
 
 # System inventory
 
@@ -165,7 +165,7 @@ each table depends on are in [`DATABASE_ASSURANCE.md`](../engineering/DATABASE_A
 |---|---:|---:|---|
 | Backend unit | 108 | 1,661 | `Backend: typecheck, lint, unit tests, build` |
 | Frontend unit (jsdom) | 169 | 1,961 | `Frontend: typecheck, lint, unit tests, build` |
-| Backend integration (real HTTP, real PostgreSQL) | 58 before this verification, 59 after | see the [execution report](TEST_EXECUTION_REPORT.md) | `Backend: integration tests (real Postgres)` |
+| Backend integration (real HTTP, real PostgreSQL) | 58 before this verification, 63 after (five suites added: `path-and-text-values`, `concurrent-decisions`, `admin-writes`, `body-before-sign-in`, `transaction-waits`) | see the [execution report](TEST_EXECUTION_REPORT.md) | `Backend: integration tests (real Postgres)` |
 | Browser (Playwright, real backend) | 7 specs (3 at the baseline) | 12 (8 at the baseline) | `Frontend: browser tests` |
 | Backup and restore drill | — | 1 | last step of the integration job |
 | Migration drift | — | 1 | `Backend: migration drift and database integrity` |

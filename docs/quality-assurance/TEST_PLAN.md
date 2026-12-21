@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-21 by="Ntokozo Maselala" body=b5e8bafa9ab4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-007 updated=2026-12-21 by="Ntokozo Maselala" body=d50c60432444 -->
 
 # Master test plan
 
@@ -56,7 +56,7 @@ So this plan does two things:
 | Not tested | Why | What would be needed |
 |---|---|---|
 | Production host, production data, deployed instance | Not reachable from this machine; nothing is deployed (OPS-01) | An installed host (`deployment.md` Parts 1–9) |
-| External integrations, e-mail, notifications | There are none (system inventory §1) | — |
+| Third-party business integrations, e-mail, notifications | There are none (system inventory §1). The one outside service is the off-site backup copy (`rclone`, when `BACKUP_REMOTE` is set): the backup and restore drill (X-14) covers the backup and a restore, not the copy off site, which needs a host with a remote (OPS-01) | The off-site copy made and restored on the production host (`deployment.md` Part 8) |
 | Business workflows driven through the browser | At the baseline the browser suite held 8 tests of sign-in and failure handling; writing workflow specs was new development, not verification. Since 19 December 2026, at the owner's request, four workflows run through the browser (BP-02, BP-03, BP-09, BP-11, QA-06); the other ten are verified through the API only | A Playwright spec for each of the other workflows that matter, as they are next changed |
 | Penetration test by a third party | Outside the means of this exercise | An independent tester |
 | Two API processes at once | The supported deployment is one process; scheduled jobs run inside it | Decision on scaling first |

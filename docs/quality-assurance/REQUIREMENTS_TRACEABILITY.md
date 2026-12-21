@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-21 by="Ntokozo Maselala" body=1909266bcc41 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-21 by="Ntokozo Maselala" body=fd2a3a3a2b46 -->
 
 # Requirements traceability
 
@@ -139,7 +139,7 @@ Each was read against the assertions of the named test, not only its name.
 | ADJ | One adjustment of a stock waits at a time | `write-off-approval`: a second adjustment of the same stock is refused, "already has an adjustment waiting for approval" | Holds |
 | PO | Received never more than ordered; a return to the supplier lowers received | `stock-receipts` (outstanding and received), `stock-accuracy` (`RETURN_TO_SUPPLIER`) | Holds |
 | AUTH | Password change and sign-out end other sign-ins | `auth`, browser `sign-out.spec.ts`: the copied token is refused | Holds |
-| AUTH-15 | A client's person sees only their plans | `who-sees-whom`, `quality-plans`; this run's fence sweep (P5) | Holds |
+| AUTH-15 | A client's person sees only their plans | `who-sees-whom`, `quality-plans`; this run's client-fence sweep ([X-06](TEST_EXECUTION_REPORT.md#x-06-client-fence)) | Holds |
 | AUTH | Someone always holds Admin; never two or more down to one | `identity.service.test.ts` (unit, "no active Admin", "last Admin"); this run's race X-08 on a real database, 10 of 10 | Holds |
 | PC | Only APPROVED time counts as booked | `project-control`: booked figures after approval only | Holds |
 | PC | Nobody approves their own time | `project-control`: recorder's approve refused; Director approves the Workshop Manager's | Holds |

@@ -14,6 +14,11 @@ describe('performance targets (QA-08)', () => {
     expect(percentile(values, 95)).toBe(95);
     expect(percentile(values, 50)).toBe(50);
     expect(percentile([7], 95)).toBe(7);
+    // Unsorted input: the same values in reverse give the same answers.
+    const reversed = [...values].reverse();
+    expect(percentile(reversed, 95)).toBe(95);
+    expect(percentile(reversed, 50)).toBe(50);
+    expect(reversed[0]).toBe(100); // and the caller's array isn't sorted in place
     expect(percentile([], 95)).toBe(0);
   });
 

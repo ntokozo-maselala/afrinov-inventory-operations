@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-21 by="Ntokozo Maselala" body=56e0d38a5466 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-21 by="Ntokozo Maselala" body=03e250282a4e -->
 
 # Document Register
 
@@ -116,7 +116,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-11-003 | [Contract Testing](../../afrinov-docs/docs/11-testing/contract-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-004 | [End-to-End Testing](../../afrinov-docs/docs/11-testing/e2e-testing.md) | Testing | 18/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-005 | [Integration Testing](../../afrinov-docs/docs/11-testing/integration-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-11-006 | [Performance Testing](../../afrinov-docs/docs/11-testing/performance-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-11-006 | [Performance Testing](../../afrinov-docs/docs/11-testing/performance-testing.md) | Testing | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-007 | [Test Pyramid](../../afrinov-docs/docs/11-testing/test-pyramid.md) | Testing | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-008 | [Test Traceability](../../afrinov-docs/docs/11-testing/test-traceability.md) | Testing | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-009 | [Testing Strategy](../../afrinov-docs/docs/11-testing/testing-strategy.md) | Testing | 27/11/2026 | Ntokozo Maselala |
@@ -261,7 +261,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-QA-006 | [Test execution report](../quality-assurance/TEST_EXECUTION_REPORT.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-007 | [Master test plan](../quality-assurance/TEST_PLAN.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-008 | [Requirements catalogue](../quality-assurance/REQUIREMENTS_CATALOGUE.md) | Quality Assurance | 20/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-009 | [Requirements traceability matrix](../quality-assurance/REQUIREMENTS_MATRIX.md) | Quality Assurance | 20/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-009 | [Requirements traceability matrix](../quality-assurance/REQUIREMENTS_MATRIX.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 
 ## Retired IDs
 

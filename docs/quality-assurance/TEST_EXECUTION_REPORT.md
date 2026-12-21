@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-21 by="Ntokozo Maselala" body=9f88dc3c5c6f -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-006 updated=2026-12-21 by="Ntokozo Maselala" body=523338669427 -->
 
 # Test execution report
 
@@ -721,8 +721,9 @@ as the seeded Admin and ran with `--writes` (`PERF_THROWAWAY_DATABASE=yes`).
 | The same, 60 s | Production's | **Exit 3, as designed**: 738 reads, p95 73 ms; three procurement routes skipped |
 | Target load with writes, procurement on, on an API started cold | Production's | **Exit 0, every target met**: 668 reads, p95 82 ms, the slowest page p95 117 ms; 58 writes, p95 409 ms; the slowest export, the inventory PDF, 184 ms |
 
-The judging is unit-tested (`src/shared/performance-targets.test.ts`, 7
-tests): nearest-rank percentiles, a single failed or throttled request failing
+The judging is unit-tested (`src/shared/performance-targets.test.ts`, 7 tests
+at the time; 9 since cubic's reviews added a very large run and a write
+waiting for approval): nearest-rank percentiles, a single failed or throttled request failing
 a run, each page judged alone and all reads together, an export by its
 slowest answer, and an empty run failing.
 

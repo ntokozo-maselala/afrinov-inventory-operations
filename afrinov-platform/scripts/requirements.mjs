@@ -159,10 +159,18 @@ export function trace(c) {
   const routes = routesOf(src);
   const callRe = /['"`](GET|POST|PUT|PATCH|DELETE)['"`]\s*,\s*(?:'(\/[^']*)'|"(\/[^"]*)"|`(\/(?:[^`$]|\$\{[^}]*\}|\$(?!\{))*)`)/g;
   const itText = new Map(itFiles.map((f) => [basename(f), readFileSync(f, 'utf8')]));
+  // A suite's own `fetch` to a literal /api/v1 path (uploads, downloads, the sign-in
+  // tests); its method is the `method:` in the same call's options, else GET.
+  const fetchRe = /fetch\(\s*(?:url\(\w+,\s*'\/api\/v1(\/[^']*)'\)|`http:\/\/127\.0\.0\.1:\$\{[^}]*\}\/api\/v1(\/(?:[^`$]|\$\{[^}]*\}|\$(?!\{))*)`)/g;
+  const credit = (name, method, raw) => {
+    const path = raw.split('?')[0].replace(/\$\{[^}]*\}/g, 'X');
+    for (const r of routes) if (r.method === method && r.rx.test(path)) r.tests.add(name);
+  };
   for (const [name, text] of itText) {
-    for (const m of text.matchAll(callRe)) {
-      const path = (m[2] ?? m[3] ?? m[4]).split('?')[0].replace(/\$\{[^}]*\}/g, 'X');
-      for (const r of routes) if (r.method === m[1] && r.rx.test(path)) r.tests.add(name);
+    for (const m of text.matchAll(callRe)) credit(name, m[1], m[2] ?? m[3] ?? m[4]);
+    for (const m of text.matchAll(fetchRe)) {
+      const options = text.slice(m.index + m[0].length).split(/fetch\(|\n\s*\}\)/)[0].slice(0, 400);
+      credit(name, options.match(/method:\s*'(GET|POST|PUT|PATCH|DELETE)'/)?.[1] ?? 'GET', m[1] ?? m[2]);
     }
   }
   const importsOf = (f) => [...readFileSync(f, 'utf8').matchAll(/from\s+'(\.{1,2}\/[^']+)'/g)]
@@ -255,7 +263,7 @@ export function renderMatrix(c, { rows, routes }) {
     '| Trace | Requirements |', '|---|---:|',
     ...[...counts].sort((a, b) => b[1] - a[1]).map(([k, v]) => `| ${k} | ${v} |`),
     `| **Total** | **${rows.length}** |`, '',
-    `Route registrations found in the route files: ${routes.length} (one registered in a loop, as the job card and timesheet decisions are, counts once); called by name from an integration test: ${called}.`,
+    `Route registrations found in the route files: ${routes.length} (one registered in a loop, as the job card and timesheet decisions are, counts once); called from an integration test, as \`'METHOD', '/path'\` or a \`fetch\` to a literal path: ${called}.`,
     'A call built from a variable path isn\'t seen, so the true figure is at least this.', '',
     '## By requirement', '',
     '| ID | Requirement | Trace | Integration suites | Unit tests |', '|---|---|---|---|---|',
@@ -266,12 +274,15 @@ export function renderMatrix(c, { rows, routes }) {
 }
 
 /**
- * The file a hand trace names: `frontend src/…` in the frontend, a
- * `*.real-http.test.ts` among the integration suites; null for any other form.
+ * The file a hand trace names: a `frontend src/….test.ts(x)` inside the
+ * frontend's source, or a `*.real-http.test.ts` among the integration suites;
+ * null for any other form, so a hand trace can only name a test.
  */
 export function handTraceFile(t) {
-  if (t.startsWith('frontend src/')) return join(FRONTEND, t.slice('frontend src/'.length));
-  if (/^[\w.-]+\.real-http\.test\.ts$/.test(t)) return join(BACKEND, 'integration', t);
+  // Folders are plain names (no `.` or `..`), so the file stays inside src/.
+  const fe = t.match(/^frontend src\/((?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*\.test\.tsx?)$/);
+  if (fe) return join(FRONTEND, fe[1]);
+  if (/^[\w-]+(?:\.[\w-]+)*\.real-http\.test\.ts$/.test(t)) return join(BACKEND, 'integration', t);
   return null;
 }
 
