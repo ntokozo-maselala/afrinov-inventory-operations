@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-011</b></td>
 <td align="center"><b><i>Verification evidence</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-11-30 by="Ntokozo Maselala" body=7717c659efe5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-12-21 by="Ntokozo Maselala" body=45f035e72772 -->
 
 # Verification evidence
 
@@ -212,3 +212,33 @@ The commands, exit statuses and results are in the
 - **Security:** 0 vulnerabilities; gitleaks found no new leak in 613 commits;
   CodeQL 0 alerts.
 - **Documents:** 223 current.
+
+## SEC-07 check, 2026-12-21
+
+Whether any account still accepts the admin password committed in
+`db1501ac0b`. Read-only: each container stopped before the check was started,
+checked and stopped again; nothing was written.
+
+- **Method:** for every database in each container, every row of `users` was
+  read and its bcrypt hash compared with the committed value (`bcryptjs`, the
+  library the API uses). The value was read from Git inside the script and
+  never printed. Each database printed how many accounts it read, so none was
+  skipped silently; only the built-in `postgres` database, which has no
+  `users` table, was.
+- **Control:** the same comparison matched a fresh hash of the value and
+  refused a wrong one.
+- **Scope and result:**
+
+  | Container (port) | Databases with users | Matches |
+  |---|---|---|
+  | Test server (5433) | 31 | 0 |
+  | Development database, holding the stock import (5432) | 2 (24 accounts) | 0 |
+  | Production rehearsal (5442) | 1 (1 account) | 0 |
+  | Presentation (5499) | 1 (11 accounts) | 0 |
+  | Outcomes demo (5451) | 2 (71 accounts) | 0 |
+  | Demo (5439) | 1 (6 accounts) | 0 |
+
+  None of them holds the account the committed file seeded.
+- **Not verified, the owner's confirmation:** the app was never installed on
+  any other machine or server, and the value was never used for any other
+  account or service.

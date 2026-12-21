@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-001 updated=2026-12-21 by="Ntokozo Maselala" body=8be3a13a0797 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-001 updated=2026-12-21 by="Ntokozo Maselala" body=4fac0ed596dd -->
 
 # Engineering baseline assessment
 
@@ -52,7 +52,7 @@ Confirmed by execution, not inspection:
 |---|---|---|---|---|---|
 | DATA-03 | `prisma/migrations` vs `schema.prisma` | `inventory_balances` declares material/location relations in the schema but no migration ever created the two foreign keys | `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` returned exactly two `AddForeignKey` statements against a freshly migrated database | Medium | Fixed in this workstream |
 | AUD-01 | `identity.service.ts`, `material.service.ts`, `project.service.ts`, `settings.service.ts` | These services committed the business change, then wrote the audit row in a separate statement; an audit failure left the change committed with no record | Source inspection plus failure-injection tests that reproduced the orphaned change in each service | Medium | Fixed in this workstream |
-| SEC-07 | Git history | A bootstrap admin password (`DEFAULT_ADMIN_PASSWORD`) was committed in `defaultAdmin.ts` and is still present in reachable history | `gitleaks detect` finding at commit `db1501ac0b`; the file is gone from the tree but the blob remains in history | High (if reused) | **Open — rotation required** at this baseline; **closed** 2026-12-21 (no local database accepts it, no other use by the owner's account); see `SECURITY_CONTROLS.md` and `EXCEPTIONS.md` (EX-01) |
+| SEC-07 | Git history | A bootstrap admin password (`DEFAULT_ADMIN_PASSWORD`) was committed in `defaultAdmin.ts` and is still present in reachable history | `gitleaks detect` finding at commit `db1501ac0b`; the file is gone from the tree but the blob remains in history | High (if reused) | **Open — rotation required** at this baseline; **closed** 2026-12-21: no account in the six local PostgreSQL containers accepts it (checked), and the owner confirmed no other use (not verified); see `SECURITY_CONTROLS.md` and `EXCEPTIONS.md` (EX-01) |
 | SUPPLY-01 | `.github/workflows` | Actions referenced by mutable tags (`@v4`, `@v7`), not immutable commit SHAs | Workflow inspection | Medium | Fixed in this workstream |
 | GATE-01 | CI | No dependency-audit, secret-scanning, or migration-drift gate | Workflow inspection | Medium | Fixed in this workstream |
 

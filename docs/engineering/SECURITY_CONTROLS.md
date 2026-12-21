@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-12-21 by="Ntokozo Maselala" body=4bc3c8624c79 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-12-21 by="Ntokozo Maselala" body=6dbdcf754efe -->
 
 # Security controls
 
@@ -152,8 +152,11 @@ The value stays in public history. What closes the risk is the scope above:
 no database checked accepts it, and on the owner's word it was used nowhere
 else. The baseline keeps suppressing that one finding. A production install
 seeds its admin from a new random `SEED_ADMIN_PASSWORD` (`openssl rand`,
-`deployment.md` Part 3), never the committed value, and that password is
-changed at first sign-in. EX-01 is reviewed at the first production install.
+`deployment.md` Part 3), never the committed value. The seed doesn't force a
+change of that password: the operator changes it at first sign-in
+(`deployment.md`, 7.1). EX-01 is reviewed by 2027-06-21, or at the first
+production install if sooner. The check itself is in `VERIFICATION_EVIDENCE.md`
+("SEC-07 check, 2026-12-21").
 
 Rewriting public Git history is **not** recommended here: the value has already
 been disclosed, history rewriting is disruptive to every clone, and rotation is

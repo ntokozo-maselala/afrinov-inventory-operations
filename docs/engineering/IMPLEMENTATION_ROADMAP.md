@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-005 updated=2026-12-21 by="Ntokozo Maselala" body=fd3be0516f55 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-005 updated=2026-12-21 by="Ntokozo Maselala" body=502ce7336a9e -->
 
 # Implementation roadmap
 
@@ -61,9 +61,10 @@ CI/CD, risk register, exceptions, roadmap, and this file's siblings.
 
 ### SEC-07 — the committed admin password (2026-12-21)
 
-No account in the six local PostgreSQL containers accepts it (checked
-read-only); the owner confirmed the app was never installed elsewhere and the
-password never used elsewhere, so there was nothing to rotate. Recorded in
+Verified: no account in the six local PostgreSQL containers accepts it
+(`VERIFICATION_EVIDENCE.md`, "SEC-07 check, 2026-12-21"). Attested by the
+owner, not verified: the app was never installed elsewhere and the password
+never used elsewhere, so there was nothing to rotate. Recorded in
 `EXCEPTIONS.md` (EX-01).
 
 ## Outstanding work
