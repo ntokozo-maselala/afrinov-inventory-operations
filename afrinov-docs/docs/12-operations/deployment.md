@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-22 by="Ntokozo Maselala" body=c62e01c256e4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-22 by="Ntokozo Maselala" body=6d330fab2077 -->
 
 # Deployment
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12; accounts (7.3), the import's kept data and Data to check (10.5) and upkeep against 6bcf296, 2026-12-02; the job cards steps of 7.5 against PR #239, 2026-12-08; the job cards settings, accounts and checklist of Part 7 against 03c6d0a, 2026-12-11; the performance check of Part 9 (QA-08) against `scripts/check-performance.ts` on PR #253, 2026-12-19; alerts (8.5, 8.6), the record (10.10) and releases through `ops/` (Part 11) against the OPS-01 branch (ADR-088), rehearsed 2026-12-22
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12; accounts (7.3), the import's kept data and Data to check (10.5) and upkeep against 6bcf296, 2026-12-02; the job cards steps of 7.5 against PR #239, 2026-12-08; the job cards settings, accounts and checklist of Part 7 against 03c6d0a, 2026-12-11; the performance check of Part 9 (QA-08) against `scripts/check-performance.ts` on PR #253, 2026-12-19; alerts (8.5, 8.6), the record (10.10) and releases through `ops/` (Part 11) against `74e1e685` (PR #256) (ADR-088), rehearsed 2026-12-22
 
 This is the step-by-step guide for putting Afrinov Inventory into production,
 from an empty server to the day the workbook is retired, and for looking after

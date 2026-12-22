@@ -4,19 +4,31 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-006</b></td>
 <td align="center"><b><i>Integration Architecture</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>01/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-006 updated=2026-12-01 by="Ntokozo Maselala" body=9d3bb3d88cc5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-006 updated=2026-12-22 by="Ntokozo Maselala" body=eb2ea2b9cc8b -->
 
 # Integration Architecture
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the operational connections against `74e1e685` (PR #256), 2026-12-22
 
-## v1 — no live external integrations
-The system is self-contained. Suppliers are contacted outside the system
-(as today); there is no accounting or ERP system to integrate with. Two
-file-based exchanges exist:
+## v1 — no live business integrations
+The system is self-contained for the business. Suppliers are contacted outside the system
+(as today); there is no accounting or ERP system to integrate with.
+
+Two outgoing connections serve the operation of the system only, set up on
+the production server, and the system works without either:
+
+- **Microsoft Graph** (`sendMail`): the API emails its alerts as one shared
+  mailbox of Afrinov's Microsoft 365, with an app registration allowed to
+  send as that mailbox only (ADR-088, `12-operations/alerting.md`). Without
+  its settings, alerts go to the log.
+- **Azure Blob storage**, through rclone: the backup service copies each
+  encrypted backup off site, and can add, read and list there but not
+  delete (ADR-037, `12-operations/backup-and-recovery.md`).
+
+Two file-based exchanges exist:
 
 - **Excel and PDF downloads.** Reports can be downloaded as `.xlsx`
   (inventory report, re-order list, stock used, month-end report) and the

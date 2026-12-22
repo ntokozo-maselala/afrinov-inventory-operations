@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-010 updated=2026-12-22 by="Ntokozo Maselala" body=ad6b74b5fea9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-010 updated=2026-12-22 by="Ntokozo Maselala" body=0e2a5e5c4e0b -->
 
 # Monitoring
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** OPS-01 branch (ADR-088), 2026-12-22 (the health checks: 4e6d76f, 2026-10-09)
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `74e1e685` (PR #256) (ADR-088), 2026-12-22 (the health checks: 4e6d76f, 2026-10-09)
 
 **Health checks** for a monitor to poll: `GET /health` (process alive) and
 `GET /health/ready` (database reachable; 503 when not), at the root and

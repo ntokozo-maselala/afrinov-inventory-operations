@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-001</b></td>
 <td align="center"><b><i>Architecture Overview</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-001 updated=2026-12-11 by="Ntokozo Maselala" body=d2e77145a5d7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-001 updated=2026-12-22 by="Ntokozo Maselala" body=9c980a88d15a -->
 
 # Architecture Overview
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02; project-control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02; `alerts` against `74e1e685` (PR #256), 2026-12-22; project-control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 ## Style
 **Modular monolith.** One deployable backend (a Fastify 5 API in
@@ -23,7 +23,7 @@ the bounded contexts in `03-domain/bounded-contexts.md`: `identity`,
 schedules, and recipients), `quality` (ADR-049), `project-control`
 (budgets, crews' time, overtime and the figures, ADR-060; job cards,
 ADR-073) and `reporting`, plus
-`settings`, `audit`, `backups`, `data-exceptions` (Data to check, ADR-048),
+`settings`, `audit`, `backups`, `alerts` (ADR-088), `data-exceptions` (Data to check, ADR-048),
 `health` and `migration` (the workbook import). This is the right choice at Afrinov's scale (per
 ADR-001): it avoids the operational overhead of microservices.
 

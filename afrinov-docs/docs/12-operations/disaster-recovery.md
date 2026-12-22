@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-005 updated=2026-12-22 by="Ntokozo Maselala" body=babf48452316 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-005 updated=2026-12-22 by="Ntokozo Maselala" body=ae1dc0d149cb -->
 
 # Disaster Recovery
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** the objectives and steps against the OPS-01 branch (ADR-088), 2026-12-22; the workbook recovery note against 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** the objectives and steps against `74e1e685` (PR #256) (ADR-088), 2026-12-22; the workbook recovery note against 4e6d76f, 2026-10-09
 
 **Objectives, agreed by the owner on 22 December 2026 (ADR-088):**
 

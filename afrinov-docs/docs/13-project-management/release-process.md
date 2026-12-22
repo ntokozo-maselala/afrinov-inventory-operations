@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-008 updated=2026-12-22 by="Ntokozo Maselala" body=82444ca432c6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-008 updated=2026-12-22 by="Ntokozo Maselala" body=5b346cb6eb13 -->
 
 # Release Process
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** OPS-01 branch (ADR-088), 2026-12-22 (earlier `71395dc`, 2026-11-27; 4e6d76f, 2026-10-09)
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `74e1e685` (PR #256) (ADR-088), 2026-12-22 (earlier `71395dc`, 2026-11-27; 4e6d76f, 2026-10-09)
 
 A release is a tag on `main`, installed on the server by `ops/deploy.sh`
 (ADR-088). Nothing has been released yet: there is no tag and no production

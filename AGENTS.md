@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1661, frontend 1950)
+npm test               # both workspaces (backend 1731, frontend 1961)
 npm run build          # both workspaces
 ```
 
