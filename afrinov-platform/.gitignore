@@ -22,3 +22,6 @@ apps/backend/secrets/
 # Backup copies, if the backup disk is pointed inside the repository.
 *.dump
 *.dump.gpg
+# What ops/deploy.sh notes on the server for rollback.sh, and its log of releases.
+apps/backend/ops/.last-release
+apps/backend/ops/release-history.log

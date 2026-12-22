@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Shared by deploy.sh, rollback.sh and evidence.sh (ADR-088). Sourced, not run.
+# Everything runs from apps/backend on the server, where `docker compose`
+# uses the production files through COMPOSE_FILE in .env.
+
+# Read by the scripts that source this file.
+# shellcheck disable=SC2034
+OPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BACKEND_DIR="$(cd "$OPS_DIR/.." && pwd)"
+PLATFORM_DIR="$(cd "$BACKEND_DIR/../.." && pwd)"
+# Where the last release is noted for rollback.sh, and every release logged.
+# Both are git-ignored; neither holds a secret.
+STATE_FILE="$OPS_DIR/.last-release"
+HISTORY_FILE="$OPS_DIR/release-history.log"
+API_URL="${AFRINOV_API_URL:-http://127.0.0.1:4000}"
+
+say() { printf '\n== %s\n' "$*"; }
+die() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
+now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# A value from .env, never printed by these scripts unless it is harmless.
+env_value() { # <KEY>
+  [ -f "$BACKEND_DIR/.env" ] || return 0
+  grep -E "^$1=" "$BACKEND_DIR/.env" | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//" | tr -d '\r'
+}
+
+# The production files must be in use, or `docker compose` is not production's stack.
+require_production_compose() {
+  [ -f "$BACKEND_DIR/.env" ] || die "no apps/backend/.env: this is not an installed server (deployment guide, Part 3)."
+  case "$(env_value COMPOSE_FILE)" in
+    *docker-compose.prod.yml*) ;;
+    *) die "COMPOSE_FILE in apps/backend/.env does not include docker-compose.prod.yml (deployment guide, Part 3)." ;;
+  esac
+}
+
+# psql in the database container, as its own user, on its own database.
+db_psql() { # <sql> [database]
+  docker compose exec -T db sh -c 'psql -X -q -tA -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "${1:-$POSTGRES_DB}" -c "$0"' "$1" "${2:-}"
+}
+
+db_name() { docker compose exec -T db sh -c 'printf %s "$POSTGRES_DB"'; }
+
+# Waits until the API answers ready: the migrations ran and it reaches the database.
+wait_ready() { # [seconds]
+  local limit=${1:-300} waited=0
+  while [ "$waited" -lt "$limit" ]; do
+    if curl -fsS --max-time 5 "$API_URL/health/ready" >/dev/null 2>&1; then return 0; fi
+    sleep 5; waited=$((waited + 5))
+  done
+  return 1
+}
+
+# Balances below zero stop a version with the stock floor from starting (ADR-047).
+below_zero_count() {
+  db_psql 'SELECT count(*) FROM inventory_balances WHERE quantity < 0'
+}
+
+# One backup now; prints the file it kept. Fails if the backup failed.
+backup_now() {
+  local out file
+  out=$(docker compose run --rm -T backup now 2>&1) || { printf '%s\n' "$out" >&2; return 1; }
+  printf '%s\n' "$out" >&2
+  file=$(printf '%s\n' "$out" | sed -n 's/.* kept \(afrinov-[0-9_-]*\.dump\.gpg\) .*/\1/p' | tail -n 1)
+  [ -n "$file" ] || return 1
+  printf '%s' "$file"
+}
+
+confirm() { # <question> <answer to type>
+  [ "${ASSUME_YES:-}" = 1 ] && return 0
+  local reply
+  printf '\n%s\nType %s to go on, anything else to stop: ' "$1" "$2"
+  read -r reply
+  [ "$reply" = "$2" ]
+}

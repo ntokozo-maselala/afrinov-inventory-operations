@@ -1,0 +1,3 @@
+# ShellCheck follows the shared lib.sh from beside each script.
+source-path=SCRIPTDIR
+external-sources=true
