@@ -124,11 +124,11 @@ jobs:
             rm -rf "${layers:?}"/*
             docker save "afrinov-backend-$target:ci" | tar -x -C "$layers"
             listing=$(find "$layers" -type f -exec sh -c 'tar -tf "$1" 2>/dev/null' _ {} \;)
-            if ! printf '%s\n' "$listing" | grep -q 'apps/backend/'; then
+            if ! grep -q 'apps/backend/' <<< "$listing"; then
               echo "::error::could not list the $target stage's layers"
               exit 1
             fi
-            found=$(printf '%s\n' "$listing" | grep 'apps/backend/secrets' || true)
+            found=$(grep 'apps/backend/secrets' <<< "$listing" || true)
             if [ -n "$found" ]; then
               echo "::error::apps/backend/secrets/ reached a layer of the $target stage: check afrinov-platform/.dockerignore"
               printf '%s\n' "$found"
