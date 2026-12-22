@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-005 updated=2026-12-22 by="Ntokozo Maselala" body=cd851fc44ea3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-005 updated=2026-12-22 by="Ntokozo Maselala" body=babf48452316 -->
 
 # Disaster Recovery
 
@@ -30,8 +30,9 @@ A shorter RPO would need continuous log archiving off site; it was not asked for
 
 **Rehearsed** on 2026-12-22, on an isolated stack: a release with a
 migration, its rollback from the backup taken before it, and the database
-volume deleted then restored from the copy off site (a folder in the
-rehearsal, not Azure), each matching the backup's figures (`docs/engineering/VERIFICATION_EVIDENCE.md`). Not yet on
+volume deleted then restored from a simulated off-site copy (a folder inside
+the rehearsal's own backup volume, not Azure or any storage apart from the
+server), each matching the backup's figures (`docs/engineering/VERIFICATION_EVIDENCE.md`). Not yet on
 the production server (OPS-01).
 
 Recovery from the workbook is possible only up to the go-live date (opening

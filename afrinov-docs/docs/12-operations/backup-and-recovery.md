@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-22 by="Ntokozo Maselala" body=1954f27b7a5f -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-22 by="Ntokozo Maselala" body=4f4f7019d9d5 -->
 
 # Backup & Recovery
 
@@ -210,7 +210,9 @@ service can reach them again. Before `ops/restore.sh latest`:
    step 1, for its owner and mode).
 2. Give the backup service access to the existing store again:
    `ACCOUNT=<the storage account name kept with the key> RG=rg-afrinov-backups bash backup/azure-setup.sh renew`.
-   It writes `secrets/rclone.conf` and makes nothing new. Never run
+   It writes `secrets/rclone.conf` and makes nothing new. Then let the backup
+   service read it: `sudo chown 70 secrets/rclone.conf && sudo chmod 400 secrets/rclone.conf`.
+   Never run
    `backup/azure-setup.sh` without `renew` here: that makes a new, empty store.
 3. Set `BACKUP_REMOTE=offsite:afrinov-backups` in `apps/backend/.env`.
 

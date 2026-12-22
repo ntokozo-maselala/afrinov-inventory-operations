@@ -36,8 +36,14 @@ require_production_compose() {
 
 # Nothing changed by hand, and nothing added: the image is built from the
 # checkout, untracked files included. Ignored files (.env, node_modules, the
-# state files, an evidence record) don't count.
-checkout_clean() { [ -z "$(git status --porcelain 2>/dev/null)" ]; }
+# state files, an evidence record) don't count. Untracked files are listed
+# whatever the server's git settings say, and a git status that fails is not
+# clean.
+checkout_clean() {
+  local status
+  status=$(git -c status.showUntrackedFiles=all status --porcelain --untracked-files=all 2>/dev/null) || return 1
+  [ -z "$status" ]
+}
 
 # The API of the stack `docker compose` runs here: AFRINOV_API_URL if given,
 # else the address Compose publishes the API on (127.0.0.1:4000 in production,

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-12-22 by="Ntokozo Maselala" body=de1619c17ccf -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-12-22 by="Ntokozo Maselala" body=d598628fb70e -->
 
 # Verification evidence
 
@@ -304,21 +304,26 @@ The release scripts again, after the fixes of the review, at `4f01e1c8`, on
 a new isolated stack set up as above (a fresh clone, `afrinov-ops01`, ports
 5452 and 4110, random secrets, removed afterwards). `AFRINOV_API_URL` was
 left unset: every script found the stack's own API on 4110 through Compose.
-Versions: v-a the commit, v-b with one rehearsal migration, v-d whose image
-build fails (`RUN false`); none pushed.
+Versions: v-a is `4f01e1c8`; v-b is v-a plus one migration,
+`20260101000199_ops01_rehearsal_probe`, which creates the table
+`ops01_rehearsal_probe (id integer PRIMARY KEY)` and inserts one row; v-d
+(`7003404e`) is v-a with `RUN false` added at the end of the backend's
+Dockerfile. v-b and v-d were commits in the rehearsal's clone only, removed
+with it and never pushed; their contents, given here, are what to make again
+to repeat the run (v-b's id was not kept). Exit is the script's exit status.
 
-| Step | What was done | Result |
-|---|---|---|
-| A, B | Install of v-a; entries through the API; a backup | Smoke test 5 of 5; 109 migrations; 63 ledger lines |
-| H | `ops/deploy.sh` to `origin/main`, from before the release scripts | Refused ("has no ops/deploy.sh"), nothing changed |
-| I | `ops/deploy.sh v-b` with an untracked file in the checkout | Refused, nothing changed |
-| G | `ops/deploy.sh v-d`: its build fails | Stopped at "building the images": the checkout back on v-a by itself, the image tags back on v-a's, no state file left, the API ready throughout, the history line "STOPPED before the cutover" |
-| G2 | `ops/rollback.sh` after G | Refused: no release noted |
-| D, E | `ops/deploy.sh v-b`; entries after it | 110 migrations, the probe table there; the state file noted the cutover; 129 ledger lines |
-| F | `ops/rollback.sh --yes` | Kept images used; live back at 109 migrations and 63 lines, the probe table gone; the failed database kept with 110 and 129; `check:issued-stock` "Everything adds up" |
-| K | `ops/deploy.sh v-b` again; its backup removed from the server's disk; `ops/rollback.sh --yes` with the bare name noted | The copy fetched from `daily/` off site and restored, matching its figures (63 lines, 109 migrations) |
-| J | `ops/restore.sh latest --yes` | Restored and matching, smoke test passed, a backup taken afterwards |
-| L | `ops/evidence.sh` with `--site` alone, with an `http://` address, then with none | The first two refused; the record written. It said the checkout was not clean, rightly: the rehearsal had written its record into the checkout under a name not ignored |
+| Step | What was done | Exit | Result |
+|---|---|---|---|
+| A, B | Install of v-a; entries through the API; a backup | — | Smoke test 5 of 5; 109 migrations; 63 ledger lines |
+| H | `ops/deploy.sh` to `origin/main`, from before the release scripts | 1 | Refused ("has no ops/deploy.sh"), nothing changed |
+| I | `ops/deploy.sh v-b` with an untracked file in the checkout | 1 | Refused, nothing changed |
+| G | `ops/deploy.sh v-d`: its build fails | 1 | Stopped at "building the images": the checkout back on v-a by itself, the image tags back on v-a's, no state file left, the API ready throughout, the history line "STOPPED before the cutover" |
+| G2 | `ops/rollback.sh` after G | 1 | Refused: no release noted |
+| D, E | `ops/deploy.sh v-b`; entries after it | 0 | 110 migrations, the probe table there; the state file noted the cutover; 129 ledger lines |
+| F | `ops/rollback.sh --yes` | 0 | Kept images used; live back at 109 migrations and 63 lines, the probe table gone; the failed database kept with 110 and 129; `check:issued-stock` "Everything adds up" |
+| K | `ops/deploy.sh v-b` again; its backup removed from the server's disk; `ops/rollback.sh --yes` with the bare name noted | 0, 0 | The copy fetched from `daily/` off site and restored, matching its figures (63 lines, 109 migrations) |
+| J | `ops/restore.sh latest --yes` | 0 | Restored and matching, smoke test passed, a backup taken afterwards |
+| L | `ops/evidence.sh` with `--site` alone, with an `http://` address, then with none | 1, 1, 0 | The first two refused; the record written. It said the checkout was not clean, rightly: the rehearsal had written its record into the checkout under a name not ignored |
 
 **Found and fixed during round 2:** `deploy.sh`'s way back ran from an EXIT
 trap after `main` had returned, when its local variables were gone, so the
