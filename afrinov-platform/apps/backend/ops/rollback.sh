@@ -49,11 +49,9 @@ main() {
   target=$(git rev-parse --verify --quiet "$previous^{commit}") || die "$previous is not a version in the repository."
   [ -z "$(git status --porcelain --untracked-files=no)" ] || die "files in the checkout were changed by hand (git status). Put them back first."
 
-  local live stamp kept restored
+  local live kept
   live=$(db_name) || die "could not reach the database container. docker compose ps"
-  stamp=$(date -u +%Y%m%d_%H%M%S)
-  kept="afrinov_failed_$stamp"
-  restored="afrinov_rollback_$stamp"
+  kept="afrinov_failed_$(date -u +%Y%m%d_%H%M%S)"
 
   say "Going back"
   echo "Version:   $(git describe --tags --always "$target")"
@@ -64,16 +62,11 @@ main() {
   say "1. Stop the API and the backup service"
   docker compose stop backend backup
 
-  say "2. Restore $backup into a new database"
-  docker compose run --rm -T --entrypoint /opt/afrinov-backup/restore.sh backup "$backup" --into "$restored" \
-    || die "the restore failed, so nothing else was changed. Start the API again with docker compose up -d, then look at the backup: docker compose logs backup"
+  say "2. Restore $backup and put it in place of $live, keeping $live as $kept"
+  restore_into_place "$backup" "$kept" \
+    || die "the restore failed, so the live database is as it was. Start the API again with docker compose up -d, then look at the backup: docker compose logs backup"
 
-  say "3. Put it in place of $live, keeping $live as $kept"
-  db_psql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('$live', '$restored') AND pid <> pg_backend_pid()" postgres >/dev/null
-  db_psql "ALTER DATABASE \"$live\" RENAME TO \"$kept\"" postgres
-  db_psql "ALTER DATABASE \"$restored\" RENAME TO \"$live\"" postgres
-
-  say "4. Install $(git describe --tags --always "$target")"
+  say "3. Install $(git describe --tags --always "$target")"
   git checkout --quiet --detach "$target"
   (cd "$PLATFORM_DIR" && npm ci --no-audit --no-fund)
   docker compose up -d --build

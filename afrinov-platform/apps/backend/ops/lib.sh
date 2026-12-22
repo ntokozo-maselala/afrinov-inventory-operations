@@ -65,6 +65,20 @@ backup_now() {
   printf '%s' "$file"
 }
 
+# Restores a backup into a new database, checked against the figures kept
+# with it (backup/restore.sh), then puts it in place of the live database,
+# which is kept under <kept>: never dropped. The API and the backup service
+# must be stopped first. Both renames are one transaction, so there is never
+# a moment with no database under the live name.
+restore_into_place() { # <latest | backup file> <kept>
+  local live restored
+  live=$(db_name) || return 1
+  restored="afrinov_restore_$(date -u +%Y%m%d_%H%M%S)"
+  docker compose run --rm -T --entrypoint /opt/afrinov-backup/restore.sh backup "$1" --into "$restored" || return 1
+  db_psql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('$live', '$restored') AND pid <> pg_backend_pid()" postgres >/dev/null
+  db_psql "BEGIN; ALTER DATABASE \"$live\" RENAME TO \"$2\"; ALTER DATABASE \"$restored\" RENAME TO \"$live\"; COMMIT;" postgres
+}
+
 confirm() { # <question> <answer to type>
   [ "${ASSUME_YES:-}" = 1 ] && return 0
   local reply
