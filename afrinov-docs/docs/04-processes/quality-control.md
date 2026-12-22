@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-21 by="Ntokozo Maselala" body=9a08a3af1998 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-22 by="Ntokozo Maselala" body=0271883df09b -->
 
 # Process: Quality Control of a Project
 
@@ -107,8 +107,8 @@ drawing. A COC needs an approved plan.
 5. **Print** (`GET /quality-plans/:id/print`): the plan in force prints in
    Afrinov's paper layout with each signer's initials, and at the foot their
    names, "Signed off in system", the date and telephone; under its heading,
-   "System generated · signed in the Afrinov OMS" (ADR-085), or "… to be
-   signed in the Afrinov OMS" while no step is signed yet.
+   "System generated · signed in the Afrinov OMS" (ADR-085), or "System
+   generated · to be signed in the Afrinov OMS" while no step is signed yet.
    - **Signed by hand (ADR-085).** The Quality Engineer or the Workshop
      Manager may choose, on a draft or the plan in force, to sign it by hand
      (`PUT /quality-plans/:id/signing`, `SYSTEM` or `HAND`); a revision keeps
