@@ -7,14 +7,14 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-22 by="Ntokozo Maselala" body=f3612324f6fa -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-22 by="Ntokozo Maselala" body=c189cdb83155 -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 193 functional and 56 non-functional.
+rules it enforces and where it lives. 194 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -655,10 +655,12 @@ The store transfers a quantity of an item from one location to another, as a pai
 
 - The two locations must differ.
 - Stock held for a project stays held for it.
-- At most what is available at the source.
+- At most what is available at the source; the form says so before sending.
 - Store controller and Admin only.
 
 **Where:** `modules/inventory/inventory.service.ts:1500-1550`
+
+**Tested by** (traced by hand): `frontend src/components/StockActionForm.test.tsx`
 
 ### ADJ-02: Adjust stock with a reason
 
@@ -679,6 +681,7 @@ When write-off approval is on (default), an adjustment waits for approval when i
 - Applies to manual adjustments, stock count differences, tools lost or written off from repair, and reversals of adjustments.
 - Approving posts the adjustment booked to whoever asked, with the approver recorded. Rejecting posts nothing and needs a reason.
 - A tool lost on loan stays on loan while its write-off waits.
+- The form says which of these made it wait: its value, its value with the 7 days' write-offs, no unit cost, or a limit of 0.
 
 **Where:** `modules/inventory/write-off-limit.ts`, `modules/inventory/write-off-approval.service.ts`
 
@@ -1214,8 +1217,11 @@ An order downloads as a PDF in the template's layout, stamped with its status an
 Signers see the orders waiting for their signature, and the Dashboard shows how many, and how many more wait on prices or someone else.
 
 - The list of people who can sign the next step leaves out whoever raised the order and anyone who signed it.
+- An Admin without a signing role sees how many orders wait for their signers instead, never that they wait for the Admin.
 
-**Where:** `frontend pages/Dashboard.tsx:52-75`, `modules/procurement/po-approval.ts:165`
+**Where:** `frontend pages/Dashboard.tsx`, `modules/procurement/po-approval.ts:165`
+
+**Tested by** (traced by hand): `frontend src/pages/Dashboard.test.tsx`
 
 ### PO-12: Activity
 
@@ -1225,7 +1231,7 @@ Each order's changes, signatures, receipts and status changes are kept in its hi
 
 ## RPT: Reports, Dashboard and exports
 
-Everyone with view:reports (every role) can read the stock reports. Exports come from the same data as the screens.
+Everyone with view:reports (every role except HR, Supervisor and a client's person) can read the stock reports, and only they are offered the Dashboard, Stock, Tools, the stock reports and Movements. Exports come from the same data as the screens.
 
 ### RPT-01: Stock status and re-order list
 
@@ -1271,7 +1277,12 @@ For each Procurement RFQ line sent in a period: every supplier's price, the orde
 
 Stock health, stock value by category and by location, current exceptions and inventory items, plus cards shown to whom they concern: orders waiting for my signature, tools overdue or needing a decision, write-offs waiting and sent back, issues to approve, unconfirmed and disputed slips, slips issued to oneself, Data to check, Admins, Backups and Stock check.
 
+- Refresh reads every card again, the waiting ones included.
+- Someone without view:reports is told the page is not for their role, and nothing is read.
+
 **Where:** `frontend pages/Dashboard.tsx`
+
+**Tested by** (traced by hand): `frontend src/pages/Dashboard.test.tsx`
 
 ### RPT-06: Other report endpoints
 
@@ -1282,6 +1293,19 @@ Current stock, stock value, low stock, movement history, project consumption, an
 *Note:* The inventory report page now redirects to the Dashboard, and movement history and project consumption have no screen; the endpoints are live.
 
 **Where:** `modules/reporting/reporting.routes.ts`, `modules/reporting/report-export.ts`
+
+### RPT-07: The Stock page
+
+Stock lists the Stores stock line by line (an item at a location), with search, category, status and room filters, sorted by SKU or by name, location, on hand or status as picked, 100 lines at a time with a button for the rest.
+
+- The filters and the order are kept in the address, so a link opens the same view.
+- Required shows a dash where none is set.
+- With stock alerts off, the Status filter offers only what can match and says why.
+- Someone without view:reports is told the page is not for their role, and nothing is read.
+
+**Where:** `frontend pages/Stock.tsx`
+
+**Tested by** (traced by hand): `frontend src/pages/Stock.test.tsx`
 
 ## PC: Project Control
 

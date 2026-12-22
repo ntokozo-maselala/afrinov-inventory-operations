@@ -279,7 +279,8 @@ describe('Dashboard: pending approvals card', () => {
 
   // Qodo, PR #120: the Dashboard tells the kinds apart as the server does, by a null project.
   it('counts an order with an empty project number as a project order, as the server does', async () => {
-    auth.roles = ['ADMIN'];
+    // An Admin signs orders only with a signing role beside it (signsOrdersOfKind on the server).
+    auth.roles = ['ADMIN', 'PROCUREMENT_MANAGER'];
     mockGet.mockImplementation(async (path: string) => {
       if (path === '/purchase-orders?awaitingMyApproval=true') return [{ ...order('po-8', 'AFRI-0108', '500.00'), projectNumber: '' }];
       if (path === '/reports/stock-value') return VALUE;
@@ -290,7 +291,7 @@ describe('Dashboard: pending approvals card', () => {
   });
 
   it('counts both kinds for someone who approves both, and opens the side with project orders waiting', async () => {
-    auth.roles = ['ADMIN'];
+    auth.roles = ['ADMIN', 'PROCUREMENT_MANAGER'];
     mockGet.mockImplementation(async (path: string) => {
       if (path === '/purchase-orders?awaitingMyApproval=true') {
         return [{ ...order('po-1', 'AFRI-0101', '920.00'), projectNumber: 'AFRI-1402' }, { ...order('po-7', 'AFRI-0107', '400.00'), projectNumber: null }];
@@ -302,6 +303,22 @@ describe('Dashboard: pending approvals card', () => {
     const card = await approvalCard();
     expect(card).toHaveAttribute('href', '/purchase-orders?status=mine');
     expect(await within(card).findByText('waiting for your approval (1 purchase, 1 stock)')).toBeInTheDocument();
+  });
+
+  // Feature 03 finding: an Admin with no signing role was told orders waited for them, then could not sign.
+  it('shows an Admin without a signing role the orders waiting for their signers, not for them', async () => {
+    auth.roles = ['ADMIN'];
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === '/purchase-orders?status=PENDING_APPROVAL' || path.startsWith('/purchase-orders?status=PENDING_APPROVAL')) {
+        return [{ ...order('po-1', 'AFRI-0101', '920.00'), projectNumber: 'AFRI-1402' }, { ...order('po-7', 'AFRI-0107', '400.00'), projectNumber: null }];
+      }
+      if (path === '/reports/stock-value') return VALUE;
+      return path.startsWith('/reports/inventory') ? { generatedAt: '2026-10-09T08:00:00Z', currency: 'ZAR', inventory: [], kpis: {} } : [];
+    });
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByText('Orders waiting')).toBeInTheDocument();
+    expect(screen.queryByText('Pending Approvals')).not.toBeInTheDocument();
+    expect(screen.queryByText(/waiting for your approval/)).not.toBeInTheDocument();
   });
 });
 
@@ -327,5 +344,43 @@ describe('Dashboard: Refresh', () => {
     await waitFor(() => expect(calls('/stock-reconciliation/status')).toBe(2));
     expect(calls('/backups/status')).toBe(2);
     expect(calls('/reports/stock-value')).toBe(2);
+  });
+});
+
+describe('Dashboard: Refresh reads the waiting cards too', () => {
+  // Feature 03 finding: Refresh read the stock figures again but left the
+  // waiting cards (write-offs, issue requests, data to check) as they were.
+  it('reads the waiting summaries again', async () => {
+    auth.roles = ['ADMIN'];
+    mockGet.mockReset().mockImplementation(async (path: string) => {
+      if (path === '/reports/stock-value') return VALUE;
+      if (path === '/adjustment-requests/summary') return { waiting: 0, oldestDays: null };
+      if (path === '/issue-requests/summary') return { waiting: 0, oldestDays: null };
+      if (path === '/data-exceptions/summary') return { open: 0 };
+      if (path === '/stock-reconciliation/status') return { state: 'OK', lastRun: null };
+      if (path === '/backups/status') return null;
+      return path.startsWith('/reports/inventory') ? { generatedAt: '2026-10-09T08:00:00Z', currency: 'ZAR', inventory: [], kpis: {} } : [];
+    });
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    await screen.findByText('Stock value');
+    const calls = (path: string) => mockGet.mock.calls.filter(([p]) => p === path).length;
+    const watched = ['/adjustment-requests/summary', '/issue-requests/summary', '/data-exceptions/summary', '/users', '/purchase-orders?status=PENDING_APPROVAL'];
+    for (const path of watched) expect(calls(path)).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh dashboard data' }));
+
+    await waitFor(() => expect(calls('/adjustment-requests/summary')).toBe(2));
+    for (const path of watched) expect(calls(path)).toBe(2);
+  });
+});
+
+describe('Dashboard: roles that do not read the stock reports', () => {
+  // Feature 03 finding: HR opened a Dashboard whose every card failed with "not allowed".
+  it('tells HR it is not for their role, and reads nothing', async () => {
+    auth.roles = ['HR'];
+    mockGet.mockReset().mockResolvedValue([]);
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByText('Your role cannot see the stock dashboard')).toBeInTheDocument();
+    expect(mockGet).not.toHaveBeenCalled();
   });
 });

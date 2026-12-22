@@ -69,6 +69,23 @@ describe('useNavGroups', () => {
     expect(useLabelsIn('Reports')).not.toContain('Procurement savings');
   });
 
+  // Feature 03 and 04 findings: HR and Supervisor were offered stock pages whose every read said no.
+  it('offers the stock lists and reports only to those who may read them', () => {
+    const pages = ['Dashboard', 'Stock', 'Tools', 'Stock status', 'Stock used', 'Stock report', 'Movements'];
+    const labelsOf = (groups: ReturnType<typeof useNavGroups>) => groups.flatMap((g) => g.items.map((i) => i.label));
+    signedIn.roles = ['HR'];
+    const hr = labelsOf(useNavGroups());
+    signedIn.roles = ['SUPERVISOR'];
+    const supervisor = labelsOf(useNavGroups());
+    signedIn.roles = ['VIEWER'];
+    const viewer = labelsOf(useNavGroups());
+    for (const page of pages) {
+      expect(hr).not.toContain(page);
+      expect(supervisor).not.toContain(page);
+      expect(viewer).toContain(page);
+    }
+  });
+
   it('has no Procurement savings with procurement off', () => {
     features.procurement = false;
     expect(useLabelsIn('Reports')).not.toContain('Procurement savings');

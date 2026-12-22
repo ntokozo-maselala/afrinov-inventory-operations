@@ -15,7 +15,9 @@ import type { ReportResult, ReportInventoryLine } from '../api/reportTypes';
 import type { StockStatusItem } from './StockStatus';
 import type { ToolRow } from '../api/types';
 import { LOCATION_STATUS_LABEL } from '../lib/stockStatus';
-import { usePermissions } from '../hooks/usePermissions';
+import { usePermissions, PERMISSION_ROLES } from '../hooks/usePermissions';
+import { useAuth } from '../auth';
+import { NoAccess } from '../components/NoAccess';
 import { activeAdminCount, MIN_ADMINS } from '../lib/admins';
 import { dashboardNotice, type BackupHealth } from '../lib/backups';
 import { reconciliationCard, type ReconciliationHealth } from '../lib/stockReconciliation';
@@ -74,6 +76,20 @@ function approvalCard(mine: Waiting[], pending: Waiting[] | null, sides: { proje
       ? (others > 0 ? `waiting for you${both} · ${more}` : `waiting for your approval${both}`)
       : (others > 0 ? more : 'nothing waiting for you'),
     to: toProjects ? '/purchase-orders?status=mine' : '/stock/orders?status=mine',
+  };
+}
+
+/**
+ * For someone who may approve but holds no signing role (an Admin): the orders
+ * waiting for their signers, not a queue of their own that is always empty.
+ */
+function waitingForSignersCard(pending: Waiting[] | null, sides: { projects: boolean; stores: boolean }) {
+  const theirs = pending?.filter((o) => (orderKindOf(o) === 'projects' ? sides.projects : sides.stores)) ?? null;
+  const projects = theirs?.filter((o) => orderKindOf(o) === 'projects').length ?? 0;
+  return {
+    label: 'Orders waiting', value: theirs === null ? '—' : formatNumber(theirs.length), tone: 'neutral' as const,
+    note: theirs === null ? 'Loading orders' : theirs.length === 0 ? 'none waiting to be signed' : 'for their signers · you sign only with a signing role',
+    to: sides.projects && (!sides.stores || projects > 0) ? '/purchase-orders' : '/stock/orders',
   };
 }
 
@@ -230,12 +246,30 @@ function backupCard(h: BackupHealth) {
   return { label: 'Backups', value, tone: notice.tone === 'danger' ? 'danger' as const : 'warning' as const, note: notice.title, to: '/settings/data' };
 }
 
+/**
+ * The Dashboard reads only stock reports (view:reports). Someone who may not
+ * read them (HR, a supervisor) is told so, instead of a page of empty panels.
+ */
 export function Dashboard() {
   const { hasPermission } = usePermissions();
+  if (!hasPermission('reports:view')) {
+    return <NoAccess title="Dashboard" action="see the stock dashboard" section={{ label: 'Job cards', to: '/job-cards' }} />;
+  }
+  return <DashboardView />;
+}
+
+function DashboardView() {
+  const { hasPermission } = usePermissions();
+  // Whether this person signs any order at all: an Admin passes every permission
+  // check, but signs an order only when they also hold a signing role.
+  const roles = (useAuth().user?.roles ?? []).map((r) => r.toUpperCase());
+  const holds = (permission: 'orders:approve' | 'stores:approve') => (PERMISSION_ROLES[permission] as readonly string[]).some((r) => roles.includes(r));
   // Each kind of order has its signers, and the server picks which are waiting on them.
   const approvesProjects = PROCUREMENT_ENABLED && hasPermission('orders:approve');
   const approvesStores = PROCUREMENT_ENABLED && hasPermission('stores:approve');
   const canApprove = approvesProjects || approvesStores;
+  const signsProjects = approvesProjects && holds('orders:approve');
+  const signsStores = approvesStores && holds('stores:approve');
 
   const { data: report, loading, error, reload } = useApi<ReportResult>('/reports/inventory?range=ALL&stockStatus=ALL&itemStatus=ACTIVE&page=1&pageSize=200');
   const { data: lowStock, loading: lowStockLoading, error: lowStockError, reload: reloadLowStock } = useApi<StockStatusItem[]>('/reports/low-stock');
@@ -247,7 +281,7 @@ export function Dashboard() {
   const { data: locationList, error: locationsError, reload: reloadLocations } = useApi<Array<{ id: string; parent?: { id: string; name: string } | null }>>('/locations');
   const roomOf = useMemo<RoomOf>(() => new Map((Array.isArray(locationList) ? locationList : [])
     .filter((l) => l.parent).map((l) => [l.id, { id: l.parent!.id, name: l.parent!.name }])), [locationList]);
-  const { urgentBelowPercent, warningBelowPercent } = useStatusBands();
+  const { urgentBelowPercent, warningBelowPercent, reload: reloadBands } = useStatusBands();
   // Only for those who may approve: the queue the server picks for them, and every pending order.
   const { data: mine, loading: mineLoading, error: mineError, reload: reloadMine } = useApi<Waiting[]>(canApprove ? '/purchase-orders?awaitingMyApproval=true' : null);
   const { data: pending, reload: reloadPending } = useApi<Waiting[]>(canApprove ? '/purchase-orders?status=PENDING_APPROVAL' : null);
@@ -256,10 +290,10 @@ export function Dashboard() {
   const receiptRequired = receiptMode === 'require';
   // Those who correct a slip (reverse:inventory_transaction) see disputes on Ask too.
   const correctsSlips = hasPermission('inventory:reverse');
-  const { data: unconfirmed } = useApi<PendingReceipts>(receiptMode !== 'off' && (receiptRequired || correctsSlips) ? '/slips/unconfirmed/summary' : null);
+  const { data: unconfirmed, reload: reloadUnconfirmed } = useApi<PendingReceipts>(receiptMode !== 'off' && (receiptRequired || correctsSlips) ? '/slips/unconfirmed/summary' : null);
   // Not essential to the dashboard: if it can't load, the notice simply doesn't show.
   const managesUsers = hasPermission('users:manage');
-  const { data: users } = useApi<Array<{ active: boolean; roles: Array<{ role: { name: string } }> }>>(managesUsers ? '/users' : null);
+  const { data: users, reload: reloadUsers } = useApi<Array<{ active: boolean; roles: Array<{ role: { name: string } }> }>>(managesUsers ? '/users' : null);
   const admins = managesUsers && Array.isArray(users) ? activeAdminCount(users) : null;
   // Only Admins hold manage:users, and only they keep the system running, backups included.
   const { data: backups, reload: reloadBackups } = useApi<BackupHealth>(managesUsers ? '/backups/status' : null);
@@ -268,20 +302,20 @@ export function Dashboard() {
   const { data: reconciliation, reload: reloadReconciliation } = useApi<ReconciliationHealth>(managesUsers ? '/stock-reconciliation/status' : null);
   const reconciliationWarning = reconciliationCard(reconciliation);
   // While either two-person check is off (system audit C9).
-  const { data: checks } = useApi<Record<string, unknown>>(managesUsers ? '/settings/values?keys=inventory.requireWriteOffApproval,purchaseOrders.requireApprovalBeforeProcessing' : null);
+  const { data: checks, reload: reloadChecks } = useApi<Record<string, unknown>>(managesUsers ? '/settings/values?keys=inventory.requireWriteOffApproval,purchaseOrders.requireApprovalBeforeProcessing' : null);
   const checksOff = checksOffCard(checks, PROCUREMENT_ENABLED);
   // Slips issued to oneself, for those who read Activity (system audit F5).
-  const { data: selfIssued } = useApi<SelfIssued>(hasPermission('activity:view') ? '/reports/self-issued' : null);
+  const { data: selfIssued, reload: reloadSelfIssued } = useApi<SelfIssued>(hasPermission('activity:view') ? '/reports/self-issued' : null);
   const selfIssuedWarning = selfIssuedCard(selfIssued);
   // Write-offs waiting, for those who decide or ask for them (system audit C8).
-  const { data: writeOffSummary } = useApi<{ waiting: number; oldestDays: number | null; sentBackToMe?: number }>(hasPermission('writeoffs:view') ? '/adjustment-requests/summary' : null);
+  const { data: writeOffSummary, reload: reloadWriteOffs } = useApi<{ waiting: number; oldestDays: number | null; sentBackToMe?: number }>(hasPermission('writeoffs:view') ? '/adjustment-requests/summary' : null);
   const writeOffsWaiting = writeOffsWaitingCard(writeOffSummary);
   const writeOffsSentBack = writeOffsSentBackCard(writeOffSummary);
   // What the workbook import could not know, for whoever checks it (ADR-048).
-  const { data: dataChecks } = useApi<{ open: number }>(hasPermission('dataChecks:manage') ? '/data-exceptions/summary' : null);
+  const { data: dataChecks, reload: reloadDataChecks } = useApi<{ open: number }>(hasPermission('dataChecks:manage') ? '/data-exceptions/summary' : null);
   const dataChecksWarning = dataChecksCard(dataChecks);
   // Project issues waiting, for the Workshop Manager and the storeman who asked (ADR-043).
-  const { data: issueSummary } = useApi<{ waiting: number; oldestDays: number | null }>(hasPermission('issues:view') ? '/issue-requests/summary' : null);
+  const { data: issueSummary, reload: reloadIssues } = useApi<{ waiting: number; oldestDays: number | null }>(hasPermission('issues:view') ? '/issue-requests/summary' : null);
   const issuesWaiting = issuesWaitingCard(issueSummary);
 
   const kpis = useMemo(() => {
@@ -320,10 +354,12 @@ export function Dashboard() {
         ? [{ label: 'Pending Approvals', value: 'Unavailable', tone: 'neutral' as const, note: 'Orders could not be loaded', to: undefined }]
         : mine
           // Lists, as the server sends them; anything else counts as nothing.
-          ? [approvalCard(Array.isArray(mine) ? mine : [], Array.isArray(pending) ? pending : null, { projects: approvesProjects, stores: approvesStores })]
+          ? [signsProjects || signsStores
+            ? approvalCard(Array.isArray(mine) ? mine : [], Array.isArray(pending) ? pending : null, { projects: signsProjects, stores: signsStores })
+            : waitingForSignersCard(Array.isArray(pending) ? pending : null, { projects: approvesProjects, stores: approvesStores })]
           : [{ label: 'Pending Approvals', value: mineLoading ? '—' : 'Unavailable', tone: 'neutral' as const, note: mineLoading ? 'Loading orders' : 'Orders unavailable', to: undefined }]),
     ];
-  }, [value, urgentBelowPercent, warningBelowPercent, tools, toolsError, toolsLoading, canApprove, mine, mineError, mineLoading, pending, approvesProjects, approvesStores, unconfirmed, receiptRequired, correctsSlips, admins, backupWarning, reconciliationWarning, checksOff, selfIssuedWarning, writeOffsWaiting, writeOffsSentBack, issuesWaiting, dataChecksWarning]);
+  }, [value, urgentBelowPercent, warningBelowPercent, tools, toolsError, toolsLoading, canApprove, mine, mineError, mineLoading, pending, approvesProjects, approvesStores, signsProjects, signsStores, unconfirmed, receiptRequired, correctsSlips, admins, backupWarning, reconciliationWarning, checksOff, selfIssuedWarning, writeOffsWaiting, writeOffsSentBack, issuesWaiting, dataChecksWarning]);
 
   const attentionItems = useMemo(() => lowStock?.slice(0, 5) ?? [], [lowStock]);
   const columns = useMemo<DataTableColumn<ReportInventoryLine>[]>(() => [
@@ -356,7 +392,12 @@ export function Dashboard() {
     if (canApprove) { reloadMine(); reloadPending(); }
     // The Admins' health cards: a check or backup that ran since the page opened.
     if (managesUsers) { reloadBackups(); reloadReconciliation(); }
-  }, [reload, reloadLowStock, reloadValue, reloadTools, reloadLocations, canApprove, reloadMine, reloadPending, managesUsers, reloadBackups, reloadReconciliation]);
+    // Every card, not only the stock figures: what waits on someone changes as
+    // often as the stock does. One whose call was never made (no path) does nothing.
+    reloadBands(); reloadUnconfirmed(); reloadUsers(); reloadChecks(); reloadSelfIssued();
+    reloadWriteOffs(); reloadDataChecks(); reloadIssues();
+  }, [reload, reloadLowStock, reloadValue, reloadTools, reloadLocations, canApprove, reloadMine, reloadPending, managesUsers, reloadBackups, reloadReconciliation,
+    reloadBands, reloadUnconfirmed, reloadUsers, reloadChecks, reloadSelfIssued, reloadWriteOffs, reloadDataChecks, reloadIssues]);
 
   const inventoryRows = report?.inventory ?? [];
   const rowKey = useCallback((row: ReportInventoryLine, index: number) => `${row.materialId}-${row.locationId}-${index}`, []);

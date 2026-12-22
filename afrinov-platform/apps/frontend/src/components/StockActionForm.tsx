@@ -62,7 +62,25 @@ const WRITE_OFF_KEYS = ['inventory.requireWriteOffApproval', 'inventory.writeOff
 /** Posted at once, or held for someone else's approval (202). */
 type AdjustOutcome =
   | { status: 'POSTED'; transactionId: string }
-  | { status: 'PENDING_APPROVAL'; requestId: string; value: string | null; limit: string };
+  | { status: 'PENDING_APPROVAL'; requestId: string; value: string | null; limit: string; recentValue?: string | null };
+
+/**
+ * Why an adjustment waits, as the server judged it (write-off-limit.ts): every
+ * adjustment waits at a limit of 0; with no unit cost, or a cost of R 0, its
+ * value can't be checked; a write-off counts with the same person's write-offs
+ * of the item in the last 7 days; otherwise its own value is over the limit.
+ */
+export function whyItWaits(outcome: { value: string | null; limit: string; recentValue?: string | null }): string {
+  const limit = formatMoney(outcome.limit);
+  if (Number(outcome.limit) === 0) return 'and every adjustment waits for approval (the limit is R 0)';
+  if (outcome.value === null) return 'with no unit cost, so its value can’t be checked';
+  if (Number(outcome.value) === 0) return 'with a unit cost of R 0, so its value can’t be checked';
+  if (outcome.recentValue && Number(outcome.recentValue) > 0) {
+    const together = (Number(outcome.value) + Number(outcome.recentValue)).toFixed(2);
+    return `worth ${formatMoney(outcome.value)}, and ${formatMoney(together)} with your other write-offs of it in the last 7 days, over the ${limit} limit`;
+  }
+  return `worth ${formatMoney(outcome.value)}, over the ${limit} limit`;
+}
 
 export function StockActionForm({ kind, row, onDone, onError, onSuccess }: Props) {
   const [quantity, setQuantity] = useState('');
@@ -119,6 +137,7 @@ export function StockActionForm({ kind, row, onDone, onError, onSuccess }: Props
     if (kind === 'transfer' && !toLocationId) { setValidation('Choose a destination location.'); return; }
     if (kind === 'transfer' && toLocationId === row.locationId) { setValidation('Source and destination must differ.'); return; }
     if (tooMany) { setValidation(`Only ${row.quantity} ${unit} on hand, so ${qty} can't be removed.`); return; }
+    if (kind === 'transfer' && qty > onHand) { setValidation(`Only ${row.quantity} ${unit} at ${row.locationName}, so ${qty} can't be moved.`); return; }
     if (kind === 'adjust' && responsibleHelp && !responsible) { setValidation('Choose who was responsible, or Not known.'); return; }
     if (kind === 'adjust' && noteRequired && !note.trim()) {
       setValidation(named ? 'Say what happened when naming who was responsible.' : reasonCode === 'FOUND' ? 'Say where the stock was found.' : 'Say why the stock is adjusted.');
@@ -143,7 +162,7 @@ export function StockActionForm({ kind, row, onDone, onError, onSuccess }: Props
         const outcome = await api.post<AdjustOutcome>('/inventory-adjustments', adjustBody, { idempotencyKey: idem.keyFor(adjustBody) });
         const what = `${direction === 'remove' ? 'Remove' : 'Add'} ${qty} ${unit} of ${row.materialSku}`;
         onSuccess(outcome?.status === 'PENDING_APPROVAL'
-          ? `Sent for approval: ${what}, worth ${outcome.value ? formatMoney(outcome.value) : 'an unknown amount (no unit cost)'}, over the ${formatMoney(outcome.limit)} limit. Nothing moves until someone else approves it under Write-offs to approve.`
+          ? `Sent for approval: ${what}, ${whyItWaits(outcome)}. Nothing moves until someone else approves it under Write-offs to approve.`
           : `${direction === 'remove' ? 'Removed' : 'Added'} ${qty} ${unit} of ${row.materialSku}`);
       }
       idem.confirm();
@@ -199,8 +218,8 @@ export function StockActionForm({ kind, row, onDone, onError, onSuccess }: Props
               {(locations.data ?? []).filter((l) => l.id !== row.locationId).map((l) => <option key={l.id} value={l.id}>{locationLabel(l)}</option>)}
             </Select>
           </Field>
-          <Alert tone="info" title="Atomic transfer">
-            Stock is removed from <strong>{row.locationName}</strong> and added at the destination in the same transaction. Both ledger entries are linked.
+          <Alert tone="info" title="Moved in one step">
+            The stock leaves <strong>{row.locationName}</strong> and arrives at the destination together, so it is never half moved.
           </Alert>
         </>
       )}
@@ -235,7 +254,7 @@ export function StockActionForm({ kind, row, onDone, onError, onSuccess }: Props
             label={quantityLabel}
             htmlFor="qty"
             required
-            help={`${quantityHelp}${approvalOn && limit !== null ? ` Worth more than ${formatMoney(limit)} at the unit cost, or with no unit cost, it waits for someone else to approve it.` : ''}`}
+            help={`${quantityHelp}${approvalOn && limit !== null ? ` Worth more than ${formatMoney(limit)} at the unit cost (a write-off together with your others of this item in the last 7 days), or with no unit cost, it waits for someone else to approve it.` : ''}`}
           >
             <QuantityInput id="qty" kind={unitKind} unit={unit} required value={quantity} onChange={(e) => edited(setQuantity)(e.target.value)} invalid={(!!validation && !parsed.ok) || tooMany} />
           </Field>

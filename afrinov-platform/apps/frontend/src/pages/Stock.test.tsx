@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const { mockGet, summary } = vi.hoisted(() => ({ mockGet: vi.fn(), summary: { states: { NEVER_RECEIVED: 0 } } }));
@@ -167,5 +167,68 @@ describe('Stock page: lines and items', () => {
     open();
     await screen.findByText('3 of 3 lines · 2 items, 1 tool among them');
     expect(screen.queryByText(/never received/)).not.toBeInTheDocument();
+  });
+});
+
+// Feature 04 findings: the list had no order and no end, Required read 0 for
+// items with none set, and a Status filter offered statuses nobody had.
+describe('Stock page: order, length and empty figures', () => {
+  const materialsOf = () => within(screen.getByRole('table', { name: 'Stock lines' })).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[1]!.textContent);
+
+  beforeEach(() => {
+    mockGet.mockReset().mockImplementation(async (path: string) => (path === '/locations' ? [] : ROWS));
+  });
+
+  it('lists by SKU at first, and by the order picked in ?sort=', async () => {
+    renderAt('/stock');
+    await screen.findByText('Cutting disc');
+    expect(materialsOf().map((t) => t?.match(/M16 bolt|Cutting disc|Welding gloves/)?.[0])).toEqual(['M16 bolt', 'Cutting disc', 'Welding gloves']);
+  });
+
+  it('puts the lowest on hand first when asked', async () => {
+    renderAt('/stock?sort=onhand');
+    await screen.findByText('Cutting disc');
+    expect(screen.getByLabelText('Sort by')).toHaveValue('onhand');
+    expect(materialsOf().map((t) => t?.match(/M16 bolt|Cutting disc|Welding gloves/)?.[0])).toEqual(['M16 bolt', 'Welding gloves', 'Cutting disc']);
+  });
+
+  it('shows a hundred lines at a time, with a button for the rest', async () => {
+    const many = Array.from({ length: 130 }, (_, i) => row(`ITEM-${String(i).padStart(3, '0')}`, `Sample item ${i}`, 'CONSUMABLES', '5', 'OK'));
+    mockGet.mockReset().mockImplementation(async (path: string) => (path === '/locations' ? [] : many));
+    renderAt('/stock');
+    expect(await screen.findByText('Showing 100 of 130 lines.')).toBeInTheDocument();
+    expect(screen.queryByText('Sample item 120')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 30 more' }));
+    expect(await screen.findByText('Sample item 120')).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
+  });
+
+  it('shows a dash, not 0, where no Required Stock is set', async () => {
+    mockGet.mockReset().mockImplementation(async (path: string) => (path === '/locations' ? [] : [{ ...ROWS[0]!, requiredStock: '0', stockStatus: 'NOT_SET' }]));
+    renderAt('/stock');
+    const line = (await screen.findByText('Cutting disc')).closest('tr')!;
+    expect(within(line).getByTitle('No Required Stock is set')).toHaveTextContent('—');
+  });
+
+  it('says when stock alerts are off, and offers only the filters that can match', async () => {
+    mockGet.mockReset().mockImplementation(async (path: string) => (path === '/locations' ? [] : ROWS.map((r) => ({ ...r, stockStatus: null }))));
+    renderAt('/stock');
+    expect(await screen.findByText('Stock alerts are off in Settings, so no status is shown.')).toBeInTheDocument();
+    const options = within(screen.getByLabelText('Status')).getAllByRole('option').map((o) => o.textContent);
+    expect(options).toEqual(['All statuses', 'None at this location']);
+  });
+});
+
+describe('Stock page: roles that do not read the stock reports', () => {
+  it('tells HR it is not for their role, and reads nothing', async () => {
+    signedIn.roles = ['HR'];
+    mockGet.mockReset().mockResolvedValue([]);
+    try {
+      renderAt('/stock');
+      expect(await screen.findByText("Your role cannot see the store's stock")).toBeInTheDocument();
+      expect(mockGet).not.toHaveBeenCalled();
+    } finally {
+      signedIn.roles = ['STORE_CONTROLLER'];
+    }
   });
 });
