@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-003 updated=2026-12-22 by="Ntokozo Maselala" body=f23b598740e2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-003 updated=2026-12-22 by="Ntokozo Maselala" body=1cb35d9983e9 -->
 
 # CI/CD
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** branch `ci/gate-02-required-checks`, 2026-11-27
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** branch `ci/gate-02-required-checks`, 2026-11-27; the release scripts' ShellCheck and the smoke test (ADR-088) against the OPS-01 branch, 2026-12-22
 
 ## CI (implemented, GitHub Actions)
 | Workflow | Runs on | Steps |

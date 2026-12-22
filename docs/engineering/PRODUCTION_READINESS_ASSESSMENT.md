@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-12-22 by="Ntokozo Maselala" body=d3e840277708 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-12-22 by="Ntokozo Maselala" body=9bb46fec59cf -->
 
 # Production readiness assessment
 
@@ -31,7 +31,7 @@ first still blocks:
 
 1. **OPS-01:** there is no evidence from a production host: no installed instance,
    no restore test there, no agreed RPO/RTO, no proven alerting.
-   *Narrowed on 22 December 2026 (ADR-088): recovery objectives agreed (RPO 24 hours, RTO one working day); alerts by email and an outside availability test built; releases, rollback and restore scripted; all rehearsed on an isolated stack (`VERIFICATION_EVIDENCE.md`, OPS-01 rehearsal). What remains needs the server: the install, a restore there, and alerts delivered there.*
+   *Narrowed on 22 December 2026 (ADR-088): recovery objectives agreed (RPO 24 hours, RTO one working day); release, rollback and restore scripts built and rehearsed on an isolated stack; the database-down alert opened and cleared in log mode (`VERIFICATION_EVIDENCE.md`, OPS-01 rehearsal). Email delivery through Microsoft Graph and the Azure availability test are not yet shown. What remains needs the server: the install, a restore there, and alerts delivered there.*
 2. ~~**SEC-07:** a real bootstrap admin password is in the public repository's
    history, and nobody has recorded that it was rotated wherever it was used.~~
    **Closed** 2026-12-21: no local database accepts it, and the owner confirmed
@@ -86,7 +86,8 @@ the [readiness evidence report](READINESS_EVIDENCE_REPORT.md).
 4. **Install on the production host** by `deployment.md` Parts 1–9, `TRUST_PROXY`
    set, and record the result.
 5. **Prove recovery there**: a backup, an off-site copy and a restore test signed
-   off (`deployment.md` Part 8; `backup-and-recovery.md`); agree RPO and RTO.
+   off (`deployment.md` Part 8; `backup-and-recovery.md`), against the RPO and
+   RTO agreed on 22 December 2026 (ADR-088).
 6. **Prove alerting**: someone is told when backups fail, the stock check fails or
    the API stops.
 7. **Decide or accept the P2 items** in the remediation plan, writing down any risk

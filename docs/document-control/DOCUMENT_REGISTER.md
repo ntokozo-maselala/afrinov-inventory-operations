@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-22 by="Ntokozo Maselala" body=141420fc4a28 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-22 by="Ntokozo Maselala" body=ce88e0c911ac -->
 
 # Document Register
 
@@ -23,7 +23,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 
 | ID | Title | Type | Last updated | By |
 |---|---|---|---|---|
-| AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
@@ -257,7 +257,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-QA-001 | [Defect register](../quality-assurance/DEFECT_REGISTER.md) | Quality Assurance | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-002 | [Quality assurance](../quality-assurance/README.md) | Index | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-003 | [System verification and release assessment](../quality-assurance/RELEASE_ASSESSMENT.md) | Quality Assurance | 22/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-004 | [Requirements traceability](../quality-assurance/REQUIREMENTS_TRACEABILITY.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-004 | [Requirements traceability](../quality-assurance/REQUIREMENTS_TRACEABILITY.md) | Quality Assurance | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-005 | [System inventory](../quality-assurance/SYSTEM_INVENTORY.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-006 | [Test execution report](../quality-assurance/TEST_EXECUTION_REPORT.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-007 | [Master test plan](../quality-assurance/TEST_PLAN.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |

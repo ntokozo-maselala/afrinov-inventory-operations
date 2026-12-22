@@ -568,7 +568,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
   backup and restore test after the integration tests.
 - **The API emails its own alerts; releases go through `ops/` (ADR-088).**
   `modules/alerts` checks every five minutes what the API can see and emails
-  the Admins through Microsoft Graph (never SMTP with a password), or logs the
+  the `ALERT_TO` addresses (both Admins) through Microsoft Graph (never SMTP with a password), or logs the
   alert without the `ALERT_*` settings; a new condition is a rule in
   `alert-rules.ts` with its test, and its detail says what to do. A version
   is installed with `ops/deploy.sh` and undone with `ops/rollback.sh`;

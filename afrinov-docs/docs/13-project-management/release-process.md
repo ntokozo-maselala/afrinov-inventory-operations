@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-008 updated=2026-12-22 by="Ntokozo Maselala" body=e45239c5162b -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-008 updated=2026-12-22 by="Ntokozo Maselala" body=82444ca432c6 -->
 
 # Release Process
 
@@ -16,7 +16,9 @@
 A release is a tag on `main`, installed on the server by `ops/deploy.sh`
 (ADR-088). Nothing has been released yet: there is no tag and no production
 server (OPS-01). There is no deploy job: the server installs from the
-repository, run by its Admin, so it needs no opening to GitHub. The
+repository, run by its Admin, so GitHub needs no way in to the server. The
+server needs outbound HTTPS to GitHub for `git fetch`; the repository is
+public, so no credentials. The
 [`CHANGELOG.md`](../../../CHANGELOG.md) at the repository root has an
 *Unreleased* section.
 

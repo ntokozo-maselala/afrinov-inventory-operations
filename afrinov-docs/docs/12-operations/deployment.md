@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-22 by="Ntokozo Maselala" body=8067e5c0f5e8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-22 by="Ntokozo Maselala" body=c62e01c256e4 -->
 
 # Deployment
 
@@ -128,6 +128,8 @@ git clone <repository URL> /opt/afrinov
 cd /opt/afrinov
 git checkout main
 git log --oneline -1                # note the commit: it is the version going live
+# ops/deploy.sh fetches from here for each release: outbound HTTPS to GitHub,
+# no credentials (the repository is public).
 cd afrinov-platform && npm ci
 npm run db:generate --workspace=@afrinov/backend   # for the scripts run on this server (Parts 10 and 11)
 ```
@@ -484,7 +486,7 @@ Whoever administers Afrinov's Microsoft 365 does steps 1 to 4:
    ```sh
    docker compose up -d                          # the API reads them on start
    npm run alerts -- --test                      # "Test alert sent"
-   npm run alerts -- --check                     # what would be open now
+   npm run alerts -- --check                     # database, backup, restore and stock-check conditions now
    ```
 
    Both Admins confirm they received the test. If it fails, the message says
@@ -497,9 +499,11 @@ down. In the Azure portal (Afrinov's subscription, as for backups):
 1. Create an **Application Insights** resource, *afrinov-uptime*, in the
    resource group of the backups, region *South Africa North*.
 2. In it, Availability → **Add Standard test**: URL
-   `https://<stock.afrinov.co.za>/health/ready`, every **5 minutes**, from
+   `https://<stock.afrinov.co.za>/api/v1/health/ready` (through nginx to the
+   API: any other address answers 200 with the screens), every **5 minutes**, from
    **3** test locations near South Africa (Azure lists them; pick three in
-   Europe), *Parse dependent requests* off, success criteria *HTTP 200*,
+   Europe), *Parse dependent requests* off, success criteria *HTTP 200* and
+   content match `"status":"ready"`,
    alert when **2** locations fail.
 3. Open the test's alert rule → Actions → **Create action group** *Afrinov
    Admins* with an *Email* to each Admin.
@@ -722,11 +726,15 @@ passed. From `/opt/afrinov/afrinov-platform/apps/backend`:
 ops/deploy.sh <tag or commit>
 ```
 
-It stops before changing anything if the checkout was edited by hand, the
-version is older than the one installed, a balance is below zero or the
+It stops before changing anything if the checkout has files changed or
+added by hand (`git status` shows them; an evidence record and the
+git-ignored files don't count), the version predates these scripts or lacks
+database changes the installed one has, a balance is below zero or the
 backup fails. It takes a backup, says which database changes the version
-brings and asks before going on. Then it installs, waits until the API is
-ready, smoke-tests it and publishes the screens. It keeps the version it
+brings and asks before going on. Then it installs and builds; a failure up to
+there puts the checkout back by itself, with the installed version still
+running and nothing to roll back. Then it starts the new version, waits until
+the API is ready, smoke-tests it and publishes the screens. It keeps the version it
 replaced (its images and screens) so going back needs no network. On a
 failure it says the way back. Each release is a line of
 `ops/release-history.log`.
@@ -734,7 +742,8 @@ failure it says the way back. Each release is a line of
 Then sign in and open Stock and Movements.
 
 **Going back.** A version without database changes: `ops/deploy.sh <the
-version before>`. One with them: migrations only go forward, so
+version before>`. A release that stopped before it started the new version
+needs nothing: `deploy.sh` put the checkout back. One with them: migrations only go forward, so
 
 ```sh
 ops/rollback.sh

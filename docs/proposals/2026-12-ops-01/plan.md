@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-014 updated=2026-12-22 by="Ntokozo Maselala" body=385cbd18d443 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-014 updated=2026-12-22 by="Ntokozo Maselala" body=0ff8e4a8a47e -->
 
 # OPS-01: from no production evidence to a host-only checklist
 
@@ -28,7 +28,7 @@ and leaves a short scripted checklist for the day the server exists.
 | C2 | Alerting for availability, error rate and latency, with delivery proved | Nothing sends an alert | Alerts sent by the API by email; an Azure availability test from outside; a test message on demand | This plan, then delivery proved on the host |
 | C3 | A repeatable release procedure, smoke-tested | Commands copied by hand from `deployment.md` | `ops/deploy.sh` with checks before and after, and `ops/smoke-test.sh` | This plan |
 | C4 | Rollback or forward recovery, tested | Written down, not rehearsed end to end | Rehearsed on an isolated stack: a release, a lost database, a restore, the figures compared | This plan |
-| C5 | A migration rehearsal on production-shaped data | Done on the local rehearsal (87 migrations) | Done again at the current `main` | This plan |
+| C5 | A migration rehearsal on production-shaped data | Done on the local rehearsal of 2 December (87 migrations then) | Done again on the OPS-01 rehearsal (109 migrations, and a release adding one) | This plan |
 | C6 | A restore from a retained backup, signed off | In CI and on copies | Same, plus the rehearsal of C4; on the host it is one command | Owner and operator, on the host |
 | C7 | The platform installed on its production host | Not possible: no server | `deployment.md` Parts 1–10, with `ops/evidence.sh` to write the record | Owner and operator, on the host |
 
@@ -39,7 +39,7 @@ C6 and C7 stay open after this plan. They need a server.
 | Question | Decision | Why |
 |---|---|---|
 | Where do alerts go? | Email through Afrinov's Microsoft 365, to both Admins | The business already uses it. Sent through Microsoft Graph by an app registration that may send as one mailbox only: Microsoft turns basic sign-in for SMTP off by default at the end of December 2026, so a password-based sender would stop working within days |
-| What watches the server from outside? | An Azure availability test of `/health/ready`, emailing the same people | A watchdog on the server can't report the server itself going down. Same Azure account as the backups |
+| What watches the server from outside? | An Azure availability test of `/api/v1/health/ready` through nginx, emailing the same people | A watchdog on the server can't report the server itself going down. Same Azure account as the backups |
 | Recovery objectives | RPO 24 hours, RTO one working day | What the nightly backup gives. A day's entries lost to a server loss are entered again from the paper slips |
 | Is there a server? | Not yet | Everything is proved on a rehearsal stack here first |
 
@@ -51,7 +51,7 @@ the system working.
 | Step | Change | Proved by |
 |---|---|---|
 | 1 | This plan, and ADR-088 with the decisions above | Review |
-| 2 | **Alerts.** The API checks every five minutes: database unreachable, server errors, slow pages against the QA-08 read target, the stock floor refusing a movement, backups failed, late or not off site, a restore test failed or overdue, the daily stock check finding drift, failing or late. It emails when a condition opens, reminds every 24 hours while it stays open, and says when it clears. Sent through Microsoft Graph; without its settings the alert is logged only (development, tests, CI). `npm run alerts:test` sends a test message | Unit tests of every rule and of the open, remind and clear cycle; an integration test against a real database |
+| 2 | **Alerts.** The API checks every five minutes: database unreachable, server errors, slow pages against the QA-08 read target, the stock floor refusing a movement, backups failed, late or not off site, a restore test failed or overdue, the daily stock check finding drift, failing or late. It emails when a condition opens, reminds every 24 hours while it stays open, and says when it clears. Sent through Microsoft Graph; without its settings the alert is logged only (development, tests, CI). `npm run alerts -- --test` sends a test message | Unit tests of every rule and of the open, remind and clear cycle; an integration test against a real database |
 | 3 | **Release scripts.** `ops/smoke-test.sh` checks a running stack. `ops/deploy.sh` installs a tagged version: refuses an unclean checkout, runs the below-zero check, takes a backup, installs, waits for readiness, smoke-tests, builds the screens, and on failure stops with the exact way back. `ops/rollback.sh` and `ops/restore.sh` put a backup in place, keeping the database they replace. `ops/evidence.sh` writes a record of the host with no secret in it | ShellCheck in CI; the smoke test run against CI's own API |
 | 4 | **Outside watch.** Written as portal steps in the deployment guide (8.6), not a script: Azure's test locations and flags couldn't be checked here, and a script that fails on go-live day is worse than clear steps | Can't be run here (no Azure account) |
 | 5 | **Rehearsal.** On an isolated stack: install a version, release the current one over it with `deploy.sh`, back up, delete the database volume, restore in earnest, compare the figures, smoke-test, and watch an alert open and clear | `docs/engineering/VERIFICATION_EVIDENCE.md`, a new section |

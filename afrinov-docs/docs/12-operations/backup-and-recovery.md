@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-22 by="Ntokozo Maselala" body=641cbea80c88 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-22 by="Ntokozo Maselala" body=1954f27b7a5f -->
 
 # Backup & Recovery
 
@@ -162,7 +162,8 @@ backup and signs it off.
 
 After the server or the database is lost, or the data is damaged. From
 `apps/backend` (on a new server, after deployment guide Parts 1 to 6 and 8,
-with the same backup key):
+with the same backup key and the off-site access set again: "The server is
+lost", below):
 
 ```sh
 ops/restore.sh latest
@@ -179,7 +180,8 @@ newest on the backup disk; give a file name for an older one, for example
    `afrinov_replaced_<time>` (never dropped), both renames in one
    transaction;
 4. starts again, waits until the API is ready and smoke-tests it;
-5. takes a backup of what is now live.
+5. takes a backup of what is now live. If that backup fails, it stops with
+   exit 1, the restored system running, and says how to take one.
 
 Then:
 
@@ -198,6 +200,22 @@ Then:
    entering each one.
 
 3. Drop `afrinov_replaced_<time>` only once nothing more is needed from it.
+
+### The server is lost
+
+On the new server, `latest` finds the off-site copies only once the backup
+service can reach them again. Before `ops/restore.sh latest`:
+
+1. Put `secrets/backup_key` back from the password manager (Setting it up,
+   step 1, for its owner and mode).
+2. Give the backup service access to the existing store again:
+   `ACCOUNT=<the storage account name kept with the key> RG=rg-afrinov-backups bash backup/azure-setup.sh renew`.
+   It writes `secrets/rclone.conf` and makes nothing new. Never run
+   `backup/azure-setup.sh` without `renew` here: that makes a new, empty store.
+3. Set `BACKUP_REMOTE=offsite:afrinov-backups` in `apps/backend/.env`.
+
+Without `BACKUP_REMOTE`, `latest` means the newest copy on the new server's
+own, empty disk; `ops/restore.sh` says so before it asks.
 
 To go back to an earlier version as well, after a release that changed the
 database, use `ops/rollback.sh` instead (deployment guide, Part 11). Both

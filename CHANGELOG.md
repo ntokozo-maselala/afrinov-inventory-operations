@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-22 by="Ntokozo Maselala" body=26189115b45e -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-22 by="Ntokozo Maselala" body=c725797e7396 -->
 
 # Changelog
 
@@ -30,7 +30,8 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   every day while it stays wrong, and once when it clears. It sends through
   Microsoft 365 as one mailbox (deployment guide, 8.5); until that is set up,
   alerts are written to the log. An Azure test watches the site from outside
-  (8.6). `npm run alerts -- --test` proves delivery.
+  (8.6). `npm run alerts -- --test` sends a test message; each Admin confirms
+  it arrived.
 - **Release scripts** for the server (`apps/backend/ops/`, ADR-088):
   `deploy.sh` installs a version with its checks, a backup and a smoke test;
   `rollback.sh` goes back after a release that changed the database, without
@@ -45,8 +46,9 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   client after `npm ci` (Part 2). Without it, every script run on the server,
   the go-live import included, stopped at once (QA-10).
 - **For whoever installs it:** a new install adds the `ALERT_*` settings to
-  `apps/backend/.env` (Part 3). All of them or none: some but not all stops
-  the API at start.
+  `apps/backend/.env` (Part 3). The five email settings (the three
+  `ALERT_GRAPH_*`, `ALERT_FROM`, `ALERT_TO`) go all or none: some but not all
+  stops the API at start. `ALERT_SITE` is optional.
 
 - Work given to someone after their job card went out that morning now shows on
   the card, until they send the timesheet or its cut-off passes.

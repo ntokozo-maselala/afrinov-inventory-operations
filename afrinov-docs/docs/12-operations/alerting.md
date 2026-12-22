@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-001 updated=2026-12-22 by="Ntokozo Maselala" body=01358dff76cc -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-001 updated=2026-12-22 by="Ntokozo Maselala" body=d74050a13b81 -->
 
 # Alerting
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** OPS-01 branch (ADR-088), 2026-12-22
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** OPS-01 branch (ADR-088), 2026-12-22 (the business alerts: 4e6d76f, 2026-10-09)
 
 **Operational alerts** go to the two Admins by email (ADR-088). Two sources,
 so that one failing doesn't silence both:
@@ -28,17 +28,21 @@ so that one failing doesn't silence both:
   8.5). Without the `ALERT_*` settings an alert is written to the log only
   (event `alert-logged`); some but not all of them stops the API at start.
   Every change is also logged (`alert`, `alert-sent`, `alert-not-sent`).
-- **Azure's availability test** of `/health/ready` from outside, every five
+- **Azure's availability test** of `/api/v1/health/ready` through nginx, from outside, every five
   minutes from three locations (deployment guide, 8.6): the server or the API
   down, which the API can't report itself.
 
-`npm run alerts -- --test` sends a test message to prove delivery, and
-`npm run alerts -- --check` says what would be open now, without sending.
+`npm run alerts -- --test` sends a test message: it shows Microsoft Graph took
+it, and each Admin confirms it arrived. `npm run alerts -- --check` says
+what the database, backups, restore tests and stock check would open now,
+without sending; server errors, slow pages and stock-floor refusals are
+counted inside the running API only.
 
 Rehearsed 2026-12-22 on an isolated stack: the database stopped, the alert
 opened 43 seconds later, and cleared at the next check after it came back
-(`docs/engineering/VERIFICATION_EVIDENCE.md`). Delivery by email is shown
-only on the production server (OPS-01).
+(`docs/engineering/VERIFICATION_EVIDENCE.md`), in log mode. The rehearsal
+sent no email: delivery through Microsoft Graph, and the Azure test, are
+still to be shown on the production server (OPS-01).
 
 **Business alerts** (material below Required Stock) surface inside the
 product to the Store Controller/Procurement role: the Stock status page, the

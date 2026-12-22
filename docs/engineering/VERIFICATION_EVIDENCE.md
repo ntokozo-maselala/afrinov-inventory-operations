@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-12-22 by="Ntokozo Maselala" body=808a185467a5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-12-22 by="Ntokozo Maselala" body=de1619c17ccf -->
 
 # Verification evidence
 
@@ -250,10 +250,14 @@ checked and stopped again; nothing was written.
 
 The release, rollback, restore and alerting of ADR-088, run end to end on an
 isolated stack: a fresh clone of the OPS-01 branch in its own folder, its own
-Compose project (`afrinov-ops01`), its own ports (database 5452, API 4110)
+Compose project (`afrinov-ops01`), its own ports (database 5452, API 4110, from a Compose file of the
+rehearsal's own, not committed: the committed `docker-compose.rehearsal.yml`
+uses 5442 and 4100, which the long-standing local rehearsal holds)
 and its own random secrets, never printed. Production Compose files, so the
 API ran as `production`. The off-site store was a folder (`:local:`) inside
-the backup volume, as in CI: the copy off site is shown, not Azure. No other
+the backup volume, as in CI: this shows the copy and the restore path, not
+Azure or any storage independent of the server, which the restore test on
+the server shows (deployment guide, 8.3). No other
 stack or database on the machine was touched; the stack was removed
 afterwards, with its clone. The commands are in `ops/` and the deployment
 guide.
@@ -293,3 +297,31 @@ mailer is tested against Graph's documented answers (`alert-mailer.test.ts`).
 The host's network exposure (`ss`), memory and operating system lines of the
 record are blank on a Windows development machine. All are for the production
 server (OPS-01; `docs/proposals/2026-12-ops-01/plan.md`, section 5).
+
+### Round 2, after the review of PR #256
+
+The release scripts again, after the fixes of the review, at `4f01e1c8`, on
+a new isolated stack set up as above (a fresh clone, `afrinov-ops01`, ports
+5452 and 4110, random secrets, removed afterwards). `AFRINOV_API_URL` was
+left unset: every script found the stack's own API on 4110 through Compose.
+Versions: v-a the commit, v-b with one rehearsal migration, v-d whose image
+build fails (`RUN false`); none pushed.
+
+| Step | What was done | Result |
+|---|---|---|
+| A, B | Install of v-a; entries through the API; a backup | Smoke test 5 of 5; 109 migrations; 63 ledger lines |
+| H | `ops/deploy.sh` to `origin/main`, from before the release scripts | Refused ("has no ops/deploy.sh"), nothing changed |
+| I | `ops/deploy.sh v-b` with an untracked file in the checkout | Refused, nothing changed |
+| G | `ops/deploy.sh v-d`: its build fails | Stopped at "building the images": the checkout back on v-a by itself, the image tags back on v-a's, no state file left, the API ready throughout, the history line "STOPPED before the cutover" |
+| G2 | `ops/rollback.sh` after G | Refused: no release noted |
+| D, E | `ops/deploy.sh v-b`; entries after it | 110 migrations, the probe table there; the state file noted the cutover; 129 ledger lines |
+| F | `ops/rollback.sh --yes` | Kept images used; live back at 109 migrations and 63 lines, the probe table gone; the failed database kept with 110 and 129; `check:issued-stock` "Everything adds up" |
+| K | `ops/deploy.sh v-b` again; its backup removed from the server's disk; `ops/rollback.sh --yes` with the bare name noted | The copy fetched from `daily/` off site and restored, matching its figures (63 lines, 109 migrations) |
+| J | `ops/restore.sh latest --yes` | Restored and matching, smoke test passed, a backup taken afterwards |
+| L | `ops/evidence.sh` with `--site` alone, with an `http://` address, then with none | The first two refused; the record written. It said the checkout was not clean, rightly: the rehearsal had written its record into the checkout under a name not ignored |
+
+**Found and fixed during round 2:** `deploy.sh`'s way back ran from an EXIT
+trap after `main` had returned, when its local variables were gone, so the
+first run of G stopped with "step: unbound variable" and left the checkout on
+v-d. The values the trap reads are now global; G above is the run after the
+fix.

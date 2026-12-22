@@ -7,16 +7,16 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-010 updated=2026-12-22 by="Ntokozo Maselala" body=ac93688abfb3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-010 updated=2026-12-22 by="Ntokozo Maselala" body=ad6b74b5fea9 -->
 
 # Monitoring
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** OPS-01 branch (ADR-088), 2026-12-22
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** OPS-01 branch (ADR-088), 2026-12-22 (the health checks: 4e6d76f, 2026-10-09)
 
 **Health checks** for a monitor to poll: `GET /health` (process alive) and
 `GET /health/ready` (database reachable; 503 when not), at the root and
-under `/api/v1`. Azure's availability test polls `/health/ready` from
-outside (deployment guide, 8.6). The Settings → System page shows API status
+under `/api/v1`. Azure's availability test polls `/api/v1/health/ready`
+through nginx from outside (the screens answer any other address with 200) (deployment guide, 8.6). The Settings → System page shows API status
 from `/api/v1/health`.
 
 **What the API watches itself** (ADR-088), every five minutes, and emails the
@@ -26,11 +26,12 @@ the daily stock check. The figures are in memory for the window only: no
 metrics are stored or graphed. A dashboard of them over time is not built: one
 server and one store don't need it yet.
 
-**The Dashboard** shows Admins the backups, restore tests, stock check and
-Admins cards; `ops/evidence.sh` writes a record of the server for OPS-01.
+**The Dashboard** shows Admins a warning card when backups, a restore test or
+the stock check need attention, or fewer than two Admins are left; `ops/evidence.sh` writes a record of the server for OPS-01.
 
-**Smoke test:** `ops/smoke-test.sh` (with `--site`, through nginx), run by
-every release and by CI against the built API.
+**Smoke test:** `ops/smoke-test.sh`, run by every release and by CI against
+the API itself; `--site` checks the site through nginx too, as
+`ops/evidence.sh` and the go-live checklist do.
 
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/health/health.routes.ts`

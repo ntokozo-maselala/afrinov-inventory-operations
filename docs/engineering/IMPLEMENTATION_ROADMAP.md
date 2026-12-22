@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-005 updated=2026-12-22 by="Ntokozo Maselala" body=dfbdd6feedf8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-005 updated=2026-12-22 by="Ntokozo Maselala" body=8014399d90f5 -->
 
 # Implementation roadmap
 
@@ -79,8 +79,9 @@ never used elsewhere, so there was nothing to rotate. Recorded in
 ### Priority 2 — Before any production release (OPS-01)
 
 Built and rehearsed on 22 December 2026 (ADR-088,
-`docs/proposals/2026-12-ops-01/plan.md`); each still to be shown on the
-production host:
+`docs/proposals/2026-12-ops-01/plan.md`). What remains needs the production
+host: the install, a restore there, one release through `ops/deploy.sh`
+there, and alerts delivered there (the plan, section 5):
 
 - A release procedure: `ops/deploy.sh` on the server, with its checks, a
   backup and a smoke test. A pipeline from GitHub to the server was left out
@@ -89,7 +90,8 @@ production host:
   restores verified in an isolated environment, and RPO/RTO agreed (24 hours,
   one working day).
 - Alerting for availability, error rate and latency: the API's own checks by
-  email, and an Azure availability test. No dashboards over time: not needed
+  email (rehearsed in log mode), and an Azure availability test of
+  `/api/v1/health/ready` through nginx (documented, set up with the server). No dashboards over time: not needed
   for one store yet.
 - A migration rehearsal: a release with a migration, on an isolated stack.
 - A rollback procedure, tested: `ops/rollback.sh`, rehearsed end to end.
