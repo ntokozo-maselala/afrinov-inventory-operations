@@ -46,6 +46,9 @@
     },
     "@prisma/config": {
       "effect": "3.22.4"
+    },
+    "prisma": {
+      "mysql2": "3.26.1"
     }
   },
   "allowScripts": {
