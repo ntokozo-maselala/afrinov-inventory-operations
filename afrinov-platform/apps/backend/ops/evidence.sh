@@ -57,7 +57,7 @@ main() {
   echo "**Backups and restore tests, newest first** (\`backup_runs\`):"
   echo
   echo '```'
-  db_psql "SELECT to_char(finished_at, 'YYYY-MM-DD HH24:MI') || ' UTC  ' || rpad(kind, 12) || rpad(status, 7) || CASE WHEN offsite THEN 'off site' ELSE 'this server' END || '  ' || coalesce(file_name, '') FROM backup_runs ORDER BY finished_at DESC LIMIT 8" 2>&1
+  db_psql "SELECT to_char(finished_at, 'YYYY-MM-DD HH24:MI') || ' UTC  ' || rpad(kind, 13) || rpad(status, 7) || CASE WHEN offsite THEN 'off site' ELSE 'this server' END || '  ' || coalesce(file_name, '') FROM backup_runs ORDER BY finished_at DESC LIMIT 8" 2>&1
   echo '```'
   echo
   echo "**Daily stock check, newest** (\`stock_reconciliation_runs\`):"

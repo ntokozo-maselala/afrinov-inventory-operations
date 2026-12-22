@@ -9,9 +9,10 @@
 #
 # Stops the API and the backup service, restores into a new database checked
 # against the figures kept with the backup, keeps the live database as
-# afrinov_replaced_<time> (never dropped), starts again, waits until ready and
-# smoke-tests. Anything entered after the backup was taken is gone from the
-# live system: enter it again from the paper slips.
+# afrinov_replaced_<time> (never dropped), starts again, waits until ready,
+# smoke-tests, and takes a backup of what is now live. Anything entered after
+# the backup was taken is gone from the live system: enter it again from the
+# paper slips.
 set -euo pipefail
 
 main() {
@@ -52,6 +53,12 @@ main() {
   docker compose up -d
   wait_ready 300 || { docker compose logs --tail 40 backend >&2; die "the API did not become ready."; }
   "$OPS_DIR/smoke-test.sh" || die "the smoke test failed after the restore."
+
+  say "4. A backup of the restored database"
+  # The next copy, and the off-site one, start from what is live now.
+  local fresh
+  fresh=$(backup_now) || echo "WARNING: the backup after the restore failed: docker compose logs backup. Take one when it is fixed: docker compose run --rm backup now" >&2
+  [ -z "${fresh:-}" ] || echo "Kept $fresh."
 
   printf '%s RESTORE from %s (kept %s)\n' "$(now_utc)" "$source" "$kept" >> "$HISTORY_FILE"
   say "Restored"

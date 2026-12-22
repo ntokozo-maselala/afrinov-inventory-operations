@@ -74,7 +74,9 @@ restore_into_place() { # <latest | backup file> <kept>
   local live restored
   live=$(db_name) || return 1
   restored="afrinov_restore_$(date -u +%Y%m%d_%H%M%S)"
-  docker compose run --rm -T --entrypoint /opt/afrinov-backup/restore.sh backup "$1" --into "$restored" || return 1
+  # Its last line says to point DATABASE_URL at the copy: here the rename below does that.
+  docker compose run --rm -T --entrypoint /opt/afrinov-backup/restore.sh backup "$1" --into "$restored" 2>&1 \
+    | grep -v 'point DATABASE_URL at it' >&2 || return 1
   db_psql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('$live', '$restored') AND pid <> pg_backend_pid()" postgres >/dev/null
   db_psql "BEGIN; ALTER DATABASE \"$live\" RENAME TO \"$2\"; ALTER DATABASE \"$restored\" RENAME TO \"$live\"; COMMIT;" postgres
 }
