@@ -5,7 +5,10 @@
 // whoever cleared each step in the system; the report number and remarks; and
 // at the foot each party's name, "Signed off in system" (was "Approved"), the
 // date of their last clearance and their telephone, and a line that it was
-// signed off in the system. The same page is the plan in the data pack.
+// signed off in the system. The same page is the plan in the data pack. Printed
+// with its clearances from the system, its heading says so ("System generated ·
+// signed in the Afrinov OMS"), so it is never taken for the plan signed by hand;
+// the blank print to sign by hand (ADR-085) carries the plain heading.
 import PDFDocument from 'pdfkit';
 import { logo } from './forms-pdf.js';
 import { qcpNo } from './qcp-template.js';
@@ -36,7 +39,17 @@ export interface QcpPrint {
   item: string; quantity: string | null; drawingNumber: string | null; drawingRevision: string | null;
   stages: Array<{ stageNo: number; name: string; steps: QcpPrintStep[] }>;
   signers?: Partial<Record<'A' | 'B' | 'C', QcpSigners>>;
+  /** Printed with its clearances from the system: marked as such under the heading. Not on the blank print to sign by hand (ADR-085). */
+  systemGenerated?: boolean;
 }
+
+/** The line under the heading of a plan printed with its clearances from the system, once anything is signed there. */
+export const SYSTEM_GENERATED = 'System generated · signed in the Afrinov OMS';
+/** The same line before any step is signed: it is signed in the system, not yet. */
+export const SYSTEM_GENERATED_UNSIGNED = 'System generated · to be signed in the Afrinov OMS';
+
+/** Whether any party has cleared a step in the system. */
+const signedAny = (p: Pick<QcpPrint, 'signers'>) => (['A', 'B', 'C'] as const).some((k) => p.signers?.[k]?.names.length);
 
 /** 2026-11-28 as the paper writes it, 28/11/2026, in South African time. */
 const paperDate = (d: Date) => { const day = saDayOf(d); return `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`; };
@@ -84,7 +97,16 @@ export function printQcp(p: QcpPrint): Promise<Buffer> {
         doc.lineWidth(0.6).rect(M, y, lw, ROW * 7).stroke(LINE);
         logo(doc, M + 34, y + 12, 60);
         const mx = M + lw;
-        cell(mx, y, mw, ROW * 3, 'QUALITY CONTROL PLAN', { bold: true, size: 11, align: 'center' });
+        if (p.systemGenerated) {
+          // The heading, and under it, in a darker shade of the logo's green so the small italic stays legible, that the
+          // plan was generated and is signed in the system ("to be signed" while no step is).
+          doc.lineWidth(0.6).rect(mx, y, mw, ROW * 3).stroke(LINE);
+          doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text('QUALITY CONTROL PLAN', mx + 3, y + 7, { width: mw - 6, align: 'center', lineBreak: false });
+          doc.font('Helvetica-Oblique').fontSize(7.5).fillColor('#178a00').text(signedAny(p) ? SYSTEM_GENERATED : SYSTEM_GENERATED_UNSIGNED, mx + 3, y + 22, { width: mw - 6, align: 'center', lineBreak: false });
+          doc.fillColor(INK);
+        } else {
+          cell(mx, y, mw, ROW * 3, 'QUALITY CONTROL PLAN', { bold: true, size: 11, align: 'center' });
+        }
         cell(mx, y + ROW * 3, mw, ROW, 'SUPPLIER: AFRINOV (PTY) LTD', { bold: true });
         cell(mx, y + ROW * 4, 110, ROW, 'ITEM/EQUIPMENT/SERVICE:', { bold: true });
         cell(mx + 110, y + ROW * 4, mw - 170, ROW, p.item);
@@ -163,7 +185,7 @@ export function printQcp(p: QcpPrint): Promise<Buffer> {
         signed('B', 'AFRINOV QUALITY ENGINEER'),
         signed('C', 'CLIENT'),
       ];
-      const anySigned = (['A', 'B', 'C'] as const).some((k) => p.signers?.[k]?.names.length);
+      const anySigned = signedAny(p);
       // A row grows to show every signer and telephone, never cutting a name short.
       doc.font('Helvetica').fontSize(7);
       const heights = signRows.map((r) => Math.max(15, ...r.map((c, j) => (c ? doc.heightOfString(c, { width: sw[j]! - 6 }) + 6 : 0))));

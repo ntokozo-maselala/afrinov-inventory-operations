@@ -21,7 +21,9 @@ export interface NavItem {
 export function isNavItemActive(item: Pick<NavItem, 'to' | 'end' | 'exact' | 'excludes'>, pathname: string): boolean {
   if (item.exact || item.end) return pathname === item.to;
   if (item.excludes?.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return false;
-  return pathname.startsWith(item.to);
+  // Whole path segments only: /stock/issue is lit on /stock/issue/... but not on
+  // /stock/issue-approvals, a page of its own (ADR-043).
+  return pathname === item.to || pathname.startsWith(item.to.endsWith('/') ? item.to : `${item.to}/`);
 }
 
 export interface NavGroup {

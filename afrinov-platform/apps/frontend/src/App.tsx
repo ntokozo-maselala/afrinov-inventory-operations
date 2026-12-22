@@ -9,6 +9,7 @@ import { ChangePasswordScreen } from './components/PasswordForms';
 import { PROCUREMENT_ENABLED } from './config/features';
 import { applyTheme, getAppearance } from './hooks/useAppearance';
 import { isClientOnly } from './hooks/usePermissions';
+import { returnPath } from './lib/returnPath';
 
 function importPage(
   importFn: () => Promise<{ default: React.ComponentType<unknown> }>,
@@ -17,6 +18,8 @@ function importPage(
 }
 
 const Login = importPage(() => import('./pages/Login').then(m => ({ default: m.Login })));
+// ADR-086: the page an invite link opens, signed in or not.
+const ClientInvite = importPage(() => import('./pages/ClientInvite').then(m => ({ default: m.ClientInvite })));
 const Dashboard = importPage(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
 
 /** The Dashboard, except for a client's person, whose home is the quality plans of their projects (ADR-061). */
@@ -49,6 +52,7 @@ const LabourRates = importPage(() => import('./pages/LabourRates').then(m => ({ 
 const QualityPlans = importPage(() => import('./pages/Quality').then(m => ({ default: m.QualityPlans })));
 const ProjectQuality = importPage(() => import('./pages/Quality').then(m => ({ default: m.ProjectQuality })));
 const QualityWaiting = importPage(() => import('./pages/Quality').then(m => ({ default: m.QualityWaiting })));
+const DocumentSections = importPage(() => import('./pages/DocumentSections').then(m => ({ default: m.DocumentSections })));
 const NewQualityRecord = importPage(() => import('./pages/QualityRecords').then(m => ({ default: m.NewQualityRecord })));
 const EditDataPackIndex = importPage(() => import('./pages/DataPackIndex').then(m => ({ default: m.EditDataPackIndex })));
 const StockStatus = importPage(() => import('./pages/StockStatus').then(m => ({ default: m.StockStatus })));
@@ -113,9 +117,8 @@ function PublicOnly({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   if (loading) return <AuthLoading />;
   if (user) {
-    const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
     // Where the sign-in page sends them too, so the two never race to different pages.
-    return <Navigate to={from && from !== '/login' ? from : (landingPath || '/')} replace />;
+    return <Navigate to={returnPath(location.state) ?? (landingPath || '/')} replace />;
   }
   return <>{children}</>;
 }
@@ -157,6 +160,17 @@ export function App() {
                 </Suspense>
               </ErrorBoundary>
             </PublicOnly>
+          }
+        />
+
+        <Route
+          path="/client-invite"
+          element={
+            <ErrorBoundary name="Invitation">
+              <Suspense fallback={<PageSkeleton />}>
+                <ClientInvite />
+              </Suspense>
+            </ErrorBoundary>
           }
         />
 
@@ -230,6 +244,7 @@ export function App() {
         <Route path="/projects/:projectNumber" element={<RouteBoundary name="Project"><ProjectDetail /></RouteBoundary>} />
         {/* Before /quality/:projectNumber, which would read "waiting" as a project. */}
         <Route path="/quality/waiting" element={<RouteBoundary name="Approvals"><QualityWaiting /></RouteBoundary>} />
+        <Route path="/quality/sections" element={<RouteBoundary name="Data pack sections"><DocumentSections /></RouteBoundary>} />
         <Route path="/quality/:projectNumber/records/new" element={<RouteBoundary name="New quality record"><NewQualityRecord /></RouteBoundary>} />
         <Route path="/quality/:projectNumber/data-pack/index/edit" element={<RouteBoundary name="Edit data pack index"><EditDataPackIndex /></RouteBoundary>} />
         <Route path="/quality/:projectNumber" element={<RouteBoundary name="Quality plan"><ProjectQuality /></RouteBoundary>} />
