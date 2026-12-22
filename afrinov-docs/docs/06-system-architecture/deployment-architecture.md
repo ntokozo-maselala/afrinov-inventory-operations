@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-005 updated=2026-12-22 by="Ntokozo Maselala" body=0d0ed2ab576e -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-005 updated=2026-12-22 by="Ntokozo Maselala" body=e9d2cb15405c -->
 
 # Deployment Architecture
 
@@ -21,7 +21,7 @@
   `db` (`postgres:16-alpine`, named volume `afrinov_pg`, health check),
   `backend` (built from the monorepo root) and `backup` (ADR-037: nightly and
   encrypted, copied off site with rclone once `BACKUP_REMOTE` is set, else
-  kept on the server only; its runs in `backup_runs`); a
+  kept on the server only; it records its runs in `backup_runs`); a
   fourth, `test-db`, starts only with the `test` profile.
   `docker-compose.prod.yml` binds the database and the API to `127.0.0.1`
   only; production runs both files (`COMPOSE_FILE` in `.env`). On start the backend container

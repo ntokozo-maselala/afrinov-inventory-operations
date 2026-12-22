@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-22 by="Ntokozo Maselala" body=2213861cb6fe -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-010 updated=2026-12-22 by="Ntokozo Maselala" body=767eed411f87 -->
 
 # System Context
 
@@ -57,10 +57,11 @@ accounting system integration). The workbook enters once, through the
 command-line import; reports leave as downloaded Excel or PDF files. A
 client's person signs in only to see and sign column C of their projects'
 quality plans (ADR-061); the data pack reaches them as a downloaded PDF
-(ADR-052). For its own operation, once a production server is set up, the
-API emails alerts through Microsoft Graph, the backup service copies off site
-to Azure Blob storage, and an Azure availability test watches the site from
-outside (`integration-architecture.md`; `12-operations/alerting.md`).
+(ADR-052). For its own operation, each once set up for a production server:
+the API emails alerts through Microsoft Graph when all five email settings
+are given, the backup service copies off site to Azure Blob storage when
+`BACKUP_REMOTE` and its access are set, and an Azure availability test,
+made in Azure, watches the site from outside (`integration-architecture.md`; `12-operations/alerting.md`).
 
 ## Future integration points
 Finance (stock valuation / GL posting), a document store for scanned

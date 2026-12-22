@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-006 updated=2026-12-22 by="Ntokozo Maselala" body=76c63ef0e022 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-006 updated=2026-12-22 by="Ntokozo Maselala" body=fa1dd15e3bbc -->
 
 # Integration Architecture
 
@@ -17,9 +17,10 @@
 The system is self-contained for the business. Suppliers are contacted outside the system
 (as today); there is no accounting or ERP system to integrate with.
 
-Three connections serve the operation of the system only. Each is to be set
-up on the production server, which doesn't exist yet (OPS-01), and the
-system works without them:
+Three connections serve the operation of the system only, none set up yet:
+there is no production server (OPS-01). The first two are settings on the
+server; the third is made in Azure, not on the server. The system works
+without any of them:
 
 - **Microsoft Graph** (`sendMail`): the API emails its alerts as one shared
   mailbox of Afrinov's Microsoft 365, with an app registration allowed to
