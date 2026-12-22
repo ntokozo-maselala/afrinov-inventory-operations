@@ -30,7 +30,7 @@ describe('conditionsOf', () => {
     expect(conditionsOf(snapshot())).toEqual([]);
   });
 
-  it('opens database-down, without the driver words', () => {
+  it('opens database-down as critical', () => {
     const [c] = conditionsOf(snapshot({ databaseError: 'the database did not answer', backup: null, reconciliation: null }));
     expect(c).toMatchObject({ key: 'database-down', severity: 'critical' });
   });

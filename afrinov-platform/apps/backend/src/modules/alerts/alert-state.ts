@@ -21,6 +21,19 @@ export type Change =
   | { kind: 'reminder'; condition: Condition; openedAt: Date }
   | { kind: 'cleared'; condition: Condition; openedAt: Date };
 
+/**
+ * The conditions found, with the open alerts under keys the snapshot could not
+ * judge carried as they were (`unjudgedKeys`): unknown is not cleared.
+ */
+export function keepUnjudged(state: AlertState, conditions: readonly Condition[], unjudged: readonly string[]): Condition[] {
+  const found = new Set(conditions.map((c) => c.key));
+  const kept = unjudged.flatMap((key) => {
+    const known = state.get(key);
+    return known && !found.has(key) ? [known.condition] : [];
+  });
+  return [...conditions, ...kept];
+}
+
 /** What to send now, given the conditions open in this snapshot. */
 export function changesOf(state: AlertState, conditions: readonly Condition[], now: Date): Change[] {
   const changes: Change[] = [];

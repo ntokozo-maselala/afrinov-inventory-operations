@@ -16,7 +16,7 @@ export interface RequestStats {
   take(): RequestFigures;
 }
 
-export function createRequestStats(): RequestStats {
+export function createRequestStats(random: () => number = Math.random): RequestStats {
   let requests = 0;
   let serverErrors = 0;
   let refusals = 0;
@@ -28,9 +28,14 @@ export function createRequestStats(): RequestStats {
       if (statusCode >= 500) serverErrors += 1;
       if (read && statusCode < 400) {
         reads += 1;
-        // Past the cap, keep a fair sample: replace a random one.
+        // Past the cap, keep a fair sample (reservoir sampling): the nth read
+        // replaces a random kept one with chance MAX_READS / n, so every read
+        // of the window is as likely to be kept as any other.
         if (readMs.length < MAX_READS) readMs.push(ms);
-        else readMs[Math.floor(Math.random() * MAX_READS)] = ms;
+        else {
+          const index = Math.floor(random() * reads);
+          if (index < MAX_READS) readMs[index] = ms;
+        }
       }
     },
     stockFloorRefused() { refusals += 1; },
@@ -51,6 +56,7 @@ export const requestStats = createRequestStats();
 export function isPageRead(method: string, url: string, contentType: unknown): boolean {
   if (method !== 'GET') return false;
   const path = url.split('?')[0] ?? '';
-  if (path === '/health' || path === '/health/ready' || path.startsWith('/api/v1/health')) return false;
+  // `/` names the service (the smoke test reads it): a probe, not a page.
+  if (path === '/' || path === '/health' || path === '/health/ready' || path.startsWith('/api/v1/health')) return false;
   return typeof contentType === 'string' && contentType.startsWith('application/json');
 }

@@ -25,3 +25,5 @@ apps/backend/secrets/
 # What ops/deploy.sh notes on the server for rollback.sh, and its log of releases.
 apps/backend/ops/.last-release
 apps/backend/ops/release-history.log
+# A record written by ops/evidence.sh, read before it goes in the repository.
+apps/backend/evidence-*.md

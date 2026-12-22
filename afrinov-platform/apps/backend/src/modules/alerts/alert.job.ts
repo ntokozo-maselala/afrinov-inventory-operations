@@ -6,8 +6,8 @@
 import { prisma } from '../../shared/db.js';
 import { BackupStatusService } from '../backups/backup-status.js';
 import { StockReconciliationService } from '../inventory/stock-reconciliation.js';
-import { conditionsOf, type Condition, type Snapshot } from './alert-rules.js';
-import { changesOf, nextState, type Change, type OpenAlert } from './alert-state.js';
+import { conditionsOf, unjudgedKeys, type Condition, type Snapshot } from './alert-rules.js';
+import { changesOf, keepUnjudged, nextState, type Change, type OpenAlert } from './alert-state.js';
 import type { AlertLog, AlertMessage, AlertSender } from './alert-mailer.js';
 import { requestStats, type RequestStats } from './request-stats.js';
 
@@ -72,7 +72,8 @@ export function createAlertMonitor(deps: AlertMonitorDeps): AlertMonitor {
   return {
     open: () => state,
     async tick(now = new Date()) {
-      const conditions = conditionsOf(await deps.snapshot(now));
+      const snapshot = await deps.snapshot(now);
+      const conditions = keepUnjudged(state, conditionsOf(snapshot), unjudgedKeys(snapshot));
       const changes = changesOf(state, conditions, now);
       let sent = true;
       if (changes.length > 0) {
@@ -110,13 +111,20 @@ export async function takeSnapshot(now: Date, stats: RequestStats = requestStats
   return { databaseError: null, requests, backup, reconciliation };
 }
 
-export function startAlerts(deps: Omit<AlertMonitorDeps, 'snapshot'>, everyMs = ALERT_EVERY_MS, firstMs = FIRST_TICK_MS): { monitor: AlertMonitor; stop(): void } {
-  const monitor = createAlertMonitor({ ...deps, snapshot: (now) => takeSnapshot(now) });
+export function startAlerts(deps: Omit<AlertMonitorDeps, 'snapshot'> & { snapshot?: AlertMonitorDeps['snapshot'] }, everyMs = ALERT_EVERY_MS, firstMs = FIRST_TICK_MS): { monitor: AlertMonitor; stop(): void } {
+  const monitor = createAlertMonitor({ ...deps, snapshot: deps.snapshot ?? ((now) => takeSnapshot(now)) });
+  // One check at a time: a slow snapshot or send must not let the next tick
+  // judge the same change and send it twice. A tick due meanwhile is skipped.
+  let running = false;
   const run = async () => {
+    if (running) return;
+    running = true;
     try {
       await monitor.tick();
     } catch (err) {
       deps.log.error({ event: 'alert-check-failed', err }, 'Alert check failed; the next one runs as usual');
+    } finally {
+      running = false;
     }
   };
   let interval: NodeJS.Timeout | null = null;

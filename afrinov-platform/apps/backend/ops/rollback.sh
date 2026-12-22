@@ -5,14 +5,19 @@
 #   ops/rollback.sh [--yes]                       the last release deploy.sh noted
 #   ops/rollback.sh <version> <backup file> [--yes]
 #
+# The backup file is a name deploy.sh printed (afrinov-<date>_<time>.dump.gpg),
+# looked for on this server and then off site, or an off-site path
+# (daily/… or monthly/…) once the server's own copy is gone.
+#
 # Migrations only go forward, so going back means the database as it was:
 #   1. stops the API and the backup service;
 #   2. restores the backup into a new database, checked against the figures
 #      kept with it (backup/restore.sh), never over the live one;
 #   3. keeps the live database under a new name (afrinov_failed_<time>),
 #      never dropped, and puts the restored one in its place;
-#   4. checks the earlier version out, installs and starts it, waits until
-#      ready and smoke-tests it.
+#   4. checks the earlier version out and starts it from the images kept when
+#      it was replaced (no network needed; built, with the network, only if
+#      they weren't kept), waits until ready and smoke-tests it.
 # Anything entered after the backup is in the kept database only: enter it
 # again from the paper slips (backup-and-recovery.md, "Restoring in earnest").
 #
@@ -40,14 +45,19 @@ main() {
     previous=${args[0]}; backup=${args[1]}
   elif [ "${#args[@]}" -eq 0 ]; then
     [ -f "$STATE_FILE" ] || die "no release noted in $STATE_FILE. Give the version and the backup file: ops/rollback.sh <version> <backup file>"
+    grep -q '^CUTOVER=' "$STATE_FILE" \
+      || die "the last release stopped before it started the new version, so the database was not changed and there is nothing to roll back. If the checkout is not on the version that runs, put it back: git checkout $(sed -n 's/^PREVIOUS=//p' "$STATE_FILE")"
     previous=$(sed -n 's/^PREVIOUS=//p' "$STATE_FILE"); backup=$(sed -n 's/^BACKUP=//p' "$STATE_FILE")
   else
     die "usage: ops/rollback.sh [<version> <backup file>] [--yes]"
   fi
-  case "$backup" in afrinov-*.dump.gpg) ;; *) die "$backup is not a backup file name (afrinov-<date>_<time>.dump.gpg)." ;; esac
+  case "$backup" in
+    afrinov-*.dump.gpg|daily/afrinov-*.dump.gpg|monthly/afrinov-*.dump.gpg) ;;
+    *) die "$backup is not a backup file name (afrinov-<date>_<time>.dump.gpg, or daily/… or monthly/… off site)." ;;
+  esac
   local target
   target=$(git rev-parse --verify --quiet "$previous^{commit}") || die "$previous is not a version in the repository."
-  [ -z "$(git status --porcelain --untracked-files=no)" ] || die "files in the checkout were changed by hand (git status). Put them back first."
+  checkout_clean || die "the checkout has files changed or added by hand (git status). Put them back or remove them first."
 
   local live kept
   live=$(db_name) || die "could not reach the database container. docker compose ps"
@@ -58,6 +68,12 @@ main() {
   echo "Database:  restored from $backup"
   echo "The live database $live is kept as $kept. Entries made after the backup are only there, to be entered again."
   confirm "The store can't use the system until this is done." ROLLBACK || die "nothing was changed."
+
+  # The checkout below replaces ops/: the earlier version may have no smoke
+  # test, or another one. This copy checks the version it goes back to.
+  local smoke
+  smoke=$(mktemp)
+  cp "$OPS_DIR/smoke-test.sh" "$smoke"
 
   say "1. Stop the API and the backup service"
   docker compose stop backend backup
@@ -78,7 +94,8 @@ main() {
     docker compose up -d --build || die "the build failed, so the API is stopped. Try again when the network is back: docker compose up -d --build"
   fi
   wait_ready 300 || { docker compose logs --tail 40 backend >&2; die "the API did not become ready."; }
-  "$OPS_DIR/smoke-test.sh" || die "the smoke test failed after going back."
+  smoke_test "$smoke" || die "the smoke test failed after going back."
+  rm -f "$smoke"
 
   local screens
   screens=$( [ -f "$STATE_FILE" ] && sed -n 's/^SCREENS=//p' "$STATE_FILE" || true)

@@ -40,6 +40,7 @@ describe('alertSettingsFrom', () => {
     [{ ALERT_GRAPH_CLIENT_ID: 'my app' }, /ALERT_GRAPH_CLIENT_ID/],
     [{ ALERT_FROM: 'a@example.test, b@example.test' }, /ALERT_FROM/],
     [{ ALERT_TO: 'first@example.test; second@example.test' }, /ALERT_TO/],
+    [{ ALERT_TO: ' , ,' }, /ALERT_TO must hold at least one/],
   ])('refuses a malformed value %o', (bad, pattern) => {
     expect(() => alertSettingsFrom({ ...FULL, ...bad })).toThrow(pattern);
   });

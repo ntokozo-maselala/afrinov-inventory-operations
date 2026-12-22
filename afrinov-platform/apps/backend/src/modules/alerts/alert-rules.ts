@@ -125,3 +125,16 @@ export function conditionsOf(s: Snapshot): Condition[] {
 
   return out;
 }
+
+/**
+ * The conditions this snapshot could not judge: with the database down, or a
+ * health read failing, the backup and stock-check figures are unknown, not
+ * healthy. An alert open under these keys stays open (`keepUnjudged`), so
+ * nobody is told it cleared when nothing was seen.
+ */
+export function unjudgedKeys(s: Snapshot): string[] {
+  const out: string[] = [];
+  if (s.backup === null) out.push('backup', 'backup-offsite', 'restore-test');
+  if (s.reconciliation === null) out.push('stock-check');
+  return out;
+}

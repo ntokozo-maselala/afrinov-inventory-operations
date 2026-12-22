@@ -37,6 +37,7 @@ export function alertSettingsFrom(env: NodeJS.ProcessEnv): AlertSettings {
   }
   if (!EMAIL.test(values.ALERT_FROM)) throw new AlertConfigError('ALERT_FROM must be one email address.');
   const to = values.ALERT_TO.split(',').map((s) => s.trim()).filter(Boolean);
+  if (to.length === 0) throw new AlertConfigError('ALERT_TO must hold at least one email address. Separate addresses with commas.');
   const bad = to.find((a) => !EMAIL.test(a));
   if (bad !== undefined) throw new AlertConfigError(`ALERT_TO has "${bad}", which is not an email address. Separate addresses with commas.`);
   return {

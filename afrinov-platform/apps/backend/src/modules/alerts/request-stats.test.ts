@@ -20,6 +20,24 @@ describe('request stats', () => {
     s.record(201, 7_000, false);
     expect(s.take()).toMatchObject({ reads: 1, readP95Ms: 50 });
   });
+
+  it('keeps a fair sample past the cap, so early slow reads still count', () => {
+    // A seeded generator (mulberry32), so the test gives the same answer every run.
+    let t = 42;
+    const random = () => {
+      t = (t + 0x6d2b79f5) | 0;
+      let x = Math.imul(t ^ (t >>> 15), 1 | t);
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+      return ((x ^ (x >>> 14)) >>> 0) / 4_294_967_296;
+    };
+    const s = createRequestStats(random);
+    // 8% of the window's reads are slow, all of them first. A fair sample keeps
+    // about 8% slow, so the 95th percentile is slow; replacing a random kept
+    // read each time past the cap would leave about 3% and call it fast.
+    for (let i = 0; i < 4_800; i += 1) s.record(200, 1_000, true);
+    for (let i = 0; i < 55_200; i += 1) s.record(200, 10, true);
+    expect(s.take()).toMatchObject({ reads: 60_000, readP95Ms: 1_000 });
+  });
 });
 
 describe('isPageRead', () => {
@@ -30,6 +48,7 @@ describe('isPageRead', () => {
   it.each([
     ['POST', '/api/v1/issues', 'application/json'],
     ['GET', '/api/v1/reports/stock.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    ['GET', '/', 'application/json'],
     ['GET', '/health', 'application/json'],
     ['GET', '/health/ready', 'application/json'],
     ['GET', '/api/v1/health/ready?x=1', 'application/json'],

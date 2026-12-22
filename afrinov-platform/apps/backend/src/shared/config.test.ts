@@ -27,6 +27,13 @@ beforeEach(() => {
     PORT: '3100',
     HOST: '0.0.0.0',
     LOG_LEVEL: 'info',
+    // Alerts log only unless a test gives them: never what the runner has set.
+    ALERT_GRAPH_TENANT_ID: undefined,
+    ALERT_GRAPH_CLIENT_ID: undefined,
+    ALERT_GRAPH_CLIENT_SECRET: undefined,
+    ALERT_FROM: undefined,
+    ALERT_TO: undefined,
+    ALERT_SITE: undefined,
   });
 });
 
@@ -189,12 +196,9 @@ describe('loadConfig', () => {
   it('refuses alert settings given only in part, as a ConfigError (ADR-088)', () => {
     // Only one of the five: an install that thinks it emails alerts but would not.
     process.env.ALERT_FROM = 'alerts@example.test';
-    try {
-      expect(() => loadConfig()).toThrow(ConfigError);
-      expect(() => loadConfig()).toThrow(/missing ALERT_GRAPH_TENANT_ID/);
-    } finally {
-      delete process.env.ALERT_FROM;
-    }
+    expect(() => loadConfig()).toThrow(ConfigError);
+    expect(() => loadConfig()).toThrow(/missing ALERT_GRAPH_TENANT_ID/);
+    delete process.env.ALERT_FROM;
     expect(() => loadConfig()).not.toThrow();
   });
 });

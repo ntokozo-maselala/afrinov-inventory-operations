@@ -12,7 +12,12 @@
 # afrinov_replaced_<time> (never dropped), starts again, waits until ready,
 # smoke-tests, and takes a backup of what is now live. Anything entered after
 # the backup was taken is gone from the live system: enter it again from the
-# paper slips.
+# paper slips. It exits 1 if the backup afterwards fails: the restored system
+# runs, but its copies still start from before the restore until one is taken.
+#
+# On a new server, "latest" finds the off-site copies only once BACKUP_REMOTE
+# and the off-site access are set again (backup-and-recovery.md, "The server is
+# lost"); without them it means the newest copy on this server's own disk.
 set -euo pipefail
 
 main() {
@@ -37,6 +42,10 @@ main() {
   kept="afrinov_replaced_$(date -u +%Y%m%d_%H%M%S)"
 
   say "Restoring"
+  if [ "$source" = latest ] && [ -z "${BACKUP_REMOTE-$(env_value BACKUP_REMOTE)}" ]; then
+    echo "BACKUP_REMOTE is not set, so latest is the newest copy on this server's disk, not off site."
+    echo "After losing the server, set BACKUP_REMOTE and the off-site access first (backup-and-recovery.md, \"The server is lost\")."
+  fi
   echo "From:      $source"
   echo "Into:      $live, the live database, which is kept as $kept"
   confirm "The store can't use the system until this is done, and entries made after the backup are entered again." RESTORE \
@@ -52,13 +61,16 @@ main() {
   say "3. Start again"
   docker compose up -d
   wait_ready 300 || { docker compose logs --tail 40 backend >&2; die "the API did not become ready."; }
-  "$OPS_DIR/smoke-test.sh" || die "the smoke test failed after the restore."
+  smoke_test || die "the smoke test failed after the restore."
 
   say "4. A backup of the restored database"
   # The next copy, and the off-site one, start from what is live now.
   local fresh
-  fresh=$(backup_now) || echo "WARNING: the backup after the restore failed: docker compose logs backup. Take one when it is fixed: docker compose run --rm backup now" >&2
-  [ -z "${fresh:-}" ] || echo "Kept $fresh."
+  if ! fresh=$(backup_now); then
+    printf '%s RESTORE from %s (kept %s), backup afterwards FAILED\n' "$(now_utc)" "$source" "$kept" >> "$HISTORY_FILE"
+    die "restored and running, but the backup afterwards failed, so the copies still start from before the restore. docker compose logs backup; when it is fixed: docker compose run --rm backup now"
+  fi
+  echo "Kept $fresh."
 
   printf '%s RESTORE from %s (kept %s)\n' "$(now_utc)" "$source" "$kept" >> "$HISTORY_FILE"
   say "Restored"

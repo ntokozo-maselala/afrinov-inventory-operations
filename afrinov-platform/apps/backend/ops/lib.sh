@@ -12,7 +12,6 @@ PLATFORM_DIR="$(cd "$BACKEND_DIR/../.." && pwd)"
 # Both are git-ignored; neither holds a secret.
 STATE_FILE="$OPS_DIR/.last-release"
 HISTORY_FILE="$OPS_DIR/release-history.log"
-API_URL="${AFRINOV_API_URL:-http://127.0.0.1:4000}"
 
 say() { printf '\n== %s\n' "$*"; }
 die() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
@@ -24,13 +23,36 @@ env_value() { # <KEY>
   grep -E "^$1=" "$BACKEND_DIR/.env" | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//" | tr -d '\r'
 }
 
-# The production files must be in use, or `docker compose` is not production's stack.
+# The production files must be in use, or `docker compose` is not production's
+# stack. Compose takes COMPOSE_FILE from the shell before .env, so the one in
+# effect is checked.
 require_production_compose() {
   [ -f "$BACKEND_DIR/.env" ] || die "no apps/backend/.env: this is not an installed server (deployment guide, Part 3)."
-  case "$(env_value COMPOSE_FILE)" in
+  case "${COMPOSE_FILE-$(env_value COMPOSE_FILE)}" in
     *docker-compose.prod.yml*) ;;
-    *) die "COMPOSE_FILE in apps/backend/.env does not include docker-compose.prod.yml (deployment guide, Part 3)." ;;
+    *) die "COMPOSE_FILE (in the shell, else apps/backend/.env) does not include docker-compose.prod.yml (deployment guide, Part 3)." ;;
   esac
+}
+
+# Nothing changed by hand, and nothing added: the image is built from the
+# checkout, untracked files included. Ignored files (.env, node_modules, the
+# state files, an evidence record) don't count.
+checkout_clean() { [ -z "$(git status --porcelain 2>/dev/null)" ]; }
+
+# The API of the stack `docker compose` runs here: AFRINOV_API_URL if given,
+# else the address Compose publishes the API on (127.0.0.1:4000 in production,
+# 4100 on a rehearsal beside it), so a check never reads another stack's API.
+api_url() {
+  if [ -n "${AFRINOV_API_URL:-}" ]; then printf '%s' "${AFRINOV_API_URL%/}"; return; fi
+  local published
+  published=$(docker compose port backend 4000 2>/dev/null | tail -n 1 | sed 's/^0\.0\.0\.0:/127.0.0.1:/')
+  printf 'http://%s' "${published:-127.0.0.1:4000}"
+}
+
+# The smoke test against this stack's API. <script> is a copy when the
+# checkout is about to change under it.
+smoke_test() { # [script]
+  AFRINOV_API_URL="$(api_url)" bash "${1:-$OPS_DIR/smoke-test.sh}"
 }
 
 # psql in the database container, as its own user, on its own database.
@@ -44,7 +66,7 @@ db_name() { docker compose exec -T db sh -c 'printf %s "$POSTGRES_DB"'; }
 wait_ready() { # [seconds]
   local limit=${1:-300} waited=0
   while [ "$waited" -lt "$limit" ]; do
-    if curl -fsS --max-time 5 "$API_URL/health/ready" >/dev/null 2>&1; then return 0; fi
+    if curl -fsS --max-time 5 "$(api_url)/health/ready" >/dev/null 2>&1; then return 0; fi
     sleep 5; waited=$((waited + 5))
   done
   return 1
@@ -69,7 +91,8 @@ backup_now() {
 # with it (backup/restore.sh), then puts it in place of the live database,
 # which is kept under <kept>: never dropped. The API and the backup service
 # must be stopped first. Both renames are one transaction, so there is never
-# a moment with no database under the live name.
+# a moment with no database under the live name: PostgreSQL refuses CREATE and
+# DROP DATABASE in a transaction, not a rename (rehearsed, VERIFICATION_EVIDENCE.md).
 restore_into_place() { # <latest | backup file> <kept>
   local live restored
   live=$(db_name) || return 1
