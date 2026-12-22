@@ -97,6 +97,11 @@ jobs:
       - run: npm test
       - run: npm run build
 
+      # ADR-088: the release scripts run on the server as an Admin (ops/deploy.sh,
+      # rollback.sh, smoke-test.sh, evidence.sh); ShellCheck is on the runner.
+      - name: Check the release scripts
+        run: shellcheck -x -s bash ops/*.sh
+
   migration-drift:
     name: 'Backend: migration drift and database integrity'
     needs: changes
@@ -239,3 +244,12 @@ jobs:
             psql -h localhost -U afrinov -d afrinov_test -tAc \
             "SELECT kind || ' ' || status || ' ' || offsite FROM backup_runs ORDER BY finished_at DESC LIMIT 2" | tee "$drill/runs.txt"
           printf 'RESTORE_TEST OK false\nBACKUP OK true\n' | diff - "$drill/runs.txt"
+
+      # ADR-088: the smoke test every release ends with (ops/deploy.sh), run
+      # against the built API on this database, as the server runs it.
+      - name: Smoke test of the built API
+        run: |
+          npm run build
+          NODE_ENV=test PORT=4000 node dist/index.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4000/health/ready > /dev/null 2>&1 && break; sleep 1; done
+          EXPECT_ENV=test ops/smoke-test.sh || { tail -n 40 "$RUNNER_TEMP/api.log"; exit 1; }

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-001</b></td>
 <td align="center"><b><i>Assumptions Register</i></b><br><i>Governance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-001 updated=2026-11-26 by="Ntokozo Maselala" body=1a217ba3a4cf -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-001 updated=2026-12-22 by="Ntokozo Maselala" body=e9ecb17138b7 -->
 
 # Assumptions Register
 
@@ -34,7 +34,7 @@ on for implementation.
 | A-12 | The role grants in `shared/permissions.ts` match how staff should work (e.g. technicians may issue to any recipient; every role can read all reports, unit costs and the full ledger) | Code; no business sign-off recorded | Medium — access too wide or too narrow | Unconfirmed — confirm with the business owner |
 | A-13 | Purchase orders need approval before processing (setting default on) and only approvers approve | Setting default in code; TD-003 | Medium — procurement flow | Unconfirmed — confirm with the business owner |
 | A-14 | Cut-over date, who signs off the reconciliation, and that the workbook is frozen after go-live | `07-data/migration-strategy.md`; root roadmap "Cutover and go-live" | High — data authority at go-live | Unconfirmed — business owner |
-| A-15 | Recovery targets RPO ≤ 24h and RTO ≤ 1 business day | Proposed default in `12-operations/disaster-recovery.md` | Medium | Unconfirmed — business owner and IT |
+| A-15 | Recovery targets RPO ≤ 24h and RTO ≤ 1 business day | `12-operations/disaster-recovery.md` | Medium | Confirmed — business owner, 22 December 2026 (ADR-088) |
 | A-16 | The issue and receive screens are usable on shop-floor devices (touch, shared terminals) | `09-frontend/interaction-model.md`; no device testing recorded | Medium — adoption | Unconfirmed — store controller, UAT |
 | A-17 | Incidents that could affect a stock balance are treated as high severity | `12-operations/incident-management.md`; no runbook | Low | Unconfirmed — engineering |
 | A-18 | The Milestone 0 stakeholder review took place and its outcome is as the implementation assumes | No record in the repository (`14-validation/stakeholder-review.md`) | Medium — scope | Unconfirmed — business owner |

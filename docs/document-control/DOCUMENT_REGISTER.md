@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-21 by="Ntokozo Maselala" body=e0931475a4af -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-22 by="Ntokozo Maselala" body=ce88e0c911ac -->
 
 # Document Register
 
@@ -19,13 +19,13 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 > Afrinov document control allocates numbers from the company register (the scheme behind
 > numbers such as AFRI-01D-10-01-088). Changing them is one edit to `register.json`.
 
-239 documents.
+240 documents.
 
 | ID | Title | Type | Last updated | By |
 |---|---|---|---|---|
-| AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 14/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-01-001 | [Business Capability Map](../../afrinov-docs/docs/01-product/capability-map.md) | Product | 11/12/2026 | Ntokozo Maselala |
@@ -121,16 +121,16 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-11-008 | [Test Traceability](../../afrinov-docs/docs/11-testing/test-traceability.md) | Testing | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-009 | [Testing Strategy](../../afrinov-docs/docs/11-testing/testing-strategy.md) | Testing | 27/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-11-010 | [Unit Testing](../../afrinov-docs/docs/11-testing/unit-testing.md) | Testing | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-12-001 | [Alerting](../../afrinov-docs/docs/12-operations/alerting.md) | Operations | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-12-002 | [Backup & Recovery](../../afrinov-docs/docs/12-operations/backup-and-recovery.md) | Operations | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-12-003 | [CI/CD](../../afrinov-docs/docs/12-operations/ci-cd.md) | Operations | 27/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-12-004 | [Deployment](../../afrinov-docs/docs/12-operations/deployment.md) | Operations | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-12-005 | [Disaster Recovery](../../afrinov-docs/docs/12-operations/disaster-recovery.md) | Operations | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-12-006 | [Environments](../../afrinov-docs/docs/12-operations/environments.md) | Operations | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-12-001 | [Alerting](../../afrinov-docs/docs/12-operations/alerting.md) | Operations | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-12-002 | [Backup & Recovery](../../afrinov-docs/docs/12-operations/backup-and-recovery.md) | Operations | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-12-003 | [CI/CD](../../afrinov-docs/docs/12-operations/ci-cd.md) | Operations | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-12-004 | [Deployment](../../afrinov-docs/docs/12-operations/deployment.md) | Operations | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-12-005 | [Disaster Recovery](../../afrinov-docs/docs/12-operations/disaster-recovery.md) | Operations | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-12-006 | [Environments](../../afrinov-docs/docs/12-operations/environments.md) | Operations | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-007 | [Error Handling and User Feedback](../../afrinov-docs/docs/12-operations/error-handling.md) | Operations | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-008 | [Incident Management](../../afrinov-docs/docs/12-operations/incident-management.md) | Operations | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-009 | [Logging](../../afrinov-docs/docs/12-operations/logging.md) | Operations | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-12-010 | [Monitoring](../../afrinov-docs/docs/12-operations/monitoring.md) | Operations | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-12-010 | [Monitoring](../../afrinov-docs/docs/12-operations/monitoring.md) | Operations | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-011 | [Reverse Proxy](../../afrinov-docs/docs/12-operations/reverse-proxy.md) | Operations | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-001 | [Branching Strategy](../../afrinov-docs/docs/13-project-management/branching-strategy.md) | Project Management | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-002 | [Coding Standards](../../afrinov-docs/docs/13-project-management/coding-standards.md) | Project Management | 26/11/2026 | Ntokozo Maselala |
@@ -139,7 +139,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-13-005 | [Development Workflow](../../afrinov-docs/docs/13-project-management/development-workflow.md) | Project Management | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-006 | [Developer Onboarding](../../afrinov-docs/docs/13-project-management/onboarding.md) | Project Management | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-007 | [Pull Request Guidelines](../../afrinov-docs/docs/13-project-management/pull-request-guidelines.md) | Project Management | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-13-008 | [Release Process](../../afrinov-docs/docs/13-project-management/release-process.md) | Project Management | 27/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-13-008 | [Release Process](../../afrinov-docs/docs/13-project-management/release-process.md) | Project Management | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-009 | [Afrinov Inventory Platform: Stores and Projects Materials Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/materials-sections-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-010 | [Afrinov Inventory Platform: Procurement Alignment Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/procurement-alignment-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-011 | [Afrinov Inventory Platform: Procurement Workflow Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/procurement-workflow-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
@@ -227,19 +227,19 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-DOC-003 | [Afrinov Documentation Style Guide](STYLE_GUIDE.md) | Style Guide | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-DOC-004 | [Documentation Standardisation Report](STANDARDISATION_REPORT.md) | Document Control | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-001 | [Engineering baseline assessment](../engineering/BASELINE_ASSESSMENT.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-002 | [CI/CD architecture](../engineering/CI_CD_ARCHITECTURE.md) | Engineering Assurance | 27/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-002 | [CI/CD architecture](../engineering/CI_CD_ARCHITECTURE.md) | Engineering Assurance | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-003 | [Database assurance](../engineering/DATABASE_ASSURANCE.md) | Engineering Assurance | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-004 | [Exceptions register](../engineering/EXCEPTIONS.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-005 | [Implementation roadmap](../engineering/IMPLEMENTATION_ROADMAP.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-005 | [Implementation roadmap](../engineering/IMPLEMENTATION_ROADMAP.md) | Engineering Assurance | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-006 | [Quality gates](../engineering/QUALITY_GATES.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-007 | [Engineering assurance](../engineering/README.md) | Index | 30/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-008 | [Risk register](../engineering/RISK_REGISTER.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-009 | [Security controls](../engineering/SECURITY_CONTROLS.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-008 | [Risk register](../engineering/RISK_REGISTER.md) | Engineering Assurance | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-009 | [Security controls](../engineering/SECURITY_CONTROLS.md) | Engineering Assurance | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-ENG-010 | [Testing guide](../engineering/TESTING_GUIDE.md) | Engineering Assurance | 14/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-011 | [Verification evidence](../engineering/VERIFICATION_EVIDENCE.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-012 | [Production readiness assessment](../engineering/PRODUCTION_READINESS_ASSESSMENT.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-013 | [Remediation plan](../engineering/REMEDIATION_PLAN.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-ENG-014 | [Readiness evidence report](../engineering/READINESS_EVIDENCE_REPORT.md) | Engineering Assurance | 21/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-011 | [Verification evidence](../engineering/VERIFICATION_EVIDENCE.md) | Engineering Assurance | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-012 | [Production readiness assessment](../engineering/PRODUCTION_READINESS_ASSESSMENT.md) | Engineering Assurance | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-013 | [Remediation plan](../engineering/REMEDIATION_PLAN.md) | Engineering Assurance | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-ENG-014 | [Readiness evidence report](../engineering/READINESS_EVIDENCE_REPORT.md) | Engineering Assurance | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-001 | [Afrinov Inventory & Operations Platform](../../README.md) | Repository Overview | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-002 | [Afrinov Inventory & Operations Platform — Documentation](../../afrinov-docs/docs/README.md) | Index | 06/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-GEN-003 | [Architecture & Product Decision Log](../../decision-log.md) | Decision Records | 26/11/2026 | Ntokozo Maselala |
@@ -249,19 +249,20 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-GEN-007 | [SAP → Afrinov Mapping: What to Adopt](../../sap-lessons-for-afrinov.md) | General | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-008 | [Task Context](../../task_context.md) | General | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-009 | [Afrinov Inventory Platform: Workbook Replacement Roadmap](../../workbook-replacement-roadmap.md) | Roadmap | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-GEN-010 | [Changelog](../../CHANGELOG.md) | General | 21/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-010 | [Changelog](../../CHANGELOG.md) | General | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-011 | [Job cards review: the system as it is](../proposals/2026-12-job-cards/00-as-is.md) | General | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-012 | [Job cards review: the models](../proposals/2026-12-job-cards/01-models.md) | General | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-013 | [Job cards review: the plan](../proposals/2026-12-job-cards/02-plan.md) | General | 14/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-001 | [Defect register](../quality-assurance/DEFECT_REGISTER.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-002 | [Quality assurance](../quality-assurance/README.md) | Index | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-003 | [System verification and release assessment](../quality-assurance/RELEASE_ASSESSMENT.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-004 | [Requirements traceability](../quality-assurance/REQUIREMENTS_TRACEABILITY.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-014 | [OPS-01: from no production evidence to a host-only checklist](../proposals/2026-12-ops-01/plan.md) | General | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-001 | [Defect register](../quality-assurance/DEFECT_REGISTER.md) | Quality Assurance | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-002 | [Quality assurance](../quality-assurance/README.md) | Index | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-003 | [System verification and release assessment](../quality-assurance/RELEASE_ASSESSMENT.md) | Quality Assurance | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-004 | [Requirements traceability](../quality-assurance/REQUIREMENTS_TRACEABILITY.md) | Quality Assurance | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-005 | [System inventory](../quality-assurance/SYSTEM_INVENTORY.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-006 | [Test execution report](../quality-assurance/TEST_EXECUTION_REPORT.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-007 | [Master test plan](../quality-assurance/TEST_PLAN.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-008 | [Requirements catalogue](../quality-assurance/REQUIREMENTS_CATALOGUE.md) | Quality Assurance | 20/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-009 | [Requirements traceability matrix](../quality-assurance/REQUIREMENTS_MATRIX.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-008 | [Requirements catalogue](../quality-assurance/REQUIREMENTS_CATALOGUE.md) | Quality Assurance | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-009 | [Requirements traceability matrix](../quality-assurance/REQUIREMENTS_MATRIX.md) | Quality Assurance | 22/12/2026 | Ntokozo Maselala |
 
 ## Retired IDs
 

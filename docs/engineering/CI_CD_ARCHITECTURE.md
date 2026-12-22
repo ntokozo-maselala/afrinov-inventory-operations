@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-002</b></td>
 <td align="center"><b><i>CI/CD architecture</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-002 updated=2026-11-27 by="Ntokozo Maselala" body=84df098f8c92 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-002 updated=2026-12-22 by="Ntokozo Maselala" body=ccef3c680abe -->
 
 # CI/CD architecture
 
@@ -37,11 +37,15 @@ The workstream maps onto the staged pipeline model as follows.
   eleven are required checks on `main` (see "Branch protection" below).
 - **Stage C — main-branch verification.** The same workflows re-run on `push`
   to `main`, so the merged commit is verified, not just the PR head.
-- **Stages D–F — staging, production, post-deployment.** **Not implemented.**
-  There is no deployment workflow, no staging environment, and no artifact
-  registry in this repository. These are recorded as OPS-01 and are the reason
-  the system is not claimed to be production-ready. See
-  `IMPLEMENTATION_ROADMAP.md` for what each would require.
+- **Stages D–F — staging, production, post-deployment.** **On the server, not
+  in CI** (ADR-088). A release is a tag on `main`, installed by
+  `ops/deploy.sh` on the server: checks, a backup, the install, a smoke test,
+  the way back (`ops/rollback.sh`). The rehearsal stack of the deployment
+  guide, Part 9, is the staging environment. CI checks the scripts with
+  ShellCheck (`checks`) and runs the release's smoke test against the built
+  API (`integration`). There is no artifact registry: the server builds its
+  images and keeps the previous release's for going back. Not yet run on a
+  production host (OPS-01).
 
 ## Design choices
 

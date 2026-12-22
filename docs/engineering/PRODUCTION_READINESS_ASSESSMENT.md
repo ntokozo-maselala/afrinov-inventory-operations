@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-012</b></td>
 <td align="center"><b><i>Production readiness assessment</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-12-21 by="Ntokozo Maselala" body=ed830c77a6f7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-012 updated=2026-12-22 by="Ntokozo Maselala" body=9bb46fec59cf -->
 
 # Production readiness assessment
 
@@ -31,6 +31,7 @@ first still blocks:
 
 1. **OPS-01:** there is no evidence from a production host: no installed instance,
    no restore test there, no agreed RPO/RTO, no proven alerting.
+   *Narrowed on 22 December 2026 (ADR-088): recovery objectives agreed (RPO 24 hours, RTO one working day); release, rollback and restore scripts built and rehearsed on an isolated stack; the database-down alert opened and cleared in log mode (`VERIFICATION_EVIDENCE.md`, OPS-01 rehearsal). Email delivery through Microsoft Graph and the Azure availability test are not yet shown. What remains needs the server: the install, a restore there, and alerts delivered there.*
 2. ~~**SEC-07:** a real bootstrap admin password is in the public repository's
    history, and nobody has recorded that it was rotated wherever it was used.~~
    **Closed** 2026-12-21: no local database accepts it, and the owner confirmed
@@ -67,10 +68,10 @@ the [readiness evidence report](READINESS_EVIDENCE_REPORT.md).
 | Performance | **Adequate for the expected load** | p50 10 ms, p95 56 ms, p99 290 ms over 426 requests; first load 147 kB + 258 kB, heavy libraries on demand | No load test; rate limits per process | Unknown beyond a handful of users | None |
 | Reliability | **Meets in code** | Health and readiness separate; 503 for a lost database, 429 for throttling; idempotency on writes; no automatic retry of a mutation | Production behaviour unobserved | — | Shown only in production (OPS-01) |
 | Configuration | **Meets** | `.env.example` matches the 17 variables read; production refuses insecure secrets, unknown `NODE_ENV` and `CORS_ALLOW_ANY`; loopback-only ports in both Compose files | `TRUST_PROXY` must be set at deployment (SEC-05) | A forgotten deployment setting | Covered by `deployment.md` Part 3 |
-| Deployment readiness | **Not shown** | A step-by-step guide (`deployment.md`), Docker image on Node 24 as a non-root user | No deployment workflow, no tag, no installed host | Manual steps can be missed | **Blocks** (OPS-01) |
-| Observability | **Partly** | Structured logs with request ids; refusal events to alert on (`stock-floor-refused`, `ledger-drift`); Dashboard cards for backups and stock checks | No alerting set up or proven | A failure noticed late | **Blocks** (OPS-01) |
+| Deployment readiness | **Built and rehearsed; not shown on the host** | A step-by-step guide (`deployment.md`), Docker image on Node 24 as a non-root user; `ops/deploy.sh` checks, backs up, installs and smoke-tests a tagged version, and `ops/rollback.sh` undoes one (ADR-088), rehearsed 2026-12-22 | No installed host | Manual steps can be missed | **Blocks** (OPS-01) |
+| Observability | **Built; delivery not shown on the host** | Structured logs with request ids; the API emails the Admins when the database, server errors, page speed, the stock floor, backups or the stock check go wrong, and an Azure availability test watches from outside (ADR-088); Dashboard cards | Email delivery and the outside test shown only on the host | A failure noticed late | **Blocks** (OPS-01) |
 | Documentation | **Meets** | Deployment, backup, reverse proxy and recovery procedures; registers kept current; this review's corrections | O4–O11 (standardisation) | Low | None |
-| Operational recovery | **Built, not proven in production** | Backup service with encryption and off-site copy; restore test in CI; rollback and forward-recovery steps in `deployment.md` ("Installing a new version", "When something goes wrong") | A restore on the production host, signed off | Recovery untested where it matters | **Blocks** (OPS-01) |
+| Operational recovery | **Rehearsed, not proven in production** | Backup service with encryption and off-site copy; restore test in CI; RPO 24 hours and RTO one working day agreed; `ops/restore.sh` and `ops/rollback.sh` rehearsed end to end on an isolated stack, a deleted database included (2026-12-22) | A restore on the production host, signed off | Recovery untested where it matters | **Blocks** (OPS-01) |
 
 ## Before a production release
 
@@ -85,7 +86,8 @@ the [readiness evidence report](READINESS_EVIDENCE_REPORT.md).
 4. **Install on the production host** by `deployment.md` Parts 1–9, `TRUST_PROXY`
    set, and record the result.
 5. **Prove recovery there**: a backup, an off-site copy and a restore test signed
-   off (`deployment.md` Part 8; `backup-and-recovery.md`); agree RPO and RTO.
+   off (`deployment.md` Part 8; `backup-and-recovery.md`), against the RPO and
+   RTO agreed on 22 December 2026 (ADR-088).
 6. **Prove alerting**: someone is told when backups fail, the stock check fails or
    the API stops.
 7. **Decide or accept the P2 items** in the remediation plan, writing down any risk
@@ -146,7 +148,7 @@ the [readiness evidence report](READINESS_EVIDENCE_REPORT.md).
 | PRR-06 (fixture values) | Partly completed |
 | Load test, penetration test | Not attempted |
 | Browser tests on a developer machine | Completed 2026-11-30 at `9dfe496`: 8 / 8 ([evidence report](READINESS_EVIDENCE_REPORT.md)) |
-| OPS-01 evidence | Blocked: needs a production host |
+| OPS-01 evidence | Partly completed 2026-12-22: objectives agreed, alerting, releases and recovery built and rehearsed (ADR-088). The rest blocked: needs a production host |
 | Branch protection on `main` (GATE-02) | Completed 2026-11-27: eleven required checks (PR #220, PR #221, then the setting) |
 | SEC-07 | Completed 2026-12-21: no local database accepts the value; never installed or reused elsewhere (owner); EX-01 |
 | Committing this branch and opening its pull request | Completed: PR #220 |
