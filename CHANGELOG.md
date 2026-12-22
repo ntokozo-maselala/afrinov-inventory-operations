@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-010</b></td>
 <td align="center"><b><i>Changelog</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-14 by="Ntokozo Maselala" body=95018b327fba -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-21 by="Ntokozo Maselala" body=0a7570783ae8 -->
 
 # Changelog
 
@@ -147,8 +147,9 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
   named `Backend: …` / `Frontend: …`. `main` is protected and requires all eleven
   CI checks, so nothing merges with failing tests, a migration that drifts or a
   newly introduced secret (GATE-02, PRs #220 and #221). The secret scan's
-  baseline still allows the one known password in history, which has to be
-  rotated (SEC-07).
+  baseline still allows the one known password in history. No account in
+  any local database checked on 21 December 2026 accepts it, and the owner
+  reports no other use (SEC-07, closed).
 - A production build no longer contains the demo's in-memory mock data: the
   `mockApi` and `mockReceipts` chunks (about 30 kB) are left out, and only a
   169-byte refusal stays. The demo bundle (`npm run build:frontend-only`) and a

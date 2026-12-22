@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-009</b></td>
 <td align="center"><b><i>Security controls</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-11-27 by="Ntokozo Maselala" body=7bed7efca33b -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-12-21 by="Ntokozo Maselala" body=e080d3567973 -->
 
 # Security controls
 
@@ -107,7 +107,7 @@ could leave a balance pointing at a deleted item. Fixed by migration
 orphan rows exist and is verified by the new CI drift gate. See
 `DATABASE_ASSURANCE.md`.
 
-### SEC-07 — Committed bootstrap admin password in history (OPEN — action required)
+### SEC-07 — Committed bootstrap admin password in history (CLOSED 2026-12-21)
 
 A gitleaks scan over full history found a real credential:
 
@@ -133,6 +133,30 @@ A gitleaks scan over full history found a real credential:
 3. Confirm the same value is not reused for any other account, service, or
    environment.
 4. Record the outcome in `EXCEPTIONS.md`.
+
+**Outcome (2026-12-21).** Steps 1 to 4 are done:
+
+1. Every database in the six PostgreSQL containers on the development machine
+   (the test server, the development database holding the stock import, the
+   rehearsal, the presentation and two demo databases) was checked, read-only:
+   each account's bcrypt hash was compared with the committed value. No account
+   accepts it. The comparison was
+   shown to work: it matches a fresh hash of the value and refuses a wrong one.
+2. There was nothing to rotate: the owner confirmed the app was never installed
+   on any other machine or server.
+3. The owner confirmed the value was never used for any other account or
+   service.
+4. EX-01 records it as accepted.
+
+The value stays in public history. What closes the risk is the scope above:
+no database checked accepts it, and on the owner's word it was used nowhere
+else. The baseline keeps suppressing that one finding. A production install
+seeds its admin from a new random `SEED_ADMIN_PASSWORD` (`openssl rand`,
+`deployment.md` Part 3), never the committed value. The seed doesn't force a
+change of that password: the operator changes it at first sign-in
+(`deployment.md`, 7.1). EX-01 is reviewed by 2027-06-21, or at the first
+production install if sooner. The check itself is in `VERIFICATION_EVIDENCE.md`
+("SEC-07 check, 2026-12-21").
 
 Rewriting public Git history is **not** recommended here: the value has already
 been disclosed, history rewriting is disruptive to every clone, and rotation is
@@ -204,7 +228,7 @@ name.
 
 ### What is still open
 
-SEC-07 (rotate the password in history, owner), **OPS-01**
+**OPS-01**
 (no production-host evidence: install, restore test, alerting; a release
 blocker, operational rather than a security control), the rest of SEC-03 (the
 API's database role), SEC-05, SEC-06, TD-006 and TD-014. GATE-02 is closed:

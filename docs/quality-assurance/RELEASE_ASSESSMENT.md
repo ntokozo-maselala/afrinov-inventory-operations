@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-21 by="Ntokozo Maselala" body=897f48712956 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-21 by="Ntokozo Maselala" body=51aa58f92844 -->
 
 # System verification and release assessment
 
@@ -56,14 +56,17 @@ The verdict doesn't change, for the reasons ENG-012 gives. They are outside
 the code, and this verification can't close them:
 
 1. **OPS-01:** nothing is installed, restored or watched on a production host.
-2. **SEC-07:** the bootstrap admin password in the public history has no
-   recorded rotation.
+2. ~~**SEC-07:** the bootstrap admin password in the public history has no
+   recorded rotation.~~ **Closed** on 21 December 2026: every database on the
+   development machine was checked and no account accepts it, and the owner
+   confirmed the app was never installed elsewhere and the password never
+   used elsewhere (`EXCEPTIONS.md`, EX-01). OPS-01 alone now blocks.
 
 QA-01 and QA-02 were fixed on 18 December 2026, at the owner's request, with
 regression tests that fail on the old code; they leave the verdict as it was.
 
-**What would change the verdict.** With OPS-01 and SEC-07 done (QA-01/02
-are fixed), the release becomes **CONDITIONALLY READY**. It is conditional on the
+**What would change the verdict.** With OPS-01 done (SEC-07 is closed and
+QA-01/02 are fixed), the release becomes **CONDITIONALLY READY**. It is conditional on the
 owner accepting:
 
 - RQ-1 to RQ-5: the open time rules;
@@ -133,7 +136,7 @@ and the routes decoding a path differently.
 - Injection strings caused nothing: queries are bound or go through Prisma.
 - Headers and CORS are correct, and there are no vulnerable dependencies.
 
-Still open from earlier reviews: SEC-07 (High), SEC-06 (token storage), SEC-03
+Still open from earlier reviews: SEC-06 (token storage), SEC-03
 (the owner role on the database), SEC-05 (proxy setting at deployment) and
 TD-014 (reads open to any signed-in person).
 
@@ -195,9 +198,10 @@ ENG-012's table stands. This verification changes only these rows:
 
 In order:
 
-1. **SEC-07, OPS-01** (owner, operator): as in ENG-012.
-2. **QA-01, QA-02** (engineering, P2): done on 18 December 2026; merge the
-   fix with its regression tests.
+1. **OPS-01** (owner, operator): as in ENG-012. **SEC-07**: closed on
+   21 December 2026 (EX-01).
+2. **QA-01, QA-02** (engineering, P2): done on 18 December 2026, merged
+   with their regression tests in PR #253.
 3. **QA-06**: closed with tests on 19 December 2026 (Playwright specs for
    BP-02, BP-03, BP-09 and BP-11). **QA-09**: fixed on 19 December 2026
    (a transaction now has 15 s, not 5).
@@ -210,5 +214,5 @@ In order:
    controlled documents; rebuild the matrix at each release with
    `npm run docs:requirements`). **QA-08**: closed on 19 December 2026 (targets agreed;
    the check runs at the rehearsal: deployment guide, Part 9, step 3).
-7. Merge PR #253. Its race and regression tests already pass in CI on the
-   PR (CI on `3130af58` (PR #253): 698 integration tests); merging runs them on `main` too.
+7. ~~Merge PR #253.~~ **Done** on 21 December 2026 (`1ecaaa3d`); every
+   workflow passed on `main` at that commit.

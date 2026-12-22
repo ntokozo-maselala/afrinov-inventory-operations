@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-013</b></td>
 <td align="center"><b><i>Remediation plan</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-11-30 by="Ntokozo Maselala" body=cee21d67c065 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-12-21 by="Ntokozo Maselala" body=3d62e9155fcc -->
 
 # Remediation plan
 
@@ -73,14 +73,15 @@ only. Containers already running keep their old ports until they are recreated.
 
 ### P0
 
-None open in the code. SEC-07 would be P0 if the committed password is still in use
-anywhere; that can only be known by the owner (below).
+None open. SEC-07 would have been P0 had the committed password still been in
+use. On 2026-12-21 no local database accepted it, and the owner confirmed no
+other use (below).
 
 ### P1 — before a production release
 
 | Item | Why | Done when | Needs |
 |---|---|---|---|
-| **SEC-07** rotate the bootstrap password from history | It is readable by anyone in the public repository | The account is rotated or removed wherever it was used; recorded in `EXCEPTIONS.md` | Owner action |
+| ~~**SEC-07** rotate the bootstrap password from history~~ **Done** 2026-12-21 | It is readable by anyone in the public repository | No local database accepts it; the owner confirmed it was never used elsewhere and the app never installed elsewhere; recorded in `EXCEPTIONS.md` (EX-01) | — |
 | **OPS-01** production evidence | No production host, restore or alerting has been shown | `deployment.md` Parts 1–9 done on the real host; a restore test signed off; RPO/RTO agreed; alerting proven | Owner and operator; a host |
 
 Done since the review: the branch merged (PR #220), and GATE-02 / PRR-01 closed:
