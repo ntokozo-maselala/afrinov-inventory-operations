@@ -88,8 +88,8 @@ main() {
   fi
 
   # Only the scripts run on the server need these; the system already runs.
-  (cd "$PLATFORM_DIR" && npm ci --no-audit --no-fund) \
-    || echo "WARNING: npm ci failed (the network?). The system runs; run npm ci in afrinov-platform before using npm run check:* or alerts." >&2
+  install_dependencies \
+    || echo "WARNING: npm ci failed (the network?). The system runs; before using npm run check:* or alerts, run in afrinov-platform: npm ci && npm run db:generate --workspace=@afrinov/backend" >&2
 
   printf '%s ROLLBACK to %s from backup %s (kept %s)\n' "$(now_utc)" "$target" "$backup" "$kept" >> "$HISTORY_FILE"
   rm -f "$STATE_FILE"

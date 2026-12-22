@@ -100,7 +100,7 @@ main() {
   step="checking out $ref"
   git checkout --quiet --detach "$target"
   step="npm ci"
-  (cd "$PLATFORM_DIR" && npm ci --no-audit --no-fund)
+  install_dependencies
   step="building and starting the API"
   docker compose up -d --build
   step="waiting for the API to be ready"

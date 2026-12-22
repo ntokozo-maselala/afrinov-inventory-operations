@@ -113,6 +113,12 @@ prune_kept_images() { # <commit>...
   done
 }
 
+# The server's own copy of the code's dependencies, for the scripts run on it
+# (check:*, import:workbook, alerts). The containers build their own.
+install_dependencies() {
+  (cd "$PLATFORM_DIR" && npm ci --no-audit --no-fund && npm run -s db:generate --workspace=@afrinov/backend >/dev/null)
+}
+
 confirm() { # <question> <answer to type>
   [ "${ASSUME_YES:-}" = 1 ] && return 0
   local reply
