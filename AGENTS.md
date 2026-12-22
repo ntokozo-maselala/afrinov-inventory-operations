@@ -568,7 +568,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
   backup and restore test after the integration tests. The key and the
   off-site access live in `apps/backend/secrets/`, which `.dockerignore` keeps
   out of every image; the backend `checks` job builds the image and fails if
-  they get in, and a change to `.dockerignore` runs it.
+  they get into any layer, and a change to `.dockerignore` runs it.
 - **The API emails its own alerts; releases go through `ops/` (ADR-088).**
   `modules/alerts` checks every five minutes what the API can see and emails
   the `ALERT_TO` addresses (both Admins) through Microsoft Graph (never SMTP with a password), or logs the

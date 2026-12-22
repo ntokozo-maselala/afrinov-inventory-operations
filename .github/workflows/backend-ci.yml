@@ -14,6 +14,7 @@ on:
       - 'afrinov-platform/package.json'
       - 'afrinov-platform/package-lock.json'
       - 'afrinov-platform/.dockerignore'
+      - 'afrinov-platform/apps/frontend/package.json'
       - '.github/workflows/backend-ci.yml'
 
 concurrency:
@@ -60,7 +61,7 @@ jobs:
           printf '%s\n' "$changed"
           # From a here-string, not a pipe: with pipefail, grep -q stopping at
           # the first match could fail the writer and read as no match.
-          if grep -qE '^(afrinov-platform/apps/backend/|afrinov-platform/package(-lock)?\.json$|afrinov-platform/\.dockerignore$|\.github/workflows/backend-ci\.yml$)' <<< "$changed"; then
+          if grep -qE '^(afrinov-platform/apps/backend/|afrinov-platform/package(-lock)?\.json$|afrinov-platform/\.dockerignore$|afrinov-platform/apps/frontend/package\.json$|\.github/workflows/backend-ci\.yml$)' <<< "$changed"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "Nothing the backend jobs test changed; they are skipped."
@@ -104,25 +105,38 @@ jobs:
         run: shellcheck -x -s bash ops/*.sh
 
       # The production image, built as the server builds it (docker compose,
-      # context afrinov-platform). The backup key's folder, apps/backend/secrets/,
-      # must reach neither stage: .dockerignore leaves it out. A probe file
-      # stands in for the key.
+      # context afrinov-platform; it reads apps/frontend/package.json too, so a
+      # change there runs this). The backup key's folder, apps/backend/secrets/,
+      # must reach no layer of either stage: .dockerignore leaves it out. Probe
+      # files carry the real names (backup_key, rclone.conf, ADR-037) and one
+      # other, so only a rule that leaves out the whole folder passes. Every
+      # saved layer is listed, so a file a later step deletes is still found.
       - name: Build the production image, without secrets
         working-directory: afrinov-platform
         run: |
           mkdir -p apps/backend/secrets
-          echo "CI probe, not a secret" > apps/backend/secrets/ci-probe
+          for probe in backup_key rclone.conf ci-probe; do
+            echo "CI probe, not a secret" > "apps/backend/secrets/$probe"
+          done
+          layers=$(mktemp -d)
           for target in build runtime; do
             docker build --quiet --target "$target" --tag "afrinov-backend-$target:ci" -f apps/backend/Dockerfile . > /dev/null
-            found=$(docker run --rm --user root --entrypoint sh "afrinov-backend-$target:ci" \
-              -c 'find / -xdev -name ci-probe 2>/dev/null')
+            rm -rf "${layers:?}"/*
+            docker save "afrinov-backend-$target:ci" | tar -x -C "$layers"
+            listing=$(find "$layers" -type f -exec sh -c 'tar -tf "$1" 2>/dev/null' _ {} \;)
+            if ! printf '%s\n' "$listing" | grep -q 'apps/backend/'; then
+              echo "::error::could not list the $target stage's layers"
+              exit 1
+            fi
+            found=$(printf '%s\n' "$listing" | grep 'apps/backend/secrets' || true)
             if [ -n "$found" ]; then
-              echo "::error::apps/backend/secrets/ reached the $target stage ($found): check afrinov-platform/.dockerignore"
+              echo "::error::apps/backend/secrets/ reached a layer of the $target stage: check afrinov-platform/.dockerignore"
+              printf '%s\n' "$found"
               exit 1
             fi
           done
-          rm -rf apps/backend/secrets
-          echo "The image builds, and apps/backend/secrets/ stays out of both stages."
+          rm -rf apps/backend/secrets "$layers"
+          echo "The image builds, and apps/backend/secrets/ reaches no layer of either stage."
 
   migration-drift:
     name: 'Backend: migration drift and database integrity'

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-002 updated=2026-12-22 by="Ntokozo Maselala" body=e0743eca8d19 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-002 updated=2026-12-22 by="Ntokozo Maselala" body=1297d02bbdb2 -->
 
 # CI/CD architecture
 
@@ -43,7 +43,7 @@ The workstream maps onto the staged pipeline model as follows.
   the way back (`ops/rollback.sh`). The rehearsal stack of the deployment
   guide, Part 9, is the staging environment. CI checks the scripts with
   ShellCheck and builds the production image, failing if the backup key's
-  folder (`apps/backend/secrets/`) reaches it (`checks`), and runs the release's smoke test against the built
+  folder (`apps/backend/secrets/`) reaches any of its layers (`checks`), and runs the release's smoke test against the built
   API (`integration`). There is no artifact registry: the server builds its
   images and keeps the previous release's for going back. Not yet run on a
   production host (OPS-01).
