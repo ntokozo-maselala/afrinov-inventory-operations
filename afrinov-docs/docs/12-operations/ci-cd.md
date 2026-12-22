@@ -7,17 +7,17 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-003 updated=2026-12-22 by="Ntokozo Maselala" body=e1405d1f6949 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-003 updated=2026-12-22 by="Ntokozo Maselala" body=ee247ef9b1bf -->
 
 # CI/CD
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** branch `ci/gate-02-required-checks`, 2026-11-27; the release scripts' ShellCheck and the smoke test (ADR-088) against `74e1e685` (PR #256), 2026-12-22
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** branch `ci/gate-02-required-checks`, 2026-11-27; the release scripts' ShellCheck and the smoke test (ADR-088) against `74e1e685` (PR #256); the image build and the `.dockerignore` trigger against branch `ci/backend-image-dockerignore`, 2026-12-22
 
 ## CI (implemented, GitHub Actions)
 | Workflow | Runs on | Steps |
 |---|---|---|
-| `backend-ci.yml` → job **changes** ("Backend: what changed") | Every pull request; pushes to `main` touching `apps/backend`, the workspace manifests or the workflow | `git diff` of the pull request against its base: did `apps/backend`, the workspace manifests or the workflow change? Fails open (anything it can't tell runs everything) |
-| `backend-ci.yml` → job **checks** ("Backend: typecheck, lint, unit tests, build") | After **changes**, when it says the backend changed; otherwise skipped, which counts as a pass | Node 24; `npm ci` at the workspace root; `prisma generate`; `npm run typecheck`, `lint`, `test`, `build` |
+| `backend-ci.yml` → job **changes** ("Backend: what changed") | Every pull request; pushes to `main` touching `apps/backend`, the workspace manifests, `afrinov-platform/.dockerignore`, `apps/frontend/package.json` (the image reads it) or the workflow | `git diff` of the pull request against its base: did `apps/backend`, the workspace manifests, `.dockerignore`, `apps/frontend/package.json` or the workflow change? Fails open (anything it can't tell runs everything) |
+| `backend-ci.yml` → job **checks** ("Backend: typecheck, lint, unit tests, build") | After **changes**, when it says the backend changed; otherwise skipped, which counts as a pass | Node 24; `npm ci` at the workspace root; `prisma generate`; `npm run typecheck`, `lint`, `test`, `build`; ShellCheck over `ops/`; the production image built as the server builds it, failing if a file in `apps/backend/secrets/` (probed as `backup_key`, `rclone.conf` and one other) reaches any layer of either stage |
 | `backend-ci.yml` → job **migration-drift** ("Backend: migration drift and database integrity") | As **checks** | `postgres:16-alpine` service; `prisma migrate deploy` on an empty database, then `prisma migrate diff --exit-code` |
 | `backend-ci.yml` → job **integration** ("Backend: integration tests (real Postgres)") | As **checks** | Node 24; `postgres:16-alpine` service; random `JWT_SECRET` and `SEED_ADMIN_PASSWORD` generated and masked; `prisma generate`; `prisma migrate deploy`; `npm run db:seed`; `npm run test:integration`; backup and restore drill; the release smoke test (`ops/smoke-test.sh`) against the built API |
 | `frontend-ci.yml` → job **changes** ("Frontend: what changed") | Every pull request; pushes to `main` touching `apps/frontend`, `apps/backend`, the workspace manifests or the workflow | As the backend's, for those paths (the browser tests run against the backend, so a backend change runs them) |

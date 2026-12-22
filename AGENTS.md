@@ -565,7 +565,10 @@ Use these forms; the older spellings still work but are deprecated or removed.
   site and records each run in `backup_runs`, which the app only reads
   (`GET /backups/status`). A new table is in every backup automatically; if a
   migration changes the table count a lot, check `BACKUP_MIN_TABLES`. CI runs a
-  backup and restore test after the integration tests.
+  backup and restore test after the integration tests. The key and the
+  off-site access live in `apps/backend/secrets/`, which `.dockerignore` keeps
+  out of every image; the backend `checks` job builds the image and fails if
+  they get into any layer, and a change to `.dockerignore` runs it.
 - **The API emails its own alerts; releases go through `ops/` (ADR-088).**
   `modules/alerts` checks every five minutes what the API can see and emails
   the `ALERT_TO` addresses (both Admins) through Microsoft Graph (never SMTP with a password), or logs the
