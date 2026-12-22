@@ -6,12 +6,13 @@ import { DEFAULT_BANDS, type StatusBands } from '../lib/stockStatus';
 
 const KEYS = ['inventory.urgentBelowPercent', 'inventory.warningBelowPercent'] as const;
 
-export function useStatusBands(): StatusBands {
+/** The bands, and `reload` to read them again (the Dashboard's Refresh). */
+export function useStatusBands(): StatusBands & { reload: () => void } {
   const values = useApi<Record<string, unknown>>(`/settings/values?keys=${KEYS.join(',')}`);
   const urgent = Number(values.data?.[KEYS[0]] ?? DEFAULT_BANDS.urgentBelowPercent);
   const warning = Number(values.data?.[KEYS[1]] ?? DEFAULT_BANDS.warningBelowPercent);
   const urgentBelowPercent = Number.isFinite(urgent) ? urgent : DEFAULT_BANDS.urgentBelowPercent;
   // As the rule grades it: warning is never below urgent.
   const warningBelowPercent = Math.max(Number.isFinite(warning) ? warning : DEFAULT_BANDS.warningBelowPercent, urgentBelowPercent);
-  return { urgentBelowPercent, warningBelowPercent };
+  return { urgentBelowPercent, warningBelowPercent, reload: values.reload };
 }

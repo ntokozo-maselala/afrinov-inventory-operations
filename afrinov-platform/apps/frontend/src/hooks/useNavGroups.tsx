@@ -39,19 +39,21 @@ export function useNavGroups(): NavGroup[] {
 
   // In the order the work happens: the store counter first, then reports,
   // then the lists the counter work draws on. Actions show only to the roles
-  // the server lets do them (see PERMISSION_ROLES).
+  // the server lets do them (see PERMISSION_ROLES), and the stock lists and
+  // reports only to those who may read them (reports:view): HR and Supervisor
+  // don't, so they never open a page that can only say no.
   const allGroups: NavGroup[] = [
     {
       title: 'Overview',
       items: [
-        { to: '/', label: 'Dashboard', end: true, icon: <Icon.Home /> },
+        { to: '/', label: 'Dashboard', end: true, icon: <Icon.Home />, permissions: ['reports:view'] },
       ],
     },
     {
       title: 'Store',
       items: [
         // `end`: Stock is not also lit on /stock/issue and the other action pages below it.
-        { to: '/stock', label: 'Stock', end: true, icon: <Icon.Box /> },
+        { to: '/stock', label: 'Stock', end: true, icon: <Icon.Box />, permissions: ['reports:view'] },
         { to: '/stock/issue', label: 'Issue stock', icon: <Icon.ArrowRight />, permissions: ['inventory:issue'] },
         // With procurement on, a delivery is always against one of the store's orders.
         { to: '/stock/receive', label: 'Receive stock', icon: <Icon.ArrowDown />, permissions: PROCUREMENT_ENABLED ? ['inventory:receive', 'orders:receive'] : ['inventory:receive'] },
@@ -63,19 +65,19 @@ export function useNavGroups(): NavGroup[] {
         { to: '/stock/issue-approvals', label: 'Issues to approve', icon: <Icon.Check />, permissions: ['issues:view'] },
         // The storeman orders stock for the shelf; Procurement buys for projects.
         ...(PROCUREMENT_ENABLED ? [{ to: '/stock/orders', label: 'Order stock', icon: <Icon.Cart />, permissions: ['stores:view'] }] : []),
-        { to: '/tools', label: 'Tools', icon: <Icon.Wrench /> },
+        { to: '/tools', label: 'Tools', icon: <Icon.Wrench />, permissions: ['reports:view'] },
       ],
     },
     {
       title: 'Reports',
       items: [
-        { to: '/reports/stock-status', label: 'Stock status', icon: <Icon.Warning /> },
-        { to: '/reports/consumption', label: 'Stock used', icon: <Icon.Cash /> },
-        { to: '/reports/stock-report', label: 'Stock report', icon: <Icon.Doc /> },
+        { to: '/reports/stock-status', label: 'Stock status', icon: <Icon.Warning />, permissions: ['reports:view'] },
+        { to: '/reports/consumption', label: 'Stock used', icon: <Icon.Cash />, permissions: ['reports:view'] },
+        { to: '/reports/stock-report', label: 'Stock report', icon: <Icon.Doc />, permissions: ['reports:view'] },
         // Buyers' quotes against the orders placed: for the managers who oversee margin, as before.
         ...(PROCUREMENT_ENABLED ? [{ to: '/reports/procurement-savings', label: 'Procurement savings', icon: <Icon.Cash />, permissions: ['sales:view'] }] : []),
         // The history of every movement, as reports with downloads; mistakes are reversed from here.
-        { to: '/movements', label: 'Movements', icon: <Icon.Activity /> },
+        { to: '/movements', label: 'Movements', icon: <Icon.Activity />, permissions: ['reports:view'] },
       ],
     },
     {

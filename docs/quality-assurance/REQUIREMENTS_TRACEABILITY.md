@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-22 by="Ntokozo Maselala" body=9bd276995733 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-22 by="Ntokozo Maselala" body=f438778347a5 -->
 
 # Requirements traceability
 
@@ -76,7 +76,7 @@ assertions (section 4).
 
 The figures below are the baseline run's, on the catalogue of 11 December
 (188 functional, 47 non-functional). Since QA-07 the current figures, on 193
-and 53 (56 since OPS-01 added NFR-REL-12, NFR-OPS-06 and NFR-OPS-07), are in the [matrix](REQUIREMENTS_MATRIX.md), made with a stricter
+and 53 (194 and 56 now: OPS-01 added NFR-REL-12, NFR-OPS-06 and NFR-OPS-07, and PR #259 added RPT-07), are in the [matrix](REQUIREMENTS_MATRIX.md), made with a stricter
 trace ([QA-07](DEFECT_REGISTER.md#qa-07-the-requirements-arent-in-the-repository)).
 
 | Verdict | Count |
