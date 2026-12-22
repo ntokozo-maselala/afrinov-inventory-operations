@@ -118,7 +118,7 @@ prune_kept_images() { # <commit>...
 # The server's own copy of the code's dependencies, for the scripts run on it
 # (check:*, import:workbook, alerts). The containers build their own.
 install_dependencies() {
-  (cd "$PLATFORM_DIR" && npm ci --no-audit --no-fund && npm run -s db:generate --workspace=@afrinov/backend >/dev/null)
+  (cd "$PLATFORM_DIR" && npm ci --no-audit --no-fund && PRISMA_HIDE_UPDATE_MESSAGE=1 npm run -s db:generate --workspace=@afrinov/backend >/dev/null)
 }
 
 confirm() { # <question> <answer to type>

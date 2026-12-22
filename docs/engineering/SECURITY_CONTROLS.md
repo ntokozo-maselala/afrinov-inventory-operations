@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-009</b></td>
 <td align="center"><b><i>Security controls</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-12-21 by="Ntokozo Maselala" body=e080d3567973 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-009 updated=2026-12-22 by="Ntokozo Maselala" body=a1dfe8dff9b8 -->
 
 # Security controls
 
@@ -230,7 +230,8 @@ name.
 
 **OPS-01**
 (no production-host evidence: install, restore test, alerting; a release
-blocker, operational rather than a security control), the rest of SEC-03 (the
+blocker, operational rather than a security control; built and rehearsed on
+2026-12-22, ADR-088), the rest of SEC-03 (the
 API's database role), SEC-05, SEC-06, TD-006 and TD-014. GATE-02 is closed:
 `main` is protected and requires all eleven CI checks (2026-11-27), and SEC-08's
 alerts are closed by CodeQL. Their next steps are in

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-014</b></td>
 <td align="center"><b><i>Readiness evidence report</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-014 updated=2026-12-21 by="Ntokozo Maselala" body=84f3a4ce9c5c -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-014 updated=2026-12-22 by="Ntokozo Maselala" body=63212286eb35 -->
 
 # Readiness evidence report
 
@@ -41,7 +41,7 @@ things outside the code still do, and both are owner actions:
   owner reports no other use (`EXCEPTIONS.md`, EX-01). OPS-01 alone now
   blocks.*
 - **OPS-01:** show the platform installed, restored and watched on the
-  production host.
+  production host. *Narrowed on 22 December 2026 (ADR-088): recovery objectives agreed (RPO 24 hours, RTO one working day); alerts by email and an outside availability test built; releases, rollback and restore scripted; all rehearsed on an isolated stack (`VERIFICATION_EVIDENCE.md`, OPS-01 rehearsal). What remains needs the server: the install, a restore there, and alerts delivered there.*
 
 The run found five things to change, none of them blocking (P3 or P4). They are
 listed in [Changes to be made](#changes-to-be-made).
@@ -153,7 +153,7 @@ Changed with this report, so these are not left to do:
 | ID | What is needed | Who | Evidence this run adds |
 |---|---|---|---|
 | SEC-07 | Rotate or remove the bootstrap admin account wherever the committed password was used, and record it in `EXCEPTIONS.md` (EX-01) | Owner | The secret scan still finds it in commit `db1501ac0b`, and only it. Rotating it doesn't remove it from history; the baseline keeps the scan green meanwhile. *Closed 2026-12-21 (EX-01)* |
-| OPS-01 | Install on the production host (`deployment.md` Parts 1–9, `TRUST_PROXY` set), prove a restore there, agree RPO and RTO, prove alerting | Owner and operator | The drill passes here and in CI. That shows the backup service works, not that the production host is backed up |
+| OPS-01 | Install on the production host (`deployment.md` Parts 1–9, `TRUST_PROXY` set), prove a restore there, agree RPO and RTO, prove alerting | Owner and operator | The drill passes here and in CI. That shows the backup service works, not that the production host is backed up. *Since 2026-12-22 the objectives are agreed and alerting, releases and recovery are built and rehearsed (ADR-088); the host steps remain* |
 
 When both are done, the assessment's verdict moves to **CONDITIONALLY READY**.
 

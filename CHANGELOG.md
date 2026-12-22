@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-GEN-010</b></td>
 <td align="center"><b><i>Changelog</i></b><br><i>General</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-21 by="Ntokozo Maselala" body=0a7570783ae8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-22 by="Ntokozo Maselala" body=26189115b45e -->
 
 # Changelog
 
@@ -22,7 +22,31 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ## Unreleased
 
+### Added
+
+- **Alerts by email** (ADR-088). Every five minutes the system checks the
+  database, server errors, page speed, the stock floor, backups, restore tests
+  and the daily stock check, and emails both Admins when something goes wrong,
+  every day while it stays wrong, and once when it clears. It sends through
+  Microsoft 365 as one mailbox (deployment guide, 8.5); until that is set up,
+  alerts are written to the log. An Azure test watches the site from outside
+  (8.6). `npm run alerts -- --test` proves delivery.
+- **Release scripts** for the server (`apps/backend/ops/`, ADR-088):
+  `deploy.sh` installs a version with its checks, a backup and a smoke test;
+  `rollback.sh` goes back after a release that changed the database, without
+  needing the network; `restore.sh` puts a backup in place of the live
+  database; `evidence.sh` writes the server's record for OPS-01.
+- Recovery objectives agreed: at most a day of entries lost, back within a
+  working day.
+
 ### Fixed
+
+- **For whoever installs it:** the deployment guide now generates the database
+  client after `npm ci` (Part 2). Without it, every script run on the server,
+  the go-live import included, stopped at once (QA-10).
+- **For whoever installs it:** a new install adds the `ALERT_*` settings to
+  `apps/backend/.env` (Part 3). All of them or none: some but not all stops
+  the API at start.
 
 - Work given to someone after their job card went out that morning now shows on
   the card, until they send the timesheet or its cut-off passes.

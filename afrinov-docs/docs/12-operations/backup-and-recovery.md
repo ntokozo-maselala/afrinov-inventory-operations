@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-002</b></td>
 <td align="center"><b><i>Backup &amp; Recovery</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-11 by="Ntokozo Maselala" body=863e30c48767 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-002 updated=2026-12-22 by="Ntokozo Maselala" body=641cbea80c88 -->
 
 # Backup & Recovery
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-037), 2026-11-11; table count and files in the database against 6bcf296, 2026-12-02; table count after Project Control against 03de161, 2026-12-03; table count after job cards against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-037), 2026-11-11; table count and files in the database against 6bcf296, 2026-12-02; table count after Project Control against 03de161, 2026-12-03; table count after job cards against 03c6d0a, 2026-12-11; restoring in earnest through `ops/restore.sh` (ADR-088), rehearsed 2026-12-22
 
 Once the workbook is retired, the database is the only record of stock, so it
 is backed up every evening, copied off the server, and a restore is tested
@@ -160,17 +160,30 @@ backup and signs it off.
 
 ## Restoring in earnest
 
-1. Restore into a **new** database, never over the live one:
+After the server or the database is lost, or the data is damaged. From
+`apps/backend` (on a new server, after deployment guide Parts 1 to 6 and 8,
+with the same backup key):
 
-   ```sh
-   docker compose run --rm --entrypoint /opt/afrinov-backup/restore.sh backup latest --into afrinov_restored
-   ```
+```sh
+ops/restore.sh latest
+```
 
-   Use a file name instead of `latest` for an older copy, for example
-   `daily/afrinov-2026-11-10_183000.dump.gpg` or one on the backup disk.
+`latest` is the newest off-site copy when `BACKUP_REMOTE` is set, else the
+newest on the backup disk; give a file name for an older one, for example
+`daily/afrinov-2026-11-10_183000.dump.gpg`. It asks before going on, then:
 
-2. Run the read-only checks against it, with `DATABASE_URL` pointing at
-   `afrinov_restored`:
+1. stops the API and the backup service;
+2. restores the copy into a **new** database and checks it against the
+   figures kept with the backup;
+3. puts it in place of the live database, which it keeps as
+   `afrinov_replaced_<time>` (never dropped), both renames in one
+   transaction;
+4. starts again, waits until the API is ready and smoke-tests it;
+5. takes a backup of what is now live.
+
+Then:
+
+1. Run the read-only checks from `afrinov-platform`:
 
    ```sh
    npm run check:issued-stock --workspace=@afrinov/backend   # balances equal the ledger, none negative
@@ -179,12 +192,17 @@ backup and signs it off.
    npm run check:receipts --workspace=@afrinov/backend
    ```
 
-3. Point the backend's `DATABASE_URL` at it and restart the backend.
-
-4. Anything entered after the backup was taken is gone. Collect that day's
+2. Anything entered after the backup was taken is gone. Collect that day's
    paper slips and enter them again, oldest first. Retry keys are kept for 24
    hours only, so a slip entered twice is not caught: check Movements before
    entering each one.
+
+3. Drop `afrinov_replaced_<time>` only once nothing more is needed from it.
+
+To go back to an earlier version as well, after a release that changed the
+database, use `ops/rollback.sh` instead (deployment guide, Part 11). Both
+were rehearsed end to end on 2026-12-22, a deleted database volume included
+(`docs/engineering/VERIFICATION_EVIDENCE.md`, OPS-01 rehearsal).
 
 ## Not covered here
 

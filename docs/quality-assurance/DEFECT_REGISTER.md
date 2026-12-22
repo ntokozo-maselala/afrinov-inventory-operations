@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-001</b></td>
 <td align="center"><b><i>Defect register</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-21 by="Ntokozo Maselala" body=8934ff0c2024 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-001 updated=2026-12-22 by="Ntokozo Maselala" body=ef3b40b37a0b -->
 
 # Defect register
 
@@ -37,6 +37,7 @@ soon, P3 when convenient, P4 informational.
 | QA-07 | The requirements weren't in the repository and predated the last thirteen pull requests (#241 to #253) | Process | Informational | P3 | Closed: catalogue and matrix under document control |
 | QA-08 | No performance targets exist | Process | Informational | P3 | Closed: targets agreed, a check measures them |
 | QA-09 | A stock write that waits more than 5 seconds inside its transaction is refused with 500 | Defect | Low | P3 | Fixed, verified |
+| QA-10 | On a new server, the scripts run on it stop for want of a generated Prisma client | Defect | Medium | P2 | Fixed, verified |
 
 Five business questions (RQ-1 to RQ-5) aren't defects. They are in the
 [traceability page](REQUIREMENTS_TRACEABILITY.md#5-gaps-and-decisions-needed).
@@ -292,4 +293,18 @@ on the owner's request to fix it, is the wait, not the load.
 | Recommendation | Raise the transaction limit; keep the 500 for a transaction that still runs out, as a defect to look into |
 | Fix | 19 December 2026, at the owner's request: the shared client gives every interactive transaction `TRANSACTION_TIMEOUT_MS`, 15 s, unless its call sets its own (`src/shared/db.ts`). Every call that set its own already allowed 20 s or more, so none is shortened. 15 s is well inside the 30 s a request may take. `AGENTS.md` records the rule |
 | Verification | `integration/transaction-waits.real-http.test.ts`: with the balance lock held 7 s by another transaction, the adjustment waits about 7 s, then posts once (201), ledger and balance both 12; and the limit is checked to sit above 7 s and below 30 s. With the client's default taken out, the adjustment fails: 500 `INTERNAL_ERROR`, the fault recorded; restored. Typecheck, lint, backend unit tests 1,665 / 1,665; full integration suite on a fresh database, 63 files, 698 / 698 |
+| Status | Fixed, verified |
+
+---
+
+## QA-10: On a new server, the scripts run on it stop for want of a generated Prisma client
+
+| Field | Value |
+|---|---|
+| Severity / priority | Medium / P2 |
+| Observation | Found on 22 December 2026 in the OPS-01 rehearsal (`docs/engineering/VERIFICATION_EVIDENCE.md`): on a fresh clone, after `npm ci`, `npm run check:issued-stock` stopped at once: "The requested module '@prisma/client' does not provide an export named 'PrismaClient'" |
+| Cause | Prisma 7 writes its client only when `prisma generate` runs. The containers do it in their build; on the server's own copy nothing did. The deployment guide's Part 2 ran `npm ci` alone, so every script run on the server (`import:workbook` and the `check:*` of Part 10, `db:rotate-admin`) would stop the same way |
+| Impact | On go-live day the one production import (Part 10.5) would stop before writing anything. Nothing would be damaged, but go-live would wait on someone finding the fix. A rehearsal on the same server (Part 9) would most likely have found it first |
+| Fix | 22 December 2026: Part 2 runs `npm run db:generate --workspace=@afrinov/backend` after `npm ci`; `ops/deploy.sh` and `ops/rollback.sh` install through `install_dependencies` (`ops/lib.sh`), which does both |
+| Verification | On the rehearsal's clone: after generating, `check:issued-stock` reports "Everything adds up"; `deploy.sh` and `rollback.sh` pass ShellCheck in CI |
 | Status | Fixed, verified |

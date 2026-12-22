@@ -4,46 +4,45 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-008</b></td>
 <td align="center"><b><i>Release Process</i></b><br><i>Project Management</i></td>
-<td align="center"><sub>Last updated</sub><br><b>27/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-008 updated=2026-11-27 by="Ntokozo Maselala" body=d0d21a7c7b6b -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-008 updated=2026-12-22 by="Ntokozo Maselala" body=e45239c5162b -->
 
 # Release Process
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `71395dc`, 2026-11-27 (no deploy jobs, staging or tags; earlier 4e6d76f, 2026-10-09)
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** OPS-01 branch (ADR-088), 2026-12-22 (earlier `71395dc`, 2026-11-27; 4e6d76f, 2026-10-09)
 
-**Planned — no release process is implemented in the repository** (no
-deploy jobs, no staging environment, no release tags). Since 2026-11-27 there
-is a [`CHANGELOG.md`](../../../CHANGELOG.md) at the repository root, with an
+A release is a tag on `main`, installed on the server by `ops/deploy.sh`
+(ADR-088). Nothing has been released yet: there is no tag and no production
+server (OPS-01). There is no deploy job: the server installs from the
+repository, run by its Admin, so it needs no opening to GitHub. The
+[`CHANGELOG.md`](../../../CHANGELOG.md) at the repository root has an
 *Unreleased* section.
-Intent: deploy to staging automatically on merge; run the full
-E2E/acceptance suite; manually review any change to inventory
-transaction/balance logic before promoting to production; release during a
-low-activity window until confidence is established, since the shop floor
-depends on the system during working hours.
 
 Go-live itself is planned in `workbook-replacement-roadmap.md` (repository
 root, "Cutover and go-live").
 
-## Until then: what a release should be
-
-Recommended by the production readiness review (2026-11-27), not yet practised.
-Each step uses something that exists today:
+## A release, step by step
 
 1. A commit on `main` with every CI workflow green.
 2. `docs/engineering/PRODUCTION_READINESS_ASSESSMENT.md` current for that commit,
    and nothing it lists as blocking left open.
 3. The *Unreleased* entries in `CHANGELOG.md` moved under the version and date.
-4. An annotated tag on that commit (`git tag -a vX.Y.Z`), so the server installs
-   a name rather than a hash (`deployment.md`, "Installing a new version").
-5. A backup before the install, and the way back written down: an older version
-   across a database change means restoring that backup (`deployment.md`;
-   `backup-and-recovery.md`, "Restoring in earnest").
-6. After the install, the checks in `deployment.md` Part 4 (health, readiness,
-   ports) and a sign-in.
+4. An annotated tag on that commit (`git tag -a vX.Y.Z`, pushed), so the
+   server installs a name rather than a hash.
+5. A version that changes inventory transaction or balance logic is tried on
+   the rehearsal stack first (`deployment.md`, Part 9), and installed outside
+   working hours: the shop floor depends on the system.
+6. On the server, `ops/deploy.sh vX.Y.Z` (`deployment.md`, Part 11): it
+   checks, takes a backup, lists the database changes, installs, smoke-tests
+   and keeps the version it replaced. Then a sign-in, Stock and Movements.
+7. If it goes wrong: `ops/deploy.sh <the version before>` when the release
+   changed no database, else `ops/rollback.sh`, which restores the backup of
+   step 6 and starts the version before from its kept images.
 
 ## Evidence
-- `.github/workflows/` — CI only
+- `.github/workflows/` — CI only; `backend-ci.yml` runs ShellCheck over `ops/` and the release smoke test
+- `afrinov-platform/apps/backend/ops/` — `deploy.sh`, `rollback.sh`, `restore.sh`, `smoke-test.sh`, `evidence.sh`
 - `git tag` — no tags at 4e6d76f; none at `71395dc` (2026-11-27)
 - `afrinov-docs/docs/12-operations/deployment.md` — install, upgrade and recovery steps

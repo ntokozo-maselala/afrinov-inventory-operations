@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-005</b></td>
 <td align="center"><b><i>Implementation roadmap</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-005 updated=2026-12-21 by="Ntokozo Maselala" body=502ce7336a9e -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-005 updated=2026-12-22 by="Ntokozo Maselala" body=dfbdd6feedf8 -->
 
 # Implementation roadmap
 
@@ -78,16 +78,21 @@ never used elsewhere, so there was nothing to rotate. Recorded in
 
 ### Priority 2 — Before any production release (OPS-01)
 
-These are evidence and environment work, not code, and cannot be completed from
-this repository alone:
+Built and rehearsed on 22 December 2026 (ADR-088,
+`docs/proposals/2026-12-ops-01/plan.md`); each still to be shown on the
+production host:
 
-- A deployment workflow with environment protection and least-privilege
-  credentials.
-- A backup and restore runbook, with at least one verified restore in an
-  isolated environment, and agreed RPO/RTO.
-- Alerting and dashboards for availability, error rate and latency.
-- A migration rehearsal against a copy of production-shaped data.
-- A rollback or forward-recovery procedure, tested.
+- A release procedure: `ops/deploy.sh` on the server, with its checks, a
+  backup and a smoke test. A pipeline from GitHub to the server was left out
+  on purpose: it needs the server open to GitHub and a deploy key held there.
+- A backup and restore runbook (`backup-and-recovery.md`, `ops/restore.sh`),
+  restores verified in an isolated environment, and RPO/RTO agreed (24 hours,
+  one working day).
+- Alerting for availability, error rate and latency: the API's own checks by
+  email, and an Azure availability test. No dashboards over time: not needed
+  for one store yet.
+- A migration rehearsal: a release with a migration, on an isolated stack.
+- A rollback procedure, tested: `ops/rollback.sh`, rehearsed end to end.
 
 ### Priority 3 — Conditional, do when the prerequisite exists
 
@@ -125,7 +130,8 @@ this repository alone:
 ## What is explicitly **not** claimed
 
 - **Not** production-ready. Pipeline implementation is complete and verification
-  passes, but the operational evidence (OPS-01) does not exist.
+  passes, but the operational evidence from a production host (OPS-01) does not
+  exist yet.
 - **Not** a complete security assessment. It is a repository-scoped review; no
   DAST, penetration test, or infrastructure assessment was performed.
 - **Not** proof that the system is free of defects. It is proof that the

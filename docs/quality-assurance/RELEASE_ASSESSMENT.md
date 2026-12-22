@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-003</b></td>
 <td align="center"><b><i>System verification and release assessment</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-21 by="Ntokozo Maselala" body=51aa58f92844 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-22 by="Ntokozo Maselala" body=b0cdbe5bd061 -->
 
 # System verification and release assessment
 
@@ -56,6 +56,7 @@ The verdict doesn't change, for the reasons ENG-012 gives. They are outside
 the code, and this verification can't close them:
 
 1. **OPS-01:** nothing is installed, restored or watched on a production host.
+   *Narrowed on 22 December 2026 (ADR-088): recovery objectives agreed (RPO 24 hours, RTO one working day); alerts by email and an outside availability test built; releases, rollback and restore scripted; all rehearsed on an isolated stack (`VERIFICATION_EVIDENCE.md`, OPS-01 rehearsal). What remains needs the server: the install, a restore there, and alerts delivered there.*
 2. ~~**SEC-07:** the bootstrap admin password in the public history has no
    recorded rotation.~~ **Closed** on 21 December 2026: every database on the
    development machine was checked and no account accepts it, and the owner
@@ -166,7 +167,7 @@ TD-014 (reads open to any signed-in person).
 - The API stayed up through every probe.
 - A lost database answers 503 (unit tests; `health/ready`).
 - The backup drill passes in CI.
-- Production recovery is unproven (OPS-01).
+- Production recovery is unproven (OPS-01); it is rehearsed on an isolated stack (ADR-088).
 
 ## Production readiness by dimension
 
@@ -198,7 +199,7 @@ ENG-012's table stands. This verification changes only these rows:
 
 In order:
 
-1. **OPS-01** (owner, operator): as in ENG-012. **SEC-07**: closed on
+1. **OPS-01** (owner, operator): the host steps of `docs/proposals/2026-12-ops-01/plan.md`, section 5; the rest was built and rehearsed on 22 December 2026 (ADR-088). **SEC-07**: closed on
    21 December 2026 (EX-01).
 2. **QA-01, QA-02** (engineering, P2): done on 18 December 2026, merged
    with their regression tests in PR #253.

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-013</b></td>
 <td align="center"><b><i>Remediation plan</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-12-21 by="Ntokozo Maselala" body=3d62e9155fcc -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-013 updated=2026-12-22 by="Ntokozo Maselala" body=7b931e844362 -->
 
 # Remediation plan
 
@@ -82,7 +82,7 @@ other use (below).
 | Item | Why | Done when | Needs |
 |---|---|---|---|
 | ~~**SEC-07** rotate the bootstrap password from history~~ **Done** 2026-12-21 | It is readable by anyone in the public repository | No local database accepts it; the owner confirmed it was never used elsewhere and the app never installed elsewhere; recorded in `EXCEPTIONS.md` (EX-01) | — |
-| **OPS-01** production evidence | No production host, restore or alerting has been shown | `deployment.md` Parts 1–9 done on the real host; a restore test signed off; RPO/RTO agreed; alerting proven | Owner and operator; a host |
+| **OPS-01** production evidence | No production host, restore or alerting has been shown. *Since 2026-12-22: RPO/RTO agreed, alerting, releases and recovery built and rehearsed (ADR-088)* | `deployment.md` Parts 1–10 done on the real host, 8.5 and 8.6 included; a restore test signed off; `ops/evidence.sh` recorded | Owner and operator; a host |
 
 Done since the review: the branch merged (PR #220), and GATE-02 / PRR-01 closed:
 `main` requires eleven checks, Backend and Frontend CI included (PR #221, then the

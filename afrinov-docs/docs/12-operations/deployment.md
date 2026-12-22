@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-004</b></td>
 <td align="center"><b><i>Deployment</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-21 by="Ntokozo Maselala" body=5dc46df97158 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-22 by="Ntokozo Maselala" body=8067e5c0f5e8 -->
 
 # Deployment
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12; accounts (7.3), the import's kept data and Data to check (10.5) and upkeep against 6bcf296, 2026-12-02; the job cards steps of 7.5 against PR #239, 2026-12-08; the job cards settings, accounts and checklist of Part 7 against 03c6d0a, 2026-12-11; the performance check of Part 9 (QA-08) against `scripts/check-performance.ts` on PR #253, 2026-12-19
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety (ADR-036, ADR-037), 2026-11-12; accounts (7.3), the import's kept data and Data to check (10.5) and upkeep against 6bcf296, 2026-12-02; the job cards steps of 7.5 against PR #239, 2026-12-08; the job cards settings, accounts and checklist of Part 7 against 03c6d0a, 2026-12-11; the performance check of Part 9 (QA-08) against `scripts/check-performance.ts` on PR #253, 2026-12-19; alerts (8.5, 8.6), the record (10.10) and releases through `ops/` (Part 11) against the OPS-01 branch (ADR-088), rehearsed 2026-12-22
 
 This is the step-by-step guide for putting Afrinov Inventory into production,
 from an empty server to the day the workbook is retired, and for looking after
@@ -57,6 +57,7 @@ the overlay adds the restart policy.
 | 0.5 | **Azure subscription** | Pay-as-you-go, under Afrinov's Microsoft account | Microsoft 365 doesn't include Azure. Needed for the server (if 0.1 is followed) and for backups. |
 | 0.6 | **The workbook and the count date** | The current stock workbook, and the date of the go-live stock count | The import loads the counted balances once, dated the count day (Part 10). |
 | 0.7 | **The store's people** | Names and roles for every account, and each worker's counter PIN | Accounts are created in Part 7; PINs let people confirm what they collect (ADR-034). |
+| 0.8 | **Where alerts go** | A shared mailbox to send from (for example `alerts@afrinov.co.za`, no licence needed) and both Admins as recipients; whoever administers Afrinov's Microsoft 365 for 8.5 | The system emails when it is down, backups fail or stock figures stop adding up (ADR-088). RECOMMENDED |
 
 Also have ready: SSH access to the server, an account that can use `sudo`,
 and the Git URL of this repository.
@@ -128,10 +129,11 @@ cd /opt/afrinov
 git checkout main
 git log --oneline -1                # note the commit: it is the version going live
 cd afrinov-platform && npm ci
+npm run db:generate --workspace=@afrinov/backend   # for the scripts run on this server (Parts 10 and 11)
 ```
 
 - [ ] Code at `/opt/afrinov`, commit noted
-- [ ] `npm ci` finished without errors
+- [ ] `npm ci` and `db:generate` finished without errors
 
 ---
 
@@ -173,6 +175,14 @@ BACKUP_AT=18:30
 
 # For the import and check scripts run on this server (not used by the containers).
 DATABASE_URL=postgresql://afrinov:<the first value>@127.0.0.1:5432/afrinov?schema=public
+
+# Alerts by email (Part 8.5). Empty until then: alerts go to the log only.
+ALERT_SITE=<stock.afrinov.co.za>
+ALERT_GRAPH_TENANT_ID=
+ALERT_GRAPH_CLIENT_ID=
+ALERT_GRAPH_CLIENT_SECRET=
+ALERT_FROM=
+ALERT_TO=
 ```
 
 ```sh
@@ -189,6 +199,7 @@ chmod 600 .env
 | `TRUST_PROXY` | The proxy's address, so sign-in limits count each person, not the proxy (ADR-036) |
 | `BACKUP_DISK`, `BACKUP_REMOTE`, `BACKUP_AT` | Where and when backups go (ADR-037) |
 | `DATABASE_URL` | Lets the scripts in Parts 10 and 11 reach the database from this server |
+| `ALERT_*` | Where alerts are emailed (8.5, ADR-088): all five `ALERT_GRAPH_*`, `ALERT_FROM` and `ALERT_TO`, or none. Some but not all stops the API at start. `ALERT_SITE` names this server in each subject |
 
 Optional, with their defaults: `PROCUREMENT_ENABLED=true`,
 `API_DOCS_ENABLED` (off in production), `BACKUP_KEEP_DAYS=7`,
@@ -434,6 +445,74 @@ command `azure-setup.sh` printed. It can't be undone.
 - [ ] First backup off site, restore test passed, evidence recorded
 - [ ] Reminder set to lock the rule after a week
 
+**8.5 Alerts by email (ADR-088).** Every five minutes the API checks the
+database, server errors, page speed, the stock floor, the backups, the restore
+tests and the daily stock check. It emails both Admins when something goes
+wrong, every day while it stays wrong, and once when it clears. It sends
+through Microsoft Graph as one mailbox (0.8), never with a password: Microsoft
+turns basic sign-in for SMTP off by default from the end of December 2026.
+Whoever administers Afrinov's Microsoft 365 does steps 1 to 4:
+
+1. **The mailbox.** In the Exchange admin center, create the shared mailbox
+   of 0.8 (Recipients → Mailboxes → Add a shared mailbox).
+2. **The app.** In the Microsoft Entra admin center: App registrations → New
+   registration, name *Afrinov OMS alerts*, single tenant, no redirect.
+   Note its *Application (client) ID* and *Directory (tenant) ID*. Under API
+   permissions add Microsoft Graph → *Application* permission
+   `Mail.Send`, then *Grant admin consent*. Under Certificates & secrets add
+   a client secret for 24 months and copy its *Value* once, straight into the
+   server's `.env` (step 4). Put a reminder in the calendar a month before
+   it lapses.
+3. **One mailbox only.** `Mail.Send` alone lets the app send as anyone in
+   the business. Limit it to the alerts mailbox in Exchange Online PowerShell
+   (`Connect-ExchangeOnline`), with a mail-enabled security group holding
+   only that mailbox:
+
+   ```powershell
+   New-DistributionGroup -Name "Afrinov OMS alerts senders" -Type Security -Members <alerts mailbox>
+   New-ApplicationAccessPolicy -AppId <client ID> -PolicyScopeGroupId "Afrinov OMS alerts senders" -AccessRight RestrictAccess -Description "Afrinov OMS alerts send as one mailbox"
+   Test-ApplicationAccessPolicy -Identity <alerts mailbox> -AppId <client ID>   # AccessCheckResult: Granted
+   Test-ApplicationAccessPolicy -Identity <an Admin's mailbox> -AppId <client ID>   # AccessCheckResult: Denied
+   ```
+
+   (Microsoft's newer *RBAC for Applications* does the same; either is fine.)
+   It can take an hour to apply.
+4. **The server.** Fill in the `ALERT_*` lines of `.env` (Part 3): the two
+   IDs, the secret, the mailbox as `ALERT_FROM`, both Admins' addresses,
+   comma-separated, as `ALERT_TO`. Then:
+
+   ```sh
+   docker compose up -d                          # the API reads them on start
+   npm run alerts -- --test                      # "Test alert sent"
+   npm run alerts -- --check                     # what would be open now
+   ```
+
+   Both Admins confirm they received the test. If it fails, the message says
+   why: `invalid_client` is a wrong secret or ID, `ErrorAccessDenied` the
+   mailbox policy of step 3.
+
+**8.6 Watched from outside.** The API can't email that the server itself is
+down. In the Azure portal (Afrinov's subscription, as for backups):
+
+1. Create an **Application Insights** resource, *afrinov-uptime*, in the
+   resource group of the backups, region *South Africa North*.
+2. In it, Availability → **Add Standard test**: URL
+   `https://<stock.afrinov.co.za>/health/ready`, every **5 minutes**, from
+   **3** test locations near South Africa (Azure lists them; pick three in
+   Europe), *Parse dependent requests* off, success criteria *HTTP 200*,
+   alert when **2** locations fail.
+3. Open the test's alert rule → Actions → **Create action group** *Afrinov
+   Admins* with an *Email* to each Admin.
+
+At the published rate (about US$0.0005 a run, plus a little data) this is
+about US$13 a month; every 15 minutes, a third of that. Then stop the API for
+ten minutes, `docker compose stop backend`, and start it again: both Admins
+receive Azure's alert and its resolution.
+
+- [ ] Alerts mailbox, app and one-mailbox policy made; secret's renewal in the calendar
+- [ ] `npm run alerts -- --test` received by both Admins
+- [ ] Availability test made; its alert received by both Admins when the API was stopped
+
 ---
 
 ## Part 9 — Rehearse before go-live
@@ -587,12 +666,24 @@ further entries.
 
 **10.9** Take a backup: `docker compose run --rm backup now`.
 
+**10.10 The record.** From `apps/backend`:
+
+```sh
+ops/evidence.sh --site https://<stock.afrinov.co.za> > ~/go-live-record.md
+```
+
+It lists what is installed, how it is set up, the backups and restore tests,
+what alerts are open and a smoke test through nginx, and no secret or
+address. Read it, then add it to `docs/engineering/VERIFICATION_EVIDENCE.md`
+with the dates the test alerts of 8.5 and 8.6 arrived (OPS-01).
+
 - [ ] Count done, dry run clean, mapping reviewed
 - [ ] Backup before the import
 - [ ] Import applied, reconciled, checks clean
 - [ ] Project delivery location set
 - [ ] Every PIN set, receipt confirmation on Required, hand-over rule agreed with the store
 - [ ] Workbook archived, backup after
+- [ ] Go-live record made and added to the evidence
 
 ---
 
@@ -607,6 +698,7 @@ further entries.
 | At each month close | Admin | Settings → Data & backup says the stock figures add up (the server checks once a day, ADR-047); note it with the close |
 | Every three months | Admin, then the owner | Restore test (8.3, second command); the owner signs it off under Settings → Data & backup |
 | Every year, before it lapses | Admin | Renew the backup service's Azure access: `ACCOUNT=<name> RG=rg-afrinov-backups bash backup/azure-setup.sh renew` |
+| Every two years, a month before it lapses | Microsoft 365 administrator, then Admin | A new client secret for *Afrinov OMS alerts* (8.5, step 2), into `.env`; `docker compose up -d`, then `npm run alerts -- --test` |
 | Monthly | Admin | `sudo apt update && sudo apt -y upgrade`, then `sudo reboot` if asked; the containers start again on their own |
 
 ### Installing a new version
@@ -623,32 +715,51 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SEL
 No rows: go ahead with the steps below. Any rows: correct each with an adjustment (Found, with a
 note) in the version still running, then run it again.
 
+A version to install is a tag (or commit) on `main` whose checks have
+passed. From `/opt/afrinov/afrinov-platform/apps/backend`:
+
 ```sh
-cd /opt/afrinov/afrinov-platform/apps/backend
-docker compose run --rm backup now                  # a backup before every change
-cd /opt/afrinov && git fetch && git checkout <new commit or tag>
-cd afrinov-platform && npm ci
-cd apps/backend && docker compose up -d --build     # applies new migrations on start
-docker compose logs backend | tail -30
-cd /opt/afrinov/afrinov-platform && npm run build --workspace=@afrinov/frontend
-sudo rsync -a --delete apps/frontend/dist/ /srv/afrinov/frontend/
+ops/deploy.sh <tag or commit>
 ```
 
-Then sign in and open Stock and Movements. Migrations only go forward: going
-back to an older version across a database change means restoring the backup
-taken first (`backup-and-recovery.md`, "Restoring in earnest").
+It stops before changing anything if the checkout was edited by hand, the
+version is older than the one installed, a balance is below zero or the
+backup fails. It takes a backup, says which database changes the version
+brings and asks before going on. Then it installs, waits until the API is
+ready, smoke-tests it and publishes the screens. It keeps the version it
+replaced (its images and screens) so going back needs no network. On a
+failure it says the way back. Each release is a line of
+`ops/release-history.log`.
+
+Then sign in and open Stock and Movements.
+
+**Going back.** A version without database changes: `ops/deploy.sh <the
+version before>`. One with them: migrations only go forward, so
+
+```sh
+ops/rollback.sh
+```
+
+restores the backup `deploy.sh` took into a new database (checked against
+its figures), keeps the live one as `afrinov_failed_<time>` (never
+dropped), starts the version before from its kept images and puts its screens
+back. Anything entered after the backup is in the kept database only: enter it
+again from the slips. Rehearsed end to end on 2026-12-22
+(`docs/engineering/VERIFICATION_EVIDENCE.md`).
 
 ### When something goes wrong
 
 | What you see | What to do |
 |---|---|
+| An alert email (8.5) | Its body says what is wrong and what to look at. The same thing again a day later means it is still wrong; "Cleared" means it put itself right |
+| Azure's availability alert (8.6) | The site doesn't answer from outside: as "The site doesn't load" below. If the site works at the store, check nginx and the certificate: `sudo systemctl status nginx`, `sudo certbot certificates` |
 | Someone forgot their password | The other Admin sets a temporary one (Settings → Users → Temporary password) |
 | Every Admin is locked out | On the server: put a new `SEED_ADMIN_PASSWORD` in `.env`, then `npm run db:rotate-admin --workspace=@afrinov/backend` (resets `admin@afrinov.local` only) |
 | A worker forgot their counter PIN, or it locked after too many wrong tries | Post the slip while they are at the counter; on the hand-over step they confirm with a signature, or a photo of the signed paper slip, instead of the PIN, and then take the goods. Then, in Recipients, **Unlock** the PIN (locked) or **Reset** it so they set a new one (forgotten). An unlock badge that keeps growing means someone is guessing: check the activity log |
 | "Too many sign-in attempts" | Wait 15 minutes, or an Admin sets a temporary password for that account |
 | The site doesn't load | `docker compose ps`; `sudo systemctl status nginx`; `docker compose logs backend` |
 | Dashboard: backups failed or late | Settings → Data & backup shows the reason; `docker compose logs backup` |
-| The server is lost | A new server through Parts 1 to 6, then `backup-and-recovery.md`, "Restoring in earnest", from the newest off-site copy |
+| The server is lost | A new server through Parts 1 to 6 and 8 (the same backup key), then `ops/restore.sh latest`: the newest off-site copy, checked against its figures (`backup-and-recovery.md`, "Restoring in earnest") |
 | After an update the backend stops with "balance(s) below zero, which BR-009 forbids" | Only a database that already held a balance below zero (a pilot copy, say) stops here. Nothing was changed, and the message names the balances. The new version's API can't start, and the previous version won't either until the failed record is cleared, so from `apps/backend`: (1) `npx prisma migrate resolve --rolled-back 20260101000073_stock_floor`; (2) go back to the previous version: `git checkout <the commit you came from>`, `npm ci`, `docker compose up -d --build`. No restore is needed, as the migration changed nothing; (3) in the app, correct each named balance with an adjustment (Found, with a note); (4) run the check under "Installing a new version" until it shows no rows; (5) install the new version again. The Prisma steps were followed end to end on a test database on 2026-11-24 |
 | Dashboard: **Stock check** says figures don't add up | Settings → Data & backup lists them (`npm run check:issued-stock` lists every one). Nothing is lost: the movements are all there, but a stored balance differs from them. Report it as a defect with the list; don't correct it by hand until the cause is known. The card clears after the next daily check finds everything adding up |
 | Dashboard: **Stock check** late or failed | `docker compose logs backend \| grep stock-check-failed`; the check tries again each hour. Late with no failure logged means the backend hasn't been running |

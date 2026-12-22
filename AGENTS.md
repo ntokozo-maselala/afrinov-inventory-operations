@@ -566,6 +566,16 @@ Use these forms; the older spellings still work but are deprecated or removed.
   (`GET /backups/status`). A new table is in every backup automatically; if a
   migration changes the table count a lot, check `BACKUP_MIN_TABLES`. CI runs a
   backup and restore test after the integration tests.
+- **The API emails its own alerts; releases go through `ops/` (ADR-088).**
+  `modules/alerts` checks every five minutes what the API can see and emails
+  the Admins through Microsoft Graph (never SMTP with a password), or logs the
+  alert without the `ALERT_*` settings; a new condition is a rule in
+  `alert-rules.ts` with its test, and its detail says what to do. A version
+  is installed with `ops/deploy.sh` and undone with `ops/rollback.sh`;
+  `ops/restore.sh` puts a backup in place. They are bash, run on the server
+  from `apps/backend`, and checked by ShellCheck in CI: keep each script's
+  body inside `main()`, because the checkout replaces the file as it runs.
+  Recovery objectives: RPO 24 hours, RTO one working day.
 - **Production runs both Compose files.** `apps/backend/docker-compose.prod.yml`
   binds the database and API to `127.0.0.1` only; the server's
   `apps/backend/.env` sets `COMPOSE_FILE` to include it. The step-by-step guide

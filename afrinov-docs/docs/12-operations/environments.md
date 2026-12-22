@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-006</b></td>
 <td align="center"><b><i>Environments</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-006 updated=2026-11-26 by="Ntokozo Maselala" body=c41bca63c678 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-006 updated=2026-12-22 by="Ntokozo Maselala" body=6be0662d5879 -->
 
 # Environments
 
@@ -18,8 +18,8 @@
 | local | Developer machines: Docker Postgres, `npm run dev:backend` and `dev:frontend` | Demo seed (`npm run db:seed`) | `apps/backend/README.md`, `src/db/seed.ts` |
 | frontend-only | UI review without backend or database | In-memory mock data, reset on reload | `apps/frontend/FRONTEND_ONLY.md` |
 | CI | Throwaway Postgres per integration run | Seed data | `.github/workflows/backend-ci.yml` |
-| staging | Migration rehearsal, UAT, pre-release validation | Sanitised copy of migrated data | **Planned** — not defined in the repository |
-| production | Live system of record | Real data, post-cutover | **Planned** — hosting *Unverified* |
+| rehearsal | Migration rehearsal, the parallel run, pre-release checks: a second stack beside production, or on a machine of its own | The pilot import | `docker-compose.rehearsal.yml`; deployment guide, Part 9 |
+| production | Live system of record | Real data, post-cutover | Deployment guide; releases through `ops/deploy.sh` (ADR-088). Not yet installed (OPS-01) |
 
 `NODE_ENV` selects behaviour: `development` (pretty logs, local CORS
 origins, API docs on), `test`, or `production` (the default when unset:

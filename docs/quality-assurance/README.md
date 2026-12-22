@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-002</b></td>
 <td align="center"><b><i>Quality assurance</i></b><br><i>Index</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-002 updated=2026-12-21 by="Ntokozo Maselala" body=ddb4004de64e -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-002 updated=2026-12-22 by="Ntokozo Maselala" body=7ced354975a7 -->
 
 # Quality assurance
 
@@ -21,7 +21,8 @@ verdict stay in [`docs/engineering/`](../engineering/README.md).
 **Does the application demonstrably work as an integrated system?** Yes, in
 the code, on the evidence below. The two input-handling defects it found
 (QA-01, QA-02) are fixed and verified. It is still **not release ready**, because nothing is installed
-on a production host (OPS-01). The leaked password (SEC-07) was closed on
+on a production host (OPS-01); alerting, releases and recovery are built and
+rehearsed for it (ADR-088, 22 December 2026). The leaked password (SEC-07) was closed on
 21 December 2026: no local database accepts it, and the owner reports no
 other use. See the [release assessment](RELEASE_ASSESSMENT.md).
 

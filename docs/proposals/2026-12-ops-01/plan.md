@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-014 updated=2026-12-22 by="Ntokozo Maselala" body=3a2c7317bc05 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-014 updated=2026-12-22 by="Ntokozo Maselala" body=385cbd18d443 -->
 
 # OPS-01: from no production evidence to a host-only checklist
 
-**Status:** IN PROGRESS · **Owner:** Product/Engineering · **Written against:** `main` at dcbb112e, 22 Dec 2026
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Written against:** `main` at dcbb112e, 22 Dec 2026
 
 OPS-01 is the one finding that still blocks a release (`docs/engineering/RISK_REGISTER.md`).
 It asks for evidence from a production host: the platform installed, a restore proved,
@@ -52,8 +52,8 @@ the system working.
 |---|---|---|
 | 1 | This plan, and ADR-088 with the decisions above | Review |
 | 2 | **Alerts.** The API checks every five minutes: database unreachable, server errors, slow pages against the QA-08 read target, the stock floor refusing a movement, backups failed, late or not off site, a restore test failed or overdue, the daily stock check finding drift, failing or late. It emails when a condition opens, reminds every 24 hours while it stays open, and says when it clears. Sent through Microsoft Graph; without its settings the alert is logged only (development, tests, CI). `npm run alerts:test` sends a test message | Unit tests of every rule and of the open, remind and clear cycle; an integration test against a real database |
-| 3 | **Release scripts.** `ops/smoke-test.sh` checks a running stack. `ops/deploy.sh` installs a tagged version: refuses an unclean checkout, runs the below-zero check, takes a backup, installs, waits for readiness, smoke-tests, builds the screens, and on failure stops with the exact way back. `ops/evidence.sh` writes a record of the host with no secret in it | ShellCheck in CI; the smoke test run against CI's own API |
-| 4 | **Outside watch.** `ops/azure-uptime-setup.sh` creates the availability test and its email action | Can't be run here (no Azure account): marked not run |
+| 3 | **Release scripts.** `ops/smoke-test.sh` checks a running stack. `ops/deploy.sh` installs a tagged version: refuses an unclean checkout, runs the below-zero check, takes a backup, installs, waits for readiness, smoke-tests, builds the screens, and on failure stops with the exact way back. `ops/rollback.sh` and `ops/restore.sh` put a backup in place, keeping the database they replace. `ops/evidence.sh` writes a record of the host with no secret in it | ShellCheck in CI; the smoke test run against CI's own API |
+| 4 | **Outside watch.** Written as portal steps in the deployment guide (8.6), not a script: Azure's test locations and flags couldn't be checked here, and a script that fails on go-live day is worse than clear steps | Can't be run here (no Azure account) |
 | 5 | **Rehearsal.** On an isolated stack: install a version, release the current one over it with `deploy.sh`, back up, delete the database volume, restore in earnest, compare the figures, smoke-test, and watch an alert open and clear | `docs/engineering/VERIFICATION_EVIDENCE.md`, a new section |
 | 6 | **Documents.** `deployment.md` (alerts in Part 8, releases through `deploy.sh` in Part 11), `alerting.md`, `monitoring.md`, `disaster-recovery.md`, `environments.md`; OPS-01 in the risk register and the readiness papers narrowed to C6 and C7; requirements for alerts and releases in the catalogue | `docs-ci.yml` |
 
@@ -70,8 +70,20 @@ the system working.
 ## 5. What stays for the host (C6, C7)
 
 1. `deployment.md` Parts 1–8, with the alert settings of Part 8.
-2. `docker compose run --rm backend npm run alerts:test`: both Admins receive it.
-3. `ops/azure-uptime-setup.sh`, then stop the API for six minutes: both receive the alert.
+2. `npm run alerts -- --test` (deployment guide, 8.5): both Admins receive it.
+3. The availability test (8.6), then stop the API for ten minutes: both receive Azure's alert.
 4. The restore test of Part 8.3, signed off by the owner under Settings → Data & backup.
 5. `ops/evidence.sh`, its record added to `VERIFICATION_EVIDENCE.md`.
 6. Then OPS-01 closes, and the release assessment is run again.
+
+## 6. Where it stands (22 December 2026)
+
+Steps 1 to 6 are done on the branch `ops/ops-01-go-live`. The rehearsal of
+step 5 found three things, each fixed and rehearsed again: going back rebuilt
+the earlier version from source and needed the network; the server's scripts
+had no generated Prisma client (QA-10, in the deployment guide too); a
+restore's last line gave advice the scripts had already carried out
+(`docs/engineering/VERIFICATION_EVIDENCE.md`, OPS-01 rehearsal). The cost of
+the outside watch is about US$13 a month at five minutes from three
+locations, more than first said when the owner chose it; every 15 minutes
+costs a third of that.
