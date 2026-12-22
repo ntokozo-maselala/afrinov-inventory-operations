@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-21 by="Ntokozo Maselala" body=e0931475a4af -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-22 by="Ntokozo Maselala" body=4fa4f3759929 -->
 
 # Document Register
 
@@ -19,13 +19,13 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 > Afrinov document control allocates numbers from the company register (the scheme behind
 > numbers such as AFRI-01D-10-01-088). Changing them is one edit to `register.json`.
 
-239 documents.
+240 documents.
 
 | ID | Title | Type | Last updated | By |
 |---|---|---|---|---|
 | AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 14/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-01-001 | [Business Capability Map](../../afrinov-docs/docs/01-product/capability-map.md) | Product | 11/12/2026 | Ntokozo Maselala |
@@ -253,6 +253,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-GEN-011 | [Job cards review: the system as it is](../proposals/2026-12-job-cards/00-as-is.md) | General | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-012 | [Job cards review: the models](../proposals/2026-12-job-cards/01-models.md) | General | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-013 | [Job cards review: the plan](../proposals/2026-12-job-cards/02-plan.md) | General | 14/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-GEN-014 | [OPS-01: from no production evidence to a host-only checklist](../proposals/2026-12-ops-01/plan.md) | General | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-001 | [Defect register](../quality-assurance/DEFECT_REGISTER.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-002 | [Quality assurance](../quality-assurance/README.md) | Index | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-003 | [System verification and release assessment](../quality-assurance/RELEASE_ASSESSMENT.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |

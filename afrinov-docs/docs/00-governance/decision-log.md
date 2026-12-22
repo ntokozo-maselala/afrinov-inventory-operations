@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-14 by="Ntokozo Maselala" body=cbd2e3ccee2a -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-22 by="Ntokozo Maselala" body=167518a71309 -->
 
 # Architecture & Product Decision Log
 
@@ -3380,3 +3380,42 @@ or a week, and *Timesheets* two dates at most 92 days apart, read whole.
 
 60 people over 184 days answer in under a second, held by a test. The query uses the
 indexes there already are, so migration 109 adds none.
+
+### ADR-088 — Alerts by email, watched from outside, recovered within a working day
+**Date:** 2026-12-22 · **Status:** Accepted · Builds on ADR-037 and ADR-047
+
+**Context:** OPS-01 holds the release: nothing tells anyone when the system is
+down, backups fail or stock figures stop adding up, unless an Admin happens to
+look at the Dashboard; no recovery objectives were agreed; installing a version
+was a list of commands copied by hand. There is no production server yet.
+ADR-088 is the next free number: 075 to 087 are taken by the open quality
+control pull request.
+
+**Decision (owner, 22 Dec 2026):**
+- **Recovery objectives:** RPO 24 hours, RTO one working day. The nightly backup
+  gives the first; entries lost to a server loss are entered again from the
+  paper slips. A shorter RPO would need continuous log archiving, not asked for.
+- **The API sends its own alerts, by email.** Every five minutes it checks what
+  it can see: the database, server errors, slow pages against the read target of
+  QA-08, the stock floor refusing a movement, the backups and restore tests
+  (ADR-037) and the daily stock check (ADR-047). An alert is sent when a
+  condition opens, again every 24 hours while it stays open, and once when it
+  clears. Its state is kept in memory: after a restart an open condition is sent
+  again, which is wanted. Nothing is stored, so no migration.
+- **Email goes through Microsoft Graph**, from an app registration allowed to
+  send as one mailbox only, to both Admins. Not SMTP with a password: Microsoft
+  turns basic sign-in for SMTP off by default at the end of December 2026.
+  Without the settings an alert is logged only (event `alert`), as in
+  development, tests and CI. A test message proves delivery on demand.
+- **An Azure availability test watches from outside**, polling
+  `/health/ready` and emailing the same people, for what the API can't report:
+  the server or the API itself being down.
+- **A release is installed with `ops/deploy.sh`**, run on the server by an
+  Admin: checks, a backup, the install, readiness and a smoke test, and on
+  failure the exact way back. No pipeline from GitHub to the server, which
+  would need the server open to GitHub and a deploy key held there.
+
+**Consequences:** The two Admins hear of a failure within about five minutes
+(the outside test, within ten). The alert settings are secrets in the server's
+`.env`, never in the repository. OPS-01 narrows to what only the server can
+show: the install, a restore there, and alerts delivered there.
