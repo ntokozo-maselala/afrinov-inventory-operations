@@ -26,8 +26,11 @@ const API = '/api/v1';
 const DEFAULT_BODY_LIMIT = 1_000_000;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 
-/** Routes anyone may call: they never check sign-in. */
-const PUBLIC_ROUTES = new Set(['GET /health', 'GET /health/ready', 'POST /auth/login']);
+/**
+ * Routes anyone may call: they never check sign-in. The client invite link's two (ADR-086) are for someone with no
+ * account yet; the token in the body is the credential, and accepting is on the sign-in rate limit.
+ */
+const PUBLIC_ROUTES = new Set(['GET /health', 'GET /health/ready', 'POST /auth/login', 'POST /client-invites/preview', 'POST /client-invites/accept']);
 
 type Route = { method: string; url: string; options: RouteOptions };
 type Hook = RouteOptions['onRequest'];
