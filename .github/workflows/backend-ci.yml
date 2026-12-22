@@ -13,6 +13,7 @@ on:
       - 'afrinov-platform/apps/backend/**'
       - 'afrinov-platform/package.json'
       - 'afrinov-platform/package-lock.json'
+      - 'afrinov-platform/.dockerignore'
       - '.github/workflows/backend-ci.yml'
 
 concurrency:
@@ -59,7 +60,7 @@ jobs:
           printf '%s\n' "$changed"
           # From a here-string, not a pipe: with pipefail, grep -q stopping at
           # the first match could fail the writer and read as no match.
-          if grep -qE '^(afrinov-platform/apps/backend/|afrinov-platform/package(-lock)?\.json$|\.github/workflows/backend-ci\.yml$)' <<< "$changed"; then
+          if grep -qE '^(afrinov-platform/apps/backend/|afrinov-platform/package(-lock)?\.json$|afrinov-platform/\.dockerignore$|\.github/workflows/backend-ci\.yml$)' <<< "$changed"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "Nothing the backend jobs test changed; they are skipped."
@@ -101,6 +102,27 @@ jobs:
       # rollback.sh, smoke-test.sh, evidence.sh); ShellCheck is on the runner.
       - name: Check the release scripts
         run: shellcheck -x -s bash ops/*.sh
+
+      # The production image, built as the server builds it (docker compose,
+      # context afrinov-platform). The backup key's folder, apps/backend/secrets/,
+      # must reach neither stage: .dockerignore leaves it out. A probe file
+      # stands in for the key.
+      - name: Build the production image, without secrets
+        working-directory: afrinov-platform
+        run: |
+          mkdir -p apps/backend/secrets
+          echo "CI probe, not a secret" > apps/backend/secrets/ci-probe
+          for target in build runtime; do
+            docker build --quiet --target "$target" --tag "afrinov-backend-$target:ci" -f apps/backend/Dockerfile . > /dev/null
+            found=$(docker run --rm --user root --entrypoint sh "afrinov-backend-$target:ci" \
+              -c 'find / -xdev -name ci-probe 2>/dev/null')
+            if [ -n "$found" ]; then
+              echo "::error::apps/backend/secrets/ reached the $target stage ($found): check afrinov-platform/.dockerignore"
+              exit 1
+            fi
+          done
+          rm -rf apps/backend/secrets
+          echo "The image builds, and apps/backend/secrets/ stays out of both stages."
 
   migration-drift:
     name: 'Backend: migration drift and database integrity'
