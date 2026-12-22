@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-008 updated=2026-12-22 by="Ntokozo Maselala" body=463f0c08face -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-008 updated=2026-12-22 by="Ntokozo Maselala" body=062a5ad8007d -->
 
 # Threat Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; upload and quality read rows against 6bcf296, 2026-12-02; the job cost row against 03de161, 2026-12-03, and its labour rate audit guard against bddf4d8 (PR #235), 2026-12-03; the row on hours in another person's name against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; upload and quality read rows against 6bcf296, 2026-12-02; the job cost row against 03de161, 2026-12-03, and its labour rate audit guard against bddf4d8 (PR #235), 2026-12-03; the row on hours in another person's name against 03c6d0a, 2026-12-11; the `view:reports` grant (every role but HR, Supervisor and Client) against PR #259, 2026-12-22
 
 | Threat | Relevant because | Mitigation (intended) | Status in code |
 |---|---|---|---|

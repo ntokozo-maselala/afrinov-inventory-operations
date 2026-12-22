@@ -7,3 +7,8 @@ export function isClientOnly(roles: readonly string[] | undefined): boolean {
   const upper = (roles ?? []).map((r) => r.toUpperCase());
   return upper.length > 0 && upper.every((r) => r === 'CLIENT');
 }
+
+/** Where a page behind view:reports sends someone who can't read it: a client's person can't reach Job cards. */
+export function reportsFallback(roles: readonly string[] | undefined): { label: string; to: string } {
+  return isClientOnly(roles) ? { label: 'Quality Control', to: '/quality' } : { label: 'Job cards', to: '/job-cards' };
+}

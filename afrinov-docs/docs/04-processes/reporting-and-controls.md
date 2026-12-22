@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-22 by="Ntokozo Maselala" body=1068b6d0b4dc -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-22 by="Ntokozo Maselala" body=a6d2d8680506 -->
 
 # Process: Reporting & Controls
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the `view:reports` grant (every role but HR, Supervisor and Client) against PR #259, 2026-12-22
 
 ## Reports replacing the AS-IS Dashboard / *Stock Summary / *Stock Report sheets
 All need `view:reports` (every role has it but HR, Supervisor and a client's person) and are computed on request from

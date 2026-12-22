@@ -404,3 +404,30 @@ describe('Dashboard: orders waiting that cannot be read', () => {
     expect(screen.queryByText('Loading orders')).not.toBeInTheDocument();
   });
 });
+
+describe('Dashboard: a refresh that fails while orders are shown', () => {
+  // cubic, PR #259: an outage on Refresh hid the orders already shown behind "Unavailable".
+  it('keeps the orders it had, and says Unavailable only with nothing to show', async () => {
+    auth.roles = ['ADMIN'];
+    let down = false;
+    mockGet.mockReset().mockImplementation(async (path: string) => {
+      if (path === '/purchase-orders?status=PENDING_APPROVAL') {
+        if (down) throw { code: 'SERVICE_UNAVAILABLE', message: 'down' };
+        return [{ id: 'po-1', projectNumber: 'AFRI-1402' }, { id: 'po-7', projectNumber: null }];
+      }
+      if (path === '/reports/stock-value') return VALUE;
+      return path.startsWith('/reports/inventory') ? { generatedAt: '2026-10-09T08:00:00Z', currency: 'ZAR', inventory: [], kpis: {} } : [];
+    });
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    const countShown = async () => {
+      const card = (await screen.findByText('Orders waiting')).closest('a') as HTMLElement;
+      expect(within(card).getByText('2')).toBeInTheDocument();
+    };
+    await waitFor(countShown);
+    down = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh dashboard data' }));
+    await waitFor(() => expect(mockGet.mock.calls.filter(([p]) => p === '/purchase-orders?status=PENDING_APPROVAL').length).toBe(2));
+    await waitFor(countShown);
+    expect(screen.queryByText('Orders could not be loaded')).not.toBeInTheDocument();
+  });
+});

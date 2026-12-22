@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-22 by="Ntokozo Maselala" body=7f840aea350b -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-22 by="Ntokozo Maselala" body=f41231042d39 -->
 
 # Authorization
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; `manage:data_exceptions` against PR #230, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; job cards (ADR-073) against PR #239, 2026-12-08; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; `manage:data_exceptions` against PR #230, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; job cards (ADR-073) against PR #239, 2026-12-08; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the `view:reports` grant (every role but HR, Supervisor and Client) against PR #259, 2026-12-22
 
 Role-based, checked server-side. Each mutating route (and some sensitive
 reads) calls `requirePermission(req, <code>)`; the user's permissions are

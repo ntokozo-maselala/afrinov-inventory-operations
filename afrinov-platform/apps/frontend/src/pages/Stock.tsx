@@ -22,6 +22,8 @@ import { ProjectStockNotice } from '../components/LeftoversNotice';
 import { locationLabel, type NamedLocation } from '../lib/locations';
 import { StaleDataNotice } from '../components/StaleDataNotice';
 import { NoAccess } from '../components/NoAccess';
+import { useAuth } from '../auth';
+import { reportsFallback } from '../lib/clientRole';
 
 
 const STATUS_OPTIONS = [
@@ -51,8 +53,9 @@ export const STOCK_PAGE_SIZE = 100;
  */
 export function Stock() {
   const { hasPermission } = usePermissions();
+  const roles = useAuth().user?.roles;
   if (!hasPermission('reports:view')) {
-    return <NoAccess title="Stock" action="see the store's stock" section={{ label: 'Job cards', to: '/job-cards' }} />;
+    return <NoAccess title="Stock" action="see the store's stock" section={reportsFallback(roles)} />;
   }
   return <StockView />;
 }

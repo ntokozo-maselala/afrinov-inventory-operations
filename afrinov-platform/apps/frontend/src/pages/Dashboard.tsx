@@ -18,6 +18,7 @@ import { LOCATION_STATUS_LABEL } from '../lib/stockStatus';
 import { usePermissions, PERMISSION_ROLES } from '../hooks/usePermissions';
 import { useAuth } from '../auth';
 import { NoAccess } from '../components/NoAccess';
+import { reportsFallback } from '../lib/clientRole';
 import { activeAdminCount, MIN_ADMINS } from '../lib/admins';
 import { dashboardNotice, type BackupHealth } from '../lib/backups';
 import { reconciliationCard, type ReconciliationHealth } from '../lib/stockReconciliation';
@@ -253,8 +254,9 @@ function backupCard(h: BackupHealth) {
  */
 export function Dashboard() {
   const { hasPermission } = usePermissions();
+  const roles = useAuth().user?.roles;
   if (!hasPermission('reports:view')) {
-    return <NoAccess title="Dashboard" action="see the stock dashboard" section={{ label: 'Job cards', to: '/job-cards' }} />;
+    return <NoAccess title="Dashboard" action="see the stock dashboard" section={reportsFallback(roles)} />;
   }
   return <DashboardView />;
 }
@@ -285,7 +287,7 @@ function DashboardView() {
   const { urgentBelowPercent, warningBelowPercent, reload: reloadBands } = useStatusBands();
   // Only for those who may approve: the queue the server picks for them, and every pending order.
   const { data: mine, loading: mineLoading, error: mineError, reload: reloadMine } = useApi<Waiting[]>(canApprove ? '/purchase-orders?awaitingMyApproval=true' : null);
-  const { data: pending, error: pendingError, reload: reloadPending } = useApi<Waiting[]>(canApprove ? '/purchase-orders?status=PENDING_APPROVAL' : null);
+  const { data: pending, error: pendingError, stale: pendingStale, reload: reloadPending } = useApi<Waiting[]>(canApprove ? '/purchase-orders?status=PENDING_APPROVAL' : null);
   // Slips nobody has confirmed, counted here when receipt confirmation is Required (ADR-034).
   const { mode: receiptMode, reload: reloadReceiptMode } = useReceiptModeSetting();
   const receiptRequired = receiptMode === 'require';
@@ -357,10 +359,10 @@ function DashboardView() {
           // Lists, as the server sends them; anything else counts as nothing.
           ? [signsProjects || signsStores
             ? approvalCard(Array.isArray(mine) ? mine : [], Array.isArray(pending) ? pending : null, { projects: signsProjects, stores: signsStores })
-            : waitingForSignersCard(Array.isArray(pending) ? pending : null, { projects: approvesProjects, stores: approvesStores }, !!pendingError)]
+            : waitingForSignersCard(Array.isArray(pending) ? pending : null, { projects: approvesProjects, stores: approvesStores }, !!pendingError && !pendingStale)]
           : [{ label: 'Pending Approvals', value: mineLoading ? '—' : 'Unavailable', tone: 'neutral' as const, note: mineLoading ? 'Loading orders' : 'Orders unavailable', to: undefined }]),
     ];
-  }, [value, urgentBelowPercent, warningBelowPercent, tools, toolsError, toolsLoading, canApprove, mine, mineError, mineLoading, pending, pendingError, approvesProjects, approvesStores, signsProjects, signsStores, unconfirmed, receiptRequired, correctsSlips, admins, backupWarning, reconciliationWarning, checksOff, selfIssuedWarning, writeOffsWaiting, writeOffsSentBack, issuesWaiting, dataChecksWarning]);
+  }, [value, urgentBelowPercent, warningBelowPercent, tools, toolsError, toolsLoading, canApprove, mine, mineError, mineLoading, pending, pendingError, pendingStale, approvesProjects, approvesStores, signsProjects, signsStores, unconfirmed, receiptRequired, correctsSlips, admins, backupWarning, reconciliationWarning, checksOff, selfIssuedWarning, writeOffsWaiting, writeOffsSentBack, issuesWaiting, dataChecksWarning]);
 
   const attentionItems = useMemo(() => lowStock?.slice(0, 5) ?? [], [lowStock]);
   const columns = useMemo<DataTableColumn<ReportInventoryLine>[]>(() => [
