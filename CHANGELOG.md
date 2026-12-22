@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-22 by="Ntokozo Maselala" body=c725797e7396 -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-010 updated=2026-12-22 by="Ntokozo Maselala" body=d26340ca92db -->
 
 # Changelog
 
@@ -42,6 +42,10 @@ merged pull requests on GitHub and in `git log`. How a release is made is in
 
 ### Fixed
 
+- **For whoever installs it:** the backend image no longer carries the
+  backup key or the off-site access. The Docker build copied
+  `apps/backend/secrets/` into it; `.dockerignore` now leaves that folder and
+  any backup copy out. No production server had been set up.
 - **For whoever installs it:** the deployment guide now generates the database
   client after `npm ci` (Part 2). Without it, every script run on the server,
   the go-live import included, stopped at once (QA-10).

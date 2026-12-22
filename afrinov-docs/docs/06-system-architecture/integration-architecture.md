@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-006 updated=2026-12-22 by="Ntokozo Maselala" body=eb2ea2b9cc8b -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-006 updated=2026-12-22 by="Ntokozo Maselala" body=76c63ef0e022 -->
 
 # Integration Architecture
 
@@ -17,16 +17,23 @@
 The system is self-contained for the business. Suppliers are contacted outside the system
 (as today); there is no accounting or ERP system to integrate with.
 
-Two outgoing connections serve the operation of the system only, set up on
-the production server, and the system works without either:
+Three connections serve the operation of the system only. Each is to be set
+up on the production server, which doesn't exist yet (OPS-01), and the
+system works without them:
 
 - **Microsoft Graph** (`sendMail`): the API emails its alerts as one shared
   mailbox of Afrinov's Microsoft 365, with an app registration allowed to
   send as that mailbox only (ADR-088, `12-operations/alerting.md`). Without
   its settings, alerts go to the log.
-- **Azure Blob storage**, through rclone: the backup service copies each
-  encrypted backup off site, and can add, read and list there but not
-  delete (ADR-037, `12-operations/backup-and-recovery.md`).
+- **Azure Blob storage**, through rclone: once `BACKUP_REMOTE` and the
+  rclone access are set, the backup service copies each encrypted backup off
+  site, and can add, read and list there but not delete; without them copies
+  stay on the server and the Dashboard says so (ADR-037,
+  `12-operations/backup-and-recovery.md`).
+- **An Azure availability test**, the other way: Azure polls the site's
+  `/api/v1/health/ready` through nginx from outside and emails the Admins
+  when the server or the API is down (ADR-088, `12-operations/deployment.md`
+  8.6).
 
 Two file-based exchanges exist:
 

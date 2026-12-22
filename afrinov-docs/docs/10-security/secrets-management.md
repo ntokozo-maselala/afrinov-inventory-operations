@@ -7,13 +7,15 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-10-005 updated=2026-12-22 by="Ntokozo Maselala" body=3f2339cd871b -->
+<!-- /afrinov:document-control id=AFRI-OMS-10-005 updated=2026-12-22 by="Ntokozo Maselala" body=fe23916ed5ed -->
 
 # Secrets Management
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the backup and alert secrets against `74e1e685` (PR #256), 2026-12-22
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the backup and alert secrets against `74e1e685` (PR #256), and the build context's exclusion of `secrets/` against PR #257, 2026-12-22
 
-Secrets are read from environment variables; none are committed. In the
+None is committed. The API's secrets are read from environment variables
+(`apps/backend/.env` on a server); the backup service's two are files in
+`apps/backend/secrets/`, mounted into its container only. In the
 repository:
 
 | Secret | Variable | Handling in code |
@@ -26,8 +28,12 @@ repository:
 | First admin password | `SEED_ADMIN_PASSWORD` | Read by the seed only when it first creates `admin@afrinov.local`; mandatory in production; in development an unset value makes the seed generate a random password it does not print |
 
 `.env` files and `apps/backend/secrets/` are git-ignored (only `.env.example` and `.env.test.example`
-are tracked) and excluded from the Docker build context; `ops/evidence.sh`
-reports whether a secret is set, never its value. CI generates a
+are tracked) and excluded from the Docker build context (`.dockerignore`:
+`**/.env`, `**/secrets` and backup copies), so no image carries them; before
+2026-12-22 `secrets/` was not excluded and would have been copied into the
+backend image, though no production server had been set up.
+`ops/evidence.sh` reports whether the alert and off-site settings in `.env`
+are given, never their values; it doesn't look at the files in `secrets/`. CI generates a
 fresh random `JWT_SECRET` and admin password per run and masks them.
 
 *Unverified / Planned:* a secrets manager for production, a rotation

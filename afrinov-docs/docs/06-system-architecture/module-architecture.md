@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-22 by="Ntokozo Maselala" body=b9856e487eba -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-22 by="Ntokozo Maselala" body=23e29720f92c -->
 
 # Module Architecture
 
@@ -47,7 +47,7 @@ afrinov-platform/apps/backend/
 ├── integration/              # integration tests against a real database
 ├── backup/                   # the backup service's image and scripts (ADR-037)
 ├── ops/                      # deploy.sh, rollback.sh, restore.sh, smoke-test.sh, evidence.sh (ADR-088)
-└── scripts/                  # import-workbook.ts, check-*.ts, alerts.ts, diagnostics (not built)
+└── scripts/                  # import-workbook.ts, check-*.ts, alerts.ts, diag-login.ts, diagnostic.ts (not built)
 ```
 
 There is no `suppliers/` module (suppliers live in `procurement/`), no

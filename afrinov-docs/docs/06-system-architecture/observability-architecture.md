@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-008 updated=2026-12-22 by="Ntokozo Maselala" body=9060b7adb8d6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-008 updated=2026-12-22 by="Ntokozo Maselala" body=e0b5f575ffdf -->
 
 # Observability Architecture
 
@@ -53,7 +53,8 @@ window and what the database says (unreachable database, server errors,
 slow pages against the QA-08 target, stock-floor refusals, backups, restore
 tests, the daily stock check) and emails the `ALERT_TO` addresses through
 Microsoft Graph when a condition opens, every 24 hours while it stays open,
-and when it clears; without the email settings it logs the alert. An Azure
+and when it clears. With none of the five email settings it logs the
+alert instead; with some but not all of them the API refuses to start. An Azure
 availability test watches `/api/v1/health/ready` through nginx from
 outside, for the server or the API being down. Set up on a production server
 only (OPS-01); see `12-operations/alerting.md`. Business alerts (items below Required Stock) are shown inside the product
