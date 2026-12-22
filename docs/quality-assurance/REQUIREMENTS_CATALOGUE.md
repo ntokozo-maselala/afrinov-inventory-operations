@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-22 by="Ntokozo Maselala" body=c189cdb83155 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-22 by="Ntokozo Maselala" body=69013cf93c60 -->
 
 # Requirements catalogue
 
@@ -681,7 +681,8 @@ When write-off approval is on (default), an adjustment waits for approval when i
 - Applies to manual adjustments, stock count differences, tools lost or written off from repair, and reversals of adjustments.
 - Approving posts the adjustment booked to whoever asked, with the approver recorded. Rejecting posts nothing and needs a reason.
 - A tool lost on loan stays on loan while its write-off waits.
-- The form says which of these made it wait: its value, its value with the 7 days' write-offs, no unit cost, or a limit of 0.
+- A unit cost of R 0 counts as none.
+- The form says which of these made it wait: its value, its value with the 7 days' write-offs, no unit cost or a unit cost of R 0, or a limit of 0.
 
 **Where:** `modules/inventory/write-off-limit.ts`, `modules/inventory/write-off-approval.service.ts`
 
@@ -1277,7 +1278,7 @@ For each Procurement RFQ line sent in a period: every supplier's price, the orde
 
 Stock health, stock value by category and by location, current exceptions and inventory items, plus cards shown to whom they concern: orders waiting for my signature, tools overdue or needing a decision, write-offs waiting and sent back, issues to approve, unconfirmed and disputed slips, slips issued to oneself, Data to check, Admins, Backups and Stock check.
 
-- Refresh reads every card again, the waiting ones included.
+- Refresh reads every card again, the waiting ones included, and the receipt confirmation setting that decides whether slips are counted.
 - Someone without view:reports is told the page is not for their role, and nothing is read.
 
 **Where:** `frontend pages/Dashboard.tsx`

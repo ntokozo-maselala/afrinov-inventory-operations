@@ -211,7 +211,7 @@ describe('StockActionForm: write-offs over the limit', () => {
   it('says up front when an adjustment waits, and that it was sent for approval rather than posted', async () => {
     mockPost.mockReset().mockResolvedValue({ status: 'PENDING_APPROVAL', requestId: 'req-1', value: '2000.00', limit: '1000.00' });
     const { onSuccess } = renderAdjust();
-    expect(await screen.findByText(/Worth more than R\s1\s000,00 at the unit cost \(a write-off together with your others of this item in the last 7 days\), or with no unit cost, it waits for someone else to approve it\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Worth more than R\s1\s000,00 at the unit cost \(a write-off together with your others of this item in the last 7 days\), or with no unit cost or a unit cost of R 0, it waits for someone else to approve it\./)).toBeInTheDocument();
     reason('OTHER');
     fireEvent.click(screen.getByRole('button', { name: '− Remove stock' }));
     quantity('40');
@@ -302,5 +302,15 @@ describe('whyItWaits', () => {
     expect(whyItWaits({ value: null, limit: '1000.00' })).toBe('with no unit cost, so its value can’t be checked');
     expect(whyItWaits({ value: '0.00', limit: '1000.00' })).toBe('with a unit cost of R 0, so its value can’t be checked');
     expect(whyItWaits({ value: '5.00', limit: '0.00' })).toBe('and every adjustment waits for approval (the limit is R 0)');
+  });
+});
+
+describe('StockActionForm: a limit of R 0', () => {
+  // cubic, PR #259: the help named a limit to stay under when every adjustment waits.
+  it('says every adjustment waits, whatever its value', async () => {
+    answer((path) => (path.startsWith('/settings/values') ? { 'inventory.requireWriteOffApproval': true, 'inventory.writeOffApprovalAbove': 0 } : path.startsWith('/recipients') ? [] : undefined));
+    renderAdjust();
+    expect(await screen.findByText(/Every adjustment waits for someone else to approve it \(the limit is R 0\), whatever its value\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Worth more than/)).not.toBeInTheDocument();
   });
 });

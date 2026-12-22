@@ -4,17 +4,17 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-004</b></td>
 <td align="center"><b><i>Process: Reporting &amp; Controls</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-11-26 by="Ntokozo Maselala" body=2d0c56a91066 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-22 by="Ntokozo Maselala" body=1068b6d0b4dc -->
 
 # Process: Reporting & Controls
 
 **Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
 
 ## Reports replacing the AS-IS Dashboard / *Stock Summary / *Stock Report sheets
-All need `view:reports` (every role has it) and are computed on request from
+All need `view:reports` (every role has it but HR, Supervisor and a client's person) and are computed on request from
 the ledger, balances and material master — except a closed month, whose
 report is kept (ADR-041). Days and months are South African (UTC+2, no
 daylight saving): a movement at 00:30 on the 1st belongs to the new month.

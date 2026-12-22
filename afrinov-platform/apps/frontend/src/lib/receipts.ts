@@ -12,9 +12,14 @@ const MODE_KEY = 'inventory.receiptConfirmation';
 
 /** Settings > Inventory: off, ask (the default) or require. Ask until the setting loads. */
 export function useReceiptMode(): ReceiptMode {
+  return useReceiptModeSetting().mode;
+}
+
+/** The same, with a way to read the setting again (the Dashboard's Refresh). */
+export function useReceiptModeSetting(): { mode: ReceiptMode; reload: () => void } {
   const values = useApi<Record<string, unknown>>(`/settings/values?keys=${MODE_KEY}`);
   const v = values.data && !Array.isArray(values.data) ? values.data[MODE_KEY] : undefined;
-  return v === 'off' || v === 'require' ? v : 'ask';
+  return { mode: v === 'off' || v === 'require' ? v : 'ask', reload: values.reload };
 }
 
 export type RecipientKind = 'WORKER' | 'MACHINE' | 'SITE' | 'CONTRACTOR';

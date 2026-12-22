@@ -6,7 +6,7 @@ import { addDays } from '../lib/toolLoans';
 
 const { mockGet, mockPost, perms, settings } = vi.hoisted(() => ({
   mockGet: vi.fn(), mockPost: vi.fn(),
-  perms: { lend: true, extend: false, adjust: true },
+  perms: { lend: true, extend: false, adjust: true, reports: true },
   settings: {} as Record<string, unknown>,
 }));
 vi.mock('../api/client', () => ({
@@ -14,7 +14,7 @@ vi.mock('../api/client', () => ({
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
 vi.mock('../hooks/usePermissions', () => ({
-  usePermissions: () => ({ hasPermission: (p: string) => (p === 'tools:lend' && perms.lend) || (p === 'tools:extend' && perms.extend) || (p === 'inventory:adjust' && perms.adjust) }),
+  usePermissions: () => ({ hasPermission: (p: string) => (p === 'tools:lend' && perms.lend) || (p === 'tools:extend' && perms.extend) || (p === 'inventory:adjust' && perms.adjust) || (p === 'reports:view' && perms.reports) }),
   useIsAdmin: () => false,
 }));
 
@@ -305,5 +305,20 @@ describe('Tools page', () => {
     renderPage();
     expect(await screen.findByRole('link', { name: 'Every tool is on Materials' })).toHaveAttribute('href', '/materials?section=TOOLS');
     expect(screen.getByText(/Tooling, PPE & Electrical category/)).toBeInTheDocument();
+  });
+});
+
+// cubic, PR #259: Tools reads GET /tools, behind view:reports, so a role without it is told so first.
+describe('Tools: roles that do not read the stock reports', () => {
+  it('tells HR it is not for their role, and reads nothing', async () => {
+    perms.reports = false;
+    mockGet.mockReset().mockResolvedValue([]);
+    try {
+      renderPage();
+      expect(await screen.findByText("Your role cannot see the store's tools")).toBeInTheDocument();
+      expect(mockGet).not.toHaveBeenCalled();
+    } finally {
+      perms.reports = true;
+    }
   });
 });

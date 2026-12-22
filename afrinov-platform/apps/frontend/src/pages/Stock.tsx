@@ -111,7 +111,7 @@ function StockView() {
     if (category && r.category !== category) return false;
     const qty = Number(r.quantity);
     if (status === 'out' && qty > 0) return false;
-    if (status && status !== 'out' && r.stockStatus !== status) return false;
+    if (status && status !== 'out' && !alertsOff && r.stockStatus !== status) return false;
     if (needle) {
       const hay = `${r.materialSku} ${r.materialName} ${placeOf(r)}`.toLowerCase();
       if (!hay.includes(needle)) return false;
@@ -170,7 +170,7 @@ function StockView() {
         </Field>
         <Field label="Status" htmlFor="stock-status" className={FILTER_WIDTH} help={alertsOff ? 'Stock alerts are off in Settings, so no status is shown.' : undefined}>
           <Select id="stock-status" value={status} onChange={(e) => changeStatus(e.target.value)}>
-            {STATUS_OPTIONS.filter((o) => !alertsOff || o.value === '' || o.value === 'out' || o.value === status).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {STATUS_OPTIONS.filter((o) => !alertsOff || o.value === '' || o.value === 'out').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
         </Field>
         <Field label="Sort by" htmlFor="stock-sort" className={FILTER_WIDTH}>

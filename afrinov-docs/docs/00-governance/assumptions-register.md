@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-001 updated=2026-12-22 by="Ntokozo Maselala" body=e9ecb17138b7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-001 updated=2026-12-22 by="Ntokozo Maselala" body=3f4cdddecb40 -->
 
 # Assumptions Register
 
@@ -31,7 +31,7 @@ on for implementation.
 | A-09 | The 52 names on the `Employees` sheet are the current, complete workforce eligible to issue/receive/check out stock | No hire/termination dates on the sheet | Low–Medium — affects Identity & Access seed data | Unconfirmed |
 | A-10 | The workbook in the repository root (`AFRI-03A-08-IAM-02 - Stock Inventory1.xlsm`, read by the import tool) is the same dataset as `07__July_2026_Report.xlsm`, on which `02-business-analysis/current-state-as-is.md` and the sheet/row figures across the docs are based | The import reads four Main/Summary category pairs (not Tools); the root roadmap describes four categories; the AS-IS doc describes five category families and 31 sheets | Medium — AS-IS figures and scope (Tools) may be wrong | Unconfirmed — confirm with the store controller |
 | A-11 | Hosting target, TLS termination, staging and production environments, and how the frontend is served | Not defined in the repository (`06-system-architecture/deployment-architecture.md`) | High for go-live | Unconfirmed — confirm with IT/engineering |
-| A-12 | The role grants in `shared/permissions.ts` match how staff should work (e.g. technicians may issue to any recipient; every role can read all reports, unit costs and the full ledger) | Code; no business sign-off recorded | Medium — access too wide or too narrow | Unconfirmed — confirm with the business owner |
+| A-12 | The role grants in `shared/permissions.ts` match how staff should work (e.g. technicians may issue to any recipient; every role but HR, Supervisor and Client can read all reports, unit costs and the full ledger) | Code; no business sign-off recorded | Medium — access too wide or too narrow | Unconfirmed — confirm with the business owner |
 | A-13 | Purchase orders need approval before processing (setting default on) and only approvers approve | Setting default in code; TD-003 | Medium — procurement flow | Unconfirmed — confirm with the business owner |
 | A-14 | Cut-over date, who signs off the reconciliation, and that the workbook is frozen after go-live | `07-data/migration-strategy.md`; root roadmap "Cutover and go-live" | High — data authority at go-live | Unconfirmed — business owner |
 | A-15 | Recovery targets RPO ≤ 24h and RTO ≤ 1 business day | `12-operations/disaster-recovery.md` | Medium | Confirmed — business owner, 22 December 2026 (ADR-088) |

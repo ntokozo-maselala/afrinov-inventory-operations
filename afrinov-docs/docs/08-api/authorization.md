@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-08-006</b></td>
 <td align="center"><b><i>Authorization</i></b><br><i>API Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-14 by="Ntokozo Maselala" body=1167dc4cd60f -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-22 by="Ntokozo Maselala" body=7f840aea350b -->
 
 # Authorization
 
@@ -54,7 +54,7 @@ Notes on the table, against the original proposal:
   needs `manage:settings` (ADMIN), on check-out and on extension.
 - Reads of materials, locations, racks, projects, recipients, suppliers and
   settings need authentication only, not a permission (TD-014). Reports need
-  `view:reports`, which every role has; so do the ledger (Movements, its
+  `view:reports`, which every role has but HR, Supervisor and Client; so do the ledger (Movements, its
   summary and export), the tool list and a loan's history (system audit F6).
   Write-offs by the person responsible also need `adjust:inventory` or
   `approve:write_off`.

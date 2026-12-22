@@ -25,6 +25,7 @@ import { Badge } from '../components/Badge';
 import { HandoverPanel, type HandoverSlip } from '../components/HandoverPanel';
 import { describeReceipt, isConfirmed, useReceiptMode } from '../lib/receipts';
 import { formatDay, lostWriteOffStates, repairWriteOffState, type ToolWriteOffState } from '../lib/toolLoans';
+import { NoAccess } from '../components/NoAccess';
 
 const VIEWS: Array<{ value: string; label: string; loans?: (l: OpenLoan) => boolean }> = [
   { value: 'all', label: 'All tools' },
@@ -42,6 +43,15 @@ const canLendAny = (t: ToolRow) => t.locations.some((l) => lendable(l) > 0);
 const sumOut = (loans: OpenLoan[]) => loans.reduce((n, l) => n + Number(l.out), 0);
 
 export function Tools() {
+  // GET /tools needs view:reports: HR and Supervisor are told so, and nothing is read.
+  const { hasPermission } = usePermissions();
+  if (!hasPermission('reports:view')) {
+    return <NoAccess title="Tools" action="see the store's tools" section={{ label: 'Job cards', to: '/job-cards' }} />;
+  }
+  return <ToolsView />;
+}
+
+function ToolsView() {
   const tools = useApi<ToolRow[]>('/tools');
   const { hasPermission } = usePermissions();
   const canLend = hasPermission('tools:lend');

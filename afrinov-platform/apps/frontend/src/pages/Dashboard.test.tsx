@@ -3,7 +3,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 
 const { mockGet } = vi.hoisted(() => ({ mockGet: vi.fn() }));
-vi.mock('../api/client', () => ({ api: { get: mockGet } }));
+vi.mock('../api/client', () => ({
+  api: { get: mockGet },
+  isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
+}));
 // Signed in as a store controller unless a test says otherwise; procurement on.
 const auth = vi.hoisted(() => ({ roles: ['STORE_CONTROLLER'] as string[] }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: auth.roles } }) }));
@@ -316,7 +319,9 @@ describe('Dashboard: pending approvals card', () => {
       return path.startsWith('/reports/inventory') ? { generatedAt: '2026-10-09T08:00:00Z', currency: 'ZAR', inventory: [], kpis: {} } : [];
     });
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
-    expect(await screen.findByText('Orders waiting')).toBeInTheDocument();
+    const card = (await screen.findByText('Orders waiting')).closest('a')!;
+    expect(await within(card).findByText('2')).toBeInTheDocument();
+    expect(within(card).getByText('for their signers · you sign only with a signing role')).toBeInTheDocument();
     expect(screen.queryByText('Pending Approvals')).not.toBeInTheDocument();
     expect(screen.queryByText(/waiting for your approval/)).not.toBeInTheDocument();
   });
@@ -364,7 +369,7 @@ describe('Dashboard: Refresh reads the waiting cards too', () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     await screen.findByText('Stock value');
     const calls = (path: string) => mockGet.mock.calls.filter(([p]) => p === path).length;
-    const watched = ['/adjustment-requests/summary', '/issue-requests/summary', '/data-exceptions/summary', '/users', '/purchase-orders?status=PENDING_APPROVAL'];
+    const watched = ['/adjustment-requests/summary', '/issue-requests/summary', '/data-exceptions/summary', '/users', '/purchase-orders?status=PENDING_APPROVAL', '/settings/values?keys=inventory.receiptConfirmation'];
     for (const path of watched) expect(calls(path)).toBe(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh dashboard data' }));
@@ -382,5 +387,20 @@ describe('Dashboard: roles that do not read the stock reports', () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     expect(await screen.findByText('Your role cannot see the stock dashboard')).toBeInTheDocument();
     expect(mockGet).not.toHaveBeenCalled();
+  });
+});
+
+describe('Dashboard: orders waiting that cannot be read', () => {
+  // cubic, PR #259: a failed read of the pending orders read "Loading orders" for ever.
+  it('tells an Admin without a signing role that the orders could not be loaded', async () => {
+    auth.roles = ['ADMIN'];
+    mockGet.mockReset().mockImplementation(async (path: string) => {
+      if (path === '/purchase-orders?status=PENDING_APPROVAL') throw { code: 'SERVICE_UNAVAILABLE', message: 'down' };
+      if (path === '/reports/stock-value') return VALUE;
+      return path.startsWith('/reports/inventory') ? { generatedAt: '2026-10-09T08:00:00Z', currency: 'ZAR', inventory: [], kpis: {} } : [];
+    });
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByText('Orders could not be loaded')).toBeInTheDocument();
+    expect(screen.queryByText('Loading orders')).not.toBeInTheDocument();
   });
 });

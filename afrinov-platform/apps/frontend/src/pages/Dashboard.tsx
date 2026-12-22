@@ -22,7 +22,7 @@ import { activeAdminCount, MIN_ADMINS } from '../lib/admins';
 import { dashboardNotice, type BackupHealth } from '../lib/backups';
 import { reconciliationCard, type ReconciliationHealth } from '../lib/stockReconciliation';
 import { PROCUREMENT_ENABLED } from '../config/features';
-import { useReceiptMode } from '../lib/receipts';
+import { useReceiptModeSetting } from '../lib/receipts';
 import { DashboardLocationDonut, DashboardValueBarChart, type RoomOf } from './DashboardCharts';
 import './Dashboard.css';
 
@@ -83,7 +83,8 @@ function approvalCard(mine: Waiting[], pending: Waiting[] | null, sides: { proje
  * For someone who may approve but holds no signing role (an Admin): the orders
  * waiting for their signers, not a queue of their own that is always empty.
  */
-function waitingForSignersCard(pending: Waiting[] | null, sides: { projects: boolean; stores: boolean }) {
+function waitingForSignersCard(pending: Waiting[] | null, sides: { projects: boolean; stores: boolean }, failed = false) {
+  if (failed) return { label: 'Orders waiting', value: 'Unavailable', tone: 'neutral' as const, note: 'Orders could not be loaded', to: undefined };
   const theirs = pending?.filter((o) => (orderKindOf(o) === 'projects' ? sides.projects : sides.stores)) ?? null;
   const projects = theirs?.filter((o) => orderKindOf(o) === 'projects').length ?? 0;
   return {
@@ -284,9 +285,9 @@ function DashboardView() {
   const { urgentBelowPercent, warningBelowPercent, reload: reloadBands } = useStatusBands();
   // Only for those who may approve: the queue the server picks for them, and every pending order.
   const { data: mine, loading: mineLoading, error: mineError, reload: reloadMine } = useApi<Waiting[]>(canApprove ? '/purchase-orders?awaitingMyApproval=true' : null);
-  const { data: pending, reload: reloadPending } = useApi<Waiting[]>(canApprove ? '/purchase-orders?status=PENDING_APPROVAL' : null);
+  const { data: pending, error: pendingError, reload: reloadPending } = useApi<Waiting[]>(canApprove ? '/purchase-orders?status=PENDING_APPROVAL' : null);
   // Slips nobody has confirmed, counted here when receipt confirmation is Required (ADR-034).
-  const receiptMode = useReceiptMode();
+  const { mode: receiptMode, reload: reloadReceiptMode } = useReceiptModeSetting();
   const receiptRequired = receiptMode === 'require';
   // Those who correct a slip (reverse:inventory_transaction) see disputes on Ask too.
   const correctsSlips = hasPermission('inventory:reverse');
@@ -356,10 +357,10 @@ function DashboardView() {
           // Lists, as the server sends them; anything else counts as nothing.
           ? [signsProjects || signsStores
             ? approvalCard(Array.isArray(mine) ? mine : [], Array.isArray(pending) ? pending : null, { projects: signsProjects, stores: signsStores })
-            : waitingForSignersCard(Array.isArray(pending) ? pending : null, { projects: approvesProjects, stores: approvesStores })]
+            : waitingForSignersCard(Array.isArray(pending) ? pending : null, { projects: approvesProjects, stores: approvesStores }, !!pendingError)]
           : [{ label: 'Pending Approvals', value: mineLoading ? '—' : 'Unavailable', tone: 'neutral' as const, note: mineLoading ? 'Loading orders' : 'Orders unavailable', to: undefined }]),
     ];
-  }, [value, urgentBelowPercent, warningBelowPercent, tools, toolsError, toolsLoading, canApprove, mine, mineError, mineLoading, pending, approvesProjects, approvesStores, signsProjects, signsStores, unconfirmed, receiptRequired, correctsSlips, admins, backupWarning, reconciliationWarning, checksOff, selfIssuedWarning, writeOffsWaiting, writeOffsSentBack, issuesWaiting, dataChecksWarning]);
+  }, [value, urgentBelowPercent, warningBelowPercent, tools, toolsError, toolsLoading, canApprove, mine, mineError, mineLoading, pending, pendingError, approvesProjects, approvesStores, signsProjects, signsStores, unconfirmed, receiptRequired, correctsSlips, admins, backupWarning, reconciliationWarning, checksOff, selfIssuedWarning, writeOffsWaiting, writeOffsSentBack, issuesWaiting, dataChecksWarning]);
 
   const attentionItems = useMemo(() => lowStock?.slice(0, 5) ?? [], [lowStock]);
   const columns = useMemo<DataTableColumn<ReportInventoryLine>[]>(() => [
@@ -395,9 +396,9 @@ function DashboardView() {
     // Every card, not only the stock figures: what waits on someone changes as
     // often as the stock does. One whose call was never made (no path) does nothing.
     reloadBands(); reloadUnconfirmed(); reloadUsers(); reloadChecks(); reloadSelfIssued();
-    reloadWriteOffs(); reloadDataChecks(); reloadIssues();
+    reloadWriteOffs(); reloadDataChecks(); reloadIssues(); reloadReceiptMode();
   }, [reload, reloadLowStock, reloadValue, reloadTools, reloadLocations, canApprove, reloadMine, reloadPending, managesUsers, reloadBackups, reloadReconciliation,
-    reloadBands, reloadUnconfirmed, reloadUsers, reloadChecks, reloadSelfIssued, reloadWriteOffs, reloadDataChecks, reloadIssues]);
+    reloadBands, reloadUnconfirmed, reloadUsers, reloadChecks, reloadSelfIssued, reloadWriteOffs, reloadDataChecks, reloadIssues, reloadReceiptMode]);
 
   const inventoryRows = report?.inventory ?? [];
   const rowKey = useCallback((row: ReportInventoryLine, index: number) => `${row.materialId}-${row.locationId}-${index}`, []);

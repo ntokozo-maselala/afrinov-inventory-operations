@@ -254,7 +254,7 @@ export function StockActionForm({ kind, row, onDone, onError, onSuccess }: Props
             label={quantityLabel}
             htmlFor="qty"
             required
-            help={`${quantityHelp}${approvalOn && limit !== null ? ` Worth more than ${formatMoney(limit)} at the unit cost (a write-off together with your others of this item in the last 7 days), or with no unit cost, it waits for someone else to approve it.` : ''}`}
+            help={`${quantityHelp}${approvalOn && limit !== null ? (Number(limit) === 0 ? ' Every adjustment waits for someone else to approve it (the limit is R 0), whatever its value.' : ` Worth more than ${formatMoney(limit)} at the unit cost (a write-off together with your others of this item in the last 7 days), or with no unit cost or a unit cost of R 0, it waits for someone else to approve it.`) : ''}`}
           >
             <QuantityInput id="qty" kind={unitKind} unit={unit} required value={quantity} onChange={(e) => edited(setQuantity)(e.target.value)} invalid={(!!validation && !parsed.ok) || tooMany} />
           </Field>

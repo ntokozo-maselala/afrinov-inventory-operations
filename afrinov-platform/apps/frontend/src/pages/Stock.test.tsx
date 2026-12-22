@@ -232,3 +232,14 @@ describe('Stock page: roles that do not read the stock reports', () => {
     }
   });
 });
+
+describe('Stock page: a status link while stock alerts are off', () => {
+  // cubic, PR #259: ?status=URGENT with alerts off listed nothing.
+  it('ignores a status nobody can have, and lists the stock', async () => {
+    mockGet.mockReset().mockImplementation(async (path: string) => (path === '/locations' ? [] : ROWS.map((r) => ({ ...r, stockStatus: null }))));
+    renderAt('/stock?status=URGENT');
+    expect(await screen.findByText('Cutting disc')).toBeInTheDocument();
+    expect(screen.getByText('M16 bolt')).toBeInTheDocument();
+    expect(within(screen.getByLabelText('Status')).getAllByRole('option').map((o) => o.textContent)).toEqual(['All statuses', 'None at this location']);
+  });
+});
