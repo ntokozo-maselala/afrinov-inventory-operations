@@ -94,7 +94,10 @@ main() {
   }
   trap 'way_back' ERR
 
-  step="checking out $ref"; say "5. Install"
+  step="keeping the images of the version installed now"; say "5. Install"
+  # So rollback.sh can start them again without building, and without the network.
+  keep_images "$current"
+  step="checking out $ref"
   git checkout --quiet --detach "$target"
   step="npm ci"
   (cd "$PLATFORM_DIR" && npm ci --no-audit --no-fund)
@@ -109,12 +112,19 @@ main() {
   if [ "$screens" = 1 ]; then
     step="building the screens"; say "7. The screens"
     (cd "$PLATFORM_DIR" && npm run build --workspace=@afrinov/frontend)
+    step="keeping the screens now published, in $frontend_dir-previous"
+    if [ -d "$frontend_dir" ]; then
+      sudo rsync -a --delete "$frontend_dir/" "$frontend_dir-previous/"
+      echo "SCREENS=$frontend_dir" >> "$STATE_FILE"
+    fi
     step="publishing the screens to $frontend_dir"
     sudo rsync -a --delete "$PLATFORM_DIR/apps/frontend/dist/" "$frontend_dir/"
   else
     say "7. The screens: left alone (--no-screens)"
   fi
   trap - ERR
+  keep_images "$target"
+  prune_kept_images "$current" "$target"
 
   printf '%s %s -> %s OK (backup %s)\n' "$(now_utc)" "$current" "$target" "$backup" >> "$HISTORY_FILE"
   say "Installed $(git describe --tags --always "$target")"

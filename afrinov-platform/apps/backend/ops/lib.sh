@@ -79,6 +79,40 @@ restore_into_place() { # <latest | backup file> <kept>
   db_psql "BEGIN; ALTER DATABASE \"$live\" RENAME TO \"$2\"; ALTER DATABASE \"$restored\" RENAME TO \"$live\"; COMMIT;" postgres
 }
 
+# The images Compose builds for the API and the backup service (named
+# <project>-backend and <project>-backup, tag latest).
+built_images() { docker compose config --images | grep -E -- '-(backend|backup)$' | sort -u; }
+
+# Keeps the images now built under release-<commit>, so going back to that
+# version starts them again without building: no network needed then.
+keep_images() { # <commit>
+  local img tag="release-${1:0:12}"
+  for img in $(built_images); do
+    docker image inspect "$img:latest" >/dev/null 2>&1 && docker tag "$img:latest" "$img:$tag"
+  done
+  return 0
+}
+
+# Makes the images kept for <commit> the ones Compose starts. Fails, changing
+# nothing, unless every one was kept.
+use_kept_images() { # <commit>
+  local img tag="release-${1:0:12}"
+  for img in $(built_images); do docker image inspect "$img:$tag" >/dev/null 2>&1 || return 1; done
+  for img in $(built_images); do docker tag "$img:$tag" "$img:latest"; done
+}
+
+# Removes kept images other than those of the given commits.
+prune_kept_images() { # <commit>...
+  local img ref keep c
+  for img in $(built_images); do
+    for ref in $(docker image ls "$img" --format '{{.Tag}}' | grep '^release-' || true); do
+      keep=0
+      for c in "$@"; do [ "$ref" = "release-${c:0:12}" ] && keep=1; done
+      [ "$keep" = 1 ] || docker image rm "$img:$ref" >/dev/null 2>&1 || true
+    done
+  done
+}
+
 confirm() { # <question> <answer to type>
   [ "${ASSUME_YES:-}" = 1 ] && return 0
   local reply

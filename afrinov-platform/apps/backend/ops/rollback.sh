@@ -66,17 +66,34 @@ main() {
   restore_into_place "$backup" "$kept" \
     || die "the restore failed, so the live database is as it was. Start the API again with docker compose up -d, then look at the backup: docker compose logs backup"
 
-  say "3. Install $(git describe --tags --always "$target")"
+  say "3. Start $(git describe --tags --always "$target") again"
   git checkout --quiet --detach "$target"
-  (cd "$PLATFORM_DIR" && npm ci --no-audit --no-fund)
-  docker compose up -d --build
+  # The images deploy.sh kept for this version start without building, so
+  # going back needs no network. Built again only if they weren't kept.
+  if use_kept_images "$target"; then
+    echo "Using the images kept when it was replaced."
+    docker compose up -d --no-build
+  else
+    echo "No images were kept for it: building them (this needs the network)."
+    docker compose up -d --build || die "the build failed, so the API is stopped. Try again when the network is back: docker compose up -d --build"
+  fi
   wait_ready 300 || { docker compose logs --tail 40 backend >&2; die "the API did not become ready."; }
   "$OPS_DIR/smoke-test.sh" || die "the smoke test failed after going back."
+
+  local screens
+  screens=$( [ -f "$STATE_FILE" ] && sed -n 's/^SCREENS=//p' "$STATE_FILE" || true)
+  if [ -n "$screens" ] && [ -d "$screens-previous" ]; then
+    say "4. The screens as they were"
+    sudo rsync -a --delete "$screens-previous/" "$screens/"
+  fi
+
+  # Only the scripts run on the server need these; the system already runs.
+  (cd "$PLATFORM_DIR" && npm ci --no-audit --no-fund) \
+    || echo "WARNING: npm ci failed (the network?). The system runs; run npm ci in afrinov-platform before using npm run check:* or alerts." >&2
 
   printf '%s ROLLBACK to %s from backup %s (kept %s)\n' "$(now_utc)" "$target" "$backup" "$kept" >> "$HISTORY_FILE"
   rm -f "$STATE_FILE"
   say "Back on $(git describe --tags --always "$target")"
-  echo "The screens: if the release had published new ones, build and publish this version's (deployment guide, Part 11)."
   echo "The failed release's database is kept as $kept. Drop it only once every entry made after the backup is entered again."
 }
 
