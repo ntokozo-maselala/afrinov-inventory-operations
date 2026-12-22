@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-06-007</b></td>
 <td align="center"><b><i>Module Architecture</i></b><br><i>System Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>11/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-11 by="Ntokozo Maselala" body=c3b32d441486 -->
+<!-- /afrinov:document-control id=AFRI-OMS-06-007 updated=2026-12-22 by="Ntokozo Maselala" body=23e29720f92c -->
 
 # Module Architecture
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; project-control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; module list against 6bcf296, 2026-12-02; `alerts/`, `backup/` and `ops/` against `74e1e685` (PR #256), 2026-12-22; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; project-control against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11
 
 ```
 afrinov-platform/apps/backend/
@@ -32,6 +32,7 @@ afrinov-platform/apps/backend/
 │   │   │                     #   clock times and hours for pay (ADR-073)
 │   │   ├── reporting/        # reports and Excel/PDF exports; month close writes its own records
 │   │   ├── settings/         # typed settings catalog and its API
+│   │   ├── alerts/           # five-minute checks; alert email through Microsoft Graph (ADR-088)
 │   │   ├── audit/            # GET /audit, /activity
 │   │   ├── backups/          # GET /backups/status (reads backup_runs)
 │   │   ├── data-exceptions/  # the Data to check API (ADR-048)
@@ -44,7 +45,9 @@ afrinov-platform/apps/backend/
 │   └── db/                   # migrate.ts (runs prisma migrate deploy), seed.ts
 ├── prisma/                   # schema.prisma, migrations/
 ├── integration/              # integration tests against a real database
-└── scripts/                  # import-workbook.ts, diag-login.ts, diagnostic.ts (not built)
+├── backup/                   # the backup service's image and scripts (ADR-037)
+├── ops/                      # deploy.sh, rollback.sh, restore.sh, smoke-test.sh, evidence.sh (ADR-088)
+└── scripts/                  # import-workbook.ts, check-*.ts, alerts.ts, diag-login.ts, diagnostic.ts (not built)
 ```
 
 There is no `suppliers/` module (suppliers live in `procurement/`), no

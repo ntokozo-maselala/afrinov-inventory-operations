@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-12-22 by="Ntokozo Maselala" body=d598628fb70e -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-12-22 by="Ntokozo Maselala" body=721343186558 -->
 
 # Verification evidence
 
@@ -299,6 +299,8 @@ record are blank on a Windows development machine. All are for the production
 server (OPS-01; `docs/proposals/2026-12-ops-01/plan.md`, section 5).
 
 ### Round 2, after the review of PR #256
+
+Merged to `main` with the fixes as `74e1e685` on 2026-12-22.
 
 The release scripts again, after the fixes of the review, at `4f01e1c8`, on
 a new isolated stack set up as above (a fresh clone, `afrinov-ops01`, ports

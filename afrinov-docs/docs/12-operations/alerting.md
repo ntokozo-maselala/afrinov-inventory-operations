@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-001 updated=2026-12-22 by="Ntokozo Maselala" body=d74050a13b81 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-001 updated=2026-12-22 by="Ntokozo Maselala" body=461a925617a0 -->
 
 # Alerting
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** OPS-01 branch (ADR-088), 2026-12-22 (the business alerts: 4e6d76f, 2026-10-09)
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** `74e1e685` (PR #256) (ADR-088), 2026-12-22 (the business alerts: 4e6d76f, 2026-10-09)
 
 **Operational alerts** go to the two Admins by email (ADR-088). Two sources,
 so that one failing doesn't silence both:

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-22 by="Ntokozo Maselala" body=ce88e0c911ac -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-22 by="Ntokozo Maselala" body=139bb4f9fb05 -->
 
 # Document Register
 
@@ -24,7 +24,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | ID | Title | Type | Last updated | By |
 |---|---|---|---|---|
 | AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 22/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 14/12/2026 | Ntokozo Maselala |
@@ -75,16 +75,16 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-05-007 | [SAP Procurement Model — What Was Studied](../../afrinov-docs/docs/05-sap-study/sap-procurement-model.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-008 | [SAP Study Plan](../../afrinov-docs/docs/05-sap-study/sap-study-plan.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-009 | [SAP Terminology Reference](../../afrinov-docs/docs/05-sap-study/sap-terminology.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-06-001 | [Architecture Overview](../../afrinov-docs/docs/06-system-architecture/architecture-overview.md) | System Architecture | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-06-001 | [Architecture Overview](../../afrinov-docs/docs/06-system-architecture/architecture-overview.md) | System Architecture | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-002 | [Architecture Principles](../../afrinov-docs/docs/06-system-architecture/architecture-principles.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-003 | [Component Architecture (Inventory module example)](../../afrinov-docs/docs/06-system-architecture/component-architecture.md) | System Architecture | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-004 | [Data Architecture](../../afrinov-docs/docs/06-system-architecture/data-architecture.md) | System Architecture | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-06-005 | [Deployment Architecture](../../afrinov-docs/docs/06-system-architecture/deployment-architecture.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-06-006 | [Integration Architecture](../../afrinov-docs/docs/06-system-architecture/integration-architecture.md) | System Architecture | 01/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-06-007 | [Module Architecture](../../afrinov-docs/docs/06-system-architecture/module-architecture.md) | System Architecture | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-06-008 | [Observability Architecture](../../afrinov-docs/docs/06-system-architecture/observability-architecture.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-06-005 | [Deployment Architecture](../../afrinov-docs/docs/06-system-architecture/deployment-architecture.md) | System Architecture | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-06-006 | [Integration Architecture](../../afrinov-docs/docs/06-system-architecture/integration-architecture.md) | System Architecture | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-06-007 | [Module Architecture](../../afrinov-docs/docs/06-system-architecture/module-architecture.md) | System Architecture | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-06-008 | [Observability Architecture](../../afrinov-docs/docs/06-system-architecture/observability-architecture.md) | System Architecture | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-06-009 | [Security Architecture (Overview)](../../afrinov-docs/docs/06-system-architecture/security-architecture.md) | System Architecture | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-06-010 | [System Context](../../afrinov-docs/docs/06-system-architecture/system-context.md) | System Architecture | 11/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-06-010 | [System Context](../../afrinov-docs/docs/06-system-architecture/system-context.md) | System Architecture | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-07-001 | [Audit Model](../../afrinov-docs/docs/07-data/audit-model.md) | Data Architecture | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-07-002 | [Database Schema](../../afrinov-docs/docs/07-data/database-schema.md) | Data Architecture | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-07-003 | [Migration Strategy](../../afrinov-docs/docs/07-data/migration-strategy.md) | Data Architecture | 01/12/2026 | Ntokozo Maselala |
@@ -107,7 +107,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-10-002 | [Audit & Accountability](../../afrinov-docs/docs/10-security/audit-and-accountability.md) | Security | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-003 | [Authentication Model](../../afrinov-docs/docs/10-security/authentication-model.md) | Security | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-004 | [Authorization Model](../../afrinov-docs/docs/10-security/authorization-model.md) | Security | 14/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-10-005 | [Secrets Management](../../afrinov-docs/docs/10-security/secrets-management.md) | Security | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-10-005 | [Secrets Management](../../afrinov-docs/docs/10-security/secrets-management.md) | Security | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-006 | [Security Requirements](../../afrinov-docs/docs/10-security/security-requirements.md) | Security | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-007 | [Security Testing](../../afrinov-docs/docs/10-security/security-testing.md) | Security | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-008 | [Threat Model](../../afrinov-docs/docs/10-security/threat-model.md) | Security | 11/12/2026 | Ntokozo Maselala |
@@ -131,7 +131,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-12-008 | [Incident Management](../../afrinov-docs/docs/12-operations/incident-management.md) | Operations | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-009 | [Logging](../../afrinov-docs/docs/12-operations/logging.md) | Operations | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-010 | [Monitoring](../../afrinov-docs/docs/12-operations/monitoring.md) | Operations | 22/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-12-011 | [Reverse Proxy](../../afrinov-docs/docs/12-operations/reverse-proxy.md) | Operations | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-12-011 | [Reverse Proxy](../../afrinov-docs/docs/12-operations/reverse-proxy.md) | Operations | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-001 | [Branching Strategy](../../afrinov-docs/docs/13-project-management/branching-strategy.md) | Project Management | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-002 | [Coding Standards](../../afrinov-docs/docs/13-project-management/coding-standards.md) | Project Management | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-003 | [Definition of Done](../../afrinov-docs/docs/13-project-management/definition-of-done.md) | Project Management | 26/11/2026 | Ntokozo Maselala |

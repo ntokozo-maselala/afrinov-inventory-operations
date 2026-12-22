@@ -18,3 +18,8 @@
 docs
 **/audit-out.json
 **/*-out.txt
+# The backup key and off-site access (ADR-037) and any backup copy: the backend
+# never reads them, and the image must not carry them.
+**/secrets
+**/*.dump
+**/*.dump.gpg

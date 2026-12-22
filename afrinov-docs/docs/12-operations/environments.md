@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-006 updated=2026-12-22 by="Ntokozo Maselala" body=93b0136fe654 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-006 updated=2026-12-22 by="Ntokozo Maselala" body=2145663f0114 -->
 
 # Environments
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the rehearsal and production rows against the OPS-01 branch (ADR-088), 2026-12-22
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the rehearsal and production rows against `74e1e685` (PR #256) (ADR-088), 2026-12-22
 
 | Environment | Purpose | Data | Evidence |
 |---|---|---|---|

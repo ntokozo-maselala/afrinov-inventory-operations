@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-011</b></td>
 <td align="center"><b><i>Reverse Proxy</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-011 updated=2026-11-26 by="Ntokozo Maselala" body=b8224dd4cd58 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-011 updated=2026-12-22 by="Ntokozo Maselala" body=fb32e7536acc -->
 
 # Reverse Proxy
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety, 2026-11-11
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feature/audit-p1-go-live-safety, 2026-11-11; the screens' folder against `ops/deploy.sh` and `deployment.md` at `74e1e685` (PR #256), 2026-12-22
 
 The screens call the API at the relative path `/api/v1`
 (`apps/frontend/src/api/client.ts`), so in production one web server must
@@ -54,7 +54,7 @@ server {
     server_name stock.afrinov.example;           # the real name
     # ssl_certificate and ssl_certificate_key: from the host
 
-    root /srv/afrinov/frontend/dist;             # npm run build output
+    root /srv/afrinov/frontend;                  # the screens, copied there (deployment.md Part 5; ops/deploy.sh)
     location / {
         try_files $uri /index.html;              # the screens are one page
     }

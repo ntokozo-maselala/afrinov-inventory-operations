@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-GEN-014 updated=2026-12-22 by="Ntokozo Maselala" body=0ff8e4a8a47e -->
+<!-- /afrinov:document-control id=AFRI-OMS-GEN-014 updated=2026-12-22 by="Ntokozo Maselala" body=4c80d47279dc -->
 
 # OPS-01: from no production evidence to a host-only checklist
 
@@ -78,7 +78,10 @@ the system working.
 
 ## 6. Where it stands (22 December 2026)
 
-Steps 1 to 6 are done on the branch `ops/ops-01-go-live`. The rehearsal of
+Steps 1 to 6 are done and merged to `main` as PR #256 (`74e1e685`) on
+22 December 2026, after two rounds of review and a second rehearsal
+(`docs/engineering/VERIFICATION_EVIDENCE.md`, round 2). What remains is
+section 5, on the production server. The rehearsal of
 step 5 found three things, each fixed and rehearsed again: going back rebuilt
 the earlier version from source and needed the network; the server's scripts
 had no generated Prisma client (QA-10, in the deployment guide too); a
