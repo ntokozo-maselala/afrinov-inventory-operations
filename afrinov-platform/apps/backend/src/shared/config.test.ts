@@ -185,6 +185,18 @@ describe('loadConfig', () => {
     loadConfig();
     expect(process.env).toEqual(before);
   });
+
+  it('refuses alert settings given only in part, as a ConfigError (ADR-088)', () => {
+    // Only one of the five: an install that thinks it emails alerts but would not.
+    process.env.ALERT_FROM = 'alerts@example.test';
+    try {
+      expect(() => loadConfig()).toThrow(ConfigError);
+      expect(() => loadConfig()).toThrow(/missing ALERT_GRAPH_TENANT_ID/);
+    } finally {
+      delete process.env.ALERT_FROM;
+    }
+    expect(() => loadConfig()).not.toThrow();
+  });
 });
 
 describe('resolveTrustProxy (system audit F4)', () => {

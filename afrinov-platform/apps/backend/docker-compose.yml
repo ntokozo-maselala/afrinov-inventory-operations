@@ -74,6 +74,16 @@ services:
       # current production seed checks this before looking up the existing
       # admin, so keep it injected on every Compose startup.
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      # Alerts by email (ADR-088, deployment guide Part 8): all five ALERT_GRAPH_*
+      # and ALERT_FROM/ALERT_TO, or none to write alerts to the log only.
+      # The secret stays in .env.
+      ALERT_GRAPH_TENANT_ID: ${ALERT_GRAPH_TENANT_ID:-}
+      ALERT_GRAPH_CLIENT_ID: ${ALERT_GRAPH_CLIENT_ID:-}
+      ALERT_GRAPH_CLIENT_SECRET: ${ALERT_GRAPH_CLIENT_SECRET:-}
+      ALERT_FROM: ${ALERT_FROM:-}
+      ALERT_TO: ${ALERT_TO:-}
+      # Names this install in each subject, for example stock.afrinov.co.za.
+      ALERT_SITE: ${ALERT_SITE:-}
       PORT: 4000
     depends_on:
       db:

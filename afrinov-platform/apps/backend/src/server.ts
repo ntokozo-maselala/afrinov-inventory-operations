@@ -24,6 +24,10 @@ import { pruneReceiptImages } from './modules/inventory/receipt-check.js';
 import { pruneSignIns } from './modules/identity/sign-in-log.js';
 import { startJobCards } from './modules/project-control/job-card.job.js';
 import { startStockReconciliation } from './modules/inventory/stock-reconciliation.job.js';
+import { startAlerts } from './modules/alerts/alert.job.js';
+import { alertSettingsFrom } from './modules/alerts/alert-config.js';
+import { senderFor } from './modules/alerts/alert-mailer.js';
+import { isPageRead, requestStats } from './modules/alerts/request-stats.js';
 import { currentIdleSeconds, nowSeconds } from './modules/identity/session.js';
 import { authTimeOf, isIdleTooLong, signInPredatesPassword } from './modules/identity/session-policy.js';
 import { serviceName, serviceVersion } from './shared/version.js';
@@ -219,6 +223,12 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     };
   });
 
+  // Every answered request goes into the alert window (ADR-088): how many,
+  // how many failed with a server error, and how fast page reads were.
+  app.addHook('onResponse', async (req, reply) => {
+    requestStats.record(reply.statusCode, reply.elapsedTime, isPageRead(req.method, req.url, reply.getHeader('content-type')));
+  });
+
   // Every response carries the correlation id back to the caller, so a user
   // reporting a problem ("it said something went wrong") can be matched to the
   // server log line for that exact request. The header is set on the reply
@@ -274,6 +284,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<Fastif
     // error severity, with an event to alert on (ADR-047).
     const refusal = classifyDatabaseRefusal(err);
     if (refusal) {
+      if (refusal.event === 'stock-floor-refused') requestStats.stockFloorRefused();
       app.log.error(
         { requestId, event: refusal.event, code: refusal.error.code, statusCode: refusal.error.statusCode, err },
         refusal.event === 'stock-floor-refused'
@@ -539,6 +550,11 @@ export async function start(): Promise<void> {
 
   // Job cards (ADR-073): issued each working morning, closed at their cut-off.
   startJobCards(app.log);
+
+  // Alerts (ADR-088): every five minutes, email the Admins what the API sees
+  // wrong, or log it when no ALERT_* settings are given.
+  const alertSettings = alertSettingsFrom(process.env);
+  startAlerts({ site: alertSettings.site, sender: senderFor(alertSettings, app.log), log: app.log });
 
   // Graceful shutdown: stop accepting connections, drain in-flight requests,
   // close the database pool, then exit.
