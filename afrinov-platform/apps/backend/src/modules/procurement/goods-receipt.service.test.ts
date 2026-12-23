@@ -126,7 +126,7 @@ beforeEach(() => {
   db.suppliers.set('sup-inactive', { id: 'sup-inactive', name: 'Closed Supplier', active: false });
   db.purchaseOrders.set('po-1', {
     id: 'po-1', number: 'PO-2026-0001', status: 'APPROVED', supplierId: 'sup-1',
-    lines: [{ id: 'pol-1', materialId: 'mat-1', orderedQty: new Prisma.Decimal(50), receivedQty: new Prisma.Decimal(10), material: { sku: 'M16X40-88-HEX', unit: { kind: 'COUNTED' } } }],
+    lines: [{ id: 'pol-1', materialId: 'mat-1', orderedQty: new Prisma.Decimal(50), receivedQty: new Prisma.Decimal(10), material: { sku: 'M16X40-88-HEX', get unit() { return { kind: countedItems.has('mat-1') ? 'COUNTED' as const : 'MEASURED' as const }; } } }],
   });
   db.materials.set('mat-1', { id: 'mat-1', sku: 'M16X40-88-HEX', name: 'M16 x 40 8.8 BLACK HEX SET SCREW' });
   db.locations.set('loc-1', { id: 'loc-1', name: 'Main Storeroom' });

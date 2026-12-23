@@ -122,7 +122,11 @@ function ReceiveAgainstOrder() {
   const overShare = Math.min(Math.max(Number(settings.data?.['purchaseOrders.overDeliveryPercent']) || 0, 0), 100) / 100;
   const toast = useToast();
   const idem = useIdempotencyKey('receive-stock');
-  const { kindOf } = useUnits();
+  // The units say which items are counted, whose allowance over the order is
+  // whole units (F06-1): an order's lines are filled in once they have loaded,
+  // or failed (then the server's check stands; cubic, PR #261).
+  const { units, error: unitsError, kindOf } = useUnits();
+  const unitsReady = !!units || !!unitsError;
   const [params] = useSearchParams();
   const openOrders = useMemo(
     () => (orders.data ?? []).filter(receivable).sort((a, b) => a.number.localeCompare(b.number)),
@@ -191,7 +195,7 @@ function ReceiveAgainstOrder() {
   // order has nothing left to receive. An item's link chooses the order when
   // only one is owed that item.
   const [orderPreset, setOrderPreset] = useState(() => params.get('order') ?? (itemId ? ITEM_LINK : null));
-  if (orderPreset && orders.data && locations.data && (stock.data || stock.error) && (settings.data || settings.error)) {
+  if (orderPreset && orders.data && locations.data && (stock.data || stock.error) && (settings.data || settings.error) && unitsReady) {
     setOrderPreset(null);
     if (orderPreset === ITEM_LINK) {
       if (listed.length === 1) chooseOrder(listed[0]!.id, listed[0]);
@@ -293,7 +297,7 @@ function ReceiveAgainstOrder() {
   const fixedHome = !!chosenOrder?.projectNumber && projectHome.state === 'set';
   const fixedHomeName = fixedHome ? activeLocations.find((l) => l.id === projectHome.id)?.name : undefined;
   // The order waits for the receiving location too, so a project order's lines start in the right place.
-  const loading = orders.loading || locations.loading || !settingsReady;
+  const loading = orders.loading || locations.loading || !settingsReady || !unitsReady;
   const nothingToReceive = !!orders.data && openOrders.length === 0;
   // Without the orders, or the locations, there is nothing the form could book (Qodo, PR #125).
   const blocked = (!!locations.error && !locations.data) || (!!orders.error && !orders.data);

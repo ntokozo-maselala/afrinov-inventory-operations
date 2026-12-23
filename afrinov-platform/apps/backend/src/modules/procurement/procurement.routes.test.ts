@@ -88,6 +88,7 @@ describe('goods receipt payload', () => {
     expect(receipt('INV-2041').success).toBe(true);
     expect(receipt().success).toBe(false);
     expect(receipt('   ').success).toBe(false);
+    expect(receipt('x'.repeat(120)).success).toBe(true);
     expect(receipt('x'.repeat(121)).success).toBe(false);
     const kept = receipt('  INV-2041 ');
     expect(kept.success && kept.data.deliveryRef).toBe('INV-2041');

@@ -2004,7 +2004,7 @@ function route(method: string, path: string, body?: unknown): unknown {
     };
     if (!b.supplierId || !b.lines?.length) throw err('VALIDATION_ERROR', 'Supplier and at least one line required');
     // As the server (F06-4): the delivery note or invoice number, 1 to 120 characters.
-    const deliveryRef = b.deliveryRef?.trim() ?? '';
+    const deliveryRef = typeof b.deliveryRef === 'string' ? b.deliveryRef.trim() : '';
     if (!deliveryRef || deliveryRef.length > 120) throw err('VALIDATION_ERROR', 'Invalid goods receipt payload');
     if (PROCUREMENT_ENABLED && !b.purchaseOrderId) throw err('VALIDATION_ERROR', COUNTER_RECEIPTS_OFF);
     const receivedAt = mockReceivedAt(b.receivedAt);

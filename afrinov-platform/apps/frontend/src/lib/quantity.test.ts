@@ -100,3 +100,15 @@ describe('mostReceivable', () => {
     expect(mostReceivable(9.7, 0)).toBe(9.7);
   });
 });
+
+// cubic, PR #261: never more than the server's Decimal ROUND_DOWN, however fine the allowance.
+describe('mostReceivable with a fine allowance', () => {
+  it('rounds the allowance down, never up', () => {
+    // 0.3333 × 0.12345678 = 0.041148… : 0.0411, as the server.
+    expect(mostReceivable(0.3333, 0.12345678)).toBe(0.3744);
+    // 9.9999 × 0.0999999 = 0.99998900… : 0.9999, where rounding first would give 1.
+    expect(mostReceivable(9.9999, 0.0999999)).toBe(10.9998);
+    expect(mostReceivable(10, 1e-7)).toBe(10);
+    expect(mostReceivable(4, 0.25, 'COUNTED')).toBe(5);
+  });
+});

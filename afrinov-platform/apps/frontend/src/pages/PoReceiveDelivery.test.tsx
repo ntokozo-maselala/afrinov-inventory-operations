@@ -342,9 +342,27 @@ describe('Receive stock against an approved order', () => {
     expect(await screen.findByText('Cannot receive')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Line 2 quantity'), { target: { value: '5' } });
     expect(screen.queryByText('Cannot receive')).not.toBeInTheDocument();
+    // A refusal before the order is chosen goes too, once the note is typed.
+    fireEvent.change(screen.getByLabelText(/^Order/), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Receive stock' }));
+    expect(await screen.findByText('Choose the order this delivery is against.')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Delivery note/), { target: { value: 'INV-4' } });
     expect(screen.queryByText('Cannot receive')).not.toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  // cubic, PR #261: an order's allowance needs the units, so the order waits for them.
+  it('waits for the units before an order can be chosen', async () => {
+    const base = mockGet.getMockImplementation()!;
+    let answer: (units: unknown) => void = () => {};
+    mockGet.mockImplementation((path: string) => (path === '/units-of-measure'
+      ? new Promise((resolve) => { answer = resolve; })
+      : base(path)));
+    receiveStock();
+    expect(await screen.findByRole('option', { name: 'Loading…' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Order/)).toBeDisabled();
+    answer([{ code: 'each', label: 'Each', kind: 'COUNTED', needsReview: false, active: true }]);
+    await waitFor(() => expect(screen.getByLabelText(/^Order/)).toBeEnabled());
   });
 
   // F06-3: the order box takes the whole row, so long supplier and project names show in full.

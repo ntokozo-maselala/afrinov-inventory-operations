@@ -483,7 +483,7 @@ export const OPERATIONS: Operation[] = [
     method: 'post', path: '/stock-receipts', tag: 'Stock movements', summary: 'Receive stock from a supplier',
     description: 'The supplier, delivery/invoice number, delivery date (defaults to now) and up to 50 lines, booked '
       + 'all-or-nothing as a goods receipt with no purchase order. Only while procurement is switched off: with it on, '
-      + 'every delivery is booked against an approved Stores order (POST /goods-receipts) and this is refused with 400. '
+      + 'every delivery is booked against an approved order, the store\'s own or a project\'s (POST /goods-receipts), and this is refused with 400. '
       + 'Refused with 404 for an unknown supplier, material or location, and 400 for an inactive one.',
     permissions: [P.ReceiveInventory], body: stockReceiptSchema, success: 201, errors: [404],
   },

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-001 updated=2026-12-23 by="Ntokozo Maselala" body=c240bc604b58 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-001 updated=2026-12-23 by="Ntokozo Maselala" body=1fbf9205fd5c -->
 
 # Process: Goods Receiving
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; the delivery note, the no-order message and whole-unit over-delivery against PR #261, 2026-12-23
 
 ## Inputs
 Delivery from a supplier with a delivery note or invoice reference
@@ -81,8 +81,9 @@ own or a project's (ADR-027).
 
 ## Business rules
 - Quantity received need not equal quantity ordered (partial delivery is
-  normal); it may not exceed it. Over-receipt is refused when the receipt
-  is recorded, and rolls back if it is posted. Each receipt credits the
+  normal); it may not exceed it by more than the over-delivery allowance
+  (see Exceptions), and anything over what is owed needs a reason. Over-receipt
+  is refused when the receipt is recorded, and rolls back if it is posted. Each receipt credits the
   order's lines, so what is left shows as still owed.
 - Once posted, a receipt is never edited. A counter receipt is corrected by
   reversing its transactions (ADR-005); a receipt against a purchase order

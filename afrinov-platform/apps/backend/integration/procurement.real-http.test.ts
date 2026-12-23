@@ -137,10 +137,10 @@ describe('receiving stock over real HTTP', () => {
       const line = { materialId, locationId: into, quantity: 1 };
       const counter = await api<{ error: { message: string } }>('POST', '/stock-receipts', { supplierId, deliveryRef: `NO-PO-${run}`, lines: [line] });
       expect(counter.status).toBe(400);
-      expect(counter.body.error.message).toMatch(/booked against an approved order, the store.s own or a project.s/);
+      expect(counter.body.error.message).toMatch(/booked against an approved order, the store's own or a project's/);
       const receipt = await api<{ error: { message: string } }>('POST', '/goods-receipts', { supplierId, deliveryRef: `NO-PO-${run}`, lines: [line], post: true });
       expect(receipt.status).toBe(400);
-      expect(receipt.body.error.message).toMatch(/booked against an approved order, the store.s own or a project.s/);
+      expect(receipt.body.error.message).toMatch(/booked against an approved order, the store's own or a project's/);
       const { ledger } = await ledgerAndBalance(materialId, into);
       expect(Number(ledger)).toBe(0);
     });
@@ -156,7 +156,7 @@ describe('receiving stock over real HTTP', () => {
       });
       const res = await api<{ error: { message: string } }>('POST', `/goods-receipts/${saved.id}/post`);
       expect(res.status).toBe(400);
-      expect(res.body.error.message).toMatch(/booked against an approved order, the store.s own or a project.s/);
+      expect(res.body.error.message).toMatch(/booked against an approved order, the store's own or a project's/);
       expect((await prisma.goodsReceipt.findUniqueOrThrow({ where: { id: saved.id } })).status).toBe('SUBMITTED');
       const { ledger } = await ledgerAndBalance(materialId, into);
       expect(Number(ledger)).toBe(0);
