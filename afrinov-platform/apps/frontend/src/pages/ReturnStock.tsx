@@ -87,7 +87,11 @@ export function ReturnStock() {
   const [last, setLast] = useState<{ title: string; recipientId: string; returned: boolean } | null>(null);
   const toast = useToast();
   const idem = useIdempotencyKey('return-stock');
-  const { kindOf } = useUnits();
+  // A unit's kind decides what may be typed, and kindOf takes an unknown unit as
+  // measured: nothing is booked until the list is in, or part of a counted item
+  // could be sent while it loads.
+  const { units, error: unitsError, kindOf, reload: reloadUnits } = useUnits();
+  const unitsReady = units !== null;
   // Any change answers the message about the last press, so it goes (F07-2).
   const changed = () => setError(null);
 
@@ -115,6 +119,11 @@ export function ReturnStock() {
     if (typed.length === 0) return null;
     const unreadable = typed.find((v): v is { error: string } => typeof v === 'object');
     if (unreadable) return unreadable.error;
+    // As the server's fitsRemainder: of a counted line's three boxes, only one
+    // may carry the part-unit still out, so the whole of it is booked once.
+    if (kindOf(l.unitOfMeasure) === 'COUNTED' && typed.filter((v) => !Number.isInteger(v)).length > 1) {
+      return `Only one box may take the ${shown(String(round4(Number(l.outstanding) % 1)))} ${l.unitOfMeasure} part`;
+    }
     if (total(a) > Number(l.outstanding)) return `At most ${shown(l.outstanding)} ${l.unitOfMeasure}`;
     if (positive(a.back) > 0 && !target(l)) return 'Choose where it goes back';
     return null;
@@ -134,6 +143,7 @@ export function ReturnStock() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!unitsReady) return;
     if (!recipientId) { setError('Choose who is bringing the stock back.'); return; }
     if (entered.length === 0) { setError('Enter how much of at least one item is coming back.'); return; }
     if (entered.some((l) => problem(l))) { setError('Check the highlighted lines.'); return; }
@@ -179,7 +189,8 @@ export function ReturnStock() {
   // Each required list is judged on its own: a stale result from one must not
   // conceal a hard failure in another and leave the form with an empty list.
   const sources = [recipients, locations];
-  const hardError = sources.find((s) => s.error && !s.stale)?.error ?? null;
+  // The units list has no stale copy to fall back on: until it is in, nothing can be checked.
+  const hardError = sources.find((s) => s.error && !s.stale)?.error ?? (!unitsReady ? unitsError : null) ?? null;
   const loadFailed = hardError !== null;
   const loadStale = !loadFailed && sources.some((s) => s.stale);
 
@@ -206,7 +217,7 @@ export function ReturnStock() {
         breadcrumb={[{ label: 'Stock', to: '/stock' }, { label: 'Return stock' }]}
       />
 
-      {loadFailed && <ErrorState error={hardError} onRetry={() => { recipients.reload(); locations.reload(); }} />}
+      {loadFailed && <ErrorState error={hardError} onRetry={() => { recipients.reload(); locations.reload(); reloadUnits(); }} />}
       {loadStale && <StaleDataNotice error={sources.find((s) => s.stale)?.error} onRetry={() => { recipients.reload(); locations.reload(); }} label="Some lists could not be refreshed" />}
 
       {last && (
@@ -332,7 +343,7 @@ export function ReturnStock() {
 
           <div className="entry-actions flex justify-end gap-2 py-3 border-t border-surface-200">
             <Link to="/stock"><Button type="button" variant="ghost" disabled={busy}>Back to stock</Button></Link>
-            <Button type="submit" variant="primary" loading={busy} disabled={!recipientId || rows.length === 0}>
+            <Button type="submit" variant="primary" loading={busy} disabled={!recipientId || rows.length === 0 || !unitsReady}>
               {entered.length > 0 ? `Book ${entered.length} line${entered.length === 1 ? '' : 's'}` : 'Return stock'}
             </Button>
           </div>

@@ -22,12 +22,15 @@ const line = (id: string, name: string, outstanding: string, over: Record<string
 });
 
 let returnable: unknown[];
+let units: 'ok' | 'pending' | 'fail';
 
 function renderAt(url = '/stock/return') {
   mockGet.mockImplementation(async (path: string) => {
     if (path.startsWith('/recipients')) return [{ id: 'r-1', name: 'Sabelo', type: 'WORKER' }, { id: 'r-2', name: 'Forklift', type: 'MACHINE' }];
     if (path.startsWith('/locations')) return [{ id: 'l-1', name: 'A-1', active: true }, { id: 'l-2', name: 'B-2', active: true }, { id: 'l-old', name: 'Old store', active: false }];
     if (path.startsWith('/inventory-returns/returnable')) return returnable;
+    if (path.startsWith('/units-of-measure') && units === 'pending') return new Promise(() => {});
+    if (path.startsWith('/units-of-measure') && units === 'fail') throw { code: 'SERVICE_UNAVAILABLE', message: 'Unavailable' };
     if (path.startsWith('/units-of-measure')) return [{ code: 'each', label: 'Each', kind: 'COUNTED', needsReview: false, active: true }, { code: 'kg', label: 'Kilogram', kind: 'MEASURED', needsReview: false, active: true }];
     return [];
   });
@@ -46,6 +49,7 @@ describe('ReturnStock page', () => {
   beforeEach(() => {
     mockGet.mockReset();
     mockPost.mockReset().mockResolvedValue({ transactionIds: ['t-r1'] });
+    units = 'ok';
     returnable = [
       line('a', 'Cutting disc', '10', { returned: '2', issued: '12' }),
       line('b', 'Welding gloves', '4', { locationId: 'l-old', locationName: 'Old store', locationActive: false, projectNumber: null }),
@@ -250,6 +254,41 @@ describe('ReturnStock page', () => {
     fireEvent.click(bookButton());
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
     expect(mockPost.mock.calls[0]![1]).toMatchObject({ lines: [{ issueTransactionId: 'p', quantity: 2.5 }, { issueTransactionId: 'k', quantity: 1.25 }] });
+  });
+
+  // Cubic, PR #262: as the server's fitsRemainder, one box of a counted line carries the part.
+  it('lets only one of a counted line\'s boxes carry the part-unit still out', async () => {
+    returnable = [line('p', 'Old washers', '2.5', { trackUse: true })];
+    renderAt('/stock/return?recipientId=r-1');
+    await screen.findByText('Old washers');
+    fireEvent.change(qtyFor('Old washers'), { target: { value: '0,5' } });
+    fireEvent.change(usedFor('Old washers'), { target: { value: '0,5' } });
+    expect(screen.getByText('Only one box may take the 0,5 each part')).toBeInTheDocument();
+    fireEvent.click(bookButton());
+    expect(await screen.findByText('Check the highlighted lines.')).toBeInTheDocument();
+    fireEvent.change(usedFor('Old washers'), { target: { value: '2' } });
+    expect(screen.queryByText(/Only one box/)).not.toBeInTheDocument();
+    fireEvent.click(bookButton());
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
+    expect(mockPost.mock.calls[0]![1]).toMatchObject({ lines: [{ issueTransactionId: 'p', quantity: 0.5, usedUp: 2 }] });
+  });
+
+  // Cubic, PR #262: an unknown unit reads as measured, so nothing is booked before the list is in.
+  it('books nothing while the units are still loading', async () => {
+    units = 'pending';
+    renderAt('/stock/return?recipientId=r-1');
+    await screen.findByText('Cutting disc');
+    fireEvent.change(qtyFor('Cutting disc'), { target: { value: '1,5' } });
+    expect(screen.getByRole('button', { name: 'Book 1 line' })).toBeDisabled();
+    fireEvent.submit(screen.getByRole('button', { name: 'Book 1 line' }).closest('form')!);
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it('offers no form when the units cannot be read', async () => {
+    units = 'fail';
+    renderAt('/stock/return?recipientId=r-1');
+    expect(await screen.findByRole('button', { name: /try again|retry/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Returned by/)).not.toBeInTheDocument();
   });
 
   // F07-2: the message answers the last press, so any change takes it away.

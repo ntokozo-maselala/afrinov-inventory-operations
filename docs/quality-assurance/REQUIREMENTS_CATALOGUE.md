@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-23 by="Ntokozo Maselala" body=af742b6e70cb -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-23 by="Ntokozo Maselala" body=0fb833f64ab7 -->
 
 # Requirements catalogue
 
@@ -560,7 +560,7 @@ Stock coming back is returned against its issue, keeping the issue's recipient a
 - The return screen reads each figure in the item's unit before it is sent: whole numbers for a counted item, except exactly the part-unit still out on a line issued that way; up to 4 decimals for a measured one.
 - The return screen's confirmation counts the items back on the shelf and used up or broken; it never adds quantities of different units together.
 
-**Where:** `modules/inventory/inventory.service.ts:255-300,1379-1410`
+**Where:** `modules/inventory/inventory.service.ts:255-300,1379-1410`, `frontend pages/ReturnStock.tsx`
 
 **Tested by** (traced by hand): `frontend src/pages/ReturnStock.test.tsx`
 

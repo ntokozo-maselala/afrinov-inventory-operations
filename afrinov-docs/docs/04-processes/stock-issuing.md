@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-006 updated=2026-12-23 by="Ntokozo Maselala" body=b87182a2d540 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-006 updated=2026-12-23 by="Ntokozo Maselala" body=57c847b10352 -->
 
 # Process: Stock Issuing (and Tool Check-Out)
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the Return stock screen (step 1 under tracked use) against PR #262, 2026-12-23
 
 ## Inputs
 A request for material or a tool by a worker (or for a machine, site or
