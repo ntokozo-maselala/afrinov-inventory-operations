@@ -116,6 +116,17 @@ describe('Movements page', () => {
     expect(screen.getByText('1 of 205 shown')).toBeInTheDocument();
   });
 
+  // F06-2: a delivery's row names its receipt and delivery note, not the record's type.
+  it('shows a receipt by its number and delivery note in the Reference column', async () => {
+    renderAt('/movements', [[
+      { ...row(1), type: 'RECEIPT', quantity: '20', referenceType: 'GoodsReceipt', referenceId: 'gr-1', receiptNumber: 'GR-2026-0007', deliveryRef: 'INV-2041' },
+      { ...row(2), type: 'ADJUSTMENT', quantity: '-1', referenceType: 'StockCount', referenceId: 'sc-1' },
+    ]]);
+    expect(await screen.findByText('GR-2026-0007 · INV-2041')).toBeInTheDocument();
+    expect(screen.queryByText('GoodsReceipt')).not.toBeInTheDocument();
+    expect(screen.getByText('StockCount')).toBeInTheDocument();
+  });
+
   it('adds an end date for a range, and goes back to a single day', async () => {
     renderAt('/movements?from=2026-09-01');
     await screen.findByText('SKU-1');

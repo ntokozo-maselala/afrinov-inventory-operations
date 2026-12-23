@@ -132,15 +132,15 @@ describe('receiving stock over real HTTP', () => {
       ...extra,
     });
 
-    // Every delivery to the store is against an approved Stores order.
+    // Every delivery to the store is against an approved order, the store's own or a project's.
     it('refuses a delivery with no order, by either way in', async () => {
       const line = { materialId, locationId: into, quantity: 1 };
       const counter = await api<{ error: { message: string } }>('POST', '/stock-receipts', { supplierId, deliveryRef: `NO-PO-${run}`, lines: [line] });
       expect(counter.status).toBe(400);
-      expect(counter.body.error.message).toMatch(/booked against an approved Stores order/);
+      expect(counter.body.error.message).toMatch(/booked against an approved order, the store.s own or a project.s/);
       const receipt = await api<{ error: { message: string } }>('POST', '/goods-receipts', { supplierId, deliveryRef: `NO-PO-${run}`, lines: [line], post: true });
       expect(receipt.status).toBe(400);
-      expect(receipt.body.error.message).toMatch(/booked against an approved Stores order/);
+      expect(receipt.body.error.message).toMatch(/booked against an approved order, the store.s own or a project.s/);
       const { ledger } = await ledgerAndBalance(materialId, into);
       expect(Number(ledger)).toBe(0);
     });
@@ -156,7 +156,7 @@ describe('receiving stock over real HTTP', () => {
       });
       const res = await api<{ error: { message: string } }>('POST', `/goods-receipts/${saved.id}/post`);
       expect(res.status).toBe(400);
-      expect(res.body.error.message).toMatch(/booked against an approved Stores order/);
+      expect(res.body.error.message).toMatch(/booked against an approved order, the store.s own or a project.s/);
       expect((await prisma.goodsReceipt.findUniqueOrThrow({ where: { id: saved.id } })).status).toBe('SUBMITTED');
       const { ledger } = await ledgerAndBalance(materialId, into);
       expect(Number(ledger)).toBe(0);
@@ -366,7 +366,7 @@ describe('receiving stock over real HTTP', () => {
 
       const late = await api<{ error: { code: string } }>('POST', '/goods-receipts', {
         purchaseOrderId: order.id,
-        supplierId,
+        supplierId, deliveryRef: `DN-${run}-late`,
         lines: [{ materialId, locationId, quantity: 1, purchaseOrderLineId: order.lines[0]!.id }],
       });
       expect(late.status).toBe(409);
@@ -674,7 +674,7 @@ describe('receiving stock over real HTTP', () => {
       expect(order.status).toBe('APPROVED');
 
       const receipts = await Promise.all(order.lines.map(async (line) => (await api<GoodsReceipt>('POST', '/goods-receipts', {
-        purchaseOrderId: order.id, supplierId,
+        purchaseOrderId: order.id, supplierId, deliveryRef: `DN-${run}-${line.id.slice(0, 4)}`,
         lines: [{ materialId: line.materialId, locationId, quantity: 1, purchaseOrderLineId: line.id }],
       })).body));
 
@@ -703,7 +703,7 @@ describe('receiving stock over real HTTP', () => {
 
       const results = await Promise.all(orders.map((order) => api<{ status: string; number: string }>('POST', '/goods-receipts', {
         purchaseOrderId: order.id,
-        supplierId,
+        supplierId, deliveryRef: `DN-${order.id.slice(0, 8)}`,
         lines: [{ materialId, locationId, quantity: 1, purchaseOrderLineId: order.lines[0]!.id }],
         post: true,
       })));
@@ -728,7 +728,7 @@ describe('receiving stock over real HTTP', () => {
       const { ledger: before } = await ledgerAndBalance(materialId, locationId);
 
       const results = await Promise.all(orders.map((order) => api('POST', '/goods-receipts', {
-        purchaseOrderId: order.id, supplierId,
+        purchaseOrderId: order.id, supplierId, deliveryRef: `DN-${order.id.slice(0, 8)}`,
         lines: [{ materialId, locationId, quantity: 1, purchaseOrderLineId: order.lines[0]!.id }],
         post: true,
       })));
@@ -1273,7 +1273,7 @@ describe('receiving stock over real HTTP', () => {
       it("keeps a saved receipt for the store's order from a buyer: not listed, not found, not posted", async () => {
         const store = await approvedOrder(2);
         const saved = await storeman<{ id: string }>('POST', '/goods-receipts', {
-          purchaseOrderId: store.id, supplierId,
+          purchaseOrderId: store.id, supplierId, deliveryRef: `DN-${run}-kept`,
           lines: [{ materialId, locationId, quantity: 1, purchaseOrderLineId: store.lines[0]!.id }],
         });
         expect(saved.status).toBe(201);
@@ -1287,7 +1287,7 @@ describe('receiving stock over real HTTP', () => {
       it("keeps a buyer from receiving the store's order through a goods receipt", async () => {
         const store = await approvedOrder(2);
         const receipt = await buyer('POST', '/goods-receipts', {
-          purchaseOrderId: store.id, supplierId, post: true,
+          purchaseOrderId: store.id, supplierId, deliveryRef: `DN-${run}-buyer`, post: true,
           lines: [{ materialId, locationId, quantity: 1, purchaseOrderLineId: store.lines[0]!.id }],
         });
         expect(receipt.status).toBe(404);

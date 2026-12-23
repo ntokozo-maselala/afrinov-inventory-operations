@@ -182,7 +182,7 @@ function ReceiveAgainstOrder() {
     setCloseReason('');
     setError(null);
     const into = (materialId: string) => (!order?.projectNumber || projectHome.state === 'none' ? homeOf(materialId) : projectHome.id);
-    setOrderLines(order ? receiptLinesFromOrder(order, overShare).map((l) => ({ ...l, locationId: into(l.materialId) })) : []);
+    setOrderLines(order ? receiptLinesFromOrder(order, overShare, kindOf).map((l) => ({ ...l, locationId: into(l.materialId) })) : []);
   }
 
   // The order's page and Order stock link here with ?order=: once the orders,
@@ -200,6 +200,12 @@ function ReceiveAgainstOrder() {
       if (order) chooseOrder(order.id, order);
       else setError('That order has nothing left to receive: it may be fully received, closed, not yet approved, or not an order you receive.');
     }
+  }
+
+  // A change to the form answers the last refusal: it no longer stays up after the line is fixed (F06-6).
+  function changeLine(i: number, patch: Partial<ReceiptLineDraft>) {
+    setError(null);
+    setOrderLines((ls) => ls.map((x, idx) => (idx === i ? { ...x, ...patch } : x)));
   }
 
   async function submit(e: React.FormEvent) {
@@ -353,8 +359,10 @@ function ReceiveAgainstOrder() {
 
       {showForm && (
         <form onSubmit={submit} className="surface-card p-4 space-y-5 max-w-4xl" noValidate>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* The order takes the whole row, so a long supplier or project name isn't cut off (F06-3). */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field
+              className="md:col-span-2"
               label="Order" htmlFor="rcv-order" required
               help={chosenOrder
                 ? [chosenOrder.supplier?.name && `Supplier: ${chosenOrder.supplier.name}`, projectOf(chosenOrder) && `Held for project ${projectOf(chosenOrder)}`].filter(Boolean).join(' · ') || undefined
@@ -373,10 +381,10 @@ function ReceiveAgainstOrder() {
               </Select>
             </Field>
             <Field label="Delivery note / invoice no." htmlFor="rcv-ref" required>
-              <Input id="rcv-ref" value={deliveryRef} onChange={(e) => setDeliveryRef(e.target.value)} maxLength={120} placeholder="e.g. INV-2041" invalid={!!error && !deliveryRef.trim()} />
+              <Input id="rcv-ref" value={deliveryRef} onChange={(e) => { setError(null); setDeliveryRef(e.target.value); }} maxLength={120} placeholder="e.g. INV-2041" invalid={!!error && !deliveryRef.trim()} />
             </Field>
             <Field label="Delivery date" htmlFor="rcv-date">
-              <Input id="rcv-date" type="date" value={receivedAt} max={today()} onChange={(e) => setReceivedAt(e.target.value)} />
+              <Input id="rcv-date" type="date" value={receivedAt} max={today()} onChange={(e) => { setError(null); setReceivedAt(e.target.value); }} />
             </Field>
           </div>
 
@@ -384,7 +392,7 @@ function ReceiveAgainstOrder() {
             <fieldset className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <legend className="text-h3 text-surface-900">What arrived against {chosenOrder.number}</legend>
-                {!fixedHome && <EveryLineInto locations={activeLocations} onChoose={(locationId) => setOrderLines((ls) => ls.map((l) => ({ ...l, locationId })))} />}
+                {!fixedHome && <EveryLineInto locations={activeLocations} onChoose={(locationId) => { setError(null); setOrderLines((ls) => ls.map((l) => ({ ...l, locationId }))); }} />}
               </div>
               <p className="text-meta">
                 Each line starts at what is still outstanding. Lines left at 0 stay outstanding.
@@ -404,20 +412,20 @@ function ReceiveAgainstOrder() {
                 {orderLines.map((l, i) => (
                   <OrderReceiptRow
                     key={l.purchaseOrderLineId} line={l} index={i} locations={activeLocations} fixedLocation={fixedHome} kind={kindOf(l.unit)}
-                    onChange={(patch) => setOrderLines((ls) => ls.map((x, idx) => (idx === i ? { ...x, ...patch } : x)))}
+                    onChange={(patch) => changeLine(i, patch)}
                   />
                 ))}
               </div>
               {/* A project order is Procurement's to close. */}
               {!chosenOrder.projectNumber && (
                 <label className="flex items-center gap-2 text-sm text-surface-700 pt-1">
-                  <input type="checkbox" checked={closeShort} onChange={(e) => setCloseShort(e.target.checked)} className="h-4 w-4" />
+                  <input type="checkbox" checked={closeShort} onChange={(e) => { setError(null); setCloseShort(e.target.checked); }} className="h-4 w-4" />
                   Nothing more is coming: close {chosenOrder.number} after this delivery
                 </label>
               )}
               {closeShort && !chosenOrder.projectNumber && (
                 <Field label="Why nothing more is coming" htmlFor="rcv-close-reason" required help="Kept on the order's Activity, as Close PO keeps it.">
-                  <Input id="rcv-close-reason" value={closeReason} onChange={(e) => setCloseReason(e.target.value)} maxLength={500} invalid={!!error && !closeReason.trim()} />
+                  <Input id="rcv-close-reason" value={closeReason} onChange={(e) => { setError(null); setCloseReason(e.target.value); }} maxLength={500} invalid={!!error && !closeReason.trim()} />
                 </Field>
               )}
             </fieldset>

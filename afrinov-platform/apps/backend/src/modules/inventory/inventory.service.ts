@@ -1754,13 +1754,14 @@ export const InventoryService = {
           // Prevent receiving more than the ordered quantity on a PO line.
           const poLine = await tx.purchaseOrderLine.findUnique({
             where: { id: line.purchaseOrderLineId },
+            include: { material: { select: { unit: { select: { kind: true } } } } },
           });
           if (poLine) {
             const orderedQty = toDecimal(poLine.orderedQty);
             const alreadyReceived = toDecimal(poLine.receivedQty);
             const projected = alreadyReceived.plus(qty);
             // Over the order only within the over-delivery allowance, with a reason given when recorded (system audit A8).
-            if (projected.gt(mostReceivable(orderedQty, share)) || (projected.gt(orderedQty) && !line.overDeliveryReason)) {
+            if (projected.gt(mostReceivable(orderedQty, share, poLine.material.unit.kind)) || (projected.gt(orderedQty) && !line.overDeliveryReason)) {
               throw Errors.validation(
                 `Receiving ${qty.toString()} would exceed the ordered quantity of ${orderedQty.toString()} for this line${share.isZero() ? '' : ' by more than the over-delivery allowed, or without a reason'}.`,
                 { orderedQty: orderedQty.toString(), alreadyReceived: alreadyReceived.toString(), receiving: qty.toString() },

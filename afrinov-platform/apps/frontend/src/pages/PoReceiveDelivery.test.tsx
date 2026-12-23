@@ -331,6 +331,29 @@ describe('Receive stock against an approved order', () => {
     expect(mockPost).not.toHaveBeenCalled();
   });
 
+  // F06-6: the refusal answers the form as it was, so a change to the form takes it away.
+  it('takes the refusal away once the form is changed', async () => {
+    receiveStock();
+    await chooseOrder();
+    fireEvent.change(screen.getByLabelText(/Delivery note/), { target: { value: 'INV-3' } });
+    fireEvent.change(screen.getByLabelText('Receive every line into'), { target: { value: 'loc-1' } });
+    fireEvent.change(screen.getByLabelText('Line 2 quantity'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Receive stock' }));
+    expect(await screen.findByText('Cannot receive')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Line 2 quantity'), { target: { value: '5' } });
+    expect(screen.queryByText('Cannot receive')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Receive stock' }));
+    fireEvent.change(screen.getByLabelText(/Delivery note/), { target: { value: 'INV-4' } });
+    expect(screen.queryByText('Cannot receive')).not.toBeInTheDocument();
+  });
+
+  // F06-3: the order box takes the whole row, so long supplier and project names show in full.
+  it('gives the order its own row', async () => {
+    receiveStock();
+    const order = await screen.findByLabelText(/^Order/);
+    expect(order.closest('.field')).toHaveClass('md:col-span-2');
+  });
+
   it('closes a completed order from the confirmation', async () => {
     after.status = 'RECEIVED';
     receiveStock();

@@ -37,6 +37,20 @@ export function unitKindOf(units: readonly UnitOfMeasure[] | null | undefined, c
   return units?.find((u) => u.code === code)?.kind ?? 'MEASURED';
 }
 
+/**
+ * As the server (`mostReceivable`, system audit A8): the most an order line may
+ * receive in all, what was ordered plus the over-delivery allowed (`share`, a
+ * fraction of it) to 4 places rounded down. A counted item's allowance is whole
+ * units only (F06-1): 10% of 4 bearings is no extra bearing, not 0.4 of one.
+ */
+export function mostReceivable(orderedQty: number, share: number, kind: UnitKind = 'MEASURED'): number {
+  const whole = 10 ** QUANTITY_DECIMALS;
+  // Worked in ten-thousandths of a ten-thousandth first, so 0.29 × 100 is 29, not 28.999999999999996.
+  const extra = Math.floor(Math.round(orderedQty * share * whole * whole) / whole) / whole;
+  const allowed = kind === 'COUNTED' ? Math.floor(extra) : extra;
+  return (tenThousandths(orderedQty) + tenThousandths(allowed)) / whole;
+}
+
 export type ParsedQuantity =
   | { ok: true; value: number }
   | { ok: false; empty: boolean; error: string };

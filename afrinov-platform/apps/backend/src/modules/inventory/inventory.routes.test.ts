@@ -299,7 +299,7 @@ describe('inventory routes', () => {
       try {
         const res = await withOrders.inject({ method: 'POST', url: '/api/v1/stock-receipts', headers: authed('user-store', ['receive:inventory']), payload: receipt });
         expect(res.statusCode).toBe(400);
-        expect(res.json().error.message).toMatch(/booked against an approved Stores order/);
+        expect(res.json().error.message).toMatch(/booked against an approved order, the store.s own or a project.s/);
         expect(mockedReceive).not.toHaveBeenCalled();
       } finally {
         await withOrders.close();

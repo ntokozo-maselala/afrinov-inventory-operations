@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-23 by="Ntokozo Maselala" body=ef6c91fde75a -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-23 by="Ntokozo Maselala" body=73ad5b695f88 -->
 
 # Document Register
 
@@ -55,7 +55,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-03-006 | [Domain Overview](../../afrinov-docs/docs/03-domain/domain-overview.md) | Domain Model | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-03-007 | [Entity Catalog](../../afrinov-docs/docs/03-domain/entity-catalog.md) | Domain Model | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-03-008 | [State Machines](../../afrinov-docs/docs/03-domain/state-machines.md) | Domain Model | 14/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-04-001 | [Process: Goods Receiving](../../afrinov-docs/docs/04-processes/goods-receiving.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-04-001 | [Process: Goods Receiving](../../afrinov-docs/docs/04-processes/goods-receiving.md) | Business Process | 23/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-002 | [Process: Procure-to-Stock](../../afrinov-docs/docs/04-processes/procure-to-stock.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-003 | [Process: Purchase Order Lifecycle](../../afrinov-docs/docs/04-processes/purchase-order-lifecycle.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-004 | [Process: Reporting & Controls](../../afrinov-docs/docs/04-processes/reporting-and-controls.md) | Business Process | 22/12/2026 | Ntokozo Maselala |

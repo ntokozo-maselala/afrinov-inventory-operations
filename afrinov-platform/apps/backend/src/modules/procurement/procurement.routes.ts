@@ -143,7 +143,8 @@ export const closeSchema = z.object({
 export const createGRSchema = z.object({
   purchaseOrderId: z.uuid().optional(),
   supplierId: supplierIdSchema,
-  deliveryRef: z.string().optional(),
+  // The delivery note or invoice number: the screen asks for it, and so does the server (F06-4).
+  deliveryRef: z.string().trim().min(1, 'Enter the delivery note or invoice number.').max(120),
   // The date on the delivery note, as Receive stock sends it; now when left out.
   receivedAt: z.string().max(40).optional(),
   lines: z
