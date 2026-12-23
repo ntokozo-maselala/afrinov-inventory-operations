@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-001 updated=2026-12-23 by="Ntokozo Maselala" body=1fbf9205fd5c -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-001 updated=2026-12-23 by="Ntokozo Maselala" body=830d3ca85c23 -->
 
 # Process: Goods Receiving
 
@@ -68,7 +68,8 @@ own or a project's (ADR-027).
    (`?materialId=`), choosing the order when only one is; a Projects item has
    no Receive.
 2. Posting inserts RECEIPT transactions, increments each order line's
-   received quantity (never above the ordered quantity), marks the receipt
+   received quantity (never above the ordered quantity plus the over-delivery
+   allowance, see Exceptions), marks the receipt
    `POSTED`, and moves the order to PARTIALLY_RECEIVED or RECEIVED — all in
    one transaction. A project order's RECEIPTs are held for its project
    (`held_for_project`); a Stores order's are Stores stock.
