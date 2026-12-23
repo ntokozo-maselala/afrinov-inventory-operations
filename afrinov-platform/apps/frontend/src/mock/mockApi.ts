@@ -3789,7 +3789,11 @@ function handleIssueRequest(b: IssueBody & { note?: string }) {
   if (!b.projectNumber) throw err('VALIDATION_ERROR', 'Invalid issue payload');
   const lines = b.lines ?? [];
   if (lines.length === 0) throw err('VALIDATION_ERROR', 'Add at least one item to issue');
-  if (lines.some((l) => !l.materialId || !l.locationId || !(l.quantity > 0))) throw err('VALIDATION_ERROR', 'Invalid issue payload');
+  // As the server's issueRequestSchema: at most 50 lines, each quantity kept to 4
+  // decimal places (storedQuantity), and a note of up to 500 characters.
+  const stored = (q: unknown) => typeof q === 'number' && q >= 0.0001 && q <= 1e9 && Math.abs(q * 1e4 - Math.round(q * 1e4)) < 1e-6;
+  if (lines.length > 50 || lines.some((l) => !l.materialId || !l.locationId || !stored(l.quantity))) throw err('VALIDATION_ERROR', 'Invalid issue payload');
+  if (b.note !== undefined && (typeof b.note !== 'string' || b.note.trim().length > 500)) throw err('VALIDATION_ERROR', 'Invalid issue payload');
   const recipient = state.recipients.find((x) => x.id === b.recipientId);
   if (!recipient) throw err('NOT_FOUND', 'Recipient not found');
   if (!recipient.active) throw err('VALIDATION_ERROR', 'Recipient is inactive');

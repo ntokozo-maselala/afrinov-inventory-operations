@@ -672,6 +672,17 @@ describe('mock API mutation flows', () => {
       await expect(api.post('/issue-requests', { recipientId: 'rcp-1', projectNumber: 'NOPE', lines: [{ materialId: 'mat-1', locationId: 'loc-1', quantity: 1 }] }))
         .rejects.toMatchObject({ code: 'NOT_FOUND' });
     });
+
+    it('takes a project request on the server\'s terms: 4 decimal places, 50 lines, a 500-character note', async () => {
+      const line = { materialId: 'mat-1', locationId: 'loc-1', quantity: 1 };
+      const ask = (body: object) => api.post('/issue-requests', { recipientId: 'rcp-1', projectNumber: 'NOPE', lines: [line], ...body });
+      await expect(ask({ lines: [{ ...line, quantity: 0.00001 }] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      await expect(ask({ lines: [{ ...line, quantity: 1.23456 }] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      await expect(ask({ lines: Array.from({ length: 51 }, () => line) })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      await expect(ask({ note: 'x'.repeat(501) })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      // Within those terms it reaches the project check.
+      await expect(ask({ lines: [{ ...line, quantity: 1.2345 }], note: 'x'.repeat(500) })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    });
   });
 
   describe('returning stock from an issue', () => {
