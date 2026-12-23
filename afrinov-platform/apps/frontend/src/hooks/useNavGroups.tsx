@@ -24,6 +24,12 @@ export function isNavItemActive(item: Pick<NavItem, 'to' | 'end' | 'exact' | 'ex
   return pathname.startsWith(item.to);
 }
 
+/** The menu with a badge on the entry for `to`, as from `useIssuesWaiting` (F05-4); unchanged without one. */
+export function withBadge(groups: NavGroup[], to: string, badge: ReactNode | undefined): NavGroup[] {
+  if (badge === undefined || badge === null) return groups;
+  return groups.map((g) => ({ ...g, items: g.items.map((i) => (i.to === to ? { ...i, badge } : i)) }));
+}
+
 export interface NavGroup {
   title: string;
   items: NavItem[];

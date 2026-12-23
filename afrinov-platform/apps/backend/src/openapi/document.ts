@@ -542,7 +542,8 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/issue-requests/summary', tag: 'Stock movements', summary: 'How many project issues wait, and the oldest',
-    description: '{ waiting, oldestRequestedAt, oldestDays }, for the Dashboard. Needs approve:project_issue or issue:inventory.',
+    description: '{ waiting, oldestRequestedAt, oldestDays, stock }, for the Dashboard, the menu and Issue stock. stock lists what the waiting requests ask for, '
+      + 'per project, item and location ({ projectNumber, materialId, locationId, quantity }): a new request may not take it. Needs approve:project_issue or issue:inventory.',
     errors: [403],
   },
   {

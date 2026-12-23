@@ -9,6 +9,7 @@ import { SessionKeeper } from './SessionKeeper';
 import { AppShellProvider, useAppShell } from '../hooks/useAppShell';
 import { ToastProvider } from './Toast';
 import { useNavGroups } from '../hooks/useNavGroups';
+import { useMenuWithIssuesWaiting } from './IssuesWaitingBadge';
 import { TooltipProvider } from './ui/tooltip';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -67,7 +68,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
 
 function DesktopSidebar() {
   const { sidebarMode, isDesktop, isTablet, prefersReducedMotion } = useAppShell();
-  const groups = useNavGroups();
+  const groups = useMenuWithIssuesWaiting(useNavGroups());
 
   const transitionDuration = prefersReducedMotion ? '0ms' : '150ms';
 

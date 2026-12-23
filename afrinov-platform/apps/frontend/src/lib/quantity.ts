@@ -89,7 +89,7 @@ export function parseQuantity(text: string, kind: UnitKind, unit: string, opts: 
   if (!/^(\d+(\.\d*)?|\.\d+)$/.test(plain)) return { ok: false, empty: false, error: 'Enter a number, for example 12.' };
   const decimals = (plain.split('.')[1] ?? '').replace(/0+$/, '').length;
   if (kind === 'COUNTED' && decimals > 0 && !carriesRemainderPart(Number(plain), opts.remainder)) {
-    return { ok: false, empty: false, error: `Counted in whole ${unit}: enter 1, 2, 3 …` };
+    return { ok: false, empty: false, error: `Counted in whole numbers (${unit}): enter 1, 2, 3 …` };
   }
   if (decimals > QUANTITY_DECIMALS) return { ok: false, empty: false, error: `At most ${QUANTITY_DECIMALS} decimal places.` };
   const value = Number(plain);

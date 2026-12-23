@@ -180,7 +180,7 @@ export function StockActionForm({ kind, row, onDone, onError, onSuccess }: Props
     ? 'Transfer'
     : direction && parsed.ok && !tooMany ? `${direction === 'remove' ? 'Remove' : 'Add'} ${parsed.value} ${unit}` : 'Post adjustment';
   const quantityLabel = kind === 'transfer' ? 'Quantity to transfer' : direction === 'remove' ? 'Quantity to remove' : direction === 'add' ? 'Quantity to add' : 'Quantity';
-  const quantityHelp = unitKind === 'COUNTED' ? `Counted in whole ${unit}: 1, 2, 3 …` : `Measured in ${unit}; decimals allowed, such as 2,5.`;
+  const quantityHelp = unitKind === 'COUNTED' ? `Counted in whole numbers (${unit}): 1, 2, 3 …` : `Measured in ${unit}; decimals allowed, such as 2,5.`;
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>

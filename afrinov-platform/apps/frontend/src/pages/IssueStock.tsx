@@ -8,7 +8,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/Button';
-import { Field } from '../components/Field';
+import { Field, Textarea } from '../components/Field';
 import { SearchSelect, type SearchOption } from '../components/SearchSelect';
 import { Alert } from '../components/Alert';
 import { ErrorState } from '../components/EmptyState';
@@ -35,6 +35,12 @@ import type { ReceiptSummary } from '../api/types';
 
 
 interface Line { key: number; stockKey: string; quantity: string }
+
+/** GET /issue-requests/summary: what the waiting requests ask of each project's stock. */
+interface WaitingSummary { stock?: Array<{ projectNumber: string; materialId: string; locationId: string; quantity: string }> }
+
+/** At most this many lines on one slip, as the server takes. */
+export const MAX_ISSUE_LINES = 50;
 
 // One option per balance: an item at a location, Stores stock or a project's own.
 const stockKey = balanceKey;
@@ -77,6 +83,22 @@ export function IssueStock() {
   const idem = useIdempotencyKey('issue-stock');
   const requestKey = useIdempotencyKey('issue-request');
   const { kindOf } = useUnits();
+  // Project stock already asked for and waiting for approval: a new request
+  // may not take it, so the form counts it before the server does (F05-1).
+  const waitingSummary = useApi<WaitingSummary>('/issue-requests/summary');
+  const waitingByKey = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const w of waitingSummary.data?.stock ?? []) {
+      const k = balanceKey({ materialId: w.materialId, locationId: w.locationId, heldForProject: w.projectNumber });
+      m.set(k, (m.get(k) ?? 0) + Number(w.quantity));
+    }
+    return m;
+  }, [waitingSummary.data]);
+  // What a line may take: Stores stock all of it, a project's stock what isn't waiting already.
+  const freeOf = (r: CurrentStockRow) => Math.max(0, Number(r.quantity) - (r.heldForProject ? waitingByKey.get(stockKey(r)) ?? 0 : 0));
+  const waitingOn = (r: CurrentStockRow) => (r.heldForProject ? waitingByKey.get(stockKey(r)) ?? 0 : 0);
+  // A note for the Workshop Manager, sent with a project request (F05-2).
+  const [note, setNote] = useState('');
 
   // Only items with stock can be issued, and tools are lent on the Tools page
   // instead. Nor from a deactivated item or location, which the server refuses
@@ -107,8 +129,11 @@ export function IssueStock() {
     .map((r) => ({
       value: stockKey(r),
       label: `${r.materialName} (${r.materialSku}) · ${locationName(r.locationId, r.locationName)}${r.heldForProject ? ` · held for ${r.heldForProject}` : ''}`,
-      detail: `${r.quantity} ${r.unitOfMeasure} on hand`,
-    })), [available, issueProject, locationName]);
+      detail: waitingOn(r) > 0
+        ? `${r.quantity} ${r.unitOfMeasure} held, ${freeOf(r)} free: ${waitingOn(r)} waiting for approval`
+        : `${r.quantity} ${r.unitOfMeasure} on hand`,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- freeOf and waitingOn read waitingByKey
+    })), [available, issueProject, locationName, waitingByKey]);
   const projectOptions = useMemo(() => {
     const open = projects.filter((p) => !isClosed(p.status));
     const locked = lockedBy && projectOf(lockedBy);
@@ -158,9 +183,11 @@ export function IssueStock() {
     const q = readQuantity(l.quantity);
     if (l.stockKey && q > 0) requested.set(l.stockKey, (requested.get(l.stockKey) ?? 0) + q);
   }
-  const overIssued = new Set([...requested].filter(([k, q]) => q > Number(byKey.get(k)?.quantity ?? 0)).map(([k]) => k));
+  const overIssued = new Set([...requested].filter(([k, q]) => { const r = byKey.get(k); return q > (r ? freeOf(r) : 0); }).map(([k]) => k));
 
+  // A change to the form answers the last refusal: it no longer stays up after the line is fixed (F05-6).
   function update(key: number, patch: Partial<Line>) {
+    setError(null);
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   }
 
@@ -168,6 +195,7 @@ export function IssueStock() {
   // issued to a project (ADR-043). (The project can't change while a line holds
   // project material.)
   function chooseProject(next: string) {
+    setError(null);
     setProjectNumber(next);
     if (!next) return;
     setLines((ls) => {
@@ -188,7 +216,11 @@ export function IssueStock() {
       return { text: l.quantity, kind: kindOf(r.unitOfMeasure), unit: r.unitOfMeasure, line: lines.indexOf(l) + 1 };
     }));
     if (badQuantity) { setError(badQuantity); return; }
-    if (overIssued.size > 0) { setError('Some lines ask for more than is in stock.'); return; }
+    if (overIssued.size > 0) {
+      const waits = [...overIssued].some((k) => { const r = byKey.get(k); return !!r && waitingOn(r) > 0; });
+      setError(waits ? 'Some lines ask for more than is free: part of that stock is already waiting for approval.' : 'Some lines ask for more than is in stock.');
+      return;
+    }
 
     setBusy(true);
     // Project material waits for the Workshop Manager's approval (ADR-043): nothing posts yet.
@@ -197,6 +229,7 @@ export function IssueStock() {
         const requestBody = {
           recipientId,
           projectNumber: issueProject,
+          ...(note.trim() ? { note: note.trim() } : {}),
           lines: filled.map((l) => {
             const r = byKey.get(l.stockKey)!;
             return { materialId: r.materialId, locationId: r.locationId, quantity: readQuantity(l.quantity) };
@@ -210,7 +243,9 @@ export function IssueStock() {
         setLines([emptyLine()]);
         setProjectNumber('');
         setNotFilled(0);
+        setNote('');
         requestKey.confirm();
+        waitingSummary.reload();
       } catch (err) {
         requestKey.resolve(err);
         setError((err as ApiError).message);
@@ -312,7 +347,7 @@ export function IssueStock() {
       {(!stock.error || stock.stale) && (
         <form onSubmit={submit} className="surface-card p-4 space-y-5 max-w-4xl" noValidate>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <RecipientSelect id="issue-recipient" value={recipientId} onChange={setRecipientId} recipients={recipients} disabled={loading} invalid={!!error && !recipientId} />
+            <RecipientSelect id="issue-recipient" value={recipientId} onChange={(v) => { setError(null); setRecipientId(v); }} recipients={recipients} disabled={loading} invalid={!!error && !recipientId} />
             <ProjectSelect
               id="issue-project"
               label="Project"
@@ -343,7 +378,7 @@ export function IssueStock() {
               const over = overIssued.has(l.stockKey);
               return (
                 <div key={l.key} className="grid grid-cols-1 sm:grid-cols-[1fr_9rem_auto] gap-2 items-start">
-                  <Field label={`Item ${i + 1}`} htmlFor={`issue-item-${l.key}`} help={row ? `${row.heldForProject ? `Held for ${row.heldForProject} at` : 'On hand at'} ${locationName(row.locationId, row.locationName)}: ${row.quantity} ${row.unitOfMeasure}` : undefined}>
+                  <Field label={`Item ${i + 1}`} htmlFor={`issue-item-${l.key}`} help={row ? `${row.heldForProject ? `Held for ${row.heldForProject} at` : 'On hand at'} ${locationName(row.locationId, row.locationName)}: ${row.quantity} ${row.unitOfMeasure}${waitingOn(row) > 0 ? `, of which ${waitingOn(row)} is waiting for approval, so ${freeOf(row)} is free` : ''}` : undefined}>
                     <SearchSelect
                       id={`issue-item-${l.key}`}
                       value={l.stockKey}
@@ -355,7 +390,7 @@ export function IssueStock() {
                       autoFocus={focusKey === l.key}
                     />
                   </Field>
-                  <Field label="Quantity" htmlFor={`issue-qty-${l.key}`} error={over ? 'More than on hand' : null}>
+                  <Field label="Quantity" htmlFor={`issue-qty-${l.key}`} error={over ? (row && waitingOn(row) > 0 ? 'More than is free' : 'More than on hand') : null}>
                     <QuantityInput id={`issue-qty-${l.key}`} kind={kindOf(row?.unitOfMeasure)} unit={row?.unitOfMeasure} value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} invalid={over} />
                   </Field>
                   <Button
@@ -363,17 +398,26 @@ export function IssueStock() {
                     variant="ghost"
                     aria-label={`Remove item ${i + 1}`}
                     className="sm:mt-6"
-                    onClick={() => setLines((ls) => (ls.length === 1 ? [emptyLine()] : ls.filter((x) => x.key !== l.key)))}
+                    onClick={() => { setError(null); setLines((ls) => (ls.length === 1 ? [emptyLine()] : ls.filter((x) => x.key !== l.key))); }}
                   >
                     <Icon.Trash size={14} />
                   </Button>
                 </div>
               );
             })}
-            <Button type="button" variant="secondary" leadingIcon={<Icon.Plus size={14} />} onClick={() => { const line = emptyLine(); setFocusKey(line.key); setLines((ls) => [...ls, line]); }} disabled={lines.length >= 50}>
+            <Button type="button" variant="secondary" leadingIcon={<Icon.Plus size={14} />} onClick={() => { const line = emptyLine(); setFocusKey(line.key); setLines((ls) => [...ls, line]); }} disabled={lines.length >= MAX_ISSUE_LINES}>
               Add another item
             </Button>
+            {lines.length >= MAX_ISSUE_LINES && (
+              <p className="text-meta text-xs" role="status">A slip holds at most {MAX_ISSUE_LINES} items: issue these, then start another slip for the rest.</p>
+            )}
           </fieldset>
+
+          {issueProject && (
+            <Field label="Note for the Workshop Manager (optional)" htmlFor="issue-note" help="Shown with the request on Issues to approve.">
+              <Textarea id="issue-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder="e.g. For the drive pulley, needed Monday" />
+            </Field>
+          )}
 
           {error && <Alert tone="danger" title="Cannot issue">{error}</Alert>}
 

@@ -2167,7 +2167,18 @@ function route(method: string, path: string, body?: unknown): unknown {
   if (method === 'POST' && p === '/issue-requests') return handleIssueRequest((body as IssueBody & { note?: string }) ?? {});
   if (method === 'GET' && p === '/issue-requests/summary') {
     const waiting = state.issueRequests.filter((r) => r.status === 'PENDING').sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
-    return { waiting: waiting.length, oldestRequestedAt: waiting[0]?.requestedAt ?? null, oldestDays: waiting[0] ? mockDaysBetween(waiting[0].requestedAt, new Date().toISOString()) : null };
+    // As the server: what the waiting requests ask of each project's stock (F05-1).
+    const stock = new Map<string, { projectNumber: string; materialId: string; locationId: string; quantity: number }>();
+    for (const r of waiting) for (const l of r.lines) {
+      const key = `${r.projectNumber}|${l.materialId}|${l.locationId}`;
+      const seen = stock.get(key);
+      if (seen) seen.quantity += l.quantity;
+      else stock.set(key, { projectNumber: r.projectNumber, materialId: l.materialId, locationId: l.locationId, quantity: l.quantity });
+    }
+    return {
+      waiting: waiting.length, oldestRequestedAt: waiting[0]?.requestedAt ?? null, oldestDays: waiting[0] ? mockDaysBetween(waiting[0].requestedAt, new Date().toISOString()) : null,
+      stock: [...stock.values()].map((x) => ({ ...x, quantity: String(x.quantity) })),
+    };
   }
   if (method === 'GET' && p === '/issue-requests') return listIssueRequests(qs);
   const issueDecision = /^\/issue-requests\/([^/]+)\/(approve|reject|cancel)$/.exec(p);

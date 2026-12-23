@@ -13,7 +13,7 @@ vi.mock('../api/client', () => ({
 const { signedIn } = vi.hoisted(() => ({ signedIn: { roles: ['STORE_CONTROLLER'] as string[] } }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: signedIn.roles } }) }));
 
-const { IssueStock } = await import('./IssueStock');
+const { IssueStock, MAX_ISSUE_LINES } = await import('./IssueStock');
 const { ToastProvider } = await import('../components/Toast');
 
 const STOCK = [
@@ -127,6 +127,29 @@ describe('IssueStock page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Issue stock' }));
     expect(await screen.findByText('Choose who the stock is issued to.')).toBeInTheDocument();
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  // F05-6: an old message doesn't stay once the form changes.
+  it('clears the message once the recipient is chosen', async () => {
+    renderPage();
+    await ready();
+    choose('Item 1', 'DISC');
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Issue stock' }));
+    expect(await screen.findByText('Choose who the stock is issued to.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Issued to/), { target: { value: 'r-1' } });
+    expect(screen.queryByText('Choose who the stock is issued to.')).not.toBeInTheDocument();
+  });
+
+  // F05-3: the server takes at most 50 lines, so the form stops there and says why.
+  it('stops at 50 lines and says to start another slip', async () => {
+    renderPage();
+    await ready();
+    const more = screen.getByRole('button', { name: /Add another item/ });
+    for (let i = 1; i < MAX_ISSUE_LINES; i++) fireEvent.click(more);
+    expect(screen.getByLabelText(`Item ${MAX_ISSUE_LINES}`)).toBeInTheDocument();
+    expect(more).toBeDisabled();
+    expect(screen.getByText('A slip holds at most 50 items: issue these, then start another slip for the rest.')).toHaveAttribute('role', 'status');
   });
 
   it('warns when two lines together ask for more than is on hand', async () => {
@@ -404,5 +427,45 @@ describe('IssueStock with project material', () => {
     fireEvent.change(screen.getByLabelText(/Project/), { target: { value: 'AFRI-1325' } });
     expect(screen.queryByLabelText('Item 2')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Item 1')).toHaveValue('');
+  });
+  // F05-1: stock already asked for and waiting isn't offered again.
+  it('counts stock already waiting for approval, and lets a request take only what is free', async () => {
+    const usual = mockGet.getMockImplementation()!;
+    mockGet.mockImplementation(async (path: string) => (path === '/issue-requests/summary'
+      ? { waiting: 1, oldestRequestedAt: null, oldestDays: 0, stock: [{ projectNumber: 'AFRI-1325', materialId: 'p-4', locationId: 'l-1', quantity: '5' }] }
+      : usual(path)));
+    renderPage();
+    await ready();
+    fireEvent.change(screen.getByLabelText(/Issued to/), { target: { value: 'r-1' } });
+    fireEvent.focus(screen.getByLabelText('Item 1'));
+    expect(await screen.findByRole('option', { name: /HELD-4.*8 m held, 3 free: 5 waiting for approval/ })).toBeInTheDocument();
+    choose('Item 1', 'HELD-4');
+    expect(screen.getByText(/of which 5 is waiting for approval, so 3 is free/)).toBeInTheDocument();
+    fireEvent.change(screen.getAllByLabelText('Quantity')[0]!, { target: { value: '4' } });
+    expect(screen.getByText('More than is free')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    expect(await screen.findByText('Some lines ask for more than is free: part of that stock is already waiting for approval.')).toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
+    // F05-6: the message goes once the line is put right.
+    fireEvent.change(screen.getAllByLabelText('Quantity')[0]!, { target: { value: '3' } });
+    expect(screen.queryByText(/Some lines ask for more/)).not.toBeInTheDocument();
+  });
+
+  // F05-2: the counter can tell the Workshop Manager what the stock is for.
+  it('sends a note with a project request, and offers none for Stores stock', async () => {
+    renderPage();
+    await ready();
+    expect(screen.queryByLabelText(/Note for the Workshop Manager/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Issued to/), { target: { value: 'r-1' } });
+    choose('Item 1', 'HELD-4');
+    fireEvent.change(screen.getAllByLabelText('Quantity')[0]!, { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText(/Note for the Workshop Manager/), { target: { value: '  For the drive pulley  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/issue-requests', {
+      recipientId: 'r-1',
+      projectNumber: 'AFRI-1325',
+      lines: [{ materialId: 'p-4', locationId: 'l-1', quantity: 2 }],
+      note: 'For the drive pulley',
+    }, expect.any(Object)));
   });
 });
