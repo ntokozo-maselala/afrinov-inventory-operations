@@ -246,11 +246,11 @@ function actorId(req: unknown): string {
 
 /**
  * With procurement on, every delivery to the store is booked against an
- * approved Stores order (`POST /goods-receipts`), so a receipt with no order
+ * approved order, the store's own or a project's (`POST /goods-receipts`), so a receipt with no order
  * is refused. Counter receipts are how stock arrives when procurement is off.
  */
 export const COUNTER_RECEIPTS_OFF =
-  'Deliveries to the store are booked against an approved Stores order: choose the order on Receive stock.';
+  "Deliveries to the store are booked against an approved order, the store's own or a project's: choose the order on Receive stock.";
 
 export async function inventoryRoutes(app: FastifyInstance, opts: { procurementEnabled?: boolean } = {}): Promise<void> {
   // The ledger is a report: view:reports, as the other reports (system audit F6).

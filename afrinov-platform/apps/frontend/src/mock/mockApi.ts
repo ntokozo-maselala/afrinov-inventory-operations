@@ -31,7 +31,7 @@ import { computeProcurementSavings } from './mockProcurementSavings';
 import { mockOpenSchedules, mockScheduleCovers, resetMockSchedules, routeSchedules } from './mockSchedules';
 import { mockPinFields, mockReceiptOf, mockRecordApproval, resetMockReceipts, routeReceipts } from './mockReceipts';
 import { PROCUREMENT_ENABLED } from '../config/features';
-import { unitKindOf, type UnitOfMeasure } from '../lib/quantity';
+import { mostReceivable, unitKindOf, type UnitOfMeasure } from '../lib/quantity';
 import type {
   MockMaterial,
   MockLocation,
@@ -54,8 +54,8 @@ import type { ApiError } from '../api/client';
 import type { CatalogueSummary, IssueOutcomes, ReturnableLine, StockState } from '../api/types';
 import { catalogueTabOf } from '../lib/categories';
 
-/** As the server: with procurement on, a delivery is always against an approved Stores order. */
-const COUNTER_RECEIPTS_OFF = 'Deliveries to the store are booked against an approved Stores order: choose the order on Receive stock.';
+/** As the server: with procurement on, a delivery is always against an approved order, the store's own or a project's. */
+const COUNTER_RECEIPTS_OFF = "Deliveries to the store are booked against an approved order, the store's own or a project's: choose the order on Receive stock.";
 
 interface Balance {
   materialId: string;
@@ -2003,6 +2003,9 @@ function route(method: string, path: string, body?: unknown): unknown {
       post?: boolean;
     };
     if (!b.supplierId || !b.lines?.length) throw err('VALIDATION_ERROR', 'Supplier and at least one line required');
+    // As the server (F06-4): the delivery note or invoice number, 1 to 120 characters.
+    const deliveryRef = typeof b.deliveryRef === 'string' ? b.deliveryRef.trim() : '';
+    if (!deliveryRef || deliveryRef.length > 120) throw err('VALIDATION_ERROR', 'Invalid goods receipt payload');
     if (PROCUREMENT_ENABLED && !b.purchaseOrderId) throw err('VALIDATION_ERROR', COUNTER_RECEIPTS_OFF);
     const receivedAt = mockReceivedAt(b.receivedAt);
     if (!state.suppliers.find((s) => s.id === b.supplierId)) throw err('NOT_FOUND', 'Supplier not found');
@@ -2025,7 +2028,7 @@ function route(method: string, path: string, body?: unknown): unknown {
         const outstanding = Number(pol.orderedQty) - Number(pol.receivedQty);
         if (qty <= outstanding) continue;
         // As the server (system audit A8): over what is owed only within the allowance, with a reason.
-        const upTo = mockMostReceivable(Number(pol.orderedQty)) - Number(pol.receivedQty);
+        const upTo = mockMostReceivable(Number(pol.orderedQty), pol.materialId) - Number(pol.receivedQty);
         if (qty > upTo + 0.00005) throw err('VALIDATION_ERROR', `Receiving ${qty} would exceed what is still outstanding on ${po.number} (${outstanding}).`);
         if (b.lines.some((l) => l.purchaseOrderLineId === id && !(l as { overDeliveryReason?: string }).overDeliveryReason?.trim())) throw err('VALIDATION_ERROR', `${qty} is more than ${po.number} still owes (${outstanding}): say why the extra is kept.`);
       }
@@ -2037,7 +2040,7 @@ function route(method: string, path: string, body?: unknown): unknown {
       number: `GR-2026-${String(state.goodsReceipts.length + 1).padStart(4, '0')}`,
       purchaseOrderId: b.purchaseOrderId,
       supplierId: b.supplierId,
-      deliveryRef: b.deliveryRef,
+      deliveryRef,
       status: 'SUBMITTED',
       receivedAt,
       lines: b.lines.map((l) => ({
@@ -2897,10 +2900,11 @@ interface IssueBody {
   /** Each line takes Stores stock, or the stock held for the issue's project. */
   lines?: Array<{ materialId: string; locationId: string; quantity: number; heldForProject?: string | null }>;
 }
-/** As the server (system audit A8): the most an order line may receive in all. */
-function mockMostReceivable(orderedQty: number): number {
+/** As the server (system audit A8): the most an order line may receive in all; whole extra units of a counted item (F06-1). */
+function mockMostReceivable(orderedQty: number, materialId: string): number {
   const pct = Math.min(Math.max(Number(MOCK_SETTINGS['purchaseOrders.overDeliveryPercent']?.value) || 0, 0), 100);
-  return Math.floor(orderedQty * (1 + pct / 100) * 10000) / 10000;
+  const unit = state.materials.find((m) => m.id === materialId)?.unitOfMeasure;
+  return mostReceivable(orderedQty, pct / 100, unitKindOf(MOCK_UNITS, unit));
 }
 
 /** As the server (system audit A6, A7): an order line received less, the order owing it again. */
@@ -2972,7 +2976,7 @@ function handleReceiptPost(gr: MockGoodsReceipt): void {
         const alreadyReceived = Number(pol.receivedQty);
         const receiving = Number(line.quantity);
         const projected = alreadyReceived + receiving;
-        if (projected > mockMostReceivable(orderedQty) + 0.00005 || (projected > orderedQty && !line.overDeliveryReason)) {
+        if (projected > mockMostReceivable(orderedQty, pol.materialId) + 0.00005 || (projected > orderedQty && !line.overDeliveryReason)) {
           throw err('VALIDATION_ERROR', `Receiving ${receiving} would exceed the ordered quantity of ${orderedQty} for this line.`);
         }
         pol.receivedQty = String(projected);

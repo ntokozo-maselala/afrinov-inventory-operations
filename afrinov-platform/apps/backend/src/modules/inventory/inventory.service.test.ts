@@ -91,6 +91,8 @@ interface POLineEntry {
   materialId: string;
   orderedQty: Prisma.Decimal;
   receivedQty: Prisma.Decimal;
+  /** The item's unit kind; measured when left out. */
+  kind?: 'COUNTED' | 'MEASURED';
 }
 
 interface POEntry {
@@ -260,7 +262,8 @@ const fakeTx = {
   },
   purchaseOrderLine: {
     findUnique: async ({ where }: { where: { id: string } }) => {
-      return purchaseOrderLines.get(where.id) ?? null;
+      const line = purchaseOrderLines.get(where.id);
+      return line ? { ...line, material: { unit: { kind: line.kind ?? 'MEASURED' } } } : null;
     },
     update: async ({ where, data }: { where: { id: string }; data: { receivedQty: { increment: Prisma.Decimal } } }) => {
       const existing = purchaseOrderLines.get(where.id);

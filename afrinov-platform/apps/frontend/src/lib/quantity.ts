@@ -37,6 +37,34 @@ export function unitKindOf(units: readonly UnitOfMeasure[] | null | undefined, c
   return units?.find((u) => u.code === code)?.kind ?? 'MEASURED';
 }
 
+/**
+ * As the server (`mostReceivable`, system audit A8): the most an order line may
+ * receive in all, what was ordered plus the over-delivery allowed (`share`, a
+ * fraction of it) to 4 places rounded down. A counted item's allowance is whole
+ * units only (F06-1): 10% of 4 bearings is no extra bearing, not 0.4 of one.
+ */
+export function mostReceivable(orderedQty: number, share: number, kind: UnitKind = 'MEASURED'): number {
+  // Worked in whole numbers, as the server's decimals are, so the screen never
+  // offers more than the server takes: 0.29 × 100 is 29, not 28.999999999999996,
+  // and a fine allowance is rounded down, never up.
+  const ordered = BigInt(tenThousandths(orderedQty));
+  const { digits, scale } = decimalOf(share);
+  const whole = BigInt(10 ** QUANTITY_DECIMALS);
+  let extra = (ordered * digits) / 10n ** scale; // ten-thousandths, rounded down
+  if (kind === 'COUNTED') extra -= extra % whole;
+  return Number(ordered + extra) / Number(whole);
+}
+
+/** A number as its decimal digits and their places (0.125 is 125 and 3), as it is written. */
+function decimalOf(n: number): { digits: bigint; scale: bigint } {
+  const m = /^(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(String(Math.max(n, 0)));
+  if (!m) return { digits: 0n, scale: 0n };
+  const fraction = m[2] ?? '';
+  const scale = fraction.length - Number(m[3] ?? 0);
+  const digits = BigInt(m[1]! + fraction);
+  return scale >= 0 ? { digits, scale: BigInt(scale) } : { digits: digits * 10n ** BigInt(-scale), scale: 0n };
+}
+
 export type ParsedQuantity =
   | { ok: true; value: number }
   | { ok: false; empty: boolean; error: string };

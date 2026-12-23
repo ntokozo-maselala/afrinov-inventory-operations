@@ -99,9 +99,9 @@ describe('mock API mutation flows', () => {
     it('refuses lines that do not name their order line, and credits the order when they do', async () => {
       const po = await api.get<{ id: string; supplierId: string; lines: Array<{ id: string; materialId: string }> }>('/purchase-orders/po-1');
       const line = po.lines[0]!;
-      const bad = await api.post('/goods-receipts', { purchaseOrderId: po.id, supplierId: po.supplierId, lines: [{ materialId: line.materialId, locationId: 'loc-1', quantity: 1 }] }).catch((x: unknown) => x);
+      const bad = await api.post('/goods-receipts', { purchaseOrderId: po.id, supplierId: po.supplierId, deliveryRef: 'DN-1', lines: [{ materialId: line.materialId, locationId: 'loc-1', quantity: 1 }] }).catch((x: unknown) => x);
       expect(isApiError(bad) && (bad as ApiError).code).toBe('VALIDATION_ERROR');
-      const gr = await api.post<{ id: string }>('/goods-receipts', { purchaseOrderId: po.id, supplierId: po.supplierId, lines: [{ materialId: line.materialId, locationId: 'loc-1', quantity: 1, purchaseOrderLineId: line.id }] });
+      const gr = await api.post<{ id: string }>('/goods-receipts', { purchaseOrderId: po.id, supplierId: po.supplierId, deliveryRef: 'DN-1', lines: [{ materialId: line.materialId, locationId: 'loc-1', quantity: 1, purchaseOrderLineId: line.id }] });
       await api.post(`/goods-receipts/${gr.id}/post`, {});
       const after = await api.get<{ status: string; lines: Array<{ id: string; receivedQty: string }> }>('/purchase-orders/po-1');
       expect(after.status).toBe('PARTIALLY_RECEIVED');
@@ -502,7 +502,7 @@ describe('mock API mutation flows', () => {
     it('receives everything outstanding on a goods receipt, then closes', async () => {
       const po = await approvedPO();
       const order = await api.get<{ supplierId: string; lines: Array<{ id: string; materialId: string; orderedQty: string }> }>(`/purchase-orders/${po.id}`);
-      await api.post('/goods-receipts', { supplierId: order.supplierId, purchaseOrderId: po.id, post: true, lines: order.lines.map((l) => ({ materialId: l.materialId, locationId: 'loc-1', quantity: Number(l.orderedQty), purchaseOrderLineId: l.id })) });
+      await api.post('/goods-receipts', { supplierId: order.supplierId, purchaseOrderId: po.id, deliveryRef: 'DN-1', post: true, lines: order.lines.map((l) => ({ materialId: l.materialId, locationId: 'loc-1', quantity: Number(l.orderedQty), purchaseOrderLineId: l.id })) });
       const received = await api.get<{ status: string }>(`/purchase-orders/${po.id}`);
       expect(received.status).toBe('RECEIVED');
       expect(await codeOf(api.post(`/purchase-orders/${po.id}/cancel`, { reason: 'Too late' }))).toBe('INVALID_STATE');
@@ -514,7 +514,7 @@ describe('mock API mutation flows', () => {
       const draft = await makeDraftPO();
       const code = await codeOf(api.post('/goods-receipts', {
         purchaseOrderId: draft.id,
-        supplierId: 'sup-1',
+        supplierId: 'sup-1', deliveryRef: 'DN-1',
         lines: [{ materialId: 'mat-1', locationId: 'loc-1', quantity: 1 }],
       }));
       expect(code).toBe('INVALID_STATE');

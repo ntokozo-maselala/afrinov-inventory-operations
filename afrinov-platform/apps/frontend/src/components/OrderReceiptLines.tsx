@@ -9,7 +9,7 @@ import { QuantityInput } from './QuantityInput';
 import { formatNumber } from '../lib/format';
 import { locationLabel } from '../lib/locations';
 import { round4 } from '../lib/movementReason';
-import { parseQuantity, readQuantity, type UnitKind } from '../lib/quantity';
+import { mostReceivable, parseQuantity, readQuantity, type UnitKind } from '../lib/quantity';
 
 export interface OrderForReceipt {
   id: string; number: string; supplierId: string;
@@ -33,9 +33,12 @@ interface LocationOpt { id: string; name: string; parent?: { name: string } | nu
 /**
  * The order's lines with something still outstanding, each filled in with that
  * amount. `share` is the over-delivery allowed, as a fraction of the ordered
- * quantity (purchaseOrders.overDeliveryPercent / 100; system audit A8).
+ * quantity (purchaseOrders.overDeliveryPercent / 100; system audit A8), and
+ * kindOf whether a line's unit is counted, whose allowance is whole units (F06-1).
  */
-export function receiptLinesFromOrder(order: OrderForReceipt, share = 0): ReceiptLineDraft[] {
+export function receiptLinesFromOrder(
+  order: OrderForReceipt, share = 0, kindOf: (unit: string | undefined) => UnitKind = () => 'MEASURED',
+): ReceiptLineDraft[] {
   return order.lines
     // Rounded to the 4 places the server keeps: 10 - 9.7 is 0.3000000000000007 in floating point.
     .map((l) => ({ l, outstanding: round4(Number(l.orderedQty) - Number(l.receivedQty)) }))
@@ -43,8 +46,8 @@ export function receiptLinesFromOrder(order: OrderForReceipt, share = 0): Receip
     .map(({ l, outstanding }) => ({
       materialId: l.materialId, locationId: '', quantity: String(outstanding), purchaseOrderLineId: l.id,
       outstanding, label: `${l.material.sku} — ${l.material.name}`, unit: l.material.unitOfMeasure,
-      // As the server: the ordered quantity plus the allowance, to 4 places rounded down, less what came.
-      upTo: round4(Math.floor(Number(l.orderedQty) * (1 + share) * 10000) / 10000 - Number(l.receivedQty)),
+      // As the server: the ordered quantity plus the allowance, less what came.
+      upTo: round4(mostReceivable(Number(l.orderedQty), share, kindOf(l.material.unitOfMeasure)) - Number(l.receivedQty)),
     }));
 }
 

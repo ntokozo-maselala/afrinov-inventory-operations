@@ -179,6 +179,42 @@ describe('P4 stock accuracy over real HTTP', () => {
     await setting('purchaseOrders.overDeliveryPercent', 0);
   });
 
+  // F06-1: 10% of 4 bearings is no extra bearing, not 0.4 of one; 10% of 15 is one more.
+  it('allows a counted item only whole extra units', async () => {
+    const bearing = await item('IT-P4-BRG');
+    const r = await rack('IT P4 bearings');
+    await setting('purchaseOrders.overDeliveryPercent', 10);
+    try {
+      const four = await approvedOrder(bearing, 4);
+      const five = await receive(four, bearing, r, 5, 'One spare');
+      expect(five.status).toBe(400);
+      expect(five.body.error.message).toMatch(/up to 4 can be received/);
+      const fifteen = await approvedOrder(bearing, 15);
+      expect((await receive(fifteen, bearing, r, 17, 'Two spare')).status).toBe(400);
+      expect((await receive(fifteen, bearing, r, 16, 'One spare')).status).toBe(201);
+      expect((await orderOf(fifteen.id)).lines[0]!.receivedQty.toString()).toBe('16');
+    } finally {
+      await setting('purchaseOrders.overDeliveryPercent', 0);
+    }
+  });
+
+  // F06-4: the server asks for the delivery note, as the screen does.
+  it('refuses a receipt with no delivery note, and books nothing', async () => {
+    const disc = await item('IT-P4-DISC');
+    const r = await rack('IT P4 notes');
+    const order = await approvedOrder(disc, 10);
+    for (const deliveryRef of [undefined, '   ', 'x'.repeat(121)]) {
+      const res = await api<Failure>('POST', '/goods-receipts', {
+        purchaseOrderId: order.id, supplierId, post: true, ...(deliveryRef === undefined ? {} : { deliveryRef }),
+        lines: [{ materialId: disc, locationId: r, quantity: 2, purchaseOrderLineId: order.lines[0]!.id }],
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    }
+    expect((await ledgerAndBalance(disc, r)).ledger).toBe('0');
+    expect((await orderOf(order.id)).lines[0]!.receivedQty.toString()).toBe('0');
+  });
+
   it('sends goods back to the supplier, owed again, and reverses a wrong receipt line with its order (A6, A7)', async () => {
     const valve = await item('IT-P4-VALVE');
     const r = await rack('IT P4 valves');

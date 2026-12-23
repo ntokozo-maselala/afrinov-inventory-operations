@@ -13,7 +13,14 @@ export async function overDeliveryShare(tx?: Prisma.TransactionClient): Promise<
   return new Prisma.Decimal(Math.min(Math.max(pct, 0), 100)).div(100);
 }
 
-/** The most an order line may receive in all: what was ordered, plus the allowance, to 4 places. */
-export function mostReceivable(orderedQty: Prisma.Decimal, share: Prisma.Decimal): Prisma.Decimal {
-  return orderedQty.times(share.plus(1)).toDecimalPlaces(4, Prisma.Decimal.ROUND_DOWN);
+/**
+ * The most an order line may receive in all: what was ordered, plus the
+ * allowance, to 4 places. A counted item's allowance is whole units only
+ * (F06-1): 10% of 4 bearings is no extra bearing, not 0.4 of one. What was
+ * ordered stays as it is, so an order raised in part-units before the
+ * whole-unit rule can still be finished.
+ */
+export function mostReceivable(orderedQty: Prisma.Decimal, share: Prisma.Decimal, kind: 'COUNTED' | 'MEASURED' = 'MEASURED'): Prisma.Decimal {
+  const extra = orderedQty.times(share).toDecimalPlaces(4, Prisma.Decimal.ROUND_DOWN);
+  return orderedQty.plus(kind === 'COUNTED' ? extra.toDecimalPlaces(0, Prisma.Decimal.ROUND_DOWN) : extra);
 }

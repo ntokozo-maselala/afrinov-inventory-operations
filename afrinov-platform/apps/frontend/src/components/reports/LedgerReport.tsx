@@ -243,9 +243,11 @@ const COLUMNS: Record<LedgerReportKind, (open: (m: MovementRow) => void) => Col[
         : reason.render(m, i)),
     },
     issuedTo, project,
-    // A mark of its own or a withdrawal names the issue it is against.
+    // A mark of its own or a withdrawal names the issue it is against; a delivery
+    // its receipt and delivery note, as the export does, not the record's type (F06-2).
     { key: 'ref', header: 'Reference', render: (m) => m.referenceType === 'ConsumableOutcome' && m.returnOf
       ? <span className="text-meta">Issue of {formatDateTime(m.returnOf.postedAt)}</span>
+      : m.receiptNumber ? <span className="text-meta">{[m.receiptNumber, m.deliveryRef].filter(Boolean).join(' · ')}</span>
       : m.referenceType && !STATUS_TYPES.has(m.type) ? <span className="text-meta">{m.referenceType}</span> : none },
     by,
   ],

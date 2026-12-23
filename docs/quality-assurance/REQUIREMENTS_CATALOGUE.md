@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-23 by="Ntokozo Maselala" body=2087f022cd8c -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-23 by="Ntokozo Maselala" body=6df59b529f8f -->
 
 # Requirements catalogue
 
@@ -452,13 +452,18 @@ The store books a delivery with its supplier, the delivery note or invoice numbe
 
 With procurement switched on, a delivery is received against one of the orders: each line names the order line it fills.
 
-- The order must be Approved or Partly received.
+- The order must be Approved or Partly received, the store's own or a project's; a receipt with no order is refused, and the message says either kind of order is received.
 - The receipt's supplier must be the order's.
+- The delivery note or invoice number is required, 1 to 120 characters, by the server as by the screen.
 - A line can't receive more than is still outstanding, beyond the over-delivery allowance (purchaseOrders.overDeliveryPercent, 0 by default); within it, a reason is asked for.
+- A counted item's allowance is whole units only (10% of 4 is none, of 15 is one); the screen offers the same figure.
 - The delivery date can't be in the future.
 - Receipts are numbered GR-YYYY-NNNN, generated one at a time so two can't share a number.
+- On Movements, a receipt's Reference is its receipt and delivery note numbers.
 
 **Where:** `modules/procurement/goods-receipt.service.ts`, `modules/procurement/over-delivery.ts`, `ADR-040`
+
+**Tested by** (traced by hand): `stock-accuracy.real-http.test.ts`, `procurement.real-http.test.ts`, `frontend src/components/OrderReceiptLines.test.ts`, `frontend src/pages/PoReceiveDelivery.test.tsx`, `frontend src/pages/Movements.test.tsx`
 
 ### RCV-03: Receiving moves the order on
 

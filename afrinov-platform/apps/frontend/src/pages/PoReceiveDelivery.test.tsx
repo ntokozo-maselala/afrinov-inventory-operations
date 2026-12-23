@@ -331,6 +331,47 @@ describe('Receive stock against an approved order', () => {
     expect(mockPost).not.toHaveBeenCalled();
   });
 
+  // F06-6: the refusal answers the form as it was, so a change to the form takes it away.
+  it('takes the refusal away once the form is changed', async () => {
+    receiveStock();
+    await chooseOrder();
+    fireEvent.change(screen.getByLabelText(/Delivery note/), { target: { value: 'INV-3' } });
+    fireEvent.change(screen.getByLabelText('Receive every line into'), { target: { value: 'loc-1' } });
+    fireEvent.change(screen.getByLabelText('Line 2 quantity'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Receive stock' }));
+    expect(await screen.findByText('Cannot receive')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Line 2 quantity'), { target: { value: '5' } });
+    expect(screen.queryByText('Cannot receive')).not.toBeInTheDocument();
+    // A refusal before the order is chosen goes too, once the note is typed.
+    fireEvent.change(screen.getByLabelText(/^Order/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Receive stock' }));
+    expect(await screen.findByText('Choose the order this delivery is against.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Delivery note/), { target: { value: 'INV-4' } });
+    expect(screen.queryByText('Cannot receive')).not.toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  // cubic, PR #261: an order's allowance needs the units, so the order waits for them.
+  it('waits for the units before an order can be chosen', async () => {
+    const base = mockGet.getMockImplementation()!;
+    let answer: (units: unknown) => void = () => {};
+    mockGet.mockImplementation((path: string) => (path === '/units-of-measure'
+      ? new Promise((resolve) => { answer = resolve; })
+      : base(path)));
+    receiveStock();
+    expect(await screen.findByRole('option', { name: 'Loading…' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Order/)).toBeDisabled();
+    answer([{ code: 'each', label: 'Each', kind: 'COUNTED', needsReview: false, active: true }]);
+    await waitFor(() => expect(screen.getByLabelText(/^Order/)).toBeEnabled());
+  });
+
+  // F06-3: the order box takes the whole row, so long supplier and project names show in full.
+  it('gives the order its own row', async () => {
+    receiveStock();
+    const order = await screen.findByLabelText(/^Order/);
+    expect(order.closest('.field')).toHaveClass('md:col-span-2');
+  });
+
   it('closes a completed order from the confirmation', async () => {
     after.status = 'RECEIVED';
     receiveStock();
