@@ -77,10 +77,10 @@ describe('StockActionForm: the reason sets the direction', () => {
     reason('DAMAGE');
     fireEvent.change(screen.getByLabelText('Responsible'), { target: { value: '__none__' } });
     // Once the units are in, the washer is known to be counted.
-    await screen.findByText(/^Counted in whole each: 1, 2, 3 …/);
+    await screen.findByText(/^Counted in whole numbers \(each\): 1, 2, 3 …/);
     quantity('0,0001');
     submit();
-    expect(await screen.findByText('Counted in whole each: enter 1, 2, 3 …')).toBeInTheDocument();
+    expect(await screen.findByText('Counted in whole numbers (each): enter 1, 2, 3 …')).toBeInTheDocument();
     expect(screen.getByText('Cannot submit')).toBeInTheDocument();
     quantity('30');
     expect(screen.queryByText('Cannot submit')).not.toBeInTheDocument();
@@ -102,7 +102,7 @@ describe('StockActionForm: the reason sets the direction', () => {
     expect(await screen.findByText('Enter the quantity without a + or − sign.')).toBeInTheDocument();
     quantity('0,0001');
     submit();
-    expect(await screen.findByText('Counted in whole each: enter 1, 2, 3 …')).toBeInTheDocument();
+    expect(await screen.findByText('Counted in whole numbers (each): enter 1, 2, 3 …')).toBeInTheDocument();
     quantity('50');
     submit();
     expect(await screen.findByText("Only 41 each on hand, so 50 can't be removed.")).toBeInTheDocument();
@@ -226,7 +226,7 @@ describe('StockActionForm: write-offs over the limit', () => {
     answer((path) => (path.startsWith('/settings/values') ? { 'inventory.requireWriteOffApproval': false, 'inventory.writeOffApprovalAbove': 1000 } : undefined));
     renderAdjust();
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith(expect.stringMatching(/^\/settings\/values/)));
-    expect(await screen.findByText('Counted in whole each: 1, 2, 3 …')).toBeInTheDocument();
+    expect(await screen.findByText('Counted in whole numbers (each): 1, 2, 3 …')).toBeInTheDocument();
     expect(screen.queryByText(/Worth more than/)).not.toBeInTheDocument();
   });
 });
@@ -257,7 +257,7 @@ describe('StockActionForm: transfer', () => {
     fireEvent.change(screen.getByLabelText('Destination location'), { target: { value: 'l-2' } });
     quantity('2,5');
     submit();
-    expect(await screen.findByText('Counted in whole each: enter 1, 2, 3 …')).toBeInTheDocument();
+    expect(await screen.findByText('Counted in whole numbers (each): enter 1, 2, 3 …')).toBeInTheDocument();
     quantity('3');
     submit();
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('Transferred 3 each of GRIND-DISC-125'));

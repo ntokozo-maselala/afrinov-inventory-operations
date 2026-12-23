@@ -11,8 +11,8 @@ describe('parseQuantity', () => {
     expect(parseQuantity('80', 'COUNTED', 'each')).toEqual({ ok: true, value: 80 });
     expect(parseQuantity('1 200', 'COUNTED', 'each')).toEqual({ ok: true, value: 1200 });
     expect(parseQuantity('80,0', 'COUNTED', 'each')).toEqual({ ok: true, value: 80 });
-    expect(parseQuantity('0,0001', 'COUNTED', 'each')).toMatchObject({ ok: false, error: 'Counted in whole each: enter 1, 2, 3 …' });
-    expect(parseQuantity('2.5', 'COUNTED', 'pair')).toMatchObject({ ok: false, error: 'Counted in whole pair: enter 1, 2, 3 …' });
+    expect(parseQuantity('0,0001', 'COUNTED', 'each')).toMatchObject({ ok: false, error: 'Counted in whole numbers (each): enter 1, 2, 3 …' });
+    expect(parseQuantity('2.5', 'COUNTED', 'pair')).toMatchObject({ ok: false, error: 'Counted in whole numbers (pair): enter 1, 2, 3 …' });
   });
 
   it('takes a comma or a point as the decimal mark for a measured unit, to 4 places', () => {
@@ -42,7 +42,7 @@ describe('parseQuantity', () => {
 
   // Qodo, PR #153: no part of a unit comes out of a whole remainder.
   it('takes no part-unit from a whole remainder', () => {
-    expect(parseQuantity('0,5', 'COUNTED', 'each', { remainder: 3 })).toMatchObject({ ok: false, error: 'Counted in whole each: enter 1, 2, 3 …' });
+    expect(parseQuantity('0,5', 'COUNTED', 'each', { remainder: 3 })).toMatchObject({ ok: false, error: 'Counted in whole numbers (each): enter 1, 2, 3 …' });
   });
 
   // Qodo, PR #153: 10 - 9.7 is 0.3000000000000007 in floating point.
@@ -78,7 +78,7 @@ describe('firstLineQuantityError', () => {
     expect(firstLineQuantityError([
       { text: '3', kind: 'COUNTED', unit: 'each', line: 1 },
       { text: '1,5', kind: 'COUNTED', unit: 'pair', line: 2 },
-    ])).toBe('Line 2: Counted in whole pair: enter 1, 2, 3 …');
+    ])).toBe('Line 2: Counted in whole numbers (pair): enter 1, 2, 3 …');
     expect(firstLineQuantityError([{ text: '1,5', kind: 'MEASURED', unit: 'm', line: 1 }])).toBeNull();
   });
 });

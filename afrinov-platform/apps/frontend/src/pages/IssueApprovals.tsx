@@ -26,6 +26,7 @@ import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDateTime, formatNumber } from '../lib/format';
 import { parseQuantity } from '../lib/quantity';
 import { waitedText } from './WriteOffApprovals';
+import { decidesIssues } from '../hooks/useIssuesWaiting';
 
 type Status = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -62,8 +63,6 @@ export interface IssueRequest {
 
 const STATUS_LABELS: Record<Status, string> = { PENDING: 'Waiting', APPROVED: 'Approved', REJECTED: 'Rejected', CANCELLED: 'Cancelled' };
 
-/** Who decides: the Workshop Manager, or the Director standing in. Admin alone doesn't (the server asks for the role). */
-const DECIDING_ROLES = ['WORKSHOP_MANAGER', 'DIRECTOR'];
 
 const qty = (q: string, unit: string) => `${formatNumber(Number(q))} ${unit}`;
 
@@ -73,7 +72,8 @@ export function IssueApprovals() {
   const { hasPermission } = usePermissions();
   const { user } = useAuth();
   const me = user?.id;
-  const decides = (user?.roles ?? []).some((r) => DECIDING_ROLES.includes(r.toUpperCase()));
+  // The Workshop Manager, or the Director standing in. Admin alone doesn't (the server asks for the role).
+  const decides = decidesIssues(user?.roles);
   const { kindOf } = useUnits();
   const toast = useToast();
   const [approving, setApproving] = useState<IssueRequest | null>(null);

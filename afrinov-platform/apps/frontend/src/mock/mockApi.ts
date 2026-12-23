@@ -2167,7 +2167,19 @@ function route(method: string, path: string, body?: unknown): unknown {
   if (method === 'POST' && p === '/issue-requests') return handleIssueRequest((body as IssueBody & { note?: string }) ?? {});
   if (method === 'GET' && p === '/issue-requests/summary') {
     const waiting = state.issueRequests.filter((r) => r.status === 'PENDING').sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
-    return { waiting: waiting.length, oldestRequestedAt: waiting[0]?.requestedAt ?? null, oldestDays: waiting[0] ? mockDaysBetween(waiting[0].requestedAt, new Date().toISOString()) : null };
+    // As the server: what the waiting requests ask of each project's stock (F05-1).
+    const stock = new Map<string, { projectNumber: string; materialId: string; locationId: string; quantity: number }>();
+    for (const r of waiting) for (const l of r.lines) {
+      const key = `${r.projectNumber}|${l.materialId}|${l.locationId}`;
+      const seen = stock.get(key);
+      if (seen) seen.quantity += l.quantity;
+      else stock.set(key, { projectNumber: r.projectNumber, materialId: l.materialId, locationId: l.locationId, quantity: l.quantity });
+    }
+    return {
+      waiting: waiting.length, oldestRequestedAt: waiting[0]?.requestedAt ?? null, oldestDays: waiting[0] ? mockDaysBetween(waiting[0].requestedAt, new Date().toISOString()) : null,
+      // Rounded to the 4 decimal places quantities are kept to, as the server's decimals are.
+      stock: [...stock.values()].map((x) => ({ ...x, quantity: String(Math.round(x.quantity * 1e4) / 1e4) })),
+    };
   }
   if (method === 'GET' && p === '/issue-requests') return listIssueRequests(qs);
   const issueDecision = /^\/issue-requests\/([^/]+)\/(approve|reject|cancel)$/.exec(p);
@@ -3777,7 +3789,11 @@ function handleIssueRequest(b: IssueBody & { note?: string }) {
   if (!b.projectNumber) throw err('VALIDATION_ERROR', 'Invalid issue payload');
   const lines = b.lines ?? [];
   if (lines.length === 0) throw err('VALIDATION_ERROR', 'Add at least one item to issue');
-  if (lines.some((l) => !l.materialId || !l.locationId || !(l.quantity > 0))) throw err('VALIDATION_ERROR', 'Invalid issue payload');
+  // As the server's issueRequestSchema: at most 50 lines, each quantity kept to 4
+  // decimal places (storedQuantity), and a note of up to 500 characters.
+  const stored = (q: unknown) => typeof q === 'number' && q >= 0.0001 && q <= 1e9 && Math.abs(q * 1e4 - Math.round(q * 1e4)) < 1e-6;
+  if (lines.length > 50 || lines.some((l) => !l.materialId || !l.locationId || !stored(l.quantity))) throw err('VALIDATION_ERROR', 'Invalid issue payload');
+  if (b.note !== undefined && (typeof b.note !== 'string' || b.note.trim().length > 500)) throw err('VALIDATION_ERROR', 'Invalid issue payload');
   const recipient = state.recipients.find((x) => x.id === b.recipientId);
   if (!recipient) throw err('NOT_FOUND', 'Recipient not found');
   if (!recipient.active) throw err('VALIDATION_ERROR', 'Recipient is inactive');

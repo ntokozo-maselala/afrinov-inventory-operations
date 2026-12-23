@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-22 by="Ntokozo Maselala" body=69013cf93c60 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-23 by="Ntokozo Maselala" body=2087f022cd8c -->
 
 # Requirements catalogue
 
@@ -512,8 +512,9 @@ The store issues one or more lines (item, location, quantity) to one recipient, 
 - A recipient is required and must be active.
 - At least one line; quantities positive and in the item's unit.
 - Tools aren't issued: they are checked out on Tools.
+- At most 50 lines on one slip; the form stops at 50 and says to start another slip.
 
-**Where:** `modules/inventory/inventory.service.ts:1263-1340`
+**Where:** `modules/inventory/inventory.service.ts:1263-1340`, `frontend pages/IssueStock.tsx`
 
 ### ISS-02: Stock never goes below zero
 
@@ -536,7 +537,13 @@ An issue to a project takes only stock held for that project. Stores stock never
 
 At the counter, an issue with a project is sent for approval instead of posting. The Workshop Manager, or the Director standing in, approves it (each line's quantity can be lowered, 0 leaving it out) or rejects it with a reason; whoever asked may cancel their own. Approving posts the slip and is its confirmation, so a project slip asks no PIN.
 
-**Where:** `modules/inventory/issue-request.service.ts`, `frontend pages/IssueApprovals.tsx`, `ADR-043`
+- Stock already asked for and waiting can't be asked for again: the server refuses it, and Issue stock shows a project line with some of its stock waiting as held, free and waiting, flags more than is free before sending, and sends nothing for a project until it knows what waits.
+- The counter may add a note of up to 500 characters, shown with the request on Issues to approve.
+- The Workshop Manager and the Director see how many requests wait beside Issues to approve in the menu, asked again every minute and when the window comes back into view; the asking never keeps a sign-in alive.
+
+**Where:** `modules/inventory/issue-request.service.ts`, `frontend pages/IssueStock.tsx`, `frontend pages/IssueApprovals.tsx`, `frontend hooks/useIssuesWaiting.ts`, `ADR-043`
+
+**Tested by** (traced by hand): `project-issue-approval.real-http.test.ts`, `frontend src/pages/IssueStock.test.tsx`, `frontend src/components/IssuesWaitingBadge.test.tsx`
 
 ### ISS-05: Take back unused stock
 
