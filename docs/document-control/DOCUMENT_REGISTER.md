@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-23 by="Ntokozo Maselala" body=85e3914a7b0a -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-23 by="Ntokozo Maselala" body=cdb565c9c643 -->
 
 # Document Register
 
@@ -60,7 +60,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-04-003 | [Process: Purchase Order Lifecycle](../../afrinov-docs/docs/04-processes/purchase-order-lifecycle.md) | Business Process | 23/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-004 | [Process: Reporting & Controls](../../afrinov-docs/docs/04-processes/reporting-and-controls.md) | Business Process | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-005 | [Process: Stock Adjustment](../../afrinov-docs/docs/04-processes/stock-adjustment.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-04-006 | [Process: Stock Issuing (and Tool Check-Out)](../../afrinov-docs/docs/04-processes/stock-issuing.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-04-006 | [Process: Stock Issuing (and Tool Check-Out)](../../afrinov-docs/docs/04-processes/stock-issuing.md) | Business Process | 23/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-007 | [Process: Stock Transfer](../../afrinov-docs/docs/04-processes/stock-transfer.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-008 | [Process: Supplier Management](../../afrinov-docs/docs/04-processes/supplier-management.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-009 | [Process: Tool Check-out and Check-in](../../afrinov-docs/docs/04-processes/tool-loans.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
