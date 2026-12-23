@@ -2177,7 +2177,8 @@ function route(method: string, path: string, body?: unknown): unknown {
     }
     return {
       waiting: waiting.length, oldestRequestedAt: waiting[0]?.requestedAt ?? null, oldestDays: waiting[0] ? mockDaysBetween(waiting[0].requestedAt, new Date().toISOString()) : null,
-      stock: [...stock.values()].map((x) => ({ ...x, quantity: String(x.quantity) })),
+      // Rounded to the 4 decimal places quantities are kept to, as the server's decimals are.
+      stock: [...stock.values()].map((x) => ({ ...x, quantity: String(Math.round(x.quantity * 1e4) / 1e4) })),
     };
   }
   if (method === 'GET' && p === '/issue-requests') return listIssueRequests(qs);

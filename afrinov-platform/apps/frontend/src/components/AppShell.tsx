@@ -9,7 +9,7 @@ import { SessionKeeper } from './SessionKeeper';
 import { AppShellProvider, useAppShell } from '../hooks/useAppShell';
 import { ToastProvider } from './Toast';
 import { useNavGroups } from '../hooks/useNavGroups';
-import { useMenuWithIssuesWaiting } from './IssuesWaitingBadge';
+import { IssuesWaitingProvider, useMenuWithIssuesWaiting } from './IssuesWaitingBadge';
 import { TooltipProvider } from './ui/tooltip';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -52,8 +52,10 @@ function AppShellInner({ children }: { children: ReactNode }) {
       <SessionKeeper onSignOut={logout} />
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="flex flex-1 min-h-0">
-        <DesktopSidebar />
-        <MobileDrawer />
+        <IssuesWaitingProvider>
+          <DesktopSidebar />
+          <MobileDrawer />
+        </IssuesWaitingProvider>
         <div id="app-scroll-container" className="relative flex-1 min-w-0 flex flex-col overflow-y-auto">
           <AppHeader user={user} onLogout={logout} />
           <PageContainer maxWidth={isDashboard ? 'full' : 'lg'}>{children}</PageContainer>

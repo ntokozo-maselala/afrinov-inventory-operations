@@ -468,4 +468,29 @@ describe('IssueStock with project material', () => {
       note: 'For the drive pulley',
     }, expect.any(Object)));
   });
+  it('keeps a note with the project it was typed for', async () => {
+    renderPage();
+    await ready();
+    fireEvent.change(screen.getByLabelText(/Project/), { target: { value: 'AFRI-1325' } });
+    fireEvent.change(screen.getByLabelText(/Note for the Workshop Manager/), { target: { value: 'For the drive pulley' } });
+    fireEvent.change(screen.getByLabelText(/Project/), { target: { value: 'P-42' } });
+    expect(screen.getByLabelText(/Note for the Workshop Manager/)).toHaveValue('');
+  });
+
+  it('sends nothing for a project until it knows what already waits', async () => {
+    const usual = mockGet.getMockImplementation()!;
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === '/issue-requests/summary') throw { code: 'NETWORK_ERROR', message: 'offline' };
+      return usual(path);
+    });
+    renderPage();
+    await ready();
+    fireEvent.change(screen.getByLabelText(/Issued to/), { target: { value: 'r-1' } });
+    choose('Item 1', 'HELD-4');
+    fireEvent.change(screen.getAllByLabelText('Quantity')[0]!, { target: { value: '2' } });
+    await waitFor(() => expect(mockGet.mock.calls.filter(([p]) => p === '/issue-requests/summary').length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    expect(await screen.findByText(/already waiting for approval\. Try again in a moment\./)).toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
 });

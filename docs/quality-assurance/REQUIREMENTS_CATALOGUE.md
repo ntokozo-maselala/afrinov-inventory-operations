@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-23 by="Ntokozo Maselala" body=eeda5c3d4199 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-23 by="Ntokozo Maselala" body=2087f022cd8c -->
 
 # Requirements catalogue
 
@@ -537,7 +537,7 @@ An issue to a project takes only stock held for that project. Stores stock never
 
 At the counter, an issue with a project is sent for approval instead of posting. The Workshop Manager, or the Director standing in, approves it (each line's quantity can be lowered, 0 leaving it out) or rejects it with a reason; whoever asked may cancel their own. Approving posts the slip and is its confirmation, so a project slip asks no PIN.
 
-- Stock already asked for and waiting can't be asked for again: the server refuses it, and Issue stock shows each project line as held, free and waiting, and flags more than is free before sending.
+- Stock already asked for and waiting can't be asked for again: the server refuses it, and Issue stock shows a project line with some of its stock waiting as held, free and waiting, flags more than is free before sending, and sends nothing for a project until it knows what waits.
 - The counter may add a note of up to 500 characters, shown with the request on Issues to approve.
 - The Workshop Manager and the Director see how many requests wait beside Issues to approve in the menu, asked again every minute and when the window comes back into view; the asking never keeps a sign-in alive.
 

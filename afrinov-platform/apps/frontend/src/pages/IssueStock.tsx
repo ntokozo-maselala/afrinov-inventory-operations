@@ -97,8 +97,9 @@ export function IssueStock() {
   // What a line may take: Stores stock all of it, a project's stock what isn't waiting already.
   const freeOf = (r: CurrentStockRow) => Math.max(0, Number(r.quantity) - (r.heldForProject ? waitingByKey.get(stockKey(r)) ?? 0 : 0));
   const waitingOn = (r: CurrentStockRow) => (r.heldForProject ? waitingByKey.get(stockKey(r)) ?? 0 : 0);
-  // A note for the Workshop Manager, sent with a project request (F05-2).
-  const [note, setNote] = useState('');
+  // A note for the Workshop Manager, sent with a project request (F05-2). It
+  // belongs to the project it was typed for: another project starts with none.
+  const [noteDraft, setNoteDraft] = useState({ project: '', text: '' });
 
   // Only items with stock can be issued, and tools are lent on the Tools page
   // instead. Nor from a deactivated item or location, which the server refuses
@@ -124,6 +125,7 @@ export function IssueStock() {
   // (ADR-043).
   const lockedBy = lines.map((l) => byKey.get(l.stockKey)).find((r) => r && projectOf(r));
   const issueProject = (lockedBy && projectOf(lockedBy)) || projectNumber;
+  const note = noteDraft.project === issueProject ? noteDraft.text : '';
   const itemOptions = useMemo<SearchOption[]>(() => available
     .filter((r) => !issueProject || fitsProject(r, issueProject))
     .map((r) => ({
@@ -216,6 +218,14 @@ export function IssueStock() {
       return { text: l.quantity, kind: kindOf(r.unitOfMeasure), unit: r.unitOfMeasure, line: lines.indexOf(l) + 1 };
     }));
     if (badQuantity) { setError(badQuantity); return; }
+    // Until what already waits is known, a project request could ask for it again (F05-1).
+    if (issueProject && (!waitingSummary.data || waitingSummary.stale)) {
+      waitingSummary.reload();
+      setError(waitingSummary.error
+        ? 'Couldn’t check what is already waiting for approval. Try again in a moment.'
+        : 'Still checking what is already waiting for approval. Try again in a moment.');
+      return;
+    }
     if (overIssued.size > 0) {
       const waits = [...overIssued].some((k) => { const r = byKey.get(k); return !!r && waitingOn(r) > 0; });
       setError(waits ? 'Some lines ask for more than is free: part of that stock is already waiting for approval.' : 'Some lines ask for more than is in stock.');
@@ -243,7 +253,7 @@ export function IssueStock() {
         setLines([emptyLine()]);
         setProjectNumber('');
         setNotFilled(0);
-        setNote('');
+        setNoteDraft({ project: '', text: '' });
         requestKey.confirm();
         waitingSummary.reload();
       } catch (err) {
@@ -415,7 +425,7 @@ export function IssueStock() {
 
           {issueProject && (
             <Field label="Note for the Workshop Manager (optional)" htmlFor="issue-note" help="Shown with the request on Issues to approve.">
-              <Textarea id="issue-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder="e.g. For the drive pulley, needed Monday" />
+              <Textarea id="issue-note" value={note} onChange={(e) => setNoteDraft({ project: issueProject, text: e.target.value })} maxLength={500} rows={2} placeholder="e.g. For the drive pulley, needed Monday" />
             </Field>
           )}
 

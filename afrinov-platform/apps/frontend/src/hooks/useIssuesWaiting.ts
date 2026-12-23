@@ -21,7 +21,7 @@ export function decidesIssues(roles: readonly string[] | undefined): boolean {
 /** The number of requests waiting, for someone who decides them; null for anyone else, or before it loads. */
 export function useIssuesWaiting(): number | null {
   const decides = decidesIssues(useAuth().user?.roles);
-  const { data, reload } = useApi<{ waiting: number }>(decides ? '/issue-requests/summary' : null);
+  const { data, error, reload } = useApi<{ waiting: number }>(decides ? '/issue-requests/summary' : null);
   // useApi hands out a new reload each render: the timer reads the latest through a ref, so it isn't reset.
   const latest = useRef(reload);
   useEffect(() => { latest.current = reload; });
@@ -32,5 +32,6 @@ export function useIssuesWaiting(): number | null {
     document.addEventListener('visibilitychange', onShow);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onShow); };
   }, [decides]);
-  return decides && data ? data.waiting : null;
+  // A failed refresh shows no count rather than an old one as if it were current.
+  return decides && data && !error ? data.waiting : null;
 }
