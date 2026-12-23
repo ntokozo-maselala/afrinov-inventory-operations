@@ -28,6 +28,7 @@ function renderAt(url = '/stock/return') {
     if (path.startsWith('/recipients')) return [{ id: 'r-1', name: 'Sabelo', type: 'WORKER' }, { id: 'r-2', name: 'Forklift', type: 'MACHINE' }];
     if (path.startsWith('/locations')) return [{ id: 'l-1', name: 'A-1', active: true }, { id: 'l-2', name: 'B-2', active: true }, { id: 'l-old', name: 'Old store', active: false }];
     if (path.startsWith('/inventory-returns/returnable')) return returnable;
+    if (path.startsWith('/units-of-measure')) return [{ code: 'each', label: 'Each', kind: 'COUNTED', needsReview: false, active: true }, { code: 'kg', label: 'Kilogram', kind: 'MEASURED', needsReview: false, active: true }];
     return [];
   });
   render(<MemoryRouter initialEntries={[url]}><ToastProvider><ReturnStock /></ToastProvider></MemoryRouter>);
@@ -106,7 +107,7 @@ describe('ReturnStock page', () => {
     await screen.findByText('Cutting disc');
     fireEvent.change(qtyFor('Cutting disc'), { target: { value: '11' } });
     fireEvent.change(qtyFor('Welding gloves'), { target: { value: '1' } });
-    expect(screen.getByText('At most 10')).toBeInTheDocument();
+    expect(screen.getByText('At most 10 each')).toBeInTheDocument();
     expect(screen.getByText('Choose where it goes back')).toBeInTheDocument();
     fireEvent.click(bookButton());
     expect(await screen.findByText('Check the highlighted lines.')).toBeInTheDocument();
@@ -182,7 +183,7 @@ describe('ReturnStock page', () => {
           { issueTransactionId: 'w', quantity: 1, locationId: undefined },
         ],
       }, expect.objectContaining({ idempotencyKey: expect.any(String) }));
-      expect((await screen.findAllByText('Sabelo: 3 back on the shelf, 6 used up, 1 broken')).length).toBeGreaterThan(0);
+      expect((await screen.findAllByText('Sabelo: 2 items back on the shelf, 1 item used up or broken')).length).toBeGreaterThan(0);
     });
 
     it('books a line that is only used up, with nothing going back on the shelf', async () => {
@@ -193,7 +194,7 @@ describe('ReturnStock page', () => {
       fireEvent.click(bookButton());
       await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
       expect(mockPost.mock.calls[0]![1]).toEqual({ reason: undefined, lines: [{ issueTransactionId: 'd', usedUp: 10, locationId: undefined }] });
-      expect((await screen.findAllByText('Sabelo: 10 used up')).length).toBeGreaterThan(0);
+      expect((await screen.findAllByText('Sabelo: 1 item used up or broken')).length).toBeGreaterThan(0);
       // Nothing went back on the shelf, so there is no return to see.
       expect(screen.queryByRole('link', { name: 'See it in Returned stock' })).not.toBeInTheDocument();
     });
@@ -218,11 +219,85 @@ describe('ReturnStock page', () => {
       fireEvent.change(qtyFor('Grinding disc'), { target: { value: '4' } });
       fireEvent.change(usedFor('Grinding disc'), { target: { value: '6' } });
       fireEvent.change(brokenFor('Grinding disc'), { target: { value: '1' } });
-      expect(screen.getByText('At most 10')).toBeInTheDocument();
+      expect(screen.getByText('At most 10 each')).toBeInTheDocument();
       fireEvent.click(bookButton());
       expect(await screen.findByText('Check the highlighted lines.')).toBeInTheDocument();
       expect(mockPost).not.toHaveBeenCalled();
     });
+  });
+
+  // F07-1: the shared quantity rules, in each line's unit, before anything is sent.
+  it('takes whole numbers of a counted item, and refuses what is not a plain number', async () => {
+    renderAt('/stock/return?recipientId=r-1');
+    await screen.findByText('Cutting disc');
+    fireEvent.change(qtyFor('Cutting disc'), { target: { value: '1,5' } });
+    expect(screen.getByText('Counted in whole numbers (each): enter 1, 2, 3 …')).toBeInTheDocument();
+    fireEvent.change(qtyFor('Cutting disc'), { target: { value: '1e1' } });
+    expect(screen.getByText('Enter a number, for example 12.')).toBeInTheDocument();
+    fireEvent.change(qtyFor('Cutting disc'), { target: { value: '0' } });
+    expect(screen.getByText('Enter at least 1.')).toBeInTheDocument();
+    fireEvent.click(bookButton());
+    expect(await screen.findByText('Check the highlighted lines.')).toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it('lets a counted line issued in part-units finish with exactly its part, and a measured one take decimals', async () => {
+    returnable = [line('p', 'Old washers', '2.5'), line('k', 'Welding rods', '3.5', { unitOfMeasure: 'kg' })];
+    renderAt('/stock/return?recipientId=r-1');
+    await screen.findByText('Old washers');
+    fireEvent.change(qtyFor('Old washers'), { target: { value: '2,5' } });
+    fireEvent.change(qtyFor('Welding rods'), { target: { value: '1,25' } });
+    fireEvent.click(bookButton());
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
+    expect(mockPost.mock.calls[0]![1]).toMatchObject({ lines: [{ issueTransactionId: 'p', quantity: 2.5 }, { issueTransactionId: 'k', quantity: 1.25 }] });
+  });
+
+  // F07-2: the message answers the last press, so any change takes it away.
+  it('takes the red box away once anything changes', async () => {
+    renderAt('/stock/return?recipientId=r-1');
+    await screen.findByText('Cutting disc');
+    fireEvent.change(qtyFor('Cutting disc'), { target: { value: '11' } });
+    fireEvent.click(bookButton());
+    expect(await screen.findByText('Check the highlighted lines.')).toBeInTheDocument();
+    fireEvent.change(qtyFor('Cutting disc'), { target: { value: '5' } });
+    expect(screen.queryByText('Check the highlighted lines.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Book 1 line' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
+    mockPost.mockRejectedValueOnce({ code: 'VALIDATION_ERROR', message: 'Cannot return 3 × SKU-a: only 1 of the 12 issued is still out.' });
+    fireEvent.change(qtyFor('Cutting disc'), { target: { value: '3' } });
+    fireEvent.click(bookButton());
+    expect(await screen.findByText(/only 1 of the 12 issued is still out/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Note/), { target: { value: 'Counted again' } });
+    expect(screen.queryByText(/only 1 of the 12 issued is still out/)).not.toBeInTheDocument();
+  });
+
+  // F07-3: the server's figures read like the rest of the page, with their unit.
+  it('shows what is out and already back as formatted figures', async () => {
+    returnable = [line('k', 'Welding rods', '2.25', { unitOfMeasure: 'kg', issued: '3.5', returned: '1.25' })];
+    renderAt('/stock/return?recipientId=r-1');
+    expect(await screen.findByText('1,25 of 3,5 already back')).toBeInTheDocument();
+    const row = screen.getByText('Welding rods').closest('tr')!;
+    expect(row.textContent).toContain('2,25 kg');
+    fireEvent.change(qtyFor('Welding rods'), { target: { value: '3' } });
+    expect(screen.getByText('At most 2,25 kg')).toBeInTheDocument();
+  });
+
+  // F07-4: one booking mixes units, so the message counts items, not quantities.
+  it('counts items in the message rather than adding different units together', async () => {
+    returnable = [
+      line('a', 'Cutting disc', '8', { trackUse: true }),
+      line('k', 'Welding rods', '3.5', { unitOfMeasure: 'kg' }),
+      line('b', 'Hex bolts', '30'),
+    ];
+    renderAt('/stock/return?recipientId=r-1');
+    await screen.findByText('Hex bolts');
+    fireEvent.change(qtyFor('Cutting disc'), { target: { value: '3' } });
+    fireEvent.change(usedFor('Cutting disc'), { target: { value: '4' } });
+    fireEvent.change(brokenFor('Cutting disc'), { target: { value: '1' } });
+    fireEvent.change(qtyFor('Welding rods'), { target: { value: '1,25' } });
+    fireEvent.change(qtyFor('Hex bolts'), { target: { value: '20' } });
+    fireEvent.click(bookButton());
+    expect((await screen.findAllByText('Sabelo: 3 items back on the shelf, 1 item used up or broken')).length).toBeGreaterThan(0);
   });
 
   it('shows no used up or broken columns when nothing tracks use', async () => {
