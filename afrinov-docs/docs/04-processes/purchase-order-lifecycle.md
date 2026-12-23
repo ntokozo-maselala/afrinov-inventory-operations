@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-003</b></td>
 <td align="center"><b><i>Process: Purchase Order Lifecycle</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-11-26 by="Ntokozo Maselala" body=45fa405122b7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-23 by="Ntokozo Maselala" body=7a0bbf1ce4f3 -->
 
 # Process: Purchase Order Lifecycle
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; the over-delivery rule against PR #261, 2026-12-23
 
 On unless switched off: `PROCUREMENT_ENABLED=false` (backend) and
 `VITE_PROCUREMENT_ENABLED=false` (frontend) hide it (ADR-019, which
@@ -191,9 +191,11 @@ the one place to receive, and only against an approved Stores order
   latest line date: a line given a later date moves it, and the other lines
   keep the dates they showed.
 - An order cannot be cancelled once anything has been received.
-- Received quantity per line is always ≤ ordered quantity. Over-receipt is
-  refused when the receipt is recorded and rolls back if it is posted; an
-  authorised override is **Planned**.
+- Received quantity per line is at most the ordered quantity plus the
+  over-delivery allowance (`purchaseOrders.overDeliveryPercent`, 0% by
+  default; whole units only for a counted item, ADR-040). Anything over what
+  is still owed needs a reason on the receipt line. Over-receipt beyond that is
+  refused when the receipt is recorded and rolls back if it is posted.
 - An inactive supplier cannot be ordered from.
 - The order says which project its material is for (ADR-023): a project order
   (or RFQ) takes any Projects item, whatever project it was tagged with, and
