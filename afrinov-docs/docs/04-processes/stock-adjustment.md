@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-005</b></td>
 <td align="center"><b><i>Process: Stock Adjustment</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>24/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-005 updated=2026-11-26 by="Ntokozo Maselala" body=fc8b22c02d5d -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-005 updated=2026-12-24 by="Ntokozo Maselala" body=f1989521e2e5 -->
 
 # Process: Stock Adjustment
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feat/writeoff-responsible, 2026-11-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feat/writeoff-responsible, 2026-11-02; the Count stock screen (step 1 of the stock count) against fix/count-stock-findings, 2026-12-23
 
 ## Inputs
 A discovered discrepancy: physical count doesn't match system balance,
@@ -50,6 +50,12 @@ the borrower is recorded as responsible automatically.
    (`GET /api/v1/stock-counts/sheet`) lists every item with book stock in that
    stock and when it was opened. With **blind counts** on
    (`inventory.blindCounts`), it shows no system quantities (ADR-040).
+   A count figure the screen can't take is named by item, with what is wrong
+   beside its box, and changing a count clears that refusal; when every line
+   moved, the items are named and the refusal stays until the system figures
+   are reloaded. Changing the kind of count, or adding an item found, asks
+   "Post this count?" again. The printed sheet is headed with the location,
+   whose stock, the kind of count and whether it is blind.
 2. `POST /api/v1/stock-counts` (`adjust:inventory`) →
    `StockCountService.post`: one count per location at a time (database
    lock). A full count is refused unless every item with stock there is on it;

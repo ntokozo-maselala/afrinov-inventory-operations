@@ -157,7 +157,7 @@ describe('StockCount page', () => {
     fireEvent.change(screen.getByLabelText('Count'), { target: { value: 'FULL' } });
     count('Cutting disc', '10');
     fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
-    expect(screen.getByText(/A full count needs every item on the sheet. 2 are blank: TAPE, GLOVE-L/)).toBeInTheDocument();
+    expect(screen.getByText(/A full count needs every item on the sheet. 2 are blank: Insulation tape \(TAPE\), Welding gloves \(GLOVE-L\)/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Not found: count the 2 blank items as 0' }));
     expect(screen.getByLabelText('Counted Welding gloves')).toHaveValue('0');
     fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
@@ -193,7 +193,7 @@ describe('StockCount page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
     fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
     expect(await screen.findByText('1 item moved while you were counting')).toBeInTheDocument();
-    expect(screen.getByText(/DISC-115 was held back: count it again and post/)).toBeInTheDocument();
+    expect(screen.getByText(/Cutting disc \(DISC-115\) was held back: count it again and post/)).toBeInTheDocument();
     expect(screen.getByLabelText('Counted Welding gloves')).toHaveValue('');
   });
 
@@ -204,8 +204,83 @@ describe('StockCount page', () => {
     expect(screen.getByText('Type the counted quantity of at least one item.')).toBeInTheDocument();
     count('Insulation tape', '-1');
     fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
-    expect(screen.getByText(/Check the count for TAPE/)).toBeInTheDocument();
+    expect(screen.getByText('Check the count for Insulation tape (TAPE): Enter the quantity without a + or − sign.')).toBeInTheDocument();
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  // Feature 08, F08-4: each bad count by name, with its own reason, also under its box.
+  it('names each bad count with what is wrong with it, beside its box too', async () => {
+    renderPage();
+    await chooseA1();
+    count('Insulation tape', '-1');
+    count('Cutting disc', 'ten');
+    expect(screen.getByLabelText('Counted Cutting disc')).toHaveAccessibleDescription('Enter a number, for example 12.');
+    expect(screen.getByLabelText('Counted Insulation tape')).toHaveAccessibleDescription('Enter the quantity without a + or − sign.');
+    fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
+    expect(screen.getByText('Check the count for these 2 items:')).toBeInTheDocument();
+    expect(screen.getByText('Cutting disc (DISC-115): Enter a number, for example 12.')).toBeInTheDocument();
+    expect(screen.getByText('Insulation tape (TAPE): Enter the quantity without a + or − sign.')).toBeInTheDocument();
+  });
+
+  // Feature 08, F08-1: the refusal goes once the count is put right, and is checked again on Post.
+  it('clears a refusal of the count once a count is changed', async () => {
+    renderPage();
+    await chooseA1();
+    count('Insulation tape', '-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
+    expect(screen.getByText('Cannot post the count')).toBeInTheDocument();
+    count('Insulation tape', '1');
+    expect(screen.queryByText('Cannot post the count')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
+    expect(screen.getByText('Post this count?')).toBeInTheDocument();
+  });
+
+  // Feature 08, F08-3: "Post this count?" was worked out for the kind it was asked under.
+  it('asks again when the kind of count changes after "Post this count?"', async () => {
+    renderPage();
+    await chooseA1();
+    count('Cutting disc', '10');
+    fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
+    expect(screen.getByText('Post this count?')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Count'), { target: { value: 'FULL' } });
+    expect(screen.queryByText('Post this count?')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
+    expect(screen.getByRole('button', { name: 'Not found: count the 2 blank items as 0' })).toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  // Feature 08, F08-5: the printed sheet says what is counted, where and whose.
+  it('heads the printed sheet with the room, whose stock and the kind of count', async () => {
+    renderPage();
+    await chooseA1();
+    fireEvent.change(screen.getByLabelText('Count'), { target: { value: 'FULL' } });
+    const heading = screen.getByRole('heading', { name: 'Stock count: A-1' });
+    expect(heading.nextElementSibling).toHaveTextContent(/^Stores stock · Full count: every item here · Sheet opened /);
+  });
+
+  it('says on the printed sheet when the count is blind', async () => {
+    sheetBlind = true;
+    renderPage();
+    await chooseA1();
+    const heading = screen.getByRole('heading', { name: 'Stock count: A-1' });
+    expect(heading.nextElementSibling).toHaveTextContent(/^Stores stock · Spot count: the items counted · Blind count · Sheet opened /);
+  });
+
+  // cubic, PR #263: when every line moved, the refusal names them too, and changing the kind keeps it.
+  it('names the items when every line moved, and keeps that until the figures are reloaded', async () => {
+    mockPost.mockRejectedValueOnce({ code: 'CONFLICT', message: 'Stock at A-1 changed while you were counting (DISC-115: 10 → 9).', details: { moved: [{ materialId: 'm-1', sku: 'DISC-115', expected: '10', current: '9.5' }] } });
+    renderPage();
+    await chooseA1();
+    count('Cutting disc', '8');
+    fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
+    expect(await screen.findByText('Cutting disc (DISC-115): 10 when the sheet was opened, 9,5 now')).toBeInTheDocument();
+    expect(screen.getByText(/Count this item again and post:/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Count'), { target: { value: 'FULL' } });
+    count('Cutting disc', '9');
+    expect(screen.getByText('Stock moved while you were counting')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload system quantities' }));
+    expect(screen.queryByText('Stock moved while you were counting')).not.toBeInTheDocument();
   });
 
   it('keeps the counts when stock moved meanwhile, and reloads the system quantities on request', async () => {
@@ -236,15 +311,15 @@ describe('StockCount page', () => {
     expect(screen.getByRole('columnheader', { name: 'System' })).toHaveClass('hidden');
   });
 
-  it('flags system quantities below zero, which a count corrects', async () => {
-    stockAtA1 = [...stockAtA1, { materialId: 'm-4', materialSku: 'ROD', materialName: 'Welding rod', unitOfMeasure: 'kg', quantity: '-15' }];
+  // Feature 08, F08-2: figures as the rest of the app shows them, with a decimal comma.
+  it('shows part-unit figures and differences with a decimal comma', async () => {
+    stockAtA1 = [...stockAtA1, { materialId: 'm-4', materialSku: 'ROD', materialName: 'Welding rod', unitOfMeasure: 'kg', quantity: '12.5' }];
     renderPage();
     await chooseA1();
-    expect(screen.getByText('1 item shows below zero here')).toBeInTheDocument();
     const rod = screen.getByText('Welding rod').closest('tr')!;
-    expect(within(rod).getByText('Below zero: cannot be right')).toBeInTheDocument();
-    count('Welding rod', '0');
-    expect(within(rod).getByText('+15')).toBeInTheDocument();
+    expect(within(rod).getByText('12,5')).toBeInTheDocument();
+    count('Welding rod', '12,25');
+    expect(within(rod).getByText('-0,25')).toBeInTheDocument();
   });
 
   it('shows the recent counts at the location, links to them all, and refreshes them after posting', async () => {

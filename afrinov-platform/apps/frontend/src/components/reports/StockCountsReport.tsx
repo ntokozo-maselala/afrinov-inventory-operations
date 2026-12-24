@@ -10,7 +10,7 @@ import { DataTable, type DataTableColumn } from '../DataTable';
 import { EmptyState, ErrorState } from '../EmptyState';
 import { StaleDataNotice } from '../StaleDataNotice';
 import { Skeleton } from '../Skeleton';
-import { formatDateTime } from '../../lib/format';
+import { formatDateTime, formatNumber, formatQuantityText } from '../../lib/format';
 import { ReportBar, countWords, type ReportView } from './ReportView';
 import type { CountRecord } from '../../api/types';
 
@@ -18,6 +18,10 @@ type SheetLine = CountRecord['lines'][number];
 type Difference = CountRecord['differences'][number];
 
 const none = <span className="text-surface-300">—</span>;
+/** A figure as the rest of the app shows it: 12,5 not 12.5000, every stored digit kept. */
+const qty = (text: string) => formatQuantityText(text);
+const signedText = (text: string) => `${Number(text) > 0 ? '+' : ''}${formatQuantityText(text)}`;
+const signed = (n: number) => `${n > 0 ? '+' : ''}${formatNumber(n)}`;
 const difference = (l: SheetLine) => Math.round((Number(l.counted) - Number(l.expected)) * 10000) / 10000;
 
 /**
@@ -47,7 +51,7 @@ function differenceCell(r: Row) {
   if (n === 0) return <span className="font-mono text-surface-500">✓</span>;
   return (
     <span className={`font-mono ${n > 0 ? 'text-success-700' : 'text-danger-700'}`}>
-      {n > 0 ? '+' : ''}{r.kind === 'sheet' ? n : r.d.quantity}
+      {r.kind === 'older' ? signedText(r.d.quantity) : signed(n)}
       {r.kind === 'older' && <span className="text-meta"> {r.d.unitOfMeasure}</span>}
     </span>
   );
@@ -72,8 +76,8 @@ const COLUMNS: DataTableColumn<Row>[] = [
   { key: 'item', header: 'Item', render: (r) => r.kind === 'sheet' ? itemCell(r.l.materialId, r.l.sku, r.l.name)
     : r.kind === 'older' ? itemCell(r.d.materialId, r.d.sku, r.d.name)
       : <span className="text-meta">No differences: everything counted matched the system</span> },
-  { key: 'system', header: 'System', align: 'right', className: 'text-num', render: (r) => r.kind === 'sheet' ? <span className="font-mono">{r.l.expected}</span> : none, width: '6rem' },
-  { key: 'counted', header: 'Counted qty', align: 'right', className: 'text-num', render: (r) => r.kind === 'sheet' ? <span className="font-mono">{r.l.counted} <span className="text-meta">{r.l.unitOfMeasure}</span></span> : none, width: '7rem' },
+  { key: 'system', header: 'System', align: 'right', className: 'text-num', render: (r) => r.kind === 'sheet' ? <span className="font-mono">{qty(r.l.expected)}</span> : none, width: '6rem' },
+  { key: 'counted', header: 'Counted qty', align: 'right', className: 'text-num', render: (r) => r.kind === 'sheet' ? <span className="font-mono">{qty(r.l.counted)} <span className="text-meta">{r.l.unitOfMeasure}</span></span> : none, width: '7rem' },
   { key: 'diff', header: 'Difference', align: 'right', className: 'text-num', render: differenceCell, width: '7rem' },
   { key: 'note', header: 'Note', render: noteCell },
   { key: 'by', header: 'Counted by', render: (r) => <span className="text-meta">{r.c.countedByName}</span>, width: '9rem' },
@@ -142,10 +146,10 @@ function CountSheet({ lines }: { lines: SheetLine[] }) {
           return (
             <tr key={l.materialId} className="border-b border-surface-100 last:border-0">
               <td className="py-1.5"><Link to={`/materials/${l.materialId}`} className="btn-link text-mono text-xs">{l.sku}</Link> {l.name}</td>
-              <td className="py-1.5 text-right font-mono">{l.expected}</td>
-              <td className="py-1.5 text-right font-mono">{l.counted} <span className="text-meta">{l.unitOfMeasure}</span></td>
+              <td className="py-1.5 text-right font-mono">{qty(l.expected)}</td>
+              <td className="py-1.5 text-right font-mono">{qty(l.counted)} <span className="text-meta">{l.unitOfMeasure}</span></td>
               <td className={`py-1.5 text-right font-mono ${diff === 0 ? 'text-surface-500' : diff > 0 ? 'text-success-700' : 'text-danger-700'}`}>
-                {diff === 0 ? '✓' : `${diff > 0 ? '+' : ''}${diff}`}
+                {diff === 0 ? '✓' : signed(diff)}
               </td>
               <td className="py-1.5 pl-4 text-surface-700">{l.note ?? ''}</td>
             </tr>
@@ -177,7 +181,7 @@ function OlderCount({ differences }: { differences: Difference[] }) {
               return (
                 <tr key={d.materialId} className="border-b border-surface-100 last:border-0">
                   <td className="py-1.5"><Link to={`/materials/${d.materialId}`} className="btn-link text-mono text-xs">{d.sku}</Link> {d.name}</td>
-                  <td className={`py-1.5 text-right font-mono ${n >= 0 ? 'text-success-700' : 'text-danger-700'}`}>{n > 0 ? '+' : ''}{d.quantity} <span className="text-meta">{d.unitOfMeasure}</span></td>
+                  <td className={`py-1.5 text-right font-mono ${n >= 0 ? 'text-success-700' : 'text-danger-700'}`}>{signedText(d.quantity)} <span className="text-meta">{d.unitOfMeasure}</span></td>
                 </tr>
               );
             })}
