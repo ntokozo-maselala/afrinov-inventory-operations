@@ -49,6 +49,7 @@ const COUNTS = [
     lines: [
       { materialId: 'm-1', sku: 'DISC-115', name: 'Cutting disc', unitOfMeasure: 'each', expected: '9', counted: '7', note: '2 cracked' },
       { materialId: 'm-2', sku: 'GLOVE-L', name: 'Welding gloves', unitOfMeasure: 'pair', expected: '4', counted: '4' },
+      { materialId: 'm-4', sku: 'ROD', name: 'Welding rod', unitOfMeasure: 'kg', expected: '12.5000', counted: '12.2500' },
     ] },
   { id: 'c-2', cursor: 'c2', at: '2026-09-25T09:00:00.000Z', locationId: 'l-1', locationName: 'Boiler Shop', countedByName: 'Vusi', counted: 4, adjusted: 1, note: null,
     differences: [{ materialId: 'm-1', sku: 'DISC-115', name: 'Cutting disc', unitOfMeasure: 'each', quantity: '-2' }], lines: [] },
@@ -215,6 +216,8 @@ describe('Movements page', () => {
     const disc = within(sheet!).getByText('DISC-115').closest('tr')!;
     expect([...disc.querySelectorAll('td')].slice(1).map((td) => td.textContent)).toEqual(['9', '7 each', '-2', '2 cracked']);
     expect(within(within(sheet!).getByText('GLOVE-L').closest('tr')!).getByText('✓')).toBeInTheDocument();
+    // Feature 08, F08-2: part-units with a decimal comma, as the rest of the app shows them.
+    expect([...within(sheet!).getByText('ROD').closest('tr')!.querySelectorAll('td')].slice(1, 4).map((td) => td.textContent)).toEqual(['12,5', '12,25 kg', '-0,25']);
     expect(within(older!).getByText('Counted before full count sheets were kept: only the differences are shown.')).toBeInTheDocument();
     expect(within(older!).getByText('-2')).toBeInTheDocument();
     expect(within(clean!).getByText('No differences: everything counted matched the system.')).toBeInTheDocument();
@@ -322,13 +325,14 @@ describe('Movements page', () => {
     renderAt('/movements?report=counts&from=2026-09-25');
     const table = await screen.findByRole('table', { name: 'Stock counts' });
     const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5);
     expect(cells(rows[0]!).slice(1)).toEqual(['Boiler Shop', 'DISC-115 Cutting disc', '9', '7 each', '-2', '2 cracked', 'Vusi']);
     expect(cells(rows[1]!)[5]).toBe('✓');
-    expect(cells(rows[2]!).slice(2, 6)).toEqual(['DISC-115 Cutting disc', '—', '—', '-2 each']);
-    expect(cells(rows[2]!)[6]).toBe('Counted before full sheets were kept');
-    expect(cells(rows[3]!)[2]).toBe('No differences: everything counted matched the system');
-    expect(screen.getByText('3 counts, 4 lines')).toBeInTheDocument();
+    expect(cells(rows[2]!).slice(3, 6)).toEqual(['12,5', '12,25 kg', '-0,25']);
+    expect(cells(rows[3]!).slice(2, 6)).toEqual(['DISC-115 Cutting disc', '—', '—', '-2 each']);
+    expect(cells(rows[3]!)[6]).toBe('Counted before full sheets were kept');
+    expect(cells(rows[4]!)[2]).toBe('No differences: everything counted matched the system');
+    expect(screen.getByText('3 counts, 5 lines')).toBeInTheDocument();
   });
 
   it('switches between table and cards, and keeps the choice when the report changes', async () => {

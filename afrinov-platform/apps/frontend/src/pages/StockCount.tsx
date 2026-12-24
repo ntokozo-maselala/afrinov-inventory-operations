@@ -21,7 +21,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { NoAccess } from '../components/NoAccess';
 import { api, type ApiError } from '../api/client';
 import type { CountRecord, Material } from '../api/types';
-import { formatDateTime } from '../lib/format';
+import { formatDateTime, formatNumber } from '../lib/format';
 import { daysAgo, today } from '../lib/dates';
 import { locationLabel } from '../lib/locations';
 import { useIdempotencyKey } from '../lib/idempotency';
@@ -65,7 +65,6 @@ function saveDraft(locationId: string, stockOf: string, draft: Draft) {
   }
 }
 
-/** The counted number, or null when blank; NaN when it is not a usable count. */
 /** What was counted: null when left blank, NaN when it can't be a count in this unit (part of a counted item, say). */
 function parseCount(text: string | undefined, kind: UnitKind): number | null {
   if (text === undefined || text.trim() === '') return null;
@@ -73,7 +72,15 @@ function parseCount(text: string | undefined, kind: UnitKind): number | null {
   return parsed.ok ? parsed.value : NaN;
 }
 
-const fmt = (n: number) => String(Math.round(n * 10000) / 10000);
+/** Why a typed count can't be posted, in this item's unit, or null when it can (or is blank). */
+function countProblem(text: string | undefined, kind: UnitKind, unit: string): string | null {
+  if (text === undefined || text.trim() === '') return null;
+  const parsed = parseQuantity(text, kind, unit, { allowZero: true });
+  return parsed.ok ? null : parsed.error;
+}
+
+/** An item as a person knows it: its name, with its code. */
+const named = (r: { name: string; sku: string }) => `${r.name} (${r.sku})`;
 
 export function StockCount() {
   const locations = useApi<Location[]>('/locations');
@@ -95,7 +102,8 @@ export function StockCount() {
   const [hideSystem, setHideSystem] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ message: string; moved: boolean; blanks?: string[] } | null>(null);
+  // items: each bad count, by name and what is wrong with it; blanks: a full count's blank items.
+  const [error, setError] = useState<{ message: string; moved: boolean; blanks?: string[]; items?: string[] } | null>(null);
   // Lines held back because their stock moved while counting (system audit C7).
   const [heldBack, setHeldBack] = useState<string[]>([]);
   const toast = useToast();
@@ -139,8 +147,7 @@ export function StockCount() {
     return c !== null && !Number.isNaN(c) && r.system !== null && Math.abs(c - r.system) > 0.00005;
   });
   const up = differences.filter((r) => countOf(r)! > r.system!).length;
-  // Stock cannot really be below zero; such a figure comes from a booking mistake, and the count corrects it.
-  const belowZero = rows.filter((r) => r.system !== null && r.system < 0);
+  const problemOf = (r: Row) => countProblem(draft.counts[r.materialId], kindOf(r.unit), r.unit);
   // A full count needs every item on the sheet (system audit C5).
   const blanks = rows.filter((r) => r.onSheet && countOf(r) === null);
 
@@ -195,20 +202,38 @@ export function StockCount() {
       return { ...d, counts };
     });
     setConfirming(false);
+    // A changed count may be the fix, so a refusal of the count before it goes; it is
+    // checked again on Post. Stock that moved still needs its figures reloaded.
+    setError((e) => (e?.moved ? e : null));
+  }
+
+  function chooseKind(k: CountKind) {
+    setKind(k);
+    // "Post this count?" was worked out for the other kind of count.
+    setConfirming(false);
+    setError(null);
   }
 
   function addFound(materialId: string) {
     if (!materialId) return;
     setDraft((d) => ({ ...d, extra: [...d.extra, materialId] }));
     setAdding('');
+    setConfirming(false);
   }
 
   function askToPost() {
     setError(null);
     if (counted.length === 0) { setError({ message: 'Type the counted quantity of at least one item.', moved: false }); return; }
-    if (invalid.length > 0) { setError({ message: `Check the count for ${invalid.map((r) => r.sku).join(', ')}: enter a number of 0 or more, and a whole number for an item counted in each, pair, box and the like.`, moved: false }); return; }
+    if (invalid.length > 0) {
+      // Each item by name, with what is wrong with its own count.
+      const items = invalid.map((r) => `${named(r)}: ${problemOf(r) ?? 'Enter a number of 0 or more.'}`);
+      setError(items.length === 1
+        ? { message: `Check the count for ${items[0]}`, moved: false }
+        : { message: `Check the count for these ${items.length} items:`, moved: false, items });
+      return;
+    }
     if (kind === 'FULL' && blanks.length > 0) {
-      setError({ message: `A full count needs every item on the sheet. ${blanks.length} ${blanks.length === 1 ? 'is' : 'are'} blank: ${blanks.slice(0, 5).map((r) => r.sku).join(', ')}${blanks.length > 5 ? ', …' : ''}. Count ${blanks.length === 1 ? 'it' : 'them'}, or confirm ${blanks.length === 1 ? 'it was' : 'they were'} not found.`, moved: false, blanks: blanks.map((r) => r.materialId) });
+      setError({ message: `A full count needs every item on the sheet. ${blanks.length} ${blanks.length === 1 ? 'is' : 'are'} blank: ${blanks.slice(0, 5).map(named).join(', ')}${blanks.length > 5 ? ', …' : ''}. Count ${blanks.length === 1 ? 'it' : 'them'}, or confirm ${blanks.length === 1 ? 'it was' : 'they were'} not found.`, moved: false, blanks: blanks.map((r) => r.materialId) });
       return;
     }
     setConfirming(true);
@@ -240,7 +265,10 @@ export function StockCount() {
       idem.confirm();
       // The lines whose stock moved stay on the draft, for counting again (system audit C7).
       const back = (result.heldBack ?? []).map((h) => h.materialId);
-      setHeldBack((result.heldBack ?? []).map((h) => h.sku));
+      setHeldBack((result.heldBack ?? []).map((h) => {
+        const r = rows.find((x) => x.materialId === h.materialId);
+        return r ? named(r) : h.sku;
+      }));
       setDraft((d) => (back.length === 0 ? EMPTY : {
         ...d,
         counts: Object.fromEntries(Object.entries(d.counts).filter(([id]) => back.includes(id)).map(([id]) => [id, ''])),
@@ -302,7 +330,7 @@ export function StockCount() {
                   </Select>
                 </Field>
                 <Field label="Count" htmlFor="count-kind">
-                  <Select id="count-kind" value={kind} onChange={(e) => { setKind(e.target.value as CountKind); setError(null); }}>
+                  <Select id="count-kind" value={kind} onChange={(e) => chooseKind(e.target.value as CountKind)}>
                     <option value="SPOT">Spot: the items I count</option>
                     <option value="FULL">Full: everything here</option>
                   </Select>
@@ -354,7 +382,12 @@ export function StockCount() {
           {locationId && (!stock.error || stock.stale) && (
             <>
               <div className="hidden print:block">
-                <h1>Stock count: {location?.name}</h1>
+                <h1>Stock count: {location ? locationLabel(location) : ''}</h1>
+                <p>
+                  {stockOf ? `Stock held for ${stockOf}` : 'Stores stock'} · {kind === 'FULL' ? 'Full count: every item here' : 'Spot count: the items counted'}
+                  {blind ? ' · Blind count' : ''}
+                  {stock.data?.openedAt ? ` · Sheet opened ${formatDateTime(stock.data.openedAt)}` : ''}
+                </p>
                 <p>Date: ____________ Counted by: ______________________</p>
               </div>
 
@@ -367,13 +400,6 @@ export function StockCount() {
                     {counted.length} of {rows.length} counted · {differences.length} difference{differences.length === 1 ? '' : 's'}
                   </p>
                 </div>
-
-                {belowZero.length > 0 && !hidden && (
-                  <Alert tone="warning" title={`${belowZero.length} item${belowZero.length === 1 ? ' shows' : 's show'} below zero here`}>
-                    Stock can never really be below zero, so these figures come from a booking mistake. Count these items carefully:
-                    posting the count sets them to what is on the shelf.
-                  </Alert>
-                )}
 
                 <div className="overflow-x-auto">
                   <table className="table">
@@ -396,15 +422,13 @@ export function StockCount() {
                       {!stock.loading && shown.map((r) => {
                         const c = countOf(r);
                         const diff = c === null || Number.isNaN(c) || r.system === null ? null : c - r.system;
+                        const problem = c !== null && Number.isNaN(c) ? problemOf(r) : null;
                         return (
                           <tr key={r.materialId}>
-                            <td>
-                              {r.name}
-                              {r.system !== null && r.system < 0 && !hidden && <span className="block text-xs text-danger-600 print:hidden">Below zero: cannot be right</span>}
-                            </td>
+                            <td>{r.name}</td>
                             <td className="text-surface-600">{r.sku}</td>
                             <td className="text-surface-600">{r.unit}</td>
-                            <td className={`text-right tabular-nums print:hidden ${hidden ? 'hidden' : ''} ${r.system !== null && r.system < 0 ? 'text-danger-600 font-medium' : ''}`}>{r.system === null ? '' : fmt(r.system)}</td>
+                            <td className={`text-right tabular-nums print:hidden ${hidden ? 'hidden' : ''}`}>{r.system === null ? '' : formatNumber(r.system)}</td>
                             <td className="text-right">
                               <span className="hidden print:inline">____________</span>
                               <Input
@@ -415,10 +439,12 @@ export function StockCount() {
                                 value={draft.counts[r.materialId] ?? ''}
                                 onChange={(e) => setCount(r.materialId, e.target.value)}
                                 invalid={c !== null && Number.isNaN(c)}
+                                aria-describedby={problem ? `count-problem-${r.materialId}` : undefined}
                               />
+                              {problem && <span id={`count-problem-${r.materialId}`} className="block text-xs text-danger-600 mt-1 max-w-48 ml-auto print:hidden">{problem}</span>}
                             </td>
                             <td className={`text-right tabular-nums print:hidden ${hidden ? 'hidden' : ''} ${diff && diff < 0 ? 'text-danger-600' : diff && diff > 0 ? 'text-success-600' : 'text-surface-500'}`}>
-                              {diff === null ? '' : Math.abs(diff) < 0.00005 ? '✓' : `${diff > 0 ? '+' : ''}${fmt(diff)}`}
+                              {diff === null ? '' : Math.abs(diff) < 0.00005 ? '✓' : `${diff > 0 ? '+' : ''}${formatNumber(diff)}`}
                             </td>
                             <td>
                               <span className="hidden print:inline">______________________</span>
@@ -460,6 +486,7 @@ export function StockCount() {
               {error && (
                 <Alert tone="danger" title={error.moved ? 'Stock moved while you were counting' : 'Cannot post the count'}>
                   <p>{error.message}</p>
+                  {error.items && <ul className="list-disc pl-5 mt-1">{error.items.map((t) => <li key={t}>{t}</li>)}</ul>}
                   {error.blanks && error.blanks.length > 0 && (
                     <Button type="button" size="sm" variant="secondary" className="mt-2" onClick={countBlanksAsZero}>
                       Not found: count the {error.blanks.length} blank item{error.blanks.length === 1 ? '' : 's'} as 0
