@@ -267,6 +267,21 @@ describe('Write-offs to approve', () => {
     await waitFor(() => expect(screen.queryByText('by Sipho Dlamini')).not.toBeInTheDocument());
   });
 
+  it('keeps the rows it had, marked stale, when the refresh after a decision elsewhere fails', async () => {
+    renderPage();
+    const sipho = (await screen.findByText('by Sipho Dlamini')).closest('tr')!;
+    fireEvent.click(within(sipho).getByRole('button', { name: 'Approve' }));
+    const listed = mockGet.getMockImplementation()!;
+    mockGet.mockImplementation(async (url: string) => {
+      if (url.startsWith('/adjustment-requests?')) throw { code: 'SERVICE_UNAVAILABLE', message: 'down' };
+      return listed(url);
+    });
+    mockPost.mockRejectedValueOnce({ code: 'INVALID_STATE', message: 'This adjustment was already approved.', details: { status: 'APPROVED' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and post' }));
+    expect(await screen.findByText(/showing the last data that loaded/)).toBeInTheDocument();
+    expect(screen.getByText('by Sipho Dlamini')).toBeInTheDocument();
+  });
+
   it('keeps the dialog open when the approval fails for another reason', async () => {
     renderPage();
     const sipho = (await screen.findByText('by Sipho Dlamini')).closest('tr')!;

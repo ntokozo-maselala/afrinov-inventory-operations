@@ -22,6 +22,7 @@ import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState, ErrorState } from '../components/EmptyState';
 import { Alert } from '../components/Alert';
+import { StaleDataNotice } from '../components/StaleDataNotice';
 import { Badge } from '../components/Badge';
 import { useToast } from '../components/Toast';
 import { NoAccess } from '../components/NoAccess';
@@ -502,7 +503,9 @@ function WriteOffApprovalsPage() {
           <button type="button" className="underline font-medium" onClick={() => setStatus('APPROVED')}>Show {approvedForMe === 1 ? 'it' : 'them'}</button>
         </Alert>
       )}
-      {requests.error
+      {/* A failed refresh (after a decision made elsewhere, say) keeps the rows it had, marked stale. */}
+      {requests.stale && <StaleDataNotice error={requests.error} onRetry={requests.reload} />}
+      {requests.error && !requests.stale
         ? <ErrorState error={requests.error} onRetry={requests.reload} />
         : (
           <DataTable
