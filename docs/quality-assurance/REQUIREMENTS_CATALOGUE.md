@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>24/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-24 by="Ntokozo Maselala" body=1b9dc115bf96 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-24 by="Ntokozo Maselala" body=817ced993cf4 -->
 
 # Requirements catalogue
 
@@ -725,6 +725,12 @@ The storeman counts one stock, Stores or a project's, at a location: FULL (every
 ### ADJ-06: Write-offs to approve
 
 A page lists adjustments waiting for approval, and Movements reports write-offs by who was responsible.
+
+- A role that can neither adjust stock nor approve write-offs, reaching the page by a typed or old link, is told the page is not for their role, and nothing is read.
+- An adjustment from a stock count or a tool carries a badge saying so, and its note shows only what was added to it, so neither is said twice.
+- An approval, rejection or withdrawal refused because someone else already decided, sent back or withdrew the adjustment closes its dialog and refreshes the list; any other refusal leaves the dialog open.
+- One sent back for changes says when it was sent back, not how long it has waited.
+- When one sent back is sent again, each message shows under the box it is about.
 
 **Where:** `frontend pages/WriteOffApprovals.tsx`, `GET /inventory-transactions/writeoffs-by-responsible`
 

@@ -24,7 +24,8 @@ import { EmptyState, ErrorState } from '../components/EmptyState';
 import { Alert } from '../components/Alert';
 import { Badge } from '../components/Badge';
 import { useToast } from '../components/Toast';
-import { api } from '../api/client';
+import { NoAccess } from '../components/NoAccess';
+import { api, isApiError } from '../api/client';
 import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { parseQuantity } from '../lib/quantity';
@@ -102,6 +103,19 @@ const EVENT_LABELS: Record<EventKind, string> = {
 /** Where a request came from, when not made by hand. */
 const SOURCE_LABELS: Record<string, string> = { StockCount: 'Stock count', ToolLoan: 'Tool lost on loan', ToolRepair: 'Tool held for repair' };
 
+/**
+ * The note, less what its badge already says: a stock count's difference is
+ * noted "Stock count", or "Stock count: …" with the counter's words (F09-1).
+ */
+export function noteBesideSource(r: Pick<AdjustmentRequest, 'reasonNote' | 'referenceType'>): string | null {
+  const note = r.reasonNote?.trim() ?? '';
+  const label = r.referenceType ? SOURCE_LABELS[r.referenceType] : undefined;
+  if (!label) return note || null;
+  if (note.toLowerCase() === label.toLowerCase()) return null;
+  const prefix = `${label.toLowerCase()}:`;
+  return note.toLowerCase().startsWith(prefix) ? note.slice(prefix.length).trim() || null : note || null;
+}
+
 /** Why only the note of one sent back can change, and how to change the rest. */
 function noteOnlyText(r: AdjustmentRequest): string {
   if (r.referenceType === 'ToolRepair') return `${signed(r)} writes off the whole repair, so only the note can be changed here. To deal with the tool another way, withdraw it.`;
@@ -120,8 +134,13 @@ function signedOf(quantity: string, unit: string): string {
 }
 const signed = (r: AdjustmentRequest) => signedOf(r.quantity, r.material.unitOfMeasure);
 
-/** "Waiting since today", "Waiting 3 days", or how long it waited before it was decided. */
-export function waitedText(days: number, waiting: boolean): string {
+/**
+ * "Waiting since today", "Waiting 3 days", or how long it waited before it was
+ * decided, or before it was sent back for changes: one sent back isn't waiting
+ * for an approver (F09-5).
+ */
+export function waitedText(days: number, waiting: boolean | 'sent-back'): string {
+  if (waiting === 'sent-back') return days === 0 ? 'Sent back the same day' : `Sent back after ${days} day${days === 1 ? '' : 's'}`;
   if (waiting) return days === 0 ? 'Waiting since today' : `Waiting ${days} day${days === 1 ? '' : 's'}`;
   return days === 0 ? 'Decided the same day' : `Decided after ${days} day${days === 1 ? '' : 's'}`;
 }
@@ -166,7 +185,9 @@ function ResubmitDialog({ request, onClose, onDone }: { request: AdjustmentReque
   const [quantity, setQuantity] = useState(String(Math.abs(Number(request.quantity))).replace('.', ','));
   const [note, setNote] = useState(request.reasonNote ?? '');
   const [comment, setComment] = useState('');
-  const [validation, setValidation] = useState<string | null>(null);
+  // Each message shows under the box it is about (F09-2).
+  const [quantityError, setQuantityError] = useState<string | null>(null);
+  const [noteError, setNoteError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const idem = useIdempotencyKey('resubmit-write-off');
   const parsed = parseQuantity(quantity, kindOf(unit), unit);
@@ -174,8 +195,8 @@ function ResubmitDialog({ request, onClose, onDone }: { request: AdjustmentReque
   const noteRequired = NOTE_REASONS.includes(reasonCode) || keepsResponsible || quantityOnly;
 
   async function send() {
-    if (!noteOnly && !parsed.ok) { setValidation(parsed.error); return; }
-    if (noteRequired && !note.trim()) { setValidation(quantityOnly ? 'Say what happened to the tool.' : keepsResponsible ? 'Say what happened when naming who was responsible.' : reasonCode === 'FOUND' ? 'Say where the stock was found.' : 'Say why the stock is adjusted.'); return; }
+    if (!noteOnly && !parsed.ok) { setQuantityError(parsed.error); return; }
+    if (noteRequired && !note.trim()) { setNoteError(quantityOnly ? 'Say what happened to the tool.' : keepsResponsible ? 'Say what happened when naming who was responsible.' : reasonCode === 'FOUND' ? 'Say where the stock was found.' : 'Say why the stock is adjusted.'); return; }
     const body: Record<string, unknown> = {};
     if (!noteOnly && parsed.ok) {
       const amended = removes ? -parsed.value : parsed.value;
@@ -226,27 +247,27 @@ function ResubmitDialog({ request, onClose, onDone }: { request: AdjustmentReque
           <p className="text-sm text-surface-700 mb-3">
             Lost while checked out{request.recipient ? ` to ${request.recipient.name}` : ''}. The tool stays on loan until this is approved; if some turned up, write off fewer and check the rest in.
           </p>
-          <Field label="How many were lost" htmlFor="rs-qty" required>
-            <QuantityInput id="rs-qty" kind={kindOf(unit)} unit={unit} required value={quantity} onChange={(e) => { setQuantity(e.target.value); setValidation(null); }} invalid={!!validation && !parsed.ok} />
+          <Field label="How many were lost" htmlFor="rs-qty" required error={quantityError}>
+            <QuantityInput id="rs-qty" kind={kindOf(unit)} unit={unit} required value={quantity} onChange={(e) => { setQuantity(e.target.value); setQuantityError(null); }} invalid={!!quantityError} />
           </Field>
         </div>
       )}
       {!noteOnly && !quantityOnly && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
             <Field label="What happened" htmlFor="rs-reason" required>
-              <Select id="rs-reason" value={reasonCode} onChange={(e) => { setReasonCode(e.target.value); setValidation(null); }}>
+              <Select id="rs-reason" value={reasonCode} onChange={(e) => { setReasonCode(e.target.value); setNoteError(null); }}>
                 {(reasons.includes(request.reasonCode) ? reasons : [request.reasonCode, ...reasons]).map((r) => <option key={r} value={r}>{REASON_LABELS[r] ?? r}</option>)}
               </Select>
             </Field>
-            <Field label={removes ? 'Quantity to remove' : 'Quantity to add'} htmlFor="rs-qty" required>
-              <QuantityInput id="rs-qty" kind={kindOf(unit)} unit={unit} required value={quantity} onChange={(e) => { setQuantity(e.target.value); setValidation(null); }} invalid={!!validation && !parsed.ok} />
+            <Field label={removes ? 'Quantity to remove' : 'Quantity to add'} htmlFor="rs-qty" required error={quantityError}>
+              <QuantityInput id="rs-qty" kind={kindOf(unit)} unit={unit} required value={quantity} onChange={(e) => { setQuantity(e.target.value); setQuantityError(null); }} invalid={!!quantityError} />
             </Field>
           </div>
       )}
-      <Field label={noteRequired ? 'Note' : 'Note (optional)'} htmlFor="rs-note" required={noteRequired} className="mb-3">
-        <Textarea id="rs-note" value={note} onChange={(e) => { setNote(e.target.value); setValidation(null); }} invalid={!!validation && noteRequired && !note.trim()} />
+      <Field label={noteRequired ? 'Note' : 'Note (optional)'} htmlFor="rs-note" required={noteRequired} className="mb-3" error={noteError}>
+        <Textarea id="rs-note" value={note} onChange={(e) => { setNote(e.target.value); setNoteError(null); }} invalid={!!noteError} />
       </Field>
-      <Field label="What you changed (optional)" htmlFor="rs-comment" help="For the approver, kept in the history." error={validation}>
+      <Field label="What you changed (optional)" htmlFor="rs-comment" help="For the approver, kept in the history.">
         <Textarea id="rs-comment" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="e.g. Recounted the bin with Sipho" />
       </Field>
     </Modal>
@@ -254,6 +275,13 @@ function ResubmitDialog({ request, onClose, onDone }: { request: AdjustmentReque
 }
 
 export function WriteOffApprovals() {
+  // A typed or old link: the menu hides this page from a role that can't see
+  // it, and nothing is asked of the server for it (F09-3).
+  if (!usePermissions().hasPermission('writeoffs:view')) return <NoAccess title="Write-offs to approve" action="see write-offs waiting for approval" />;
+  return <WriteOffApprovalsPage />;
+}
+
+function WriteOffApprovalsPage() {
   // Tools links here with ?status= to show a tool's write-off where it stands (ADR-045).
   const [params] = useSearchParams();
   const [status, setStatus] = useState<Status>(() => STATUSES.find((s) => s === params.get('status')) ?? 'PENDING');
@@ -282,6 +310,13 @@ export function WriteOffApprovals() {
 
   function reload() { requests.reload(); summary.reload(); }
 
+  /**
+   * Someone else decided it first, or it was sent back or withdrawn: the
+   * dialog has nothing left to do, so it closes and the list catches up (F09-4).
+   */
+  const decidedElsewhere = (err: unknown) => isApiError(err)
+    && (err.code === 'NOT_FOUND' || (err.code === 'INVALID_STATE' && typeof err.details?.status === 'string'));
+
   async function approve() {
     if (!approving) return;
     setBusy(true);
@@ -295,6 +330,7 @@ export function WriteOffApprovals() {
       approveKey.resolve(err);
       const { title, description } = errorToast(err);
       toast.error(title, description);
+      if (decidedElsewhere(err)) { setApproving(null); reload(); }
     } finally {
       setBusy(false);
     }
@@ -319,6 +355,7 @@ export function WriteOffApprovals() {
       rejectKey.resolve(err);
       const { title, description } = errorToast(err);
       toast.error(title, description);
+      if (decidedElsewhere(err)) { closeReject(); reload(); }
     } finally {
       setBusy(false);
     }
@@ -339,7 +376,7 @@ export function WriteOffApprovals() {
         <>
           <div>{formatDateTime(r.requestedAt)}</div>
           <div className="text-meta text-xs">by {r.requestedBy.name}</div>
-          {r.daysWaiting !== undefined && <div className={`text-xs ${status === 'PENDING' && r.daysWaiting >= 7 ? 'text-warning-700 font-medium' : 'text-meta'}`}>{waitedText(r.daysWaiting, open)}</div>}
+          {r.daysWaiting !== undefined && <div className={`text-xs ${status === 'PENDING' && r.daysWaiting >= 7 ? 'text-warning-700 font-medium' : 'text-meta'}`}>{waitedText(r.daysWaiting, status === 'CHANGES_REQUESTED' ? 'sent-back' : open)}</div>}
           {(r.events ?? []).some((e) => e.kind === 'RESUBMITTED') && <div className="text-meta text-xs">Changed and sent again</div>}
         </>
       ),
@@ -361,7 +398,7 @@ export function WriteOffApprovals() {
         <>
           <div>{REASON_LABELS[r.reasonCode] ?? r.reasonCode}{r.recipient ? ` · ${r.recipient.name}` : ''}</div>
           {r.referenceType && SOURCE_LABELS[r.referenceType] && <div className="text-xs"><Badge tone="neutral">{SOURCE_LABELS[r.referenceType]}</Badge></div>}
-          {r.reasonNote && <div className="text-meta text-xs">{r.reasonNote}</div>}
+          {noteBesideSource(r) && <div className="text-meta text-xs">{noteBesideSource(r)}</div>}
         </>
       ),
     },
