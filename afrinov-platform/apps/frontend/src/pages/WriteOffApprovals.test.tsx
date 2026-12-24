@@ -5,14 +5,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const { mockGet, mockPost, auth } = vi.hoisted(() => ({ mockGet: vi.fn(), mockPost: vi.fn(), auth: { id: 'u-thandi', roles: ['STORE_CONTROLLER'] as string[] } }));
+const { mockGet, mockPost, auth } = vi.hoisted(() => ({ mockGet: vi.fn(), mockPost: vi.fn(), auth: { id: 'u-thandi', roles: ['STORE_CONTROLLER'] as string[], permissions: [] as string[] } }));
 vi.mock('../api/client', () => ({
   api: { get: mockGet, post: mockPost },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
+  isSafeServerMessage: () => true,
 }));
-vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: auth.id, roles: auth.roles } }) }));
+vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: auth.id, roles: auth.roles, permissions: auth.permissions } }) }));
 
-const { WriteOffApprovals, decidedText } = await import('./WriteOffApprovals');
+const { WriteOffApprovals, decidedText, noteBesideSource, waitedText } = await import('./WriteOffApprovals');
 const { writeOffsSentBackCard } = await import('./Dashboard');
 const { ToastProvider } = await import('../components/Toast');
 
@@ -39,6 +40,7 @@ function renderPage() {
 beforeEach(() => {
   auth.id = 'u-thandi';
   auth.roles = ['STORE_CONTROLLER'];
+  auth.permissions = [];
   lists = { PENDING: [request('r-1', SIPHO), request('r-2', THANDI, { quantity: '30', reasonCode: 'OTHER', value: null })] };
   summary = { waiting: 2, oldestDays: 9, sentBackToMe: 0, rejectedForMe: 0 };
   mockGet.mockReset().mockImplementation(async (url: string) => {
@@ -94,8 +96,10 @@ describe('Write-offs to approve', () => {
   });
 
   it('shows someone who cannot approve that it is waiting, with no buttons', async () => {
+    // A role given adjust:inventory in the database sees the page, but not approve:write_off.
     auth.id = 'u-viewer';
-    auth.roles = ['TECHNICIAN'];
+    auth.roles = ['VIEWER'];
+    auth.permissions = ['adjust:inventory'];
     renderPage();
     const sipho = (await screen.findByText('by Sipho Dlamini')).closest('tr')!;
     expect(within(sipho).queryByRole('button')).not.toBeInTheDocument();
@@ -239,6 +243,96 @@ describe('Write-offs to approve', () => {
     expect(within(dialog).getByText('Approved by Sipho Dlamini')).toBeInTheDocument();
     expect(within(dialog).getByText('Completed by Sipho Dlamini')).toBeInTheDocument();
     expect(within(dialog).getByText('“Posted: the tool written off, and its repair closed.”')).toBeInTheDocument();
+  });
+
+  // F09-3: a typed or old link.
+  it('shows a role that cannot see write-offs a no-access page, and asks the server nothing', async () => {
+    auth.id = 'u-tech';
+    auth.roles = ['TECHNICIAN'];
+    renderPage();
+    expect(await screen.findByText('Your role cannot see write-offs waiting for approval')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Show')).not.toBeInTheDocument();
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  // F09-4: someone else decided it while the dialog was open.
+  it('closes the dialog and drops the row when it was already decided', async () => {
+    renderPage();
+    const sipho = (await screen.findByText('by Sipho Dlamini')).closest('tr')!;
+    fireEvent.click(within(sipho).getByRole('button', { name: 'Approve' }));
+    lists = { PENDING: [request('r-2', THANDI, { quantity: '30', reasonCode: 'OTHER', value: null })] };
+    mockPost.mockRejectedValueOnce({ code: 'INVALID_STATE', message: 'This adjustment was already approved.', details: { status: 'APPROVED' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and post' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve and post' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('by Sipho Dlamini')).not.toBeInTheDocument());
+  });
+
+  it('keeps the rows it had, marked stale, when the refresh after a decision elsewhere fails', async () => {
+    renderPage();
+    const sipho = (await screen.findByText('by Sipho Dlamini')).closest('tr')!;
+    fireEvent.click(within(sipho).getByRole('button', { name: 'Approve' }));
+    const listed = mockGet.getMockImplementation()!;
+    mockGet.mockImplementation(async (url: string) => {
+      if (url.startsWith('/adjustment-requests?')) throw { code: 'SERVICE_UNAVAILABLE', message: 'down' };
+      return listed(url);
+    });
+    mockPost.mockRejectedValueOnce({ code: 'INVALID_STATE', message: 'This adjustment was already approved.', details: { status: 'APPROVED' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and post' }));
+    expect(await screen.findByText(/showing the last data that loaded/)).toBeInTheDocument();
+    expect(screen.getByText('by Sipho Dlamini')).toBeInTheDocument();
+  });
+
+  it('keeps the dialog open when the approval fails for another reason', async () => {
+    renderPage();
+    const sipho = (await screen.findByText('by Sipho Dlamini')).closest('tr')!;
+    fireEvent.click(within(sipho).getByRole('button', { name: 'Approve' }));
+    mockPost.mockRejectedValueOnce({ code: 'INSUFFICIENT_BALANCE', message: 'Cannot adjust 8 units: only 5 available.' });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and post' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Approve and post' })).toBeInTheDocument();
+  });
+
+  // F09-1: the badge says where it came from; the note isn't said twice.
+  it('shows a stock count once, keeping only what the counter added', async () => {
+    lists = { PENDING: [
+      request('r-10', SIPHO, { reasonCode: 'COUNT_VARIANCE', reasonNote: 'Stock count', referenceType: 'StockCount' }),
+      request('r-11', SIPHO, { reasonCode: 'COUNT_VARIANCE', reasonNote: 'Stock count: bin 4 recounted', referenceType: 'StockCount', material: { id: 'm-3', sku: 'BLT-1', name: 'Bolt', unitOfMeasure: 'm' } }),
+    ] };
+    renderPage();
+    expect(await screen.findByText('bin 4 recounted')).toBeInTheDocument();
+    expect(screen.getAllByText('Stock count')).toHaveLength(2);
+    expect(noteBesideSource({ reasonNote: 'Stock count', referenceType: 'StockCount' })).toBeNull();
+    expect(noteBesideSource({ reasonNote: 'Stock count', referenceType: null })).toBe('Stock count');
+    expect(noteBesideSource({ reasonNote: 'Lost while checked out to Bukho', referenceType: 'ToolLoan' })).toBe('Lost while checked out to Bukho');
+  });
+
+  // F09-2: each message under the box it is about.
+  it('shows a missing note under Note, not under What you changed', async () => {
+    lists = {
+      PENDING: [],
+      CHANGES_REQUESTED: [request('r-12', THANDI, { status: 'CHANGES_REQUESTED', reasonCode: 'OTHER', reasonNote: null, quantity: '-2', decidedBy: SIPHO, decisionNote: 'Say why', amendable: 'ALL' })],
+    };
+    render(<MemoryRouter initialEntries={['/stock/write-offs?status=CHANGES_REQUESTED']}><ToastProvider><WriteOffApprovals /></ToastProvider></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Change and send again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    const message = await screen.findByText('Say why the stock is adjusted.');
+    expect(message.parentElement).toContainElement(screen.getByLabelText(/^Note/));
+    expect(message.parentElement).not.toContainElement(screen.getByLabelText(/What you changed/));
+    expect(screen.getByLabelText(/^Note/)).toHaveAttribute('aria-invalid', 'true');
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  // F09-5: one sent back isn't waiting for an approver.
+  it('says when a request was sent back, not how long it has waited', async () => {
+    lists = {
+      PENDING: [],
+      CHANGES_REQUESTED: [request('r-13', THANDI, { status: 'CHANGES_REQUESTED', daysWaiting: 0, decidedBy: SIPHO, decidedAt: '2026-11-03T09:00:00.000Z', decisionNote: 'Recount', amendable: 'ALL' })],
+    };
+    render(<MemoryRouter initialEntries={['/stock/write-offs?status=CHANGES_REQUESTED']}><ToastProvider><WriteOffApprovals /></ToastProvider></MemoryRouter>);
+    expect(await screen.findByText('Sent back the same day')).toBeInTheDocument();
+    expect(screen.queryByText(/Waiting since/)).not.toBeInTheDocument();
+    expect(waitedText(3, 'sent-back')).toBe('Sent back after 3 days');
+    expect(waitedText(1, 'sent-back')).toBe('Sent back after 1 day');
   });
 
   it('puts what was sent back to you on the Dashboard', () => {
