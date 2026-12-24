@@ -10,7 +10,7 @@ import { DataTable, type DataTableColumn } from '../DataTable';
 import { EmptyState, ErrorState } from '../EmptyState';
 import { StaleDataNotice } from '../StaleDataNotice';
 import { Skeleton } from '../Skeleton';
-import { formatDateTime, formatNumber } from '../../lib/format';
+import { formatDateTime, formatNumber, formatQuantityText } from '../../lib/format';
 import { ReportBar, countWords, type ReportView } from './ReportView';
 import type { CountRecord } from '../../api/types';
 
@@ -18,8 +18,9 @@ type SheetLine = CountRecord['lines'][number];
 type Difference = CountRecord['differences'][number];
 
 const none = <span className="text-surface-300">—</span>;
-/** A figure as the rest of the app shows it: 12,5 not 12.5000. */
-const qty = (text: string) => formatNumber(Number(text));
+/** A figure as the rest of the app shows it: 12,5 not 12.5000, every stored digit kept. */
+const qty = (text: string) => formatQuantityText(text);
+const signedText = (text: string) => `${Number(text) > 0 ? '+' : ''}${formatQuantityText(text)}`;
 const signed = (n: number) => `${n > 0 ? '+' : ''}${formatNumber(n)}`;
 const difference = (l: SheetLine) => Math.round((Number(l.counted) - Number(l.expected)) * 10000) / 10000;
 
@@ -50,7 +51,7 @@ function differenceCell(r: Row) {
   if (n === 0) return <span className="font-mono text-surface-500">✓</span>;
   return (
     <span className={`font-mono ${n > 0 ? 'text-success-700' : 'text-danger-700'}`}>
-      {signed(n)}
+      {r.kind === 'older' ? signedText(r.d.quantity) : signed(n)}
       {r.kind === 'older' && <span className="text-meta"> {r.d.unitOfMeasure}</span>}
     </span>
   );
@@ -180,7 +181,7 @@ function OlderCount({ differences }: { differences: Difference[] }) {
               return (
                 <tr key={d.materialId} className="border-b border-surface-100 last:border-0">
                   <td className="py-1.5"><Link to={`/materials/${d.materialId}`} className="btn-link text-mono text-xs">{d.sku}</Link> {d.name}</td>
-                  <td className={`py-1.5 text-right font-mono ${n >= 0 ? 'text-success-700' : 'text-danger-700'}`}>{signed(n)} <span className="text-meta">{d.unitOfMeasure}</span></td>
+                  <td className={`py-1.5 text-right font-mono ${n >= 0 ? 'text-success-700' : 'text-danger-700'}`}>{signedText(d.quantity)} <span className="text-meta">{d.unitOfMeasure}</span></td>
                 </tr>
               );
             })}

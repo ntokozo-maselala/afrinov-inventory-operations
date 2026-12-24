@@ -11,6 +11,18 @@ export function formatNumber(n: number, opts?: { fixed?: boolean }): string {
   return (opts?.fixed ? qtyFixed : qty).format(n);
 }
 
+/**
+ * A quantity as the API sends it (a decimal string such as "12.5000"), formatted
+ * as formatNumber does but from the digits themselves, so a figure with more
+ * digits than a JavaScript number holds keeps them all. Anything that is not a
+ * plain decimal falls back to formatNumber.
+ */
+export function formatQuantityText(text: string): string {
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return formatNumber(Number(text));
+  // Intl formats a numeric string exactly (ES2023); the ES2022 types know only numbers.
+  return qty.format(text as unknown as number);
+}
+
 export function formatInt(n: number): string {
   if (Number.isNaN(n) || !Number.isFinite(n)) return '—';
   return intFmt.format(Math.round(n));

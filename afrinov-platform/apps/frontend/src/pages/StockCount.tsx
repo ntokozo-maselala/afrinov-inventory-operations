@@ -21,7 +21,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { NoAccess } from '../components/NoAccess';
 import { api, type ApiError } from '../api/client';
 import type { CountRecord, Material } from '../api/types';
-import { formatDateTime, formatNumber } from '../lib/format';
+import { formatDateTime, formatNumber, formatQuantityText } from '../lib/format';
 import { daysAgo, today } from '../lib/dates';
 import { locationLabel } from '../lib/locations';
 import { useIdempotencyKey } from '../lib/idempotency';
@@ -209,9 +209,10 @@ export function StockCount() {
 
   function chooseKind(k: CountKind) {
     setKind(k);
-    // "Post this count?" was worked out for the other kind of count.
+    // "Post this count?" was worked out for the other kind of count. Stock that
+    // moved still needs its figures reloaded, whichever kind of count it is.
     setConfirming(false);
-    setError(null);
+    setError((e) => (e?.moved ? e : null));
   }
 
   function addFound(materialId: string) {
@@ -283,7 +284,22 @@ export function StockCount() {
       // A failed or unconfirmed attempt keeps its key so a retry replays the
       // committed count rather than posting a second one.
       idem.resolve(err);
-      setError({ message: e.message, moved: e.code === 'CONFLICT' });
+      // Every line moved: the server lists them, so name each as the held-back list does.
+      const moved = e.code === 'CONFLICT' && Array.isArray(e.details?.['moved'])
+        ? (e.details['moved'] as Array<{ materialId: string; sku: string; expected?: string; current?: string }>) : null;
+      if (moved && moved.length > 0) {
+        setError({
+          message: `Stock at ${location?.name ?? 'the location'} changed while you were counting, so nothing posted. Count ${moved.length === 1 ? 'this item' : `these ${moved.length} items`} again and post:`,
+          moved: true,
+          items: moved.map((m) => {
+            const r = rows.find((x) => x.materialId === m.materialId);
+            const was = m.expected !== undefined && m.current !== undefined ? `: ${formatQuantityText(m.expected)} when the sheet was opened, ${formatQuantityText(m.current)} now` : '';
+            return `${r ? named(r) : m.sku}${was}`;
+          }),
+        });
+      } else {
+        setError({ message: e.message, moved: e.code === 'CONFLICT' });
+      }
       setConfirming(false);
     } finally {
       setBusy(false);

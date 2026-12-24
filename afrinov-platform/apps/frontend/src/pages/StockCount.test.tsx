@@ -215,6 +215,7 @@ describe('StockCount page', () => {
     count('Insulation tape', '-1');
     count('Cutting disc', 'ten');
     expect(screen.getByLabelText('Counted Cutting disc')).toHaveAccessibleDescription('Enter a number, for example 12.');
+    expect(screen.getByLabelText('Counted Insulation tape')).toHaveAccessibleDescription('Enter the quantity without a + or − sign.');
     fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
     expect(screen.getByText('Check the count for these 2 items:')).toBeInTheDocument();
     expect(screen.getByText('Cutting disc (DISC-115): Enter a number, for example 12.')).toBeInTheDocument();
@@ -255,6 +256,31 @@ describe('StockCount page', () => {
     fireEvent.change(screen.getByLabelText('Count'), { target: { value: 'FULL' } });
     const heading = screen.getByRole('heading', { name: 'Stock count: A-1' });
     expect(heading.nextElementSibling).toHaveTextContent(/^Stores stock · Full count: every item here · Sheet opened /);
+  });
+
+  it('says on the printed sheet when the count is blind', async () => {
+    sheetBlind = true;
+    renderPage();
+    await chooseA1();
+    const heading = screen.getByRole('heading', { name: 'Stock count: A-1' });
+    expect(heading.nextElementSibling).toHaveTextContent(/^Stores stock · Spot count: the items counted · Blind count · Sheet opened /);
+  });
+
+  // cubic, PR #263: when every line moved, the refusal names them too, and changing the kind keeps it.
+  it('names the items when every line moved, and keeps that until the figures are reloaded', async () => {
+    mockPost.mockRejectedValueOnce({ code: 'CONFLICT', message: 'Stock at A-1 changed while you were counting (DISC-115: 10 → 9).', details: { moved: [{ materialId: 'm-1', sku: 'DISC-115', expected: '10', current: '9.5' }] } });
+    renderPage();
+    await chooseA1();
+    count('Cutting disc', '8');
+    fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Post count' }));
+    expect(await screen.findByText('Cutting disc (DISC-115): 10 when the sheet was opened, 9,5 now')).toBeInTheDocument();
+    expect(screen.getByText(/Count this item again and post:/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Count'), { target: { value: 'FULL' } });
+    count('Cutting disc', '9');
+    expect(screen.getByText('Stock moved while you were counting')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload system quantities' }));
+    expect(screen.queryByText('Stock moved while you were counting')).not.toBeInTheDocument();
   });
 
   it('keeps the counts when stock moved meanwhile, and reloads the system quantities on request', async () => {

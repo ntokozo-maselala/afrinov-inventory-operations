@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>24/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-23 by="Ntokozo Maselala" body=c901299c21d6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-24 by="Ntokozo Maselala" body=1b9dc115bf96 -->
 
 # Requirements catalogue
 
@@ -716,12 +716,11 @@ The storeman counts one stock, Stores or a project's, at a location: FULL (every
 - A line whose stock moved since the sheet was opened is held back; the rest posts.
 - Counted quantities can't be negative; each item appears once.
 - Differences over the limit go through write-off approval.
-- A count the screen can't post names each item and what is wrong with its count, beside its box too; changing a count clears the refusal, and changing the kind of count asks again before posting.
-- Figures show as the rest of the app shows them (12,5), and the printed sheet names the location, whose stock and the kind of count.
+- A count figure the screen can't take names each item and what is wrong with it, beside its box too, and changing a count clears that refusal; when every line moved, the items are named and the refusal stays until the system figures are reloaded.
+- Changing the kind of count, or adding an item found, asks "Post this count?" again.
+- Figures show as the rest of the app shows them (12,5), and the printed sheet names the location, whose stock, the kind of count and whether it is blind.
 
 **Where:** `modules/inventory/stock-count.service.ts`, `GET /stock-counts/sheet`, `ADR-040`, `frontend pages/StockCount.tsx`
-
-**Tested by** (traced by hand): `frontend src/pages/StockCount.test.tsx`
 
 ### ADJ-06: Write-offs to approve
 
