@@ -15,12 +15,15 @@ import { api, type ApiError } from '../api/client';
 import { Alert } from '../components/Alert';
 import { Field, Textarea } from '../components/Field';
 import { formatDate, formatDateTime, formatNumber } from '../lib/format';
+import { decidedElsewhere, errorToast } from '../lib/errorPresentation';
+import { unitTotalsText } from '../lib/orderUnits';
+import { UnitTotals } from '../components/UnitTotals';
 import { formatMoney, formatRate, type PoTotals } from '../lib/poMoney';
 import { usePermissions } from '../hooks/usePermissions';
 import { approvedWithoutSigning, PO_DOCUMENT_SETTINGS, companyFromSettings, documentStamp, downloadPoDocument, revisionLabel } from '../lib/poDocument';
 import type { OrderDetails } from '../components/PurchaseOrderDetailsFields';
 import { StaleDataNotice } from '../components/StaleDataNotice';
-import { ORDER_PERMISSION, ORDER_SECTION, kindOfPath, orderKindOf, orderPath, receivePath } from '../lib/orderKind';
+import { ORDER_PERMISSION, ORDER_SECTION, kindOfPath, orderKindOf, orderPath, receivePath, type OrderKind } from '../lib/orderKind';
 import { today as todayInSA } from '../lib/dates';
 
 type POStatus =
@@ -124,22 +127,29 @@ function statusLabel(s: POStatus): string {
 // role where they don't: an admin testing reads as Buyer or Store Controller,
 // and real users' names appear as soon as they do the work. Roles unknown (an
 // older reply) count as held, so a name is never hidden by mistake.
+// The order's own steps (raise, submit, close) are the buyer's on a project
+// order and the store controller's on a Stores order (F11-2).
 const STEP_HOLDERS: Partial<Record<POStatus, string[]>> = {
-  DRAFT: ['PROCUREMENT'],
-  PENDING_APPROVAL: ['PROCUREMENT'],
   APPROVED: ['PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER'],
   PARTIALLY_RECEIVED: ['STORE_CONTROLLER'],
   RECEIVED: ['STORE_CONTROLLER'],
-  CLOSED: ['PROCUREMENT'],
 };
+const OWN_STEPS: POStatus[] = ['DRAFT', 'PENDING_APPROVAL', 'CLOSED'];
+const OWNER: Record<OrderKind, { role: string; label: string }> = {
+  projects: { role: 'PROCUREMENT', label: 'Buyer' },
+  stores: { role: 'STORE_CONTROLLER', label: 'Store Controller' },
+};
+function stepHolders(step: POStatus, kind: OrderKind): string[] {
+  return OWN_STEPS.includes(step) ? [OWNER[kind].role] : STEP_HOLDERS[step] ?? [];
+}
 const SIGNATURE_LABEL: Record<string, string> = { MANAGER: 'Procurement Manager', DIRECTOR: 'Director' };
 const SIGNATURE_ROLE: Record<string, string> = { MANAGER: 'PROCUREMENT_MANAGER', DIRECTOR: 'DIRECTOR' };
 const STAND_IN_ROLES = ['CEO', 'WORKSHOP_MANAGER'];
 
 /** Whether someone with these roles holds the step's role. */
-export function holdsStep(step: POStatus, roles: string[] | undefined): boolean {
+export function holdsStep(step: POStatus, roles: string[] | undefined, kind: OrderKind = 'projects'): boolean {
   if (!roles) return true;
-  return (STEP_HOLDERS[step] ?? []).some((r) => roles.includes(r));
+  return stepHolders(step, kind).some((r) => roles.includes(r));
 }
 
 type Signature = NonNullable<PO['signatures']>[number];
@@ -231,7 +241,8 @@ export function PurchaseOrderDetail() {
       const values = await api.get<Record<string, unknown>>(`/settings/values?keys=${PO_DOCUMENT_SETTINGS.join(',')}`);
       await downloadPoDocument(po.data, companyFromSettings(values));
     } catch (err) {
-      toast.error('Could not make the PDF', (err as ApiError).message ?? String(err));
+      // Never a raw exception: the PDF is drawn in the browser, so its errors are code's words.
+      toast.error('Could not make the PDF', errorToast(err).description);
     } finally {
       setPrinting(false);
     }
@@ -254,7 +265,17 @@ export function PurchaseOrderDetail() {
       setDraft(null);
       reload();
     } catch (err) {
-      toast.error(`Could not ${kindLabel(draft.kind)} PO`, (err as ApiError).message);
+      // Decided or changed by someone else first (F11-5): close the box and show the order as it stands.
+      if (decidedElsewhere(err)) {
+        const now = (err as ApiError).details?.status;
+        toast.error('Someone else changed this order first', typeof now === 'string'
+          ? `${po.data.number} is ${statusLabel(now as POStatus).toLowerCase()} now, so it wasn't ${kindLabel(draft.kind)}. The page shows it as it stands.`
+          : `${po.data.number} no longer exists.`);
+        setDraft(null);
+        reload();
+      } else {
+        toast.error(`Could not ${verbOf(draft.kind)} ${po.data.number}`, (err as ApiError).message);
+      }
     } finally {
       setBusy(false);
     }
@@ -323,7 +344,7 @@ export function PurchaseOrderDetail() {
 
       {fresh && (
         <div className="space-y-6">
-          <LifecycleTracker status={fresh.status} history={history.data ?? []} approval={approval.data} signatures={fresh.signatures} />
+          <LifecycleTracker status={fresh.status} history={history.data ?? []} approval={approval.data} signatures={fresh.signatures} kind={orderKindOf(fresh)} />
           {isApprovable(fresh.status) && approval.data && (
             <ApprovalPanel view={approval.data} onAddPrices={canManage ? editOrder : undefined} />
           )}
@@ -359,7 +380,7 @@ export function PurchaseOrderDetail() {
                   <><dt className="text-surface-500">Cancelled</dt><dd className="col-span-2 text-meta">{formatDateTime(fresh.cancelledAt)}<br /><span className="text-surface-400">{fresh.cancellationReason}</span></dd></>
                 )}
                 <dt className="text-surface-500">Lines</dt><dd className="col-span-2 text-num">{formatNumber(fresh.lines.length)}</dd>
-                <dt className="text-surface-500">Units</dt><dd className="col-span-2 text-num">{formatNumber(fresh.lines.reduce((a, l) => a + Number(l.orderedQty), 0))}</dd>
+                <dt className="text-surface-500">Units</dt><dd className="col-span-2 text-num"><UnitTotals lines={fresh.lines} /></dd>
                 <dt className="text-surface-500">Currency</dt><dd className="col-span-2">{fresh.currency ?? 'ZAR'}</dd>
                 <dt className="text-surface-500">VAT</dt><dd className="col-span-2">{formatRate(fresh.vatRate)}</dd>
                 {fresh.totals && (<><dt className="text-surface-500">Total</dt><dd className="col-span-2 text-num font-semibold">{formatMoney(fresh.totals.net, fresh.currency)}</dd></>)}
@@ -438,7 +459,7 @@ export interface StepPerson {
  * moved it into that status (so an order sent back for approval shows the
  * latest round). Every status change is logged with the status it moved to.
  */
-export function stepActors(history: HistoryEntry[]): Partial<Record<POStatus, StepPerson>> {
+export function stepActors(history: HistoryEntry[], kind: OrderKind = 'projects'): Partial<Record<POStatus, StepPerson>> {
   const out: Partial<Record<POStatus, StepPerson>> = {};
   const oldestFirst = [...history].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   for (const e of oldestFirst) {
@@ -446,7 +467,7 @@ export function stepActors(history: HistoryEntry[]): Partial<Record<POStatus, St
     if (!to || e.before?.status === to) continue;
     const name = e.actorName ?? (e.actorId ? 'A removed user' : 'System');
     const shown = e.actorName ? shortName(e.actorName) : name;
-    out[to] = { label: shown, title: `${name}, ${formatDateTime(e.createdAt)}`, holds: e.action === 'PO_DELIVERY_CONFIRMED' || holdsStep(to, e.actorRoles), when: formatDate(e.createdAt) };
+    out[to] = { label: shown, title: `${name}, ${formatDateTime(e.createdAt)}`, holds: e.action === 'PO_DELIVERY_CONFIRMED' || holdsStep(to, e.actorRoles, kind), when: formatDate(e.createdAt) };
   }
   return out;
 }
@@ -476,12 +497,12 @@ export function waitingOn(status: POStatus, approval: ApprovalView | null | unde
  * The role that does each step. The signatures come from the order itself, so an
  * order that needs the Director says so before anyone signs.
  */
-export function stepRole(step: POStatus, approval: ApprovalView | null | undefined): string | null {
+export function stepRole(step: POStatus, approval: ApprovalView | null | undefined, kind: OrderKind = 'projects'): string | null {
   switch (step) {
     case 'DRAFT':
     case 'PENDING_APPROVAL':
     case 'CLOSED':
-      return 'Buyer';
+      return OWNER[kind].label;
     case 'APPROVED': {
       const signers = approval?.steps?.map((s) => s.label) ?? [];
       return signers.length > 0 ? signers.join(' → ') : 'Procurement Manager';
@@ -495,14 +516,14 @@ export function stepRole(step: POStatus, approval: ApprovalView | null | undefin
 }
 
 /** How the person acted on a finished step: the signers by name for approval, else the step's role. */
-function actedAs(step: POStatus, approval: ApprovalView | null | undefined): string | null {
+function actedAs(step: POStatus, approval: ApprovalView | null | undefined, kind: OrderKind): string | null {
   if (step === 'APPROVED') {
     const signed = (approval?.steps ?? []).filter((s) => s.signature);
     if (signed.length > 0) {
       return `Signed by ${signed.map((s) => `${s.signature!.name} ${s.signature!.standIn ? 'standing in for the' : 'as'} ${s.label}`).join(', then ')}`;
     }
   }
-  const role = stepRole(step, approval);
+  const role = stepRole(step, approval, kind);
   return role ? `As ${role}` : null;
 }
 
@@ -516,22 +537,23 @@ export function stepLine(
   actors: Partial<Record<POStatus, StepPerson>>,
   next: { step: POStatus; person: StepPerson } | null,
   approval: ApprovalView | null | undefined,
+  kind: OrderKind = 'projects',
 ): (StepPerson & { tone: 'done' | 'waiting' | 'ahead' }) | null {
   const actor = reached ? actors[step] : undefined;
   if (actor) {
     // Done by someone who doesn't hold the role (an admin testing): the role, their name on hover.
-    const role = actor.holds === false ? stepRole(step, approval) : null;
+    const role = actor.holds === false ? stepRole(step, approval, kind) : null;
     if (role) return { ...actor, label: role, title: `${actor.title}, for the ${role.replace(' → ', ' and the ')}`, tone: 'done' };
-    const as = actedAs(step, approval);
+    const as = actedAs(step, approval, kind);
     return { ...actor, title: as ? `${actor.title}. ${as}` : actor.title, tone: 'done' };
   }
   if (next?.step === step) return { ...next.person, tone: 'waiting' };
-  const role = stepRole(step, approval);
+  const role = stepRole(step, approval, kind);
   if (!role) return null;
   return { label: role, title: `Done by the ${role.replace(' → ', ', then the ')}`, tone: reached ? 'done' : 'ahead' };
 }
 
-function LifecycleTracker({ status, history, approval, signatures }: { status: POStatus; history: HistoryEntry[]; approval?: ApprovalView | null; signatures?: PO['signatures'] }) {
+function LifecycleTracker({ status, history, approval, signatures, kind }: { status: POStatus; history: HistoryEntry[]; approval?: ApprovalView | null; signatures?: PO['signatures']; kind: OrderKind }) {
   if (status === 'CANCELLED') {
     return (
       <div className="surface-card p-4">
@@ -542,7 +564,7 @@ function LifecycleTracker({ status, history, approval, signatures }: { status: P
       </div>
     );
   }
-  const steps = barSteps(status, history, approval, signatures);
+  const steps = barSteps(status, history, approval, signatures, kind);
   return (
     <div className="surface-card p-4">
       <ol className="grid gap-1 sm:gap-3" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-label="Purchase order lifecycle">
@@ -614,9 +636,10 @@ export function barSteps(
   history: HistoryEntry[],
   approval: ApprovalView | null | undefined,
   signatures: PO['signatures'],
+  kind: OrderKind = 'projects',
 ): BarStep[] {
   const currentIndex = LIFECYCLE_ORDER.indexOf(status);
-  const actors = stepActors(history);
+  const actors = stepActors(history, kind);
   const next = waitingOn(status, approval);
   const needed = approval?.steps ?? [];
   const split = needed.length > 1;
@@ -650,7 +673,7 @@ export function barSteps(
       // The last signature approves it: its role alone, and the wait only once it is that signature's turn.
       const lastOnly = approval && last ? { ...approval, steps: [last] } : approval;
       const nextHere = approval?.next?.step === last?.step ? next : null;
-      out.push({ key: s, label: statusLabel(s), mark: markOf(i, currentIndex), line: stepLine(s, reached, actors, nextHere, lastOnly) });
+      out.push({ key: s, label: statusLabel(s), mark: markOf(i, currentIndex), line: stepLine(s, reached, actors, nextHere, lastOnly, kind) });
       return;
     }
     const short = status === 'CLOSED' && (s === 'PARTIALLY_RECEIVED' || s === 'RECEIVED') && !actors.RECEIVED && !actors[s];
@@ -658,7 +681,7 @@ export function barSteps(
       out.push({ key: s, label: statusLabel(s), mark: 'short', line: { label: 'Not all received', title: 'The order was closed before everything was received', tone: 'short' } });
       return;
     }
-    out.push({ key: s, label: statusLabel(s), mark: markOf(i, currentIndex), line: stepLine(s, reached, actors, next, approval) });
+    out.push({ key: s, label: statusLabel(s), mark: markOf(i, currentIndex), line: stepLine(s, reached, actors, next, approval, kind) });
   });
   return out;
 }
@@ -782,7 +805,7 @@ function ActionDialog({ draft, po, signOnly, busy, onClose, onConfirm, onChangeD
         onClose={onClose}
         onConfirm={onConfirm}
         title={signOnly ? 'Sign purchase order?' : 'Approve purchase order?'}
-        description={po ? `${signOnly ? 'Sign' : 'Approve'} ${po.number} from ${po.supplier.name}. ${po.lines.length} line(s), ${formatNumber(po.lines.reduce((a, l) => a + Number(l.orderedQty), 0))} units.${signOnly ? ' The Director signs next.' : ''}` : ''}
+        description={po ? `${signOnly ? 'Sign' : 'Approve'} ${po.number} from ${po.supplier.name}. ${po.lines.length === 1 ? '1 line' : `${po.lines.length} lines`}: ${unitTotalsText(po.lines)}.${signOnly ? ' The Director signs next.' : ''}` : ''}
         confirmLabel={signOnly ? 'Sign' : 'Approve'}
         loading={busy}
       />
@@ -837,8 +860,14 @@ function primaryIcon(kind: PrimaryKind): React.ReactNode {
   return <Icon.Box size={14} />;
 }
 
+/** What was done, for the toast after it: "PO AFRI-0005 approved". */
 function kindLabel(kind: ActionDraft['kind']): string {
   return ({ submit: 'submitted for approval', approve: 'approved', receive: 'received', close: 'closed', cancel: 'cancelled' } as const)[kind];
+}
+
+/** What could not be done, for the toast when it fails: "Could not approve AFRI-0005" (F11-1). */
+function verbOf(kind: ActionDraft['kind']): string {
+  return ({ submit: 'submit', approve: 'approve', receive: 'receive', close: 'close', cancel: 'cancel' } as const)[kind];
 }
 
 /** A line still owed after its delivery date, on an order that can be received. */
@@ -852,9 +881,9 @@ function lineColumns(po: PO): DataTableColumn<POLine>[] {
   const currency = po.currency ?? 'ZAR';
   const none = <span className="text-surface-300">—</span>;
   return [
-    { key: 'sku', header: 'SKU', className: 'text-mono', render: (l) => <Link to={`/materials/${l.materialId}`} className="btn-link text-mono text-xs">{l.material.sku}</Link>, width: '9rem' },
+    { key: 'sku', header: 'SKU', className: 'text-mono', render: (l) => <Link to={`/materials/${l.materialId}`} className="btn-link text-mono text-xs whitespace-nowrap">{l.material.sku}</Link>, width: '9rem' },
     { key: 'name', header: 'Material', render: (l) => l.material.name },
-    { key: 'ordered', header: 'Ordered', align: 'right', className: 'text-num', render: (l) => <span className="font-mono whitespace-nowrap">{formatNumber(Number(l.orderedQty))} <span className="text-meta">{l.material.unitOfMeasure}</span></span>, width: '7rem' },
+    { key: 'ordered', header: 'Ordered', align: 'right', className: 'text-num', render: (l) => <span className="whitespace-nowrap"><span className="font-mono">{formatNumber(Number(l.orderedQty))}</span> <span className="font-sans text-meta">{l.material.unitOfMeasure}</span></span>, width: '7rem' },
     { key: 'received', header: 'Received', align: 'right', className: 'text-num', render: (l) => <span className="font-mono text-success-700">{formatNumber(Number(l.receivedQty))}</span>, width: '6rem' },
     { key: 'outstanding', header: 'Outstanding', align: 'right', className: 'text-num', render: (l) => <span className="font-mono text-surface-500">{formatNumber(Number(l.orderedQty) - Number(l.receivedQty))}</span>, width: '7rem' },
     {

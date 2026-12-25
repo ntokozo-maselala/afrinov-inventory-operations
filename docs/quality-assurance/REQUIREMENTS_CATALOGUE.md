@@ -7,14 +7,14 @@
 <td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=ae4724549f02 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=6f7887f40ae4 -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 194 functional and 56 non-functional.
+rules it enforces and where it lives. 196 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -1258,6 +1258,31 @@ Signers see the orders waiting for their signature, and the Dashboard shows how 
 Each order's changes, signatures, receipts and status changes are kept in its history.
 
 **Where:** `GET /purchase-orders/:id/history`
+
+### PO-13: An order filled in from what needs ordering
+
+Order these on Stock status, or Order on an item, opens a new order with a line per item: what is short of Required Stock, less what signed orders still owe and what drafts and orders waiting to be signed already hold, at the item's unit cost.
+
+- A line already on a draft or an order waiting to be signed says which, and how much, so the same stock isn't ordered twice (F11-6).
+- A line with nothing left to order is left blank.
+- The supplier is filled in only when every item was last bought from the same one.
+
+**Where:** `frontend pages/PurchaseOrderForm.tsx (openOrdersOf)`, `modules/reporting/reporting.service.ts (reorderQuantity)`
+
+**Tested by** (traced by hand): `frontend src/pages/PoFromNeed.test.tsx`, `frontend src/pages/OrderStockFindings.test.tsx`
+
+### PO-14: An order's page
+
+The bar shows each step with who did it or who it waits on; the Summary, the list and the approve box show the quantities unit by unit; a refused action says what could not be done.
+
+- The order's own steps (Draft, Pending approval, Closed) are the Buyer's on a project order and the Store Controller's on a Stores order (F11-2).
+- Quantities in different units are never added together: "35 l · 28 pair", the unit in the ordinary font (F11-3, F11-4).
+- A failure reads "Could not approve AFRI-0006" (F11-1); one the order was already decided or changed elsewhere closes the box and reads the order again (F11-5).
+- The PDF's failure never shows a raw exception.
+
+**Where:** `frontend pages/PurchaseOrderDetail.tsx`, `frontend lib/orderUnits.ts`, `frontend components/UnitTotals.tsx`
+
+**Tested by** (traced by hand): `frontend src/pages/OrderStockFindings.test.tsx`, `frontend src/lib/orderUnits.test.ts`
 
 ## RPT: Reports, Dashboard and exports
 
