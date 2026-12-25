@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { unitTotals, unitTotalsText } from './orderUnits';
-import { formatQuantityText } from './format';
 
 const line = (orderedQty: string, unitOfMeasure: string) => ({ orderedQty, material: { unitOfMeasure } });
 
@@ -21,7 +20,11 @@ describe('an order\'s quantities, unit by unit (F11-3)', () => {
     // A figure past 15 significant digits keeps its last place, which Number would round away.
     expect(unitTotals([line('123456789012.3456', 'kg'), line('0.0001', 'kg')])).toEqual([{ unit: 'kg', qty: '123456789012.3457' }]);
     expect(unitTotals([line('9007199254740.9931', 'm'), line('0.0001', 'm')])).toEqual([{ unit: 'm', qty: '9007199254740.9932' }]);
-    expect(unitTotalsText([line('1234.5', 'kg')])).toBe(`${formatQuantityText('1234.5')} kg`);
+    // The text is pinned, not built with the formatter: digits grouped by a
+    // no-break space, a decimal comma, and every place kept (through Number
+    // it would read "…740,994").
+    expect(unitTotalsText([line('1234.5', 'kg')])).toBe('1\u00a0234,5 kg');
+    expect(unitTotalsText([line('9007199254740.9931', 'm'), line('0.0001', 'm'), line('28', 'pair')])).toBe('9\u00a0007\u00a0199\u00a0254\u00a0740,9932 m · 28 pair');
   });
 
   it('marks a line with no unit', () => {
