@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>24/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-24 by="Ntokozo Maselala" body=817ced993cf4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=4d909d63f0af -->
 
 # Requirements catalogue
 
@@ -544,11 +544,15 @@ At the counter, an issue with a project is sent for approval instead of posting.
 
 - Stock already asked for and waiting can't be asked for again: the server refuses it, and Issue stock shows a project line with some of its stock waiting as held, free and waiting, flags more than is free before sending, and sends nothing for a project until it knows what waits.
 - The counter may add a note of up to 500 characters, shown with the request on Issues to approve.
-- The Workshop Manager and the Director see how many requests wait beside Issues to approve in the menu, asked again every minute and when the window comes back into view; the asking never keeps a sign-in alive.
+- The Workshop Manager and the Director see how many requests wait beside Issues to approve in the menu, asked again every minute, when the window comes back into view, and at once after a request is approved, rejected, cancelled or sent in that window; the asking never keeps a sign-in alive.
+- The approve dialog starts each line at what was asked, or at what is held for the project when that is less, written as the page writes numbers (12,5); it warns beside a line given more than is held. The server still checks every line again.
+- When the request was decided or cancelled elsewhere first, the refusal shows, the dialog closes and the list is asked again.
+- A request its asker cancelled shows under Cancelled, "by" whoever cancelled it and "Cancelled the same day", never as decided.
+- A quantity on Issues to approve and in the Movements reports keeps its unit in the ordinary font beside the figure, so 2 l is never read as 2 1.
 
-**Where:** `modules/inventory/issue-request.service.ts`, `frontend pages/IssueStock.tsx`, `frontend pages/IssueApprovals.tsx`, `frontend hooks/useIssuesWaiting.ts`, `ADR-043`
+**Where:** `modules/inventory/issue-request.service.ts`, `frontend pages/IssueStock.tsx`, `frontend pages/IssueApprovals.tsx`, `frontend hooks/useIssuesWaiting.ts`, `frontend components/reports/IssuedStockReport.tsx`, `ADR-043`
 
-**Tested by** (traced by hand): `project-issue-approval.real-http.test.ts`, `frontend src/pages/IssueStock.test.tsx`, `frontend src/components/IssuesWaitingBadge.test.tsx`
+**Tested by** (traced by hand): `project-issue-approval.real-http.test.ts`, `frontend src/pages/IssueStock.test.tsx`, `frontend src/components/IssuesWaitingBadge.test.tsx`, `frontend src/pages/IssueApprovals.test.tsx`, `frontend src/hooks/useIssuesWaiting.test.tsx`
 
 ### ISS-05: Take back unused stock
 

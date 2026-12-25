@@ -20,13 +20,13 @@ import { Badge } from '../components/Badge';
 import { Alert } from '../components/Alert';
 import { QuantityInput } from '../components/QuantityInput';
 import { useToast } from '../components/Toast';
-import { api, type ApiError } from '../api/client';
+import { api, isApiError, type ApiError } from '../api/client';
 import { errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
-import { formatDateTime, formatNumber } from '../lib/format';
-import { parseQuantity } from '../lib/quantity';
+import { formatDateTime, formatNumber, formatQuantityText } from '../lib/format';
+import { parseQuantity, readQuantity } from '../lib/quantity';
 import { waitedText } from './WriteOffApprovals';
-import { decidesIssues } from '../hooks/useIssuesWaiting';
+import { decidesIssues, announceIssuesChanged } from '../hooks/useIssuesWaiting';
 
 type Status = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -66,6 +66,31 @@ const STATUS_LABELS: Record<Status, string> = { PENDING: 'Waiting', APPROVED: 'A
 
 const qty = (q: string, unit: string) => `${formatNumber(Number(q))} ${unit}`;
 
+/**
+ * A figure in the typewriter font with its unit in the ordinary one, so a unit
+ * such as l can't be read as a digit ("2 l" read as "2 1", F10-1).
+ */
+export function QuantityText({ q, unit }: { q: string; unit: string }) {
+  return <><span className="font-mono">{formatNumber(Number(q))}</span> <span className="font-sans">{unit}</span></>;
+}
+
+/** The amount the approve box starts at: what was asked, or what is held when less is (F10-5), written as the page shows numbers (F10-2). */
+export function startingAmount(line: Pick<IssueRequestLine, 'quantity' | 'onHand'>): string {
+  const short = line.onHand !== null && Number(line.onHand) < Number(line.quantity);
+  return formatQuantityText(short ? (Number(line.onHand) > 0 ? line.onHand as string : '0') : line.quantity);
+}
+
+/** How long it waited, said as what happened to it: a request its asker cancelled wasn't decided (F10-6). */
+export function ageText(r: Pick<IssueRequest, 'status' | 'daysWaiting'>): string {
+  const days = r.daysWaiting ?? 0;
+  if (r.status !== 'CANCELLED') return waitedText(days, r.status === 'PENDING');
+  return days === 0 ? 'Cancelled the same day' : `Cancelled after ${days} day${days === 1 ? '' : 's'}`;
+}
+
+/** The request was decided, or went, before this person acted: the server refused, so the list is out of date (F10-3). */
+const decidedElsewhere = (err: unknown) => isApiError(err)
+  && (err.code === 'NOT_FOUND' || (err.code === 'INVALID_STATE' && typeof err.details?.status === 'string'));
+
 export function IssueApprovals() {
   const [status, setStatus] = useState<Status>('PENDING');
   const requests = usePagedList<IssueRequest>(`/issue-requests?status=${status}`, 50);
@@ -90,7 +115,7 @@ export function IssueApprovals() {
 
   function openApprove(r: IssueRequest) {
     setApproving(r);
-    setAmounts(Object.fromEntries(r.lines.map((l) => [l.id, l.quantity])));
+    setAmounts(Object.fromEntries(r.lines.map((l) => [l.id, startingAmount(l)])));
     setApproveNote('');
     setApproveError(null);
   }
@@ -113,9 +138,18 @@ export function IssueApprovals() {
       toast.success(`Approved: issued to ${approving.recipient.name} for ${approving.projectNumber}`);
       setApproving(null);
       requests.reload();
+      announceIssuesChanged();
     } catch (err) {
       approveKey.resolve(err);
-      setApproveError((err as ApiError).message);
+      if (decidedElsewhere(err)) {
+        const { title, description } = errorToast(err);
+        toast.error(title, description);
+        setApproving(null);
+        requests.reload();
+        announceIssuesChanged();
+      } else {
+        setApproveError((err as ApiError).message);
+      }
     } finally {
       setBusy(false);
     }
@@ -132,10 +166,12 @@ export function IssueApprovals() {
       toast.success(closing.as === 'cancel' ? 'Cancelled: nothing was issued' : 'Rejected: nothing was issued');
       endClose();
       requests.reload();
+      announceIssuesChanged();
     } catch (err) {
       closeKey.resolve(err);
       const { title, description } = errorToast(err);
       toast.error(title, description);
+      if (decidedElsewhere(err)) { endClose(); requests.reload(); announceIssuesChanged(); }
     } finally {
       setBusy(false);
     }
@@ -150,7 +186,7 @@ export function IssueApprovals() {
         <>
           <div>{formatDateTime(r.requestedAt)}</div>
           <div className="text-meta text-xs">by {r.requestedBy.name}</div>
-          {r.daysWaiting !== undefined && <div className={`text-xs ${status === 'PENDING' && r.daysWaiting >= 2 ? 'text-warning-700 font-medium' : 'text-meta'}`}>{waitedText(r.daysWaiting, status === 'PENDING')}</div>}
+          {r.daysWaiting !== undefined && <div className={`text-xs ${status === 'PENDING' && r.daysWaiting >= 2 ? 'text-warning-700 font-medium' : 'text-meta'}`}>{ageText(r)}</div>}
         </>
       ),
     },
@@ -174,8 +210,8 @@ export function IssueApprovals() {
             return (
               <li key={l.id}>
                 <span className="font-mono text-xs">{l.material.sku}</span> {l.material.name}
-                <span className="font-mono"> · {qty(l.quantity, l.material.unitOfMeasure)}</span>
-                {l.approvedQuantity !== null && l.approvedQuantity !== l.quantity && (
+                <span> · <QuantityText q={l.quantity} unit={l.material.unitOfMeasure} /></span>
+                {l.approvedQuantity !== null && Number(l.approvedQuantity) !== Number(l.quantity) && (
                   <span className="text-meta text-xs"> (approved {qty(l.approvedQuantity, l.material.unitOfMeasure)})</span>
                 )}
                 <div className={`text-xs ${short ? 'text-danger-700' : 'text-meta'}`}>
@@ -209,12 +245,12 @@ export function IssueApprovals() {
         },
       }
       : {
-        key: 'decided', header: 'Decided',
+        key: 'decided', header: status === 'CANCELLED' ? 'Cancelled' : 'Decided',
         render: (r) => (
           <>
             <Badge tone={r.status === 'APPROVED' ? 'success' : 'neutral'}>{STATUS_LABELS[r.status]}</Badge>
             <div className="text-meta text-xs mt-1">
-              {r.decidedBy?.name}{r.standIn ? ' (Director, standing in)' : ''}{r.decidedAt ? `, ${formatDateTime(r.decidedAt)}` : ''}
+              {r.status === 'CANCELLED' && r.decidedBy ? `by ${r.decidedBy.name}` : r.decidedBy?.name}{r.standIn ? ' (Director, standing in)' : ''}{r.decidedAt ? `, ${formatDateTime(r.decidedAt)}` : ''}
             </div>
             {r.decisionNote && <div className="text-meta text-xs">{r.decisionNote}</div>}
           </>
@@ -276,7 +312,10 @@ export function IssueApprovals() {
               It issues to {approving.recipient.name} for {approving.projectNumber}, booked to {approving.requestedBy.name}. Your approval stands as the slip’s confirmation.
               Approve less where less should go: 0 leaves a line out.
             </p>
-            {approving.lines.map((l) => (
+            {approving.lines.map((l) => {
+              const typed = readQuantity(amounts[l.id] ?? '');
+              const over = l.onHand !== null && Number.isFinite(typed) && typed > Number(l.onHand);
+              return (
               <Field
                 key={l.id}
                 label={`${l.material.sku} · ${l.material.name}`}
@@ -290,8 +329,17 @@ export function IssueApprovals() {
                   value={amounts[l.id] ?? ''}
                   onChange={(e) => { setAmounts((a) => ({ ...a, [l.id]: e.target.value })); setApproveError(null); }}
                 />
+                {!over && l.onHand !== null && Number(l.onHand) < Number(l.quantity) && (
+                  <p className="text-xs text-warning-700 mt-1">Less is held than was asked: filled in with what is held.</p>
+                )}
+                {over && (
+                  <p className="text-xs text-warning-700 font-medium mt-1" role="status">
+                    Only {qty(l.onHand as string, l.material.unitOfMeasure)} is held for the project there now: approve that or less, or reject the request.
+                  </p>
+                )}
               </Field>
-            ))}
+              );
+            })}
             <Field label="Note (optional)" htmlFor="ir-approve-note">
               <Textarea id="ir-approve-note" value={approveNote} onChange={(e) => setApproveNote(e.target.value)} placeholder="e.g. The rest once the first plates are used" />
             </Field>
