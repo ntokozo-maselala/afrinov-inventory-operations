@@ -28,8 +28,13 @@ import { EmptyState, ErrorState } from '../components/EmptyState';
 import { Alert } from '../components/Alert';
 import { Icon } from '../components/Icon';
 import { StockStatusBadge } from '../components/StockStatusBadge';
-import { formatDate, formatNumber } from '../lib/format';
-import { needsAttention, type StockStatus as Status } from '../lib/stockStatus';
+import { formatDate, formatQuantityText } from '../lib/format';
+import { needsAttention, percentText, type StockStatus as Status } from '../lib/stockStatus';
+import { matchesWords } from '../lib/wordSearch';
+import { saDay } from '../lib/dates';
+import { NoAccess } from '../components/NoAccess';
+import { useAuth } from '../auth';
+import { reportsFallback } from '../lib/clientRole';
 import { DownloadMenu } from '../components/DownloadMenu';
 import { downloadReorderList, downloadReorderListPdf } from '../api/exportReorderList';
 import { STORES_CATEGORIES } from '../lib/categories';
@@ -56,6 +61,10 @@ export interface StockStatusItem {
   onOrder?: string;
   /** The Stores orders it is on, soonest due first. */
   orders?: OnOrderLine[];
+  /** On Stores orders waiting for approval: shown, never taken off the re-order quantity. */
+  awaitingApproval?: string;
+  /** Those orders, soonest due first. */
+  awaitingOrders?: OnOrderLine[];
   percentOfRequired: number | null;
   status: Status;
   /** Required Stock less what is owned and what is on order. */
@@ -114,12 +123,30 @@ function bySupplier(items: StockStatusItem[]): SupplierGroup[] {
   return [...groups.values()].sort((a, b) => (a.supplierId === null ? 1 : b.supplierId === null ? -1 : a.name.localeCompare(b.name)));
 }
 
+/** The day a delivery came in, in South Africa, as the app writes dates: 25 Dec 2026 (F13-9). */
+const deliveredOn = (at: string) => formatDate(`${saDay(new Date(at))}T12:00:00`);
+
+/** What the page searches: the code, the name and where it is kept. */
+const searchText = (r: StockStatusItem) => `${r.sku} ${r.name} ${r.locations.map((l) => l.locationName).join(' ')}`;
+
 export function StockStatus() {
+  // GET /reports/stock-status needs view:reports: someone without it is told so, and nothing is read (F13-8).
+  const { hasPermission } = usePermissions();
+  const roles = useAuth().user?.roles;
+  if (!hasPermission('reports:view')) {
+    return <NoAccess title="Stock status" action="see stock status" section={reportsFallback(roles)} />;
+  }
+  return <StockStatusPage />;
+}
+
+function StockStatusPage() {
   const items = useApi<StockStatusItem[]>('/reports/stock-status');
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
   // The re-order list is Stores stock, ordered by the store (Stores ordering roadmap).
   const canOrder = PROCUREMENT_ENABLED && hasPermission('stores:order');
+  // Opens the orders as the order pages allow: whoever orders or signs Stores orders (F13-5).
+  const canOpen = hasPermission('stores:view');
   // Kept for this tab, so the items left after one order are still ticked on return.
   const [tickedIds, setTickedIds] = useState<string[]>(() => (canOrder ? readTicked() : []));
   const [choosing, setChoosing] = useState<SupplierGroup[] | null>(null);
@@ -146,32 +173,31 @@ export function StockStatus() {
   const today = todayInSouthAfrica();
   const [category, setCategory] = useState('');
 
+  // The category and the search narrow everything on the page, the cards with the table (F13-6); Show picks among them.
+  const inScope = useMemo(
+    () => (items.data ?? []).filter((r) => (!category || r.category === category) && matchesWords(searchText(r), q)),
+    [items.data, category, q],
+  );
   const counts = useMemo(() => {
     const c: Record<Status, number> = { URGENT: 0, WARNING: 0, OK: 0, NOT_SET: 0 };
-    for (const r of items.data ?? []) c[r.status]++;
+    for (const r of inScope) c[r.status]++;
     return c;
-  }, [items.data]);
+  }, [inScope]);
 
   // What the download would hold: the items still to order after what is on order, in the chosen category if one is.
   const toReorder = (items.data ?? []).filter((r) => needsAttention(r.status) && num(r.reorderQuantity) > 0 && (!category || r.category === category)).length;
 
   const filtered = useMemo(() => {
-    const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return (items.data ?? []).filter((r) => {
+    return inScope.filter((r) => {
       if (view === 'attention' && !(needsAttention(r.status) && num(r.reorderQuantity) > 0)) return false;
       if (view === 'on-order' && !(needsAttention(r.status) && num(r.onOrder) > 0)) return false;
       if (view === 'pending' && !(num(r.onOrder) > 0)) return false;
       if (view === 'overdue' && overdueOrders(r, today).length === 0) return false;
       if (view === 'out' && num(r.onHand) > 0) return false;
       if (!['attention', 'on-order', 'pending', 'overdue', 'all', 'out'].includes(view) && r.status !== view) return false;
-      if (category && r.category !== category) return false;
-      if (terms.length > 0) {
-        const hay = `${r.sku} ${r.name} ${r.locations.map((l) => l.locationName).join(' ')}`.toLowerCase();
-        if (!terms.every((t) => hay.includes(t))) return false;
-      }
       return true;
     });
-  }, [items.data, q, view, category, today]);
+  }, [inScope, view, today]);
 
   return (
     <div>
@@ -254,7 +280,7 @@ export function StockStatus() {
           isLoading={items.loading}
           rowKey={(r) => r.materialId}
           rows={filtered}
-          columns={columnsFor(canOrder, filtered, tickedIds, setTicked, today)}
+          columns={columnsFor(canOrder, canOpen, filtered, tickedIds, setTicked, today)}
           emptyState={
             <EmptyState
               title={EMPTY_TITLE[view] ?? 'No items match'}
@@ -296,15 +322,24 @@ const EMPTY_TITLE: Record<string, string> = {
 
 /** The table's columns: the tick when the user orders, and On order after On hand when procurement is on. */
 function columnsFor(
-  canOrder: boolean, shown: StockStatusItem[], tickedIds: string[], setTicked: (ids: string[]) => void, today: string,
+  canOrder: boolean, canOpen: boolean, shown: StockStatusItem[], tickedIds: string[], setTicked: (ids: string[]) => void, today: string,
 ): DataTableColumn<StockStatusItem>[] {
   const cols = PROCUREMENT_ENABLED
-    ? COLUMNS.flatMap((c) => (c.key === 'onHand' ? [c, onOrderColumn(canOrder, today)] : [c]))
+    ? COLUMNS.flatMap((c) => (c.key === 'onHand' ? [c, onOrderColumn(canOpen, today)] : [c]))
     : COLUMNS;
   return canOrder ? [tickColumn(shown, tickedIds, setTicked), ...cols] : cols;
 }
 
-/** What is still to come, and on which orders, when due; an order past its date is flagged. */
+/** An order's name: its number, as a link for whoever can open it, else "An order". */
+function orderName(o: OnOrderLine, canOpen: boolean) {
+  if (o.number === null || o.purchaseOrderId === null) return 'An order';
+  return canOpen ? <Link to={orderPath({ id: o.purchaseOrderId, projectNumber: null })} className="btn-link">{o.number}</Link> : o.number;
+}
+
+/**
+ * What is still to come, and on which orders, when due; an order past its date is flagged.
+ * Orders waiting for approval follow, so the item isn't ordered twice; they aren't counted (F13-4).
+ */
 function onOrderColumn(canOpen: boolean, today: string): DataTableColumn<StockStatusItem> {
   return {
     key: 'onOrder',
@@ -313,26 +348,31 @@ function onOrderColumn(canOpen: boolean, today: string): DataTableColumn<StockSt
     className: 'text-num',
     render: (r) => {
       const orders = r.orders ?? [];
-      if (orders.length === 0) return <span className="text-surface-400">—</span>;
+      const waiting = r.awaitingOrders ?? [];
+      if (orders.length === 0 && waiting.length === 0) return <span className="text-surface-400">—</span>;
       return (
         <div>
-          <span className="font-mono">{formatNumber(num(r.onOrder))}</span>
+          {orders.length > 0 ? <Qty value={r.onOrder ?? '0'} unit={r.unitOfMeasure} /> : <span className="text-surface-400">—</span>}
           {orders.map((o, i) => {
             const late = o.dueDate !== null && o.dueDate < today;
             return (
               // By position: one order can have two lines of the item due the same day (Qodo, PR #134).
               <div key={i} className={`text-xs ${late ? 'text-danger-600 font-medium' : 'text-surface-500'}`}>
-                {o.number === null || o.purchaseOrderId === null ? 'An order'
-                  : canOpen ? <Link to={orderPath({ id: o.purchaseOrderId, projectNumber: null })} className="btn-link">{o.number}</Link> : o.number}
-                {orders.length > 1 && ` · ${formatNumber(num(o.outstanding))}`}
+                {orderName(o, canOpen)}
+                {orders.length > 1 && ` · ${formatQuantityText(o.outstanding)} ${r.unitOfMeasure}`}
                 {o.dueDate && ` · ${late ? 'overdue, was due' : 'due'} ${formatDate(o.dueDate)}`}
               </div>
             );
           })}
+          {waiting.map((o, i) => (
+            <div key={`w${i}`} className="text-xs text-warning-700 font-medium">
+              {orderName(o, canOpen)} · {formatQuantityText(o.outstanding)} {r.unitOfMeasure} waiting approval
+            </div>
+          ))}
         </div>
       );
     },
-    width: '11rem',
+    width: '12rem',
   };
 }
 
@@ -364,6 +404,20 @@ const num = (s: string | null | undefined) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/**
+ * A quantity with its unit: the figure in the figure font, the unit in the text font, so a litre's "l" never
+ * reads as a "1" (F13-1), and every quantity says what it counts (F13-2). The figure is formatted from its
+ * digits, so none is lost.
+ */
+function Qty({ value, unit, strong = false }: { value: string; unit: string; strong?: boolean }) {
+  return (
+    <span className="whitespace-nowrap">
+      <span className={`font-mono${strong ? ' font-medium' : ''}`}>{formatQuantityText(value)}</span>{' '}
+      <span className="font-sans text-xs text-surface-500">{unit}</span>
+    </span>
+  );
+}
+
 const COLUMNS: DataTableColumn<StockStatusItem>[] = [
   {
     key: 'item',
@@ -380,7 +434,7 @@ const COLUMNS: DataTableColumn<StockStatusItem>[] = [
     header: 'Where',
     render: (r) => r.locations.length === 0
       ? <span className="text-surface-400">None on hand</span>
-      : <span className="text-sm text-surface-700">{r.locations.map((l) => `${l.locationName} (${formatNumber(num(l.quantity))})`).join(', ')}</span>,
+      : <span className="text-sm text-surface-700">{r.locations.map((l) => `${l.locationName} (${formatQuantityText(l.quantity)} ${r.unitOfMeasure})`).join(', ')}</span>,
   },
   {
     key: 'onHand',
@@ -389,8 +443,8 @@ const COLUMNS: DataTableColumn<StockStatusItem>[] = [
     className: 'text-num',
     render: (r) => (
       <div>
-        <span className="font-mono">{formatNumber(num(r.onHand))} <span className="text-surface-500 text-xs">{r.unitOfMeasure}</span></span>
-        {num(r.onLoan ?? '0') > 0 && <div className="text-xs text-surface-500">+{formatNumber(num(r.onLoan!))} checked out</div>}
+        <Qty value={r.onHand} unit={r.unitOfMeasure} />
+        {num(r.onLoan ?? '0') > 0 && <div className="text-xs text-surface-500">+{formatQuantityText(r.onLoan!)} {r.unitOfMeasure} checked out</div>}
       </div>
     ),
     width: '8rem',
@@ -401,7 +455,7 @@ const COLUMNS: DataTableColumn<StockStatusItem>[] = [
     align: 'right',
     className: 'text-num',
     render: (r) => num(r.requiredStock) > 0
-      ? <span className="font-mono text-surface-600">{formatNumber(num(r.requiredStock))}</span>
+      ? <Qty value={r.requiredStock} unit={r.unitOfMeasure} />
       : <span className="text-surface-400">—</span>,
     width: '7rem',
   },
@@ -412,20 +466,25 @@ const COLUMNS: DataTableColumn<StockStatusItem>[] = [
     className: 'text-num',
     render: (r) => r.percentOfRequired === null
       ? <span className="text-surface-400">—</span>
-      : <span className="font-mono">{r.percentOfRequired}%</span>,
+      : <span className="font-mono">{percentText(r.percentOfRequired)}</span>,
     width: '8rem',
   },
   {
     key: 'status',
     header: 'Status',
-    render: (r) => <StockStatusBadge status={r.status} percent={r.percentOfRequired} />,
+    render: (r) => (
+      <StockStatusBadge
+        status={r.status} percent={r.percentOfRequired}
+        onLoan={num(r.onLoan ?? '0') > 0 ? `${formatQuantityText(r.onLoan!)} ${r.unitOfMeasure}` : null}
+      />
+    ),
     width: '7rem',
   },
   {
     key: 'supplier',
     header: 'Last supplier',
     render: (r) => r.lastSupplier
-      ? <span className="text-sm text-surface-700" title={`Last delivered ${r.lastSupplier.receivedAt.slice(0, 10)}`}>{r.lastSupplier.name}</span>
+      ? <span className="text-sm text-surface-700" title={`Last delivered ${deliveredOn(r.lastSupplier.receivedAt)}`}>{r.lastSupplier.name}</span>
       : <span className="text-surface-400">—</span>,
   },
   {
@@ -434,7 +493,7 @@ const COLUMNS: DataTableColumn<StockStatusItem>[] = [
     align: 'right',
     className: 'text-num',
     render: (r) => num(r.reorderQuantity) > 0
-      ? <span className="font-mono font-medium">{formatNumber(num(r.reorderQuantity))}</span>
+      ? <Qty value={r.reorderQuantity} unit={r.unitOfMeasure} strong />
       : <span className="text-surface-400">—</span>,
     width: '8rem',
   },

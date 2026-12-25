@@ -9,9 +9,10 @@ import { errorMessage, filenameFromDisposition, triggerDownload } from './export
 import type { StockStatusItem } from '../pages/StockStatus';
 import { CATEGORIES, categoryLabel } from '../lib/categories';
 import { downloadPdf, type PdfTable } from '../lib/pdf';
-import { formatNumber } from '../lib/format';
+import { formatDateTime, formatQuantityText } from '../lib/format';
 import { formatCurrency } from '../lib/currency';
-import { today } from '../lib/dates';
+import { saDay, today } from '../lib/dates';
+import { percentText } from '../lib/stockStatus';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const QTY = '#,##0.####';
@@ -59,7 +60,7 @@ async function buildInBrowser(category?: string): Promise<ArrayBuffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Re-order list', { views: [{ state: 'frozen', ySplit: 4 }] });
   ws.getCell('A1').value = category ? `Re-order list: ${categoryLabel(category)}` : 'Re-order list';
-  ws.getCell('A2').value = `Generated ${new Date().toISOString().replace('T', ' ').slice(0, 16)} UTC. `
+  ws.getCell('A2').value = `Generated ${formatDateTime(new Date().toISOString())}. `
     + `Items below ${warning}% of their Required Stock (urgent below ${urgent}%). `
     + `On order = still to come on approved Stores orders. Re-order quantity = Required Stock − on hand − on order. Prices excl. VAT, ${currency}.`;
   ws.getRow(4).values = ['Code', 'Item', 'Unit', 'Status', 'On hand', 'On order', 'Required', '% of required', 'Re-order qty',
@@ -85,14 +86,15 @@ async function buildInBrowser(category?: string): Promise<ArrayBuffer> {
         r.sku, r.name, r.unitOfMeasure, r.status === 'URGENT' ? 'Urgent' : 'Warning',
         Number(r.onHand), Number(r.onOrder ?? 0), Number(r.requiredStock), r.percentOfRequired === null ? null : r.percentOfRequired / 100,
         reorder, price, value, r.lastSupplier?.name ?? '',
-        r.lastSupplier ? new Date(r.lastSupplier.receivedAt) : null,
+        // The South African day it came in, as a date (F13-9).
+        r.lastSupplier ? new Date(`${saDay(new Date(r.lastSupplier.receivedAt))}T00:00:00.000Z`) : null,
         r.locations.map((l) => `${l.locationName} (${Number(l.quantity)})`).join(', ') || 'None on hand',
       ]);
       for (const col of [5, 6, 7, 9]) row.getCell(col).numFmt = QTY;
       row.getCell(8).numFmt = '0.0%';
       row.getCell(10).numFmt = MONEY;
       row.getCell(11).numFmt = MONEY;
-      row.getCell(13).numFmt = 'yyyy-mm-dd';
+      row.getCell(13).numFmt = 'dd mmm yyyy';
     }
     ws.addRow([null, `Subtotal ${categoryLabel(category)}`, null, null, null, null, null, null, null, null, Math.round(subtotal * 100) / 100]).font = { bold: true };
     ws.addRow([]);
@@ -155,8 +157,8 @@ export async function downloadReorderListPdf(category?: string): Promise<void> {
         const v = value(r);
         return [
           r.sku, r.name, r.status === 'URGENT' ? 'Urgent' : 'Warning',
-          formatNumber(Number(r.onHand)), formatNumber(Number(r.onOrder ?? 0)), formatNumber(Number(r.requiredStock)),
-          r.percentOfRequired === null ? '' : `${r.percentOfRequired.toFixed(1)}%`, formatNumber(Number(r.reorderQuantity)),
+          formatQuantityText(r.onHand), formatQuantityText(r.onOrder ?? '0'), formatQuantityText(r.requiredStock),
+          r.percentOfRequired === null ? '' : percentText(r.percentOfRequired), formatQuantityText(r.reorderQuantity),
           r.unitOfMeasure, r.unitCost === null ? '-' : money(Number(r.unitCost)), v === null ? '-' : money(v), r.lastSupplier?.name ?? '',
         ];
       }),

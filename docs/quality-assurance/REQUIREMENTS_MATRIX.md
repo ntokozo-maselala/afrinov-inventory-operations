@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-009 updated=2026-12-25 by="Ntokozo Maselala" body=6a20fb247668 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-009 updated=2026-12-25 by="Ntokozo Maselala" body=9a360a6c2261 -->
 
 # Requirements traceability matrix
 
@@ -38,11 +38,11 @@ catalogue changes and at each release.
 | Trace | Requirements |
 |---|---:|
 | Integration (real database) | 174 |
-| Integration (real database), by hand | 9 |
+| Integration (real database), by hand | 10 |
 | Frontend (its page or library tests), by hand | 6 |
 | Frontend (its page or library tests) | 6 |
 | Unit | 2 |
-| **Total** | **197** |
+| **Total** | **198** |
 
 Route registrations found in the route files: 276 (one registered in a loop, as the job card and timesheet decisions are, counts once); called from an integration test, as `'METHOD', '/path'` or a `fetch` to a literal path: 261.
 A call built from a variable path isn't seen, so the true figure is at least this.
@@ -200,7 +200,8 @@ A call built from a variable path isn't seen, so the true figure is at least thi
 | RPT-04 | Procurement savings | Integration (real database) | catalogue, consumable-math, consumable-outcomes, consumption, inventory, materials-sections, month-end, opening-balances, procurement, reorder-list, report-movements, reports, returns, sales-rfqs, stock-on-order | 1: procurement-savings.test.ts |
 | RPT-05 | Dashboard | Frontend (its page or library tests), by hand | — | 3: Dashboard.test.tsx, DashboardCharts.test.tsx, DashboardControls.test.ts |
 | RPT-06 | Other report endpoints (partial) | Integration (real database) | catalogue, consumable-math, consumable-outcomes, consumption, inventory, materials-sections, month-end, opening-balances, procurement, reorder-list, report-movements, reports, returns, sales-rfqs, stock-on-order | 1: report.service.test.ts |
-| RPT-07 | The Stock page | Frontend (its page or library tests), by hand | — | 4: Stock.test.tsx, StockCount.test.tsx, StockSections.test.tsx, … |
+| RPT-07 | The Stock page | Frontend (its page or library tests), by hand | — | 5: Stock.test.tsx, StockCount.test.tsx, StockSections.test.tsx, … |
+| RPT-08 | Stock status reads as what it is | Integration (real database), by hand | catalogue, consumable-math, consumable-outcomes, consumption, inventory, materials-sections, month-end, opening-balances, procurement, reorder-list, report-movements, reports, returns, sales-rfqs, stock-on-order | 4: wordSearch.test.ts, StockStatus.test.tsx, StockStatusFindings.test.tsx, … |
 | PC-01 | The client’s order becomes the budget | Integration (real database) | concurrent-decisions, job-card-edge-cases, job-cards, project-control, week-ahead, who-sees-whom | — |
 | PC-02 | A working day per person | Integration (real database) | concurrent-decisions, date-ranges, job-card-edge-cases, job-cards, project-control, week-ahead, who-sees-whom | — |
 | PC-03 | Overtime by the minute | Integration (real database) | admin-writes, alerts, auth, body-before-sign-in, catalogue, closing-safely, concurrent-decisions, consumable-math, consumable-outcomes, consumption, controls, cylinder-tests, data-exceptions, data-pack-index, data-packs, date-ranges, housekeeping, idempotency, identity-audit-atomicity, inspection-readings, inspection-requests, inventory, item-clear-first, item-status, job-card-edge-cases, job-cards, materials-sections, month-end, opening-balances, path-and-text-values, procurement, project-control, project-issue-approval, project-schedules, quality-forms, quality-plans, quality-records, query-filters, receipts, recipients, reorder-list, report-movements, reports, returns, rfqs, sales-rfqs, stock-accuracy, stock-by-room, stock-counts, stock-floor-races, stock-floor, stock-on-order, stock-receipts, stock-reconciliation, suppliers, tool-loans, transaction-waits, units-of-measure, week-ahead, who-sees-whom, workbook-memory, write-off-approval, writeoff-responsible | 2: job-card.rules.test.ts, time-rules.test.ts |

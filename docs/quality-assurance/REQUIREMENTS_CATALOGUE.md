@@ -7,14 +7,14 @@
 <td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=4773bf3d2c33 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=6017d71f3f48 -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 197 functional and 56 non-functional.
+rules it enforces and where it lives. 198 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -1375,6 +1375,24 @@ Stock lists the Stores stock line by line (an item at a location), with search, 
 **Where:** `frontend pages/Stock.tsx`
 
 **Tested by** (traced by hand): `frontend src/pages/Stock.test.tsx`
+
+### RPT-08: Stock status reads as what it is
+
+Stock status writes every quantity with its unit and every percentage with a decimal comma, shows orders waiting for approval beside what is on order, and dates deliveries by the South African day.
+
+- Each quantity (on hand, on loan, where, on order, required, re-order) shows its unit, in the text font, apart from the figure, so a litre never reads as a 1 (F13-1, F13-2).
+- Percentages use the decimal comma, on the page and in the PDF (F13-3).
+- A Stores order waiting for approval is shown as waiting, with how much it holds; it is not taken off the re-order quantity (F13-4).
+- Order numbers, and links to them, go to whoever orders or signs Stores orders; others read An order (F13-5).
+- The status cards count what the category and search leave; Show picks among those (F13-6).
+- Search matches words: each word typed starts a word of the item, code or location, and a single letter or digit is a whole word (F13-7).
+- Someone without the reports permission is told so and nothing is read (F13-8).
+- The last delivery, the re-order list file name and its Generated time follow South African time (F13-9).
+- The badge names tools on loan, which its percentage counts (F13-10).
+
+**Where:** `frontend pages/StockStatus.tsx`, `frontend lib/wordSearch.ts`, `modules/reporting/reporting.service.ts (awaitingOrders)`, `modules/reporting/reporting.routes.ts (forViewer)`, `modules/reporting/reorder-export.ts`
+
+**Tested by** (traced by hand): `frontend src/pages/StockStatusFindings.test.tsx`, `stock-on-order.real-http.test.ts`
 
 ## PC: Project Control
 

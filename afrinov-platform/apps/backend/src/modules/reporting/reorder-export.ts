@@ -5,6 +5,7 @@
 import ExcelJS from 'exceljs';
 import type { StockStatusRow } from './reporting.service.js';
 import type { StatusBands } from '../../shared/inventory/stock-status.js';
+import { saDayOf, saDateTimeText } from '../../shared/dates.js';
 
 const CATEGORY_LABEL: Record<string, string> = {
   CONSUMABLES: 'Consumables',
@@ -24,7 +25,7 @@ export interface ReorderMeta { generatedAt: Date; bands: StatusBands; currency: 
 
 export function reorderFilename(generatedAt: Date, category?: string): string {
   const which = category ? `-${category.toLowerCase().replace(/_/g, '-')}` : '';
-  return `afrinov-reorder-list${which}-${generatedAt.toISOString().slice(0, 10)}.xlsx`;
+  return `afrinov-reorder-list${which}-${saDayOf(generatedAt)}.xlsx`;
 }
 
 export async function buildReorderXlsx(rows: StockStatusRow[], meta: ReorderMeta): Promise<Buffer> {
@@ -52,7 +53,7 @@ export async function buildReorderXlsx(rows: StockStatusRow[], meta: ReorderMeta
 
   ws.getCell('A1').value = meta.category ? `Re-order list: ${CATEGORY_LABEL[meta.category] ?? meta.category}` : 'Re-order list';
   ws.getCell('A1').font = { bold: true, size: 16, color: { argb: 'FFE3001B' } };
-  ws.getCell('A2').value = `Generated ${meta.generatedAt.toISOString().replace('T', ' ').slice(0, 16)} UTC. `
+  ws.getCell('A2').value = `Generated ${saDateTimeText(meta.generatedAt)}. `
     + `Items below ${meta.bands.warningBelowPercent}% of their Required Stock (urgent below ${meta.bands.urgentBelowPercent}%). `
     + `On order = still to come on approved Stores orders. Re-order quantity = Required Stock − on hand − on order. Prices excl. VAT, ${meta.currency}.`;
   ws.getCell('A2').font = { italic: true, color: { argb: 'FF555555' } };
@@ -96,14 +97,15 @@ export async function buildReorderXlsx(rows: StockStatusRow[], meta: ReorderMeta
         price,
         value,
         supplier: r.lastSupplier?.name ?? '',
-        lastDelivered: r.lastSupplier ? new Date(r.lastSupplier.receivedAt) : null,
+        // The South African day it came in, as a date (Excel shows a date as written, with no time zone).
+        lastDelivered: r.lastSupplier ? new Date(`${saDayOf(new Date(r.lastSupplier.receivedAt))}T00:00:00.000Z`) : null,
         where: r.locations.map((l) => `${l.locationName} (${Number(l.quantity)})`).join(', ') || 'None on hand',
       });
       for (const key of ['onHand', 'onOrder', 'required', 'reorder']) row.getCell(key).numFmt = QTY;
       row.getCell('percent').numFmt = '0.0%';
       row.getCell('price').numFmt = MONEY;
       row.getCell('value').numFmt = MONEY;
-      row.getCell('lastDelivered').numFmt = 'yyyy-mm-dd';
+      row.getCell('lastDelivered').numFmt = 'dd mmm yyyy';
       row.getCell('reorder').font = { bold: true };
       const fill = STATUS_FILL[r.status];
       if (fill) row.getCell('status').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill } };

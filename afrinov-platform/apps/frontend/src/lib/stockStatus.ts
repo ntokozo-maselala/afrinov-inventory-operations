@@ -5,7 +5,12 @@
 // On hand across all locations as a share of Required Stock: URGENT below one
 // band, WARNING below the next, OK otherwise; NOT_SET when Required Stock is 0.
 
+import { formatNumber } from './format';
+
 export type StockStatus = 'URGENT' | 'WARNING' | 'OK' | 'NOT_SET';
+
+/** A percentage of Required Stock as the app writes every figure, with a decimal comma: 27,8% (F13-3). */
+export const percentText = (percent: number): string => `${formatNumber(percent)}%`;
 
 export interface StatusBands { urgentBelowPercent: number; warningBelowPercent: number }
 

@@ -30,6 +30,10 @@ export interface StockStatusRow {
   onOrder: string;
   /** The Stores orders it is on, soonest due first. */
   orders: OnOrderLine[];
+  /** On Stores orders still waiting for approval: not on order yet, so not taken off the re-order quantity, but shown so it isn't ordered twice. */
+  awaitingApproval: string;
+  /** Those orders, soonest due first. */
+  awaitingOrders: OnOrderLine[];
   percentOfRequired: number | null;
   status: StockStatus;
   /** Required Stock less what is owned (on hand and on loan) and what is on order; 0 when none is short. */
@@ -126,26 +130,30 @@ export interface OnOrderLine { purchaseOrderId: string | null; number: string | 
 
 // Order statuses with stock still to come: approved (with the supplier) or partly received.
 const OPEN_ORDER_STATUSES = ['APPROVED', 'PARTIALLY_RECEIVED'] as const;
+// Submitted, not yet signed: not with the supplier, but already asked for.
+const AWAITING_STATUSES = ['PENDING_APPROVAL'] as const;
 
 /**
  * Per item, the Stores order lines still to come in. A project order is left
  * out: its material goes from the supplier straight to site and is never stock
  * (ADR-023). A line's due date is its own, or the order's expected delivery.
  */
-async function onOrderByMaterial(materialIds: string[]): Promise<Map<string, OnOrderLine[]>> {
-  const out = new Map<string, OnOrderLine[]>();
-  if (materialIds.length === 0) return out;
+async function onOrderByMaterial(materialIds: string[]): Promise<{ open: Map<string, OnOrderLine[]>; awaiting: Map<string, OnOrderLine[]> }> {
+  const open = new Map<string, OnOrderLine[]>();
+  const awaiting = new Map<string, OnOrderLine[]>();
+  if (materialIds.length === 0) return { open, awaiting };
   const lines = await prisma.purchaseOrderLine.findMany({
-    where: { materialId: { in: materialIds }, purchaseOrder: { status: { in: [...OPEN_ORDER_STATUSES] }, projectNumber: null } },
+    where: { materialId: { in: materialIds }, purchaseOrder: { status: { in: [...OPEN_ORDER_STATUSES, ...AWAITING_STATUSES] }, projectNumber: null } },
     select: {
       materialId: true, orderedQty: true, receivedQty: true, deliveryDate: true,
-      purchaseOrder: { select: { id: true, number: true, expectedDeliveryDate: true } },
+      purchaseOrder: { select: { id: true, number: true, expectedDeliveryDate: true, status: true } },
     },
   });
   for (const l of lines) {
     const outstanding = l.orderedQty.minus(l.receivedQty);
     if (outstanding.lte(0)) continue;
     const due = l.deliveryDate ?? l.purchaseOrder.expectedDeliveryDate;
+    const out = (AWAITING_STATUSES as readonly string[]).includes(l.purchaseOrder.status) ? awaiting : open;
     out.set(l.materialId, [...(out.get(l.materialId) ?? []), {
       purchaseOrderId: l.purchaseOrder.id,
       number: l.purchaseOrder.number,
@@ -154,8 +162,8 @@ async function onOrderByMaterial(materialIds: string[]): Promise<Map<string, OnO
     }]);
   }
   // Soonest due first; an order with no date last.
-  for (const list of out.values()) list.sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || (a.number ?? '').localeCompare(b.number ?? ''));
-  return out;
+  for (const list of [...open.values(), ...awaiting.values()]) list.sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || (a.number ?? '').localeCompare(b.number ?? ''));
+  return { open, awaiting };
 }
 
 function statusFor(required: Prisma.Decimal, onHand: Prisma.Decimal | undefined, bands: StatusBands) {
@@ -309,7 +317,7 @@ export const ReportingService = {
       getStatusBands(),
       lastSuppliers(ids),
       onLoanByMaterial(prisma, ids),
-      filter.orders ? onOrderByMaterial(ids) : Promise.resolve(new Map<string, OnOrderLine[]>()),
+      filter.orders ? onOrderByMaterial(ids) : Promise.resolve({ open: new Map<string, OnOrderLine[]>(), awaiting: new Map<string, OnOrderLine[]>() }),
     ]);
     const byMaterial = new Map<string, typeof balances>();
     for (const b of balances) byMaterial.set(b.materialId, [...(byMaterial.get(b.materialId) ?? []), b]);
@@ -327,8 +335,11 @@ export const ReportingService = {
       const onLoan = loans.get(m.id) ?? new Prisma.Decimal(0);
       const item = statusFor(m.requiredStock, onHand.plus(onLoan), bands);
       // The status is what is owned now; what is on order only lowers what is left to order.
-      const orders = onOrder.get(m.id) ?? [];
+      const orders = onOrder.open.get(m.id) ?? [];
       const ordered = orders.reduce((a, o) => a.add(o.outstanding), new Prisma.Decimal(0));
+      // Waiting for approval: shown beside it, never taken off (it may yet be refused).
+      const awaitingOrders = onOrder.awaiting.get(m.id) ?? [];
+      const awaiting = awaitingOrders.reduce((a, o) => a.add(o.outstanding), new Prisma.Decimal(0));
       const reorderQuantity = Prisma.Decimal.max(0, new Prisma.Decimal(item.reorderQuantity).minus(ordered));
       return {
         materialId: m.id,
@@ -344,6 +355,8 @@ export const ReportingService = {
         active: m.active,
         onOrder: ordered.toString(),
         orders,
+        awaitingApproval: awaiting.toString(),
+        awaitingOrders,
         percentOfRequired: item.percentOfRequired,
         status: item.status,
         reorderQuantity: reorderQuantity.toString(),

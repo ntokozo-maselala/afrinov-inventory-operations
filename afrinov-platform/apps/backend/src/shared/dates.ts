@@ -24,6 +24,11 @@ const DAY_TEXT = new Intl.DateTimeFormat('en-ZA', { day: '2-digit', month: 'shor
 /** A day (YYYY-MM-DD) as a person reads it in a message: "24 Jan 2027", as the app shows dates. */
 export const dayText = (day: string): string => DAY_TEXT.format(new Date(`${day}T00:00:00.000Z`));
 
+const DATE_TIME_TEXT = new Intl.DateTimeFormat('en-ZA', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: BUSINESS_TIME_ZONE });
+
+/** An instant as a person reads it, in South African time: "25 Dec 2026, 13:27", as the app shows times. */
+export const saDateTimeText = (at: Date): string => DATE_TIME_TEXT.format(at);
+
 /** Today in South Africa, YYYY-MM-DD. */
 export const saToday = (now: Date = new Date()): string => saDayOf(now);
 

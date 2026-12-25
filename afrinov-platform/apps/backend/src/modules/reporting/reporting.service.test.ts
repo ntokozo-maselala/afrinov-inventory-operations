@@ -136,7 +136,7 @@ function makePrisma(): unknown {
           && l.order.projectNumber === where.purchaseOrder.projectNumber)
         .map((l) => ({
           materialId: l.materialId, orderedQty: DEC(l.orderedQty), receivedQty: DEC(l.receivedQty), deliveryDate: l.deliveryDate,
-          purchaseOrder: { id: l.order.id, number: l.order.number, expectedDeliveryDate: l.order.expectedDeliveryDate },
+          purchaseOrder: { id: l.order.id, number: l.order.number, expectedDeliveryDate: l.order.expectedDeliveryDate, status: l.order.status },
         })),
     },
     goodsReceiptLine: {
@@ -366,7 +366,7 @@ describe('ReportingService', () => {
         { materialId: 'm-2', orderedQty: 25, receivedQty: 10, deliveryDate: null, order: order('2', 'PARTIALLY_RECEIVED') },
         // Its own, earlier date.
         { materialId: 'm-2', orderedQty: 10, receivedQty: 0, deliveryDate: new Date('2026-11-05'), order: order('3', 'APPROVED') },
-        // Not counted: a draft, one awaiting approval, a cancelled one, a received line, and a project order.
+        // Not counted: a draft, one awaiting approval (shown apart, F13-4), a cancelled one, a received line, and a project order.
         { materialId: 'm-2', orderedQty: 100, receivedQty: 0, deliveryDate: null, order: order('4', 'DRAFT') },
         { materialId: 'm-2', orderedQty: 100, receivedQty: 0, deliveryDate: null, order: order('5', 'PENDING_APPROVAL') },
         { materialId: 'm-2', orderedQty: 100, receivedQty: 0, deliveryDate: null, order: order('6', 'CANCELLED') },
@@ -385,10 +385,12 @@ describe('ReportingService', () => {
         { purchaseOrderId: '3', number: 'AFRI-3', outstanding: '10', dueDate: '2026-11-05' },
         { purchaseOrderId: '2', number: 'AFRI-2', outstanding: '15', dueDate: '2026-11-20' },
       ]);
+      // Waiting for approval: shown beside it, not taken off the re-order quantity (F13-4).
+      expect([cable.awaitingApproval, cable.awaitingOrders]).toEqual(['100', [{ purchaseOrderId: '5', number: 'AFRI-5', outstanding: '100', dueDate: '2026-11-20' }]]);
       const paint = rows.find((r) => r.sku === 'SKU-003')!;
       expect([paint.status, paint.onOrder, paint.reorderQuantity, paint.orders[0]!.dueDate]).toEqual(['URGENT', '40', '0', null]);
       const bolt = rows.find((r) => r.sku === 'SKU-001')!;
-      expect([bolt.onOrder, bolt.orders, bolt.reorderQuantity]).toEqual(['0', [], '10']);
+      expect([bolt.onOrder, bolt.orders, bolt.reorderQuantity, bolt.awaitingApproval, bolt.awaitingOrders]).toEqual(['0', [], '10', '0', []]);
     });
 
     it('lists an item with no stock anywhere as URGENT', async () => {
