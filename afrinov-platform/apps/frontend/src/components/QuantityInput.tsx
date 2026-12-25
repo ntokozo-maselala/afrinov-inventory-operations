@@ -32,7 +32,7 @@ export function QuantityInput({ kind, unit, className = '', ref, ...rest }: Quan
   return (
     <div className="relative">
       {input}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 font-mono text-xs text-surface-500">
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 font-sans text-xs text-surface-500">
         {unit}
       </span>
     </div>

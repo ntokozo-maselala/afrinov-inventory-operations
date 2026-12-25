@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-004</b></td>
 <td align="center"><b><i>Requirements traceability</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-22 by="Ntokozo Maselala" body=f438778347a5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-004 updated=2026-12-25 by="Ntokozo Maselala" body=00166bc950c3 -->
 
 # Requirements traceability
 
@@ -76,7 +76,7 @@ assertions (section 4).
 
 The figures below are the baseline run's, on the catalogue of 11 December
 (188 functional, 47 non-functional). Since QA-07 the current figures, on 193
-and 53 (194 and 56 now: OPS-01 added NFR-REL-12, NFR-OPS-06 and NFR-OPS-07, and PR #259 added RPT-07), are in the [matrix](REQUIREMENTS_MATRIX.md), made with a stricter
+and 53 (196 and 56 now: OPS-01 added NFR-REL-12, NFR-OPS-06 and NFR-OPS-07, PR #259 added RPT-07, and PR #266 added PO-13 and PO-14), are in the [matrix](REQUIREMENTS_MATRIX.md), made with a stricter
 trace ([QA-07](DEFECT_REGISTER.md#qa-07-the-requirements-arent-in-the-repository)).
 
 | Verdict | Count |

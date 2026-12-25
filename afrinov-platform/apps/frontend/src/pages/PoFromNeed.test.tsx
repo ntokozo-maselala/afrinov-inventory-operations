@@ -265,3 +265,44 @@ describe('ordering from a supplier or an item', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: /New order/ })).not.toBeInTheDocument());
   });
 });
+
+// What needs ordering counts signed orders only, so drafts and orders waiting
+// to be signed are taken off here, and the line says where they are (F11-6).
+describe('filled in while another order already holds the item', () => {
+  beforeEach(() => { auth.roles = ['STORE_CONTROLLER']; });
+
+  it('fills only what is still short and names the open orders', async () => {
+    const base = mockGet.getMockImplementation()!;
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === '/purchase-orders?kind=stores') {
+        return [
+          { number: 'AFRI-0005', status: 'PENDING_APPROVAL', lines: [{ materialId: 'm-1', orderedQty: '5' }] },
+          { number: 'AFRI-0008', status: 'DRAFT', lines: [{ materialId: 'm-3', orderedQty: '4' }] },
+        ];
+      }
+      return base(path);
+    });
+    form('materialIds=m-1,m-3');
+    expect(await screen.findByLabelText('Line 1 material')).toHaveValue('m-1');
+    expect(screen.getByLabelText('Line 1 quantity')).toHaveValue('3');
+    expect(screen.getByText('5 each already on AFRI-0005 (waiting to be signed): filled with the 3 still short.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Line 2 quantity')).toHaveValue('');
+    expect(screen.getByText('4 each already on AFRI-0008 (draft): nothing more is short.')).toBeInTheDocument();
+  });
+
+  // A failed lookup is not an empty list: filling the whole shortfall could
+  // order again what a draft already holds, so nothing is filled in.
+  it('leaves the quantities blank when the other orders cannot be read', async () => {
+    const base = mockGet.getMockImplementation()!;
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === '/purchase-orders?kind=stores') throw { code: 'SERVICE_UNAVAILABLE', status: 503, message: 'down' };
+      return base(path);
+    });
+    form('materialIds=m-1,m-3');
+    expect(await screen.findByLabelText('Line 1 material')).toHaveValue('m-1');
+    expect(screen.getByLabelText('Line 1 quantity')).toHaveValue('');
+    expect(screen.getByLabelText('Line 2 quantity')).toHaveValue('');
+    expect(screen.getAllByText(/Other orders could not be checked for this item/)).toHaveLength(2);
+    expect(screen.getByText(/other orders could not be checked, so quantities are left blank/)).toBeInTheDocument();
+  });
+});
