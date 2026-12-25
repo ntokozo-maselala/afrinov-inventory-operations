@@ -132,7 +132,21 @@ describe('Tools: the Feature 12 findings', () => {
     const drawer = await screen.findByRole('dialog');
     fireEvent.change(within(drawer).getByLabelText('Condition'), { target: { value: 'DAMAGED' } });
     fireEvent.click(within(drawer).getByRole('button', { name: 'Check in' }));
-    expect(await screen.findByText('Checked in 1 each of Inverter welder. Held for repair: it isn\u2019t lent until marked repaired or written off')).toBeInTheDocument();
+    expect(await screen.findByText('Checked in 1 each of Inverter welder. Held for repair: not lent until marked repaired or written off')).toBeInTheDocument();
+  });
+
+  it('F12-3: says a measured figure waits as one amount, never "they"', async () => {
+    mockPost.mockResolvedValue({ heldLoanIds: ['e-1'] });
+    tools = [tool('201', 'Extension lead', '0', [loan('e-1', 'Sipho', '1.5')], 'm')];
+    renderPage();
+    await screen.findByText('Extension lead');
+    fireEvent.click(within(row('Extension lead')).getByRole('button', { name: 'Check in' }));
+    const drawer = await screen.findByRole('dialog');
+    fireEvent.change(within(drawer).getByLabelText('Condition'), { target: { value: 'LOST' } });
+    fireEvent.change(within(drawer).getByLabelText('What happened', { exact: false }), { target: { value: 'Cut on site' } });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Check in' }));
+    expect(await screen.findByText(/until then it stays on loan\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/they stay/)).not.toBeInTheDocument();
   });
 
   it('F12-4: offers no check-in while all that is out is a lost tool waiting for its write-off', async () => {

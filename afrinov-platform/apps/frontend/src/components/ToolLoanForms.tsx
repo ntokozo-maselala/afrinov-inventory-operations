@@ -321,9 +321,10 @@ export function CheckInForm({ tool, onCancel, onDone }: {
       // A damaged tool is held for repair: say so, as the row will (F12-3).
       const damaged = sum(lines.filter((l) => back[l.loanId]!.condition === 'DAMAGED'));
       const hold = damaged === 0 ? ''
-        : damaged === checkedIn ? `. Held for repair: ${damaged === 1 ? 'it isn\u2019t' : 'they aren\u2019t'} lent until marked repaired or written off`
+        : damaged === checkedIn ? `. Held for repair: not lent until marked repaired or written off`
           : `. Of that, ${withUnit(damaged, tool.unitOfMeasure)} held for repair: not lent until marked repaired or written off`;
-      const waits = `writing off ${withUnit(waiting, tool.unitOfMeasure)} of ${tool.name}, lost, waits for someone else to approve it under Write-offs to approve; until then ${waiting === 1 ? 'it stays' : 'they stay'} on loan.`;
+      // "It" is the figure written off, so the wording holds for 1 each or 1,5 m alike.
+      const waits = `writing off ${withUnit(waiting, tool.unitOfMeasure)} of ${tool.name}, lost, waits for someone else to approve it under Write-offs to approve; until then it stays on loan.`;
       onDone(waiting === 0 ? `Checked in ${withUnit(checkedIn, tool.unitOfMeasure)} of ${tool.name}${hold}`
         : checkedIn === 0 ? `Nothing checked in yet: ${waits}`
           : `Checked in ${withUnit(checkedIn, tool.unitOfMeasure)} of ${tool.name}${hold}. Separately, ${waits}`);
