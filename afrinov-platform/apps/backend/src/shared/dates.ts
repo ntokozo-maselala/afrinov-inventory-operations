@@ -19,6 +19,11 @@ export function saDayOf(at: Date): string {
   return new Date(at.getTime() + OFFSET_MS).toISOString().slice(0, 10);
 }
 
+const DAY_TEXT = new Intl.DateTimeFormat('en-ZA', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** A day (YYYY-MM-DD) as a person reads it in a message: "24 Jan 2027", as the app shows dates. */
+export const dayText = (day: string): string => DAY_TEXT.format(new Date(`${day}T00:00:00.000Z`));
+
 /** Today in South Africa, YYYY-MM-DD. */
 export const saToday = (now: Date = new Date()): string => saDayOf(now);
 

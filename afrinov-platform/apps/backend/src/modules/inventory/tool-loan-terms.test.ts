@@ -36,15 +36,15 @@ describe('tool loan terms', () => {
     expect(dueOnProblem('2026-10-28', args)).toBeNull();
     expect(dueOnProblem('2026-11-27', args)).toBeNull();
     expect(dueOnProblem('2026-10-27', args)).toMatch(/before today/);
-    expect(dueOnProblem('2026-11-28', args)).toMatch(/at most 30 days, so it is due back by 2026-11-27/);
+    expect(dueOnProblem('2026-11-28', args)).toMatch(/at most 30 days, so it is due back by 27 Nov 2026/);
     expect(dueOnProblem('2026-11-28', { ...args, canExceedMax: true })).toBeNull();
     expect(dueOnProblem('2026-11-10', { ...args, projectNumber: 'AFRI-1325', projectEnd: '2026-11-05' }))
-      .toBe("Project AFRI-1325 ends on 2026-11-05, so the tool is due back by then. Move the project's end date to lend it for longer.");
+      .toBe("Project AFRI-1325 ends on 05 Nov 2026, so the tool is due back by then. Move the project's end date to lend it for longer.");
     // An administrator is held to the project too.
     expect(dueOnProblem('2026-11-10', { ...args, projectEnd: '2026-11-05', canExceedMax: true })).toMatch(/^The project ends on/);
     // A project that has already ended allows today and no later.
     expect(dueOnProblem('2026-10-28', { ...args, projectEnd: '2026-10-01' })).toBeNull();
-    expect(dueOnProblem('2026-10-29', { ...args, projectEnd: '2026-10-01' })).toMatch(/ends on 2026-10-01/);
+    expect(dueOnProblem('2026-10-29', { ...args, projectEnd: '2026-10-01' })).toMatch(/ends on 01 Oct 2026/);
   });
 
   it('is due on its most recent change, else its own date, else the loan period after it went out', () => {

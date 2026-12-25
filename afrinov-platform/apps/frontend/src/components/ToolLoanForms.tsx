@@ -16,14 +16,12 @@ import { api, type ApiError } from '../api/client';
 import { useApi } from '../hooks/useApi';
 import { formatDate, formatNumber } from '../lib/format';
 import { useIdempotencyKey } from '../lib/idempotency';
-import { LOAN_STATE, addDays, formatDay, latestDueOn, lateness, lostWriteOffStates, movedWay, overdueBlocks, suggestedDueOn, useLoanTerms } from '../lib/toolLoans';
+import { LOAN_STATE, addDays, canComeBack, formatDay, latestDueOn, lateness, lostWriteOffStates, movedWay, outDayOf, overdueBlocks, suggestedDueOn, useLoanTerms, withUnit } from '../lib/toolLoans';
 import { today } from '../lib/dates';
 import { useIsAdmin, usePermissions } from '../hooks/usePermissions';
 import { lendable, type OpenLoan, type ToolRepairRow, type ToolRow } from '../api/types';
 import type { HandoverSlip } from './HandoverPanel';
 
-/** What can still come back on a loan: what is out, less any lost one waiting for its write-off to be approved. */
-const canComeBack = (l: OpenLoan) => Math.round((Number(l.out) - Number(l.lostWaiting ?? 0)) * 1e4) / 1e4;
 import { useLocationLabel } from '../hooks/useLocationLabel';
 import { QuantityInput } from './QuantityInput';
 import { useUnits } from '../hooks/useUnits';
@@ -46,6 +44,26 @@ export function LoanDue({ loan }: { loan: OpenLoan }) {
       </span>
     </span>
   );
+}
+
+/**
+ * The tools on a check-out as its message names them: "2 × Bearing puller set and 1 × Spirit level",
+ * each tool once however many lines it took; past three tools, how many (F12-2).
+ */
+export function lentText(lines: ReadonlyArray<{ tool: Pick<ToolRow, 'materialId' | 'name'>; quantity: number }>): string {
+  const byTool = new Map<string, { name: string; quantity: number }>();
+  for (const l of lines) {
+    const t = byTool.get(l.tool.materialId) ?? { name: l.tool.name, quantity: 0 };
+    t.quantity = Math.round((t.quantity + l.quantity) * 1e4) / 1e4;
+    byTool.set(l.tool.materialId, t);
+  }
+  const tools = [...byTool.values()];
+  if (tools.length > 3) {
+    const total = tools.reduce((n, t) => n + t.quantity, 0);
+    return `${formatNumber(total)} tools of ${tools.length} kinds`;
+  }
+  const named = tools.map((t) => `${formatNumber(t.quantity)} × ${t.name}`);
+  return named.length === 1 ? named[0]! : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
 }
 
 export function CheckOutForm({ tools, start, onCancel, onDone }: {
@@ -73,6 +91,8 @@ export function CheckOutForm({ tools, start, onCancel, onDone }: {
   const [error, setError] = useState<string | null>(null);
   const locationName = useLocationLabel();
   const { kindOf } = useUnits();
+  // Any change answers the message about the last press, so it goes (F12-1).
+  const changed = () => setError(null);
 
   // What is in store, per tool and location.
   // Less what is held for repair, which isn't lent (system audit B2).
@@ -81,13 +101,13 @@ export function CheckOutForm({ tools, start, onCancel, onDone }: {
   const options = useMemo<SearchOption[]>(() => available.map((a) => ({
     value: stockKey(a.tool.materialId, a.locationId),
     label: `${a.tool.name} (${a.tool.sku}${a.tool.serialNumber ? ` · S/N ${a.tool.serialNumber}` : ''}) · ${locationName(a.locationId, a.locationName)}`,
-    detail: Number(a.heldForRepair ?? 0) > 0 ? `${formatNumber(a.free)} to lend · ${formatNumber(Number(a.heldForRepair))} held for repair` : `${formatNumber(Number(a.quantity))} in store`,
+    detail: Number(a.heldForRepair ?? 0) > 0 ? `${withUnit(a.free, a.tool.unitOfMeasure)} to lend · ${withUnit(a.heldForRepair!, a.tool.unitOfMeasure)} held for repair` : `${withUnit(a.quantity, a.tool.unitOfMeasure)} in store`,
   })), [available, locationName]);
 
   const asked = new Map<string, number>();
   for (const l of lines) if (l.stockKey && readQuantity(l.quantity) > 0) asked.set(l.stockKey, (asked.get(l.stockKey) ?? 0) + readQuantity(l.quantity));
   const over = new Set([...asked].filter(([k, q]) => q > (byKey.get(k)?.free ?? 0)).map(([k]) => k));
-  const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const update = (key: number, patch: Partial<Line>) => { changed(); setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l))); };
 
   // The due date: suggested from the loan period and the project, unless chosen.
   const outDay = today();
@@ -140,7 +160,7 @@ export function CheckOutForm({ tools, start, onCancel, onDone }: {
       const posted = await api.post<{ slipId?: string }>('/tools/check-out', body, { idempotencyKey: idem.keyFor(body) });
       idem.confirm();
       const who = recipient?.name ?? 'recipient';
-      onDone(`Checked out ${filled.length} tool${filled.length === 1 ? '' : 's'} to ${who}, due back ${formatDay(due)}`, posted?.slipId ? {
+      onDone(`Checked out ${lentText(filled.map((l) => ({ tool: byKey.get(l.stockKey)!.tool, quantity: readQuantity(l.quantity) })))} to ${who}, due back ${formatDay(due)}`, posted?.slipId ? {
         id: posted.slipId,
         kind: 'LOAN',
         recipientId,
@@ -166,7 +186,7 @@ export function CheckOutForm({ tools, start, onCancel, onDone }: {
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <RecipientSelect
-        id="loan-recipient" value={recipientId} onChange={(id) => { setRecipientId(id); setServerWantsReason(false); }} recipients={recipients} disabled={loading}
+        id="loan-recipient" value={recipientId} onChange={(id) => { changed(); setRecipientId(id); setServerWantsReason(false); }} recipients={recipients} disabled={loading}
         invalid={!!error && !recipientId} label="Checked out to" help="Who takes the tools: a worker, machine, site or contractor."
       />
       {overdue.length > 0 && (
@@ -174,7 +194,7 @@ export function CheckOutForm({ tools, start, onCancel, onDone }: {
           <ul className="space-y-0.5">
             {overdue.map(({ tool, loan }) => (
               <li key={loan.loanId}>
-                {tool.name} ({tool.sku}){Number(loan.out) > 1 ? ` × ${formatNumber(Number(loan.out))}` : ''}: due {formatDay(loan.dueOn)}, {lateness(loan)}
+                {tool.name} ({tool.sku}), {withUnit(loan.out, tool.unitOfMeasure)}: due {formatDay(loan.dueOn)}, {lateness(loan)}
               </li>
             ))}
           </ul>
@@ -183,7 +203,7 @@ export function CheckOutForm({ tools, start, onCancel, onDone }: {
             : 'You can still lend tools, but say why below.'}</p>
         </Alert>
       )}
-      <ProjectSelect id="loan-project" value={projectNumber} onChange={setProjectNumber} projects={projects} disabled={loading} help="The project the tools are used on, if any." />
+      <ProjectSelect id="loan-project" value={projectNumber} onChange={(p) => { changed(); setProjectNumber(p); }} projects={projects} disabled={loading} help="The project the tools are used on, if any." />
       {optionsError && <Alert tone="danger" title="Couldn't load recipients and projects">{optionsError.message}</Alert>}
 
       <fieldset className="space-y-3">
@@ -193,7 +213,7 @@ export function CheckOutForm({ tools, start, onCancel, onDone }: {
           const tooMany = over.has(l.stockKey);
           return (
             <div key={l.key} className="grid grid-cols-1 sm:grid-cols-[1fr_6rem_auto] gap-2 items-start">
-              <Field label={`Tool ${i + 1}`} htmlFor={`loan-tool-${l.key}`} help={a ? `To lend at ${locationName(a.locationId, a.locationName)}: ${formatNumber(a.free)}` : undefined}>
+              <Field label={`Tool ${i + 1}`} htmlFor={`loan-tool-${l.key}`} help={a ? `To lend at ${locationName(a.locationId, a.locationName)}: ${withUnit(a.free, a.tool.unitOfMeasure)}` : undefined}>
                 <SearchSelect
                   id={`loan-tool-${l.key}`} value={l.stockKey} onChange={(v) => update(l.key, { stockKey: v, quantity: l.quantity || '1' })}
                   options={options} placeholder="Search by name, code, serial number or location" noMatchText="No tool in store matches"
@@ -204,14 +224,14 @@ export function CheckOutForm({ tools, start, onCancel, onDone }: {
               </Field>
               <Button
                 type="button" variant="ghost" aria-label={`Remove tool ${i + 1}`} className="sm:mt-6"
-                onClick={() => setLines((ls) => (ls.length === 1 ? [line()] : ls.filter((x) => x.key !== l.key)))}
+                onClick={() => { changed(); setLines((ls) => (ls.length === 1 ? [line()] : ls.filter((x) => x.key !== l.key))); }}
               >
                 <Icon.Trash size={14} />
               </Button>
             </div>
           );
         })}
-        <Button type="button" variant="secondary" size="sm" leadingIcon={<Icon.Plus size={14} />} onClick={() => setLines((ls) => [...ls, line()])} disabled={lines.length >= 50}>
+        <Button type="button" variant="secondary" size="sm" leadingIcon={<Icon.Plus size={14} />} onClick={() => { changed(); setLines((ls) => [...ls, line()]); }} disabled={lines.length >= 50}>
           Add another tool
         </Button>
       </fieldset>
@@ -222,15 +242,15 @@ export function CheckOutForm({ tools, start, onCancel, onDone }: {
           ? `Suggested: ${formatDay(suggestion.dueOn)}, from ${suggestion.rule}.`
           : `From ${suggestion.rule}. Tell the person taking the tools this date.`}
       >
-        <Input id="loan-due" type="date" min={outDay} max={latest} value={due} onChange={(e) => setDueOn(e.target.value)} invalid={!!dueProblem} required />
+        <Input id="loan-due" type="date" min={outDay} max={latest} value={due} onChange={(e) => { changed(); setDueOn(e.target.value); }} invalid={!!dueProblem} required />
       </Field>
       {needsReason && (
         <Field label="Reason to lend anyway" htmlFor="loan-override" required help="Kept with the check-out in the activity log.">
-          <Textarea id="loan-override" rows={2} maxLength={500} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} placeholder="e.g. Second crew on the boiler job" />
+          <Textarea id="loan-override" rows={2} maxLength={500} value={overrideReason} onChange={(e) => { changed(); setOverrideReason(e.target.value); }} placeholder="e.g. Second crew on the boiler job" />
         </Field>
       )}
       <Field label="Note (optional)" htmlFor="loan-note">
-        <Textarea id="loan-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. For the Northam shutdown" />
+        <Textarea id="loan-note" rows={2} maxLength={500} value={note} onChange={(e) => { changed(); setNote(e.target.value); }} placeholder="e.g. For the Northam shutdown" />
       </Field>
       {error && <Alert tone="danger" title="Cannot check out">{error}</Alert>}
       <div className="flex justify-end gap-2 pt-2 border-t border-surface-200 -mx-5 px-5">
@@ -249,9 +269,11 @@ export function CheckInForm({ tool, onCancel, onDone }: {
   onCancel: () => void;
   onDone: (summary: string) => void;
 }) {
+  // Only what can still come back: a lost tool waiting for its write-off is dealt with on Write-offs to approve (F12-4).
+  const loans = tool.loans.filter((l) => canComeBack(l) > 0);
   // With one loan, all of it is coming back; with several, the storeman fills in the ones that are.
-  const [back, setBack] = useState<Record<string, Back>>(() => Object.fromEntries(tool.loans.map((l) => [
-    l.loanId, { quantity: tool.loans.length === 1 ? String(canComeBack(l)) : '', condition: 'GOOD' as Condition, note: '', locationId: '' },
+  const [back, setBack] = useState<Record<string, Back>>(() => Object.fromEntries(loans.map((l) => [
+    l.loanId, { quantity: loans.length === 1 ? String(canComeBack(l)) : '', condition: 'GOOD' as Condition, note: '', locationId: '' },
   ])));
   // Lost writes the tool off, which the store does, not the borrower (adjust:inventory).
   const canWriteOff = usePermissions().hasPermission('inventory:adjust');
@@ -260,9 +282,10 @@ export function CheckInForm({ tool, onCancel, onDone }: {
   // Retry-safe, as check-out is (system audit B3).
   const checkInKey = useIdempotencyKey('tool-check-in');
   const [error, setError] = useState<string | null>(null);
-  const update = (loanId: string, patch: Partial<Back>) => setBack((b) => ({ ...b, [loanId]: { ...b[loanId]!, ...patch } }));
+  // Any change answers the message about the last press, so it goes (F12-1).
+  const update = (loanId: string, patch: Partial<Back>) => { setError(null); setBack((b) => ({ ...b, [loanId]: { ...b[loanId]!, ...patch } })); };
   // A loan whose location has closed since goes back somewhere open (system audit A2).
-  const closedFrom = tool.loans.some((l) => l.locationActive === false);
+  const closedFrom = loans.some((l) => l.locationActive === false);
   const openLocations = useApi<Array<{ id: string; name: string }>>(closedFrom ? '/locations?active=true' : null);
   const needsPlace = (l: OpenLoan) => l.locationActive === false && back[l.loanId]?.condition !== 'LOST';
   const tooMany = (l: OpenLoan) => readQuantity(back[l.loanId]?.quantity ?? '') > canComeBack(l);
@@ -270,13 +293,13 @@ export function CheckInForm({ tool, onCancel, onDone }: {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const typed = tool.loans.find((l) => (back[l.loanId]?.quantity ?? '').trim() !== '' && !parseQuantity(back[l.loanId]!.quantity, kindOf(tool.unitOfMeasure), tool.unitOfMeasure, { allowZero: true, remainder: canComeBack(l) }).ok);
+    const typed = loans.find((l) => (back[l.loanId]?.quantity ?? '').trim() !== '' && !parseQuantity(back[l.loanId]!.quantity, kindOf(tool.unitOfMeasure), tool.unitOfMeasure, { allowZero: true, remainder: canComeBack(l) }).ok);
     if (typed) {
       const parsed = parseQuantity(back[typed.loanId]!.quantity, kindOf(tool.unitOfMeasure), tool.unitOfMeasure, { allowZero: true, remainder: canComeBack(typed) });
       setError(parsed.ok ? null : parsed.error);
       return;
     }
-    const lines = tool.loans.filter((l) => readQuantity(back[l.loanId]?.quantity ?? '') > 0);
+    const lines = loans.filter((l) => readQuantity(back[l.loanId]?.quantity ?? '') > 0);
     if (lines.length === 0) { setError('Enter how many came back.'); return; }
     if (lines.some(tooMany)) { setError('Some check-outs get back more than is out.'); return; }
     if (lines.some((l) => back[l.loanId]!.condition === 'LOST' && !back[l.loanId]!.note.trim())) { setError('Say what happened to a lost tool.'); return; }
@@ -298,10 +321,15 @@ export function CheckInForm({ tool, onCancel, onDone }: {
       const sum = (ls: typeof lines) => ls.reduce((n, l) => n + readQuantity(back[l.loanId]!.quantity), 0);
       const checkedIn = sum(lines.filter((l) => !(back[l.loanId]!.condition === 'LOST' && held.has(l.loanId))));
       const waiting = sum(lines.filter((l) => back[l.loanId]!.condition === 'LOST' && held.has(l.loanId)));
+      // A damaged tool is held for repair: say so, as the row will (F12-3).
+      const damaged = sum(lines.filter((l) => back[l.loanId]!.condition === 'DAMAGED'));
+      const hold = damaged === 0 ? ''
+        : damaged === checkedIn ? `. Held for repair: ${damaged === 1 ? 'it isn\u2019t' : 'they aren\u2019t'} lent until marked repaired or written off`
+          : `. ${formatNumber(damaged)} of them held for repair: not lent until marked repaired or written off`;
       const waits = `writing off ${formatNumber(waiting)} lost × ${tool.name} waits for someone else to approve it under Write-offs to approve; until then ${waiting === 1 ? 'it stays' : 'they stay'} on loan.`;
-      onDone(waiting === 0 ? `Checked in ${formatNumber(checkedIn)} × ${tool.name}`
+      onDone(waiting === 0 ? `Checked in ${formatNumber(checkedIn)} × ${tool.name}${hold}`
         : checkedIn === 0 ? `Nothing checked in yet: ${waits}`
-          : `Checked in ${formatNumber(checkedIn)} × ${tool.name}. Separately, ${waits}`);
+          : `Checked in ${formatNumber(checkedIn)} × ${tool.name}${hold}. Separately, ${waits}`);
     } catch (err) {
       checkInKey.resolve(err);
       setError((err as ApiError).message);
@@ -312,15 +340,15 @@ export function CheckInForm({ tool, onCancel, onDone }: {
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      {tool.loans.map((l) => {
+      {loans.map((l) => {
         const b = back[l.loanId]!;
         return (
           <fieldset key={l.loanId} className="surface-muted rounded p-3 space-y-3">
             <legend className="sr-only">Checked out to {l.recipientName ?? 'not recorded'}</legend>
             <div className="text-sm">
               <span className="font-medium text-surface-900">{l.recipientName ?? 'Not recorded'}</span>
-              <span className="text-surface-600"> · {formatNumber(Number(l.out))} out since {formatDate(l.checkedOutAt)}{l.projectNumber ? ` · ${l.projectNumber}` : ''}</span>
-              {lostWriteOffStates(l).map((s) => (
+              <span className="text-surface-600"> · {withUnit(l.out, tool.unitOfMeasure)} out since {formatDate(l.checkedOutAt)}{l.projectNumber ? ` · ${l.projectNumber}` : ''}</span>
+              {lostWriteOffStates(l, tool.unitOfMeasure).map((s) => (
                 <div key={s.to} className="text-xs text-surface-500">{s.text}, under Write-offs to approve: not checked in again.</div>
               ))}
               <div><LoanDue loan={l} /></div>
@@ -378,8 +406,8 @@ export function ChangeDueDateForm({ tool, loan, onCancel, onDone }: {
   // Retry-safe: a retry after a lost response replays the change instead of adding a second.
   const idem = useIdempotencyKey('change-tool-due-date');
   const projectEnd = projects.find((p) => p.projectNumber === loan.projectNumber)?.endDate?.slice(0, 10) ?? null;
-  // The server counts the longest loan from the day it went out, in UTC.
-  const latest = latestDueOn(loan.checkedOutAt.slice(0, 10), terms, projectEnd, isAdmin);
+  // The server counts the longest loan from the South African day it went out (F12-5).
+  const latest = latestDueOn(outDayOf(loan.checkedOutAt), terms, projectEnd, isAdmin);
   const earliest = today();
   // Most changes give more time, so offer a later date first.
   const suggested = (() => {
@@ -420,7 +448,7 @@ export function ChangeDueDateForm({ tool, loan, onCancel, onDone }: {
       <div className="surface-muted rounded p-3 text-sm space-y-1">
         <div>
           <span className="font-medium text-surface-900">{loan.recipientName ?? 'Not recorded'}</span>
-          <span className="text-surface-600"> · {formatNumber(Number(loan.out))} out since {formatDate(loan.checkedOutAt)}{loan.projectNumber ? ` · ${loan.projectNumber}` : ''}</span>
+          <span className="text-surface-600"> · {withUnit(loan.out, tool.unitOfMeasure)} out since {formatDate(loan.checkedOutAt)}{loan.projectNumber ? ` · ${loan.projectNumber}` : ''}</span>
         </div>
         <LoanDue loan={loan} />
         {loan.extensions.length > 0 && (
@@ -442,10 +470,10 @@ export function ChangeDueDateForm({ tool, loan, onCancel, onDone }: {
       ) : (
         <>
           <Field label="New due date" htmlFor="due-date-new" required help={`Later or earlier, from today${latest ? ` to ${formatDay(latest)}` : ''}.`}>
-            <Input id="due-date-new" type="date" min={earliest} max={latest} value={dueOn} onChange={(e) => setDueOn(e.target.value)} required />
+            <Input id="due-date-new" type="date" min={earliest} max={latest} value={dueOn} onChange={(e) => { setError(null); setDueOn(e.target.value); }} required />
           </Field>
           <Field label="Why the date is changing" htmlFor="due-date-reason" required>
-            <Textarea id="due-date-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Shutdown over-ran by a week, or the wrong date was picked" />
+            <Textarea id="due-date-reason" rows={2} maxLength={500} value={reason} onChange={(e) => { setError(null); setReason(e.target.value); }} placeholder="e.g. Shutdown over-ran by a week, or the wrong date was picked" />
           </Field>
           <p className="text-meta">The earlier dates are kept, and the change is listed on Movements.</p>
         </>
@@ -496,10 +524,10 @@ export function RepairForm({ tool, repair, mode, onCancel, onDone }: {
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <p className="text-sm text-surface-600">
-        {formatNumber(Number(repair.quantity))} × {tool.name} at {repair.locationName}, checked in damaged {formatDate(repair.reportedAt)} by {repair.reportedBy}{repair.note ? `: ${repair.note}` : '.'}
+        {withUnit(repair.quantity, tool.unitOfMeasure)} of {tool.name} at {repair.locationName}, checked in damaged {formatDate(repair.reportedAt)} by {repair.reportedBy}{repair.note ? `: ${repair.note}` : '.'}
       </p>
       <Field label={writeOff ? 'Why it can\u2019t be repaired' : 'What was done (optional)'} htmlFor="repair-note" required={writeOff}>
-        <Textarea id="repair-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={writeOff ? 'e.g. Motor burnt out' : 'e.g. New chuck fitted'} invalid={writeOff && !!error && !note.trim()} />
+        <Textarea id="repair-note" rows={2} maxLength={500} value={note} onChange={(e) => { setError(null); setNote(e.target.value); }} placeholder={writeOff ? 'e.g. Motor burnt out' : 'e.g. New chuck fitted'} invalid={writeOff && !!error && !note.trim()} />
       </Field>
       {error && <Alert tone="danger" title={writeOff ? 'Not written off' : 'Not saved'}>{error}</Alert>}
       <div className="flex justify-end gap-2 pt-2 border-t border-surface-200 -mx-5 px-5">

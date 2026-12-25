@@ -81,7 +81,7 @@ describe('Tools page', () => {
     mockPost.mockResolvedValue({ id: 'rep-1', resolution: 'REPAIRED' });
     renderPage();
     await screen.findByText('Saw Cutter');
-    expect(within(row('Saw Cutter')).getByText('1 held for repair')).toBeInTheDocument();
+    expect(within(row('Saw Cutter')).getByText('1 each held for repair')).toBeInTheDocument();
     expect(within(row('Saw Cutter')).queryByRole('button', { name: 'Check out' })).not.toBeInTheDocument();
     fireEvent.click(within(row('Saw Cutter')).getByRole('button', { name: 'Mark Saw Cutter at Stores repaired' }));
     const drawer = await screen.findByRole('dialog');
@@ -124,15 +124,15 @@ describe('Tools page', () => {
     mockGet.mockImplementation(async (path: string) => (path === '/tools' ? [lost] : path.startsWith('/settings/values') ? settings : []));
     renderPage();
     await screen.findByText('Scraper');
-    expect(within(row('Scraper')).getByRole('link', { name: '2 lost: write-off waiting for approval: Scraper with Bukho' })).toHaveAttribute('href', '/stock/write-offs?status=PENDING');
-    expect(within(row('Scraper')).getByRole('link', { name: '1 lost: write-off sent back for changes: Scraper with Bukho' })).toHaveAttribute('href', '/stock/write-offs?status=CHANGES_REQUESTED');
+    expect(within(row('Scraper')).getByRole('link', { name: '2 each lost: write-off waiting for approval: Scraper with Bukho' })).toHaveAttribute('href', '/stock/write-offs?status=PENDING');
+    expect(within(row('Scraper')).getByRole('link', { name: '1 each lost: write-off sent back for changes: Scraper with Bukho' })).toHaveAttribute('href', '/stock/write-offs?status=CHANGES_REQUESTED');
   });
 
   it('shows what is in store, who has the rest, until when, and the serial numbers', async () => {
     renderPage();
     await screen.findByText('Scraper');
     expect(within(row('Scraper')).getByText('Bukho')).toBeInTheDocument();
-    expect(within(row('Scraper')).getByText(/2 since/)).toBeInTheDocument();
+    expect(within(row('Scraper')).getByText(/2 each since/)).toBeInTheDocument();
     expect(within(row('Makita Hand Drill')).getByText('TL-0002 · S/N 34322')).toBeInTheDocument();
     expect(screen.getByText('3 of 3 tools · 4 out · 3 overdue · 1 needs a decision')).toBeInTheDocument();
     expect(within(row('Scraper')).getByText('Overdue')).toBeInTheDocument();
@@ -179,7 +179,7 @@ describe('Tools page', () => {
       recipientId: 'r-Sabelo', projectNumber: undefined, note: undefined, dueOn: at(7), overrideReason: undefined,
       lines: [{ materialId: 'm-saw', locationId: 'l-1', quantity: 1 }],
     }, { idempotencyKey: expect.any(String) }));
-    expect(await screen.findByText(/^Checked out 1 tool to Sabelo, due back /)).toBeInTheDocument();
+    expect(await screen.findByText(/^Checked out 1 × Saw Cutter to Sabelo, due back /)).toBeInTheDocument();
   });
 
   it('refuses a due date past the longest loan', async () => {
@@ -194,7 +194,7 @@ describe('Tools page', () => {
   it('names the overdue tools of the person taking more, and lends only with a reason', async () => {
     const drawer = await openCheckOut('r-Bukho');
     expect(within(drawer).getByText('Bukho has an overdue tool')).toBeInTheDocument();
-    expect(within(drawer).getByText(/Scraper \(TL-0004\) × 2: due .*, 5 days late/)).toBeInTheDocument();
+    expect(within(drawer).getByText(/Scraper \(TL-0004\), 2 each: due .*, 5 days late/)).toBeInTheDocument();
     fireEvent.click(within(drawer).getByRole('button', { name: 'Check out' }));
     expect(await within(drawer).findByText('Say why tools are lent to Bukho while they have an overdue tool.')).toBeInTheDocument();
     expect(mockPost).not.toHaveBeenCalled();
