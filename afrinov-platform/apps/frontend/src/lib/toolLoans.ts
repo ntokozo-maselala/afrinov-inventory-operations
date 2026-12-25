@@ -3,12 +3,20 @@
 // server decides (apps/backend/src/modules/inventory/tool-loan-terms.ts); this
 // only pre-fills the form and labels what GET /tools returns.
 import { useApi } from '../hooks/useApi';
-import { formatDate, formatNumber } from './format';
+import { formatDate, formatNumber, formatQuantityText } from './format';
+import { unitTotalsText } from './orderUnits';
 import { saDay } from './dates';
 import type { LoanState, OpenLoan, ToolRepairRow } from '../api/types';
 
-/** A figure with its unit, as every tool figure is shown: "2 each", "1,5 m" (F12-7). */
-export const withUnit = (q: number | string, unit: string): string => `${formatNumber(Number(q))} ${unit}`;
+/**
+ * A figure with its unit, as every tool figure is shown: "2 each", "1,5 m" (F12-7).
+ * A quantity as the API sends it keeps all its digits.
+ */
+export const withUnit = (q: number | string, unit: string): string => `${typeof q === 'string' ? formatQuantityText(q) : formatNumber(q)} ${unit}`;
+
+/** Figures of several tools, never added across units: "9 each · 1,5 m". */
+export const unitsText = (items: ReadonlyArray<{ quantity: number | string; unit: string }>): string =>
+  unitTotalsText(items.map((i) => ({ orderedQty: i.quantity, material: { unitOfMeasure: i.unit } })));
 
 /** What can still come back on a loan: what is out, less any lost one waiting for its write-off to be approved. */
 export const canComeBack = (l: Pick<OpenLoan, 'out' | 'lostWaiting'>): number => Math.round((Number(l.out) - Number(l.lostWaiting ?? 0)) * 1e4) / 1e4;

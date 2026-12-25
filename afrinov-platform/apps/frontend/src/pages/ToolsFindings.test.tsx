@@ -1,9 +1,11 @@
-// The Feature 12 findings (F12-1 to F12-7) on the Tools page, each held by a test.
+// The Feature 12 findings (F12-1 to F12-7) on the Tools page, each held by a test. F12-6
+// (readable dates in the server's refusals) is the server's: its wording is held by
+// tool-loan-terms.test.ts and tool-loans.real-http.test.ts; here, that the page shows it as sent.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { today } from '../lib/dates';
-import { addDays, anyToCheckIn, canComeBack, outDayOf, withUnit } from '../lib/toolLoans';
+import { addDays, anyToCheckIn, canComeBack, outDayOf, unitsText, withUnit } from '../lib/toolLoans';
 
 const { mockGet, mockPost } = vi.hoisted(() => ({ mockGet: vi.fn(), mockPost: vi.fn() }));
 vi.mock('../api/client', () => ({
@@ -102,12 +104,13 @@ describe('Tools: the Feature 12 findings', () => {
   });
 
   it('F12-2: names the tools a check-out lent, each once, however many lines', () => {
-    const puller = { materialId: '106', name: 'Bearing puller set' };
-    const level = { materialId: '107', name: 'Spirit level' };
-    expect(lentText([{ tool: puller, quantity: 1 }, { tool: level, quantity: 1 }, { tool: puller, quantity: 1 }])).toBe('2 × Bearing puller set and 1 × Spirit level');
-    expect(lentText([{ tool: puller, quantity: 1 }])).toBe('1 × Bearing puller set');
-    const four = ['a', 'b', 'c', 'd'].map((id) => ({ tool: { materialId: id, name: id }, quantity: 2 }));
-    expect(lentText(four)).toBe('8 tools of 4 kinds');
+    const puller = { materialId: '106', name: 'Bearing puller set', unitOfMeasure: 'each' };
+    const level = { materialId: '107', name: 'Spirit level', unitOfMeasure: 'each' };
+    expect(lentText([{ tool: puller, quantity: 1 }, { tool: level, quantity: 1 }, { tool: puller, quantity: 1 }])).toBe('2 each of Bearing puller set and 1 each of Spirit level');
+    expect(lentText([{ tool: puller, quantity: 1 }])).toBe('1 each of Bearing puller set');
+    // Past three tools, how many, never adding each to metres.
+    const four = ['a', 'b', 'c'].map((id) => ({ tool: { materialId: id, name: id, unitOfMeasure: 'each' }, quantity: 2 }));
+    expect(lentText([...four, { tool: { materialId: 'd', name: 'd', unitOfMeasure: 'm' }, quantity: 3 }])).toBe('4 kinds of tool (6 each · 3 m)');
   });
 
   it('F12-2: the check-out message counts tools, not lines', async () => {
@@ -119,7 +122,7 @@ describe('Tools: the Feature 12 findings', () => {
     fireEvent.change(within(drawer).getByLabelText('Checked out to', { exact: false }), { target: { value: 'r-Lerato' } });
     fireEvent.change(within(drawer).getByLabelText('Quantity'), { target: { value: '2' } });
     fireEvent.click(within(drawer).getByRole('button', { name: 'Check out' }));
-    expect(await screen.findByText(/^Checked out 2 × Bearing puller set to Lerato, due back /)).toBeInTheDocument();
+    expect(await screen.findByText(/^Checked out 2 each of Bearing puller set to Lerato, due back /)).toBeInTheDocument();
   });
 
   it('F12-3: says a tool checked in damaged is held for repair', async () => {
@@ -129,7 +132,7 @@ describe('Tools: the Feature 12 findings', () => {
     const drawer = await screen.findByRole('dialog');
     fireEvent.change(within(drawer).getByLabelText('Condition'), { target: { value: 'DAMAGED' } });
     fireEvent.click(within(drawer).getByRole('button', { name: 'Check in' }));
-    expect(await screen.findByText('Checked in 1 × Inverter welder. Held for repair: it isn\u2019t lent until marked repaired or written off')).toBeInTheDocument();
+    expect(await screen.findByText('Checked in 1 each of Inverter welder. Held for repair: it isn\u2019t lent until marked repaired or written off')).toBeInTheDocument();
   });
 
   it('F12-4: offers no check-in while all that is out is a lost tool waiting for its write-off', async () => {
@@ -160,8 +163,24 @@ describe('Tools: the Feature 12 findings', () => {
     expect(within(drawer).getByLabelText('New due date', { exact: false })).toHaveAttribute('max', at(21));
   });
 
+  it('F12-6: shows the server\u2019s refusal as it reads, its date a day', async () => {
+    mockPost.mockRejectedValue({ code: 'VALIDATION_ERROR', status: 400, message: 'A tool can be lent for at most 30 days, so it is due back by 24 Jan 2027. Only an administrator can set a later date.' });
+    renderPage();
+    await screen.findByText('Angle grinder');
+    fireEvent.click(within(row('Angle grinder')).getByRole('button', { name: 'Change the due date of Angle grinder for Sipho' }));
+    const drawer = await screen.findByRole('dialog');
+    fireEvent.change(within(drawer).getByLabelText('Why the date is changing', { exact: false }), { target: { value: 'Still needed' } });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Change due date' }));
+    const refusal = await within(drawer).findByText(/due back by 24 Jan 2027/);
+    expect(refusal.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+
   it('F12-7: shows every figure with its unit', async () => {
     expect(withUnit('1.5', 'm')).toBe(`${(1.5).toLocaleString('en-ZA')} m`);
+    // A quantity as the API sends it keeps every digit.
+    expect(withUnit('99999999999999.9999', 'm')).toBe('99\u00a0999\u00a0999\u00a0999\u00a0999,9999 m');
+    // Several tools are never added across units.
+    expect(unitsText([{ quantity: '2', unit: 'each' }, { quantity: '1.5', unit: 'm' }, { quantity: '1', unit: 'each' }])).toBe(`3 each · ${(1.5).toLocaleString('en-ZA')} m`);
     tools = [tool('201', 'Extension lead', '2', [loan('e-1', 'Sipho', '1.5')], 'm')];
     renderPage();
     await screen.findByText('Extension lead');

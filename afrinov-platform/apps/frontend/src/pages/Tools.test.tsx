@@ -87,7 +87,7 @@ describe('Tools page', () => {
     const drawer = await screen.findByRole('dialog');
     fireEvent.click(within(drawer).getByRole('button', { name: 'Mark repaired' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/tools/repairs/rep-1/repaired', { note: undefined }, { idempotencyKey: expect.any(String) }));
-    expect(await screen.findByText('1 × Saw Cutter repaired: it can be lent again')).toBeInTheDocument();
+    expect(await screen.findByText('1 each of Saw Cutter repaired: it can be lent again')).toBeInTheDocument();
   });
 
   it('asks why before writing off a held tool, and says when the write-off waits for approval', async () => {
@@ -134,7 +134,7 @@ describe('Tools page', () => {
     expect(within(row('Scraper')).getByText('Bukho')).toBeInTheDocument();
     expect(within(row('Scraper')).getByText(/2 each since/)).toBeInTheDocument();
     expect(within(row('Makita Hand Drill')).getByText('TL-0002 · S/N 34322')).toBeInTheDocument();
-    expect(screen.getByText('3 of 3 tools · 4 out · 3 overdue · 1 needs a decision')).toBeInTheDocument();
+    expect(screen.getByText('3 of 3 tools · 4 each out · 3 each overdue · 1 each to decide on')).toBeInTheDocument();
     expect(within(row('Scraper')).getByText('Overdue')).toBeInTheDocument();
     expect(within(row('Scraper')).getByText(/5 days late/)).toBeInTheDocument();
     expect(within(row('Scraper')).getByText('On loan')).toBeInTheDocument();
@@ -179,7 +179,7 @@ describe('Tools page', () => {
       recipientId: 'r-Sabelo', projectNumber: undefined, note: undefined, dueOn: at(7), overrideReason: undefined,
       lines: [{ materialId: 'm-saw', locationId: 'l-1', quantity: 1 }],
     }, { idempotencyKey: expect.any(String) }));
-    expect(await screen.findByText(/^Checked out 1 × Saw Cutter to Sabelo, due back /)).toBeInTheDocument();
+    expect(await screen.findByText(/^Checked out 1 each of Saw Cutter to Sabelo, due back /)).toBeInTheDocument();
   });
 
   it('refuses a due date past the longest loan', async () => {
@@ -281,7 +281,7 @@ describe('Tools page', () => {
     fireEvent.change(within(drawer).getByLabelText('What happened', { exact: false }), { target: { value: 'Left on site' } });
     fireEvent.click(within(drawer).getByRole('button', { name: 'Check in' }));
     // It stays on loan, so it is not reported as checked in (Qodo, PR #151).
-    expect(await screen.findByText('Nothing checked in yet: writing off 1 lost × Makita Hand Drill waits for someone else to approve it under Write-offs to approve; until then it stays on loan.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing checked in yet: writing off 1 each of Makita Hand Drill, lost, waits for someone else to approve it under Write-offs to approve; until then it stays on loan.')).toBeInTheDocument();
   });
 
   // Lost writes the tool off: the store's to do, not a borrower's (adjust:inventory).

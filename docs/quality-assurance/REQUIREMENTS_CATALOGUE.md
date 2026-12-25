@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=9c9ea5cdd992 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=4773bf3d2c33 -->
 
 # Requirements catalogue
 
@@ -878,13 +878,13 @@ A tool checked in as damaged is held for repair and isn't lent until marked repa
 
 ### TOOL-09: What the Tools screens say
 
-Each drawer's message answers the last press, and goes once anything changes (F12-1). Every figure shows its unit, and every date reads as a day, the server's messages too.
+Each drawer's message answers the last press, and goes once anything changes (F12-1). Every figure shows its unit, in the table, the drawers, the count above the table and the messages, and figures in different units are never added together; every date reads as a day, the server's messages too.
 
-- A check-out names its tools, each once however many lines it took: "Checked out 2 × Bearing puller set and 1 × Spirit level" (F12-2).
+- A check-out names its tools, each once however many lines it took: "Checked out 2 each of Bearing puller set and 1 each of Spirit level"; past three tools, "4 kinds of tool (6 each · 3 m)" (F12-2).
 - A tool checked in damaged is said to be held for repair (F12-3).
 - Check in is offered only for what can come back: not for a lost tool whose write-off is waiting (F12-4).
 - The latest due date offered counts from the South African day the tool went out, as the server does (F12-5).
-- A due date in a refusal reads "24 Jan 2027", never 2027-01-24 (F12-6); quantities read "2 each" (F12-7).
+- A due date in a refusal reads "24 Jan 2027", never 2027-01-24 (F12-6); quantities read "2 each", every digit the API sends kept (F12-7).
 
 **Where:** `frontend components/ToolLoanForms.tsx`, `frontend pages/Tools.tsx`, `frontend lib/toolLoans.ts`, `modules/inventory/tool-loan-terms.ts`, `shared/dates.ts`
 

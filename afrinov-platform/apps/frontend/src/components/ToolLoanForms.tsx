@@ -14,9 +14,9 @@ import { Icon } from './Icon';
 import { RecipientSelect, ProjectSelect, useIssueOptions } from './IssueFields';
 import { api, type ApiError } from '../api/client';
 import { useApi } from '../hooks/useApi';
-import { formatDate, formatNumber } from '../lib/format';
+import { formatDate } from '../lib/format';
 import { useIdempotencyKey } from '../lib/idempotency';
-import { LOAN_STATE, addDays, canComeBack, formatDay, latestDueOn, lateness, lostWriteOffStates, movedWay, outDayOf, overdueBlocks, suggestedDueOn, useLoanTerms, withUnit } from '../lib/toolLoans';
+import { LOAN_STATE, addDays, canComeBack, formatDay, latestDueOn, lateness, lostWriteOffStates, movedWay, outDayOf, overdueBlocks, suggestedDueOn, unitsText, useLoanTerms, withUnit } from '../lib/toolLoans';
 import { today } from '../lib/dates';
 import { useIsAdmin, usePermissions } from '../hooks/usePermissions';
 import { lendable, type OpenLoan, type ToolRepairRow, type ToolRow } from '../api/types';
@@ -47,22 +47,19 @@ export function LoanDue({ loan }: { loan: OpenLoan }) {
 }
 
 /**
- * The tools on a check-out as its message names them: "2 × Bearing puller set and 1 × Spirit level",
- * each tool once however many lines it took; past three tools, how many (F12-2).
+ * The tools on a check-out as its message names them: "2 each of Bearing puller set and 1 each of Spirit level",
+ * each tool once however many lines it took; past three tools, how many, unit by unit (F12-2, F12-7).
  */
-export function lentText(lines: ReadonlyArray<{ tool: Pick<ToolRow, 'materialId' | 'name'>; quantity: number }>): string {
-  const byTool = new Map<string, { name: string; quantity: number }>();
+export function lentText(lines: ReadonlyArray<{ tool: Pick<ToolRow, 'materialId' | 'name' | 'unitOfMeasure'>; quantity: number }>): string {
+  const byTool = new Map<string, { name: string; unit: string; quantity: number }>();
   for (const l of lines) {
-    const t = byTool.get(l.tool.materialId) ?? { name: l.tool.name, quantity: 0 };
+    const t = byTool.get(l.tool.materialId) ?? { name: l.tool.name, unit: l.tool.unitOfMeasure, quantity: 0 };
     t.quantity = Math.round((t.quantity + l.quantity) * 1e4) / 1e4;
     byTool.set(l.tool.materialId, t);
   }
   const tools = [...byTool.values()];
-  if (tools.length > 3) {
-    const total = tools.reduce((n, t) => n + t.quantity, 0);
-    return `${formatNumber(total)} tools of ${tools.length} kinds`;
-  }
-  const named = tools.map((t) => `${formatNumber(t.quantity)} × ${t.name}`);
+  if (tools.length > 3) return `${tools.length} kinds of tool (${unitsText(tools)})`;
+  const named = tools.map((t) => `${withUnit(t.quantity, t.unit)} of ${t.name}`);
   return named.length === 1 ? named[0]! : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
 }
 
@@ -325,11 +322,11 @@ export function CheckInForm({ tool, onCancel, onDone }: {
       const damaged = sum(lines.filter((l) => back[l.loanId]!.condition === 'DAMAGED'));
       const hold = damaged === 0 ? ''
         : damaged === checkedIn ? `. Held for repair: ${damaged === 1 ? 'it isn\u2019t' : 'they aren\u2019t'} lent until marked repaired or written off`
-          : `. ${formatNumber(damaged)} of them held for repair: not lent until marked repaired or written off`;
-      const waits = `writing off ${formatNumber(waiting)} lost × ${tool.name} waits for someone else to approve it under Write-offs to approve; until then ${waiting === 1 ? 'it stays' : 'they stay'} on loan.`;
-      onDone(waiting === 0 ? `Checked in ${formatNumber(checkedIn)} × ${tool.name}${hold}`
+          : `. Of that, ${withUnit(damaged, tool.unitOfMeasure)} held for repair: not lent until marked repaired or written off`;
+      const waits = `writing off ${withUnit(waiting, tool.unitOfMeasure)} of ${tool.name}, lost, waits for someone else to approve it under Write-offs to approve; until then ${waiting === 1 ? 'it stays' : 'they stay'} on loan.`;
+      onDone(waiting === 0 ? `Checked in ${withUnit(checkedIn, tool.unitOfMeasure)} of ${tool.name}${hold}`
         : checkedIn === 0 ? `Nothing checked in yet: ${waits}`
-          : `Checked in ${formatNumber(checkedIn)} × ${tool.name}${hold}. Separately, ${waits}`);
+          : `Checked in ${withUnit(checkedIn, tool.unitOfMeasure)} of ${tool.name}${hold}. Separately, ${waits}`);
     } catch (err) {
       checkInKey.resolve(err);
       setError((err as ApiError).message);
@@ -510,7 +507,7 @@ export function RepairForm({ tool, repair, mode, onCancel, onDone }: {
       const body = { note: note.trim() || undefined };
       const result = await api.post<{ status?: 'POSTED' | 'PENDING_APPROVAL' }>(`/tools/repairs/${encodeURIComponent(repair.id)}/${mode}`, body, { idempotencyKey: idem.keyFor(body) });
       idem.confirm();
-      const what = `${formatNumber(Number(repair.quantity))} × ${tool.name}`;
+      const what = `${withUnit(repair.quantity, tool.unitOfMeasure)} of ${tool.name}`;
       onDone(!writeOff ? `${what} repaired: it can be lent again`
         : result?.status === 'PENDING_APPROVAL' ? `Writing off ${what} waits for someone else to approve it under Write-offs to approve; until then it stays held`
           : `${what} written off as damaged`);
