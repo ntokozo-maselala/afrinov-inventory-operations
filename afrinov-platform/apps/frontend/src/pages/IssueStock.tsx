@@ -20,6 +20,7 @@ import { NoAccess } from '../components/NoAccess';
 import { api, type ApiError } from '../api/client';
 import { today } from '../lib/dates';
 import { useIdempotencyKey } from '../lib/idempotency';
+import { announceIssuesChanged } from '../hooks/useIssuesWaiting';
 import type { CurrentStockRow } from '../api/types';
 import { sectionOf } from '../lib/categories';
 import { isStoresStock, balanceKey } from '../lib/heldFor';
@@ -249,6 +250,7 @@ export function IssueStock() {
         const who = recipients.find((r) => r.id === recipientId)?.name ?? 'recipient';
         setLast(null);
         setSent({ who, projectNumber: issueProject, count: filled.length });
+        announceIssuesChanged();
         toast.success(`Sent to the Workshop Manager: ${filled.length} item${filled.length === 1 ? '' : 's'} for ${issueProject}`);
         setLines([emptyLine()]);
         setProjectNumber('');

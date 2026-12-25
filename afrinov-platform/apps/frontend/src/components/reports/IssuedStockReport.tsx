@@ -68,7 +68,7 @@ function columns(open: (l: MovementRow) => void, tracked: boolean): DataTableCol
       </>
     ) },
     { key: 'loc', header: 'From location', render: ({ l }) => l.locationName, width: '10rem' },
-    { key: 'qty', header: 'Issued qty', align: 'right', className: 'text-num', render: ({ l }) => <span className="font-mono">{issued(l)} <span className="text-meta">{l.unitOfMeasure}</span></span>, width: '7rem' },
+    { key: 'qty', header: 'Issued qty', align: 'right', className: 'text-num', render: ({ l }) => <span className="font-mono">{issued(l)} <span className="text-meta font-sans">{l.unitOfMeasure}</span></span>, width: '7rem' },
     { key: 'ret', header: 'Returned', align: 'right', className: 'text-num', render: ({ l }) => <span className="font-mono">{returned(l)}</span>, width: '6rem' },
     ...(tracked ? [
       { key: 'use', header: 'Used up / broken', align: 'right' as const, render: ({ l }: Row) => closedOff(l), width: '9rem' },
@@ -232,7 +232,7 @@ function SlipCard({ s, tracked, onOpen, canConfirm, onConfirm }: { s: IssueSlip;
                 {l.reversedById && <> <Badge tone="neutral">Reversed</Badge></>}
               </td>
               <td className="py-1.5">{l.locationName}</td>
-              <td className="py-1.5 text-right font-mono">{issued(l)} <span className="text-meta">{l.unitOfMeasure}</span></td>
+              <td className="py-1.5 text-right font-mono">{issued(l)} <span className="text-meta font-sans">{l.unitOfMeasure}</span></td>
               <td className="py-1.5 text-right font-mono">{returned(l)}</td>
               {tracked && <td className="py-1.5 text-right">{closedOff(l)}</td>}
               {tracked && <td className="py-1.5 text-right">{stillOut(l)}</td>}

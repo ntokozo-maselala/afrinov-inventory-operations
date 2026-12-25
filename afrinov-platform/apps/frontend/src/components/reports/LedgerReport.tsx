@@ -183,7 +183,7 @@ const qty = (m: MovementRow, signed = true) => {
   if (m.quantity === null) return <span className="text-meta">No stock moved</span>;
   const n = Number(m.quantity);
   const shown = signed ? m.quantity : String(Math.abs(n));
-  return <span className={`font-mono ${signed ? (n >= 0 ? 'text-success-700' : 'text-danger-700') : ''}`}>{shown}{m.unitOfMeasure ? <span className="text-meta"> {m.unitOfMeasure}</span> : null}</span>;
+  return <span className={`font-mono ${signed ? (n >= 0 ? 'text-success-700' : 'text-danger-700') : ''}`}>{shown}{m.unitOfMeasure ? <span className="text-meta font-sans"> {m.unitOfMeasure}</span> : null}</span>;
 };
 const when = (open: (m: MovementRow) => void): Col => ({ key: 'when', header: 'When', render: (m) => <button className="text-left btn-link text-meta whitespace-nowrap" onClick={() => open(m)}>{formatDateTime(m.postedAt)}</button>, width: '11rem' });
 // The code on its own line, never broken, and room for the name beside the other columns.

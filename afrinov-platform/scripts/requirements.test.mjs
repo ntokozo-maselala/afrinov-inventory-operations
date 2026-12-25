@@ -115,5 +115,8 @@ test('the trace on the real repository: every requirement traced, by each kind o
   assert.equal(row('PO-02').level, 'Integration (real database), by hand');
   assert.ok(row('PO-02').it.includes('procurement.real-http.test.ts'));
   assert.equal(row('POR-01').level, 'Frontend (its page or library tests), by hand');
-  assert.ok(row('POR-01').unit.includes('frontend: src/components/HandoverPanel.test.tsx'));
+  assert.ok(row('POR-01').unit.includes('frontend: components/HandoverPanel.test.tsx'));
+  // A test found from the source and named by hand too counts once.
+  for (const r of rows) assert.equal(new Set(r.unit).size, r.unit.length, `${r.id} lists a unit test twice`);
+  assert.equal(row('ISS-04').unit.filter((u) => u.endsWith('IssueApprovals.test.tsx')).length, 1);
 });

@@ -52,7 +52,7 @@ function differenceCell(r: Row) {
   return (
     <span className={`font-mono ${n > 0 ? 'text-success-700' : 'text-danger-700'}`}>
       {r.kind === 'older' ? signedText(r.d.quantity) : signed(n)}
-      {r.kind === 'older' && <span className="text-meta"> {r.d.unitOfMeasure}</span>}
+      {r.kind === 'older' && <span className="text-meta font-sans"> {r.d.unitOfMeasure}</span>}
     </span>
   );
 }
@@ -77,7 +77,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
     : r.kind === 'older' ? itemCell(r.d.materialId, r.d.sku, r.d.name)
       : <span className="text-meta">No differences: everything counted matched the system</span> },
   { key: 'system', header: 'System', align: 'right', className: 'text-num', render: (r) => r.kind === 'sheet' ? <span className="font-mono">{qty(r.l.expected)}</span> : none, width: '6rem' },
-  { key: 'counted', header: 'Counted qty', align: 'right', className: 'text-num', render: (r) => r.kind === 'sheet' ? <span className="font-mono">{qty(r.l.counted)} <span className="text-meta">{r.l.unitOfMeasure}</span></span> : none, width: '7rem' },
+  { key: 'counted', header: 'Counted qty', align: 'right', className: 'text-num', render: (r) => r.kind === 'sheet' ? <span className="font-mono">{qty(r.l.counted)} <span className="text-meta font-sans">{r.l.unitOfMeasure}</span></span> : none, width: '7rem' },
   { key: 'diff', header: 'Difference', align: 'right', className: 'text-num', render: differenceCell, width: '7rem' },
   { key: 'note', header: 'Note', render: noteCell },
   { key: 'by', header: 'Counted by', render: (r) => <span className="text-meta">{r.c.countedByName}</span>, width: '9rem' },
@@ -147,7 +147,7 @@ function CountSheet({ lines }: { lines: SheetLine[] }) {
             <tr key={l.materialId} className="border-b border-surface-100 last:border-0">
               <td className="py-1.5"><Link to={`/materials/${l.materialId}`} className="btn-link text-mono text-xs">{l.sku}</Link> {l.name}</td>
               <td className="py-1.5 text-right font-mono">{qty(l.expected)}</td>
-              <td className="py-1.5 text-right font-mono">{qty(l.counted)} <span className="text-meta">{l.unitOfMeasure}</span></td>
+              <td className="py-1.5 text-right font-mono">{qty(l.counted)} <span className="text-meta font-sans">{l.unitOfMeasure}</span></td>
               <td className={`py-1.5 text-right font-mono ${diff === 0 ? 'text-surface-500' : diff > 0 ? 'text-success-700' : 'text-danger-700'}`}>
                 {diff === 0 ? '✓' : signed(diff)}
               </td>
@@ -181,7 +181,7 @@ function OlderCount({ differences }: { differences: Difference[] }) {
               return (
                 <tr key={d.materialId} className="border-b border-surface-100 last:border-0">
                   <td className="py-1.5"><Link to={`/materials/${d.materialId}`} className="btn-link text-mono text-xs">{d.sku}</Link> {d.name}</td>
-                  <td className={`py-1.5 text-right font-mono ${n >= 0 ? 'text-success-700' : 'text-danger-700'}`}>{signedText(d.quantity)} <span className="text-meta">{d.unitOfMeasure}</span></td>
+                  <td className={`py-1.5 text-right font-mono ${n >= 0 ? 'text-success-700' : 'text-danger-700'}`}>{signedText(d.quantity)} <span className="text-meta font-sans">{d.unitOfMeasure}</span></td>
                 </tr>
               );
             })}

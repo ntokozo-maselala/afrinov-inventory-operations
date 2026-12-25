@@ -26,8 +26,8 @@ import { StaleDataNotice } from '../components/StaleDataNotice';
 import { Badge } from '../components/Badge';
 import { useToast } from '../components/Toast';
 import { NoAccess } from '../components/NoAccess';
-import { api, isApiError } from '../api/client';
-import { errorToast } from '../lib/errorPresentation';
+import { api } from '../api/client';
+import { decidedElsewhere, errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { parseQuantity } from '../lib/quantity';
 import { formatDateTime, formatNumber } from '../lib/format';
@@ -315,8 +315,6 @@ function WriteOffApprovalsPage() {
    * Someone else decided it first, or it was sent back or withdrawn: the
    * dialog has nothing left to do, so it closes and the list catches up (F09-4).
    */
-  const decidedElsewhere = (err: unknown) => isApiError(err)
-    && (err.code === 'NOT_FOUND' || (err.code === 'INVALID_STATE' && typeof err.details?.status === 'string'));
 
   async function approve() {
     if (!approving) return;
