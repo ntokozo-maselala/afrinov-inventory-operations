@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-007 updated=2026-12-25 by="Ntokozo Maselala" body=a87938c67a9e -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-007 updated=2026-12-25 by="Ntokozo Maselala" body=23501c79feb3 -->
 
 # Page Inventory
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 2026-10-21; routes, menu and the rows added since against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control rows against 03de161, 2026-12-03; Job cards (ADR-073) against PR #239, 2026-12-08; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; typed clock times against PR #247, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; Receive stock and the Movements Reference column (Feature 06) against PR #261, 2026-12-23; Write-offs to approve (Feature 09) against PR #264, 2026-12-24; Issues to approve (Feature 10), 2026-12-25
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 2026-10-21; routes, menu and the rows added since against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control rows against 03de161, 2026-12-03; Job cards (ADR-073) against PR #239, 2026-12-08; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; typed clock times against PR #247, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; Receive stock and the Movements Reference column (Feature 06) against PR #261, 2026-12-23; Write-offs to approve (Feature 09) against PR #264, 2026-12-24; Issues to approve (Feature 10) against PR #265, 2026-12-25
 
 | Page (route) | Domain | Purpose | Main actions → API |
 |---|---|---|---|

@@ -259,6 +259,17 @@ export function isRetryable(err: unknown): boolean {
 }
 
 /** A short toast description for a failure, used where a toast is the channel. */
+/**
+ * Whether a refusal says the request was decided, withdrawn or cancelled, or
+ * has gone, before this person acted: the server sends INVALID_STATE with the
+ * status it now holds, or NOT_FOUND. An approval page then closes its dialog
+ * and asks for the list again (F09-4, F10-3), so both pages decide it here.
+ */
+export function decidedElsewhere(err: unknown): boolean {
+  return isApiError(err)
+    && (err.code === 'NOT_FOUND' || (err.code === 'INVALID_STATE' && typeof err.details?.status === 'string'));
+}
+
 export function errorToast(err: unknown): { title: string; description: string } {
   const p = presentError(err);
   return { title: p.title, description: p.message };

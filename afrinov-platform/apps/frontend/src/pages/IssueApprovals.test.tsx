@@ -176,8 +176,12 @@ describe('Issues to approve', () => {
     fireEvent.click(within((await screen.findAllByText('To Bongani'))[0]!.closest('tr')!).getByRole('button', { name: 'Reject' }));
     const dialog = await screen.findByRole('dialog', { name: 'Reject this issue?' });
     fireEvent.change(within(dialog).getByLabelText(/Why/), { target: { value: 'Use the offcuts first' } });
+    const asked = mockGet.mock.calls.length;
+    mockGet.mockImplementation(async () => []);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reject' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reject this issue?' })).not.toBeInTheDocument());
+    expect(mockGet.mock.calls.length).toBeGreaterThan(asked);
+    expect(await screen.findByText('Nothing is waiting')).toBeInTheDocument();
   });
 
   it('keeps the dialog open for any other refusal, such as short stock', async () => {

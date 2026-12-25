@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=4d909d63f0af -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=ae4724549f02 -->
 
 # Requirements catalogue
 
@@ -548,11 +548,11 @@ At the counter, an issue with a project is sent for approval instead of posting.
 - The approve dialog starts each line at what was asked, or at what is held for the project when that is less, written as the page writes numbers (12,5); it warns beside a line given more than is held. The server still checks every line again.
 - When the request was decided or cancelled elsewhere first, the refusal shows, the dialog closes and the list is asked again.
 - A request its asker cancelled shows under Cancelled, "by" whoever cancelled it and "Cancelled the same day", never as decided.
-- A quantity on Issues to approve and in the Movements reports keeps its unit in the ordinary font beside the figure, so 2 l is never read as 2 1.
+- A quantity on Issues to approve and in the Movements reports (issued, received, stock counts with their older differences, and the ledger) keeps its unit in the ordinary font beside the figure, so 2 l is never read as 2 1.
 
-**Where:** `modules/inventory/issue-request.service.ts`, `frontend pages/IssueStock.tsx`, `frontend pages/IssueApprovals.tsx`, `frontend hooks/useIssuesWaiting.ts`, `frontend components/reports/IssuedStockReport.tsx`, `ADR-043`
+**Where:** `modules/inventory/issue-request.service.ts`, `frontend pages/IssueStock.tsx`, `frontend pages/IssueApprovals.tsx`, `frontend hooks/useIssuesWaiting.ts`, `frontend components/reports/IssuedStockReport.tsx`, `frontend components/reports/ReceivedStockReport.tsx`, `frontend components/reports/StockCountsReport.tsx`, `frontend components/reports/LedgerReport.tsx`, `frontend lib/errorPresentation.ts (decidedElsewhere)`, `ADR-043`
 
-**Tested by** (traced by hand): `project-issue-approval.real-http.test.ts`, `frontend src/pages/IssueStock.test.tsx`, `frontend src/components/IssuesWaitingBadge.test.tsx`, `frontend src/pages/IssueApprovals.test.tsx`, `frontend src/hooks/useIssuesWaiting.test.tsx`
+**Tested by** (traced by hand): `project-issue-approval.real-http.test.ts`, `frontend src/pages/IssueStock.test.tsx`, `frontend src/components/IssuesWaitingBadge.test.tsx`, `frontend src/pages/IssueApprovals.test.tsx`, `frontend src/hooks/useIssuesWaiting.test.tsx`, `frontend src/lib/errorPresentation.test.ts`
 
 ### ISS-05: Take back unused stock
 

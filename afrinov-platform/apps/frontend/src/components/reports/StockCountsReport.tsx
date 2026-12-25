@@ -52,7 +52,7 @@ function differenceCell(r: Row) {
   return (
     <span className={`font-mono ${n > 0 ? 'text-success-700' : 'text-danger-700'}`}>
       {r.kind === 'older' ? signedText(r.d.quantity) : signed(n)}
-      {r.kind === 'older' && <span className="text-meta"> {r.d.unitOfMeasure}</span>}
+      {r.kind === 'older' && <span className="text-meta font-sans"> {r.d.unitOfMeasure}</span>}
     </span>
   );
 }
@@ -181,7 +181,7 @@ function OlderCount({ differences }: { differences: Difference[] }) {
               return (
                 <tr key={d.materialId} className="border-b border-surface-100 last:border-0">
                   <td className="py-1.5"><Link to={`/materials/${d.materialId}`} className="btn-link text-mono text-xs">{d.sku}</Link> {d.name}</td>
-                  <td className={`py-1.5 text-right font-mono ${n >= 0 ? 'text-success-700' : 'text-danger-700'}`}>{signedText(d.quantity)} <span className="text-meta">{d.unitOfMeasure}</span></td>
+                  <td className={`py-1.5 text-right font-mono ${n >= 0 ? 'text-success-700' : 'text-danger-700'}`}>{signedText(d.quantity)} <span className="text-meta font-sans">{d.unitOfMeasure}</span></td>
                 </tr>
               );
             })}

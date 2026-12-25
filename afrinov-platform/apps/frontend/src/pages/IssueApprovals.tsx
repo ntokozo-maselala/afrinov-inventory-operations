@@ -20,8 +20,8 @@ import { Badge } from '../components/Badge';
 import { Alert } from '../components/Alert';
 import { QuantityInput } from '../components/QuantityInput';
 import { useToast } from '../components/Toast';
-import { api, isApiError, type ApiError } from '../api/client';
-import { errorToast } from '../lib/errorPresentation';
+import { api, type ApiError } from '../api/client';
+import { decidedElsewhere, errorToast } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDateTime, formatNumber, formatQuantityText } from '../lib/format';
 import { parseQuantity, readQuantity } from '../lib/quantity';
@@ -87,9 +87,6 @@ export function ageText(r: Pick<IssueRequest, 'status' | 'daysWaiting'>): string
   return days === 0 ? 'Cancelled the same day' : `Cancelled after ${days} day${days === 1 ? '' : 's'}`;
 }
 
-/** The request was decided, or went, before this person acted: the server refused, so the list is out of date (F10-3). */
-const decidedElsewhere = (err: unknown) => isApiError(err)
-  && (err.code === 'NOT_FOUND' || (err.code === 'INVALID_STATE' && typeof err.details?.status === 'string'));
 
 export function IssueApprovals() {
   const [status, setStatus] = useState<Status>('PENDING');
