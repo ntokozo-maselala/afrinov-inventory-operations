@@ -258,7 +258,6 @@ export function isRetryable(err: unknown): boolean {
   return presentError(err).retryable;
 }
 
-/** A short toast description for a failure, used where a toast is the channel. */
 /**
  * Whether a refusal says the request was decided, withdrawn or cancelled, or
  * has gone, before this person acted: the server sends INVALID_STATE with the
@@ -270,6 +269,7 @@ export function decidedElsewhere(err: unknown): boolean {
     && (err.code === 'NOT_FOUND' || (err.code === 'INVALID_STATE' && typeof err.details?.status === 'string'));
 }
 
+/** A short toast description for a failure, used where a toast is the channel. */
 export function errorToast(err: unknown): { title: string; description: string } {
   const p = presentError(err);
   return { title: p.title, description: p.message };

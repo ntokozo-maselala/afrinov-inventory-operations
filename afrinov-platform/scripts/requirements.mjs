@@ -227,8 +227,10 @@ export function trace(c) {
         : unit.size ? 'Unit'
           : frontend && backendSrc.length === 0 && (feTests.length || byHand.some((t) => t.startsWith('frontend'))) ? 'Frontend (its page or library tests)'
             : 'No automated test traced';
-    const handUnit = byHand.filter((t) => !t.endsWith('.real-http.test.ts')).map((t) => t.replace(/^frontend /, 'frontend: '));
-    rows.push({ id: q.id, title: q.title, status: q.status ?? 'built', level: byHand.length ? `${level}, by hand` : level, it: [...it].sort(), unit: [...unit, ...feTests, ...handUnit].sort() });
+    // Written as the source trace writes them (relative to the frontend's src), so a
+    // test found both ways counts once.
+    const handUnit = byHand.filter((t) => !t.endsWith('.real-http.test.ts')).map((t) => t.replace(/^frontend (?:src\/)?/, 'frontend: '));
+    rows.push({ id: q.id, title: q.title, status: q.status ?? 'built', level: byHand.length ? `${level}, by hand` : level, it: [...it].sort(), unit: [...new Set([...unit, ...feTests, ...handUnit])].sort() });
   }
   return { rows, routes };
 }
