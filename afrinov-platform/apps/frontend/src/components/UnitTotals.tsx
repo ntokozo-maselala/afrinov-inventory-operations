@@ -1,4 +1,4 @@
-import { formatNumber } from '../lib/format';
+import { formatQuantityText } from '../lib/format';
 import { unitTotals } from '../lib/orderUnits';
 
 type Lines = Parameters<typeof unitTotals>[0];
@@ -14,7 +14,7 @@ export function UnitTotals({ lines }: { lines: Lines }) {
     <span className="inline-flex flex-wrap justify-end gap-x-2">
       {totals.map((t) => (
         <span key={t.unit} className="whitespace-nowrap">
-          <span className="font-mono">{formatNumber(t.qty)}</span> <span className="font-sans text-meta">{t.unit}</span>
+          <span className="font-mono">{formatQuantityText(t.qty)}</span> <span className="font-sans text-meta">{t.unit}</span>
         </span>
       ))}
     </span>

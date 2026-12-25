@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=6f7887f40ae4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=4fa5bd64f32f -->
 
 # Requirements catalogue
 
@@ -1277,7 +1277,7 @@ The bar shows each step with who did it or who it waits on; the Summary, the lis
 
 - The order's own steps (Draft, Pending approval, Closed) are the Buyer's on a project order and the Store Controller's on a Stores order (F11-2).
 - Quantities in different units are never added together: "35 l · 28 pair", the unit in the ordinary font (F11-3, F11-4).
-- A failure reads "Could not approve AFRI-0006" (F11-1); one the order was already decided or changed elsewhere closes the box and reads the order again (F11-5).
+- A failure reads "Could not approve AFRI-0006" (F11-1); once the order was already decided or changed elsewhere closes the box and reads the order again (F11-5).
 - The PDF's failure never shows a raw exception.
 
 **Where:** `frontend pages/PurchaseOrderDetail.tsx`, `frontend lib/orderUnits.ts`, `frontend components/UnitTotals.tsx`

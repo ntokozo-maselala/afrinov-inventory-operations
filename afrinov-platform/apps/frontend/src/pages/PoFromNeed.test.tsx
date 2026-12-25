@@ -289,4 +289,20 @@ describe('filled in while another order already holds the item', () => {
     expect(screen.getByLabelText('Line 2 quantity')).toHaveValue('');
     expect(screen.getByText('4 each already on AFRI-0008 (draft): nothing more is short.')).toBeInTheDocument();
   });
+
+  // A failed lookup is not an empty list: filling the whole shortfall could
+  // order again what a draft already holds, so nothing is filled in.
+  it('leaves the quantities blank when the other orders cannot be read', async () => {
+    const base = mockGet.getMockImplementation()!;
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === '/purchase-orders?kind=stores') throw { code: 'SERVICE_UNAVAILABLE', status: 503, message: 'down' };
+      return base(path);
+    });
+    form('materialIds=m-1,m-3');
+    expect(await screen.findByLabelText('Line 1 material')).toHaveValue('m-1');
+    expect(screen.getByLabelText('Line 1 quantity')).toHaveValue('');
+    expect(screen.getByLabelText('Line 2 quantity')).toHaveValue('');
+    expect(screen.getAllByText(/Other orders could not be checked for this item/)).toHaveLength(2);
+    expect(screen.getByText(/other orders could not be checked, so quantities are left blank/)).toBeInTheDocument();
+  });
 });

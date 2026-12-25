@@ -95,7 +95,11 @@ describe("a Stores order's page", () => {
 
   it('closes the box and reads the order again when someone else signed it first (F11-5)', async () => {
     page(['PROCUREMENT_MANAGER']);
-    mockPost.mockRejectedValueOnce({ code: 'INVALID_STATE', message: 'Cannot approve a PO in status APPROVED', details: { status: 'APPROVED' } });
+    // Someone else signed it while the box was open: the server now holds it approved.
+    mockPost.mockImplementationOnce(async () => {
+      po = storesOrder('APPROVED');
+      throw { code: 'INVALID_STATE', message: 'Cannot approve a PO in status APPROVED', details: { status: 'APPROVED' } };
+    });
     const reads = () => mockGet.mock.calls.filter(([p]) => p === '/purchase-orders/po-6').length;
     await waitFor(() => expect(reads()).toBe(1));
     await approve();
@@ -104,6 +108,9 @@ describe("a Stores order's page", () => {
     expect(screen.queryByText(/status APPROVED/)).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(reads()).toBe(2));
+    // The page shows the order as it stands now: approved, with nothing left to approve.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument());
+    expect(screen.getAllByText('Approved').length).toBeGreaterThan(0);
   });
 
   it('says plainly what could not be done (F11-1)', async () => {

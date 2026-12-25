@@ -258,6 +258,9 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
   // too, and the line says where they are.
   const waiting = useApi<OpenOrder[]>(preset && preset.materialIds.length > 0 ? `/purchase-orders?kind=${stores ? 'stores' : 'projects'}` : null);
   const [alreadyOrdered, setAlreadyOrdered] = useState<Record<string, string>>({});
+  // When the other orders couldn't be read, nothing is known about what they
+  // hold, so no quantity is filled in: a full shortfall could order it twice.
+  const [othersUnchecked, setOthersUnchecked] = useState(false);
   if (preset && suppliersReq.data && materialsReq.data && (preset.materialIds.length === 0 || ((reorder.data || reorder.error) && (waiting.data || waiting.error)))) {
     setPreset(null);
     const asked = (reorder.data ?? []).filter((r) => preset.materialIds.includes(r.materialId));
@@ -266,10 +269,16 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
     if (suppliers.some((s) => s.id === suggested && s.active)) chooseSupplier(suggested);
     const toOrder = new Map(asked.map((r) => [r.materialId, Number(r.reorderQuantity)]));
     const notes: Record<string, string> = {};
+    const unchecked = !!waiting.error;
+    setOthersUnchecked(unchecked);
     const presetLines = preset.materialIds
       .map((id) => materials.find((m) => m.id === id && m.active))
       .filter((m): m is Material => !!m)
       .map((m) => {
+        if (unchecked) {
+          notes[m.id] = 'Other orders could not be checked for this item, so the quantity is left for you: look for a draft or an order waiting to be signed before you fill it in.';
+          return { ...blankLine(), materialId: m.id, orderedQty: '', unitPrice: priceFrom(m.unitCost) };
+        }
         const open = openOrdersOf(waiting.data ?? [], m.id);
         const held = open.reduce((a, o) => a + o.qty, 0);
         const qty = Math.max(0, Math.round(((toOrder.get(m.id) ?? 0) - held) * 1e4) / 1e4);
@@ -462,7 +471,9 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
           </div>
           {lines.length === 0 && <p className="text-meta italic">No lines yet.</p>}
           {filledFromLink && (
-            <p className="text-meta mb-2">Filled in from what needs ordering: quantities bring each item up to its Required Stock, less what other orders already hold, and prices start from unit cost. Change them to what you are ordering.</p>
+            <p className="text-meta mb-2">{othersUnchecked
+              ? 'Filled in from what needs ordering, but other orders could not be checked, so quantities are left blank. Prices start from unit cost. Fill in what you are ordering.'
+              : 'Filled in from what needs ordering: quantities bring each item up to its Required Stock, less what other orders already hold, and prices start from unit cost. Change them to what you are ordering.'}</p>
           )}
           <div className={`hidden md:grid ${NEW_LINE_GRID} text-meta mb-1`}>
             <span>Material</span><span>Units</span><span>Quantity</span><span className="text-right">Unit price</span><span className="text-right">Discount %</span><span className="text-right">Subtotal</span><span>Delivery date</span><span />
