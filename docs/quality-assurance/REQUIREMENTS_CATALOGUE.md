@@ -7,14 +7,14 @@
 <td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=4fa5bd64f32f -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=4773bf3d2c33 -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 196 functional and 56 non-functional.
+rules it enforces and where it lives. 197 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -875,6 +875,20 @@ Tool check-out, check-in, and marking a held tool repaired or for write-off carr
 A tool checked in as damaged is held for repair and isn't lent until marked repaired, or written off through the write-off steps. A transfer moves the hold with it.
 
 **Where:** `modules/inventory/tool-repair.service.ts`, `tool_repairs`, `ADR-040`
+
+### TOOL-09: What the Tools screens say
+
+Each drawer's message answers the last press, and goes once anything changes (F12-1). Every figure shows its unit, in the table, the drawers, the count above the table and the messages, and figures in different units are never added together; every date reads as a day, the server's messages too.
+
+- A check-out names its tools, each once however many lines it took: "Checked out 2 each of Bearing puller set and 1 each of Spirit level"; past three tools, "4 kinds of tool (6 each · 3 m)" (F12-2).
+- A tool checked in damaged is said to be held for repair (F12-3).
+- Check in is offered only for what can come back: not for a lost tool whose write-off is waiting (F12-4).
+- The latest due date offered counts from the South African day the tool went out, as the server does (F12-5).
+- A due date in a refusal reads "24 Jan 2027", never 2027-01-24 (F12-6); quantities read "2 each", every digit the API sends kept (F12-7).
+
+**Where:** `frontend components/ToolLoanForms.tsx`, `frontend pages/Tools.tsx`, `frontend lib/toolLoans.ts`, `modules/inventory/tool-loan-terms.ts`, `shared/dates.ts`
+
+**Tested by** (traced by hand): `frontend src/pages/ToolsFindings.test.tsx`, `tool-loans.real-http.test.ts`
 
 ## REC: Recipients
 

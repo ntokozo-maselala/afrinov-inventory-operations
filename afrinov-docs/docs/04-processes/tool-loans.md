@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-009</b></td>
 <td align="center"><b><i>Process: Tool Check-out and Check-in</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-009 updated=2026-11-26 by="Ntokozo Maselala" body=8f36ecfa3b81 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-009 updated=2026-12-25 by="Ntokozo Maselala" body=26cb4190aa90 -->
 
 # Process: Tool Check-out and Check-in
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feat/loan-events-on-movements, 2026-11-02
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** feat/loan-events-on-movements, 2026-11-02; the Tools page's wording under Where it shows (F12-1 to F12-7): fix/tools-findings, 2026-12-25
 
 A tool is lent, not used up. It is checked out to a person until a due date
 and checked back in when it returns, so the store knows what is on the shelf,
@@ -127,6 +127,14 @@ coming back, or needed for longer.
   from the dates; nothing is recorded for going overdue.
 - **Tools page:** each loan's state and due date, the Due soon, Overdue and
   Needs a decision views, and Change due date for those who may change it.
+  Every figure shows its unit ("2 each"), the count above the table unit by unit
+  ("9 each · 1,5 m"), and every date reads as a day
+  ("24 Jan 2027"), in the server's refusals too. A check-out's message names
+  its tools, each once; a damaged check-in says the tool is held for repair.
+  Check in is not offered for a lost tool whose write-off is waiting. A
+  drawer's red message goes as soon as anything is changed. The latest due
+  date offered counts from the South African day the tool went out, as the
+  server does.
 - **Dashboard:** the Tools checked out card counts overdue tools and those
   that need a decision, and links to them.
 - **Recipients:** tools each recipient has out, and how many are overdue.

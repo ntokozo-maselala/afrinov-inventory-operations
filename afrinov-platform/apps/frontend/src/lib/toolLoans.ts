@@ -3,8 +3,29 @@
 // server decides (apps/backend/src/modules/inventory/tool-loan-terms.ts); this
 // only pre-fills the form and labels what GET /tools returns.
 import { useApi } from '../hooks/useApi';
-import { formatDate, formatNumber } from './format';
+import { formatDate, formatNumber, formatQuantityText } from './format';
+import { unitTotalsText } from './orderUnits';
+import { saDay } from './dates';
 import type { LoanState, OpenLoan, ToolRepairRow } from '../api/types';
+
+/**
+ * A figure with its unit, as every tool figure is shown: "2 each", "1,5 m" (F12-7).
+ * A quantity as the API sends it keeps all its digits.
+ */
+export const withUnit = (q: number | string, unit: string): string => `${typeof q === 'string' ? formatQuantityText(q) : formatNumber(q)} ${unit}`;
+
+/** Figures of several tools, never added across units: "9 each · 1,5 m". */
+export const unitsText = (items: ReadonlyArray<{ quantity: number | string; unit: string }>): string =>
+  unitTotalsText(items.map((i) => ({ orderedQty: i.quantity, material: { unitOfMeasure: i.unit } })));
+
+/** What can still come back on a loan: what is out, less any lost one waiting for its write-off to be approved. */
+export const canComeBack = (l: Pick<OpenLoan, 'out' | 'lostWaiting'>): number => Math.round((Number(l.out) - Number(l.lostWaiting ?? 0)) * 1e4) / 1e4;
+
+/** Whether a tool has anything out that can be checked in: a lost one waiting for its write-off can't (F12-4). */
+export const anyToCheckIn = (loans: ReadonlyArray<Pick<OpenLoan, 'out' | 'lostWaiting'>>): boolean => loans.some((l) => canComeBack(l) > 0);
+
+/** The South African day a loan went out, as the server counts the longest loan from it (F12-5). */
+export const outDayOf = (checkedOutAt: string): string => saDay(new Date(checkedOutAt));
 
 /**
  * A tool write-off that is open, and where it stands (ADR-045): waiting for
@@ -16,13 +37,14 @@ export interface ToolWriteOffState { text: string; tone: 'warning' | 'neutral'; 
 const WRITE_OFFS = '/stock/write-offs';
 
 /** A loan's lost tools whose write-off is open, waiting and sent back apart; none when nothing is open. */
-export function lostWriteOffStates(loan: Pick<OpenLoan, 'lostWaiting' | 'lostSentBack'>): ToolWriteOffState[] {
+export function lostWriteOffStates(loan: Pick<OpenLoan, 'lostWaiting' | 'lostSentBack'>, unit?: string): ToolWriteOffState[] {
   const open = Number(loan.lostWaiting ?? 0);
   const sentBack = Math.min(Number(loan.lostSentBack ?? 0), open);
   const waiting = Math.round((open - sentBack) * 1e4) / 1e4;
   const out: ToolWriteOffState[] = [];
-  if (waiting > 0) out.push({ text: `${formatNumber(waiting)} lost: write-off waiting for approval`, tone: 'neutral', to: `${WRITE_OFFS}?status=PENDING` });
-  if (sentBack > 0) out.push({ text: `${formatNumber(sentBack)} lost: write-off sent back for changes`, tone: 'warning', to: `${WRITE_OFFS}?status=CHANGES_REQUESTED` });
+  const figure = (n: number) => (unit ? withUnit(n, unit) : formatNumber(n));
+  if (waiting > 0) out.push({ text: `${figure(waiting)} lost: write-off waiting for approval`, tone: 'neutral', to: `${WRITE_OFFS}?status=PENDING` });
+  if (sentBack > 0) out.push({ text: `${figure(sentBack)} lost: write-off sent back for changes`, tone: 'warning', to: `${WRITE_OFFS}?status=CHANGES_REQUESTED` });
   return out;
 }
 

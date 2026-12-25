@@ -1,6 +1,6 @@
 // South African days (system audit G2, ADR-041): UTC+2 all year.
 import { describe, it, expect } from 'vitest';
-import { dayRange, saDayOf, saDayStart, saMonth, saMonthRange, saToday, saYear } from './dates.js';
+import { dayRange, dayText, saDayOf, saDayStart, saMonth, saMonthRange, saToday, saYear } from './dates.js';
 
 describe('South African days', () => {
   it('start at midnight in South Africa, 22:00 UTC the day before', () => {
@@ -19,5 +19,10 @@ describe('South African days', () => {
 
   it('filter whole South African days, the last one included', () => {
     expect(dayRange('2026-10-01', '2026-10-31')).toEqual({ gte: new Date('2026-10-01T00:00:00+02:00'), lt: new Date('2026-11-01T00:00:00+02:00') });
+  });
+
+  it('read a day as the app shows it, the same day wherever it is read (F12-6)', () => {
+    expect(dayText('2027-01-24')).toBe('24 Jan 2027');
+    expect(dayText('2026-12-01')).toBe('01 Dec 2026');
   });
 });

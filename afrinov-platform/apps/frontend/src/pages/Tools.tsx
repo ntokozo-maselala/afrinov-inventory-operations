@@ -18,13 +18,13 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { ChangeDueDateForm, CheckInForm, CheckOutForm, LoanDue, RepairForm } from '../components/ToolLoanForms';
 import { usePermissions } from '../hooks/usePermissions';
-import { formatDate, formatNumber } from '../lib/format';
+import { formatDate, formatQuantityText } from '../lib/format';
 import { lendable, type OpenLoan, type ToolRepairRow, type ToolRow } from '../api/types';
 import { StaleDataNotice } from '../components/StaleDataNotice';
 import { Badge } from '../components/Badge';
 import { HandoverPanel, type HandoverSlip } from '../components/HandoverPanel';
 import { describeReceipt, isConfirmed, useReceiptMode } from '../lib/receipts';
-import { formatDay, lostWriteOffStates, repairWriteOffState, type ToolWriteOffState } from '../lib/toolLoans';
+import { anyToCheckIn, formatDay, lostWriteOffStates, repairWriteOffState, unitsText, withUnit, type ToolWriteOffState } from '../lib/toolLoans';
 import { NoAccess } from '../components/NoAccess';
 import { useAuth } from '../auth';
 import { reportsFallback } from '../lib/clientRole';
@@ -42,7 +42,8 @@ const VIEWS: Array<{ value: string; label: string; loans?: (l: OpenLoan) => bool
 /** What can be lent of a tool, across its locations. */
 const canLendAny = (t: ToolRow) => t.locations.some((l) => lendable(l) > 0);
 
-const sumOut = (loans: OpenLoan[]) => loans.reduce((n, l) => n + Number(l.out), 0);
+/** What is out on these loans, unit by unit, never added across units (F12-7); empty when nothing is. */
+const outText = (loans: Array<{ loan: OpenLoan; unit: string }>) => unitsText(loans.map(({ loan, unit }) => ({ quantity: loan.out, unit })));
 
 export function Tools() {
   // GET /tools needs view:reports: HR and Supervisor are told so, and nothing is read.
@@ -91,10 +92,10 @@ function ToolsView() {
     const latest = (t: ToolRow) => Math.max(...t.loans.filter(loanFilter).map((l) => l.daysLate));
     return [...rows].sort((a, b) => latest(b) - latest(a));
   }, [all, q, view, loanFilter]);
-  const allLoans = all.flatMap((t) => t.loans);
-  const out = sumOut(allLoans);
-  const overdue = sumOut(allLoans.filter((l) => l.overdue));
-  const decide = sumOut(allLoans.filter((l) => l.state === 'NEEDS_DECISION'));
+  const allLoans = all.flatMap((t) => t.loans.map((loan) => ({ loan, unit: t.unitOfMeasure })));
+  const out = outText(allLoans);
+  const overdue = outText(allLoans.filter(({ loan }) => loan.overdue));
+  const decide = outText(allLoans.filter(({ loan }) => loan.state === 'NEEDS_DECISION'));
 
   function done(summary: string, slip?: HandoverSlip) {
     setCheckingOut(null);
@@ -122,11 +123,11 @@ function ToolsView() {
       header: 'In store',
       render: (t) => (
         <div>
-          <span className="font-mono">{formatNumber(Number(t.inStore))}</span>
-          {t.locations.length > 0 && <div className="text-xs text-surface-500">{t.locations.map((l) => (t.locations.length > 1 ? `${l.locationName} (${formatNumber(Number(l.quantity))})` : l.locationName)).join(', ')}</div>}
+          <span className="font-mono">{formatQuantityText(t.inStore)}</span> <span className="text-xs text-surface-500">{t.unitOfMeasure}</span>
+          {t.locations.length > 0 && <div className="text-xs text-surface-500">{t.locations.map((l) => (t.locations.length > 1 ? `${l.locationName} (${withUnit(l.quantity, t.unitOfMeasure)})` : l.locationName)).join(', ')}</div>}
           {(t.repairs ?? []).map((r) => (
             <div key={r.id} className="mt-1 text-xs">
-              <Badge tone="warning" title={r.note ?? undefined}>{formatNumber(Number(r.quantity))} held for repair</Badge>
+              <Badge tone="warning" title={r.note ?? undefined}>{withUnit(r.quantity, t.unitOfMeasure)} held for repair</Badge>
               <span className="text-surface-500"> · {r.locationName}{r.note ? ` · ${r.note}` : ''}</span>
               {repairWriteOffState(r)
                 ? <WriteOffStateLink state={repairWriteOffState(r)!} label={`${t.name} at ${r.locationName}`} />
@@ -152,8 +153,8 @@ function ToolsView() {
             {t.loans.map((l) => (
               <li key={l.loanId}>
                 <span className="font-medium">{l.recipientName ?? 'Not recorded'}</span>
-                <span className="text-surface-500"> · {formatNumber(Number(l.out))} since {formatDate(l.checkedOutAt)}{l.projectNumber ? ` · ${l.projectNumber}` : ''}</span>
-                {lostWriteOffStates(l).map((s) => <WriteOffStateLink key={s.to} state={s} label={`${t.name} with ${l.recipientName ?? 'its borrower'}`} />)}
+                <span className="text-surface-500"> · {withUnit(l.out, t.unitOfMeasure)} since {formatDate(l.checkedOutAt)}{l.projectNumber ? ` · ${l.projectNumber}` : ''}</span>
+                {lostWriteOffStates(l, t.unitOfMeasure).map((s) => <WriteOffStateLink key={s.to} state={s} label={`${t.name} with ${l.recipientName ?? 'its borrower'}`} />)}
                 <div className="flex flex-wrap items-center gap-2">
                   <LoanDue loan={l} />
                   <LoanReceipt loan={l} canConfirm={canLend} onConfirm={() => setHandover({ slip: loanSlip(all, l), later: true })} />
@@ -176,15 +177,16 @@ function ToolsView() {
       render: (t: ToolRow) => (
         <div className="flex justify-end gap-2">
           {canLendAny(t) && <Button size="sm" variant="secondary" onClick={() => setCheckingOut({ start: t })}>Check out</Button>}
-          {t.loans.length > 0 && <Button size="sm" variant="secondary" onClick={() => setCheckingIn(t)}>Check in</Button>}
+          {/* Not while all that is out is a lost tool waiting for its write-off (F12-4). */}
+          {anyToCheckIn(t.loans) && <Button size="sm" variant="secondary" onClick={() => setCheckingIn(t)}>Check in</Button>}
         </div>
       ),
     }] : []),
   ];
 
-  const summary = [`${filtered.length} of ${all.length} tools`, `${formatNumber(out)} out`];
-  if (overdue) summary.push(`${formatNumber(overdue)} overdue`);
-  if (decide) summary.push(`${formatNumber(decide)} need${decide === 1 ? 's' : ''} a decision`);
+  const summary = [`${filtered.length} of ${all.length} tools`, out ? `${out} out` : 'none out'];
+  if (overdue) summary.push(`${overdue} overdue`);
+  if (decide) summary.push(`${decide} to decide on`);
 
   return (
     <div>
