@@ -4,7 +4,9 @@
 // Stock Inventory": Product ID, Item Name, Rack, Stock Used In QTY, Stock In
 // Value Ex VAT).
 import ExcelJS from 'exceljs';
-import type { MonthEndReport } from './month-end.service.js';
+import type { MonthEndProject, MonthEndReport } from './month-end.service.js';
+import { saDayOf } from '../../shared/dates.js';
+import { monthLabel } from './month-close.service.js';
 
 /** Sheet names as the workbook shortens them (Excel allows 31 characters). */
 const SHEET: Record<string, { summary: string; used: string; label: string; title: string }> = {
@@ -36,6 +38,29 @@ export function periodLabel(r: Pick<MonthEndReport, 'month' | 'from' | 'to'>): s
   return r.from === r.to ? dayLabel(r.from) : `${dayLabel(r.from)} to ${dayLabel(r.to)}`;
 }
 
+/** How the figures are valued: kept, live, or live with some months' use at kept costs (F15-2, F15-7). */
+export function valuationNote(r: Pick<MonthEndReport, 'closed' | 'keptMonths'>): string {
+  // The close date is the South African day it was closed on, as the page shows it.
+  if (r.closed) return `as kept when the month was closed on ${saDayOf(new Date(r.closed.closedAt))} by ${r.closed.closedBy}`;
+  const kept = r.keptMonths ?? [];
+  if (kept.length > 0) return `stock at unit prices now; stock used in ${kept.map(monthLabel).join(', ')} at the unit prices kept when ${kept.length === 1 ? 'it was' : 'they were'} closed`;
+  return 'at unit prices now';
+}
+
+const STATUS_WORD: Record<string, string> = { PLANNING: 'planning', ACTIVE: 'active', ON_HOLD: 'on hold', COMPLETED: 'completed', CANCELLED: 'cancelled' };
+
+/** "1369 · Plant upgrade (completed)": its status at the end of the period, and today's when that differs (F15-11). */
+export function projectLabel(p: MonthEndProject): string {
+  if (!p.projectNumber) return 'No project yet';
+  const word = (s: string | null | undefined) => (s ? STATUS_WORD[s] ?? s.toLowerCase() : '');
+  const then = p.status === 'COMPLETED' || p.status === 'CANCELLED' || p.statusNow ? word(p.status) : '';
+  const status = p.statusNow ? `${then} then; ${word(p.statusNow)} now` : then;
+  return `${p.projectNumber}${p.name ? ` · ${p.name}` : ''}${status ? ` (${status})` : ''}`;
+}
+
+/** "2 on loan at the end: counted towards Required Stock, not in Current Stock or value." (F15-4) */
+export const onLoanNote = (n: number) => `${n} on loan at the end: counted towards Required Stock, not in Current Stock or value.`;
+
 /** Apply bold, wrapped header styling and gray cell fills to the supplied row. */
 function headerRow(row: ExcelJS.Row) {
   row.font = { bold: true };
@@ -56,23 +81,26 @@ export async function buildMonthEndXlsx(r: MonthEndReport): Promise<Buffer> {
 
   // ── Overview ──────────────────────────────────────────────────────────
   const ov = wb.addWorksheet('Overview');
-  ov.columns = [{ width: 32 }, { width: 10 }, { width: 10 }, { width: 18 }, { width: 10 }, { width: 10 }, { width: 18 }];
+  ov.columns = [{ width: 32 }, { width: 10 }, { width: 10 }, { width: 18 }, { width: 10 }, { width: 10 }, { width: 18 }, { width: 16 }];
   ov.getCell('A1').value = `Stock report, ${periodLabel(r)}`;
   ov.getCell('A1').font = { bold: true, size: 16, color: { argb: 'FFE3001B' } };
   ov.getCell('A2').value = `Stock as at the end of ${asAt}; stock used from ${r.from} to ${r.to}. `
     // A closed month says its figures were kept; any other period, that it is valued at today's prices (system audit G1).
-    + `Values excl. VAT, ${r.currency}, ${r.closed ? `as kept when the month was closed on ${r.closed.closedAt.slice(0, 10)}` : 'at unit prices now'}. URGENT below ${r.bands.urgentBelowPercent}% of Required Stock, `
+    + `Values excl. VAT, ${r.currency}, ${valuationNote(r)}. Items without a unit price add nothing to a value. URGENT below ${r.bands.urgentBelowPercent}% of Required Stock, `
     + `WARNING below ${r.bands.warningBelowPercent}%.`;
   ov.getCell('A2').font = { italic: true, color: { argb: 'FF555555' } };
   const oh = ov.getRow(4);
-  oh.values = ['Category', 'Items', 'In stock', `Stock value (${r.currency})`, 'Urgent', 'Warning', `Used in period (${r.currency})`];
+  oh.values = ['Category', 'Items', 'In stock', `Stock value (${r.currency})`, 'Urgent', 'Warning', `Used in period (${r.currency})`, 'Without a price'];
   headerRow(oh);
   for (const c of r.categories) {
-    const row = ov.addRow([SHEET[c.category]?.label ?? c.category, c.items.length, c.itemsInStock, c.value, c.urgent, c.warning, c.usedValue]);
+    // Items without a price add R 0: the row says how many (F15-3). A month kept before this has no count.
+    const unpriced = (c.unpriced ?? 0) + (c.usedUnpriced ?? 0);
+    const row = ov.addRow([SHEET[c.category]?.label ?? c.category, c.items.length, c.itemsInStock, c.value, c.urgent, c.warning, c.usedValue, unpriced || null]);
     row.getCell(4).numFmt = MONEY;
     row.getCell(7).numFmt = MONEY;
   }
-  const ot = ov.addRow(['Total', r.total.items, r.total.itemsInStock, r.total.value, r.total.urgent, r.total.warning, r.total.usedValue]);
+  const totalUnpriced = (r.total.unpriced ?? 0) + (r.total.usedUnpriced ?? 0);
+  const ot = ov.addRow(['Total', r.total.items, r.total.itemsInStock, r.total.value, r.total.urgent, r.total.warning, r.total.usedValue, totalUnpriced || null]);
   ot.font = { bold: true };
   ot.getCell(4).numFmt = MONEY;
   // Project material still in the store at the end of the period, held for a
@@ -83,9 +111,7 @@ export async function buildMonthEndXlsx(r: MonthEndReport): Promise<Buffer> {
     const ph = ov.addRow(['Project material still in the store', 'Items', 'In stock', `Stock value (${r.currency})`]);
     headerRow(ph);
     for (const p of held) {
-      const closed = p.status === 'COMPLETED' ? ' (completed)' : p.status === 'CANCELLED' ? ' (cancelled)' : '';
-      const label = p.projectNumber ? `${p.projectNumber}${p.name ? ` · ${p.name}` : ''}${closed}` : 'No project yet';
-      ov.addRow([label, p.items, p.itemsInStock, p.value]).getCell(4).numFmt = MONEY;
+      ov.addRow([projectLabel(p), p.items, p.itemsInStock, p.value]).getCell(4).numFmt = MONEY;
     }
   }
   ot.getCell(7).numFmt = MONEY;
@@ -97,21 +123,21 @@ export async function buildMonthEndXlsx(r: MonthEndReport): Promise<Buffer> {
     const ws = wb.addWorksheet(names.summary, { views: [{ state: 'frozen', ySplit: 4 }] });
     ws.columns = [
       { width: 7 }, { width: 14 }, { width: 44 }, { width: 18 }, { width: 10 }, { width: 10 },
-      { width: 14 }, { width: 10 }, { width: 12 }, { width: 11 }, { width: 11 },
+      { width: 14 }, { width: 10 }, { width: 12 }, { width: 11 }, { width: 11 }, { width: 8 },
     ];
     ws.getCell('B2').value = c.value;
     ws.getCell('B2').numFmt = MONEY;
     ws.getCell('B2').font = { bold: true, size: 14 };
-    ws.getCell('B3').value = `${names.title} — as at ${asAt}`;
+    ws.getCell('B3').value = `${names.title} — as at ${asAt}${c.onLoan ? `. ${onLoanNote(c.onLoan)}` : ''}`;
     ws.getCell('B3').font = { bold: true };
     const sh = ws.getRow(4);
     sh.values = ['S.N #:', 'Product ID', 'Item Name', 'Location', 'Required Stock', 'Current Stock', 'Stock Value VAT Exl',
-      '% In Stock Re-Up', 'Unit Price Ex VAT', 'Re Order IN QTY', 'URGENCY'];
+      '% In Stock Re-Up', 'Unit Price Ex VAT', 'Re Order IN QTY', 'URGENCY', 'Unit'];
     headerRow(sh);
     c.items.forEach((i, n) => {
       // Projects material names its project: "[1369] Pipe", or "[no project] Plate".
       const name = c.category === 'PROJECT_MATERIAL' ? `[${i.project ?? 'no project'}] ${i.name}` : i.name;
-      const row = ws.addRow([n + 1, i.sku, name, i.location, i.requiredStock, i.currentStock, i.value, i.percentOfRequired, i.unitCost, i.reorderQuantity, URGENCY[i.status]]);
+      const row = ws.addRow([n + 1, i.sku, name, i.location, i.requiredStock, i.currentStock, i.value, i.percentOfRequired, i.unitCost, i.reorderQuantity, URGENCY[i.status], i.unit ?? '']);
       for (const k of [5, 6, 10]) row.getCell(k).numFmt = QTY;
       row.getCell(7).numFmt = MONEY;
       row.getCell(8).numFmt = '0%';
@@ -122,18 +148,18 @@ export async function buildMonthEndXlsx(r: MonthEndReport): Promise<Buffer> {
 
     // ── Used: as the workbook's Stock Report sheets ──────────────────────
     const wu = wb.addWorksheet(names.used, { views: [{ state: 'frozen', ySplit: 5 }] });
-    wu.columns = [{ width: 14 }, { width: 44 }, { width: 18 }, { width: 14 }, { width: 16 }];
+    wu.columns = [{ width: 14 }, { width: 44 }, { width: 18 }, { width: 14 }, { width: 16 }, { width: 8 }];
     wu.getCell('A3').value = c.usedValue;
     wu.getCell('A3').numFmt = MONEY;
     wu.getCell('A3').font = { bold: true, size: 14 };
     wu.getCell('A4').value = `Used Stock Inventory — ${r.from} to ${r.to}`;
     wu.getCell('A4').font = { bold: true };
     const uh = wu.getRow(5);
-    uh.values = ['Product ID', 'Item Name', 'Rack', 'Stock Used In QTY', 'Stock In Value Ex VAT'];
+    uh.values = ['Product ID', 'Item Name', 'Rack', 'Stock Used In QTY', 'Stock In Value Ex VAT', 'Unit'];
     headerRow(uh);
     if (c.used.length === 0) wu.addRow(['', 'Nothing was used in this period.']);
     for (const u of c.used) {
-      const row = wu.addRow([u.sku, u.name, u.location, u.used, u.value]);
+      const row = wu.addRow([u.sku, u.name, u.location, u.used, u.value, u.unit ?? '']);
       row.getCell(4).numFmt = QTY;
       row.getCell(5).numFmt = MONEY;
     }

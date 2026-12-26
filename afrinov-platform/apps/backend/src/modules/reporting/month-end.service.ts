@@ -18,6 +18,35 @@ import { ConsumptionService, parseRange } from './consumption.service.js';
 import { saDayOf, saMonth, saMonthRange, saToday } from '../../shared/dates.js';
 import { MonthCloseService, type ClosedMonth } from './month-close.service.js';
 
+/** The last day of a YYYY-MM month, as YYYY-MM-DD. */
+const lastDayOf = (month: string) => { const [y, m] = month.split('-').map(Number) as [number, number]; return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+
+/**
+ * Each project's status at a time, from its audit records (F15-11): the last
+ * status recorded before it, else the status before the first change after it.
+ * A project with no record then keeps today's status.
+ */
+export async function projectStatusesAt(projectNumbers: readonly string[], at: Date): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (projectNumbers.length === 0) return out;
+  const rows = await prisma.auditLogEntry.findMany({
+    where: { entityType: 'Project', entityId: { in: [...projectNumbers] } },
+    orderBy: { createdAt: 'asc' },
+    select: { entityId: true, createdAt: true, before: true, after: true },
+  });
+  const statusIn = (j: unknown): string | undefined => {
+    const s = (j as { status?: unknown } | null)?.status;
+    return typeof s === 'string' ? s : undefined;
+  };
+  for (const p of projectNumbers) {
+    const mine = rows.filter((r) => r.entityId === p);
+    const before = mine.filter((r) => r.createdAt < at).map((r) => statusIn(r.after)).filter((s): s is string => !!s);
+    const then = before.length > 0 ? before[before.length - 1] : statusIn(mine.find((r) => r.createdAt >= at)?.before);
+    if (then) out.set(p, then);
+  }
+  return out;
+}
+
 export interface MonthEndItem {
   sku: string;
   name: string;
@@ -35,6 +64,13 @@ export interface MonthEndItem {
   status: StockStatus;
   /** Projects material: its project, null until assigned; null for Stores. */
   project: string | null;
+  /** The item's unit, as on its record (F15-10). Missing from a month closed before units were kept. */
+  unit?: string;
+  /**
+   * Tools out on loan at the end (Stores stock): counted towards Required Stock,
+   * so in percentOfRequired and reorderQuantity, but not in currentStock or value (F15-4).
+   */
+  onLoan?: number;
 }
 
 /** Projects material per project at the end of the range (materials sections roadmap, Phase 4). */
@@ -42,13 +78,16 @@ export interface MonthEndProject {
   /** Null for Projects material with no project yet. */
   projectNumber: string | null;
   name: string | null;
+  /** Its status at the end of the period (F15-11): today's for a period running to today. */
   status: string | null;
+  /** Its status today, when that differs from status. */
+  statusNow?: string | null;
   items: number;
   itemsInStock: number;
   value: number;
 }
 
-export interface MonthEndUsed { sku: string; name: string; location: string; used: number; value: number | null }
+export interface MonthEndUsed { sku: string; name: string; location: string; used: number; value: number | null; unit?: string }
 
 export interface MonthEndCategory {
   category: MaterialCategory;
@@ -59,6 +98,12 @@ export interface MonthEndCategory {
   itemsInStock: number;
   used: MonthEndUsed[];
   usedValue: number;
+  /** Items in stock without a unit price, not in value (F15-3). */
+  unpriced?: number;
+  /** Items used without a unit price, not in usedValue. */
+  usedUnpriced?: number;
+  /** Tools out on loan at the end: counted towards Required Stock, not in stock or value (F15-4). */
+  onLoan?: number;
 }
 
 export interface MonthEndReport {
@@ -72,7 +117,12 @@ export interface MonthEndReport {
   categories: MonthEndCategory[];
   /** Projects material per project, completed and cancelled projects included. */
   projects: MonthEndProject[];
-  total: { items: number; itemsInStock: number; value: number; urgent: number; warning: number; usedValue: number };
+  total: { items: number; itemsInStock: number; value: number; urgent: number; warning: number; usedValue: number; unpriced?: number; usedUnpriced?: number; onLoan?: number };
+  /**
+   * Closed months inside a live period (F15-2): its stock is at today's unit
+   * costs, but its stock used in these months is at the costs kept when they closed.
+   */
+  keptMonths?: string[];
   /**
    * How it is valued (system audit G1): CLOSED, the figures kept when the month
    * was closed; TODAY, quantities from the ledger at today's unit costs.
@@ -177,7 +227,10 @@ export const MonthEndService = {
       const kept = await MonthCloseService.kept(month);
       if (kept) return { ...kept.report, valuedAt: 'CLOSED', closed: kept.closed };
     }
-    return { ...(await liveReport(month, from, to, end)), valuedAt: 'TODAY', closed: null };
+    // Stock used in a closed month is valued at its kept costs, so the page can say which (F15-2).
+    const keptMonths = (await MonthCloseService.list()).map((c) => c.month)
+      .filter((m) => `${m}-01` <= to && lastDayOf(m) >= from).sort();
+    return { ...(await liveReport(month, from, to, end)), valuedAt: 'TODAY', closed: null, keptMonths };
   },
 };
 
@@ -185,7 +238,7 @@ export const MonthEndService = {
 async function liveReport(month: string | null, from: string, to: string, end: Date): Promise<MonthEndReport> {
     const [balances, materials, bands, currency, consumption] = await Promise.all([
       prisma.inventoryTransaction.groupBy({ by: ['materialId', 'locationId', 'heldForProject'], where: { postedAt: { lt: end } }, _sum: { quantity: true } }),
-      prisma.material.findMany({ select: { id: true, sku: true, name: true, category: true, requiredStock: true, unitCost: true, active: true, projectNumber: true, project: { select: { name: true, status: true } } } }),
+      prisma.material.findMany({ select: { id: true, sku: true, name: true, category: true, requiredStock: true, unitCost: true, unitOfMeasure: true, active: true, projectNumber: true, project: { select: { name: true, status: true } } } }),
       getStatusBands(),
       SettingsService.getValue<string>('general.defaultCurrency'),
       ConsumptionService.report({ from, to }),
@@ -223,7 +276,8 @@ async function liveReport(month: string | null, from: string, to: string, end: D
       const required = forProject ? 0 : Number(m.requiredStock);
       const unitCost = m.unitCost === null ? null : Number(m.unitCost);
       // Current Stock is what is on the shelf; a tool out on loan (Stores stock) still counts as owned.
-      const owned = round4(current + (holders.includes(STORES) ? Number(onLoan.get(m.id) ?? 0) : 0));
+      const lent = holders.includes(STORES) ? round4(Number(onLoan.get(m.id) ?? 0)) : 0;
+      const owned = round4(current + lent);
       const s = classifyItem(owned, required, bands);
       return {
         sku: m.sku,
@@ -237,6 +291,8 @@ async function liveReport(month: string | null, from: string, to: string, end: D
         reorderQuantity: required > 0 ? round4(required - owned) : null,
         status: s.status,
         project,
+        unit: m.unitOfMeasure,
+        onLoan: lent,
       };
     };
 
@@ -275,7 +331,7 @@ async function liveReport(month: string | null, from: string, to: string, end: D
         .filter((i) => i.category === category)
         .map((i) => {
           const id = skuToId.get(i.sku) ?? '';
-          return { sku: i.sku, name: i.name, location: whereKept(placesOf(held.get(id), holdersOf(id))), used: i.used, value: i.value };
+          return { sku: i.sku, name: i.name, location: whereKept(placesOf(held.get(id), holdersOf(id))), used: i.used, value: i.value, unit: i.unitOfMeasure };
         })
         .sort((a, b) => a.sku.localeCompare(b.sku, undefined, { numeric: true }));
       if (items.length === 0 && used.length === 0) continue;
@@ -288,6 +344,9 @@ async function liveReport(month: string | null, from: string, to: string, end: D
         itemsInStock: items.filter((i) => i.currentStock > 0).length,
         used,
         usedValue: round2(used.reduce((a, u) => a + (u.value ?? 0), 0)),
+        unpriced: items.filter((i) => i.value === null && i.currentStock !== 0).length,
+        usedUnpriced: used.filter((u) => u.value === null && u.used !== 0).length,
+        onLoan: round4(items.reduce((a, i) => a + (i.onLoan ?? 0), 0)),
       });
     }
 
@@ -304,10 +363,16 @@ async function liveReport(month: string | null, from: string, to: string, end: D
         projectInfo.set(p.projectNumber, p);
       }
     }
+    // A period that ended before today shows each project's status then (F15-11).
+    const then = end.getTime() <= Date.now()
+      ? await projectStatusesAt([...new Set(projectItems.flatMap((i) => (i.project ? [i.project] : [])))], end)
+      : new Map<string, string>();
     for (const i of projectItems) {
       const key = i.project ?? '';
       const info = i.project ? projectInfo.get(i.project) : undefined;
-      const p = projects.get(key) ?? { projectNumber: i.project, name: info?.name ?? null, status: info?.status ?? null, items: 0, itemsInStock: 0, value: 0 };
+      const now = info?.status ?? null;
+      const status = (i.project ? then.get(i.project) : undefined) ?? now;
+      const p = projects.get(key) ?? { projectNumber: i.project, name: info?.name ?? null, status, ...(status !== now ? { statusNow: now } : {}), items: 0, itemsInStock: 0, value: 0 };
       p.items++;
       if (i.currentStock > 0) p.itemsInStock++;
       p.value = round2(p.value + (i.value ?? 0));
@@ -330,6 +395,9 @@ async function liveReport(month: string | null, from: string, to: string, end: D
         urgent: categories.reduce((a, c) => a + c.urgent, 0),
         warning: categories.reduce((a, c) => a + c.warning, 0),
         usedValue: round2(categories.reduce((a, c) => a + c.usedValue, 0)),
+        unpriced: categories.reduce((a, c) => a + (c.unpriced ?? 0), 0),
+        usedUnpriced: categories.reduce((a, c) => a + (c.usedUnpriced ?? 0), 0),
+        onLoan: round4(categories.reduce((a, c) => a + (c.onLoan ?? 0), 0)),
       },
     };
 }

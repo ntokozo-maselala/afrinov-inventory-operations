@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-26 by="Ntokozo Maselala" body=0dd8fb044d17 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-26 by="Ntokozo Maselala" body=724b8f2fc576 -->
 
 # Requirements catalogue
 
@@ -1336,10 +1336,17 @@ For a month, week or any range of days: per category, stock on hand, value, shar
 
 - Days and months are South African (UTC+2 all year).
 - Stock is rebuilt from the ledger as it stood at the end of the range.
-- An Admin closes a month that is over: its report is kept with every unit cost then, and a closed month is valued at those costs. Reopening needs a reason.
+- An Admin closes a month that is over, after confirming: its report is kept with every unit cost then, and a closed month is valued at those costs. Reopening needs a reason. A month closed meanwhile by someone else reloads as closed instead of offering Close again.
+- A live range over closed months says its stock used in them is at their kept costs; the page lists the closed months, each opening its kept report.
+- An item without a price adds nothing to a value, and each value says how many it leaves out; tools on loan count towards Required Stock but not in stock or value, and the report says so.
+- A past period shows each project's status at its end, and today's beside it when that has changed.
+- The PDF gives % In Stock as a percentage and says when its figures were kept; both downloads give each quantity's unit, and the Excel file dates a close by its South African day.
+- Someone without reports:view is told so instead of seeing the page.
 - A range that hasn't started yet is refused.
 
-**Where:** `modules/reporting/month-end.service.ts`, `modules/reporting/month-close.service.ts`, `shared/dates.ts`, `ADR-041`
+**Where:** `modules/reporting/month-end.service.ts`, `modules/reporting/month-close.service.ts`, `modules/reporting/month-end-export.ts`, `shared/dates.ts`, `frontend pages/MonthEnd.tsx`, `ADR-041`
+
+**Tested by** (traced by hand): `frontend src/pages/MonthEnd.test.tsx`, `frontend src/api/exportMonthEnd.test.ts`, `month-end.service.test.ts`, `month-end.test.ts`, `month-end.real-http.test.ts`
 
 ### RPT-04: Procurement savings
 

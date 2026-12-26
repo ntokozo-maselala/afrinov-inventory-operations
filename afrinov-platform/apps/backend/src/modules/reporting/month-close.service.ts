@@ -14,6 +14,9 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export interface ClosedMonth { month: string; closedAt: string; closedBy: string }
 
+/** "September 2026" for 2026-09, as a person reads it (F15-6). */
+export const monthLabel = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 export const MonthCloseService = {
   /** Closed months, newest first. */
   async list(): Promise<ClosedMonth[]> {
@@ -51,7 +54,7 @@ export const MonthCloseService = {
   async close(month: string, actorId: string, report: (month: string) => Promise<MonthEndReport>, now = new Date()): Promise<ClosedMonth> {
     if (!MONTH.test(month)) throw Errors.validation('Month must be YYYY-MM');
     if (month >= saMonth(now)) throw Errors.validation('A month is closed once it is over.');
-    if (await prisma.monthClose.findUnique({ where: { month }, select: { month: true } })) throw Errors.conflict(`${month} is closed already.`);
+    if (await prisma.monthClose.findUnique({ where: { month }, select: { month: true } })) throw Errors.conflict(`${monthLabel(month)} is closed already.`);
     const kept = await report(month);
     const materials = await prisma.material.findMany({ select: { id: true, unitCost: true } });
     try {
@@ -68,7 +71,7 @@ export const MonthCloseService = {
       });
       return { month, closedAt: row.closedAt.toISOString(), closedBy: row.closedBy.name };
     } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw Errors.conflict(`${month} is closed already.`);
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw Errors.conflict(`${monthLabel(month)} is closed already.`);
       throw err;
     }
   },

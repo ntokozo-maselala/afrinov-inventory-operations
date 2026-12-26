@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import ExcelJS from 'exceljs';
 import { monthRange, reportRange, wholeMonth, type MonthEndReport } from './month-end.service.js';
-import { buildMonthEndXlsx, monthEndFilename, periodLabel } from './month-end-export.js';
+import { buildMonthEndXlsx, monthEndFilename, periodLabel, projectLabel, valuationNote } from './month-end-export.js';
 
 describe('month range', () => {
   const now = new Date('2026-10-09T10:00:00Z');
@@ -87,6 +87,51 @@ const REPORT: MonthEndReport = {
   total: { items: 3, itemsInStock: 2, value: 5489.25, urgent: 1, warning: 0, usedValue: 1051.25 },
 };
 
+describe('stock report notes', () => {
+  // F15-7: closed at 00:40 on 1 December in South Africa is 30 November in UTC.
+  it('gives a closed month the South African day it was closed, and who closed it', () => {
+    expect(valuationNote({ closed: { month: '2026-11', closedAt: '2026-11-30T22:40:00.000Z', closedBy: 'Kagiso Mahlangu' } }))
+      .toBe('as kept when the month was closed on 2026-12-01 by Kagiso Mahlangu');
+  });
+
+  // F15-2: a live range over closed months says which months' use is at kept prices.
+  it('says which closed months a live range values at kept prices', () => {
+    expect(valuationNote({ closed: null, keptMonths: [] })).toBe('at unit prices now');
+    expect(valuationNote({ closed: null, keptMonths: ['2026-10', '2026-11'] }))
+      .toBe('stock at unit prices now; stock used in October 2026, November 2026 at the unit prices kept when they were closed');
+  });
+
+  // F15-11: the status at the end of the period, and today's when it differs.
+  it('labels a project with its status then and now', () => {
+    const p = { projectNumber: 'SAMPLE-730', name: 'Chute repair', items: 1, itemsInStock: 1, value: 1 };
+    expect(projectLabel({ ...p, status: 'COMPLETED' })).toBe('SAMPLE-730 · Chute repair (completed)');
+    expect(projectLabel({ ...p, status: 'ACTIVE' })).toBe('SAMPLE-730 · Chute repair');
+    expect(projectLabel({ ...p, status: 'ACTIVE', statusNow: 'COMPLETED' })).toBe('SAMPLE-730 · Chute repair (active then; completed now)');
+  });
+});
+
+describe('month-end workbook: what it leaves out, and units', () => {
+  const report: MonthEndReport = {
+    ...REPORT,
+    closed: { month: '2026-09', closedAt: '2026-09-30T23:30:00.000Z', closedBy: 'Kagiso Mahlangu' },
+    categories: [
+      { ...REPORT.categories[0]!, unpriced: 1, usedUnpriced: 1, items: REPORT.categories[0]!.items.map((i) => ({ ...i, unit: 'kg' })), used: [{ ...REPORT.categories[0]!.used[0]!, unit: 'kg' }] },
+      { category: 'TOOLS', items: [{ sku: 'TL-1', name: 'Grinder', location: 'Cage', requiredStock: 3, currentStock: 1, unitCost: 2100, value: 2100, percentOfRequired: 1, reorderQuantity: 0, status: 'OK', project: null, unit: 'each', onLoan: 2 }], value: 2100, urgent: 0, warning: 0, itemsInStock: 1, used: [], usedValue: 0, onLoan: 2 },
+    ],
+    total: { ...REPORT.total, unpriced: 1, usedUnpriced: 1, onLoan: 2 },
+  };
+
+  it('counts items without a price, gives units, says tools on loan, and dates the close in South Africa', async () => {
+    const wb = await load(report);
+    const ov = wb.getWorksheet('Overview')!;
+    expect(String(ov.getCell('A2').value)).toContain('closed on 2026-10-01 by Kagiso Mahlangu');
+    expect(rows(ov, 5)[0]!.at(-1)).toBe(2);
+    expect(rows(wb.getWorksheet('Stock Summary')!, 5)[0]!.at(-1)).toBe('kg');
+    expect(rows(wb.getWorksheet('Consumables Used')!, 6)[0]!.at(-1)).toBe('kg');
+    expect(String(wb.getWorksheet('Tools Summary')!.getCell('B3').value)).toContain('2 on loan at the end: counted towards Required Stock, not in Current Stock or value.');
+  });
+});
+
 async function load(report = REPORT): Promise<ExcelJS.Workbook> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load((await buildMonthEndXlsx(report)) as unknown as ExcelJS.Buffer);
@@ -103,7 +148,7 @@ describe('month-end workbook', () => {
     const wb = await load();
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Overview', 'Stock Summary', 'Consumables Used', 'Tools Summary', 'Tools Used']);
     const t = rows(wb.getWorksheet('Overview')!, 4);
-    expect(t[0]).toEqual(['Category', 'Items', 'In stock', 'Stock value (ZAR)', 'Urgent', 'Warning', 'Used in period (ZAR)']);
+    expect(t[0]).toEqual(['Category', 'Items', 'In stock', 'Stock value (ZAR)', 'Urgent', 'Warning', 'Used in period (ZAR)', 'Without a price']);
     expect(t[1]).toEqual(['Consumables', 3, 2, 5489.25, 1, 0, 1051.25]);
     expect(t[3]).toEqual(['Total', 3, 2, 5489.25, 1, 0, 1051.25]);
     expect(String(wb.getWorksheet('Overview')!.getCell('A1').value)).toBe('Stock report, September 2026');
@@ -116,11 +161,11 @@ describe('month-end workbook', () => {
     expect(String(ws.getCell('B3').value)).toMatch(/^STOCK INVENTORY/);
     const t = rows(ws, 4);
     expect(t[0]).toEqual(['S.N #:', 'Product ID', 'Item Name', 'Location', 'Required Stock', 'Current Stock', 'Stock Value VAT Exl',
-      '% In Stock Re-Up', 'Unit Price Ex VAT', 'Re Order IN QTY', 'URGENCY']);
-    expect(t[1]).toEqual([1, 'CON-0001', 'E115-7 PSF Grinding Disc', 'A-1', 100, 11, 462.55, 0.11, 42.05, 89, 'URGENT']);
+      '% In Stock Re-Up', 'Unit Price Ex VAT', 'Re Order IN QTY', 'URGENCY', 'Unit']);
+    expect(t[1]).toEqual([1, 'CON-0001', 'E115-7 PSF Grinding Disc', 'A-1', 100, 11, 462.55, 0.11, 42.05, 89, 'URGENT', '']);
     // Over the required level, Re Order IN QTY goes negative, as in the workbook.
-    expect(t[2]!.slice(8)).toEqual([30.1, -67, 'OK']);
-    expect(t[3]).toEqual([3, 'CON-0003', 'Boiler chalk', '', 0, 0, undefined, undefined, undefined, undefined, 'NOT SET']);
+    expect(t[2]!.slice(8)).toEqual([30.1, -67, 'OK', '']);
+    expect(t[3]).toEqual([3, 'CON-0003', 'Boiler chalk', '', 0, 0, undefined, undefined, undefined, undefined, 'NOT SET', '']);
     expect(ws.getRow(5).getCell(8).numFmt).toBe('0%');
   });
 
@@ -129,8 +174,8 @@ describe('month-end workbook', () => {
     expect(ws.getCell('A3').value).toBe(1051.25);
     expect(String(ws.getCell('A4').value)).toBe('Used Stock Inventory — 2026-09-01 to 2026-09-30');
     const t = rows(ws, 5);
-    expect(t[0]).toEqual(['Product ID', 'Item Name', 'Rack', 'Stock Used In QTY', 'Stock In Value Ex VAT']);
-    expect(t[1]).toEqual(['CON-0001', 'E115-7 PSF Grinding Disc', 'A-1', 25, 1051.25]);
+    expect(t[0]).toEqual(['Product ID', 'Item Name', 'Rack', 'Stock Used In QTY', 'Stock In Value Ex VAT', 'Unit']);
+    expect(t[1]).toEqual(['CON-0001', 'E115-7 PSF Grinding Disc', 'A-1', 25, 1051.25, '']);
     expect(rows((await load()).getWorksheet('Tools Used')!, 6)[0]).toEqual(['', 'Nothing was used in this period.']);
   });
 

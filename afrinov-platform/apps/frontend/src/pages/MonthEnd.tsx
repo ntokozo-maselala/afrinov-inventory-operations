@@ -12,7 +12,7 @@ import { ErrorState } from '../components/EmptyState';
 import { DownloadMenu } from '../components/DownloadMenu';
 import { formatNumber } from '../lib/format';
 import { notAfter, today as todayInSA } from '../lib/dates';
-import { api, type ApiError } from '../api/client';
+import { api, isApiError, type ApiError } from '../api/client';
 import { useIsAdmin } from '../hooks/usePermissions';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
@@ -24,6 +24,11 @@ import { heldProjects as projectsHeld } from '../api/reportTypes';
 import type { MonthEndReport } from '../api/reportTypes';
 import { categoryLabel } from '../lib/categories';
 import { StaleDataNotice } from '../components/StaleDataNotice';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { NoAccess } from '../components/NoAccess';
+import { usePermissions } from '../hooks/usePermissions';
+import { useAuth } from '../auth';
+import { reportsFallback } from '../lib/clientRole';
 
 /** The month just ended in South Africa (system audit G2): the usual report and the page's default period. */
 export function lastMonth(today = todayInSA()): { from: string; to: string } {
@@ -44,6 +49,7 @@ function Valuation({ report, onChanged }: { report: MonthEndReport; onChanged: (
   const isAdmin = useIsAdmin();
   const toast = useToast();
   const [reopening, setReopening] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,10 +62,18 @@ function Valuation({ report, onChanged }: { report: MonthEndReport; onChanged: (
       await call();
       toast.success(done);
       setReopening(false);
+      setConfirming(false);
       setReason('');
       onChanged();
     } catch (err) {
-      setError((err as ApiError).message);
+      setConfirming(false);
+      if (isApiError(err) && err.code === 'CONFLICT' && month) {
+        // Someone else closed (or opened) it meanwhile: show what stands now, not a stale button (F15-6).
+        toast.info(`${monthName(month)} was changed meanwhile`, 'The page now shows it as it stands.');
+        onChanged();
+      } else {
+        setError((err as ApiError).message);
+      }
     } finally {
       setBusy(false);
     }
@@ -84,19 +98,66 @@ function Valuation({ report, onChanged }: { report: MonthEndReport; onChanged: (
       </Alert>
     );
   }
+  // A range over closed months values their stock used at the prices kept then (F15-2).
+  const kept = report.keptMonths ?? [];
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-surface-600">
-      <span>Valued at today&apos;s unit prices{over ? ': closing the month keeps these figures as they stand.' : '.'}</span>
+      <span>
+        {kept.length > 0
+          ? `Stock valued at today's unit prices; stock used in ${kept.map(monthName).join(', ')} at the prices kept when ${kept.length === 1 ? 'it was' : 'they were'} closed.`
+          : `Valued at today's unit prices${over ? ': closing the month keeps these figures as they stand.' : '.'}`}
+      </span>
       {isAdmin && over && month && (
-        <Button size="sm" variant="secondary" loading={busy} onClick={() => run(() => api.post('/month-closes', { month }), `${monthName(month)} closed: its figures are kept`)}>Close {monthName(month)}</Button>
+        <Button size="sm" variant="secondary" loading={busy} onClick={() => { setError(null); setConfirming(true); }}>Close {monthName(month)}</Button>
+      )}
+      {/* Closing is asked twice: only an Admin can undo it, with a reason (F15-5). */}
+      {month && (
+        <ConfirmDialog
+          open={confirming}
+          onClose={() => setConfirming(false)}
+          onConfirm={() => run(() => api.post('/month-closes', { month }), `${monthName(month)} closed: its figures are kept`)}
+          title={`Close ${monthName(month)}?`}
+          description={`Its stock report is kept as it stands, with every unit cost now. Later price changes and late postings won't move ${monthName(month)}'s figures. Only an Admin can open it again, with a reason.`}
+          confirmLabel={`Close ${monthName(month)}`}
+          loading={busy}
+        />
       )}
       {error && <span className="text-danger-700">{error}</span>}
     </div>
   );
 }
 
-/** Show the chosen period's category overview and export action; the dates live in the address, as on Movements. */
-/** A project's status as the by-project table shows it. */
+/** The closed months, newest first, each a link to its kept report (F15-12). */
+function ClosedMonths({ months, onOpen }: { months: Array<{ month: string }>; onOpen: (month: string) => void }) {
+  if (months.length === 0) return null;
+  const shown = months.slice(0, 12);
+  return (
+    <p className="text-sm text-surface-600 mb-4">
+      <span className="font-medium text-surface-800">Closed months: </span>
+      {shown.map((m, n) => (
+        <span key={m.month}>{n > 0 && ' · '}<button type="button" className="btn-link" onClick={() => onOpen(m.month)}>{monthName(m.month)}</button></span>
+      ))}
+      {months.length > shown.length && ` and ${months.length - shown.length} earlier`}
+    </p>
+  );
+}
+
+/** The last day of a YYYY-MM month. */
+const lastDayOf = (month: string) => { const [y, m] = month.split('-').map(Number) as [number, number]; return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+
+/** "(completed)", or "(active then; completed now)" when it has changed since the end of the period (F15-11). */
+function statusNote(p: { status: string | null; statusNow?: string | null }): string {
+  const word = (s: string | null | undefined) => (s ? PROJECT_STATUS[s] ?? s.toLowerCase() : '');
+  if (!p.status) return '';
+  return p.statusNow ? `${word(p.status)} then; ${word(p.statusNow)} now` : word(p.status);
+}
+
+/** "R 0,00" says nothing about items with no price: the cell says how many it leaves out (F15-3). */
+function Unpriced({ n }: { n?: number }) {
+  if (!n) return null;
+  return <span className="block text-xs text-warning-700 font-sans">+ {formatNumber(n)} without a price</span>;
+}
+
 /**
  * How many closed projects still held stock. Only leftovers move to Stores;
  * stock held for a project is used or moved first (Qodo, PR #143).
@@ -111,7 +172,17 @@ const PROJECT_STATUS: Record<string, string> = {
   PLANNING: 'planning', ACTIVE: 'active', ON_HOLD: 'on hold', COMPLETED: 'completed', CANCELLED: 'cancelled',
 };
 
+/** Someone without the reports permission is told so, and nothing is read (F15-9). */
 export function MonthEnd() {
+  const { hasPermission } = usePermissions();
+  const roles = useAuth().user?.roles;
+  if (!hasPermission('reports:view')) {
+    return <NoAccess title="Stock report" action="see the stock report" section={reportsFallback(roles)} />;
+  }
+  return <MonthEndPage />;
+}
+
+function MonthEndPage() {
   const [params, setParams] = useSearchParams();
   const today = useMemo(() => todayInSA(), []);
   const fallback = useMemo(() => lastMonth(), []);
@@ -121,6 +192,16 @@ export function MonthEnd() {
     : range.from > range.to ? 'The start date is after the end date.'
       : null;
   const report = useApi<MonthEndReport>(problem ? null : `/reports/month-end?from=${range.from}&to=${range.to}`);
+  const closes = useApi<Array<{ month: string }>>('/month-closes');
+  /** After a close or reopen, both the report and the list of closed months change. */
+  const changed = () => { report.reload(); closes.reload(); };
+  /** Open a closed month's kept report. */
+  const openMonth = (month: string) => setParams((p) => {
+    const next = new URLSearchParams(p);
+    next.set('from', `${month}-01`);
+    next.set('to', lastDayOf(month));
+    return next;
+  }, { replace: true });
 
   /** Set one end of the period, keeping the other where it is. */
   function setDate(key: 'from' | 'to', value: string) {
@@ -166,7 +247,8 @@ export function MonthEnd() {
       {report.error && !report.stale && <ErrorState error={report.error} onRetry={report.reload} />}
       {report.stale && <StaleDataNotice error={report.error} onRetry={report.reload} />}
 
-      {r && <Valuation report={r} onChanged={report.reload} />}
+      {r && <Valuation report={r} onChanged={changed} />}
+      {r && <ClosedMonths months={Array.isArray(closes.data) ? closes.data : []} onOpen={openMonth} />}
       {r && (
         <section aria-label="Stock report overview" className="surface-card overflow-x-auto">
           <table className="table">
@@ -184,13 +266,17 @@ export function MonthEnd() {
             <tbody>
               {r.categories.map((c) => (
                 <tr key={c.category}>
-                  <td className="font-medium">{categoryLabel(c.category)}</td>
+                  <td className="font-medium">
+                    {categoryLabel(c.category)}
+                    {/* Owned but not on the shelf: in the % and re-order, not in stock or value (F15-4). */}
+                    {!!c.onLoan && <span className="block text-xs font-normal text-surface-500">{formatNumber(c.onLoan)} on loan: counted towards Required Stock, not in stock or value</span>}
+                  </td>
                   <td className="text-right font-mono">{formatNumber(c.items.length)}</td>
                   <td className="text-right font-mono">{formatNumber(c.itemsInStock)}</td>
-                  <td className="text-right font-mono">{formatCurrency(c.value, r.currency)}</td>
+                  <td className="text-right font-mono">{formatCurrency(c.value, r.currency)}<Unpriced n={c.unpriced} /></td>
                   <td className={`text-right font-mono ${c.urgent ? 'text-danger-600' : ''}`}>{formatNumber(c.urgent)}</td>
                   <td className={`text-right font-mono ${c.warning ? 'text-warning-600' : ''}`}>{formatNumber(c.warning)}</td>
-                  <td className="text-right font-mono">{formatCurrency(c.usedValue, r.currency)}</td>
+                  <td className="text-right font-mono">{formatCurrency(c.usedValue, r.currency)}<Unpriced n={c.usedUnpriced} /></td>
                 </tr>
               ))}
             </tbody>
@@ -199,10 +285,10 @@ export function MonthEnd() {
                 <td>Total</td>
                 <td className="text-right font-mono">{formatNumber(r.total.items)}</td>
                 <td className="text-right font-mono">{formatNumber(r.total.itemsInStock)}</td>
-                <td className="text-right font-mono">{formatCurrency(r.total.value, r.currency)}</td>
+                <td className="text-right font-mono">{formatCurrency(r.total.value, r.currency)}<Unpriced n={r.total.unpriced} /></td>
                 <td className="text-right font-mono">{formatNumber(r.total.urgent)}</td>
                 <td className="text-right font-mono">{formatNumber(r.total.warning)}</td>
-                <td className="text-right font-mono">{formatCurrency(r.total.usedValue, r.currency)}</td>
+                <td className="text-right font-mono">{formatCurrency(r.total.usedValue, r.currency)}<Unpriced n={r.total.usedUnpriced} /></td>
               </tr>
             </tfoot>
           </table>
@@ -227,7 +313,7 @@ export function MonthEnd() {
                 <tr key={p.projectNumber ?? 'none'}>
                   <td className="font-medium">
                     {p.projectNumber ? `${p.projectNumber}${p.name ? ` · ${p.name}` : ''}` : 'No project yet'}
-                    {p.status && <span className="text-meta"> ({PROJECT_STATUS[p.status] ?? p.status.toLowerCase()})</span>}
+                    {p.status && <span className="text-meta"> ({statusNote(p)})</span>}
                   </td>
                   <td className="text-right font-mono">{formatNumber(p.items)}</td>
                   <td className="text-right font-mono">{formatNumber(p.itemsInStock)}</td>
