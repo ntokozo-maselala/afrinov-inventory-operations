@@ -155,14 +155,20 @@ export interface MonthEndItem {
   unitCost: number | null; value: number | null; percentOfRequired: number | null; reorderQuantity: number | null; status: StockStatus;
   /** Projects material: its project, null until assigned; null for Stores. */
   project?: string | null;
+  /** Its unit (F15-10); missing from a month closed before units were kept. */
+  unit?: string;
+  /** Tools out on loan at the end: in percentOfRequired, not in currentStock or value (F15-4). */
+  onLoan?: number;
 }
-/** Projects material per project at the end of the range. */
+/** Projects material per project at the end of the range. status: at the end of the period; statusNow: today's, when it differs (F15-11). */
 export interface MonthEndProject {
-  projectNumber: string | null; name: string | null; status: string | null; items: number; itemsInStock: number; value: number;
+  projectNumber: string | null; name: string | null; status: string | null; statusNow?: string | null; items: number; itemsInStock: number; value: number;
 }
 export interface MonthEndCategory {
   category: string; items: MonthEndItem[]; value: number; urgent: number; warning: number; itemsInStock: number;
-  used: Array<{ sku: string; name: string; location: string; used: number; value: number | null }>; usedValue: number;
+  used: Array<{ sku: string; name: string; location: string; used: number; value: number | null; unit?: string }>; usedValue: number;
+  /** Items in stock, and items used, without a price: not in value (F15-3). Tools on loan (F15-4). */
+  unpriced?: number; usedUnpriced?: number; onLoan?: number;
 }
 export interface MonthEndReport {
   /** YYYY-MM when the period is exactly one calendar month, otherwise null. */
@@ -170,7 +176,9 @@ export interface MonthEndReport {
   categories: MonthEndCategory[];
   /** Projects material per project, completed and cancelled projects included. */
   projects?: MonthEndProject[];
-  total: { items: number; itemsInStock: number; value: number; urgent: number; warning: number; usedValue: number };
+  total: { items: number; itemsInStock: number; value: number; urgent: number; warning: number; usedValue: number; unpriced?: number; usedUnpriced?: number; onLoan?: number };
+  /** Closed months inside a live period: its stock used in them is at their kept costs (F15-2). */
+  keptMonths?: string[];
   /** CLOSED: the figures kept when the month was closed; TODAY: at today's unit costs (system audit G1). */
   valuedAt?: 'CLOSED' | 'TODAY';
   closed?: { month: string; closedAt: string; closedBy: string } | null;

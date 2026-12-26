@@ -1630,7 +1630,12 @@ export const OPERATIONS: Operation[] = [
       + "rebuilt from the ledger, per category in the stock workbook's Summary columns (required, current, value, "
       + '% of required, re-order quantity, URGENCY), with the stock used in the period (Stock Report sheets). '
       + 'The response month is set only when the period is exactly one calendar month. Days and months are South African (system audit G2). '
-      + 'A closed month returns the report kept when it was closed (valuedAt CLOSED, closed); any other period is valued at today\'s unit costs (valuedAt TODAY; G1). '
+      + 'A closed month returns the report kept when it was closed (valuedAt CLOSED, closed); any other period is valued at today\'s unit costs (valuedAt TODAY; G1), and keptMonths names the closed months in it whose stock used is at their kept costs. '
+      + 'Each item gives its unit and tools on loan (onLoan: counted towards Required Stock, not in stock or value); each category and the total give onLoan as the sum of their items\' quantities on loan, in each item\'s own unit, so it has no single unit when those differ (read the items for each), '
+      + 'items in stock without a unit price (unpriced) and items used without one (usedUnpriced). '
+      + 'A project\'s status is the one at the end of the period, with statusNow when it differs. '
+      + 'A month closed before these fields were added keeps its report as it was: unit, onLoan, unpriced, usedUnpriced and statusNow may be absent, '
+      + 'and its project status is the one on the day it was closed, until the month is reopened and closed again. '
       + 'Refused with 400 for a period that has not started, a reversed range, or only one of from/to.',
     permissions: [P.ViewReports], errors: [400],
   },
@@ -1651,7 +1656,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/reports/month-end/export', tag: 'Reports', summary: 'Download the stock report',
-    description: 'The stock report (same ?from/?to/?month) as Excel in the workbook layout: Overview, then a Summary and a Used sheet per category.',
+    description: 'The stock report (same ?from/?to/?month) as Excel in the workbook layout: Overview, then a Summary and a Used sheet per category, each with a Unit column; the close date is the South African day.',
     permissions: [P.ViewReports], errors: [400],
     produces: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
   },

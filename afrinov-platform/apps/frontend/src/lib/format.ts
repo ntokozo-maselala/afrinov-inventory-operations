@@ -48,6 +48,13 @@ export function formatSaDateTime(at: Date): string {
   return saDateTime.format(at);
 }
 
+const saDayOnly = new Intl.DateTimeFormat('en-ZA', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' });
+
+/** The South African day of an instant, whatever the device's time zone: "01 Oct 2026" for 2026-09-30T23:30Z (ADR-041). */
+export function formatSaDay(iso: string): string {
+  try { return saDayOnly.format(new Date(iso)); } catch { return iso; }
+}
+
 /** A calendar day (YYYY-MM-DD) as written, never moved by the device's time zone: "08 Jan 2027". */
 export function formatDayOnly(day: string): string {
   try { return dayOnly.format(new Date(`${day.slice(0, 10)}T00:00:00Z`)); } catch { return day; }
