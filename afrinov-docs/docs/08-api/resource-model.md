@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-08-008</b></td>
 <td align="center"><b><i>Resource Model</i></b><br><i>API Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-14 by="Ntokozo Maselala" body=af3468e2250c -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-26 by="Ntokozo Maselala" body=270f58d442f1 -->
 
 # Resource Model
 
@@ -66,7 +66,7 @@ permission is required (see `authorization.md`).
 | Recipient | `recipients` | `GET /recipients` (q, type, active), `GET /recipients/:id` — auth; `POST`, `PATCH /:id` (incl. active) — manage:recipients |
 | Report: CurrentStock | derived | `GET /reports/current-stock` (category, locationId, materialId) — view:reports |
 | Report: MovementHistory | derived | `GET /reports/movement-history` (materialId, type, from, to, projectNumber, limit) — view:reports |
-| Report: StockStatus | derived | `GET /reports/stock-status` (status, category, section, includeInactive) — view:reports |
+| Report: StockStatus | derived | `GET /reports/stock-status` (status, category, section, includeInactive) — view:reports. `orders` (approved Stores orders still to come, taken off `reorderQuantity`) and `awaitingOrders` (Stores orders waiting for approval, `awaitingApproval`, not taken off); each order's id and number only for order:stores_stock or approve:stores_order, else null |
 | Report: CatalogueSummary | derived | `GET /materials/summary`: how the catalogue adds up against Stock and Tools (ADR-031) — view:reports |
 | MaterialStatusChange | `material_status_changes` | `PATCH /materials/:id/status` (active, reasonCode, note; 409 lists what stands in the way), `GET /materials/:id/deactivation-check` — edit:material (ADR-033) |
 | Report: StockValue | derived | `GET /reports/stock-value` — view:reports |

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-002</b></td>
 <td align="center"><b><i>Quality assurance</i></b><br><i>Index</i></td>
-<td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-002 updated=2026-12-25 by="Ntokozo Maselala" body=face0c649bfe -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-002 updated=2026-12-26 by="Ntokozo Maselala" body=84875f9d4214 -->
 
 # Quality assurance
 
@@ -36,7 +36,7 @@ other use. See the [release assessment](RELEASE_ASSESSMENT.md).
 | [Test execution report](TEST_EXECUTION_REPORT.md) | Experiments X-01 to X-16, with hypothesis, procedure, observation and conclusion, including failed and invalid runs |
 | [Defect register](DEFECT_REGISTER.md) | QA-01 to QA-10 |
 | [Release assessment](RELEASE_ASSESSMENT.md) | Verdict, statistics, workflow results, limitations, actions |
-| [`evidence/summary.json`](evidence/summary.json) | Totals for every experiment. The run's four CSV tables (requirements matrix, route coverage, authorization matrix, client fence) are kept outside git, because the repository ignores every `*.csv`; the current requirements matrix (197 requirements) is the controlled page above, and the baseline run's `rtm.csv` (188) stays outside git |
+| [`evidence/summary.json`](evidence/summary.json) | Totals for every experiment. The run's four CSV tables (requirements matrix, route coverage, authorization matrix, client fence) are kept outside git, because the repository ignores every `*.csv`; the current requirements matrix (198 requirements) is the controlled page above, and the baseline run's `rtm.csv` (188) stays outside git |
 
 The race tests written for this run are in
 `afrinov-platform/apps/backend/integration/concurrent-decisions.real-http.test.ts`.

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-25 by="Ntokozo Maselala" body=4b0c1a58d298 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-26 by="Ntokozo Maselala" body=0fd331ac2c36 -->
 
 # Document Register
 
@@ -57,7 +57,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-03-008 | [State Machines](../../afrinov-docs/docs/03-domain/state-machines.md) | Domain Model | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-001 | [Process: Goods Receiving](../../afrinov-docs/docs/04-processes/goods-receiving.md) | Business Process | 23/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-002 | [Process: Procure-to-Stock](../../afrinov-docs/docs/04-processes/procure-to-stock.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-04-003 | [Process: Purchase Order Lifecycle](../../afrinov-docs/docs/04-processes/purchase-order-lifecycle.md) | Business Process | 23/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-04-003 | [Process: Purchase Order Lifecycle](../../afrinov-docs/docs/04-processes/purchase-order-lifecycle.md) | Business Process | 26/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-004 | [Process: Reporting & Controls](../../afrinov-docs/docs/04-processes/reporting-and-controls.md) | Business Process | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-005 | [Process: Stock Adjustment](../../afrinov-docs/docs/04-processes/stock-adjustment.md) | Business Process | 24/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-006 | [Process: Stock Issuing (and Tool Check-Out)](../../afrinov-docs/docs/04-processes/stock-issuing.md) | Business Process | 23/12/2026 | Ntokozo Maselala |
@@ -95,7 +95,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-08-005 | [Authentication](../../afrinov-docs/docs/08-api/authentication.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-006 | [Authorization](../../afrinov-docs/docs/08-api/authorization.md) | API Reference | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-08-007 | [Error Model](../../afrinov-docs/docs/08-api/error-model.md) | API Reference | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-08-008 | [Resource Model](../../afrinov-docs/docs/08-api/resource-model.md) | API Reference | 14/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-08-008 | [Resource Model](../../afrinov-docs/docs/08-api/resource-model.md) | API Reference | 26/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-001 | [Accessibility](../../afrinov-docs/docs/09-frontend/accessibility.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-002 | [Frontend Design System](../../afrinov-docs/docs/09-frontend/design-system.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-003 | [Frontend Architecture](../../afrinov-docs/docs/09-frontend/frontend-architecture.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
@@ -255,14 +255,14 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-GEN-013 | [Job cards review: the plan](../proposals/2026-12-job-cards/02-plan.md) | General | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-GEN-014 | [OPS-01: from no production evidence to a host-only checklist](../proposals/2026-12-ops-01/plan.md) | General | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-001 | [Defect register](../quality-assurance/DEFECT_REGISTER.md) | Quality Assurance | 22/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-002 | [Quality assurance](../quality-assurance/README.md) | Index | 25/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-003 | [System verification and release assessment](../quality-assurance/RELEASE_ASSESSMENT.md) | Quality Assurance | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-002 | [Quality assurance](../quality-assurance/README.md) | Index | 26/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-003 | [System verification and release assessment](../quality-assurance/RELEASE_ASSESSMENT.md) | Quality Assurance | 26/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-004 | [Requirements traceability](../quality-assurance/REQUIREMENTS_TRACEABILITY.md) | Quality Assurance | 25/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-005 | [System inventory](../quality-assurance/SYSTEM_INVENTORY.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-006 | [Test execution report](../quality-assurance/TEST_EXECUTION_REPORT.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-007 | [Master test plan](../quality-assurance/TEST_PLAN.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-008 | [Requirements catalogue](../quality-assurance/REQUIREMENTS_CATALOGUE.md) | Quality Assurance | 25/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-009 | [Requirements traceability matrix](../quality-assurance/REQUIREMENTS_MATRIX.md) | Quality Assurance | 25/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-009 | [Requirements traceability matrix](../quality-assurance/REQUIREMENTS_MATRIX.md) | Quality Assurance | 26/12/2026 | Ntokozo Maselala |
 
 ## Retired IDs
 

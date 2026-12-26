@@ -13,7 +13,8 @@ export function matchesWords(text: string, query: string): boolean {
   if (words.length === 0) return true;
   const hay = text.toLowerCase();
   return words.every((w) => {
-    const whole = w.length === 1 ? '(?![\\p{L}\\p{N}])' : '';
+    // Counted in code points, so a letter outside the basic plane is one letter too.
+    const whole = [...w].length === 1 ? '(?![\\p{L}\\p{N}])' : '';
     return new RegExp(`(?<![\\p{L}\\p{N}])${escape(w)}${whole}`, 'u').test(hay);
   });
 }

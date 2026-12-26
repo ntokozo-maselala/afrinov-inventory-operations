@@ -15,6 +15,10 @@ describe('matchesWords', () => {
     expect(matchesWords(bolts, 'x')).toBe(true);
     expect(matchesWords(bolts, '6')).toBe(false);
   });
+  it('counts a letter outside the basic plane as one letter (cubic, PR #268)', () => {
+    expect(matchesWords('Size 𝐀 pump', '𝐀')).toBe(true);
+    expect(matchesWords('𝐀𝐁 pump', '𝐀')).toBe(false);
+  });
   it('finds codes by any part between hyphens', () => {
     expect(matchesWords(bolts, 'fs-001')).toBe(true);
     expect(matchesWords(bolts, '001')).toBe(true);

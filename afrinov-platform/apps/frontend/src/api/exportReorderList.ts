@@ -9,7 +9,7 @@ import { errorMessage, filenameFromDisposition, triggerDownload } from './export
 import type { StockStatusItem } from '../pages/StockStatus';
 import { CATEGORIES, categoryLabel } from '../lib/categories';
 import { downloadPdf, type PdfTable } from '../lib/pdf';
-import { formatDateTime, formatQuantityText } from '../lib/format';
+import { formatQuantityText, formatSaDateTime } from '../lib/format';
 import { formatCurrency } from '../lib/currency';
 import { saDay, today } from '../lib/dates';
 import { percentText } from '../lib/stockStatus';
@@ -60,7 +60,7 @@ async function buildInBrowser(category?: string): Promise<ArrayBuffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Re-order list', { views: [{ state: 'frozen', ySplit: 4 }] });
   ws.getCell('A1').value = category ? `Re-order list: ${categoryLabel(category)}` : 'Re-order list';
-  ws.getCell('A2').value = `Generated ${formatDateTime(new Date().toISOString())}. `
+  ws.getCell('A2').value = `Generated ${formatSaDateTime(new Date())}. `
     + `Items below ${warning}% of their Required Stock (urgent below ${urgent}%). `
     + `On order = still to come on approved Stores orders. Re-order quantity = Required Stock − on hand − on order. Prices excl. VAT, ${currency}.`;
   ws.getRow(4).values = ['Code', 'Item', 'Unit', 'Status', 'On hand', 'On order', 'Required', '% of required', 'Re-order qty',
@@ -170,6 +170,7 @@ export async function downloadReorderListPdf(category?: string): Promise<void> {
     title: category ? `Re-order list: ${categoryLabel(category)}` : 'Re-order list',
     lines: [
       category ? `Category: ${categoryLabel(category)}` : 'All categories',
+      `Generated ${formatSaDateTime(new Date())}`,
       `Items below ${warning}% of their Required Stock (urgent below ${urgent}%). On order = still to come on approved Stores orders. Re-order quantity = Required Stock - on hand - on order. Prices excl. VAT, ${currency}.`,
     ],
     sections: [summary, ...detail],

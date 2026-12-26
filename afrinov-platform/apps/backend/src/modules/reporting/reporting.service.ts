@@ -237,6 +237,8 @@ export const ReportingService = {
           belowThreshold,
           stockStatus: alertsOn ? item.status : null,
           percentOfRequired: item.percentOfRequired,
+          // The item's tools out on loan, which the percentage counts with what is on hand (F13-10).
+          onLoan: (onLoan.get(m.id) ?? new Prisma.Decimal(0)).toString(),
         };
       });
   },

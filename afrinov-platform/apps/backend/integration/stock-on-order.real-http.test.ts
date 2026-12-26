@@ -110,6 +110,18 @@ describe('stock on order over real HTTP', () => {
 
   // F13-4: an order waiting for approval is shown, so it isn't ordered twice, but not taken off.
   it('shows an order waiting for approval beside the item, without taking it off the re-order quantity', async () => {
+    // A submitted order waits only while approval is required: set it here, and put it back after (cubic, PR #268).
+    const KEY = 'purchaseOrders.requireApprovalBeforeProcessing';
+    const before = (await api<Record<string, unknown>>('GET', `/settings/values?keys=${KEY}`)).body[KEY];
+    expect((await api('PUT', `/settings/${KEY}`, { value: true })).status).toBe(200);
+    try {
+      await waitingOrderShown();
+    } finally {
+      if (before === false) expect((await api('PUT', `/settings/${KEY}`, { value: false, reason: 'Put back after the stock-on-order test' })).status).toBe(200);
+    }
+  });
+
+  async function waitingOrderShown() {
     const m = await api<{ id: string }>('POST', '/materials', { sku: `IT-OO-WAIT-${run}`, name: `Waiting oil ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'l', requiredStock: 60 });
     const created = await api<Order>('POST', '/purchase-orders', { supplierId, expectedDeliveryDate: '2027-01-05', lines: [{ materialId: m.body.id, orderedQty: 40, unitPrice: 95 }] });
     expect((await api<Order>('POST', `/purchase-orders/${created.body.id}/submit`)).body.status).toBe('PENDING_APPROVAL');
@@ -135,7 +147,7 @@ describe('stock on order over real HTTP', () => {
     expect((await viewer<StatusRow[]>('GET', '/reports/stock-status')).body.find((r) => r.materialId === m.body.id)).toMatchObject({
       awaitingApproval: '40', awaitingOrders: [{ purchaseOrderId: null, number: null, outstanding: '40' }],
     });
-  });
+  }
 
   // Qodo, PR #134: what is all on order isn't on the list of what to order.
   it('leaves an item whose shortfall is all on order out of the re-order list download', async () => {

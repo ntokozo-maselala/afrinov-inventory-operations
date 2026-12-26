@@ -5,12 +5,16 @@
 // On hand across all locations as a share of Required Stock: URGENT below one
 // band, WARNING below the next, OK otherwise; NOT_SET when Required Stock is 0.
 
-import { formatNumber } from './format';
+import { formatNumber, formatQuantityText } from './format';
 
 export type StockStatus = 'URGENT' | 'WARNING' | 'OK' | 'NOT_SET';
 
 /** A percentage of Required Stock as the app writes every figure, with a decimal comma: 27,8% (F13-3). */
 export const percentText = (percent: number): string => `${formatNumber(percent)}%`;
+
+/** Tools out on loan, with the unit, for the status badge (F13-10); null when none are. */
+export const loanText = (onLoan: string | null | undefined, unit: string): string | null =>
+  onLoan && Number(onLoan) > 0 ? `${formatQuantityText(onLoan)} ${unit}` : null;
 
 export interface StatusBands { urgentBelowPercent: number; warningBelowPercent: number }
 

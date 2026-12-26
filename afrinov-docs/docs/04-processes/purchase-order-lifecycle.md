@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-003</b></td>
 <td align="center"><b><i>Process: Purchase Order Lifecycle</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-23 by="Ntokozo Maselala" body=7a0bbf1ce4f3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-26 by="Ntokozo Maselala" body=96708a9844b0 -->
 
 # Process: Purchase Order Lifecycle
 
@@ -32,7 +32,7 @@ redirects to Purchase orders.
 |---|---|---|
 | Lives in | Procurement (`/purchase-orders/:id`) | Store → Order stock (`/stock/orders/:id`) |
 | Raised by | Procurement, on New purchase order | The store controller, on Order stock |
-| Seen by | Procurement, approvers and Admin (`view:purchase_order`); the store controller only through Receive stock's receiving view, with no prices (ADR-027) | The store controller and Admin (`order:stores_stock`) |
+| Seen by | Procurement, approvers and Admin (`view:purchase_order`); the store controller only through Receive stock's receiving view, with no prices (ADR-027) | The store controller and Admin (`order:stores_stock`), and whoever signs Stores orders (`approve:stores_order`): the order pages and Stock status's order numbers alike |
 | Project | Required | None |
 | Lines | Projects items, any of them: the order says which project they are for (ADR-023) | Stores items from the catalogue only |
 | Raise, edit, submit, cancel, close | `create`/`submit`/`cancel`/`close:purchase_order` | `order:stores_stock` |

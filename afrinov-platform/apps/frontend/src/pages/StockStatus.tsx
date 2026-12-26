@@ -28,8 +28,8 @@ import { EmptyState, ErrorState } from '../components/EmptyState';
 import { Alert } from '../components/Alert';
 import { Icon } from '../components/Icon';
 import { StockStatusBadge } from '../components/StockStatusBadge';
-import { formatDate, formatQuantityText } from '../lib/format';
-import { needsAttention, percentText, type StockStatus as Status } from '../lib/stockStatus';
+import { formatDayOnly, formatQuantityText } from '../lib/format';
+import { loanText, needsAttention, percentText, type StockStatus as Status } from '../lib/stockStatus';
 import { matchesWords } from '../lib/wordSearch';
 import { saDay } from '../lib/dates';
 import { NoAccess } from '../components/NoAccess';
@@ -124,7 +124,7 @@ function bySupplier(items: StockStatusItem[]): SupplierGroup[] {
 }
 
 /** The day a delivery came in, in South Africa, as the app writes dates: 25 Dec 2026 (F13-9). */
-const deliveredOn = (at: string) => formatDate(`${saDay(new Date(at))}T12:00:00`);
+const deliveredOn = (at: string) => formatDayOnly(saDay(new Date(at)));
 
 /** What the page searches: the code, the name and where it is kept. */
 const searchText = (r: StockStatusItem) => `${r.sku} ${r.name} ${r.locations.map((l) => l.locationName).join(' ')}`;
@@ -360,7 +360,7 @@ function onOrderColumn(canOpen: boolean, today: string): DataTableColumn<StockSt
               <div key={i} className={`text-xs ${late ? 'text-danger-600 font-medium' : 'text-surface-500'}`}>
                 {orderName(o, canOpen)}
                 {orders.length > 1 && ` · ${formatQuantityText(o.outstanding)} ${r.unitOfMeasure}`}
-                {o.dueDate && ` · ${late ? 'overdue, was due' : 'due'} ${formatDate(o.dueDate)}`}
+                {o.dueDate && ` · ${late ? 'overdue, was due' : 'due'} ${formatDayOnly(o.dueDate)}`}
               </div>
             );
           })}
@@ -475,7 +475,7 @@ const COLUMNS: DataTableColumn<StockStatusItem>[] = [
     render: (r) => (
       <StockStatusBadge
         status={r.status} percent={r.percentOfRequired}
-        onLoan={num(r.onLoan ?? '0') > 0 ? `${formatQuantityText(r.onLoan!)} ${r.unitOfMeasure}` : null}
+        onLoan={loanText(r.onLoan, r.unitOfMeasure)}
       />
     ),
     width: '7rem',
