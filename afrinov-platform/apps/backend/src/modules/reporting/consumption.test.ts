@@ -120,6 +120,9 @@ describe('consumption export', () => {
     // F14-6: two people's downloads of the same period no longer share a name.
     expect(consumptionFilename(REPORT, undefined, { recipient: 'Sabelo Dube', category: 'CONSUMABLES' })).toBe('afrinov-consumption-sabelo-dube-consumables-2026-10-01-to-2026-10-31.xlsx');
     expect(consumptionFilename(REPORT, 'AFRI-1', { category: 'TOOLING_PPE_ELECTRICAL' })).toBe('afrinov-consumption-AFRI-1-tooling-ppe-electrical-2026-10-01-to-2026-10-31.xlsx');
+    // A name with accents, or in another script, still names the file apart (cubic).
+    expect(consumptionFilename(REPORT, undefined, { recipient: 'Zoë Ndlovu' })).toBe('afrinov-consumption-zoe-ndlovu-2026-10-01-to-2026-10-31.xlsx');
+    expect(consumptionFilename(REPORT, undefined, { recipient: '王伟' })).toBe('afrinov-consumption-u738b4f1f-2026-10-01-to-2026-10-31.xlsx');
     // A long run of hyphens is cut in one pass (CodeQL: no slow regex on what a person typed).
     const started = Date.now();
     expect(consumptionFilename(REPORT, `${'-'.repeat(100_000)}P-1${'-'.repeat(100_000)}`)).toBe('afrinov-consumption-P-1-2026-10-01-to-2026-10-31.xlsx');

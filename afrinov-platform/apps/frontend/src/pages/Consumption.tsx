@@ -118,7 +118,9 @@ function ConsumptionPage() {
   };
 
   /** The person chosen, by name, for the file's name (F14-6). */
-  const recipientName = !recipient ? undefined : recipient === NO_RECIPIENT ? 'no-recipient' : (recipients.data ?? []).find((r) => r.id === recipient)?.name;
+  // From the report when the list of people hasn't come yet.
+  const recipientName = !recipient ? undefined : recipient === NO_RECIPIENT ? 'no-recipient'
+    : (recipients.data ?? []).find((r) => r.id === recipient)?.name ?? report.data?.byRecipient.find((r) => r.recipientId === recipient)?.name ?? undefined;
 
   /** The selection in words, for the top of the PDF. */
   const filters = [
@@ -202,6 +204,7 @@ function ConsumptionPage() {
             {(recipients.data ?? []).slice().sort((a, b) => a.name.localeCompare(b.name)).map((r) => (
               <option key={r.id} value={r.id}>{r.name}{r.active ? '' : ' (inactive)'}</option>
             ))}
+            {recipient && recipient !== NO_RECIPIENT && recipients.data && !recipients.data.some((r) => r.id === recipient) && <option value={recipient}>Unknown person</option>}
           </Select>
         </Field>
         <Field label="Category" htmlFor="su-category" className={FILTER_WIDTH}>
@@ -234,7 +237,7 @@ function ConsumptionPage() {
               <div className="text-eyebrow">Items used</div>
               <div className="text-h2 font-semibold">{formatNumber(report.data.total.items)}</div>
               {/* Only items with use above 0 are counted (F14-4). */}
-              {!!report.data.total.negative && <div className="text-xs text-surface-500">{report.data.total.negative} more came back than went out</div>}
+              {!!report.data.total.negative && <div className="text-xs text-surface-500">{report.data.total.negative} item{report.data.total.negative === 1 ? '' : 's'} with more back than went out</div>}
             </div>
             <div className="surface-card p-4">
               <div className="text-eyebrow">By category</div>

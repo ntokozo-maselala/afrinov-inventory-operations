@@ -12,7 +12,7 @@ interface Line { type: string; sku: string; quantity: number; projectNumber: str
 interface Report {
   from: string; to: string; items: Item[];
   byProject: Array<{ projectNumber: string | null; value: number; items: number }>;
-  byRecipient: Array<{ recipientId: string | null; name: string | null; type: string | null; value: number; items: number; issues: number; unpriced: number }>;
+  byRecipient: Array<{ recipientId: string | null; name: string | null; type: string | null; value: number; items: number; issues: number; unpriced: number; stillOut: number }>;
   lines?: Line[];
   total: { value: number; items: number; negative: number };
 }
@@ -141,7 +141,7 @@ describe('consumption report over real HTTP', () => {
   // reversal counts in its own month, at the closed month's cost.
   it('keeps a closed month as it was when one of its movements is reversed later', async () => {
     const month = '2015-06';
-    const item = await api<{ id: string }>('POST', '/materials', { sku: `IT-CONS-LATE-${run}`, name: `Late ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', unitCost: 10 });
+    const item = await api<{ id: string }>('POST', '/materials', { sku: `IT-CONS-LATE-${run}`, name: `Late ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', unitCost: 10, trackUse: true });
     const loc = await api<{ id: string }>('POST', '/locations', { name: `IT consumption late rack ${run}`, type: 'RACK' });
     expect((await api('POST', '/inventory-adjustments', { materialId: item.body.id, locationId: loc.body.id, quantity: 10, reasonCode: 'OTHER', reasonNote: 'Stock for the test' })).status).toBe(201);
     const issued = await api<{ transactionIds: string[] }>('POST', '/inventory-issues', { recipientId, lines: [{ materialId: item.body.id, locationId: loc.body.id, quantity: 4 }] });
@@ -154,6 +154,8 @@ describe('consumption report over real HTTP', () => {
       expect((await api('POST', `/inventory-transactions/${id}/reversal`, { reason: 'Wrong person, found later' })).status).toBe(201);
       const closed = await api<Report>('GET', `/reports/consumption?from=${month}-01&to=${month}-30&recipientId=${recipientId}`);
       expect(closed.body.items.find((i) => i.sku === `IT-CONS-LATE-${run}`)).toEqual(expect.objectContaining({ issued: 4, returned: 0, used: 4, unitCost: 10, value: 40 }));
+      // It all came back through the reversal, so none of it is still out.
+      expect(closed.body.byRecipient[0]!.stillOut).toBe(0);
       const now = await api<Report>('GET', `/reports/consumption?${range}&recipientId=${recipientId}`);
       expect(now.body.items.find((i) => i.sku === `IT-CONS-LATE-${run}`)).toEqual(expect.objectContaining({ issued: 0, returned: 4, used: -4, unitCost: 10, value: -40 }));
       expect(now.body.lines!.some((l) => l.type === 'CORRECTION' && l.quantity === -4)).toBe(true);
@@ -185,7 +187,13 @@ describe('consumption report over real HTTP', () => {
       expect(r.body.items.find((i) => i.sku === `IT-CONS-PRICE-${run}`)).toEqual(expect.objectContaining({ used: 4, unitCost: null, unitCostMin: 78, unitCostMax: 85, value: 326 }));
       const closed = await api<Report>('GET', `/reports/consumption?from=${month}-01&to=${month}-31&recipientId=${recipientId}`);
       expect(closed.body.items.find((i) => i.sku === `IT-CONS-PRICE-${run}`)).toEqual(expect.objectContaining({ unitCost: 78, value: 156 }));
+      // Without a price now, the item is unpriced across the range: no value made of the closed month alone.
+      await prisma.material.update({ where: { id: item.body.id }, data: { unitCost: null } });
+      const part = await api<Report>('GET', `/reports/consumption?from=${month}-01&to=${today}&recipientId=${recipientId}`);
+      expect(part.body.items.find((i) => i.sku === `IT-CONS-PRICE-${run}`)).toEqual(expect.objectContaining({ used: 4, unitCost: 78, value: null }));
+      expect(part.body.byRecipient[0]!.unpriced).toBeGreaterThanOrEqual(1);
     } finally {
+      await prisma.material.update({ where: { id: item.body.id }, data: { unitCost: 85 } });
       expect((await api('POST', `/month-closes/${month}/reopen`, { reason: 'Test over' })).status).toBe(200);
     }
   });

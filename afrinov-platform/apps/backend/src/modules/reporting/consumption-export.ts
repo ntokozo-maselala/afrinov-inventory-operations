@@ -15,8 +15,18 @@ const CATEGORY_LABEL: Record<string, string> = {
 const ORDER = Object.keys(CATEGORY_LABEL);
 /** A category's name as people read it, for the scope line (F14-8). */
 export const categoryLabel = (c: string): string => CATEGORY_LABEL[c] ?? c;
-// Split, not trimmed with a regex: an end anchor on a run of hyphens is slow on long input.
-const slug = (s: string) => s.split(/[^A-Za-z0-9]+/).filter(Boolean).join('-');
+/**
+ * A name made safe for a file name. Split, not trimmed with a regex: an end anchor
+ * on a run of hyphens is slow on long input. Accents are dropped (Zoë is zoe), and
+ * letters with no plain spelling are kept as their code points, so two names in
+ * another script don't come out the same.
+ */
+const slug = (s: string) => {
+  const plain = s.normalize('NFKD').replace(/\p{M}/gu, '');
+  const ascii = plain.split(/[^A-Za-z0-9]+/).filter(Boolean).join('-');
+  const other = [...plain].filter((c) => c > '\x7f' && /[\p{L}\p{N}]/u.test(c)).map((c) => c.codePointAt(0)!.toString(16)).join('').slice(0, 32);
+  return [ascii, other && `u${other}`].filter(Boolean).join('-');
+};
 /** What a subtotal leaves out for want of a price (F14-3). */
 const withoutPrice = (n?: number) => (n ? ` (+${n} without a price)` : '');
 const QTY = '#,##0.####';

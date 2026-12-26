@@ -191,7 +191,9 @@ export const ConsumptionService = {
     // what was closed off.
     const issueIds = rows.filter((t) => t.type === 'ISSUE' && !t.correction).map((t) => t.id);
     const closed = issueIds.length === 0 ? new Map() : await closedOffAgainst(prisma, issueIds);
-    const tracked = rows.filter((t) => t.type === 'ISSUE' && !t.correction && (t.material.trackUse || closed.has(t.id)));
+    // An issue reversed since (kept only because its month was closed first) came
+    // back whole through its reversal, so nothing of it is still out.
+    const tracked = rows.filter((t) => t.type === 'ISSUE' && !t.correction && !t.reversedBy && (t.material.trackUse || closed.has(t.id)));
     const trackedIds = tracked.map((t) => t.id);
     const returnedRows = trackedIds.length === 0 ? [] : await prisma.inventoryTransaction.groupBy({
       by: ['referenceId'],
@@ -215,6 +217,9 @@ export const ConsumptionService = {
       if (kept && kept.has(t.materialId)) return kept.get(t.materialId)!;
       return t.material.unitCost === null ? null : t.material.unitCost.toNumber();
     };
+    // An item with any movement lacking a cost is unpriced throughout, so its value
+    // is never a part of what it used passed off as the whole.
+    const unpricedItems = new Set(rows.filter((t) => costOf(t) === null).map((t) => t.materialId));
 
     interface Group { value: number; net: Map<string, number>; unpriced: Set<string> }
     const newGroup = (): Group => ({ value: 0, net: new Map(), unpriced: new Set() });
@@ -255,10 +260,11 @@ export const ConsumptionService = {
       // again) what its movement did, so it lands on the other side.
       if (qty < 0) item.issued -= qty;
       else item.returned += qty;
-      const cost = costOf(t);
+      const known = costOf(t);
+      const cost = unpricedItems.has(t.materialId) ? null : known;
       item.v += -qty * (cost ?? 0);
       item.priced ||= cost !== null;
-      if (cost !== null) item.costs.add(cost);
+      if (known !== null) item.costs.add(known);
       items.set(t.materialId, item);
 
       const p = projects.get(t.projectNumber) ?? newGroup();

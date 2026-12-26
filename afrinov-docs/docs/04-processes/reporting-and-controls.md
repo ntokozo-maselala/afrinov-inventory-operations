@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-004</b></td>
 <td align="center"><b><i>Process: Reporting &amp; Controls</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-22 by="Ntokozo Maselala" body=a6d2d8680506 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-26 by="Ntokozo Maselala" body=9f57dfe4c082 -->
 
 # Process: Reporting & Controls
 
@@ -44,12 +44,19 @@ daylight saving): a movement at 00:30 on the 1st belongs to the new month.
   workbook's URGENCY column; an item without Required Stock is NOT_SET,
   not URGENT. Off when `inventory.enableStockAlerts` is false.
 - **Stock used (consumption)** — issued minus returned over a date range,
-  by item, project, recipient and category, at current unit price; one
+  by item, project, recipient and category, excluding VAT, at current unit
+  price, except in a closed month, which uses the cost kept when it was
+  closed (an item valued at more than one cost shows the range); one
   recipient's issues line by line (`GET /reports/consumption` and
   `/export`; Stock used page). Replaces the Stock Report sheets and the
   Consumable Box. Reversed issues and returns are left out with their
-  reversals. For items that track use, also used up, broken and still out
-  (as of now) per recipient and per issue (ADR-026).
+  reversals, unless the movement's month was closed before the reversal:
+  then the closed month keeps it and the reversal is a correction in its own
+  period, at the kept cost. An item with no price adds nothing to a value,
+  and each total says how many it leaves out; Items used counts only items
+  with use above zero. An unknown project or recipient is a 404. For items
+  that track use, also used up, broken and still out (as of now) per
+  recipient and per issue (ADR-026).
 - **Project consumption** — net issued per item for one project
   (`GET /reports/project-consumption/:projectNumber`).
 - **Month-end report** — per category, the workbook's Summary layout (stock

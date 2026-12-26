@@ -19,5 +19,9 @@ describe('consumptionFileName', () => {
   it('gives two people\u2019s downloads of one period different names', () => {
     const q = 'from=2026-11-01&to=2026-12-26&recipientId=x';
     expect(consumptionFileName(q, 'Sipho', 'xlsx')).not.toBe(consumptionFileName(q, 'Bongani', 'xlsx'));
+    // Accents are dropped; a name in another script keeps its letters as code points.
+    expect(consumptionFileName(q, 'Zoë Ndlovu', 'xlsx')).toBe('afrinov-consumption-zoe-ndlovu-2026-11-01-to-2026-12-26.xlsx');
+    expect(consumptionFileName(q, '王伟', 'xlsx')).toBe('afrinov-consumption-u738b4f1f-2026-11-01-to-2026-12-26.xlsx');
+    expect(consumptionFileName(q, '李伟', 'xlsx')).not.toBe(consumptionFileName(q, '王伟', 'xlsx'));
   });
 });

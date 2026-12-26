@@ -6,7 +6,8 @@ import { errorMessage, filenameFromDisposition, triggerDownload } from './export
 import { showsTrackedUse, type ConsumptionReport } from './reportTypes';
 import { CATEGORIES, categoryLabel } from '../lib/categories';
 import { downloadPdf, type PdfTable } from '../lib/pdf';
-import { formatDate, formatNumber } from '../lib/format';
+import { formatDate, formatDayOnly, formatNumber } from '../lib/format';
+import { saDay } from '../lib/dates';
 import { formatCurrency } from '../lib/currency';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -15,8 +16,18 @@ const NEGATIVE_RULE = 'A negative Used means more came back than went out in the
 const kindText = (t: string) => (t === 'ISSUE' ? 'Issue' : t === 'RETURN' ? 'Return' : 'Correction');
 /** A time as a Date whose UTC fields read South African time: ExcelJS writes a Date's UTC fields (F14-7). */
 const saWallClock = (iso: string) => new Date(Date.parse(iso) + 2 * 3600e3);
-// Split, not trimmed with a regex: an end anchor on a run of hyphens is slow on long input.
-const slug = (s: string) => s.split(/[^A-Za-z0-9]+/).filter(Boolean).join('-');
+/**
+ * A name made safe for a file name. Split, not trimmed with a regex: an end anchor
+ * on a run of hyphens is slow on long input. Accents are dropped (Zoë is zoe), and
+ * letters with no plain spelling are kept as their code points, so two names in
+ * another script don't come out the same.
+ */
+const slug = (s: string) => {
+  const plain = s.normalize('NFKD').replace(/\p{M}/gu, '');
+  const ascii = plain.split(/[^A-Za-z0-9]+/).filter(Boolean).join('-');
+  const other = [...plain].filter((c) => c > '\x7f' && /[\p{L}\p{N}]/u.test(c)).map((c) => c.codePointAt(0)!.toString(16)).join('').slice(0, 32);
+  return [ascii, other && `u${other}`].filter(Boolean).join('-');
+};
 
 /** The file's name says the selection: project, who it was issued to and category, then the period (F14-6), as the server names it. */
 export function consumptionFileName(query: string, recipientName: string | undefined, ext: 'xlsx' | 'pdf'): string {
@@ -185,7 +196,8 @@ export async function downloadConsumptionPdf(query: string, filters: string[], r
         ...(tracked ? [{ header: 'Used up', align: 'right' as const }, { header: 'Broken', align: 'right' as const }, { header: 'Still out', align: 'right' as const }] : []),
       ],
       rows: r.lines.map((l) => [
-        formatDate(l.postedAt), kindText(l.type), l.sku, l.name, formatNumber(l.quantity), l.unitOfMeasure, l.projectNumber ?? '', l.issuedBy,
+        // The South African day, wherever the person downloading is.
+        formatDayOnly(saDay(new Date(l.postedAt))), kindText(l.type), l.sku, l.name, formatNumber(l.quantity), l.unitOfMeasure, l.projectNumber ?? '', l.issuedBy,
         ...(tracked ? [qty(l.usedUp), qty(l.broken), l.stillOut == null ? '-' : formatNumber(l.stillOut)] : []),
       ]),
     });

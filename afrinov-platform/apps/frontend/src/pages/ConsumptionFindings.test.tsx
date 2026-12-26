@@ -4,12 +4,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
-const { mockGet } = vi.hoisted(() => ({ mockGet: vi.fn() }));
+const { mockGet, mockDownload } = vi.hoisted(() => ({ mockGet: vi.fn(), mockDownload: vi.fn() }));
 vi.mock('../api/client', () => ({
   api: { get: mockGet },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
-vi.mock('../api/exportConsumption', () => ({ downloadConsumption: vi.fn(), downloadConsumptionPdf: vi.fn() }));
+vi.mock('../api/exportConsumption', () => ({ downloadConsumption: mockDownload, downloadConsumptionPdf: vi.fn() }));
 const perms = vi.hoisted(() => ({ reports: true }));
 vi.mock('../hooks/usePermissions', () => ({ usePermissions: () => ({ hasPermission: (p: string) => (p === 'reports:view' ? perms.reports : false) }) }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: ['HR'] } }) }));
@@ -33,10 +33,10 @@ const REPORT = {
 const seen = vi.fn();
 function Where() { seen(useLocation().search); return null; }
 const where = () => String(seen.mock.calls.at(-1)?.[0] ?? '');
-function renderPage(url: string, report: () => Promise<unknown> = async () => REPORT) {
+function renderPage(url: string, report: () => Promise<unknown> = async () => REPORT, people: () => Promise<unknown> = async () => [{ id: 'r-1', name: 'Bongani', type: 'WORKER', active: true }]) {
   mockGet.mockImplementation(async (path: string) => {
     if (path.startsWith('/projects')) return [{ projectNumber: 'P-710', name: 'Pulley' }, { projectNumber: 'P-720', name: 'Liner' }];
-    if (path.startsWith('/recipients')) return [{ id: 'r-1', name: 'Bongani', type: 'WORKER', active: true }];
+    if (path.startsWith('/recipients')) return people();
     return report();
   });
   return render(<MemoryRouter initialEntries={[url]}><ToastProvider><Where /><Consumption /></ToastProvider></MemoryRouter>);
@@ -44,7 +44,7 @@ function renderPage(url: string, report: () => Promise<unknown> = async () => RE
 const lastReportCall = () => mockGet.mock.calls.map((c) => String(c[0])).filter((p) => p.startsWith('/reports/consumption')).pop()!;
 
 describe('Stock used findings', () => {
-  beforeEach(() => { mockGet.mockReset(); perms.reports = true; });
+  beforeEach(() => { mockGet.mockReset(); mockDownload.mockReset().mockResolvedValue(undefined); perms.reports = true; });
 
   it('F14-1: shows the costs a value used, not today\u2019s alone', async () => {
     renderPage('/reports/consumption?from=2026-11-01&to=2026-12-26');
@@ -65,7 +65,7 @@ describe('Stock used findings', () => {
     renderPage('/reports/consumption?from=2026-11-01&to=2026-12-26');
     await screen.findByText('MIG wire');
     // The bolts only came back, so two of the three items count as used.
-    expect(screen.getByLabelText('Totals').textContent).toMatch(/Items used\s*2\s*1 more came back than went out/i);
+    expect(screen.getByLabelText('Totals').textContent).toMatch(/Items used\s*2\s*1 item with more back than went out/i);
     expect(within(screen.getByText('Hex bolts').closest('tr')!).getByText('Returned from an earlier issue')).toBeInTheDocument();
   });
 
@@ -92,6 +92,14 @@ describe('Stock used findings', () => {
     expect(where()).toMatch(/to=\d{4}-\d{2}-\d{2}/);
   });
 
+  it('F14-6: names the download by the person in the report while the list of people is still coming', async () => {
+    renderPage('/reports/consumption?from=2026-11-01&to=2026-12-26&recipientId=r-1', async () => REPORT, () => new Promise(() => {}));
+    await screen.findByText('MIG wire');
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
+    await waitFor(() => expect(mockDownload).toHaveBeenCalledWith(expect.stringContaining('recipientId=r-1'), 'Bongani'));
+  });
+
   it('F14-9: tells someone without the reports permission, and reads nothing', () => {
     perms.reports = false;
     renderPage('/reports/consumption');
@@ -110,6 +118,8 @@ describe('Stock used findings', () => {
   it('F14-10: says so for a person who doesn\u2019t exist', async () => {
     renderPage('/reports/consumption?recipientId=r-missing', async () => { throw Object.assign(new Error('Recipient not found'), { code: 'NOT_FOUND', status: 404 }); });
     expect(await screen.findByText('No such person or project')).toBeInTheDocument();
+    // The filter shows which value failed, as the project's does.
+    await waitFor(() => expect((screen.getByLabelText('Issued to') as HTMLSelectElement).selectedOptions[0]!.textContent).toBe('Unknown person'));
     expect(screen.getByText(/names a project or person that doesn.t exist/)).toBeInTheDocument();
     expect(screen.queryByText('Value used')).not.toBeInTheDocument();
   });
