@@ -64,7 +64,8 @@ describe('MonthCloseService', () => {
     await expect(MonthCloseService.close('2026-11', 'u-admin', async () => report(0), now)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(MonthCloseService.close('2026-9', 'u-admin', async () => report(0), now)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await MonthCloseService.close('2026-09', 'u-admin', async () => report(0), now);
-    await expect(MonthCloseService.close('2026-09', 'u-admin', async () => report(0), now)).rejects.toMatchObject({ code: 'CONFLICT' });
+    // Named as a person reads it, since the page shows the message (F15-6).
+    await expect(MonthCloseService.close('2026-09', 'u-admin', async () => report(0), now)).rejects.toMatchObject({ code: 'CONFLICT', message: 'September 2026 is closed already.' });
   });
 
   it('opens a closed month again only with a reason, and drops what was kept', async () => {

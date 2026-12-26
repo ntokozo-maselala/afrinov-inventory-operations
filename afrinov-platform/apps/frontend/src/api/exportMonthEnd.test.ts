@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ExcelJS from 'exceljs';
-import { downloadMonthEnd, stockReportFilename } from './exportMonthEnd';
+import { downloadMonthEnd, downloadMonthEndPdf, stockReportFilename } from './exportMonthEnd';
 import type { MonthEndReport } from './reportTypes';
 
-const mocks = vi.hoisted(() => ({ frontendOnly: false, get: vi.fn(), token: vi.fn(), download: vi.fn(), fetch: vi.fn() }));
+const mocks = vi.hoisted(() => ({ frontendOnly: false, get: vi.fn(), token: vi.fn(), download: vi.fn(), fetch: vi.fn(), pdf: vi.fn() }));
+vi.mock('../lib/pdf', () => ({ downloadPdf: mocks.pdf }));
 vi.mock('./client', async (importOriginal) => ({
   ...await importOriginal<typeof import('./client')>(),
   get FRONTEND_ONLY() { return mocks.frontendOnly; }, api: { get: mocks.get }, getToken: mocks.token,
@@ -37,6 +38,49 @@ beforeEach(() => {
   vi.stubGlobal('fetch', mocks.fetch);
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe('downloadMonthEndPdf', () => {
+  type Pdf = { lines: string[]; sections: Array<{ heading?: string; note?: string; rows: string[][]; totals?: string[][] }> };
+  const pdf = async (r: MonthEndReport): Promise<Pdf> => {
+    mocks.get.mockResolvedValue(r);
+    await downloadMonthEndPdf(SEPT);
+    return mocks.pdf.mock.calls[0]![0] as Pdf;
+  };
+  const kept: MonthEndReport = {
+    ...report,
+    closed: { month: '2026-09', closedAt: '2026-09-30T23:30:00.000Z', closedBy: 'Kagiso Mahlangu' },
+    categories: [
+      { category: 'CONSUMABLES', items: [{ sku: 'CON-021', name: 'Cutting disc', location: 'Rack B', requiredStock: 100, currentStock: 28, unitCost: 18,
+        value: 504, percentOfRequired: 0.28, reorderQuantity: 72, status: 'WARNING', unit: 'each' }], value: 504, urgent: 0, warning: 1, itemsInStock: 1,
+        used: [{ sku: 'CON-021', name: 'Cutting disc', location: 'Rack B', used: 20, value: 360, unit: 'each' }], usedValue: 360, unpriced: 1 },
+      { category: 'TOOLS', items: [], value: 0, urgent: 0, warning: 0, itemsInStock: 0, used: [], usedValue: 0, onLoan: 2 },
+    ],
+    total: { ...report.total, unpriced: 1 },
+  };
+
+  // F15-1: 0.28 is 28%, not 0.3%. F15-10: quantities with their unit.
+  it('prints % In Stock as a percentage, and quantities with their unit', async () => {
+    const out = await pdf(kept);
+    const summary = out.sections.find((s) => s.heading?.startsWith('Consumables: Stock inventory'))!;
+    expect(summary.rows[0]).toEqual(expect.arrayContaining(['28%', '28 each', '100 each', '72 each']));
+    const used = out.sections.find((s) => s.heading?.startsWith('Consumables: stock used'))!;
+    expect(used.rows[0]).toContain('20 each');
+  });
+
+  // F15-8, F15-3, F15-4.
+  it('says the figures were kept, what a value leaves out, and tools on loan', async () => {
+    const out = await pdf(kept);
+    expect(out.lines.join(' ')).toMatch(/Figures as kept when September 2026 was closed on .* by Kagiso Mahlangu/);
+    expect(out.sections[0]!.rows[0]![3]).toMatch(/\(\+ 1 without a price\)$/);
+    expect(out.sections.find((s) => s.heading?.startsWith('Tools: Stock inventory'))!.note).toBe('2 on loan at the end: counted towards Required Stock, not in Current Stock or value.');
+  });
+
+  // F15-2: a live range names the months whose use is at kept prices.
+  it('names the months of a live range valued at kept prices', async () => {
+    const out = await pdf({ ...report, month: null, keptMonths: ['2026-08'] });
+    expect(out.lines).toContain("Stock at today's unit prices; stock used in August 2026 at the prices kept when it was closed.");
+  });
+});
 
 describe('downloadMonthEnd from the server', () => {
   it('requests Excel with authentication and downloads the returned bytes under the server filename', async () => {
@@ -124,12 +168,12 @@ describe('downloadMonthEnd in frontend-only mode', () => {
     expect(summary.getCell('B2').value).toBe(24);
     expect(summary.getCell('B3').value).toBe('PROJECT INVENTORY — as at 2026-09-30');
     // Project material names its project, as the server's export does.
-    expect(summary.getRow(5).values).toEqual([undefined, 1, 'PRJ-1', '[no project] Pipe', 'Rack A', 10, 12, 24, 1.2, 2, -2, 'OK']);
+    expect(summary.getRow(5).values).toEqual([undefined, 1, 'PRJ-1', '[no project] Pipe', 'Rack A', 10, 12, 24, 1.2, 2, -2, 'OK', '']);
     expect(summary.getCell('G6').value).toBeNull();
     expect(summary.getCell('H6').value).toBeNull();
     expect(summary.getCell('J6').value).toBeNull();
     expect(summary.getCell('K6').value).toBe('NOT SET');
-    expect(wb.getWorksheet('Project Used')!.getRow(6).values).toEqual([undefined, 'PRJ-1', 'Pipe', 'Rack A', 3, 6]);
+    expect(wb.getWorksheet('Project Used')!.getRow(6).values).toEqual([undefined, 'PRJ-1', 'Pipe', 'Rack A', 3, 6, '']);
     expect(wb.getWorksheet('Tools Used')!.getCell('B6').value).toBe('Nothing was used in this period.');
   });
 

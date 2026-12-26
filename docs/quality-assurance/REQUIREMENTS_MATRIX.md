@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-009 updated=2026-12-26 by="Ntokozo Maselala" body=48a10000be73 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-009 updated=2026-12-26 by="Ntokozo Maselala" body=c1387dc2ae5b -->
 
 # Requirements traceability matrix
 
@@ -37,8 +37,8 @@ catalogue changes and at each release.
 
 | Trace | Requirements |
 |---|---:|
-| Integration (real database) | 173 |
-| Integration (real database), by hand | 11 |
+| Integration (real database) | 172 |
+| Integration (real database), by hand | 12 |
 | Frontend (its page or library tests), by hand | 6 |
 | Frontend (its page or library tests) | 6 |
 | Unit | 2 |
@@ -196,7 +196,7 @@ A call built from a variable path isn't seen, so the true figure is at least thi
 | PO-14 | An order's page | Frontend (its page or library tests), by hand | — | 2: orderUnits.test.ts, OrderStockFindings.test.tsx |
 | RPT-01 | Stock status and re-order list | Integration (real database) | admin-writes, alerts, auth, body-before-sign-in, catalogue, closing-safely, concurrent-decisions, consumable-math, consumable-outcomes, consumption, controls, data-exceptions, housekeeping, idempotency, identity-audit-atomicity, inventory, item-clear-first, item-status, materials-sections, month-end, opening-balances, path-and-text-values, procurement, project-issue-approval, project-schedules, query-filters, receipts, recipients, reorder-list, report-movements, reports, returns, rfqs, sales-rfqs, stock-accuracy, stock-by-room, stock-counts, stock-floor-races, stock-floor, stock-on-order, stock-receipts, stock-reconciliation, suppliers, tool-loans, transaction-waits, units-of-measure, workbook-memory, write-off-approval, writeoff-responsible | 2: reorder-export.test.ts, stock-status.test.ts |
 | RPT-02 | Stock used | Integration (real database), by hand | catalogue, consumable-math, consumable-outcomes, consumption, inventory, materials-sections, month-end, opening-balances, procurement, reorder-list, report-movements, reports, returns, sales-rfqs, stock-on-order | 3: Consumption.test.tsx, ConsumptionFindings.test.tsx, consumption.test.ts |
-| RPT-03 | Stock report for management | Integration (real database) | admin-writes, alerts, auth, body-before-sign-in, catalogue, closing-safely, concurrent-decisions, consumable-math, consumable-outcomes, consumption, controls, cylinder-tests, data-exceptions, data-pack-index, data-packs, date-ranges, housekeeping, idempotency, identity-audit-atomicity, inspection-readings, inspection-requests, inventory, item-clear-first, item-status, job-card-edge-cases, job-cards, materials-sections, month-end, opening-balances, path-and-text-values, procurement, project-control, project-issue-approval, project-schedules, quality-forms, quality-plans, quality-records, query-filters, receipts, recipients, reorder-list, report-movements, reports, returns, rfqs, sales-rfqs, stock-accuracy, stock-by-room, stock-counts, stock-floor-races, stock-floor, stock-on-order, stock-receipts, stock-reconciliation, suppliers, tool-loans, transaction-waits, units-of-measure, week-ahead, who-sees-whom, workbook-memory, write-off-approval, writeoff-responsible | 4: tool-loan.service.test.ts, month-end.service.test.ts, month-end.test.ts, … |
+| RPT-03 | Stock report for management | Integration (real database), by hand | admin-writes, alerts, auth, body-before-sign-in, catalogue, closing-safely, concurrent-decisions, consumable-math, consumable-outcomes, consumption, controls, cylinder-tests, data-exceptions, data-pack-index, data-packs, date-ranges, housekeeping, idempotency, identity-audit-atomicity, inspection-readings, inspection-requests, inventory, item-clear-first, item-status, job-card-edge-cases, job-cards, materials-sections, month-end, opening-balances, path-and-text-values, procurement, project-control, project-issue-approval, project-schedules, quality-forms, quality-plans, quality-records, query-filters, receipts, recipients, reorder-list, report-movements, reports, returns, rfqs, sales-rfqs, stock-accuracy, stock-by-room, stock-counts, stock-floor-races, stock-floor, stock-on-order, stock-receipts, stock-reconciliation, suppliers, tool-loans, transaction-waits, units-of-measure, week-ahead, who-sees-whom, workbook-memory, write-off-approval, writeoff-responsible | 8: exportMonthEnd.test.ts, MonthEnd.test.tsx, tool-loan.service.test.ts, … |
 | RPT-04 | Procurement savings | Integration (real database) | catalogue, consumable-math, consumable-outcomes, consumption, inventory, materials-sections, month-end, opening-balances, procurement, reorder-list, report-movements, reports, returns, sales-rfqs, stock-on-order | 1: procurement-savings.test.ts |
 | RPT-05 | Dashboard | Frontend (its page or library tests), by hand | — | 3: Dashboard.test.tsx, DashboardCharts.test.tsx, DashboardControls.test.ts |
 | RPT-06 | Other report endpoints (partial) | Integration (real database) | catalogue, consumable-math, consumable-outcomes, consumption, inventory, materials-sections, month-end, opening-balances, procurement, reorder-list, report-movements, reports, returns, sales-rfqs, stock-on-order | 1: report.service.test.ts |

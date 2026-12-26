@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-26 by="Ntokozo Maselala" body=789f2588af0f -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-26 by="Ntokozo Maselala" body=958a377656e8 -->
 
 # Process: Reporting & Controls
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the `view:reports` grant (every role but HR, Supervisor and Client) against PR #259, 2026-12-22; Stock used (closed-month costs, late reversals, items without a price, negative use, 404 for an unknown project or recipient) against PR #269, 2026-12-26
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the `view:reports` grant (every role but HR, Supervisor and Client) against PR #259, 2026-12-22; Stock used (closed-month costs, late reversals, items without a price, negative use, 404 for an unknown project or recipient) against PR #269, 2026-12-26; Stock report and month close (kept months in a range, items without a price, tools on loan, project status then, units, the PDF's % In Stock, confirming a close, a close made elsewhere, closed months listed, no access without `view:reports`) against the F15 fixes, 2026-12-26
 
 ## Reports replacing the AS-IS Dashboard / *Stock Summary / *Stock Report sheets
 All need `view:reports` (every role has it but HR, Supervisor and a client's person) and are computed on request from
@@ -68,14 +68,26 @@ daylight saving): a movement at 00:30 on the 1st belongs to the new month.
   page). Stock is rebuilt from ledger rows posted before the first day of
   the next month (South African time), so a past month's quantities do not
   change later. Until the month is closed it is valued at current unit
-  prices and says so (`valuedAt: TODAY`). Future months are refused.
+  prices and says so (`valuedAt: TODAY`); a range over closed months names
+  them (`keptMonths`), since its stock used in them is at their kept costs.
+  Each value says how many items without a price it leaves out (`unpriced`,
+  `usedUnpriced`); tools on loan count towards Required Stock but not in
+  stock or value, and the report says how many (`onLoan`). A project's
+  status is the one at the end of the period, from its audit records, with
+  today's beside it when it has changed (`statusNow`). Both downloads give
+  each quantity's unit; the PDF gives % In Stock as a percentage and says
+  when its figures were kept. Someone without `view:reports` is told so.
+  Future months are refused.
 - **Closing a month** (ADR-041) — an Admin (`manage:settings`) closes a month
-  that is over (`POST /month-closes`; the Close button on the stock report).
+  that is over (`POST /month-closes`; the Close button on the stock report,
+  which asks to confirm). A month closed meanwhile elsewhere is refused with
+  409 and the page reloads it as closed.
   Its report is kept as it stands with every item's unit cost then; the
   month's report then returns what was kept (`valuedAt: CLOSED`) and stock
   used in it is valued at those prices. Opening it again needs a reason
   (`POST /month-closes/:month/reopen`); both are in Activity. `GET
-  /month-closes` lists closed months.
+  /month-closes` lists closed months, which the stock report shows as links
+  to their kept reports.
 - **Inventory report** — filterable line-per-location report with KPIs,
   paging, and Excel/PDF export (`GET /reports/inventory`, `/export`).
 - **Bottom-N stock quantity** (the Dashboard's "Bottom 10 Stock
