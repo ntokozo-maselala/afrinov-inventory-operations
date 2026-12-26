@@ -64,7 +64,8 @@ describe('Stock used findings', () => {
   it('F14-4: counts items with use, and says why use is below zero', async () => {
     renderPage('/reports/consumption?from=2026-11-01&to=2026-12-26');
     await screen.findByText('MIG wire');
-    expect(within(screen.getByLabelText('Totals')).getByText('1 more came back than went out')).toBeInTheDocument();
+    // The bolts only came back, so two of the three items count as used.
+    expect(screen.getByLabelText('Totals').textContent).toMatch(/Items used\s*2\s*1 more came back than went out/i);
     expect(within(screen.getByText('Hex bolts').closest('tr')!).getByText('Returned from an earlier issue')).toBeInTheDocument();
   });
 
@@ -83,6 +84,14 @@ describe('Stock used findings', () => {
     expect(where()).toMatch(/from=\d{4}-\d{2}-\d{2}&to=/);
   });
 
+  it('F14-5: writes the period shown into a link that arrived without one', async () => {
+    renderPage('/reports/consumption?projectNumber=P-710');
+    await screen.findByText('MIG wire');
+    await waitFor(() => expect(where()).toMatch(/projectNumber=P-710/));
+    expect(where()).toMatch(/from=\d{4}-\d{2}-\d{2}/);
+    expect(where()).toMatch(/to=\d{4}-\d{2}-\d{2}/);
+  });
+
   it('F14-9: tells someone without the reports permission, and reads nothing', () => {
     perms.reports = false;
     renderPage('/reports/consumption');
@@ -94,6 +103,13 @@ describe('Stock used findings', () => {
   it('F14-10: names a project that doesn\u2019t exist instead of showing no use', async () => {
     renderPage('/reports/consumption?projectNumber=P-701', async () => { throw Object.assign(new Error('Project not found'), { code: 'NOT_FOUND', status: 404 }); });
     expect(await screen.findByText('No project P-701')).toBeInTheDocument();
+    expect(screen.getByText(/names a project or person that doesn.t exist/)).toBeInTheDocument();
+    expect(screen.queryByText('Value used')).not.toBeInTheDocument();
+  });
+
+  it('F14-10: says so for a person who doesn\u2019t exist', async () => {
+    renderPage('/reports/consumption?recipientId=r-missing', async () => { throw Object.assign(new Error('Recipient not found'), { code: 'NOT_FOUND', status: 404 }); });
+    expect(await screen.findByText('No such person or project')).toBeInTheDocument();
     expect(screen.getByText(/names a project or person that doesn.t exist/)).toBeInTheDocument();
     expect(screen.queryByText('Value used')).not.toBeInTheDocument();
   });

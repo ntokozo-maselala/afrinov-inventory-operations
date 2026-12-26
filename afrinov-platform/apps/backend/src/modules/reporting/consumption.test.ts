@@ -66,6 +66,8 @@ describe('consumption export', () => {
     expect(t[4]).toEqual(['CON-1', 'Grinding disc', 'each', 30, 5, 25, 42.05, 1051.25]);
     expect(t[5]!.slice(1)).toEqual(['Subtotal Consumables', undefined, undefined, undefined, undefined, undefined, 1051.25]);
     expect(t[6]![0]).toBe('Project Material (1)');
+    // A subtotal says what it leaves out for want of a price (F14-3).
+    expect(t.some((r) => r[1] === 'Subtotal Project Material (+1 without a price)' && r[7] === 0)).toBe(true);
     expect(t.some((r) => r[1] === 'Total stock used (2 items with use)' && r[7] === 1051.25)).toBe(true);
     expect(t.some((r) => r[1] === '1 item has no unit price and is not in the total.')).toBe(true);
   });
@@ -76,6 +78,7 @@ describe('consumption export', () => {
     // An item used without a price is counted beside the value it isn't in (F14-3).
     expect(t[2]).toEqual(['AFRI-1325', 'Plant upgrade', 2, 1051.25, 1]);
     expect(t[3]).toEqual(['No project', '', 1, 0]);
+    expect(t[4]!.slice(1)).toEqual(['Total', undefined, 1051.25, 1]);
   });
 
   it('has a sheet by recipient, the Consumable Box added up', async () => {
@@ -83,6 +86,7 @@ describe('consumption export', () => {
     expect(t[1]).toEqual(['Issued to', 'Type', 'Issues', 'Items', 'Value (ZAR)', 'Used up', 'Broken', 'Still out', 'Without a price']);
     expect(t[2]).toEqual(['Sabelo', 'Worker', 2, 2, 1051.25, 20, 3, 2, 1]);
     expect(t[3]).toEqual(['Not recorded', '', 1, 1, 0, 0, 0, 0]);
+    expect(t[4]).toEqual(['Total', undefined, undefined, undefined, 1051.25, undefined, undefined, undefined, 1]);
     expect(t.at(-1)![0]).toMatch(/track use after issue, as of when this was downloaded/);
   });
 
@@ -116,6 +120,10 @@ describe('consumption export', () => {
     // F14-6: two people's downloads of the same period no longer share a name.
     expect(consumptionFilename(REPORT, undefined, { recipient: 'Sabelo Dube', category: 'CONSUMABLES' })).toBe('afrinov-consumption-sabelo-dube-consumables-2026-10-01-to-2026-10-31.xlsx');
     expect(consumptionFilename(REPORT, 'AFRI-1', { category: 'TOOLING_PPE_ELECTRICAL' })).toBe('afrinov-consumption-AFRI-1-tooling-ppe-electrical-2026-10-01-to-2026-10-31.xlsx');
+    // A long run of hyphens is cut in one pass (CodeQL: no slow regex on what a person typed).
+    const started = Date.now();
+    expect(consumptionFilename(REPORT, `${'-'.repeat(100_000)}P-1${'-'.repeat(100_000)}`)).toBe('afrinov-consumption-P-1-2026-10-01-to-2026-10-31.xlsx');
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 
   it('shows several prices as a range, says what a closed month is valued at, and explains negative use', async () => {
@@ -123,16 +131,22 @@ describe('consumption export', () => {
     const mixed: ConsumptionReport = {
       ...REPORT,
       items: [
-        { ...REPORT.items[0]!, unitCost: null, unitCostMin: 78, unitCostMax: 85 },
+        // 10 used in a closed month at its kept 78, 15 since at 85.
+        { ...REPORT.items[0]!, unitCost: null, unitCostMin: 78, unitCostMax: 85, value: 2055 },
         { materialId: 'm-3', sku: 'FS-1', name: 'Bolt', category: 'FASTENERS_SLUGS_INSULATION', unitOfMeasure: 'each', issued: 0, returned: 20, used: -20, unitCost: 6, value: -120 },
       ],
-      total: { ...REPORT.total, negative: 1 },
+      byProject: [{ projectNumber: null, projectName: null, value: 1935, items: 1, unpriced: 0 }],
+      byRecipient: [{ recipientId: null, name: null, type: null, value: 1935, items: 1, issues: 1, usedUp: 0, broken: 0, stillOut: 0, unpriced: 0 }],
+      byCategory: [{ category: 'CONSUMABLES', value: 2055, items: 1, unpriced: 0 }, { category: 'FASTENERS_SLUGS_INSULATION', value: -120, items: 0, unpriced: 0 }],
+      total: { value: 1935, items: 1, unpriced: 0, negative: 1 },
     };
     await wb.xlsx.load((await buildConsumptionXlsx(mixed, { currency: 'ZAR', scope: 'All projects, category Consumables' })) as unknown as ExcelJS.Buffer);
     const t = rows(wb.getWorksheet('By item')!);
     expect(String(t[1]![0])).toContain('All projects, category Consumables.');
     expect(String(t[1]![0])).toContain('a closed month at the cost kept when it was closed');
     expect(String(t[1]![0])).toContain('A negative Used means more came back than went out');
-    expect(t.find((r) => r[0] === 'CON-1')![6]).toBe('78.00–85.00');
+    expect(t.find((r) => r[0] === 'CON-1')!.slice(6)).toEqual(['78.00–85.00', 2055]);
+    expect(t.find((r) => r[1] === 'Subtotal Fasteners, Slugs & Insulation')![7]).toBe(-120);
+    expect(t.find((r) => String(r[1]).startsWith('Total stock used'))!.slice(1)).toEqual(['Total stock used (1 item with use)', undefined, undefined, undefined, undefined, undefined, 1935]);
   });
 });

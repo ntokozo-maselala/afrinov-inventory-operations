@@ -15,7 +15,10 @@ const CATEGORY_LABEL: Record<string, string> = {
 const ORDER = Object.keys(CATEGORY_LABEL);
 /** A category's name as people read it, for the scope line (F14-8). */
 export const categoryLabel = (c: string): string => CATEGORY_LABEL[c] ?? c;
-const slug = (s: string) => s.replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+// Split, not trimmed with a regex: an end anchor on a run of hyphens is slow on long input.
+const slug = (s: string) => s.split(/[^A-Za-z0-9]+/).filter(Boolean).join('-');
+/** What a subtotal leaves out for want of a price (F14-3). */
+const withoutPrice = (n?: number) => (n ? ` (+${n} without a price)` : '');
 const QTY = '#,##0.####';
 const MONEY = '#,##0.00';
 
@@ -64,7 +67,8 @@ export async function buildConsumptionXlsx(r: ConsumptionReport, meta: { currenc
       row.getCell('price').numFmt = MONEY;
       row.getCell('value').numFmt = MONEY;
     }
-    const sub = ws.addRow({ name: `Subtotal ${CATEGORY_LABEL[category] ?? category}`, value: r.byCategory.find((c) => c.category === category)?.value ?? 0 });
+    const cat = r.byCategory.find((c) => c.category === category);
+    const sub = ws.addRow({ name: `Subtotal ${CATEGORY_LABEL[category] ?? category}${withoutPrice(cat?.unpriced)}`, value: cat?.value ?? 0 });
     sub.font = { bold: true };
     sub.getCell('value').numFmt = MONEY;
     ws.addRow([]);
@@ -90,7 +94,7 @@ export async function buildConsumptionXlsx(r: ConsumptionReport, meta: { currenc
     const row = wp.addRow({ project: p.projectNumber ?? 'No project', name: p.projectName ?? '', items: p.items, value: p.value, unpriced: p.unpriced || null });
     row.getCell('value').numFmt = MONEY;
   }
-  const pt = wp.addRow({ name: 'Total', value: r.total.value });
+  const pt = wp.addRow({ name: 'Total', value: r.total.value, unpriced: r.total.unpriced || null });
   pt.font = { bold: true };
   pt.getCell('value').numFmt = MONEY;
 
@@ -113,7 +117,7 @@ export async function buildConsumptionXlsx(r: ConsumptionReport, meta: { currenc
     row.getCell('value').numFmt = MONEY;
     for (const k of ['usedUp', 'broken', 'stillOut']) row.getCell(k).numFmt = QTY;
   }
-  const rt = wr.addRow({ name: 'Total', value: r.total.value });
+  const rt = wr.addRow({ name: 'Total', value: r.total.value, unpriced: r.total.unpriced || null });
   rt.font = { bold: true };
   rt.getCell('value').numFmt = MONEY;
   wr.addRow([]);

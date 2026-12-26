@@ -4,7 +4,7 @@
 // since the last rollover and never by project. What each person was given,
 // issue by issue, is Movements > Issued stock: a recipient's name opens it.
 // Items that track use add used up, broken and still out by recipient.
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { PageHeader } from '../components/PageHeader';
@@ -82,6 +82,17 @@ function ConsumptionPage() {
       return next;
     }, { replace: true });
   }
+  // The period shown is written into the address on arrival too, so a link
+  // copied from a page opened without dates keeps the range it showed.
+  useEffect(() => {
+    if (!range.from || !range.to || (params.get('from') === range.from && params.get('to') === range.to)) return;
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.set('from', range.from);
+      next.set('to', range.to);
+      return next;
+    }, { replace: true });
+  }, [params, range.from, range.to, setParams]);
   const setProject = (v: string) => setFilters({ projectNumber: v });
   const setCategory = (v: string) => setFilters({ category: v });
   const setRecipient = (v: string) => setFilters({ recipientId: v });

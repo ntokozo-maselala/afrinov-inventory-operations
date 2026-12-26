@@ -44,6 +44,15 @@ describe('computeConsumption (mock)', () => {
     ]);
   });
 
+  it('counts a return of an earlier issue as negative use, not as an item used', () => {
+    const r = computeConsumption({ from: '2026-10-01', to: '2026-10-31' }, {
+      transactions: [...transactions, tx('back', 'RETURN', 'pipe', 4, '2026-10-20T08:00:00Z', { referenceType: 'Return', referenceId: 'old-pipe' })],
+      materials: materials.map((m) => (m.id === 'pipe' ? { ...m, unitCost: '10' } : m)), projects, recipients,
+    });
+    expect(r.items.find((i) => i.sku === 'PRJ-1')).toMatchObject({ issued: 2.5, returned: 4, used: -1.5, value: -15 });
+    expect(r.total).toEqual({ value: 1456.75, items: 1, unpriced: 0, negative: 1 });
+  });
+
   it('narrows to a project or to issues with no project', () => {
     expect(run({ projectNumber: 'P-1' }).items.map((i) => [i.sku, i.used])).toEqual([['CON-1', 25], ['PRJ-1', 2.5]]);
     expect(run({ projectNumber: NO_PROJECT }).items.map((i) => [i.sku, i.used])).toEqual([['CON-1', 10]]);

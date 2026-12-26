@@ -15,7 +15,8 @@ const NEGATIVE_RULE = 'A negative Used means more came back than went out in the
 const kindText = (t: string) => (t === 'ISSUE' ? 'Issue' : t === 'RETURN' ? 'Return' : 'Correction');
 /** A time as a Date whose UTC fields read South African time: ExcelJS writes a Date's UTC fields (F14-7). */
 const saWallClock = (iso: string) => new Date(Date.parse(iso) + 2 * 3600e3);
-const slug = (s: string) => s.replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+// Split, not trimmed with a regex: an end anchor on a run of hyphens is slow on long input.
+const slug = (s: string) => s.split(/[^A-Za-z0-9]+/).filter(Boolean).join('-');
 
 /** The file's name says the selection: project, who it was issued to and category, then the period (F14-6), as the server names it. */
 export function consumptionFileName(query: string, recipientName: string | undefined, ext: 'xlsx' | 'pdf'): string {
@@ -70,18 +71,22 @@ async function buildInBrowser(query: string): Promise<ArrayBuffer> {
     const group = r.items.filter((i) => i.category === category);
     ws.addRow([`${categoryLabel(category)} (${group.length})`]).font = { bold: true };
     for (const i of group) ws.addRow([i.sku, i.name, i.unitOfMeasure, i.issued, i.returned, i.used, i.unitCostMin !== undefined && i.unitCostMax !== undefined ? `${i.unitCostMin.toFixed(2)}–${i.unitCostMax.toFixed(2)}` : i.unitCost, i.value]);
-    ws.addRow([null, `Subtotal ${categoryLabel(category)}`, null, null, null, null, null, r.byCategory.find((c) => c.category === category)?.value ?? 0]).font = { bold: true };
+    const cat = r.byCategory.find((c) => c.category === category);
+    ws.addRow([null, `Subtotal ${categoryLabel(category)}${cat?.unpriced ? ` (+${cat.unpriced} without a price)` : ''}`, null, null, null, null, null, cat?.value ?? 0]).font = { bold: true };
     ws.addRow([]);
   }
   if (r.items.length === 0) ws.addRow(['Nothing was issued in this period.']);
-  else ws.addRow([null, `Total stock used (${r.total.items} item${r.total.items === 1 ? '' : 's'} with use)`, null, null, null, null, null, r.total.value]).font = { bold: true };
+  else {
+    ws.addRow([null, `Total stock used (${r.total.items} item${r.total.items === 1 ? '' : 's'} with use)`, null, null, null, null, null, r.total.value]).font = { bold: true };
+    if (r.total.unpriced > 0) ws.addRow([null, `${r.total.unpriced} item${r.total.unpriced === 1 ? ' has' : 's have'} no unit price and ${r.total.unpriced === 1 ? 'is' : 'are'} not in the total.`]);
+  }
 
   const wp = wb.addWorksheet('By project');
   wp.getCell('A1').value = `Stock used by project, ${r.from} to ${r.to}`;
   wp.getRow(3).values = ['Project', 'Name', 'Items', 'Value', 'Without a price'];
   wp.getRow(3).font = { bold: true };
   for (const p of r.byProject) wp.addRow([p.projectNumber ?? 'No project', p.projectName ?? '', p.items, p.value, p.unpriced || null]);
-  wp.addRow([null, 'Total', null, r.total.value]).font = { bold: true };
+  wp.addRow([null, 'Total', null, r.total.value, r.total.unpriced || null]).font = { bold: true };
 
   const wr = wb.addWorksheet('By recipient');
   wr.getCell('A1').value = `Stock issued by recipient, ${r.from} to ${r.to}`;
@@ -90,7 +95,7 @@ async function buildInBrowser(query: string): Promise<ArrayBuffer> {
   for (const x of r.byRecipient) {
     wr.addRow([x.name ?? 'Not recorded', x.type ? x.type.charAt(0) + x.type.slice(1).toLowerCase() : '', x.issues, x.items, x.value, x.usedUp ?? 0, x.broken ?? 0, x.stillOut ?? 0, x.unpriced || null]);
   }
-  wr.addRow(['Total', null, null, null, r.total.value]).font = { bold: true };
+  wr.addRow(['Total', null, null, null, r.total.value, null, null, null, r.total.unpriced || null]).font = { bold: true };
   wr.addRow([]);
   wr.addRow(['Used up, broken and still out count items that track use after issue, as of when this was downloaded.']);
 
