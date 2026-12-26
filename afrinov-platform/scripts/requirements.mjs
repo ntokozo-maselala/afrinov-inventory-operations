@@ -27,14 +27,22 @@ const BACKEND = join(ROOT, 'afrinov-platform/apps/backend');
 const FRONTEND = join(ROOT, 'afrinov-platform/apps/frontend/src');
 
 /** A frontend source named in the catalogue ('frontend pages/X.tsx'), and the test files beside it. */
-function frontendTests(source) {
+function frontendTests(source, named = new Set()) {
   const m = source.match(/^frontend (\S+?)\.(tsx?)\b/);
   if (!m) return [];
   const base = join(FRONTEND, m[1]);
   const dir = dirname(base);
   if (!existsSync(dir)) return [];
   const stem = basename(base);
-  return readdirSync(dir).filter((f) => f.startsWith(stem) && /\.test\.tsx?$/.test(f)).map((f) => posix(relative(FRONTEND, join(dir, f))));
+  const files = readdirSync(dir);
+  // A page the catalogue names on its own, with a longer name that also starts this test's, owns the test:
+  // StockStatusFindings.test.tsx is StockStatus.tsx's, not Stock.tsx's. A part of the page that isn't named
+  // (DashboardCharts.tsx), or a test with no source of its name (StockSections.test.tsx), stays with the page.
+  const rel = posix(relative(FRONTEND, dir));
+  const longer = files.filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => f.replace(/\.tsx?$/, ''))
+    .filter((s) => s.length > stem.length && s.startsWith(stem) && named.has(`${rel}/${s}`));
+  return files.filter((f) => f.startsWith(stem) && /\.test\.tsx?$/.test(f) && !longer.some((s) => f.startsWith(s)))
+    .map((f) => posix(relative(FRONTEND, join(dir, f))));
 }
 
 // The header docs:stamp writes; kept as it is, the body below it rewritten.
@@ -197,6 +205,9 @@ export function trace(c) {
   };
   const routeFileImports = new Map([...new Set(routes.map((r) => r.file))].map((file) => [file, reachable(posix(join(src, file)))]));
 
+  // Every frontend source the catalogue names, as 'pages/StockStatus': each owns the tests that start with its name.
+  const namedFrontend = new Set(c.AREAS.flatMap((a) => a.reqs).flatMap((r) => r.src ?? [])
+    .map((s) => s.match(/^frontend (\S+?)\.tsx?\b/)?.[1]).filter(Boolean));
   const rows = [];
   for (const area of c.AREAS) for (const q of area.reqs) {
     const backendSrc = (q.src ?? []).filter((s) => !s.startsWith('frontend') && !s.includes('pages/') && /\.ts\b/.test(s))
@@ -221,7 +232,7 @@ export function trace(c) {
     const byHand = q.tests ?? [];
     for (const t of byHand) if (t.endsWith('.real-http.test.ts')) it.add(t);
     const frontend = (q.src ?? []).some((s) => s.startsWith('frontend') || s.includes('pages/')) || byHand.some((t) => t.startsWith('frontend'));
-    const feTests = (q.src ?? []).flatMap(frontendTests).map((t) => `frontend: ${t}`);
+    const feTests = (q.src ?? []).flatMap((s) => frontendTests(s, namedFrontend)).map((t) => `frontend: ${t}`);
     const level = q.status === 'gap' ? 'Not implemented'
       : it.size ? 'Integration (real database)'
         : unit.size ? 'Unit'

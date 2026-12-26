@@ -39,3 +39,16 @@ export function formatDateTime(iso: string): string {
 export function formatDate(iso: string): string {
   try { return date.format(new Date(iso)); } catch { return iso; }
 }
+
+const saDateTime = new Intl.DateTimeFormat('en-ZA', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Africa/Johannesburg' });
+const dayOnly = new Intl.DateTimeFormat('en-ZA', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** An instant in South African time, whatever the device's time zone: "25 Dec 2026, 13:27" (ADR-041). */
+export function formatSaDateTime(at: Date): string {
+  return saDateTime.format(at);
+}
+
+/** A calendar day (YYYY-MM-DD) as written, never moved by the device's time zone: "08 Jan 2027". */
+export function formatDayOnly(day: string): string {
+  try { return dayOnly.format(new Date(`${day.slice(0, 10)}T00:00:00Z`)); } catch { return day; }
+}

@@ -6,7 +6,7 @@ import type { StockStatusRow } from './reporting.service.js';
 
 const row = (sku: string, category: string, status: 'URGENT' | 'WARNING', onHand: number, required: number, unitCost: string | null, extra: Partial<StockStatusRow> = {}): StockStatusRow => ({
   materialId: `m-${sku}`, sku, name: `Item ${sku}`, category, unitOfMeasure: 'each',
-  requiredStock: String(required), onHand: String(onHand), onLoan: '0', heldForProjects: '0', stockState: 'IN_STOCK', active: true, onOrder: '0', orders: [], percentOfRequired: Math.round((onHand / required) * 1000) / 10,
+  requiredStock: String(required), onHand: String(onHand), onLoan: '0', heldForProjects: '0', stockState: 'IN_STOCK', active: true, onOrder: '0', orders: [], awaitingApproval: '0', awaitingOrders: [], percentOfRequired: Math.round((onHand / required) * 1000) / 10,
   status, reorderQuantity: String(required - onHand), unitCost,
   locations: onHand > 0 ? [{ locationId: 'l-1', locationName: 'A-1', quantity: String(onHand) }] : [],
   lastSupplier: null, projectNumber: null, project: null, ...extra,
@@ -69,6 +69,21 @@ describe('re-order list export', () => {
   it('says so when nothing needs re-ordering', async () => {
     const t = table(await read([]));
     expect(String(t[1]![0])).toMatch(/^Nothing needs re-ordering/);
+  });
+
+  it('dates the file, its note and each delivery by the South African day (F13-9)', async () => {
+    // 01:30 on 25 December in South Africa is still 24 December in UTC.
+    const late = new Date('2026-12-24T23:30:00Z');
+    expect(reorderFilename(late)).toBe('afrinov-reorder-list-2026-12-25.xlsx');
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await buildReorderXlsx([row('CON-1', 'CONSUMABLES', 'URGENT', 11, 100, '42.05', {
+      lastSupplier: { id: 'sup-1', name: 'Hydroscand', receivedAt: late.toISOString() },
+    })], { ...meta, generatedAt: late })) as unknown as ExcelJS.Buffer);
+    const ws = wb.getWorksheet('Re-order list')!;
+    expect(String(ws.getCell('A2').value)).toMatch(/^Generated 25 Dec 2026, 01:30\. /);
+    expect(String(ws.getCell('A2').value)).not.toContain('UTC');
+    expect(ws.getRow(6).getCell(13).value).toEqual(new Date('2026-12-25T00:00:00.000Z'));
+    expect(ws.getRow(6).getCell(13).numFmt).toBe('dd mmm yyyy');
   });
 
   it('names the file by date, and by category when it is for one', () => {

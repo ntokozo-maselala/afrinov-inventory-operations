@@ -1,5 +1,6 @@
 import { useParams, Link } from 'react-router-dom';
 import { StockStatusBadge } from '../components/StockStatusBadge';
+import { loanText } from '../lib/stockStatus';
 import { useState } from 'react';
 import { describePack, inPacks } from '../lib/packs';
 import { useApi } from '../hooks/useApi';
@@ -193,7 +194,7 @@ export function MaterialDetail() {
                   <div className="text-eyebrow">Status</div>
                   <div className="pt-1">
                     {itemStatus?.stockStatus
-                      ? <StockStatusBadge status={itemStatus.stockStatus} percent={itemStatus.percentOfRequired} />
+                      ? <StockStatusBadge status={itemStatus.stockStatus} percent={itemStatus.percentOfRequired} onLoan={loanText(itemStatus.onLoan, itemStatus.unitOfMeasure)} />
                       : <span className="text-surface-400">—</span>}
                     {itemStatus?.percentOfRequired !== null && itemStatus?.percentOfRequired !== undefined && (
                       <span className="ml-2 text-sm text-surface-600">{itemStatus.percentOfRequired}% of required</span>
@@ -267,7 +268,7 @@ export function MaterialDetail() {
                   { key: 'type', header: 'Type', render: (r) => <span className="text-meta">{r.locationType}</span> },
                   { key: 'qty', header: 'On hand', align: 'right', className: 'text-num', render: (r) => <OnHand quantity={r.quantity} packSize={material.data?.packSize} packLabel={material.data?.packLabel} /> },
                   { key: 'required', header: 'Required', align: 'right', className: 'text-num', render: (r) => <span className="font-mono text-surface-500">{formatNumber(Number(r.requiredStock))}</span> },
-                  { key: 'status', header: 'Item status', render: (r) => <StockStatusBadge status={r.stockStatus} percent={r.percentOfRequired} /> },
+                  { key: 'status', header: 'Item status', render: (r) => <StockStatusBadge status={r.stockStatus} percent={r.percentOfRequired} onLoan={loanText(r.onLoan, r.unitOfMeasure)} /> },
                 ]}
                 emptyState={(
                   <EmptyState

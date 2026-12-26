@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StockStatusBadge } from '../components/StockStatusBadge';
+import { loanText } from '../lib/stockStatus';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { PageHeader } from '../components/PageHeader';
@@ -294,5 +295,5 @@ function sortBy(sort: string, placeOf: (r: CurrentStockRow) => string) {
 
 /** The item's status (its total across locations), the same on each of its rows. */
 function statusBadge(r: CurrentStockRow) {
-  return <StockStatusBadge status={r.stockStatus} percent={r.percentOfRequired} />;
+  return <StockStatusBadge status={r.stockStatus} percent={r.percentOfRequired} onLoan={loanText(r.onLoan, r.unitOfMeasure)} />;
 }

@@ -14,7 +14,7 @@ import { categoryLabel } from '../lib/categories';
 import type { ReportResult, ReportInventoryLine } from '../api/reportTypes';
 import type { StockStatusItem } from './StockStatus';
 import type { ToolRow } from '../api/types';
-import { LOCATION_STATUS_LABEL } from '../lib/stockStatus';
+import { LOCATION_STATUS_LABEL, loanText } from '../lib/stockStatus';
 import { usePermissions, PERMISSION_ROLES } from '../hooks/usePermissions';
 import { useAuth } from '../auth';
 import { NoAccess } from '../components/NoAccess';
@@ -575,7 +575,7 @@ function DashboardView() {
                     <div className="dashboard-exception-body">
                       <div className="dashboard-exception-topline">
                         <Link to={`/materials/${item.materialId}`} className="dashboard-item-link"><span>{item.name}</span><small>{item.sku}</small></Link>
-                        <StockStatusBadge status={item.status} percent={item.percentOfRequired} />
+                        <StockStatusBadge status={item.status} percent={item.percentOfRequired} onLoan={loanText(item.onLoan, item.unitOfMeasure)} />
                       </div>
                       <div className="dashboard-exception-detail">
                         <span title={item.locations.map((location) => location.locationName).join(', ')}>{item.locations.map((location) => location.locationName).join(', ') || 'No location'}</span>
