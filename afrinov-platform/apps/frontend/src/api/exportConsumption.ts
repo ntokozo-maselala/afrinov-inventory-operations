@@ -146,7 +146,7 @@ export async function downloadConsumptionPdf(query: string, filters: string[], r
     heading: 'By category',
     columns: [{ header: 'Category', wrap: true }, { header: 'Items', align: 'right' }, { header: `Value (${r.currency})`, align: 'right' }],
     rows: r.byCategory.map((c) => [categoryLabel(c.category), formatNumber(c.items), withUnpriced(money(c.value), c.unpriced)]),
-    totals: [['Total', formatNumber(r.total.items), money(r.total.value)]],
+    totals: [['Total', formatNumber(r.total.items), withUnpriced(money(r.total.value), r.total.unpriced)]],
     empty: nothing,
   }];
   if (!params.get('projectNumber')) {
@@ -154,7 +154,7 @@ export async function downloadConsumptionPdf(query: string, filters: string[], r
       heading: 'By project',
       columns: [{ header: 'Project' }, { header: 'Name', wrap: true }, { header: 'Items', align: 'right' }, { header: `Value (${r.currency})`, align: 'right' }],
       rows: r.byProject.map((p) => [p.projectNumber ?? 'No project', p.projectName ?? '', formatNumber(p.items), withUnpriced(money(p.value), p.unpriced)]),
-      totals: [['Total', '', formatNumber(r.total.items), money(r.total.value)]],
+      totals: [['Total', '', formatNumber(r.total.items), withUnpriced(money(r.total.value), r.total.unpriced)]],
       empty: nothing,
     });
   }
@@ -168,11 +168,12 @@ export async function downloadConsumptionPdf(query: string, filters: string[], r
       x.name ?? 'Not recorded', x.type ? x.type.charAt(0) + x.type.slice(1).toLowerCase() : '', formatNumber(x.issues), formatNumber(x.items), withUnpriced(money(x.value), x.unpriced),
       ...(tracked ? [qty(x.usedUp), qty(x.broken), qty(x.stillOut)] : []),
     ]),
-    totals: [['Total', '', '', formatNumber(r.total.items), money(r.total.value), ...(tracked ? ['', '', ''] : [])]],
+    totals: [['Total', '', '', formatNumber(r.total.items), withUnpriced(money(r.total.value), r.total.unpriced), ...(tracked ? ['', '', ''] : [])]],
     empty: nothing,
   });
   for (const category of categories) {
     const group = r.items.filter((i) => i.category === category);
+    const cat = r.byCategory.find((c) => c.category === category);
     sections.push({
       heading: `${categoryLabel(category)}: by item (${group.length})`,
       columns: [
@@ -184,7 +185,7 @@ export async function downloadConsumptionPdf(query: string, filters: string[], r
         i.sku, i.name, i.unitOfMeasure, formatNumber(i.issued), i.returned ? formatNumber(i.returned) : '-', formatNumber(i.used),
         priceOf(i, money), i.value === null ? '-' : money(i.value),
       ]),
-      totals: [['', `Subtotal ${categoryLabel(category)}`, '', '', '', '', '', money(r.byCategory.find((c) => c.category === category)?.value ?? 0)]],
+      totals: [['', `Subtotal ${categoryLabel(category)}`, '', '', '', '', '', withUnpriced(money(cat?.value ?? 0), cat?.unpriced)]],
     });
   }
   if (r.lines) {
