@@ -180,10 +180,13 @@ export interface MonthEndReport {
 export interface ConsumptionItem {
   materialId: string; sku: string; name: string; category: string; unitOfMeasure: string;
   issued: number; returned: number; used: number; unitCost: number | null; value: number | null;
+  /** When the movements were valued at more than one cost (a closed month kept another): unitCost is then null. */
+  unitCostMin?: number; unitCostMax?: number;
 }
 
 export interface ConsumptionLine {
-  id: string; postedAt: string; type: 'ISSUE' | 'RETURN'; sku: string; name: string; unitOfMeasure: string;
+  /** CORRECTION: a reversal posted after its movement's month was closed. */
+  id: string; postedAt: string; type: 'ISSUE' | 'RETURN' | 'CORRECTION'; sku: string; name: string; unitOfMeasure: string;
   /** Positive: issued; negative: returned. */
   quantity: number;
   projectNumber: string | null;
@@ -199,15 +202,17 @@ export interface ConsumptionReport {
   to: string;
   currency: string;
   items: ConsumptionItem[];
-  byProject: Array<{ projectNumber: string | null; projectName: string | null; value: number; items: number }>;
+  /** items: items with use above 0; unpriced: items used without a price, not in value. */
+  byProject: Array<{ projectNumber: string | null; projectName: string | null; value: number; items: number; unpriced?: number }>;
   /** usedUp, broken and stillOut: quantities of items that track use after issue, as of now. */
   byRecipient: Array<{
     recipientId: string | null; name: string | null; type: string | null; value: number; items: number; issues: number;
-    usedUp?: number; broken?: number; stillOut?: number;
+    usedUp?: number; broken?: number; stillOut?: number; unpriced?: number;
   }>;
   lines?: ConsumptionLine[];
-  byCategory: Array<{ category: string; value: number; items: number }>;
-  total: { value: number; items: number; unpriced: number };
+  byCategory: Array<{ category: string; value: number; items: number; unpriced?: number }>;
+  /** negative: items where more came back than went out in the period. */
+  total: { value: number; items: number; unpriced: number; negative?: number };
 }
 
 /** Whether anyone in the report was issued an item that tracks use, so its used up, broken and still out columns say something. */

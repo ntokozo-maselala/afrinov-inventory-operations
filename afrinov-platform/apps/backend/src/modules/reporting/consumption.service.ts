@@ -4,9 +4,12 @@
 // show the whole period since the last rollover and never by project.
 //
 // Used = issued − returned. A reversed issue or return is left out together
-// with its reversal, so a correction posted in a later month does not show as
-// negative use there. Values use the item's unit price now: the platform keeps
-// one price per item, as the workbook did.
+// with its reversal, so a correction never shows as negative use, except where
+// the reversal came after the movement's month was closed (F14-2): the closed
+// month keeps the movement, as its kept Stock report does, and the reversal
+// counts in its own month as a correction, at the closed month's cost, so a
+// range across both still nets to nothing. Values use the item's unit price
+// now, except in a closed month, which uses the cost kept when it was closed.
 //
 // Items that track use after issue (discs, blades, bits) also say what became
 // of what was issued: used up, broken, or still out with the person. That is
@@ -36,7 +39,8 @@ export interface ConsumptionQuery {
 export interface ConsumptionLine {
   id: string;
   postedAt: string;
-  type: 'ISSUE' | 'RETURN';
+  /** CORRECTION: a reversal posted after the movement's month was closed. */
+  type: 'ISSUE' | 'RETURN' | 'CORRECTION';
   sku: string;
   name: string;
   unitOfMeasure: string;
@@ -63,6 +67,9 @@ export interface ConsumptionItem {
   unitCost: number | null;
   /** used × unit price; null when the item has no price. */
   value: number | null;
+  /** When the period's movements were valued at more than one cost (a closed month kept another): the lowest and highest; unitCost is then null. */
+  unitCostMin?: number;
+  unitCostMax?: number;
 }
 
 export interface ConsumptionReport {
@@ -70,22 +77,25 @@ export interface ConsumptionReport {
   to: string;
   currency: string;
   items: ConsumptionItem[];
-  byProject: Array<{ projectNumber: string | null; projectName: string | null; value: number; items: number }>;
+  /** items: items with use above 0. unpriced: items used without a price, not in value. */
+  byProject: Array<{ projectNumber: string | null; projectName: string | null; value: number; items: number; unpriced: number }>;
   /** usedUp, broken and stillOut: quantities of items that track use, as of now. */
   byRecipient: Array<{
     recipientId: string | null; name: string | null; type: string | null; value: number; items: number; issues: number;
-    usedUp: number; broken: number; stillOut: number;
+    usedUp: number; broken: number; stillOut: number; unpriced: number;
   }>;
   /** Each issue and return, newest first; only when one recipient is asked for. */
   lines?: ConsumptionLine[];
-  byCategory: Array<{ category: string; value: number; items: number }>;
-  total: { value: number; items: number; unpriced: number };
+  byCategory: Array<{ category: string; value: number; items: number; unpriced: number }>;
+  /** items: items with use above 0. negative: items where more came back than went out in the period. */
+  total: { value: number; items: number; unpriced: number; negative: number };
 }
 
 export const NO_PROJECT = '__none__';
 export const NO_RECIPIENT = '__none__';
 const MAX_LINES = 1000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
@@ -111,43 +121,83 @@ export function parseRange(from: string | undefined, to: string | undefined): { 
   return { from: f, to: t, start, end };
 }
 
+const ROW_SELECT = {
+  id: true, postedAt: true, type: true, quantity: true, projectNumber: true, materialId: true, recipientId: true,
+  material: { select: { sku: true, name: true, category: true, unitOfMeasure: true, unitCost: true, trackUse: true } },
+  recipient: { select: { name: true, type: true } },
+  actor: { select: { name: true } },
+} satisfies Prisma.InventoryTransactionSelect;
+
+/** Refuses a project or recipient that doesn't exist, so a mistyped link isn't read as no use (F14-10). */
+async function checkScope(q: ConsumptionQuery): Promise<void> {
+  if (q.projectNumber && q.projectNumber !== NO_PROJECT
+    && !(await prisma.project.findUnique({ where: { projectNumber: q.projectNumber }, select: { projectNumber: true } }))) {
+    throw Errors.notFound('Project');
+  }
+  if (q.recipientId && q.recipientId !== NO_RECIPIENT) {
+    const known = UUID.test(q.recipientId) && await prisma.recipient.findUnique({ where: { id: q.recipientId }, select: { id: true } });
+    if (!known) throw Errors.notFound('Recipient');
+  }
+}
+
 export const ConsumptionService = {
+  /** A recipient's name, for the download's scope line and file name. */
+  async recipientName(id: string): Promise<string | null> {
+    if (!UUID.test(id)) return null;
+    return (await prisma.recipient.findUnique({ where: { id }, select: { name: true } }))?.name ?? null;
+  },
+
   async report(q: ConsumptionQuery): Promise<ConsumptionReport> {
     const { from, to, start, end } = parseRange(q.from, q.to);
-    const where: Prisma.InventoryTransactionWhereInput = {
+    const category = enumFilter(q.category, MaterialCategory, 'category');
+    await checkScope(q);
+    const scope: Prisma.InventoryTransactionWhereInput = {
       type: { in: ['ISSUE', 'RETURN'] },
       postedAt: { gte: start, lt: end },
-      reversesId: null,
-      reversedBy: null,
     };
-    if (q.projectNumber === NO_PROJECT) where.projectNumber = null;
-    else if (q.projectNumber) where.projectNumber = q.projectNumber;
-    const category = enumFilter(q.category, MaterialCategory, 'category');
-    if (category) where.material = { category };
-    if (q.recipientId === NO_RECIPIENT) where.recipientId = null;
-    else if (q.recipientId) where.recipientId = q.recipientId;
+    if (q.projectNumber === NO_PROJECT) scope.projectNumber = null;
+    else if (q.projectNumber) scope.projectNumber = q.projectNumber;
+    if (category) scope.material = { category };
+    if (q.recipientId === NO_RECIPIENT) scope.recipientId = null;
+    else if (q.recipientId) scope.recipientId = q.recipientId;
 
-    const rows = await prisma.inventoryTransaction.findMany({
-      where,
-      select: {
-        id: true, postedAt: true, type: true, quantity: true, projectNumber: true, materialId: true, recipientId: true,
-        material: { select: { sku: true, name: true, category: true, unitOfMeasure: true, unitCost: true, trackUse: true } },
-        recipient: { select: { name: true, type: true } },
-        actor: { select: { name: true } },
-      },
-      orderBy: { postedAt: 'desc' },
-    });
+    // The movements of the period, with when each was reversed; and the reversals of the period, with when their movement was.
+    const [originals, reversals] = await Promise.all([
+      prisma.inventoryTransaction.findMany({
+        where: { ...scope, reversesId: null },
+        select: { ...ROW_SELECT, reversedBy: { select: { postedAt: true } } },
+        orderBy: { postedAt: 'desc' },
+      }),
+      prisma.inventoryTransaction.findMany({
+        where: { ...scope, reversesId: { not: null } },
+        select: { ...ROW_SELECT, reverses: { select: { postedAt: true } } },
+        orderBy: { postedAt: 'desc' },
+      }),
+    ]);
+    // A reversal counts only when it came after the movement's month was closed (F14-2).
+    const monthOf = (at: Date) => saDayOf(at).slice(0, 7);
+    const closeMonths = [...new Set([...originals.filter((t) => t.reversedBy).map((t) => monthOf(t.postedAt)), ...reversals.map((t) => monthOf(t.reverses!.postedAt))])];
+    const closedAt = new Map((closeMonths.length === 0 ? [] : await prisma.monthClose.findMany({ where: { month: { in: closeMonths } }, select: { month: true, closedAt: true } }))
+      .map((c) => [c.month, c.closedAt]));
+    const late = (movedAt: Date, reversedAt: Date) => { const c = closedAt.get(monthOf(movedAt)); return !!c && reversedAt > c; };
+    type Row = (typeof originals)[number] & { correction: boolean; valuedAt: Date };
+    const rows: Row[] = [
+      ...originals.filter((t) => !t.reversedBy || late(t.postedAt, t.reversedBy.postedAt)).map((t) => ({ ...t, correction: false, valuedAt: t.postedAt })),
+      ...reversals.filter((t) => late(t.reverses!.postedAt, t.postedAt)).map((t) => ({ ...t, reversedBy: null, correction: true, valuedAt: t.reverses!.postedAt })),
+    ].sort((a, b) => b.postedAt.getTime() - a.postedAt.getTime());
 
     // Issues of items that track use, and of items switched off since that were
     // marked before (those marks still count): what came back, at any time, and
     // what was closed off.
-    const issueIds = rows.filter((t) => t.type === 'ISSUE').map((t) => t.id);
+    const issueIds = rows.filter((t) => t.type === 'ISSUE' && !t.correction).map((t) => t.id);
     const closed = issueIds.length === 0 ? new Map() : await closedOffAgainst(prisma, issueIds);
-    const tracked = rows.filter((t) => t.type === 'ISSUE' && (t.material.trackUse || closed.has(t.id)));
+    // An issue reversed since (kept only because its month was closed first) came
+    // back whole through its reversal, so nothing of it is still out.
+    const tracked = rows.filter((t) => t.type === 'ISSUE' && !t.correction && !t.reversedBy && (t.material.trackUse || closed.has(t.id)));
     const trackedIds = tracked.map((t) => t.id);
     const returnedRows = trackedIds.length === 0 ? [] : await prisma.inventoryTransaction.groupBy({
       by: ['referenceId'],
-      where: { type: 'RETURN', referenceType: 'Return', referenceId: { in: trackedIds } },
+      where: { type: 'RETURN', referenceType: 'Return', referenceId: { in: trackedIds }, reversesId: null, reversedBy: null },
       _sum: { quantity: true },
     });
     const returnedByIssue = new Map(returnedRows.map((r) => [r.referenceId, r._sum.quantity?.toNumber() ?? 0]));
@@ -158,20 +208,35 @@ export const ConsumptionService = {
       return [t.id, { usedUp, broken, stillOut: round4(-t.quantity.toNumber() - (returnedByIssue.get(t.id) ?? 0) - usedUp - broken) }];
     }));
 
-    // Stock used in a closed month is valued at that month's kept unit costs (system audit G1).
-    const months = [...new Set(rows.map((t) => saDayOf(t.postedAt).slice(0, 7)))];
+    // Stock used in a closed month is valued at that month's kept unit costs (system audit G1);
+    // a correction at its movement's month's.
+    const months = [...new Set(rows.map((t) => monthOf(t.valuedAt)))];
     const keptPrices = await MonthCloseService.pricesFor(months);
-    const costOf = (t: (typeof rows)[number]): number | null => {
-      const kept = keptPrices.get(saDayOf(t.postedAt).slice(0, 7));
+    const costOf = (t: Row): number | null => {
+      const kept = keptPrices.get(monthOf(t.valuedAt));
       if (kept && kept.has(t.materialId)) return kept.get(t.materialId)!;
       return t.material.unitCost === null ? null : t.material.unitCost.toNumber();
     };
-    const valueOf = new Map<string, { value: number; priced: boolean }>();
+    // An item with any movement lacking a cost is unpriced throughout, so its value
+    // is never a part of what it used passed off as the whole.
+    const unpricedItems = new Set(rows.filter((t) => costOf(t) === null).map((t) => t.materialId));
 
-    const items = new Map<string, ConsumptionItem>();
-    const projects = new Map<string | null, { value: number; materials: Set<string> }>();
-    const recipients = new Map<string | null, {
-      name: string | null; type: string | null; value: number; materials: Set<string>; issues: number; usedUp: number; broken: number; stillOut: number;
+    interface Group { value: number; net: Map<string, number>; unpriced: Set<string> }
+    const newGroup = (): Group => ({ value: 0, net: new Map(), unpriced: new Set() });
+    /** Adds one movement to a group: -qty is what it took out of the store. */
+    const add = (g: Group, t: Row, cost: number | null) => {
+      const out = -t.quantity.toNumber();
+      g.value += out * (cost ?? 0);
+      g.net.set(t.materialId, (g.net.get(t.materialId) ?? 0) + out);
+      if (cost === null) g.unpriced.add(t.materialId);
+    };
+    const usedItems = (g: Group) => [...g.net.values()].filter((n) => round4(n) > 0).length;
+    const unpricedUsed = (g: Group) => [...g.unpriced].filter((m) => round4(g.net.get(m) ?? 0) !== 0).length;
+
+    const items = new Map<string, ConsumptionItem & { costs: Set<number>; priced: boolean; v: number }>();
+    const projects = new Map<string | null, Group>();
+    const recipients = new Map<string | null, Group & {
+      name: string | null; type: string | null; issues: number; usedUp: number; broken: number; stillOut: number;
     }>();
     for (const t of rows) {
       const qty = t.quantity.toNumber();
@@ -184,29 +249,33 @@ export const ConsumptionService = {
         issued: 0,
         returned: 0,
         used: 0,
-        unitCost: t.material.unitCost === null ? null : t.material.unitCost.toNumber(),
+        unitCost: null,
         value: null,
+        costs: new Set<number>(),
+        priced: false,
+        v: 0,
       };
-      if (t.type === 'ISSUE') item.issued -= qty; // issues are negative in the ledger
+      // Out of the store counts as issued, back in as returned: issues are negative
+      // in the ledger and returns positive, and a correction puts back (or takes
+      // again) what its movement did, so it lands on the other side.
+      if (qty < 0) item.issued -= qty;
       else item.returned += qty;
+      const known = costOf(t);
+      const cost = unpricedItems.has(t.materialId) ? null : known;
+      item.v += -qty * (cost ?? 0);
+      item.priced ||= cost !== null;
+      if (known !== null) item.costs.add(known);
       items.set(t.materialId, item);
-      const cost = costOf(t);
-      const v = valueOf.get(t.materialId) ?? { value: 0, priced: false };
-      v.value += -qty * (cost ?? 0);
-      v.priced ||= cost !== null;
-      valueOf.set(t.materialId, v);
 
-      const p = projects.get(t.projectNumber) ?? { value: 0, materials: new Set<string>() };
-      p.value += -qty * (cost ?? 0); // an issue adds value used, a return takes it off
-      p.materials.add(t.materialId);
+      const p = projects.get(t.projectNumber) ?? newGroup();
+      add(p, t, cost);
       projects.set(t.projectNumber, p);
 
       const r = recipients.get(t.recipientId) ?? {
-        name: t.recipient?.name ?? null, type: t.recipient?.type ?? null, value: 0, materials: new Set<string>(), issues: 0, usedUp: 0, broken: 0, stillOut: 0,
+        ...newGroup(), name: t.recipient?.name ?? null, type: t.recipient?.type ?? null, issues: 0, usedUp: 0, broken: 0, stillOut: 0,
       };
-      r.value += -qty * (cost ?? 0);
-      r.materials.add(t.materialId);
-      if (t.type === 'ISSUE') r.issues++;
+      add(r, t, cost);
+      if (t.type === 'ISSUE' && !t.correction) r.issues++;
       const u = use.get(t.id);
       if (u) {
         r.usedUp += u.usedUp;
@@ -216,12 +285,13 @@ export const ConsumptionService = {
       recipients.set(t.recipientId, r);
     }
 
-    const list = [...items.values()]
-      .map((i) => {
+    const list: ConsumptionItem[] = [...items.values()]
+      .map(({ costs, priced, v, ...i }) => {
         const used = round4(i.issued - i.returned);
-        // Each movement at its own month's cost: a closed month's kept cost, else today's.
-        const v = valueOf.get(i.materialId);
-        return { ...i, issued: round4(i.issued), returned: round4(i.returned), used, value: v?.priced ? round2(v.value) : null };
+        // The cost each movement was valued at (F14-1): one, or the lowest and highest.
+        const sorted = [...costs].sort((a, b) => a - b);
+        const price = sorted.length === 1 ? { unitCost: sorted[0]! } : sorted.length > 1 ? { unitCost: null, unitCostMin: sorted[0]!, unitCostMax: sorted.at(-1)! } : { unitCost: null };
+        return { ...i, issued: round4(i.issued), returned: round4(i.returned), used, ...price, value: priced ? round2(v) : null };
       })
       .filter((i) => i.issued !== 0 || i.returned !== 0)
       .sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || a.name.localeCompare(b.name));
@@ -237,14 +307,15 @@ export const ConsumptionService = {
         projectNumber,
         projectName: projectNumber ? names.get(projectNumber) ?? null : null,
         value: round2(p.value),
-        items: p.materials.size,
+        items: usedItems(p),
+        unpriced: unpricedUsed(p),
       }))
       .sort((a, b) => b.value - a.value);
 
     const byRecipient = [...recipients]
       .map(([recipientId, r]) => ({
-        recipientId, name: r.name, type: r.type, value: round2(r.value), items: r.materials.size, issues: r.issues,
-        usedUp: round4(r.usedUp), broken: round4(r.broken), stillOut: round4(r.stillOut),
+        recipientId, name: r.name, type: r.type, value: round2(r.value), items: usedItems(r), issues: r.issues,
+        usedUp: round4(r.usedUp), broken: round4(r.broken), stillOut: round4(r.stillOut), unpriced: unpricedUsed(r),
       }))
       .sort((a, b) => b.value - a.value || (a.name ?? '').localeCompare(b.name ?? ''));
 
@@ -252,7 +323,7 @@ export const ConsumptionService = {
       ? rows.slice(0, MAX_LINES).map((t) => ({
         id: t.id,
         postedAt: t.postedAt.toISOString(),
-        type: t.type as 'ISSUE' | 'RETURN',
+        type: t.correction ? 'CORRECTION' as const : t.type as 'ISSUE' | 'RETURN',
         sku: t.material.sku,
         name: t.material.name,
         unitOfMeasure: t.material.unitOfMeasure,
@@ -265,14 +336,15 @@ export const ConsumptionService = {
       }))
       : undefined;
 
-    const categories = new Map<string, { value: number; items: number }>();
+    const categories = new Map<string, { value: number; items: number; unpriced: number }>();
     for (const i of list) {
-      const c = categories.get(i.category) ?? { value: 0, items: 0 };
+      const c = categories.get(i.category) ?? { value: 0, items: 0, unpriced: 0 };
       c.value += i.value ?? 0;
-      c.items++;
+      if (i.used > 0) c.items++;
+      if (i.value === null && i.used !== 0) c.unpriced++;
       categories.set(i.category, c);
     }
-    const byCategory = [...categories].map(([category, c]) => ({ category, value: round2(c.value), items: c.items })).sort((a, b) => b.value - a.value);
+    const byCategory = [...categories].map(([category, c]) => ({ category, value: round2(c.value), items: c.items, unpriced: c.unpriced })).sort((a, b) => b.value - a.value);
 
     return {
       from,
@@ -285,8 +357,9 @@ export const ConsumptionService = {
       byCategory,
       total: {
         value: round2(list.reduce((a, i) => a + (i.value ?? 0), 0)),
-        items: list.length,
-        unpriced: list.filter((i) => i.value === null).length,
+        items: list.filter((i) => i.used > 0).length,
+        unpriced: list.filter((i) => i.value === null && i.used !== 0).length,
+        negative: list.filter((i) => i.used < 0).length,
       },
     };
   },

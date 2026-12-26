@@ -3,6 +3,7 @@
 // the period, the project, and a sheet by project the workbook never had.
 import ExcelJS from 'exceljs';
 import type { ConsumptionReport } from './consumption.service.js';
+import { saWallClock } from '../../shared/dates.js';
 
 const CATEGORY_LABEL: Record<string, string> = {
   CONSUMABLES: 'Consumables',
@@ -12,12 +13,34 @@ const CATEGORY_LABEL: Record<string, string> = {
   TOOLS: 'Tools',
 };
 const ORDER = Object.keys(CATEGORY_LABEL);
+/** A category's name as people read it, for the scope line (F14-8). */
+export const categoryLabel = (c: string): string => CATEGORY_LABEL[c] ?? c;
+/**
+ * A name made safe for a file name. Split, not trimmed with a regex: an end anchor
+ * on a run of hyphens is slow on long input. Accents are dropped (Zoë is zoe), and
+ * letters with no plain spelling are kept as their code points, so two names in
+ * another script don't come out the same.
+ */
+const slug = (s: string) => {
+  const plain = s.normalize('NFKD').replace(/\p{M}/gu, '');
+  const ascii = plain.split(/[^A-Za-z0-9]+/).filter(Boolean).join('-');
+  const other = [...plain].filter((c) => c > '\x7f' && /[\p{L}\p{N}]/u.test(c)).map((c) => c.codePointAt(0)!.toString(16)).join('').slice(0, 32);
+  return [ascii, other && `u${other}`].filter(Boolean).join('-');
+};
+/** What a subtotal leaves out for want of a price (F14-3). */
+const withoutPrice = (n?: number) => (n ? ` (+${n} without a price)` : '');
 const QTY = '#,##0.####';
 const MONEY = '#,##0.00';
 
-export function consumptionFilename(r: Pick<ConsumptionReport, 'from' | 'to'>, projectNumber?: string): string {
-  const project = projectNumber ? `-${projectNumber.replace(/[^A-Za-z0-9-]+/g, '-')}` : '';
-  return `afrinov-consumption${project}-${r.from}-to-${r.to}.xlsx`;
+/** The file's name says the selection: project, who it was issued to and category, then the period (F14-6). */
+export function consumptionFilename(r: Pick<ConsumptionReport, 'from' | 'to'>, projectNumber?: string, more: { recipient?: string; category?: string } = {}): string {
+  // The project number keeps its case; the person and category are written in lower case.
+  const parts = [
+    projectNumber ? slug(projectNumber) : '',
+    more.recipient ? slug(more.recipient).toLowerCase() : '',
+    more.category ? slug(categoryLabel(more.category)).toLowerCase() : '',
+  ].filter(Boolean).map((p) => `-${p}`).join('');
+  return `afrinov-consumption${parts}-${r.from}-to-${r.to}.xlsx`;
 }
 
 export async function buildConsumptionXlsx(r: ConsumptionReport, meta: { currency: string; scope: string }): Promise<Buffer> {
@@ -34,7 +57,8 @@ export async function buildConsumptionXlsx(r: ConsumptionReport, meta: { currenc
   ws.getCell('A1').value = `Stock used, ${r.from} to ${r.to}`;
   ws.getCell('A1').font = { bold: true, size: 16, color: { argb: 'FFE3001B' } };
   ws.getCell('A2').value = `${meta.scope}. Used = issued − returned; reversed issues and returns are left out. `
-    + `Value = used × unit price now, excl. VAT, ${meta.currency}.`;
+    + `Value = used × unit cost, excl. VAT, ${meta.currency}; a closed month at the cost kept when it was closed.`
+    + (r.total.negative > 0 ? ' A negative Used means more came back than went out in the period: returned from issues before it.' : '');
   ws.getCell('A2').font = { italic: true, color: { argb: 'FF555555' } };
   const header = ws.getRow(4);
   header.values = ['Code', 'Item', 'Unit', 'Issued', 'Returned', 'Used', `Unit price (${meta.currency})`, `Value (${meta.currency})`];
@@ -46,12 +70,15 @@ export async function buildConsumptionXlsx(r: ConsumptionReport, meta: { currenc
     const group = r.items.filter((i) => i.category === category);
     ws.addRow([`${CATEGORY_LABEL[category] ?? category} (${group.length})`]).font = { bold: true, size: 12 };
     for (const i of group) {
-      const row = ws.addRow({ sku: i.sku, name: i.name, unit: i.unitOfMeasure, issued: i.issued, returned: i.returned, used: i.used, price: i.unitCost, value: i.value });
+      // Several costs when a closed month kept another one (F14-1).
+      const price = i.unitCostMin !== undefined && i.unitCostMax !== undefined ? `${i.unitCostMin.toFixed(2)}–${i.unitCostMax.toFixed(2)}` : i.unitCost;
+      const row = ws.addRow({ sku: i.sku, name: i.name, unit: i.unitOfMeasure, issued: i.issued, returned: i.returned, used: i.used, price, value: i.value });
       for (const k of ['issued', 'returned', 'used']) row.getCell(k).numFmt = QTY;
       row.getCell('price').numFmt = MONEY;
       row.getCell('value').numFmt = MONEY;
     }
-    const sub = ws.addRow({ name: `Subtotal ${CATEGORY_LABEL[category] ?? category}`, value: r.byCategory.find((c) => c.category === category)?.value ?? 0 });
+    const cat = r.byCategory.find((c) => c.category === category);
+    const sub = ws.addRow({ name: `Subtotal ${CATEGORY_LABEL[category] ?? category}${withoutPrice(cat?.unpriced)}`, value: cat?.value ?? 0 });
     sub.font = { bold: true };
     sub.getCell('value').numFmt = MONEY;
     ws.addRow([]);
@@ -59,7 +86,7 @@ export async function buildConsumptionXlsx(r: ConsumptionReport, meta: { currenc
   if (r.items.length === 0) {
     ws.addRow(['Nothing was issued in this period.']);
   } else {
-    const total = ws.addRow({ name: `Total stock used (${r.total.items} items)`, value: r.total.value });
+    const total = ws.addRow({ name: `Total stock used (${r.total.items} item${r.total.items === 1 ? '' : 's'} with use)`, value: r.total.value });
     total.font = { bold: true, size: 12 };
     total.getCell('value').numFmt = MONEY;
     if (r.total.unpriced > 0) ws.addRow({ name: `${r.total.unpriced} item${r.total.unpriced === 1 ? ' has' : 's have'} no unit price and ${r.total.unpriced === 1 ? 'is' : 'are'} not in the total.` });
@@ -67,17 +94,17 @@ export async function buildConsumptionXlsx(r: ConsumptionReport, meta: { currenc
 
   // ── By project ────────────────────────────────────────────────────────
   const wp = wb.addWorksheet('By project');
-  wp.columns = [{ key: 'project', width: 18 }, { key: 'name', width: 40 }, { key: 'items', width: 10 }, { key: 'value', width: 16 }];
+  wp.columns = [{ key: 'project', width: 18 }, { key: 'name', width: 40 }, { key: 'items', width: 10 }, { key: 'value', width: 16 }, { key: 'unpriced', width: 18 }];
   wp.getCell('A1').value = `Stock used by project, ${r.from} to ${r.to}`;
   wp.getCell('A1').font = { bold: true, size: 14 };
   const ph = wp.getRow(3);
-  ph.values = ['Project', 'Name', 'Items', `Value (${meta.currency})`];
+  ph.values = ['Project', 'Name', 'Items', `Value (${meta.currency})`, 'Without a price'];
   ph.font = { bold: true };
   for (const p of r.byProject) {
-    const row = wp.addRow({ project: p.projectNumber ?? 'No project', name: p.projectName ?? '', items: p.items, value: p.value });
+    const row = wp.addRow({ project: p.projectNumber ?? 'No project', name: p.projectName ?? '', items: p.items, value: p.value, unpriced: p.unpriced || null });
     row.getCell('value').numFmt = MONEY;
   }
-  const pt = wp.addRow({ name: 'Total', value: r.total.value });
+  const pt = wp.addRow({ name: 'Total', value: r.total.value, unpriced: r.total.unpriced || null });
   pt.font = { bold: true };
   pt.getCell('value').numFmt = MONEY;
 
@@ -85,22 +112,22 @@ export async function buildConsumptionXlsx(r: ConsumptionReport, meta: { currenc
   const wr = wb.addWorksheet('By recipient');
   wr.columns = [
     { key: 'name', width: 30 }, { key: 'type', width: 12 }, { key: 'issues', width: 10 }, { key: 'items', width: 10 }, { key: 'value', width: 16 },
-    { key: 'usedUp', width: 10 }, { key: 'broken', width: 10 }, { key: 'stillOut', width: 10 },
+    { key: 'usedUp', width: 10 }, { key: 'broken', width: 10 }, { key: 'stillOut', width: 10 }, { key: 'unpriced', width: 18 },
   ];
   wr.getCell('A1').value = `Stock issued by recipient, ${r.from} to ${r.to}`;
   wr.getCell('A1').font = { bold: true, size: 14 };
   const rh = wr.getRow(3);
-  rh.values = ['Issued to', 'Type', 'Issues', 'Items', `Value (${meta.currency})`, 'Used up', 'Broken', 'Still out'];
+  rh.values = ['Issued to', 'Type', 'Issues', 'Items', `Value (${meta.currency})`, 'Used up', 'Broken', 'Still out', 'Without a price'];
   rh.font = { bold: true };
   for (const x of r.byRecipient) {
     const row = wr.addRow({
       name: x.name ?? 'Not recorded', type: x.type ? x.type.charAt(0) + x.type.slice(1).toLowerCase() : '', issues: x.issues, items: x.items, value: x.value,
-      usedUp: x.usedUp, broken: x.broken, stillOut: x.stillOut,
+      usedUp: x.usedUp, broken: x.broken, stillOut: x.stillOut, unpriced: x.unpriced || null,
     });
     row.getCell('value').numFmt = MONEY;
     for (const k of ['usedUp', 'broken', 'stillOut']) row.getCell(k).numFmt = QTY;
   }
-  const rt = wr.addRow({ name: 'Total', value: r.total.value });
+  const rt = wr.addRow({ name: 'Total', value: r.total.value, unpriced: r.total.unpriced || null });
   rt.font = { bold: true };
   rt.getCell('value').numFmt = MONEY;
   wr.addRow([]);
@@ -120,7 +147,7 @@ export async function buildConsumptionXlsx(r: ConsumptionReport, meta: { currenc
     lh.font = { bold: true };
     for (const l of r.lines) {
       const row = wl.addRow({
-        date: new Date(l.postedAt), kind: l.type === 'ISSUE' ? 'Issue' : 'Return', sku: l.sku, name: l.name, qty: l.quantity, unit: l.unitOfMeasure,
+        date: saWallClock(new Date(l.postedAt)), kind: l.type === 'ISSUE' ? 'Issue' : l.type === 'RETURN' ? 'Return' : 'Correction', sku: l.sku, name: l.name, qty: l.quantity, unit: l.unitOfMeasure,
         project: l.projectNumber ?? '', by: l.issuedBy, usedUp: l.usedUp, broken: l.broken, stillOut: l.stillOut,
       });
       row.getCell('date').numFmt = 'yyyy-mm-dd hh:mm';

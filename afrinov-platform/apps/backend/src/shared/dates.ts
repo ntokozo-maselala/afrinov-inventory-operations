@@ -14,6 +14,12 @@ export function saDayStart(day: string): Date {
   return new Date(`${day}T00:00:00.000+02:00`);
 }
 
+/**
+ * An instant as a Date whose UTC fields read South African time, for a spreadsheet
+ * cell: Excel has no time zones and ExcelJS writes a Date's UTC fields (F14-7).
+ */
+export const saWallClock = (at: Date): Date => new Date(at.getTime() + OFFSET_MS);
+
 /** The South African day an instant falls on, YYYY-MM-DD. */
 export function saDayOf(at: Date): string {
   return new Date(at.getTime() + OFFSET_MS).toISOString().slice(0, 10);

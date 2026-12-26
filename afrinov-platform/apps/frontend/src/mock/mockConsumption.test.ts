@@ -37,11 +37,20 @@ describe('computeConsumption (mock)', () => {
     expect(r.items.map((i) => [i.sku, i.issued, i.returned, i.used, i.value])).toEqual([
       ['CON-1', 40, 5, 35, 1471.75], ['PRJ-1', 2.5, 0, 2.5, null],
     ]);
-    expect(r.total).toEqual({ value: 1471.75, items: 2, unpriced: 1 });
+    expect(r.total).toEqual({ value: 1471.75, items: 2, unpriced: 1, negative: 0 });
     expect(r.byProject).toEqual([
-      { projectNumber: 'P-1', projectName: 'Pump', value: 1051.25, items: 2 },
-      { projectNumber: null, projectName: null, value: 420.5, items: 1 },
+      { projectNumber: 'P-1', projectName: 'Pump', value: 1051.25, items: 2, unpriced: 1 },
+      { projectNumber: null, projectName: null, value: 420.5, items: 1, unpriced: 0 },
     ]);
+  });
+
+  it('counts a return of an earlier issue as negative use, not as an item used', () => {
+    const r = computeConsumption({ from: '2026-10-01', to: '2026-10-31' }, {
+      transactions: [...transactions, tx('back', 'RETURN', 'pipe', 4, '2026-10-20T08:00:00Z', { referenceType: 'Return', referenceId: 'old-pipe' })],
+      materials: materials.map((m) => (m.id === 'pipe' ? { ...m, unitCost: '10' } : m)), projects, recipients,
+    });
+    expect(r.items.find((i) => i.sku === 'PRJ-1')).toMatchObject({ issued: 2.5, returned: 4, used: -1.5, value: -15 });
+    expect(r.total).toEqual({ value: 1456.75, items: 1, unpriced: 0, negative: 1 });
   });
 
   it('narrows to a project or to issues with no project', () => {
@@ -53,8 +62,8 @@ describe('computeConsumption (mock)', () => {
   it('adds up by recipient, and lists one recipient\u2019s issues and returns newest first', () => {
     const all = run({});
     expect(all.byRecipient).toEqual([
-      { recipientId: 'rcp-1', name: 'Sabelo', type: 'WORKER', value: 1051.25, items: 1, issues: 1, usedUp: 0, broken: 0, stillOut: 0 },
-      { recipientId: null, name: null, type: null, value: 420.5, items: 2, issues: 2, usedUp: 0, broken: 0, stillOut: 0 },
+      { recipientId: 'rcp-1', name: 'Sabelo', type: 'WORKER', value: 1051.25, items: 1, issues: 1, usedUp: 0, broken: 0, stillOut: 0, unpriced: 0 },
+      { recipientId: null, name: null, type: null, value: 420.5, items: 2, issues: 2, usedUp: 0, broken: 0, stillOut: 0, unpriced: 1 },
     ]);
     expect(all.lines).toBeUndefined();
     expect(run({ recipientId: 'rcp-1' }).lines!.map((l) => [l.type, l.quantity, l.issuedBy])).toEqual([['RETURN', -5, 'Vusi'], ['ISSUE', 30, 'Vusi']]);
