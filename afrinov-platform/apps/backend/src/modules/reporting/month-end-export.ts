@@ -4,7 +4,7 @@
 // Stock Inventory": Product ID, Item Name, Rack, Stock Used In QTY, Stock In
 // Value Ex VAT).
 import ExcelJS from 'exceljs';
-import type { MonthEndProject, MonthEndReport } from './month-end.service.js';
+import type { MonthEndCategory, MonthEndProject, MonthEndReport } from './month-end.service.js';
 import { saDayOf } from '../../shared/dates.js';
 import { monthLabel } from './month-close.service.js';
 
@@ -58,8 +58,15 @@ export function projectLabel(p: MonthEndProject): string {
   return `${p.projectNumber}${p.name ? ` · ${p.name}` : ''}${status ? ` (${status})` : ''}`;
 }
 
-/** "2 on loan at the end: counted towards Required Stock, not in Current Stock or value." (F15-4) */
-export const onLoanNote = (n: number) => `${n} on loan at the end: counted towards Required Stock, not in Current Stock or value.`;
+/** "2 each on loan at the end: counted towards Required Stock, not in Current Stock or value." (F15-4) */
+export const onLoanNote = (n: number, unit?: string) => `${n}${unit ? ` ${unit}` : ''} on loan at the end: counted towards Required Stock, not in Current Stock or value.`;
+
+/** The unit of a category's tools on loan, when they all share one; else none, as the total then mixes units. */
+export function loanUnit(c: MonthEndCategory): string | undefined {
+  const units = new Set(c.items.filter((i) => (i.onLoan ?? 0) > 0).map((i) => i.unit ?? ''));
+  const [only] = [...units];
+  return units.size === 1 && only ? only : undefined;
+}
 
 /** Apply bold, wrapped header styling and gray cell fills to the supplied row. */
 function headerRow(row: ExcelJS.Row) {
@@ -81,7 +88,7 @@ export async function buildMonthEndXlsx(r: MonthEndReport): Promise<Buffer> {
 
   // ── Overview ──────────────────────────────────────────────────────────
   const ov = wb.addWorksheet('Overview');
-  ov.columns = [{ width: 32 }, { width: 10 }, { width: 10 }, { width: 18 }, { width: 10 }, { width: 10 }, { width: 18 }, { width: 16 }];
+  ov.columns = [{ width: 32 }, { width: 10 }, { width: 10 }, { width: 18 }, { width: 10 }, { width: 10 }, { width: 18 }, { width: 16 }, { width: 16 }];
   ov.getCell('A1').value = `Stock report, ${periodLabel(r)}`;
   ov.getCell('A1').font = { bold: true, size: 16, color: { argb: 'FFE3001B' } };
   ov.getCell('A2').value = `Stock as at the end of ${asAt}; stock used from ${r.from} to ${r.to}. `
@@ -90,17 +97,15 @@ export async function buildMonthEndXlsx(r: MonthEndReport): Promise<Buffer> {
     + `WARNING below ${r.bands.warningBelowPercent}%.`;
   ov.getCell('A2').font = { italic: true, color: { argb: 'FF555555' } };
   const oh = ov.getRow(4);
-  oh.values = ['Category', 'Items', 'In stock', `Stock value (${r.currency})`, 'Urgent', 'Warning', `Used in period (${r.currency})`, 'Without a price'];
+  oh.values = ['Category', 'Items', 'In stock', `Stock value (${r.currency})`, 'Urgent', 'Warning', `Used in period (${r.currency})`, 'Stock without a price', 'Used without a price'];
   headerRow(oh);
   for (const c of r.categories) {
-    // Items without a price add R 0: the row says how many (F15-3). A month kept before this has no count.
-    const unpriced = (c.unpriced ?? 0) + (c.usedUnpriced ?? 0);
-    const row = ov.addRow([SHEET[c.category]?.label ?? c.category, c.items.length, c.itemsInStock, c.value, c.urgent, c.warning, c.usedValue, unpriced || null]);
+    // Items without a price add R 0: each value's count sits beside it (F15-3). A month kept before this has no count.
+    const row = ov.addRow([SHEET[c.category]?.label ?? c.category, c.items.length, c.itemsInStock, c.value, c.urgent, c.warning, c.usedValue, c.unpriced || null, c.usedUnpriced || null]);
     row.getCell(4).numFmt = MONEY;
     row.getCell(7).numFmt = MONEY;
   }
-  const totalUnpriced = (r.total.unpriced ?? 0) + (r.total.usedUnpriced ?? 0);
-  const ot = ov.addRow(['Total', r.total.items, r.total.itemsInStock, r.total.value, r.total.urgent, r.total.warning, r.total.usedValue, totalUnpriced || null]);
+  const ot = ov.addRow(['Total', r.total.items, r.total.itemsInStock, r.total.value, r.total.urgent, r.total.warning, r.total.usedValue, r.total.unpriced || null, r.total.usedUnpriced || null]);
   ot.font = { bold: true };
   ot.getCell(4).numFmt = MONEY;
   // Project material still in the store at the end of the period, held for a
@@ -128,7 +133,7 @@ export async function buildMonthEndXlsx(r: MonthEndReport): Promise<Buffer> {
     ws.getCell('B2').value = c.value;
     ws.getCell('B2').numFmt = MONEY;
     ws.getCell('B2').font = { bold: true, size: 14 };
-    ws.getCell('B3').value = `${names.title} — as at ${asAt}${c.onLoan ? `. ${onLoanNote(c.onLoan)}` : ''}`;
+    ws.getCell('B3').value = `${names.title} — as at ${asAt}${c.onLoan ? `. ${onLoanNote(c.onLoan, loanUnit(c))}` : ''}`;
     ws.getCell('B3').font = { bold: true };
     const sh = ws.getRow(4);
     sh.values = ['S.N #:', 'Product ID', 'Item Name', 'Location', 'Required Stock', 'Current Stock', 'Stock Value VAT Exl',

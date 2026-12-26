@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-26 by="Ntokozo Maselala" body=958a377656e8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-26 by="Ntokozo Maselala" body=4a32a906a32e -->
 
 # Process: Reporting & Controls
 
@@ -75,8 +75,11 @@ daylight saving): a movement at 00:30 on the 1st belongs to the new month.
   stock or value, and the report says how many (`onLoan`). A project's
   status is the one at the end of the period, from its audit records, with
   today's beside it when it has changed (`statusNow`). Both downloads give
-  each quantity's unit; the PDF gives % In Stock as a percentage and says
-  when its figures were kept. Someone without `view:reports` is told so.
+  each item's quantities in its unit; the on-loan count names the unit only
+  when the tools on loan share one, since it adds them up. Each value's
+  count of items without a price sits beside it. The PDF gives % In Stock
+  as a percentage; both say when the figures were kept, on the South
+  African day of the close. Someone without `view:reports` is told so.
   Future months are refused.
 - **Closing a month** (ADR-041) — an Admin (`manage:settings`) closes a month
   that is over (`POST /month-closes`; the Close button on the stock report,
@@ -87,7 +90,10 @@ daylight saving): a movement at 00:30 on the 1st belongs to the new month.
   used in it is valued at those prices. Opening it again needs a reason
   (`POST /month-closes/:month/reopen`); both are in Activity. `GET
   /month-closes` lists closed months, which the stock report shows as links
-  to their kept reports.
+  to their kept reports, newest first: the latest twelve, then the rest on
+  asking. A list that fails to load says so. A month closed before these
+  fields were added keeps its report as it was (no units or counts) until
+  it is reopened and closed again.
 - **Inventory report** — filterable line-per-location report with KPIs,
   paging, and Excel/PDF export (`GET /reports/inventory`, `/export`).
 - **Bottom-N stock quantity** (the Dashboard's "Bottom 10 Stock

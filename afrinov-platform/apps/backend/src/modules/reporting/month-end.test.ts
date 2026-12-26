@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import ExcelJS from 'exceljs';
 import { monthRange, reportRange, wholeMonth, type MonthEndReport } from './month-end.service.js';
-import { buildMonthEndXlsx, monthEndFilename, periodLabel, projectLabel, valuationNote } from './month-end-export.js';
+import { buildMonthEndXlsx, loanUnit, monthEndFilename, onLoanNote, periodLabel, projectLabel, valuationNote } from './month-end-export.js';
 
 describe('month range', () => {
   const now = new Date('2026-10-09T10:00:00Z');
@@ -125,10 +125,19 @@ describe('month-end workbook: what it leaves out, and units', () => {
     const wb = await load(report);
     const ov = wb.getWorksheet('Overview')!;
     expect(String(ov.getCell('A2').value)).toContain('closed on 2026-10-01 by Kagiso Mahlangu');
-    expect(rows(ov, 5)[0]!.at(-1)).toBe(2);
+    // Each value's count beside it: 1 in stock, 1 used, not 2 together.
+    expect(rows(ov, 5)[0]!.slice(-2)).toEqual([1, 1]);
     expect(rows(wb.getWorksheet('Stock Summary')!, 5)[0]!.at(-1)).toBe('kg');
     expect(rows(wb.getWorksheet('Consumables Used')!, 6)[0]!.at(-1)).toBe('kg');
-    expect(String(wb.getWorksheet('Tools Summary')!.getCell('B3').value)).toContain('2 on loan at the end: counted towards Required Stock, not in Current Stock or value.');
+    expect(String(wb.getWorksheet('Tools Summary')!.getCell('B3').value)).toContain('2 each on loan at the end: counted towards Required Stock, not in Current Stock or value.');
+  });
+
+  it('names the unit of tools on loan only when they share one', () => {
+    const tool = report.categories[1]!.items[0]!;
+    const tools = (units: string[]) => ({ ...report.categories[1]!, items: units.map((unit) => ({ ...tool, unit, onLoan: 1 })) });
+    expect(loanUnit(tools(['each', 'each']))).toBe('each');
+    expect(loanUnit(tools(['each', 'm']))).toBeUndefined();
+    expect(onLoanNote(2)).toMatch(/^2 on loan at the end/);
   });
 });
 
@@ -148,7 +157,7 @@ describe('month-end workbook', () => {
     const wb = await load();
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Overview', 'Stock Summary', 'Consumables Used', 'Tools Summary', 'Tools Used']);
     const t = rows(wb.getWorksheet('Overview')!, 4);
-    expect(t[0]).toEqual(['Category', 'Items', 'In stock', 'Stock value (ZAR)', 'Urgent', 'Warning', 'Used in period (ZAR)', 'Without a price']);
+    expect(t[0]).toEqual(['Category', 'Items', 'In stock', 'Stock value (ZAR)', 'Urgent', 'Warning', 'Used in period (ZAR)', 'Stock without a price', 'Used without a price']);
     expect(t[1]).toEqual(['Consumables', 3, 2, 5489.25, 1, 0, 1051.25]);
     expect(t[3]).toEqual(['Total', 3, 2, 5489.25, 1, 0, 1051.25]);
     expect(String(wb.getWorksheet('Overview')!.getCell('A1').value)).toBe('Stock report, September 2026');

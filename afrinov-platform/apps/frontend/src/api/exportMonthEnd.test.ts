@@ -73,6 +73,8 @@ describe('downloadMonthEndPdf', () => {
     expect(out.lines.join(' ')).toMatch(/Figures as kept when September 2026 was closed on .* by Kagiso Mahlangu/);
     expect(out.sections[0]!.rows[0]![3]).toMatch(/\(\+ 1 without a price\)$/);
     expect(out.sections.find((s) => s.heading?.startsWith('Tools: Stock inventory'))!.note).toBe('2 on loan at the end: counted towards Required Stock, not in Current Stock or value.');
+    // The close day is South African: 23:30 UTC on 30 September is 1 October (cubic, PR #270).
+    expect(out.lines.join(' ')).toContain('closed on 01 Oct 2026 by');
   });
 
   // F15-2: a live range names the months whose use is at kept prices.
@@ -192,6 +194,26 @@ describe('downloadMonthEnd in frontend-only mode', () => {
     expect(labels).toContain('Project material still in the store');
     expect(labels.some((l) => String(l).startsWith('1369'))).toBe(true);
     expect(labels.some((l) => String(l).startsWith('1500'))).toBe(false);
+  });
+
+  // Cubic, PR #270: the workbook built here says what the server's says.
+  it('formats % In Stock, counts each value\'s unpriced items beside it, and says tools on loan with their unit', async () => {
+    mocks.get.mockResolvedValue({
+      ...report,
+      categories: [
+        { ...report.categories[0]!, unpriced: 1, usedUnpriced: 2 },
+        { category: 'TOOLS', items: [{ sku: 'TL-1', name: 'Grinder', location: 'Cage', requiredStock: 3, currentStock: 1, unitCost: 2100, value: 2100,
+          percentOfRequired: 1, reorderQuantity: 0, status: 'OK', unit: 'each', onLoan: 2 }], value: 2100, urgent: 0, warning: 0, itemsInStock: 1, used: [], usedValue: 0, onLoan: 2 },
+      ],
+      total: { ...report.total, unpriced: 1, usedUnpriced: 2, onLoan: 2 },
+    });
+    await downloadMonthEnd(SEPT);
+    const wb = await readWorkbook(mocks.download.mock.calls[0]![0]);
+    const ov = wb.getWorksheet('Overview')!;
+    expect((ov.getRow(4).values as unknown[]).slice(-2)).toEqual(['Stock without a price', 'Used without a price']);
+    expect((ov.getRow(5).values as unknown[]).slice(-2)).toEqual([1, 2]);
+    expect(wb.getWorksheet('Project Stock Summary')!.getCell('H5').numFmt).toBe('0%');
+    expect(String(wb.getWorksheet('Tools Summary')!.getCell('B3').value)).toContain('2 each on loan at the end: counted towards Required Stock, not in Current Stock or value.');
   });
 
   it('propagates report failures without starting a download', async () => {

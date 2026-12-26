@@ -246,12 +246,33 @@ describe('closing a month', () => {
 
   // F15-12: the closed months, newest first, each opening its kept report.
   it('lists the closed months and opens one', async () => {
-    mockCloses.mockResolvedValue([{ month: '2026-09', closedAt: '2026-10-01T06:00:00.000Z', closedBy: 'Admin' }, { month: '2026-08', closedAt: '2026-09-01T06:00:00.000Z', closedBy: 'Admin' }]);
+    // Given oldest first: the page still lists the newest first.
+    mockCloses.mockResolvedValue([{ month: '2026-08', closedAt: '2026-09-01T06:00:00.000Z', closedBy: 'Admin' }, { month: '2026-09', closedAt: '2026-10-01T06:00:00.000Z', closedBy: 'Admin' }]);
     mockGet.mockReset().mockResolvedValue({ ...REPORT, valuedAt: 'TODAY', closed: null });
     renderPage('/reports/stock-report?from=2026-09-01&to=2026-09-30');
-    expect(await screen.findByText('Closed months:')).toBeInTheDocument();
+    const list = (await screen.findByText('Closed months:')).parentElement!;
+    expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual(['September 2026', 'August 2026']);
     fireEvent.click(screen.getByRole('button', { name: 'August 2026' }));
     await waitFor(() => expect(mockGet).toHaveBeenLastCalledWith('/reports/month-end?from=2026-08-01&to=2026-08-31'));
+  });
+
+  it('keeps every closed month one click away past the latest year', async () => {
+    const months = Array.from({ length: 14 }, (_, n) => ({ month: `20${25 + Math.floor((n + 10) / 12)}-${String(((n + 10) % 12) + 1).padStart(2, '0')}`, closedAt: '2026-10-01T06:00:00.000Z', closedBy: 'Admin' }));
+    mockCloses.mockResolvedValue(months);
+    mockGet.mockReset().mockResolvedValue({ ...REPORT, valuedAt: 'TODAY', closed: null });
+    renderPage('/reports/stock-report?from=2026-09-01&to=2026-09-30');
+    fireEvent.click(await screen.findByRole('button', { name: 'Show 2 earlier' }));
+    fireEvent.click(screen.getByRole('button', { name: 'November 2025' }));
+    await waitFor(() => expect(mockGet).toHaveBeenLastCalledWith('/reports/month-end?from=2025-11-01&to=2025-11-30'));
+  });
+
+  it('says when the list of closed months failed to load, and tries again', async () => {
+    mockCloses.mockRejectedValueOnce(Object.assign(new Error('down'), { code: 'SERVICE_UNAVAILABLE', status: 503 })).mockResolvedValue([{ month: '2026-09', closedAt: '2026-10-01T06:00:00.000Z', closedBy: 'Admin' }]);
+    mockGet.mockReset().mockResolvedValue({ ...REPORT, valuedAt: 'TODAY', closed: null });
+    renderPage('/reports/stock-report?from=2026-09-01&to=2026-09-30');
+    expect(await screen.findByText(/The list of closed months could not be loaded/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'September 2026' })).toBeInTheDocument();
   });
 });
 
@@ -281,10 +302,13 @@ describe('without the reports permission', () => {
   it('shows a clear page and reads nothing', async () => {
     signedIn.roles = ['HR'];
     mockGet.mockReset();
+    mockCloses.mockClear();
     renderPage('/reports/stock-report?from=2026-09-01&to=2026-09-30');
     expect(screen.getByText('Your role cannot see the stock report')).toBeInTheDocument();
     expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
+    // Neither the report nor the list of closed months is asked for.
     expect(mockGet).not.toHaveBeenCalled();
+    expect(mockCloses).not.toHaveBeenCalled();
     signedIn.roles = ['STORE_CONTROLLER'];
   });
 });

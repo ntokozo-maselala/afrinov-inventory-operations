@@ -10,14 +10,13 @@ import { Field, Input } from '../components/Field';
 import { FilterBar, DATE_WIDTH } from '../components/FilterBar';
 import { ErrorState } from '../components/EmptyState';
 import { DownloadMenu } from '../components/DownloadMenu';
-import { formatNumber } from '../lib/format';
+import { formatNumber, formatSaDay } from '../lib/format';
 import { notAfter, today as todayInSA } from '../lib/dates';
 import { api, isApiError, type ApiError } from '../api/client';
 import { useIsAdmin } from '../hooks/usePermissions';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { useToast } from '../components/Toast';
-import { formatDate } from '../lib/format';
 import { formatCurrency } from '../lib/currency';
 import { downloadMonthEnd, downloadMonthEndPdf } from '../api/exportMonthEnd';
 import { heldProjects as projectsHeld } from '../api/reportTypes';
@@ -81,7 +80,7 @@ function Valuation({ report, onChanged }: { report: MonthEndReport; onChanged: (
   if (report.closed && month) {
     return (
       <Alert tone="info" title={`${monthName(month)} is closed`} className="mb-4">
-        <p>These are the figures kept when it was closed on {formatDate(report.closed.closedAt)} by {report.closed.closedBy}: later price changes don&apos;t move them.</p>
+        <p>These are the figures kept when it was closed on {formatSaDay(report.closed.closedAt)} by {report.closed.closedBy}: later price changes don&apos;t move them.</p>
         {isAdmin && !reopening && <Button size="sm" variant="ghost" className="mt-2" onClick={() => setReopening(true)}>Open it again</Button>}
         {isAdmin && reopening && (
           <div className="mt-2 space-y-2">
@@ -128,16 +127,30 @@ function Valuation({ report, onChanged }: { report: MonthEndReport; onChanged: (
 }
 
 /** The closed months, newest first, each a link to its kept report (F15-12). */
-function ClosedMonths({ months, onOpen }: { months: Array<{ month: string }>; onOpen: (month: string) => void }) {
+function ClosedMonths({ months, failed, onOpen, onRetry }: { months: Array<{ month: string }>; failed: boolean; onOpen: (month: string) => void; onRetry: () => void }) {
+  const [all, setAll] = useState(false);
+  // A list that didn't load says so, rather than reading as "no month is closed".
+  if (failed && months.length === 0) {
+    return (
+      <p role="status" className="text-sm text-warning-700 mb-4">
+        The list of closed months could not be loaded.{' '}
+        <button type="button" className="btn-link" onClick={onRetry}>Try again</button>
+      </p>
+    );
+  }
   if (months.length === 0) return null;
-  const shown = months.slice(0, 12);
+  // Newest first, the latest year at first; every closed month one click away.
+  const sorted = [...months].sort((a, b) => b.month.localeCompare(a.month));
+  const shown = all ? sorted : sorted.slice(0, 12);
   return (
     <p className="text-sm text-surface-600 mb-4">
       <span className="font-medium text-surface-800">Closed months: </span>
       {shown.map((m, n) => (
         <span key={m.month}>{n > 0 && ' · '}<button type="button" className="btn-link" onClick={() => onOpen(m.month)}>{monthName(m.month)}</button></span>
       ))}
-      {months.length > shown.length && ` and ${months.length - shown.length} earlier`}
+      {months.length > shown.length && (
+        <>{' · '}<button type="button" className="btn-link" onClick={() => setAll(true)}>Show {months.length - shown.length} earlier</button></>
+      )}
     </p>
   );
 }
@@ -248,7 +261,7 @@ function MonthEndPage() {
       {report.stale && <StaleDataNotice error={report.error} onRetry={report.reload} />}
 
       {r && <Valuation report={r} onChanged={changed} />}
-      {r && <ClosedMonths months={Array.isArray(closes.data) ? closes.data : []} onOpen={openMonth} />}
+      {r && <ClosedMonths months={Array.isArray(closes.data) ? closes.data : []} failed={!!closes.error} onOpen={openMonth} onRetry={closes.reload} />}
       {r && (
         <section aria-label="Stock report overview" className="surface-card overflow-x-auto">
           <table className="table">

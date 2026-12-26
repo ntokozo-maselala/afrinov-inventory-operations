@@ -5,7 +5,7 @@ import { api, FRONTEND_ONLY, getToken } from './client';
 import { errorMessage, filenameFromDisposition, triggerDownload } from './exportReport';
 import { heldProjects, type MonthEndReport } from './reportTypes';
 import { downloadPdf, type PdfTable } from '../lib/pdf';
-import { formatDate, formatNumber } from '../lib/format';
+import { formatDayOnly, formatNumber, formatSaDay } from '../lib/format';
 import { formatCurrency } from '../lib/currency';
 import { today } from '../lib/dates';
 
@@ -37,9 +37,22 @@ const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleD
 /** A quantity with its unit, when the report has one (F15-10). */
 const qty = (n: number, unit?: string) => (unit ? `${formatNumber(n)} ${unit}` : formatNumber(n));
 
+/** The unit of a category's tools on loan, when they all share one (as the server's export says it). */
+function loanUnit(c: MonthEndReport['categories'][number]): string | undefined {
+  const units = new Set(c.items.filter((i) => (i.onLoan ?? 0) > 0).map((i) => i.unit ?? ''));
+  const [only] = [...units];
+  return units.size === 1 && only ? only : undefined;
+}
+
+/** "2 each on loan at the end: …" (F15-4). */
+const onLoanNote = (c: MonthEndReport['categories'][number]) =>
+  `${qty(c.onLoan ?? 0, loanUnit(c))} on loan at the end: counted towards Required Stock, not in Current Stock or value.`;
+
+const MONEY = '#,##0.00';
+
 /** How the figures are valued, as the Excel file says it (F15-2, F15-8). */
 function valuation(r: MonthEndReport): string {
-  if (r.closed) return `Figures as kept when ${r.month ? monthName(r.month) : 'the month'} was closed on ${formatDate(r.closed.closedAt)} by ${r.closed.closedBy}: later price changes don't move them.`;
+  if (r.closed) return `Figures as kept when ${r.month ? monthName(r.month) : 'the month'} was closed on ${formatSaDay(r.closed.closedAt)} by ${r.closed.closedBy}: later price changes don't move them.`;
   const kept = r.keptMonths ?? [];
   if (kept.length > 0) return `Stock at today's unit prices; stock used in ${kept.map(monthName).join(', ')} at the prices kept when ${kept.length === 1 ? 'it was' : 'they were'} closed.`;
   return "Valued at today's unit prices.";
@@ -102,10 +115,18 @@ async function buildInBrowser(r: MonthEndReport): Promise<ArrayBuffer> {
   const ov = wb.addWorksheet('Overview');
   ov.getCell('A1').value = `Stock report, ${r.month ?? `${r.from} to ${r.to}`}`;
   ov.getCell('A2').value = `Stock as at the end of ${r.to}; stock used from ${r.from} to ${r.to}. Values excl. VAT, ${r.currency}. ${valuation(r)}`;
-  ov.getRow(4).values = ['Category', 'Items', 'In stock', `Stock value (${r.currency})`, 'Urgent', 'Warning', `Used in period (${r.currency})`];
+  ov.getRow(4).values = ['Category', 'Items', 'In stock', `Stock value (${r.currency})`, 'Urgent', 'Warning', `Used in period (${r.currency})`, 'Stock without a price', 'Used without a price'];
   ov.getRow(4).font = { bold: true };
-  for (const c of r.categories) ov.addRow([SHEET[c.category]?.label ?? c.category, c.items.length, c.itemsInStock, c.value, c.urgent, c.warning, c.usedValue]);
-  ov.addRow(['Total', r.total.items, r.total.itemsInStock, r.total.value, r.total.urgent, r.total.warning, r.total.usedValue]).font = { bold: true };
+  // Each value's count of items without a price beside it (F15-3).
+  for (const c of r.categories) {
+    const row = ov.addRow([SHEET[c.category]?.label ?? c.category, c.items.length, c.itemsInStock, c.value, c.urgent, c.warning, c.usedValue, c.unpriced || null, c.usedUnpriced || null]);
+    row.getCell(4).numFmt = MONEY;
+    row.getCell(7).numFmt = MONEY;
+  }
+  const ot = ov.addRow(['Total', r.total.items, r.total.itemsInStock, r.total.value, r.total.urgent, r.total.warning, r.total.usedValue, r.total.unpriced || null, r.total.usedUnpriced || null]);
+  ot.font = { bold: true };
+  ot.getCell(4).numFmt = MONEY;
+  ot.getCell(7).numFmt = MONEY;
   if (heldProjects(r).length > 0) {
     ov.addRow([]);
     ov.addRow(['Project material still in the store', 'Items', 'In stock', `Stock value (${r.currency})`]).font = { bold: true };
@@ -116,11 +137,17 @@ async function buildInBrowser(r: MonthEndReport): Promise<ArrayBuffer> {
     const names = SHEET[c.category] ?? { summary: c.category.slice(0, 31), used: `${c.category.slice(0, 26)} Used`, label: c.category, title: 'STOCK INVENTORY' };
     const ws = wb.addWorksheet(names.summary);
     ws.getCell('B2').value = c.value;
-    ws.getCell('B3').value = `${names.title} — as at ${r.to}`;
+    ws.getCell('B3').value = `${names.title} — as at ${r.to}${c.onLoan ? `. ${onLoanNote(c)}` : ''}`;
     ws.getRow(4).values = ['S.N #:', 'Product ID', 'Item Name', 'Location', 'Required Stock', 'Current Stock', 'Stock Value VAT Exl',
       '% In Stock Re-Up', 'Unit Price Ex VAT', 'Re Order IN QTY', 'URGENCY', 'Unit'];
     ws.getRow(4).font = { bold: true };
-    c.items.forEach((i, n) => ws.addRow([n + 1, i.sku, itemName(c.category, i), i.location, i.requiredStock, i.currentStock, i.value, i.percentOfRequired, i.unitCost, i.reorderQuantity, URGENCY[i.status], i.unit ?? '']));
+    c.items.forEach((i, n) => {
+      const row = ws.addRow([n + 1, i.sku, itemName(c.category, i), i.location, i.requiredStock, i.currentStock, i.value, i.percentOfRequired, i.unitCost, i.reorderQuantity, URGENCY[i.status], i.unit ?? '']);
+      // percentOfRequired is a fraction: 0.28 reads 28%, as in the server's export.
+      row.getCell(8).numFmt = '0%';
+      row.getCell(7).numFmt = MONEY;
+      row.getCell(9).numFmt = MONEY;
+    });
 
     const wu = wb.addWorksheet(names.used);
     wu.getCell('A3').value = c.usedValue;
@@ -144,8 +171,8 @@ export async function downloadMonthEndPdf(range: { from: string; to: string }): 
   const label = (c: string) => SHEET[c]?.label ?? c;
   const period = r.month
     ? new Date(`${r.month}-01T00:00:00Z`).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-    : `${formatDate(r.from)} to ${formatDate(r.to)}`;
-  const asAt = r.to >= today() ? 'as it stands now' : `as at the end of ${formatDate(r.to)}`;
+    : `${formatDayOnly(r.from)} to ${formatDayOnly(r.to)}`;
+  const asAt = r.to >= today() ? 'as it stands now' : `as at the end of ${formatDayOnly(r.to)}`;
 
   const sections: PdfTable[] = [{
     heading: 'Overview',
@@ -189,10 +216,10 @@ export async function downloadMonthEndPdf(range: { from: string; to: string }): 
       totals: [['', '', `Total ${label(c.category)}`, '', '', '', money(c.value), '', '', '', '']],
       empty: 'No items in this category.',
       // Owned but not on the shelf (F15-4).
-      ...(c.onLoan ? { note: `${formatNumber(c.onLoan)} on loan at the end: counted towards Required Stock, not in Current Stock or value.` } : {}),
+      ...(c.onLoan ? { note: onLoanNote(c) } : {}),
     });
     sections.push({
-      heading: `${label(c.category)}: stock used, ${formatDate(r.from)} to ${formatDate(r.to)}`,
+      heading: `${label(c.category)}: stock used, ${formatDayOnly(r.from)} to ${formatDayOnly(r.to)}`,
       columns: [
         { header: 'Product ID' }, { header: 'Item Name', wrap: true }, { header: 'Rack', wrap: true },
         { header: 'Stock Used In QTY', align: 'right' }, { header: 'Stock In Value Ex VAT', align: 'right' },
@@ -206,7 +233,7 @@ export async function downloadMonthEndPdf(range: { from: string; to: string }): 
   await downloadPdf({
     title: `Stock report, ${period}`,
     lines: [
-      `Stock ${asAt}; stock used from ${formatDate(r.from)} to ${formatDate(r.to)}. Values excl. VAT, ${r.currency}.`,
+      `Stock ${asAt}; stock used from ${formatDayOnly(r.from)} to ${formatDayOnly(r.to)}. Values excl. VAT, ${r.currency}.`,
       valuation(r),
       `URGENCY against Required Stock: urgent below ${r.bands.urgentBelowPercent}%, warning below ${r.bands.warningBelowPercent}%.`,
     ],
