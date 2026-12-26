@@ -4562,7 +4562,7 @@ function computeCurrentStock(qs: Record<string, string>): MockStockRow[] {
       quantity: String(b.quantity),
       ...(() => {
         const item = classifyItem((totals.get(m.id) ?? 0) + onLoanOf(m.id), required, bands);
-        return { belowThreshold: alertsOn && needsAttention(item.status), stockStatus: alertsOn ? item.status : null, percentOfRequired: item.percentOfRequired };
+        return { belowThreshold: alertsOn && needsAttention(item.status), stockStatus: alertsOn ? item.status : null, percentOfRequired: item.percentOfRequired, onLoan: String(onLoanOf(m.id)) };
       })(),
     });
   }

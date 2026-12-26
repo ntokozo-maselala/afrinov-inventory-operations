@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-26 by="Ntokozo Maselala" body=270f58d442f1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-26 by="Ntokozo Maselala" body=06a2aa645102 -->
 
 # Resource Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; DataException against PR #230, 2026-12-01; the rows added on 2026-12-02 (quality, job tracking, RFQs, approvals, slips, month close) against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control rows on 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 and 101) against PR #239, 2026-12-08; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; DataException against PR #230, 2026-12-01; the rows added on 2026-12-02 (quality, job tracking, RFQs, approvals, slips, month close) against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the Project Control rows on 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 and 101) against PR #239, 2026-12-08; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; StockStatus's order fields (`orders`, `awaitingOrders`, `awaitingApproval`) and who sees order numbers against PR #268, 2026-12-26
 
 Every route below is under `/api/v1` and requires a valid token unless
 marked *public*. "auth" means any signed-in user; otherwise the named
@@ -66,7 +66,7 @@ permission is required (see `authorization.md`).
 | Recipient | `recipients` | `GET /recipients` (q, type, active), `GET /recipients/:id` — auth; `POST`, `PATCH /:id` (incl. active) — manage:recipients |
 | Report: CurrentStock | derived | `GET /reports/current-stock` (category, locationId, materialId) — view:reports |
 | Report: MovementHistory | derived | `GET /reports/movement-history` (materialId, type, from, to, projectNumber, limit) — view:reports |
-| Report: StockStatus | derived | `GET /reports/stock-status` (status, category, section, includeInactive) — view:reports. `orders` (approved Stores orders still to come, taken off `reorderQuantity`) and `awaitingOrders` (Stores orders waiting for approval, `awaitingApproval`, not taken off); each order's id and number only for order:stores_stock or approve:stores_order, else null |
+| Report: StockStatus | derived | `GET /reports/stock-status` (status, category, section, includeInactive) — view:reports. `orders` (approved Stores orders still to come, taken off `reorderQuantity`) and `awaitingOrders` (Stores orders waiting for approval, `awaitingApproval`, not taken off); each order's id and number only for order:stores_stock or approve:stores_order, else null. Orders are counted only when `PROCUREMENT_ENABLED` is on: with it off, `onOrder` and `awaitingApproval` are 0, both lists empty and `reorderQuantity` is not reduced by any order, as those orders can't be received |
 | Report: CatalogueSummary | derived | `GET /materials/summary`: how the catalogue adds up against Stock and Tools (ADR-031) — view:reports |
 | MaterialStatusChange | `material_status_changes` | `PATCH /materials/:id/status` (active, reasonCode, note; 409 lists what stands in the way), `GET /materials/:id/deactivation-check` — edit:material (ADR-033) |
 | Report: StockValue | derived | `GET /reports/stock-value` — view:reports |

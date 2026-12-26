@@ -255,6 +255,8 @@ export interface MockStockRow {
   /** The item's status from its total across locations; null when stock alerts are off. */
   stockStatus: 'URGENT' | 'WARNING' | 'OK' | 'NOT_SET' | null;
   percentOfRequired: number | null;
+  /** The item's tools out on loan, counted in the percentage, as the server sends it. */
+  onLoan: string;
 }
 
 export interface MockMovementRow {
