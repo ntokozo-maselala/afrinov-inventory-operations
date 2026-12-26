@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-26 by="Ntokozo Maselala" body=9f57dfe4c082 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-26 by="Ntokozo Maselala" body=789f2588af0f -->
 
 # Process: Reporting & Controls
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the `view:reports` grant (every role but HR, Supervisor and Client) against PR #259, 2026-12-22
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the `view:reports` grant (every role but HR, Supervisor and Client) against PR #259, 2026-12-22; Stock used (closed-month costs, late reversals, items without a price, negative use, 404 for an unknown project or recipient) against PR #269, 2026-12-26
 
 ## Reports replacing the AS-IS Dashboard / *Stock Summary / *Stock Report sheets
 All need `view:reports` (every role has it but HR, Supervisor and a client's person) and are computed on request from
@@ -52,9 +52,11 @@ daylight saving): a movement at 00:30 on the 1st belongs to the new month.
   Consumable Box. Reversed issues and returns are left out with their
   reversals, unless the movement's month was closed before the reversal:
   then the closed month keeps it and the reversal is a correction in its own
-  period, at the kept cost. An item with no price adds nothing to a value,
-  and each total says how many it leaves out; Items used counts only items
-  with use above zero. An unknown project or recipient is a 404. For items
+  period, at the kept cost. An item with any movement in the range that has
+  no cost (no price now, and none kept for a closed month) is left out of
+  every value, and each total says how many it leaves out. Items used counts
+  only items with use above zero; a negative Used means more came back than
+  went out in the period, returned from issues before it. An unknown project or recipient is a 404. For items
   that track use, also used up, broken and still out (as of now) per
   recipient and per issue (ADR-026).
 - **Project consumption** — net issued per item for one project

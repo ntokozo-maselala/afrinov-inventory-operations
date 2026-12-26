@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-26 by="Ntokozo Maselala" body=406e8d7b50fc -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-26 by="Ntokozo Maselala" body=0dd8fb044d17 -->
 
 # Requirements catalogue
 
@@ -1314,12 +1314,12 @@ Each item's stock across all locations as a share of its Required Stock: Urgent 
 
 ### RPT-02: Stock used
 
-What the store used in a date range, by item, project, recipient and category, at the item's unit price, downloadable in the workbook's "Used Stock Inventory" layout plus a sheet by project.
+What the store used in a date range, by item, project, recipient and category, at the item's unit price (a closed month at the cost kept when it closed), downloadable in the workbook's "Used Stock Inventory" layout plus a sheet by project.
 
 - Used = issued less returned. A reversed issue or return is left out with its reversal, so a correction in a later month doesn't show as negative use, unless the issue's month was closed before the reversal: then the closed month keeps it and the reversal counts as a correction in its own period, valued at the closed month's kept cost.
 - A value is used × unit cost excluding VAT, a closed month at the cost kept when it closed; an item valued at more than one cost shows the range.
-- An item without a price adds nothing to a value, and each total says how many it leaves out.
-- Items used counts only items with use above zero; a negative Used is explained as returned from an earlier issue.
+- An item with any movement in the range that has no cost (no price now and none kept for a closed month) adds nothing to a value, and each total says how many it leaves out.
+- Items used counts only items with use above zero; a negative Used means more came back than went out in the period, returned from issues before it.
 - Project, person and category are kept in the address with the dates.
 - An unknown project or person is refused as not found, not shown as no use.
 - A download is named by its period, project, person and category, and the workbook shows South African times and the category's name.
