@@ -138,6 +138,8 @@ describe('month-end workbook: what it leaves out, and units', () => {
     expect(loanUnit(tools(['each', 'each']))).toBe('each');
     expect(loanUnit(tools(['each', 'm']))).toBeUndefined();
     expect(onLoanNote(2)).toMatch(/^2 on loan at the end/);
+    // As the browser writes it: up to four decimals, grouped.
+    expect(onLoanNote(1234.56789, 'm')).toBe(`${new Intl.NumberFormat('en-ZA', { maximumFractionDigits: 4 }).format(1234.56789)} m on loan at the end: counted towards Required Stock, not in Current Stock or value.`);
   });
 });
 

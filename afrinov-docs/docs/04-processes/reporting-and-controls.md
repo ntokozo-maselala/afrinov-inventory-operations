@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-26 by="Ntokozo Maselala" body=4a32a906a32e -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-004 updated=2026-12-26 by="Ntokozo Maselala" body=9ded66fc061e -->
 
 # Process: Reporting & Controls
 
@@ -70,15 +70,14 @@ daylight saving): a movement at 00:30 on the 1st belongs to the new month.
   change later. Until the month is closed it is valued at current unit
   prices and says so (`valuedAt: TODAY`); a range over closed months names
   them (`keptMonths`), since its stock used in them is at their kept costs.
-  Each value says how many items without a price it leaves out (`unpriced`,
-  `usedUnpriced`); tools on loan count towards Required Stock but not in
+  Each category's and the total's values say how many items without a
+  price they leave out (`unpriced`, `usedUnpriced`; the values of project
+  material by project don't); tools on loan count towards Required Stock but not in
   stock or value, and the report says how many (`onLoan`). A project's
   status is the one at the end of the period, from its audit records, with
   today's beside it when it has changed (`statusNow`). Both downloads give
   each item's quantities in its unit; the on-loan count names the unit only
-  when the tools on loan share one, since it adds them up. Each value's
-  count of items without a price sits beside it. The PDF gives % In Stock
-  as a percentage; both say when the figures were kept, on the South
+  when the tools on loan share one, since it adds them up. The PDF gives % In Stock as a percentage; both say when the figures were kept, on the South
   African day of the close. Someone without `view:reports` is told so.
   Future months are refused.
 - **Closing a month** (ADR-041) — an Admin (`manage:settings`) closes a month

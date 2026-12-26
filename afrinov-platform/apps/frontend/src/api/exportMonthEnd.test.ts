@@ -213,6 +213,9 @@ describe('downloadMonthEnd in frontend-only mode', () => {
     expect((ov.getRow(4).values as unknown[]).slice(-2)).toEqual(['Stock without a price', 'Used without a price']);
     expect((ov.getRow(5).values as unknown[]).slice(-2)).toEqual([1, 2]);
     expect(wb.getWorksheet('Project Stock Summary')!.getCell('H5').numFmt).toBe('0%');
+    // Quantities keep up to four decimals, as the server's export formats them.
+    for (const cell of ['E5', 'F5', 'J5']) expect(wb.getWorksheet('Project Stock Summary')!.getCell(cell).numFmt).toBe('#,##0.####');
+    expect(wb.getWorksheet('Project Used')!.getCell('D6').numFmt).toBe('#,##0.####');
     expect(String(wb.getWorksheet('Tools Summary')!.getCell('B3').value)).toContain('2 each on loan at the end: counted towards Required Stock, not in Current Stock or value.');
   });
 

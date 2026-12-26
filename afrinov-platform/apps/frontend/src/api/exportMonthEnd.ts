@@ -49,6 +49,7 @@ const onLoanNote = (c: MonthEndReport['categories'][number]) =>
   `${qty(c.onLoan ?? 0, loanUnit(c))} on loan at the end: counted towards Required Stock, not in Current Stock or value.`;
 
 const MONEY = '#,##0.00';
+const QTY = '#,##0.####';
 
 /** How the figures are valued, as the Excel file says it (F15-2, F15-8). */
 function valuation(r: MonthEndReport): string {
@@ -144,6 +145,7 @@ async function buildInBrowser(r: MonthEndReport): Promise<ArrayBuffer> {
     c.items.forEach((i, n) => {
       const row = ws.addRow([n + 1, i.sku, itemName(c.category, i), i.location, i.requiredStock, i.currentStock, i.value, i.percentOfRequired, i.unitCost, i.reorderQuantity, URGENCY[i.status], i.unit ?? '']);
       // percentOfRequired is a fraction: 0.28 reads 28%, as in the server's export.
+      for (const k of [5, 6, 10]) row.getCell(k).numFmt = QTY;
       row.getCell(8).numFmt = '0%';
       row.getCell(7).numFmt = MONEY;
       row.getCell(9).numFmt = MONEY;
@@ -155,7 +157,11 @@ async function buildInBrowser(r: MonthEndReport): Promise<ArrayBuffer> {
     wu.getRow(5).values = ['Product ID', 'Item Name', 'Rack', 'Stock Used In QTY', 'Stock In Value Ex VAT', 'Unit'];
     wu.getRow(5).font = { bold: true };
     if (c.used.length === 0) wu.addRow(['', 'Nothing was used in this period.']);
-    for (const u of c.used) wu.addRow([u.sku, u.name, u.location, u.used, u.value, u.unit ?? '']);
+    for (const u of c.used) {
+      const row = wu.addRow([u.sku, u.name, u.location, u.used, u.value, u.unit ?? '']);
+      row.getCell(4).numFmt = QTY;
+      row.getCell(5).numFmt = MONEY;
+    }
   }
   return (await wb.xlsx.writeBuffer()) as ArrayBuffer;
 }

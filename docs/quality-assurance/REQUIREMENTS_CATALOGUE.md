@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-26 by="Ntokozo Maselala" body=631d4b5ce590 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-26 by="Ntokozo Maselala" body=598fe13dc8e5 -->
 
 # Requirements catalogue
 
@@ -1338,9 +1338,10 @@ For a month, week or any range of days: per category, stock on hand, value, shar
 - Stock is rebuilt from the ledger as it stood at the end of the range.
 - An Admin closes a month that is over, after confirming: its report is kept with every unit cost then, and a closed month is valued at those costs. Reopening needs a reason. A month closed meanwhile by someone else reloads as closed instead of offering Close again.
 - A live range over closed months says its stock used in them is at their kept costs; the page lists every closed month, newest first, each opening its kept report, and says when that list fails to load.
-- An item without a price adds nothing to a value, and each value says how many it leaves out, on the page and in both downloads; tools on loan count towards Required Stock but not in stock or value, and the report says so.
+- An item without a price adds nothing to a value, and each category's and the total's values say how many they leave out, on the page and in both downloads; tools on loan count towards Required Stock but not in stock or value, and the report says so.
 - A past period shows each project's status at its end, and today's beside it when that has changed.
 - The PDF gives % In Stock as a percentage and says when its figures were kept; both downloads give each item's quantities in its unit (the on-loan count in the tools' unit when they share one), and both date a close by its South African day.
+- A month closed before units and these counts were reported keeps its report as it was, without them, until it is reopened and closed again.
 - Someone without reports:view is told so instead of seeing the page.
 - A range that hasn't started yet is refused.
 

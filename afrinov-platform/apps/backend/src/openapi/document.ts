@@ -1631,7 +1631,7 @@ export const OPERATIONS: Operation[] = [
       + '% of required, re-order quantity, URGENCY), with the stock used in the period (Stock Report sheets). '
       + 'The response month is set only when the period is exactly one calendar month. Days and months are South African (system audit G2). '
       + 'A closed month returns the report kept when it was closed (valuedAt CLOSED, closed); any other period is valued at today\'s unit costs (valuedAt TODAY; G1), and keptMonths names the closed months in it whose stock used is at their kept costs. '
-      + 'Each item gives its unit and tools on loan (onLoan: counted towards Required Stock, not in stock or value); each category and the total count tools on loan (onLoan), '
+      + 'Each item gives its unit and tools on loan (onLoan: counted towards Required Stock, not in stock or value); each category and the total give onLoan as the sum of their items\' quantities on loan, in each item\'s own unit, so it has no single unit when those differ (read the items for each), '
       + 'items in stock without a unit price (unpriced) and items used without one (usedUnpriced). '
       + 'A project\'s status is the one at the end of the period, with statusNow when it differs. '
       + 'A month closed before these fields were added keeps its report as it was: unit, onLoan, unpriced, usedUnpriced and statusNow may be absent, '

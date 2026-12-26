@@ -59,7 +59,9 @@ export function projectLabel(p: MonthEndProject): string {
 }
 
 /** "2 each on loan at the end: counted towards Required Stock, not in Current Stock or value." (F15-4) */
-export const onLoanNote = (n: number, unit?: string) => `${n}${unit ? ` ${unit}` : ''} on loan at the end: counted towards Required Stock, not in Current Stock or value.`;
+// Written as the page and the browser's workbook write a quantity: up to four decimals, grouped (en-ZA).
+const loanQty = new Intl.NumberFormat('en-ZA', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+export const onLoanNote = (n: number, unit?: string) => `${loanQty.format(n)}${unit ? ` ${unit}` : ''} on loan at the end: counted towards Required Stock, not in Current Stock or value.`;
 
 /** The unit of a category's tools on loan, when they all share one; else none, as the total then mixes units. */
 export function loanUnit(c: MonthEndCategory): string | undefined {
