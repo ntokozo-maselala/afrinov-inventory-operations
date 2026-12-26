@@ -36,13 +36,13 @@ const REPORT: ConsumptionReport = {
     { materialId: 'm-1', sku: 'CON-1', name: 'Grinding disc', category: 'CONSUMABLES', unitOfMeasure: 'each', issued: 30, returned: 5, used: 25, unitCost: 42.05, value: 1051.25 },
     { materialId: 'm-2', sku: 'PRJ-1', name: 'Pipe', category: 'PROJECT_MATERIAL', unitOfMeasure: 'm', issued: 2.5, returned: 0, used: 2.5, unitCost: null, value: null },
   ],
-  byProject: [{ projectNumber: 'AFRI-1325', projectName: 'Plant upgrade', value: 1051.25, items: 2 }, { projectNumber: null, projectName: null, value: 0, items: 1 }],
+  byProject: [{ projectNumber: 'AFRI-1325', projectName: 'Plant upgrade', value: 1051.25, items: 2, unpriced: 1 }, { projectNumber: null, projectName: null, value: 0, items: 1, unpriced: 0 }],
   byRecipient: [
-    { recipientId: 'r-1', name: 'Sabelo', type: 'WORKER', value: 1051.25, items: 2, issues: 2, usedUp: 20, broken: 3, stillOut: 2 },
-    { recipientId: null, name: null, type: null, value: 0, items: 1, issues: 1, usedUp: 0, broken: 0, stillOut: 0 },
+    { recipientId: 'r-1', name: 'Sabelo', type: 'WORKER', value: 1051.25, items: 2, issues: 2, usedUp: 20, broken: 3, stillOut: 2, unpriced: 1 },
+    { recipientId: null, name: null, type: null, value: 0, items: 1, issues: 1, usedUp: 0, broken: 0, stillOut: 0, unpriced: 0 },
   ],
-  byCategory: [{ category: 'CONSUMABLES', value: 1051.25, items: 1 }, { category: 'PROJECT_MATERIAL', value: 0, items: 1 }],
-  total: { value: 1051.25, items: 2, unpriced: 1 },
+  byCategory: [{ category: 'CONSUMABLES', value: 1051.25, items: 1, unpriced: 0 }, { category: 'PROJECT_MATERIAL', value: 0, items: 1, unpriced: 1 }],
+  total: { value: 1051.25, items: 2, unpriced: 1, negative: 0 },
 };
 
 describe('consumption export', () => {
@@ -66,21 +66,22 @@ describe('consumption export', () => {
     expect(t[4]).toEqual(['CON-1', 'Grinding disc', 'each', 30, 5, 25, 42.05, 1051.25]);
     expect(t[5]!.slice(1)).toEqual(['Subtotal Consumables', undefined, undefined, undefined, undefined, undefined, 1051.25]);
     expect(t[6]![0]).toBe('Project Material (1)');
-    expect(t.some((r) => r[1] === 'Total stock used (2 items)' && r[7] === 1051.25)).toBe(true);
+    expect(t.some((r) => r[1] === 'Total stock used (2 items with use)' && r[7] === 1051.25)).toBe(true);
     expect(t.some((r) => r[1] === '1 item has no unit price and is not in the total.')).toBe(true);
   });
 
   it('has a sheet by project, with issues without a project shown as such', async () => {
     const t = rows((await load()).getWorksheet('By project')!);
-    expect(t[1]).toEqual(['Project', 'Name', 'Items', 'Value (ZAR)']);
-    expect(t[2]).toEqual(['AFRI-1325', 'Plant upgrade', 2, 1051.25]);
+    expect(t[1]).toEqual(['Project', 'Name', 'Items', 'Value (ZAR)', 'Without a price']);
+    // An item used without a price is counted beside the value it isn't in (F14-3).
+    expect(t[2]).toEqual(['AFRI-1325', 'Plant upgrade', 2, 1051.25, 1]);
     expect(t[3]).toEqual(['No project', '', 1, 0]);
   });
 
   it('has a sheet by recipient, the Consumable Box added up', async () => {
     const t = rows((await load()).getWorksheet('By recipient')!);
-    expect(t[1]).toEqual(['Issued to', 'Type', 'Issues', 'Items', 'Value (ZAR)', 'Used up', 'Broken', 'Still out']);
-    expect(t[2]).toEqual(['Sabelo', 'Worker', 2, 2, 1051.25, 20, 3, 2]);
+    expect(t[1]).toEqual(['Issued to', 'Type', 'Issues', 'Items', 'Value (ZAR)', 'Used up', 'Broken', 'Still out', 'Without a price']);
+    expect(t[2]).toEqual(['Sabelo', 'Worker', 2, 2, 1051.25, 20, 3, 2, 1]);
     expect(t[3]).toEqual(['Not recorded', '', 1, 1, 0, 0, 0, 0]);
     expect(t.at(-1)![0]).toMatch(/track use after issue, as of when this was downloaded/);
   });
@@ -93,6 +94,7 @@ describe('consumption export', () => {
       byRecipient: [REPORT.byRecipient[0]!],
       lines: [
         { id: 't-2', postedAt: '2026-10-03T09:30:00.000Z', type: 'RETURN' as const, sku: 'CON-1', name: 'Grinding disc', unitOfMeasure: 'each', quantity: -5, projectNumber: 'AFRI-1325', issuedBy: 'Vusi', usedUp: null, broken: null, stillOut: null },
+        { id: 't-3', postedAt: '2026-10-02T23:30:00.000Z', type: 'CORRECTION' as const, sku: 'CON-1', name: 'Grinding disc', unitOfMeasure: 'each', quantity: -2, projectNumber: 'AFRI-1325', issuedBy: 'Vusi', usedUp: null, broken: null, stillOut: null },
         { id: 't-1', postedAt: '2026-10-02T08:00:00.000Z', type: 'ISSUE' as const, sku: 'CON-1', name: 'Grinding disc', unitOfMeasure: 'each', quantity: 30, projectNumber: 'AFRI-1325', issuedBy: 'Vusi', usedUp: 20, broken: 3, stillOut: 2 },
       ],
     };
@@ -101,11 +103,36 @@ describe('consumption export', () => {
     expect(t[0]![0]).toBe('Issued to Sabelo, 2026-10-01 to 2026-10-31');
     expect(t[1]).toEqual(['Date', 'Issue/Return', 'Code', 'Item', 'Quantity', 'Unit', 'Project', 'Issued by', 'Used up', 'Broken', 'Still out']);
     expect(t[2]!.slice(1)).toEqual(['Return', 'CON-1', 'Grinding disc', -5, 'each', 'AFRI-1325', 'Vusi']);
-    expect(t[3]!.slice(1)).toEqual(['Issue', 'CON-1', 'Grinding disc', 30, 'each', 'AFRI-1325', 'Vusi', 20, 3, 2]);
+    expect(t[3]!.slice(1, 3)).toEqual(['Correction', 'CON-1']);
+    expect(t[4]!.slice(1)).toEqual(['Issue', 'CON-1', 'Grinding disc', 30, 'each', 'AFRI-1325', 'Vusi', 20, 3, 2]);
+    // South African times (F14-7): 08:00 UTC is 10:00, and 23:30 UTC is 01:30 the next day.
+    expect((t[4]![0] as Date).toISOString()).toBe('2026-10-02T10:00:00.000Z');
+    expect((t[3]![0] as Date).toISOString()).toBe('2026-10-03T01:30:00.000Z');
   });
 
-  it('names the file by project and period', () => {
+  it('names the file by project, person, category and period', () => {
     expect(consumptionFilename(REPORT)).toBe('afrinov-consumption-2026-10-01-to-2026-10-31.xlsx');
     expect(consumptionFilename(REPORT, 'AFRI 13/25')).toBe('afrinov-consumption-AFRI-13-25-2026-10-01-to-2026-10-31.xlsx');
+    // F14-6: two people's downloads of the same period no longer share a name.
+    expect(consumptionFilename(REPORT, undefined, { recipient: 'Sabelo Dube', category: 'CONSUMABLES' })).toBe('afrinov-consumption-sabelo-dube-consumables-2026-10-01-to-2026-10-31.xlsx');
+    expect(consumptionFilename(REPORT, 'AFRI-1', { category: 'TOOLING_PPE_ELECTRICAL' })).toBe('afrinov-consumption-AFRI-1-tooling-ppe-electrical-2026-10-01-to-2026-10-31.xlsx');
+  });
+
+  it('shows several prices as a range, says what a closed month is valued at, and explains negative use', async () => {
+    const wb = new ExcelJS.Workbook();
+    const mixed: ConsumptionReport = {
+      ...REPORT,
+      items: [
+        { ...REPORT.items[0]!, unitCost: null, unitCostMin: 78, unitCostMax: 85 },
+        { materialId: 'm-3', sku: 'FS-1', name: 'Bolt', category: 'FASTENERS_SLUGS_INSULATION', unitOfMeasure: 'each', issued: 0, returned: 20, used: -20, unitCost: 6, value: -120 },
+      ],
+      total: { ...REPORT.total, negative: 1 },
+    };
+    await wb.xlsx.load((await buildConsumptionXlsx(mixed, { currency: 'ZAR', scope: 'All projects, category Consumables' })) as unknown as ExcelJS.Buffer);
+    const t = rows(wb.getWorksheet('By item')!);
+    expect(String(t[1]![0])).toContain('All projects, category Consumables.');
+    expect(String(t[1]![0])).toContain('a closed month at the cost kept when it was closed');
+    expect(String(t[1]![0])).toContain('A negative Used means more came back than went out');
+    expect(t.find((r) => r[0] === 'CON-1')![6]).toBe('78.00–85.00');
   });
 });

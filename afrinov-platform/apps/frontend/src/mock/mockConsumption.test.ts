@@ -37,10 +37,10 @@ describe('computeConsumption (mock)', () => {
     expect(r.items.map((i) => [i.sku, i.issued, i.returned, i.used, i.value])).toEqual([
       ['CON-1', 40, 5, 35, 1471.75], ['PRJ-1', 2.5, 0, 2.5, null],
     ]);
-    expect(r.total).toEqual({ value: 1471.75, items: 2, unpriced: 1 });
+    expect(r.total).toEqual({ value: 1471.75, items: 2, unpriced: 1, negative: 0 });
     expect(r.byProject).toEqual([
-      { projectNumber: 'P-1', projectName: 'Pump', value: 1051.25, items: 2 },
-      { projectNumber: null, projectName: null, value: 420.5, items: 1 },
+      { projectNumber: 'P-1', projectName: 'Pump', value: 1051.25, items: 2, unpriced: 1 },
+      { projectNumber: null, projectName: null, value: 420.5, items: 1, unpriced: 0 },
     ]);
   });
 
@@ -53,8 +53,8 @@ describe('computeConsumption (mock)', () => {
   it('adds up by recipient, and lists one recipient\u2019s issues and returns newest first', () => {
     const all = run({});
     expect(all.byRecipient).toEqual([
-      { recipientId: 'rcp-1', name: 'Sabelo', type: 'WORKER', value: 1051.25, items: 1, issues: 1, usedUp: 0, broken: 0, stillOut: 0 },
-      { recipientId: null, name: null, type: null, value: 420.5, items: 2, issues: 2, usedUp: 0, broken: 0, stillOut: 0 },
+      { recipientId: 'rcp-1', name: 'Sabelo', type: 'WORKER', value: 1051.25, items: 1, issues: 1, usedUp: 0, broken: 0, stillOut: 0, unpriced: 0 },
+      { recipientId: null, name: null, type: null, value: 420.5, items: 2, issues: 2, usedUp: 0, broken: 0, stillOut: 0, unpriced: 1 },
     ]);
     expect(all.lines).toBeUndefined();
     expect(run({ recipientId: 'rcp-1' }).lines!.map((l) => [l.type, l.quantity, l.issuedBy])).toEqual([['RETURN', -5, 'Vusi'], ['ISSUE', 30, 'Vusi']]);

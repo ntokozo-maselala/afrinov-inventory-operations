@@ -10,10 +10,32 @@ import { formatDate, formatNumber } from '../lib/format';
 import { formatCurrency } from '../lib/currency';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const VALUE_RULE = 'Used = issued − returned; reversed issues and returns are left out. Value = used × unit cost, excl. VAT; a closed month at the cost kept when it was closed.';
+const NEGATIVE_RULE = 'A negative Used means more came back than went out in the period: returned from issues before it.';
+const kindText = (t: string) => (t === 'ISSUE' ? 'Issue' : t === 'RETURN' ? 'Return' : 'Correction');
+/** A time as a Date whose UTC fields read South African time: ExcelJS writes a Date's UTC fields (F14-7). */
+const saWallClock = (iso: string) => new Date(Date.parse(iso) + 2 * 3600e3);
+const slug = (s: string) => s.replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
 
-export async function downloadConsumption(query: string): Promise<void> {
+/** The file's name says the selection: project, who it was issued to and category, then the period (F14-6), as the server names it. */
+export function consumptionFileName(query: string, recipientName: string | undefined, ext: 'xlsx' | 'pdf'): string {
   const params = new URLSearchParams(query);
-  const fallback = `afrinov-consumption-${params.get('from') ?? ''}-to-${params.get('to') ?? ''}.xlsx`;
+  const project = params.get('projectNumber');
+  const category = params.get('category');
+  const parts = [
+    project ? slug(project === '__none__' ? 'no-project' : project) : '',
+    recipientName ? slug(recipientName).toLowerCase() : '',
+    category ? slug(categoryLabel(category)).toLowerCase() : '',
+  ].filter(Boolean).map((p) => `-${p}`).join('');
+  return `afrinov-consumption${parts}-${params.get('from') ?? ''}-to-${params.get('to') ?? ''}.${ext}`;
+}
+/** Several costs as "lowest–highest" when a closed month kept another (F14-1). */
+const priceOf = (i: ConsumptionReport['items'][number], money: (n: number) => string) =>
+  (i.unitCostMin !== undefined && i.unitCostMax !== undefined ? `${money(i.unitCostMin)}–${money(i.unitCostMax)}` : i.unitCost === null ? '-' : money(i.unitCost));
+const withUnpriced = (value: string, n?: number) => (n ? `${value} (+${n} without a price)` : value);
+
+export async function downloadConsumption(query: string, recipientName?: string): Promise<void> {
+  const fallback = consumptionFileName(query, recipientName, 'xlsx');
   if (FRONTEND_ONLY) {
     triggerDownload(new Blob([await buildInBrowser(query)], { type: XLSX }), fallback);
     return;
@@ -39,7 +61,7 @@ async function buildInBrowser(query: string): Promise<ArrayBuffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('By item');
   ws.getCell('A1').value = `Stock used, ${r.from} to ${r.to}`;
-  ws.getCell('A2').value = 'Used = issued − returned; reversed issues and returns are left out. Value = used × unit price now, excl. VAT.';
+  ws.getCell('A2').value = VALUE_RULE + (r.total.negative ? ` ${NEGATIVE_RULE}` : '');
   ws.getRow(4).values = ['Code', 'Item', 'Unit', 'Issued', 'Returned', 'Used', 'Unit price', 'Value'];
   ws.getRow(4).font = { bold: true };
   const order = CATEGORIES.map((c) => c.value);
@@ -47,26 +69,26 @@ async function buildInBrowser(query: string): Promise<ArrayBuffer> {
   for (const category of categories) {
     const group = r.items.filter((i) => i.category === category);
     ws.addRow([`${categoryLabel(category)} (${group.length})`]).font = { bold: true };
-    for (const i of group) ws.addRow([i.sku, i.name, i.unitOfMeasure, i.issued, i.returned, i.used, i.unitCost, i.value]);
+    for (const i of group) ws.addRow([i.sku, i.name, i.unitOfMeasure, i.issued, i.returned, i.used, i.unitCostMin !== undefined && i.unitCostMax !== undefined ? `${i.unitCostMin.toFixed(2)}–${i.unitCostMax.toFixed(2)}` : i.unitCost, i.value]);
     ws.addRow([null, `Subtotal ${categoryLabel(category)}`, null, null, null, null, null, r.byCategory.find((c) => c.category === category)?.value ?? 0]).font = { bold: true };
     ws.addRow([]);
   }
   if (r.items.length === 0) ws.addRow(['Nothing was issued in this period.']);
-  else ws.addRow([null, `Total stock used (${r.total.items} items)`, null, null, null, null, null, r.total.value]).font = { bold: true };
+  else ws.addRow([null, `Total stock used (${r.total.items} item${r.total.items === 1 ? '' : 's'} with use)`, null, null, null, null, null, r.total.value]).font = { bold: true };
 
   const wp = wb.addWorksheet('By project');
   wp.getCell('A1').value = `Stock used by project, ${r.from} to ${r.to}`;
-  wp.getRow(3).values = ['Project', 'Name', 'Items', 'Value'];
+  wp.getRow(3).values = ['Project', 'Name', 'Items', 'Value', 'Without a price'];
   wp.getRow(3).font = { bold: true };
-  for (const p of r.byProject) wp.addRow([p.projectNumber ?? 'No project', p.projectName ?? '', p.items, p.value]);
+  for (const p of r.byProject) wp.addRow([p.projectNumber ?? 'No project', p.projectName ?? '', p.items, p.value, p.unpriced || null]);
   wp.addRow([null, 'Total', null, r.total.value]).font = { bold: true };
 
   const wr = wb.addWorksheet('By recipient');
   wr.getCell('A1').value = `Stock issued by recipient, ${r.from} to ${r.to}`;
-  wr.getRow(3).values = ['Issued to', 'Type', 'Issues', 'Items', 'Value', 'Used up', 'Broken', 'Still out'];
+  wr.getRow(3).values = ['Issued to', 'Type', 'Issues', 'Items', 'Value', 'Used up', 'Broken', 'Still out', 'Without a price'];
   wr.getRow(3).font = { bold: true };
   for (const x of r.byRecipient) {
-    wr.addRow([x.name ?? 'Not recorded', x.type ? x.type.charAt(0) + x.type.slice(1).toLowerCase() : '', x.issues, x.items, x.value, x.usedUp ?? 0, x.broken ?? 0, x.stillOut ?? 0]);
+    wr.addRow([x.name ?? 'Not recorded', x.type ? x.type.charAt(0) + x.type.slice(1).toLowerCase() : '', x.issues, x.items, x.value, x.usedUp ?? 0, x.broken ?? 0, x.stillOut ?? 0, x.unpriced || null]);
   }
   wr.addRow(['Total', null, null, null, r.total.value]).font = { bold: true };
   wr.addRow([]);
@@ -79,7 +101,7 @@ async function buildInBrowser(query: string): Promise<ArrayBuffer> {
     wl.getRow(3).font = { bold: true };
     for (const l of r.lines) {
       wl.addRow([
-        new Date(l.postedAt), l.type === 'ISSUE' ? 'Issue' : 'Return', l.sku, l.name, l.quantity, l.unitOfMeasure, l.projectNumber ?? '', l.issuedBy,
+        saWallClock(l.postedAt), kindText(l.type), l.sku, l.name, l.quantity, l.unitOfMeasure, l.projectNumber ?? '', l.issuedBy,
         l.usedUp ?? null, l.broken ?? null, l.stillOut ?? null,
       ]);
     }
@@ -92,7 +114,7 @@ async function buildInBrowser(query: string): Promise<ArrayBuffer> {
  * category, by project and by who it was issued to, then each item used.
  * `filters` says in words what the selection is, e.g. "Project: P-104 · Mall".
  */
-export async function downloadConsumptionPdf(query: string, filters: string[]): Promise<void> {
+export async function downloadConsumptionPdf(query: string, filters: string[], recipientName?: string): Promise<void> {
   const r = await api.get<ConsumptionReport>(`/reports/consumption?${query}`);
   const params = new URLSearchParams(query);
   const money = (n: number) => formatCurrency(n, r.currency);
@@ -107,7 +129,7 @@ export async function downloadConsumptionPdf(query: string, filters: string[]): 
   const sections: PdfTable[] = [{
     heading: 'By category',
     columns: [{ header: 'Category', wrap: true }, { header: 'Items', align: 'right' }, { header: `Value (${r.currency})`, align: 'right' }],
-    rows: r.byCategory.map((c) => [categoryLabel(c.category), formatNumber(c.items), money(c.value)]),
+    rows: r.byCategory.map((c) => [categoryLabel(c.category), formatNumber(c.items), withUnpriced(money(c.value), c.unpriced)]),
     totals: [['Total', formatNumber(r.total.items), money(r.total.value)]],
     empty: nothing,
   }];
@@ -115,7 +137,7 @@ export async function downloadConsumptionPdf(query: string, filters: string[]): 
     sections.push({
       heading: 'By project',
       columns: [{ header: 'Project' }, { header: 'Name', wrap: true }, { header: 'Items', align: 'right' }, { header: `Value (${r.currency})`, align: 'right' }],
-      rows: r.byProject.map((p) => [p.projectNumber ?? 'No project', p.projectName ?? '', formatNumber(p.items), money(p.value)]),
+      rows: r.byProject.map((p) => [p.projectNumber ?? 'No project', p.projectName ?? '', formatNumber(p.items), withUnpriced(money(p.value), p.unpriced)]),
       totals: [['Total', '', formatNumber(r.total.items), money(r.total.value)]],
       empty: nothing,
     });
@@ -127,7 +149,7 @@ export async function downloadConsumptionPdf(query: string, filters: string[]): 
       ...(tracked ? [{ header: 'Used up', align: 'right' as const }, { header: 'Broken', align: 'right' as const }, { header: 'Still out', align: 'right' as const }] : []),
     ],
     rows: r.byRecipient.map((x) => [
-      x.name ?? 'Not recorded', x.type ? x.type.charAt(0) + x.type.slice(1).toLowerCase() : '', formatNumber(x.issues), formatNumber(x.items), money(x.value),
+      x.name ?? 'Not recorded', x.type ? x.type.charAt(0) + x.type.slice(1).toLowerCase() : '', formatNumber(x.issues), formatNumber(x.items), withUnpriced(money(x.value), x.unpriced),
       ...(tracked ? [qty(x.usedUp), qty(x.broken), qty(x.stillOut)] : []),
     ]),
     totals: [['Total', '', '', formatNumber(r.total.items), money(r.total.value), ...(tracked ? ['', '', ''] : [])]],
@@ -144,7 +166,7 @@ export async function downloadConsumptionPdf(query: string, filters: string[]): 
       ],
       rows: group.map((i) => [
         i.sku, i.name, i.unitOfMeasure, formatNumber(i.issued), i.returned ? formatNumber(i.returned) : '-', formatNumber(i.used),
-        i.unitCost === null ? '-' : money(i.unitCost), i.value === null ? '-' : money(i.value),
+        priceOf(i, money), i.value === null ? '-' : money(i.value),
       ]),
       totals: [['', `Subtotal ${categoryLabel(category)}`, '', '', '', '', '', money(r.byCategory.find((c) => c.category === category)?.value ?? 0)]],
     });
@@ -158,21 +180,21 @@ export async function downloadConsumptionPdf(query: string, filters: string[]): 
         ...(tracked ? [{ header: 'Used up', align: 'right' as const }, { header: 'Broken', align: 'right' as const }, { header: 'Still out', align: 'right' as const }] : []),
       ],
       rows: r.lines.map((l) => [
-        formatDate(l.postedAt), l.type === 'ISSUE' ? 'Issue' : 'Return', l.sku, l.name, formatNumber(l.quantity), l.unitOfMeasure, l.projectNumber ?? '', l.issuedBy,
+        formatDate(l.postedAt), kindText(l.type), l.sku, l.name, formatNumber(l.quantity), l.unitOfMeasure, l.projectNumber ?? '', l.issuedBy,
         ...(tracked ? [qty(l.usedUp), qty(l.broken), l.stillOut == null ? '-' : formatNumber(l.stillOut)] : []),
       ]),
     });
   }
 
-  const project = params.get('projectNumber');
   await downloadPdf({
     title: `Stock used, ${period}`,
     lines: [
       ...(filters.length ? [filters.join('  ·  ')] : ['All projects, everyone, all categories']),
-      'Used = issued - returned; reversed issues and returns are left out. Value = used x unit price now, excl. VAT.',
+      VALUE_RULE.replace('−', '-').replace('×', 'x'),
+      ...(r.total.negative ? [NEGATIVE_RULE] : []),
       ...(tracked ? ['Used up, broken and still out count items that track use after issue, as of now.'] : []),
     ],
     sections,
     notes: r.total.unpriced > 0 ? [`${r.total.unpriced} item${r.total.unpriced === 1 ? ' has' : 's have'} no unit price and ${r.total.unpriced === 1 ? 'is' : 'are'} not in the values.`] : [],
-  }, `afrinov-consumption${project ? `-${project.replace(/[^A-Za-z0-9-]+/g, '-')}` : ''}-${r.from}-to-${r.to}.pdf`);
+  }, consumptionFileName(query, recipientName, 'pdf'));
 }

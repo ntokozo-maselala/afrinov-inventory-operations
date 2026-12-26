@@ -4,16 +4,17 @@
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { prisma } from '../src/shared/db.js';
 import { ADMIN_EMAIL, client, issueToProject, login, requireAdminPassword, runId, startServer, workshopManager, type TestServer } from './helpers.js';
 
-interface Item { sku: string; issued: number; returned: number; used: number; unitCost: number | null; value: number | null }
+interface Item { sku: string; issued: number; returned: number; used: number; unitCost: number | null; value: number | null; unitCostMin?: number; unitCostMax?: number }
 interface Line { type: string; sku: string; quantity: number; projectNumber: string | null; issuedBy: string }
 interface Report {
   from: string; to: string; items: Item[];
   byProject: Array<{ projectNumber: string | null; value: number; items: number }>;
-  byRecipient: Array<{ recipientId: string | null; name: string | null; type: string | null; value: number; items: number; issues: number }>;
+  byRecipient: Array<{ recipientId: string | null; name: string | null; type: string | null; value: number; items: number; issues: number; unpriced: number }>;
   lines?: Line[];
-  total: { value: number };
+  total: { value: number; items: number; negative: number };
 }
 
 describe('consumption report over real HTTP', () => {
@@ -75,7 +76,8 @@ describe('consumption report over real HTTP', () => {
   it('narrows to one project, or to issues with no project', async () => {
     const one = await api<Report>('GET', `/reports/consumption?${range}&projectNumber=${project}`);
     expect(one.body.items.map((i) => [i.sku, i.used, i.value])).toEqual([[sku.disc, 25, 1051.25], [sku.pipe, 2.5, null]]);
-    expect(one.body.byProject).toEqual([{ projectNumber: project, projectName: 'Consumption test', value: 1051.25, items: 2 }]);
+    // The pipe has no price: counted beside the value it isn't in (F14-3).
+    expect(one.body.byProject).toEqual([{ projectNumber: project, projectName: 'Consumption test', value: 1051.25, items: 2, unpriced: 1 }]);
     expect(one.body.total.value).toBe(1051.25);
 
     const none = await api<Report>('GET', `/reports/consumption?${range}&projectNumber=__none__&category=CONSUMABLES`);
@@ -104,7 +106,7 @@ describe('consumption report over real HTTP', () => {
     expect(all.body.byRecipient.find((r) => r.recipientId === recipientId)).toEqual({
       recipientId, name: `IT consumption fitter ${run}`, type: 'WORKER', value: 1471.75, items: 2, issues: 3,
       // Neither item tracks use after issue.
-      usedUp: 0, broken: 0, stillOut: 0,
+      usedUp: 0, broken: 0, stillOut: 0, unpriced: 1,
     });
     expect(all.body.lines).toBeUndefined();
 
@@ -118,5 +120,73 @@ describe('consumption report over real HTTP', () => {
       ['ISSUE', sku.disc, 30, project],
     ]);
     expect(one.body.lines!.every((l) => l.issuedBy)).toBe(true);
+  });
+
+  it('refuses a project or recipient that does not exist, rather than showing no use (F14-10)', async () => {
+    for (const q of [`projectNumber=NOPE-${run}`, 'recipientId=not-a-uuid', 'recipientId=00000000-0000-4000-8000-000000000000']) {
+      expect((await api('GET', `/reports/consumption?${range}&${q}`)).status).toBe(404);
+      expect((await api('GET', `/reports/consumption/export?${range}&${q}`)).status).toBe(404);
+    }
+  });
+
+  it('names the download by the person and category chosen (F14-6)', async () => {
+    const file = await fetch(`http://127.0.0.1:${server.port}/api/v1/reports/consumption/export?${range}&recipientId=${recipientId}&category=CONSUMABLES`, {
+      headers: { authorization: `Bearer ${await login(server.port, ADMIN_EMAIL, requireAdminPassword())}` },
+    });
+    expect(file.status).toBe(200);
+    expect(file.headers.get('content-disposition')).toContain(`afrinov-consumption-it-consumption-fitter-${run.toLowerCase()}-consumables-${today}-to-${today}.xlsx`);
+  });
+
+  // F14-2: a closed month keeps a movement reversed after it was closed; the
+  // reversal counts in its own month, at the closed month's cost.
+  it('keeps a closed month as it was when one of its movements is reversed later', async () => {
+    const month = '2015-06';
+    const item = await api<{ id: string }>('POST', '/materials', { sku: `IT-CONS-LATE-${run}`, name: `Late ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', unitCost: 10 });
+    const loc = await api<{ id: string }>('POST', '/locations', { name: `IT consumption late rack ${run}`, type: 'RACK' });
+    expect((await api('POST', '/inventory-adjustments', { materialId: item.body.id, locationId: loc.body.id, quantity: 10, reasonCode: 'OTHER', reasonNote: 'Stock for the test' })).status).toBe(201);
+    const issued = await api<{ transactionIds: string[] }>('POST', '/inventory-issues', { recipientId, lines: [{ materialId: item.body.id, locationId: loc.body.id, quantity: 4 }] });
+    expect(issued.status).toBe(201);
+    const id = issued.body.transactionIds[0]!;
+    await prisma.inventoryTransaction.update({ where: { id }, data: { postedAt: new Date(`${month}-10T08:00:00.000Z`) } });
+    expect((await api('POST', '/month-closes', { month })).status).toBe(201);
+    try {
+      expect((await api('PATCH', `/materials/${item.body.id}`, { unitCost: 12, unitCostReason: 'Price rise' })).status).toBe(200);
+      expect((await api('POST', `/inventory-transactions/${id}/reversal`, { reason: 'Wrong person, found later' })).status).toBe(201);
+      const closed = await api<Report>('GET', `/reports/consumption?from=${month}-01&to=${month}-30&recipientId=${recipientId}`);
+      expect(closed.body.items.find((i) => i.sku === `IT-CONS-LATE-${run}`)).toEqual(expect.objectContaining({ issued: 4, returned: 0, used: 4, unitCost: 10, value: 40 }));
+      const now = await api<Report>('GET', `/reports/consumption?${range}&recipientId=${recipientId}`);
+      expect(now.body.items.find((i) => i.sku === `IT-CONS-LATE-${run}`)).toEqual(expect.objectContaining({ issued: 0, returned: 4, used: -4, unitCost: 10, value: -40 }));
+      expect(now.body.lines!.some((l) => l.type === 'CORRECTION' && l.quantity === -4)).toBe(true);
+      // F14-4: an item only put back is not counted as used, and is named as negative.
+      expect(now.body.total.negative).toBeGreaterThanOrEqual(1);
+      expect(now.body.byRecipient[0]!.items).toBe(2);
+      // Across both months it comes to nothing, valued at the one cost.
+      const both = await api<Report>('GET', `/reports/consumption?from=${month}-01&to=${today}&recipientId=${recipientId}`);
+      expect(both.body.items.find((i) => i.sku === `IT-CONS-LATE-${run}`)).toEqual(expect.objectContaining({ used: 0, value: 0 }));
+    } finally {
+      expect((await api('POST', `/month-closes/${month}/reopen`, { reason: 'Test over' })).status).toBe(200);
+    }
+  });
+
+  // F14-1: a range across a closed month says which costs its values used.
+  it('gives the lowest and highest cost when a closed month kept another', async () => {
+    const month = '2015-07';
+    const item = await api<{ id: string }>('POST', '/materials', { sku: `IT-CONS-PRICE-${run}`, name: `Price ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'kg', unitCost: 78 });
+    const loc = await api<{ id: string }>('POST', '/locations', { name: `IT consumption price rack ${run}`, type: 'RACK' });
+    expect((await api('POST', '/inventory-adjustments', { materialId: item.body.id, locationId: loc.body.id, quantity: 10, reasonCode: 'OTHER', reasonNote: 'Stock for the test' })).status).toBe(201);
+    const issue = async () => (await api<{ transactionIds: string[] }>('POST', '/inventory-issues', { recipientId, lines: [{ materialId: item.body.id, locationId: loc.body.id, quantity: 2 }] })).body.transactionIds[0]!;
+    const old = await issue();
+    await prisma.inventoryTransaction.update({ where: { id: old }, data: { postedAt: new Date(`${month}-10T08:00:00.000Z`) } });
+    expect((await api('POST', '/month-closes', { month })).status).toBe(201);
+    try {
+      expect((await api('PATCH', `/materials/${item.body.id}`, { unitCost: 85, unitCostReason: 'Price rise' })).status).toBe(200);
+      await issue();
+      const r = await api<Report>('GET', `/reports/consumption?from=${month}-01&to=${today}&recipientId=${recipientId}`);
+      expect(r.body.items.find((i) => i.sku === `IT-CONS-PRICE-${run}`)).toEqual(expect.objectContaining({ used: 4, unitCost: null, unitCostMin: 78, unitCostMax: 85, value: 326 }));
+      const closed = await api<Report>('GET', `/reports/consumption?from=${month}-01&to=${month}-31&recipientId=${recipientId}`);
+      expect(closed.body.items.find((i) => i.sku === `IT-CONS-PRICE-${run}`)).toEqual(expect.objectContaining({ unitCost: 78, value: 156 }));
+    } finally {
+      expect((await api('POST', `/month-closes/${month}/reopen`, { reason: 'Test over' })).status).toBe(200);
+    }
   });
 });

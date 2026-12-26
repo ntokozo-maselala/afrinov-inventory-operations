@@ -5,6 +5,9 @@ import { MemoryRouter } from 'react-router-dom';
 const { mockGet, mockDownload, mockPdf } = vi.hoisted(() => ({ mockGet: vi.fn(), mockDownload: vi.fn(), mockPdf: vi.fn() }));
 vi.mock('../api/client', () => ({ api: { get: mockGet } }));
 vi.mock('../api/exportConsumption', () => ({ downloadConsumption: mockDownload, downloadConsumptionPdf: mockPdf }));
+const perms = vi.hoisted(() => ({ reports: true }));
+vi.mock('../hooks/usePermissions', () => ({ usePermissions: () => ({ hasPermission: (p: string) => (p === 'reports:view' ? perms.reports : false) }) }));
+vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: ['STORE_CONTROLLER'] } }) }));
 
 const { Consumption } = await import('./Consumption');
 const { ToastProvider } = await import('../components/Toast');
@@ -142,10 +145,10 @@ describe('Consumption page', () => {
     await waitFor(() => expect(lastReportCall()).toContain('category=CONSUMABLES'));
     fireEvent.click(screen.getByRole('button', { name: 'Download' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
-    await waitFor(() => expect(mockDownload).toHaveBeenCalledWith(expect.stringContaining('category=CONSUMABLES')));
+    await waitFor(() => expect(mockDownload).toHaveBeenCalledWith(expect.stringContaining('category=CONSUMABLES'), undefined));
     fireEvent.click(screen.getByRole('button', { name: 'Download' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'PDF (.pdf)' }));
-    await waitFor(() => expect(mockPdf).toHaveBeenCalledWith(expect.stringContaining('category=CONSUMABLES'), ['Category: Consumables']));
+    await waitFor(() => expect(mockPdf).toHaveBeenCalledWith(expect.stringContaining('category=CONSUMABLES'), ['Category: Consumables'], undefined));
   });
 
   it('adds up by who it was issued to; a name opens their issue slips under Movements', async () => {

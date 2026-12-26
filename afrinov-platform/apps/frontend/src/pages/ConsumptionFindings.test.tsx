@@ -1,0 +1,100 @@
+// The Feature 14 findings on the Stock used page (F14-1, F14-3, F14-4, F14-5,
+// F14-9, F14-10). The server's side is in consumption.real-http.test.ts.
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+
+const { mockGet } = vi.hoisted(() => ({ mockGet: vi.fn() }));
+vi.mock('../api/client', () => ({
+  api: { get: mockGet },
+  isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
+}));
+vi.mock('../api/exportConsumption', () => ({ downloadConsumption: vi.fn(), downloadConsumptionPdf: vi.fn() }));
+const perms = vi.hoisted(() => ({ reports: true }));
+vi.mock('../hooks/usePermissions', () => ({ usePermissions: () => ({ hasPermission: (p: string) => (p === 'reports:view' ? perms.reports : false) }) }));
+vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: ['HR'] } }) }));
+
+const { Consumption } = await import('./Consumption');
+const { ToastProvider } = await import('../components/Toast');
+
+const REPORT = {
+  from: '2026-11-01', to: '2026-12-26', currency: 'ZAR',
+  items: [
+    { materialId: 'm-1', sku: 'CON-022', name: 'MIG wire', category: 'CONSUMABLES', unitOfMeasure: 'kg', issued: 8.5, returned: 2, used: 6.5, unitCost: null, unitCostMin: 78, unitCostMax: 85, value: 517.5 },
+    { materialId: 'm-2', sku: 'CON-040', name: 'Paint marker', category: 'CONSUMABLES', unitOfMeasure: 'each', issued: 6, returned: 0, used: 6, unitCost: null, value: null },
+    { materialId: 'm-3', sku: 'FS-001', name: 'Hex bolts', category: 'FASTENERS_SLUGS_INSULATION', unitOfMeasure: 'each', issued: 0, returned: 20, used: -20, unitCost: 6, value: -120 },
+  ],
+  byProject: [{ projectNumber: null, projectName: null, value: 397.5, items: 2, unpriced: 1 }],
+  byRecipient: [{ recipientId: 'r-1', name: 'Bongani', type: 'WORKER', value: 0, items: 1, issues: 1, unpriced: 1 }],
+  byCategory: [{ category: 'CONSUMABLES', value: 517.5, items: 2, unpriced: 1 }, { category: 'FASTENERS_SLUGS_INSULATION', value: -120, items: 0, unpriced: 0 }],
+  total: { value: 397.5, items: 2, unpriced: 1, negative: 1 },
+};
+
+const seen = vi.fn();
+function Where() { seen(useLocation().search); return null; }
+const where = () => String(seen.mock.calls.at(-1)?.[0] ?? '');
+function renderPage(url: string, report: () => Promise<unknown> = async () => REPORT) {
+  mockGet.mockImplementation(async (path: string) => {
+    if (path.startsWith('/projects')) return [{ projectNumber: 'P-710', name: 'Pulley' }, { projectNumber: 'P-720', name: 'Liner' }];
+    if (path.startsWith('/recipients')) return [{ id: 'r-1', name: 'Bongani', type: 'WORKER', active: true }];
+    return report();
+  });
+  return render(<MemoryRouter initialEntries={[url]}><ToastProvider><Where /><Consumption /></ToastProvider></MemoryRouter>);
+}
+const lastReportCall = () => mockGet.mock.calls.map((c) => String(c[0])).filter((p) => p.startsWith('/reports/consumption')).pop()!;
+
+describe('Stock used findings', () => {
+  beforeEach(() => { mockGet.mockReset(); perms.reports = true; });
+
+  it('F14-1: shows the costs a value used, not today\u2019s alone', async () => {
+    renderPage('/reports/consumption?from=2026-11-01&to=2026-12-26');
+    const row = within((await screen.findByText('MIG wire')).closest('tr')!);
+    expect(row.getByTitle(/closed month keeps the cost/).textContent).toMatch(/R\s?78,00\s–\sR\s?85,00/);
+  });
+
+  it('F14-3: says how many items without a price a row leaves out', async () => {
+    renderPage('/reports/consumption?from=2026-11-01&to=2026-12-26');
+    await screen.findByText('MIG wire');
+    expect(within(screen.getByLabelText('Stock used by recipient')).getByText('+ 1 without a price')).toBeInTheDocument();
+    expect(within(screen.getByLabelText('Stock used by project')).getByText('+ 1 without a price')).toBeInTheDocument();
+    const consumables = within(screen.getByLabelText('Totals')).getAllByRole('listitem').find((li) => li.textContent?.startsWith('Consumables'));
+    expect(consumables?.textContent).toMatch(/\+ 1 without a price$/);
+  });
+
+  it('F14-4: counts items with use, and says why use is below zero', async () => {
+    renderPage('/reports/consumption?from=2026-11-01&to=2026-12-26');
+    await screen.findByText('MIG wire');
+    expect(within(screen.getByLabelText('Totals')).getByText('1 more came back than went out')).toBeInTheDocument();
+    expect(within(screen.getByText('Hex bolts').closest('tr')!).getByText('Returned from an earlier issue')).toBeInTheDocument();
+  });
+
+  it('F14-5: keeps the project, person and category in the address', async () => {
+    renderPage('/reports/consumption?projectNumber=P-710');
+    await screen.findByText('MIG wire');
+    fireEvent.change(screen.getByLabelText('Project'), { target: { value: '' } });
+    await waitFor(() => expect(where()).not.toContain('projectNumber'));
+    fireEvent.change(screen.getByLabelText('Issued to'), { target: { value: 'r-1' } });
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'CONSUMABLES' } });
+    await waitFor(() => expect(where()).toMatch(/recipientId=r-1/));
+    expect(where()).toMatch(/category=CONSUMABLES/);
+    expect(lastReportCall()).toMatch(/recipientId=r-1/);
+    fireEvent.click(screen.getByRole('button', { name: /Clear/ }));
+    await waitFor(() => expect(where()).not.toMatch(/recipientId|category/));
+    expect(where()).toMatch(/from=\d{4}-\d{2}-\d{2}&to=/);
+  });
+
+  it('F14-9: tells someone without the reports permission, and reads nothing', () => {
+    perms.reports = false;
+    renderPage('/reports/consumption');
+    expect(screen.getByText(/see stock used/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  it('F14-10: names a project that doesn\u2019t exist instead of showing no use', async () => {
+    renderPage('/reports/consumption?projectNumber=P-701', async () => { throw Object.assign(new Error('Project not found'), { code: 'NOT_FOUND', status: 404 }); });
+    expect(await screen.findByText('No project P-701')).toBeInTheDocument();
+    expect(screen.getByText(/names a project or person that doesn.t exist/)).toBeInTheDocument();
+    expect(screen.queryByText('Value used')).not.toBeInTheDocument();
+  });
+});

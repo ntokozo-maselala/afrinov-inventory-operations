@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>25/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-25 by="Ntokozo Maselala" body=6017d71f3f48 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-26 by="Ntokozo Maselala" body=93f8654096b6 -->
 
 # Requirements catalogue
 
@@ -1316,10 +1316,19 @@ Each item's stock across all locations as a share of its Required Stock: Urgent 
 
 What the store used in a date range, by item, project, recipient and category, at the item's unit price, downloadable in the workbook's "Used Stock Inventory" layout plus a sheet by project.
 
-- Used = issued less returned. A reversed issue or return is left out with its reversal, so a correction in a later month doesn't show as negative use.
+- Used = issued less returned. A reversed issue or return is left out with its reversal, so a correction in a later month doesn't show as negative use, unless the issue's month was closed before the reversal: then the closed month keeps it and the reversal counts as a correction in its own period, valued at the closed month's kept cost.
+- A value is used × unit cost excluding VAT, a closed month at the cost kept when it closed; an item valued at more than one cost shows the range.
+- An item without a price adds nothing to a value, and each total says how many it leaves out.
+- Items counts only items with use above zero; a negative Used is explained as returned from an earlier issue.
+- Project, person and category are kept in the address with the dates.
+- An unknown project or person is refused as not found, not shown as no use.
+- A download is named by its period, project, person and category, and the workbook shows South African times and the category's name.
+- Someone without reports:view is told so instead of seeing the page.
 - Tracked consumables also show used up, broken and still out.
 
 **Where:** `modules/reporting/consumption.service.ts`, `modules/reporting/consumption-export.ts`
+
+**Tested by** (traced by hand): `frontend src/pages/ConsumptionFindings.test.tsx`, `consumption.real-http.test.ts`
 
 ### RPT-03: Stock report for management
 

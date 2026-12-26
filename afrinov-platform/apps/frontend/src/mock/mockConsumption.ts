@@ -38,9 +38,12 @@ export function computeConsumption(
   const reversed = new Set(data.transactions.filter((t) => t.reversesId).map((t) => t.reversesId));
   const materials = new Map(data.materials.map((m) => [m.id, m]));
   const items = new Map<string, ConsumptionItem>();
-  const projects = new Map<string | null, { value: number; materials: Set<string> }>();
+  // net: what each item took out of the store, for counting items used (F14-4) and those without a price (F14-3).
+  const projects = new Map<string | null, { value: number; materials: Set<string>; net: Map<string, number> }>();
   const recipientsById = new Map((data.recipients ?? []).map((r) => [r.id, r]));
-  const recipients = new Map<string | null, { value: number; materials: Set<string>; issues: number; usedUp: number; broken: number; stillOut: number }>();
+  const recipients = new Map<string | null, { value: number; materials: Set<string>; net: Map<string, number>; issues: number; usedUp: number; broken: number; stillOut: number }>();
+  const used = (net: Map<string, number>) => [...net.values()].filter((n) => round4(n) > 0).length;
+  const unpricedOf = (net: Map<string, number>) => [...net].filter(([id, n]) => round4(n) !== 0 && items.get(id)?.unitCost === null).length;
   // An issue of an item that tracks use: what came back at any time, and what was closed off.
   const trackedUseOf = (t: MockInventoryTransaction) => {
     const returned = data.transactions
@@ -69,15 +72,17 @@ export function computeConsumption(
     else item.returned += qty;
     items.set(m.id, item);
     const key = t.projectNumber ?? null;
-    const p = projects.get(key) ?? { value: 0, materials: new Set<string>() };
+    const p = projects.get(key) ?? { value: 0, materials: new Set<string>(), net: new Map<string, number>() };
     p.value += -qty * (unitCost ?? 0);
     p.materials.add(m.id);
+    p.net.set(m.id, (p.net.get(m.id) ?? 0) - qty);
     projects.set(key, p);
 
     const rKey = t.recipientId ?? null;
-    const r = recipients.get(rKey) ?? { value: 0, materials: new Set<string>(), issues: 0, usedUp: 0, broken: 0, stillOut: 0 };
+    const r = recipients.get(rKey) ?? { value: 0, materials: new Set<string>(), net: new Map<string, number>(), issues: 0, usedUp: 0, broken: 0, stillOut: 0 };
     r.value += -qty * (unitCost ?? 0);
     r.materials.add(m.id);
+    r.net.set(m.id, (r.net.get(m.id) ?? 0) - qty);
     if (t.type === 'ISSUE') r.issues++;
     // As the server: also an issue marked before its item was switched off; those marks still count.
     const marked = t.type === 'ISSUE' && (() => { const c = closedOffOf(data.consumableOutcomes ?? [], t.id); return c.usedUp + c.broken > 0; })();
@@ -104,11 +109,12 @@ export function computeConsumption(
     .sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || a.name.localeCompare(b.name));
 
   const names = new Map(data.projects.map((p) => [p.projectNumber, p.name ?? null]));
-  const categories = new Map<string, { value: number; items: number }>();
+  const categories = new Map<string, { value: number; items: number; unpriced: number }>();
   for (const i of list) {
-    const c = categories.get(i.category) ?? { value: 0, items: 0 };
+    const c = categories.get(i.category) ?? { value: 0, items: 0, unpriced: 0 };
     c.value += i.value ?? 0;
-    c.items++;
+    if (i.used > 0) c.items++;
+    if (i.value === null && i.used !== 0) c.unpriced++;
     categories.set(i.category, c);
   }
   return {
@@ -117,19 +123,24 @@ export function computeConsumption(
     currency: data.currency ?? 'ZAR',
     items: list,
     byProject: [...projects]
-      .map(([projectNumber, p]) => ({ projectNumber, projectName: projectNumber ? names.get(projectNumber) ?? null : null, value: round2(p.value), items: p.materials.size }))
+      .map(([projectNumber, p]) => ({ projectNumber, projectName: projectNumber ? names.get(projectNumber) ?? null : null, value: round2(p.value), items: used(p.net), unpriced: unpricedOf(p.net) }))
       .sort((a, b) => b.value - a.value),
     byRecipient: [...recipients]
       .map(([recipientId, r]) => {
         const who = recipientId ? recipientsById.get(recipientId) : undefined;
         return {
-          recipientId, name: who?.name ?? null, type: who?.type ?? null, value: round2(r.value), items: r.materials.size, issues: r.issues,
-          usedUp: round4(r.usedUp), broken: round4(r.broken), stillOut: round4(r.stillOut),
+          recipientId, name: who?.name ?? null, type: who?.type ?? null, value: round2(r.value), items: used(r.net), issues: r.issues,
+          usedUp: round4(r.usedUp), broken: round4(r.broken), stillOut: round4(r.stillOut), unpriced: unpricedOf(r.net),
         };
       })
       .sort((a, b) => b.value - a.value || (a.name ?? '').localeCompare(b.name ?? '')),
     ...(qs.recipientId ? { lines: lines.sort((a, b) => b.postedAt.localeCompare(a.postedAt)).slice(0, 1000) } : {}),
-    byCategory: [...categories].map(([category, c]) => ({ category, value: round2(c.value), items: c.items })).sort((a, b) => b.value - a.value),
-    total: { value: round2(list.reduce((a, i) => a + (i.value ?? 0), 0)), items: list.length, unpriced: list.filter((i) => i.value === null).length },
+    byCategory: [...categories].map(([category, c]) => ({ category, value: round2(c.value), items: c.items, unpriced: c.unpriced })).sort((a, b) => b.value - a.value),
+    total: {
+      value: round2(list.reduce((a, i) => a + (i.value ?? 0), 0)),
+      items: list.filter((i) => i.used > 0).length,
+      unpriced: list.filter((i) => i.value === null && i.used !== 0).length,
+      negative: list.filter((i) => i.used < 0).length,
+    },
   };
 }

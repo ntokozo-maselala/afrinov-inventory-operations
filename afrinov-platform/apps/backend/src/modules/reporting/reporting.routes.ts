@@ -5,7 +5,7 @@ import { parseReportQuery } from './report-query.schema.js';
 import { buildInventoryPdf, buildInventoryXlsx } from './report-export.js';
 import { buildReorderXlsx, reorderFilename } from './reorder-export.js';
 import { ConsumptionService, NO_PROJECT, NO_RECIPIENT, type ConsumptionQuery } from './consumption.service.js';
-import { buildConsumptionXlsx, consumptionFilename } from './consumption-export.js';
+import { buildConsumptionXlsx, categoryLabel, consumptionFilename } from './consumption-export.js';
 import { MonthEndService, type StockReportQuery } from './month-end.service.js';
 import { MonthCloseService } from './month-close.service.js';
 import { z } from 'zod';
@@ -152,16 +152,17 @@ export async function reportingRoutes(app: FastifyInstance, opts: { procurementE
       ConsumptionService.report(q),
       SettingsService.getValue<string>('general.defaultCurrency'),
     ]);
+    // The report has refused an unknown recipient, so a real one has a name, even with nothing issued.
+    const recipient = q.recipientId && q.recipientId !== NO_RECIPIENT ? await ConsumptionService.recipientName(q.recipientId) : null;
     const scope = [
       q.projectNumber === NO_PROJECT ? 'Issues with no project' : q.projectNumber ? `Project ${q.projectNumber}` : 'All projects',
-      q.category ? `category ${q.category}` : null,
-      q.recipientId === NO_RECIPIENT ? 'issues with no recipient recorded'
-        : q.recipientId ? `issued to ${report.byRecipient[0]?.name ?? 'one recipient'}` : null,
+      q.category ? `category ${categoryLabel(q.category)}` : null,
+      q.recipientId === NO_RECIPIENT ? 'issues with no recipient recorded' : recipient ? `issued to ${recipient}` : null,
     ].filter(Boolean).join(', ');
     const buf = await buildConsumptionXlsx(report, { currency, scope });
     return reply
       .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-      .header('Content-Disposition', `attachment; filename="${consumptionFilename(report, q.projectNumber === NO_PROJECT ? 'no-project' : q.projectNumber)}"`)
+      .header('Content-Disposition', `attachment; filename="${consumptionFilename(report, q.projectNumber === NO_PROJECT ? 'no-project' : q.projectNumber, { recipient: q.recipientId === NO_RECIPIENT ? 'no-recipient' : recipient ?? undefined, category: q.category })}"`)
       .header('Content-Length', String(buf.length))
       .header('Cache-Control', 'no-store')
       .send(buf);
