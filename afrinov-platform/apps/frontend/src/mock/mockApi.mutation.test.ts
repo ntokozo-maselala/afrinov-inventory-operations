@@ -1003,9 +1003,15 @@ describe('mock API: a location inside another', () => {
     ]);
     expect(check.advice).toBe('Move the locations inside it out or deactivate them and choose another place for project deliveries on Settings → Inventory');
     await api.put('/settings/inventory.projectReceivingLocationId', { value: '' });
-    // Stock is named with its unit, as on the server.
-    const stocked = await api.get<{ blockers: Array<{ kind: string; text: string }> }>('/locations/loc-1/deactivation-check');
-    for (const b of stocked.blockers.filter((x) => x.kind === 'STOCK')) expect(b.text).toMatch(/^\S+ \S+ of /);
+    // Stock is named with its unit, item and SKU, and carries what its link needs, as on the server.
+    const bin = await api.post<{ id: string }>('/locations', { name: 'Test bin', type: 'RACK' });
+    await api.post('/inventory-adjustments', { materialId: 'mat-1', locationId: bin.id, quantity: 7, reasonCode: 'FOUND', reasonNote: 'Mock test' });
+    const stocked = await api.get<{ blockers: Array<Record<string, unknown>>; advice: string }>(`/locations/${bin.id}/deactivation-check`);
+    expect(stocked.blockers).toEqual([{
+      kind: 'STOCK', text: '7 each of M16 x 40 8.8 BLACK HEX SET SCREW (M16X40-88-HEX)',
+      sku: 'M16X40-88-HEX', materialId: 'mat-1', storesStock: true,
+    }]);
+    expect(stocked.advice).toBe('Issue, move or write off the stock');
   });
 });
 
