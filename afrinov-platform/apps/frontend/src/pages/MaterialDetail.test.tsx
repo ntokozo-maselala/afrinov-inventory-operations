@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-const { mockGet, mockPatch, perms } = vi.hoisted(() => ({ mockGet: vi.fn(), mockPatch: vi.fn(), perms: { manage: true, cost: true } }));
+const { mockGet, mockPatch, perms } = vi.hoisted(() => ({ mockGet: vi.fn(), mockPatch: vi.fn(), perms: { manage: true, cost: true, reports: true } }));
+vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: ['HR'] } }) }));
 vi.mock('../api/client', () => ({
   api: { get: mockGet, patch: mockPatch },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
@@ -10,7 +11,7 @@ vi.mock('../api/client', () => ({
 vi.mock('../hooks/usePermissions', () => ({
   useCanManageMaterials: () => perms.manage,
   useHasRole: () => perms.manage,
-  usePermissions: () => ({ hasPermission: (p: string) => (p === 'materials:cost' ? perms.cost : perms.manage) }),
+  usePermissions: () => ({ hasPermission: (p: string) => (p === 'reports:view' ? perms.reports : p === 'materials:cost' ? perms.cost : perms.manage) }),
 }));
 
 const { MaterialDetail } = await import('./MaterialDetail');
@@ -28,6 +29,8 @@ let stock: unknown[];
 let blockers: unknown[] = [];
 // The active projects, which say whether stock held for one can still be issued.
 let projects: unknown[] = [{ projectNumber: 'AFRI-1325', status: 'ACTIVE' }];
+/** The item's last movements. */
+let moves: unknown[] = [];
 
 function renderPage() {
   mockGet.mockImplementation(async (path: string) => {
@@ -35,6 +38,7 @@ function renderPage() {
     if (path.startsWith('/materials/')) return material;
     if (path.startsWith('/reports/current-stock')) return stock;
     if (path.startsWith('/projects')) return projects;
+    if (path.startsWith('/inventory-transactions')) return moves;
     if (path.startsWith('/settings/values')) return {};
     return [];
   });
@@ -200,6 +204,8 @@ describe('MaterialDetail editing', () => {
 
   it('offers no changes to someone who cannot manage materials', async () => {
     perms.manage = false;
+    perms.cost = false;
+    onTestFinished(() => { perms.cost = true; });
     material = { ...DISC, unitCost: null };
     renderPage();
     expect(await screen.findByText(/No price/)).toBeInTheDocument();
@@ -337,5 +343,64 @@ describe('MaterialDetail Projects item received for a project', () => {
     renderPage();
     await screen.findByRole('table', { name: 'Stock by location' });
     expect(screen.queryByRole('link', { name: 'Check out' })).not.toBeInTheDocument();
+  });
+});
+
+describe('MaterialDetail, F18 fixes', () => {
+  beforeEach(() => {
+    perms.manage = true;
+    perms.cost = true;
+    perms.reports = true;
+    material = { ...DISC };
+    stock = STOCK;
+    moves = [];
+    mockGet.mockReset();
+    mockPatch.mockReset().mockImplementation(async (_path: string, body: Record<string, unknown>) => ({ ...material, ...body }));
+  });
+
+  it('lets Procurement price an item, with a reason, sending the cost alone (F18-1)', async () => {
+    perms.manage = false;
+    onTestFinished(() => { perms.manage = true; });
+    material = { ...DISC, unitCost: null };
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Set price' }));
+    fireEvent.change(screen.getByLabelText('Unit cost'), { target: { value: '14,50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save price' }));
+    expect(await screen.findByText('Say why the unit cost changed.')).toBeInTheDocument();
+    expect(mockPatch).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Why the unit cost changed/), { target: { value: 'Supplier quote' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save price' }));
+    await waitFor(() => expect(mockPatch).toHaveBeenCalledWith('/materials/m-1', { unitCost: 14.5, unitCostReason: 'Supplier quote' }));
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it('tells a role that does not see stock so, and asks the server for nothing (F18-2)', async () => {
+    perms.reports = false;
+    onTestFinished(() => { perms.reports = true; });
+    renderPage();
+    expect(await screen.findByText('Your role cannot see the materials catalogue')).toBeInTheDocument();
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  it('names the breadcrumb Materials and a location type in words (F18-7, F18-9)', async () => {
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'Materials' })).toHaveAttribute('href', '/materials');
+    expect(await screen.findByText('Storeroom')).toBeInTheDocument();
+    expect(screen.queryByText('STOREROOM')).not.toBeInTheDocument();
+  });
+
+  it('shows each movement in South African time, with its unit and comma, marking a reversal (F18-6)', async () => {
+    material = { ...DISC, unitOfMeasure: 'l' };
+    moves = [
+      { id: 't-2', type: 'ISSUE', postedAt: '2026-12-16T05:55:00.000Z', locationName: 'Rack A', quantity: '2.5000', unitOfMeasure: 'l', reversesId: 't-1', materialSku: 'DISC-115', materialName: 'Primer', actorName: 'Naledi' },
+      { id: 't-1', type: 'ISSUE', postedAt: '2026-12-16T05:50:00.000Z', locationName: 'Rack A', quantity: '-2.5000', unitOfMeasure: 'l', reversedById: 't-2', materialSku: 'DISC-115', materialName: 'Primer', actorName: 'Naledi' },
+    ];
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Material movement history' });
+    expect(await within(table).findByText('16 Dec 2026, 07:55')).toBeInTheDocument();
+    expect(within(table).getByText('-2,5')).toBeInTheDocument();
+    expect(within(table).getAllByText('l').length).toBe(2);
+    expect(within(table).getByText('Reversal')).toBeInTheDocument();
+    expect(within(table).getByText('Reversed')).toBeInTheDocument();
   });
 });

@@ -25,7 +25,7 @@ describe('data to check over real HTTP', () => {
     server = await startServer();
     api = client(server.port, await login(server.port, ADMIN_EMAIL, requireAdminPassword()));
     const item = await api<{ id: string }>('POST', '/materials', { sku: `IT-DX-${run}`, name: 'Bucket', category: 'CONSUMABLES', unitOfMeasure: 'each' });
-    expect(item.status).toBe(200);
+    expect(item.status).toBe(201);
     materialId = item.body.id;
     const make = (kind: string, row: number, detail: string, withItem = false) => prisma.dataException.create({
       data: { kind, sheet: 'Consumables Main', row, detail: `${detail} ${run}`, source, ...(withItem ? { materialId } : {}) },

@@ -55,16 +55,16 @@ describe('requests for quotation over real HTTP', () => {
       expect((await api('POST', '/projects', { projectNumber: number, name })).status).toBe(201);
     }
     const stores = await api<{ id: string }>('POST', '/materials', { sku: `IT-RFQ-S-${run}`, name: 'Side wheel', category: 'CONSUMABLES', unitOfMeasure: 'PC' });
-    expect(stores.status).toBe(200);
+    expect(stores.status).toBe(201);
     storesItem = stores.body.id;
     const own = await api<{ id: string }>('POST', '/materials', { sku: `IT-RFQ-P-${run}`, name: 'Door C-channel frame 180x70', category: 'PROJECT_MATERIAL', unitOfMeasure: 'kg', projectNumber });
-    expect(own.status).toBe(200);
+    expect(own.status).toBe(201);
     projectItem = own.body.id;
     const own2 = await api<{ id: string }>('POST', '/materials', { sku: `IT-RFQ-P2-${run}`, name: 'Door rail 40x40', category: 'PROJECT_MATERIAL', unitOfMeasure: 'M', projectNumber });
-    expect(own2.status).toBe(200);
+    expect(own2.status).toBe(201);
     projectItem2 = own2.body.id;
     const others = await api<{ id: string }>('POST', '/materials', { sku: `IT-RFQ-O-${run}`, name: 'Gate hinge', category: 'PROJECT_MATERIAL', unitOfMeasure: 'PC', projectNumber: otherProject });
-    expect(others.status).toBe(200);
+    expect(others.status).toBe(201);
     otherItem = others.body.id;
 
     const supplier = async (name: string) => {

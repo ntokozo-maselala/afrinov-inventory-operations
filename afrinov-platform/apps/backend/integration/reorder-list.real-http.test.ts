@@ -23,7 +23,7 @@ describe('stock status and re-order list over real HTTP', () => {
     token = await login(server.port, ADMIN_EMAIL, requireAdminPassword());
     api = client(server.port, token);
     const m = await api<{ id: string }>('POST', '/materials', { sku, name: `Re-order disc ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', requiredStock: 100, unitCost: 42.05 });
-    expect(m.status).toBe(200);
+    expect(m.status).toBe(201);
     const loc = await api<{ id: string }>('POST', '/locations', { name: `IT re-order rack ${run}`, type: 'RACK' });
     const sup = await api<{ id: string }>('POST', '/suppliers', { name: supplierName });
     const rcp = await api<{ id: string }>('POST', '/recipients', { name: `IT re-order fitter ${run}`, type: 'WORKER' });

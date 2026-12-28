@@ -239,7 +239,8 @@ export const OPERATIONS: Operation[] = [
   // Materials
   {
     method: 'get', path: '/materials', tag: 'Materials', summary: 'List materials',
-    description: 'Each material carries its section (STORES or PROJECTS) and, for Projects material, its project.',
+    description: 'Each material carries its section (STORES or PROJECTS), its unit cost and, for Projects material, its project. For whoever sees stock (F18-2).',
+    permissions: [P.ViewReports],
     query: z.object({
       category: materialCategorySchema.optional(), active: yesNo.optional(), q: z.string().optional(),
       section: z.enum(['STORES', 'PROJECTS']).optional(), projectNumber: z.string().optional(),
@@ -252,15 +253,15 @@ export const OPERATIONS: Operation[] = [
       + 'Stores and Tools items with no line on Stock and by stock state; and the tools the Tools page lists.',
     permissions: [P.ViewReports],
   },
-  { method: 'get', path: '/materials/:id', tag: 'Materials', summary: 'Get a material', errors: [404] },
+  { method: 'get', path: '/materials/:id', tag: 'Materials', summary: 'Get a material', permissions: [P.ViewReports], errors: [404] },
   {
     method: 'get', path: '/units-of-measure', tag: 'Materials', summary: 'List units of measure',
     description: 'Every unit an item can have, in display order. A COUNTED unit takes whole quantities only; a MEASURED one up to 4 decimal places. needsReview marks a unit carried over from before the list that matched none of its codes.',
   },
   {
     method: 'post', path: '/materials', tag: 'Materials', summary: 'Create a material',
-    description: 'Answers 200, not 201. A Projects material needs no project of its own (the order it is bought on says which); any project given must be open. A Stores material has no project. '
-      + 'A unitCost needs edit:unit_cost (403 otherwise) and starts the item\'s cost history (system audit C1, C3).', permissions: [P.CreateMaterial], body: createMaterialSchema, errors: [403, 409],
+    description: 'Answers 201 Created. The SKU (up to 64 characters) is refused if another item has it in any capitals, and the name is up to 200 characters; both are trimmed and never blank (F18-3). A Projects material needs no project of its own (the order it is bought on says which); any project given must be open. A Stores material has no project. '
+      + 'A unitCost needs edit:unit_cost (403 otherwise) and starts the item\'s cost history (system audit C1, C3).', permissions: [P.CreateMaterial], body: createMaterialSchema, success: 201, errors: [400, 403, 409],
   },
   {
     method: 'patch', path: '/materials/:id', tag: 'Materials', summary: 'Update a material',
@@ -1056,6 +1057,7 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/materials/no-project/leftovers', tag: 'Projects', summary: 'List Projects items with no project still in stock',
     description: 'They are not issued, so they move to Stores. Returns { project: null, items }.',
+    permissions: [P.ViewReports],
   },
   {
     method: 'post', path: '/materials/no-project/leftovers/move', tag: 'Projects', summary: 'Move Projects items with no project to Stores',

@@ -35,7 +35,7 @@ describe('the workbook\'s memory against a real database', () => {
       const created = await api<{ id: string; packSize: unknown; packLabel: string | null }>('POST', '/materials', {
         sku: `IT-PACK-${run}`, name: 'Enamel paint white 5L', category: 'CONSUMABLES', unitOfMeasure: 'l', packSize: 5, packLabel: 'tin',
       });
-      expect(created.status).toBe(200);
+      expect(created.status).toBe(201);
       expect(Number(created.body.packSize)).toBe(5);
       expect(created.body.packLabel).toBe('tin');
 
@@ -56,7 +56,7 @@ describe('the workbook\'s memory against a real database', () => {
       expect(await prisma.material.count({ where: { sku: { in: [`IT-PACK-EACH-${run}`, `IT-PACK-HALF-${run}`] } } })).toBe(0);
 
       const paint = await api<{ id: string }>('POST', '/materials', { sku: `IT-PACK-MOVE-${run}`, name: 'Thinners 25L', category: 'CONSUMABLES', unitOfMeasure: 'l', packSize: 25, packLabel: 'drum' });
-      expect(paint.status).toBe(200);
+      expect(paint.status).toBe(201);
       expect((await api('PATCH', `/materials/${paint.body.id}`, { unitOfMeasure: 'each' })).status).toBe(400);
       // Moving to a counted unit and clearing the pack in one go is fine.
       expect((await api('PATCH', `/materials/${paint.body.id}`, { unitOfMeasure: 'each', packSize: null, packLabel: null })).status).toBe(200);
@@ -64,7 +64,7 @@ describe('the workbook\'s memory against a real database', () => {
 
     it('never lets two edits at once leave a pack on a counted unit', async () => {
       const item = await api<{ id: string }>('POST', '/materials', { sku: `IT-PACK-RACE-${run}`, name: 'Primer 5L', category: 'CONSUMABLES', unitOfMeasure: 'l' });
-      expect(item.status).toBe(200);
+      expect(item.status).toBe(201);
       const id = item.body.id;
       // Hold the item's row while both edits start: each passes its own checks
       // on the old unit, then waits for the row.
@@ -92,7 +92,7 @@ describe('the workbook\'s memory against a real database', () => {
 
     it('has the database refuse a pack of nothing, or a size without its label, whatever writes it', async () => {
       const item = await api<{ id: string }>('POST', '/materials', { sku: `IT-PACK-DB-${run}`, name: 'Oil 5L', category: 'CONSUMABLES', unitOfMeasure: 'l' });
-      expect(item.status).toBe(200);
+      expect(item.status).toBe(201);
       await expect(prisma.$executeRaw`UPDATE materials SET pack_size = 0, pack_label = 'tin' WHERE id = ${item.body.id}`).rejects.toThrow(/materials_pack_size_positive/);
       await expect(prisma.$executeRaw`UPDATE materials SET pack_size = 5 WHERE id = ${item.body.id}`).rejects.toThrow(/materials_pack_size_with_label/);
       await expect(prisma.$executeRaw`UPDATE materials SET pack_size = 5, pack_label = '  ' WHERE id = ${item.body.id}`).rejects.toThrow(/materials_pack_label_not_blank/);

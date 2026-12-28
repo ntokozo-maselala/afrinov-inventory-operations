@@ -21,8 +21,8 @@ import { formatDate } from '../lib/format';
 import { formatCurrency } from '../lib/currency';
 import type { ReportResult } from '../api/reportTypes';
 import { StaleDataNotice } from '../components/StaleDataNotice';
+import { LOCATION_TYPES, type LocationType } from '../lib/locationTypes';
 
-type LocationType = 'RACK' | 'STOREROOM' | 'SHOP_FLOOR_AREA' | 'CONTAINER' | 'OFF_SITE';
 type LocationStatus = 'ACTIVE' | 'INACTIVE';
 
 interface Location {
@@ -57,13 +57,7 @@ interface LocationDetails extends Location {
   };
 }
 
-const TYPE_OPTIONS: { value: LocationType; label: string }[] = [
-  { value: 'STOREROOM', label: 'Storeroom' },
-  { value: 'RACK', label: 'Rack' },
-  { value: 'SHOP_FLOOR_AREA', label: 'Shop floor area' },
-  { value: 'CONTAINER', label: 'Container' },
-  { value: 'OFF_SITE', label: 'Off-site' },
-];
+const TYPE_OPTIONS = LOCATION_TYPES;
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All statuses' },

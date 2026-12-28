@@ -24,7 +24,7 @@ describe('recipients over real HTTP', () => {
     const material = await api<{ id: string }>('POST', '/materials', {
       sku: `IT-RCP-${run}`, name: `Integration disc ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each',
     });
-    expect(material.status).toBe(200);
+    expect(material.status).toBe(201);
     materialId = material.body.id;
     const location = await api<{ id: string }>('POST', '/locations', { name: `IT rack ${run}`, type: 'RACK' });
     expect(location.status).toBe(201);

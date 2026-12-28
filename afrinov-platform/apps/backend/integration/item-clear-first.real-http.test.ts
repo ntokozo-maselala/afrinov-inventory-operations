@@ -26,7 +26,7 @@ describe('clear first, and nothing moves, over real HTTP', () => {
     n += 1;
     const sku = `IT-CF-${run}-${n}`;
     const res = await api<{ id: string }>('POST', '/materials', { sku, name: `Clear first ${sku}`, category, unitOfMeasure: 'each', unitCost: 1 });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     return { id: res.body.id, sku };
   };
   const adjust = async (materialId: string, quantity: number, reasonCode = 'OTHER') => {

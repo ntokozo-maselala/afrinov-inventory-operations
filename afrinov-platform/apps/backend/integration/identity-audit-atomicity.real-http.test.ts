@@ -160,7 +160,7 @@ describe('user mutations are atomic with their audit record (AUD-01)', () => {
       category: 'CONSUMABLES',
       unitOfMeasure: 'each',
     });
-    expect(created.status).toBe(200);
+    expect(created.status).toBe(201);
     const materialId = created.body.id;
 
     await injectAuditFailureFor(materialId);

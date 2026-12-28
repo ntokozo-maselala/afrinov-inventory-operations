@@ -22,8 +22,11 @@ function makePrisma(): unknown {
     material: {
       findUnique: async ({ where }: { where: { id?: string; sku?: string } }) =>
         [...db.materials.values()].find((m) => (where.id ? m.id === where.id : m.sku === where.sku)) ?? null,
-      findFirst: async ({ where }: { where: { serialNumber: SerialFilter; id?: { not: string } } }) =>
-        [...db.materials.values()].find((m) => m.serialNumber?.toLowerCase() === where.serialNumber.equals.toLowerCase() && m.id !== where.id?.not) ?? null,
+      // A serial number, or a SKU (F18-3), in any capitals.
+      findFirst: async ({ where }: { where: { serialNumber?: SerialFilter; sku?: SerialFilter; id?: { not: string } } }) =>
+        [...db.materials.values()].find((m) => (where.sku
+          ? String(m['sku']).toLowerCase() === where.sku.equals.toLowerCase()
+          : m.serialNumber?.toLowerCase() === where.serialNumber!.equals.toLowerCase()) && m.id !== where.id?.not) ?? null,
       create: async ({ data }: { data: Omit<Material, 'id'> }) => {
         const m = { ...data, id: `mat-${++seq}` } as Material;
         m['active'] ??= true;
@@ -88,6 +91,32 @@ beforeEach(() => {
 
 /** Procurement and Admin set the unit cost (system audit C1). */
 const PRICES = { canSetCost: true };
+
+describe('MaterialService SKU and name (F18-3)', () => {
+  const item = (sku: string, name = 'Hex bolts') => MaterialService.create({ sku, name, category: 'CONSUMABLES', unitOfMeasure: 'each' }, 'admin', PRICES);
+
+  it('trims the SKU and the name', async () => {
+    const m = await item('  FS-001 ', '  Hex bolts M16  ');
+    expect(m.sku).toBe('FS-001');
+    expect(m.name).toBe('Hex bolts M16');
+  });
+
+  it('refuses a SKU or a name that is only spaces', async () => {
+    await expect(item('   ')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(item('FS-002', '   ')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('refuses a SKU another item has, in any capitals', async () => {
+    await item('FS-001');
+    await expect(item('FS-001')).rejects.toMatchObject({ code: 'CONFLICT', message: 'Material with SKU "FS-001" already exists' });
+    await expect(item('fs-001')).rejects.toMatchObject({ code: 'CONFLICT', message: 'FS-001 already exists: codes that differ only in capitals are the same item' });
+  });
+
+  it('refuses a name changed to only spaces', async () => {
+    const m = await item('FS-003');
+    await expect(MaterialService.update({ id: m.id, name: '  ' }, 'admin', PRICES)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+});
 
 describe('MaterialService serial numbers', () => {
   it('keeps the serial number of a tool, tidied', async () => {

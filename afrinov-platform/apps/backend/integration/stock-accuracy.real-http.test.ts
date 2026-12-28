@@ -22,7 +22,7 @@ describe('P4 stock accuracy over real HTTP', () => {
   const rack = async (name: string) => (await api<{ id: string }>('POST', '/locations', { name: `${name} ${run}`, type: 'RACK' })).body.id;
   const item = async (sku: string, category = 'CONSUMABLES', unitCost = 10) => {
     const res = await api<{ id: string }>('POST', '/materials', { sku: `${sku}-${run}`, name: `${sku} ${run}`, category, unitOfMeasure: 'each', unitCost });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     return res.body.id;
   };
   const found = async (materialId: string, locationId: string, quantity: number) =>

@@ -27,7 +27,7 @@ describe('stock counts over real HTTP', () => {
     rackId = rack.body.id;
     for (const [key, qty] of [['disc', 20], ['gloves', 6], ['tape', 4], ['found', 0]] as const) {
       const m = await api<{ id: string }>('POST', '/materials', { sku: `IT-CNT-${key}-${run}`, name: `Count ${key} ${run}`, category: 'CONSUMABLES', unitOfMeasure: key === 'found' ? 'm' : 'each' });
-      expect(m.status).toBe(200);
+      expect(m.status).toBe(201);
       items[key] = m.body.id;
       if (qty > 0) expect((await api('POST', '/inventory-adjustments', { materialId: m.body.id, locationId: rackId, quantity: qty, reasonCode: 'OTHER', reasonNote: 'Stock for the test' })).status).toBe(201);
     }
@@ -104,7 +104,7 @@ describe('stock counts over real HTTP', () => {
   // count never meets a balance below zero any more.
   it('never meets a balance below zero: the old seed\'s write is refused (ADR-047)', async () => {
     const m = await api<{ id: string }>('POST', '/materials', { sku: `IT-CNT-below-${run}`, name: `Count below ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each' });
-    expect(m.status).toBe(200);
+    expect(m.status).toBe(201);
     // Booked straight into the database, as the old seed did.
     const admin = await prisma.user.findFirstOrThrow({ where: { email: ADMIN_EMAIL } });
     const oldSeedWrite = prisma.$transaction([

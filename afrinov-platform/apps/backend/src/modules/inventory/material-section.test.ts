@@ -50,6 +50,8 @@ function makePrisma(): unknown {
       findUniqueOrThrow: async ({ where }: { where: { code: string } }) => ({ code: where.code, kind: 'COUNTED', active: true }),
     },
     auditLogEntry: { create: async ({ data }: { data: unknown }) => data },
+    // The SKU lock (F18-3).
+    $executeRaw: async () => 1,
     // The service wraps each mutation and its audit write in one transaction;
     // the mock runs the callback against the same in-memory client.
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(makePrisma()),

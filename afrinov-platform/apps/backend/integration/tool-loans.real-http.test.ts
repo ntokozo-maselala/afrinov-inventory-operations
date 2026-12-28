@@ -51,7 +51,7 @@ describe('tool loans over real HTTP', () => {
 
   async function newTool(name: string, stock: number): Promise<string> {
     const m = await api<{ id: string }>('POST', '/materials', { sku: `IT-TL-${name.toUpperCase()}-${run}`, name: `${name} ${run}`, category: 'TOOLS', unitOfMeasure: 'each' });
-    expect(m.status).toBe(200);
+    expect(m.status).toBe(201);
     expect((await api('POST', '/inventory-adjustments', { materialId: m.body.id, locationId: rackId, quantity: stock, reasonCode: 'COUNT_VARIANCE' })).status).toBe(201);
     return m.body.id;
   }

@@ -66,8 +66,7 @@ describe('stock movements over real HTTP', () => {
       unitOfMeasure: 'each',
       requiredStock: 5,
     });
-    // POST /materials answers 200, unlike the other create endpoints (201).
-    expect(material.status).toBe(200);
+    expect(material.status).toBe(201);
     materialId = material.body.id;
 
     const a = await api<{ id: string }>('POST', '/locations', { name: `IT store A ${run}`, type: 'STOREROOM' });
@@ -299,7 +298,7 @@ describe('stock movements over real HTTP', () => {
     const location = await api<{ id: string }>('POST', '/locations', {
       name: `Race store ${run}`, type: 'STOREROOM',
     });
-    expect(material.status).toBe(200);
+    expect(material.status).toBe(201);
     expect(location.status).toBe(201);
     const opening = await api('POST', '/inventory-adjustments', {
       materialId: material.body.id, locationId: location.body.id, quantity: 1,

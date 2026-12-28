@@ -1,13 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
-const { mockGet } = vi.hoisted(() => ({ mockGet: vi.fn() }));
+const { mockGet, perms } = vi.hoisted(() => ({ mockGet: vi.fn(), perms: { reports: true } }));
+vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: ['HR'] } }) }));
 vi.mock('../api/client', () => ({
   api: { get: mockGet },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
-vi.mock('../hooks/usePermissions', () => ({ useCanManageMaterials: () => false, usePermissions: () => ({ hasPermission: () => false }) }));
+vi.mock('../hooks/usePermissions', () => ({ useCanManageMaterials: () => false, usePermissions: () => ({ hasPermission: (p: string) => p === 'reports:view' && perms.reports }) }));
 vi.mock('../components/RoleGuard', () => ({ RoleGuard: () => null }));
 
 const { Materials } = await import('./Materials');
@@ -74,6 +75,24 @@ describe('Materials page', () => {
     expect(screen.getByTestId('search')).toHaveTextContent('?view=no-required');
   });
 
+  it('keeps the search and the category in the address, so Back brings them back (F18-5)', async () => {
+    renderAt('/materials?q=noprice&category=CONSUMABLES');
+    expect(await screen.findByText('Item NOPRICE')).toBeInTheDocument();
+    expect(screen.queryByText('Item PRICED')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Category')).toHaveValue('CONSUMABLES');
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'old' } });
+    expect(screen.getByTestId('search')).toHaveTextContent('q=old');
+    expect(screen.getByTestId('search')).toHaveTextContent('category=CONSUMABLES');
+  });
+
+  it('tells a role that does not see stock so, and asks the server for nothing (F18-2)', async () => {
+    perms.reports = false;
+    onTestFinished(() => { perms.reports = true; });
+    renderAt('/materials');
+    expect(await screen.findByText('Your role cannot see the materials catalogue')).toBeInTheDocument();
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
   it('shows inactive items on their own', async () => {
     renderAt('/materials?view=inactive');
     expect(await screen.findByText('Item OLD')).toBeInTheDocument();
@@ -118,6 +137,15 @@ describe('Materials page', () => {
       // Inactive, but it still holds stock, and Stock lists that stock too.
       expect(onHandOf('OLD')).toHaveTextContent('7');
       expect(onHandOf('OLD').querySelector('[title="Inactive item"]')).not.toBeNull();
+    });
+
+    it('calls a tool with every one out on loan all on loan, not out of stock (F18-4)', async () => {
+      withStock([status('PRICED', '0', { onLoan: '1', stockState: 'IN_STOCK' })]);
+      renderAt('/materials');
+      await screen.findByText('Item PRICED');
+      const row = screen.getByText('Item PRICED').closest('tr')!;
+      expect(within(row).getByText('All on loan')).toBeInTheDocument();
+      expect(within(row).queryByText('Out of stock')).not.toBeInTheDocument();
     });
 
     it('shows a dash when stock can\'t be loaded, and the catalogue still lists', async () => {
