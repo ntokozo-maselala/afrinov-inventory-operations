@@ -264,19 +264,25 @@ export const locationStatusSchema = z.object({
 });
 
 export async function locationRoutes(app: FastifyInstance): Promise<void> {
+  // Every stock screen needs the list of places, so anyone signed in reads it;
+  // how much each holds goes only to those who see the stock reports (F19-8).
   app.get('/locations', { preHandler: [app.authenticate] }, async (req) => {
     const q = req.query as Record<string, string | undefined>;
+    const active = enumFilter(q['active'], ['true', 'false'], 'active');
+    const parentId = q['parentId'] || undefined;
+    // A room that isn't a location id names nothing: refused, not answered with an empty list (F19-10).
+    if (parentId && !z.uuid().safeParse(parentId).success) throw Errors.validation('parentId must be a location id', { parentId });
     return LocationService.list({
       q: q['q'],
       type: enumFilter(q['type'], LocationType, 'type'),
-      active: q['active'] === 'true' ? true : q['active'] === 'false' ? false : undefined,
-      parentId: q['parentId'] || undefined,
-    });
+      active: active === undefined ? undefined : active === 'true',
+      parentId,
+    }, { stock: await userHasPermission(req, PermissionCode.ViewReports) });
   });
 
   app.get('/locations/:id', { preHandler: [app.authenticate] }, async (req) => {
     const id = (req.params as { id: string }).id;
-    return LocationService.getById(id);
+    return LocationService.getById(id, { stock: await userHasPermission(req, PermissionCode.ViewReports) });
   });
 
   app.post('/locations', { preHandler: [app.authenticate] }, async (req, reply) => {
