@@ -7,15 +7,13 @@ import { showsTrackedUse, type ConsumptionReport } from './reportTypes';
 import { CATEGORIES, categoryLabel } from '../lib/categories';
 import { downloadPdf, type PdfTable } from '../lib/pdf';
 import { formatDate, formatDayOnly, formatNumber } from '../lib/format';
-import { saDay } from '../lib/dates';
+import { saDay, saWallClock } from '../lib/dates';
 import { formatCurrency } from '../lib/currency';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const VALUE_RULE = 'Used = issued − returned; reversed issues and returns are left out. Value = used × unit cost, excl. VAT; a closed month at the cost kept when it was closed.';
 const NEGATIVE_RULE = 'A negative Used means more came back than went out in the period: returned from issues before it.';
 const kindText = (t: string) => (t === 'ISSUE' ? 'Issue' : t === 'RETURN' ? 'Return' : 'Correction');
-/** A time as a Date whose UTC fields read South African time: ExcelJS writes a Date's UTC fields (F14-7). */
-const saWallClock = (iso: string) => new Date(Date.parse(iso) + 2 * 3600e3);
 /**
  * A name made safe for a file name. Split, not trimmed with a regex: an end anchor
  * on a run of hyphens is slow on long input. Accents are dropped (Zoë is zoe), and

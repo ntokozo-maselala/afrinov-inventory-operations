@@ -42,10 +42,12 @@ export const reasonLabel = (r: ReceiptSkipReason | null): string => SKIP_REASONS
 
 export const isConfirmed = (r: ReceiptSummary | null | undefined): boolean => !!r && r.method !== 'NONE';
 
-export type ReceiptTone = 'success' | 'warning' | 'danger';
+export type ReceiptTone = 'success' | 'warning' | 'danger' | 'neutral';
 
 /** The badge and sentence a slip shows about its receipt. */
-export function describeReceipt(r: ReceiptSummary | null | undefined, recipientName: string | null): { badge: string; tone: ReceiptTone; text: string } {
+export function describeReceipt(r: ReceiptSummary | null | undefined, recipientName: string | null, allReversed = false): { badge: string; tone: ReceiptTone; text: string } {
+  // Every line reversed and never confirmed: nothing is waiting to be confirmed (F17-6).
+  if (allReversed && !isConfirmed(r)) return { badge: 'Reversed', tone: 'neutral', text: 'Every line on this slip was reversed, so there is nothing to confirm.' };
   if (!r) return { badge: 'Not confirmed', tone: 'warning', text: 'Nobody has confirmed this slip yet.' };
   if (r.method === 'NONE') {
     return {
@@ -93,3 +95,8 @@ export function imageHandle(base64: string): string {
   }
   return `${base64.length}:${h.toString(16)}`;
 }
+
+/** Whether the person collecting confirmed the slip (ADR-034). */
+export type ReceiptFilter = '' | 'unconfirmed' | 'disputed' | 'confirmed';
+/** The Issued stock report's receipt filter, in the address as ?receipt=. Disputed: said to be wrong by the person collecting, not confirmed since (edge case E2). */
+export const RECEIPT_FILTERS: Array<[ReceiptFilter, string]> = [['', 'All slips'], ['unconfirmed', 'Not confirmed'], ['disputed', 'Disputed'], ['confirmed', 'Confirmed']];

@@ -42,6 +42,14 @@ describe('TransactionDrawer', () => {
     mockHasPermission.mockReset().mockReturnValue(true);
   });
 
+  it('shows when in South African day order and the type in words, saying a reversed line is reversed (F17-5)', () => {
+    renderDrawer({ reversedById: 'tx-2', type: 'ADJUSTMENT', quantity: '-1' });
+    // 08:00 UTC is 10:00 in South Africa, wherever the browser is.
+    expect(screen.getByText('01 Oct 2026, 10:00')).toBeInTheDocument();
+    expect(screen.queryByText(/ADJUSTMENT/)).not.toBeInTheDocument();
+    expect(screen.getByText('Adjustment (reversed)')).toBeInTheDocument();
+  });
+
   // Qodo, PR #145: whose stock moved, apart from who it was used for.
   // Qodo, PR #149: the item changed with it, so the pair isn't reversed on its own.
   it('offers no Reverse for a closed project\'s stock moved to Stores', () => {

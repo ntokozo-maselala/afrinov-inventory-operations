@@ -78,6 +78,11 @@ const movementLabel: Record<string, string> = {
   ITEM_REACTIVATED: 'Item reactivated',
 };
 
+/** A movement type in words, as its badge says it (TRANSFER_OUT is "Transfer out"). */
+export function movementTypeLabel(type: string): string {
+  return movementLabel[type] ?? type;
+}
+
 export function MovementBadge({ type }: MovementBadgeProps) {
   return <Badge tone={movementTone[type] ?? 'neutral'} dot>{movementLabel[type] ?? type}</Badge>;
 }

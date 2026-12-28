@@ -473,6 +473,17 @@ export function historyWhere(filter: Omit<HistoryFilter, 'before' | 'limit'>): P
 /** A row's paging cursor: newest first, ties broken by id. */
 export const historyCursor = (t: { postedAt: Date; id: string }) => pageCursor(t.postedAt, t.id);
 
+/** Of these slips, the ones with a line not reversed: a slip with every line reversed has nothing to confirm (F17-6). */
+async function slipsWithLiveLines(slipIds: string[]): Promise<Set<string>> {
+  if (slipIds.length === 0) return new Set();
+  const rows = await prisma.inventoryTransaction.findMany({
+    where: { issueId: { in: slipIds }, reversesId: null, reversedBy: { is: null } },
+    distinct: ['issueId'],
+    select: { issueId: true },
+  });
+  return new Set(rows.map((r) => r.issueId!));
+}
+
 function olderThan(cursor: string): Prisma.InventoryTransactionWhereInput {
   const { at, id } = parseCursor(cursor);
   return { OR: [{ postedAt: { lt: at } }, { postedAt: at, id: { lt: id } }] };
@@ -1023,7 +1034,9 @@ export const InventoryService = {
       for (let before = filter.before; heads.length < want;) {
         const batch = await page(before, BATCH);
         const kept = await ReceiptConfirmationService.keep(filter.receipt, batch.map((h) => h.issueId!));
-        heads.push(...batch.filter((h) => kept.has(h.issueId!)).slice(0, want - heads.length));
+        // A slip with every line reversed has nothing to confirm, so it isn't waiting (F17-6).
+        const live = filter.receipt === 'unconfirmed' ? await slipsWithLiveLines(batch.map((h) => h.issueId!).filter((id) => kept.has(id))) : null;
+        heads.push(...batch.filter((h) => kept.has(h.issueId!) && (!live || live.has(h.issueId!))).slice(0, want - heads.length));
         const last = batch[batch.length - 1];
         if (batch.length < BATCH || !last) break;
         before = pageCursor(last.postedAt, last.issueId!);

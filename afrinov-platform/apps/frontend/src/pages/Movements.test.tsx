@@ -3,9 +3,10 @@ import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 
 const { mockGet, perms, exports } = vi.hoisted(() => ({
-  mockGet: vi.fn(), perms: { activity: false },
-  exports: { excel: vi.fn(), received: vi.fn(), issued: vi.fn(), counts: vi.fn(), ledger: vi.fn() },
+  mockGet: vi.fn(), perms: { activity: false, reports: true },
+  exports: { excel: vi.fn(), received: vi.fn(), issued: vi.fn(), counts: vi.fn(), ledger: vi.fn(), other: vi.fn(), otherPdf: vi.fn() },
 }));
+vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: ['STORE_CONTROLLER'] } }) }));
 vi.mock('../api/client', () => ({
   api: { get: mockGet },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
@@ -14,9 +15,10 @@ vi.mock('../api/exportMovements', () => ({ downloadMovements: exports.excel, dow
 vi.mock('../api/exportReports', () => ({
   downloadReceivedStock: exports.excel, downloadIssuedStock: exports.excel, downloadStockCounts: exports.excel,
   downloadReceivedStockPdf: exports.received, downloadIssuedStockPdf: exports.issued, downloadStockCountsPdf: exports.counts,
+  downloadOtherChanges: exports.other, downloadOtherChangesPdf: exports.otherPdf,
 }));
 vi.mock('../hooks/usePermissions', () => ({
-  usePermissions: () => ({ hasPermission: () => true }),
+  usePermissions: () => ({ hasPermission: (p: string) => p !== 'reports:view' || perms.reports }),
   useCanViewActivity: () => perms.activity,
 }));
 
@@ -106,7 +108,7 @@ const todayIso = () => {
 };
 
 describe('Movements page', () => {
-  beforeEach(() => { mockGet.mockReset(); perms.activity = false; issueSlips = [SLIP]; });
+  beforeEach(() => { mockGet.mockReset(); perms.activity = false; perms.reports = true; issueSlips = [SLIP]; });
 
   it('opens on All movements for today, a single day, with no type filter', async () => {
     renderAt('/movements');
@@ -128,7 +130,7 @@ describe('Movements page', () => {
     ]]);
     expect(await screen.findByText('GR-2026-0007 · INV-2041')).toBeInTheDocument();
     expect(screen.queryByText('GoodsReceipt')).not.toBeInTheDocument();
-    expect(screen.getByText('StockCount')).toBeInTheDocument();
+    expect(screen.getByText('Stock count')).toBeInTheDocument();
   });
 
   it('adds an end date for a range, and goes back to a single day', async () => {
@@ -217,10 +219,12 @@ describe('Movements page', () => {
     renderAt('/movements?report=counts&view=cards&from=2026-09-25');
     const [sheet, older, clean] = await screen.findAllByRole('region', { name: 'Count at Boiler Shop' });
     const disc = within(sheet!).getByText('DISC-115').closest('tr')!;
-    expect([...disc.querySelectorAll('td')].slice(1).map((td) => td.textContent)).toEqual(['9', '7 each', '-2', '2 cracked']);
+    expect([...disc.querySelectorAll('td')].slice(1).map((td) => td.textContent)).toEqual(['9 each', '7 each', '-2', '2 cracked']);
+    // The unit sits in the ordinary font beside the figure, so 2 l is never read as 2 1.
+    expect([...disc.querySelectorAll('td')].slice(1, 3).map((td) => td.querySelector('span.font-sans')?.textContent)).toEqual(['each', 'each']);
     expect(within(within(sheet!).getByText('GLOVE-L').closest('tr')!).getByText('✓')).toBeInTheDocument();
     // Feature 08, F08-2: part-units with a decimal comma, as the rest of the app shows them.
-    expect([...within(sheet!).getByText('ROD').closest('tr')!.querySelectorAll('td')].slice(1, 4).map((td) => td.textContent)).toEqual(['12,5', '12,25 kg', '-0,25']);
+    expect([...within(sheet!).getByText('ROD').closest('tr')!.querySelectorAll('td')].slice(1, 4).map((td) => td.textContent)).toEqual(['12,5 kg', '12,25 kg', '-0,25']);
     expect(within(older!).getByText('Counted before full count sheets were kept: only the differences are shown.')).toBeInTheDocument();
     expect(within(older!).getByText('-2')).toBeInTheDocument();
     expect(within(clean!).getByText('No differences: everything counted matched the system.')).toBeInTheDocument();
@@ -297,6 +301,30 @@ describe('Movements page', () => {
     await waitFor(() => expect(calls('/inventory-issues').at(-1)).toMatch(/receipt=unconfirmed/));
   });
 
+  it('downloads only the slips the receipt filter shows, and the PDF says which', async () => {
+    for (const f of Object.values(exports)) f.mockReset().mockResolvedValue(undefined);
+    renderAt('/movements?report=issued&from=2026-09-25&receipt=disputed');
+    await screen.findByRole('table', { name: 'Issued stock' });
+    expect(calls('/inventory-issues').at(-1)).toBe('/inventory-issues?from=2026-09-25&to=2026-09-25&receipt=disputed&limit=50');
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
+    await waitFor(() => expect(exports.excel).toHaveBeenCalledWith('from=2026-09-25&to=2026-09-25&receipt=disputed'));
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'PDF (.pdf)' }));
+    await waitFor(() => expect(exports.issued).toHaveBeenCalledWith('from=2026-09-25&to=2026-09-25&receipt=disputed', expect.objectContaining({ lines: ['Receipt: Disputed'] })));
+  });
+
+  it('leaves out a receipt filter the report does not offer', async () => {
+    renderAt('/movements?report=issued&from=2026-09-25&receipt=nonsense');
+    await screen.findByRole('table', { name: 'Issued stock' });
+    expect(calls('/inventory-issues').at(-1)).toBe('/inventory-issues?from=2026-09-25&to=2026-09-25&limit=50');
+    // Nor does the PDF name it: the slips in it aren't filtered by it.
+    for (const f of Object.values(exports)) f.mockReset().mockResolvedValue(undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'PDF (.pdf)' }));
+    await waitFor(() => expect(exports.issued).toHaveBeenCalledWith('from=2026-09-25&to=2026-09-25', expect.objectContaining({ lines: [] })));
+  });
+
   it('shows what each person still has for items that track use, in the table and on the slip cards', async () => {
     issueSlips = [{
       ...SLIP,
@@ -329,9 +357,10 @@ describe('Movements page', () => {
     const table = await screen.findByRole('table', { name: 'Stock counts' });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(5);
-    expect(cells(rows[0]!).slice(1)).toEqual(['Boiler Shop', 'DISC-115 Cutting disc', '9', '7 each', '-2', '2 cracked', 'Vusi']);
+    expect(cells(rows[0]!).slice(1)).toEqual(['Boiler Shop', 'DISC-115 Cutting disc', '9 each', '7 each', '-2', '2 cracked', 'Vusi']);
+    expect(rows[0]!.querySelectorAll('td')[3]!.querySelector('span.font-sans')?.textContent).toBe('each');
     expect(cells(rows[1]!)[5]).toBe('✓');
-    expect(cells(rows[2]!).slice(3, 6)).toEqual(['12,5', '12,25 kg', '-0,25']);
+    expect(cells(rows[2]!).slice(3, 6)).toEqual(['12,5 kg', '12,25 kg', '-0,25']);
     expect(cells(rows[3]!).slice(2, 6)).toEqual(['DISC-115 Cutting disc', '—', '—', '-2 each']);
     expect(cells(rows[3]!)[6]).toBe('Counted before full sheets were kept');
     expect(cells(rows[4]!)[2]).toBe('No differences: everything counted matched the system');
@@ -355,6 +384,28 @@ describe('Movements page', () => {
     await screen.findByText('SKU-1');
     expect(screen.queryByRole('option', { name: 'Other changes' })).not.toBeInTheDocument();
     expect(calls('/activity')).toHaveLength(0);
+    // The link named a report this role can't see: it says so, rather than quietly showing All (F17-8).
+    expect(screen.getByText("Other changes isn't open to your role")).toBeInTheDocument();
+  });
+
+  it('says when a link names a report there is none of, and shows All movements instead (F17-8)', async () => {
+    renderAt('/movements?report=nonsense');
+    await screen.findByText('SKU-1');
+    expect(screen.getByText('There is no report called “nonsense”')).toBeInTheDocument();
+  });
+
+  it('says a link names a location the system does not have in place of an empty report, and offers no download (F17-8)', async () => {
+    renderAt('/movements?report=received&locationId=gone');
+    expect(await screen.findByText('No such location')).toBeInTheDocument();
+    expect(screen.queryByText('GR-2026-0007', { exact: false })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeDisabled();
+  });
+
+  it('tells someone without the reports permission so, and asks the server for nothing (F17-3)', () => {
+    perms.reports = false;
+    renderAt('/movements');
+    expect(screen.getByText(/see the movement reports/)).toBeInTheDocument();
+    expect(mockGet).not.toHaveBeenCalled();
   });
 
   it('switches report keeping the day and dropping filters that do not apply', async () => {
@@ -364,7 +415,29 @@ describe('Movements page', () => {
     fireEvent.change(screen.getByLabelText('Report'), { target: { value: 'other' } });
     expect(await screen.findByRole('link', { name: 'Added item WSHR-16 Flat washer' })).toHaveAttribute('href', '/materials/m-1');
     expect(mockGet).toHaveBeenCalledWith('/activity?from=2026-10-12&to=2026-10-12&limit=50');
-    expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument();
+    // Other changes downloads like every other report (F17-11).
+    for (const f of Object.values(exports)) f.mockReset().mockResolvedValue(undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
+    await waitFor(() => expect(exports.other).toHaveBeenCalledWith('from=2026-10-12&to=2026-10-12'));
+  });
+
+  it('downloads Other changes as a PDF that names its day and the kind of change chosen (F17-11)', async () => {
+    perms.activity = true;
+    for (const f of Object.values(exports)) f.mockReset().mockResolvedValue(undefined);
+    renderAt('/movements?report=other&from=2026-10-12&entityType=Material');
+    await screen.findByRole('link', { name: 'Added item WSHR-16 Flat washer' });
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'PDF (.pdf)' }));
+    await waitFor(() => expect(exports.otherPdf).toHaveBeenCalledWith(
+      'from=2026-10-12&to=2026-10-12&entityType=Material',
+      { title: 'Other changes, 12 Oct 2026', lines: ['Kind of change: Item'] },
+    ));
+  });
+
+  it('says a link names a supplier the system does not have, even one spelt as the no-recipient choice', async () => {
+    renderAt('/movements?report=received&supplierId=__none__');
+    expect(await screen.findByText('No such supplier')).toBeInTheDocument();
   });
 
   it('downloads the chosen report as a PDF that names its dates and filters', async () => {

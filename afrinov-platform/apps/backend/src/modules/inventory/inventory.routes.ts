@@ -299,7 +299,7 @@ export async function inventoryRoutes(app: FastifyInstance, opts: { procurementE
     const buf = await buildMovementsXlsx(rows, { scope: await describeHistoryFilter(filter), generatedAt: now, report: filter.report });
     return reply
       .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-      .header('Content-Disposition', `attachment; filename="${movementsFilename(filter.from, filter.to, now)}"`)
+      .header('Content-Disposition', `attachment; filename="${movementsFilename(filter.from, filter.to, now, filter.report)}"`)
       .header('Content-Length', String(buf.length))
       .header('Cache-Control', 'no-store')
       .send(buf);

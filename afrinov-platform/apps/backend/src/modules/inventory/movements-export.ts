@@ -6,6 +6,7 @@
 import ExcelJS from 'exceljs';
 import { takesResponsible, type InventoryService } from './inventory.service.js';
 import { STATUS_CHANGE_REFERENCE } from './material-status.js';
+import { saDateTimeText, saToday, saWallClock } from '../../shared/dates.js';
 
 type MovementRow = Awaited<ReturnType<typeof InventoryService.queryHistory>>[number];
 
@@ -86,18 +87,37 @@ export function reasonText(m: Pick<MovementRow, 'type' | 'quantity' | 'reasonCod
 
 const QTY = '#,##0.####';
 
-export function movementsFilename(from: string | undefined, to: string | undefined, now: Date): string {
-  const range = from || to ? `${from ?? 'start'}-to-${to ?? now.toISOString().slice(0, 10)}` : now.toISOString().slice(0, 10);
-  return `afrinov-movements-${range}.xlsx`;
+/** Each report's name in a file name, so two reports never download under one name (F17-10). Kept in step with the frontend's exportMovements.ts. */
+export const REPORT_FILE_NAME: Record<string, string> = { issued: 'issued-stock', transfers: 'transfers', writeoffs: 'write-offs', loans: 'tool-loans', returned: 'returned-stock' };
+
+export function movementsFilename(from: string | undefined, to: string | undefined, now: Date, report?: string): string {
+  const today = saToday(now);
+  const range = from || to ? `${from ?? 'start'}-to-${to ?? today}` : today;
+  return `afrinov-${(report && REPORT_FILE_NAME[report]) ?? 'movements'}-${range}.xlsx`;
 }
 
-/** What the reference column says: the receipt's supplier and delivery note, or the kind of record. */
+/** Each kind of record a movement belongs to, in words; blank where another column already says it (F17-2). Kept in step with the frontend's lib/movementReference.ts. */
+const REFERENCE_WORDS: Record<string, string> = {
+  StockCount: 'Stock count',
+  ToolLoan: 'Tool loan',
+  ToolRepair: 'Tool repair',
+  OpeningBalance: 'Opening balance',
+  MoveToStores: 'Moved to Stores',
+  PurchaseOrder: 'Order receipt',
+  GoodsReceipt: 'Goods receipt',
+  Return: 'Return',
+  Project: '',
+  [STATUS_CHANGE_REFERENCE]: '',
+};
+
+/** A kind of record not in REFERENCE_WORDS, in words all the same: SupplierReturn reads "Supplier return", so nothing is hidden. */
+const referenceWords = (type: string): string => REFERENCE_WORDS[type] ?? type.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/(?<= )[A-Z]/g, (c) => c.toLowerCase());
+
+/** What the reference column says: the receipt's supplier and delivery note, or the kind of record. Word for word as the page's referenceText. */
 function reference(m: MovementRow): string {
   if (m.receiptNumber) return [m.receiptNumber, m.supplierName, m.deliveryRef].filter(Boolean).join(' · ');
-  if (m.referenceType === 'StockCount') return 'Stock count';
-  if (m.referenceType === STATUS_CHANGE_REFERENCE) return '';
-  if (m.returnOf) return `${m.type === 'RETURN' ? 'Return' : 'Mark'} on the issue of ${m.returnOf.postedAt.slice(0, 10)} from ${m.returnOf.locationName}`;
-  return m.referenceType ?? '';
+  if (m.returnOf) return `${m.type === 'RETURN' ? 'Return' : 'Mark'} on the issue of ${saDateTimeText(new Date(m.returnOf.postedAt))} from ${m.returnOf.locationName}`;
+  return m.referenceType ? referenceWords(m.referenceType) : '';
 }
 
 /** When a tool loan is due, as its row tells it: agreed at check-out, as it stood at check-in, or the change. */
@@ -144,7 +164,7 @@ export async function buildMovementsXlsx(rows: MovementRow[], meta: { scope: str
 
   ws.getCell('A1').value = 'Stock movements';
   ws.getCell('A1').font = { bold: true, size: 14 };
-  ws.getCell('A2').value = `${meta.scope} · ${rows.length} movement${rows.length === 1 ? '' : 's'} · exported ${meta.generatedAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  ws.getCell('A2').value = `${meta.scope} · ${rows.length} movement${rows.length === 1 ? '' : 's'} · exported ${saDateTimeText(meta.generatedAt)}`;
   const header = ws.getRow(4);
   const person = (meta.report && PERSON_HEADER[meta.report]) ?? 'Issued to';
   header.values = ['When', 'Type', 'Code', 'Item', 'Location', 'Quantity', 'Unit', person, 'Project', 'Due back', 'Reason', 'Note', 'Reference', 'By', 'Used up', 'Broken', 'Still out'];
@@ -153,7 +173,8 @@ export async function buildMovementsXlsx(rows: MovementRow[], meta: { scope: str
   for (const m of rows) {
     const type = TYPE_LABEL[m.type] ?? m.type;
     ws.addRow({
-      when: new Date(m.postedAt),
+      // South African time: ExcelJS writes a Date's UTC fields (F17-4).
+      when: saWallClock(new Date(m.postedAt)),
       type: m.reversesId ? `${type} (reversal)` : m.reversedById ? `${type} (reversed)` : type,
       sku: m.materialSku,
       name: m.materialName,
