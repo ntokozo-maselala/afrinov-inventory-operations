@@ -180,7 +180,7 @@ function MovementsReports() {
       else if (f === 'actorId') words.push(`Person: ${name(actors.data, v)}`);
       else if (f === 'materialId') words.push(`Item: ${itemOptions.find((o) => o.value === v)?.label ?? v}`);
       else if (f === 'entityType') words.push(`Kind of change: ${ACTIVITY_TYPE_LABEL[v] ?? v}`);
-      else if (f === 'receipt') words.push(`Receipt: ${RECEIPT_FILTERS.find(([r]) => r === v)?.[1] ?? v}`);
+      else if (f === 'receipt') { const label = RECEIPT_FILTERS.find(([r]) => r && r === v)?.[1]; if (label) words.push(`Receipt: ${label}`); }
       else if (f === 'q') words.push(`Search: "${v}"`);
     }
     return words;

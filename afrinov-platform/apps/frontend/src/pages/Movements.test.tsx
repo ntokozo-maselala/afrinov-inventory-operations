@@ -318,6 +318,11 @@ describe('Movements page', () => {
     renderAt('/movements?report=issued&from=2026-09-25&receipt=nonsense');
     await screen.findByRole('table', { name: 'Issued stock' });
     expect(calls('/inventory-issues').at(-1)).toBe('/inventory-issues?from=2026-09-25&to=2026-09-25&limit=50');
+    // Nor does the PDF name it: the slips in it aren't filtered by it.
+    for (const f of Object.values(exports)) f.mockReset().mockResolvedValue(undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'PDF (.pdf)' }));
+    await waitFor(() => expect(exports.issued).toHaveBeenCalledWith('from=2026-09-25&to=2026-09-25', expect.objectContaining({ lines: [] })));
   });
 
   it('shows what each person still has for items that track use, in the table and on the slip cards', async () => {
