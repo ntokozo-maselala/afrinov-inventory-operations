@@ -1494,17 +1494,28 @@ function route(method: string, path: string, body?: unknown): unknown {
         return { ...l, parent: mockLocationParent(l), ...mockStockedItems(balances, l.id), ...within };
       });
   }
-  // System audit A1: stock on it keeps a location open (tools out are kept on the server's list only).
+  // System audit A1, as the server's blockersOf: locations inside it, stock on it,
+  // adjustments waiting there and project deliveries booked to it (tools out are
+  // kept on the server's list only).
   if (method === 'GET' && /^\/locations\/[^/]+\/deactivation-check$/.test(p)) {
     const id = p.split('/')[2]!;
     if (!findLocation(id)) throw err('NOT_FOUND', 'Location not found');
-    const blockers = computeBalances().filter((b) => b.locationId === id && Number(b.quantity) !== 0)
-      .map((b) => {
-        const m = findMaterial(b.materialId);
-        const sku = m?.sku ?? b.materialId;
-        return { kind: 'STOCK', text: `${b.quantity} of ${m?.name ? `${m.name} (${sku})` : sku}`, sku, materialId: b.materialId, storesStock: !b.heldForProject && m?.category !== 'PROJECT_MATERIAL' };
+    const blockers: Array<{ kind: string; text: string; sku?: string; materialId?: string; storesStock?: boolean }> = [];
+    const inside = state.locations.filter((l) => l.parentId === id && l.active).length;
+    if (inside > 0) blockers.push({ kind: 'LOCATIONS', text: `${inside} active location${inside === 1 ? '' : 's'} inside it` });
+    for (const b of computeBalances().filter((x) => x.locationId === id && Number(x.quantity) !== 0)) {
+      const m = findMaterial(b.materialId);
+      const sku = m?.sku ?? b.materialId;
+      blockers.push({
+        kind: 'STOCK',
+        text: `${b.quantity} ${m?.unitOfMeasure ?? 'each'} of ${m?.name ? `${m.name} (${sku})` : sku}${b.heldForProject ? `, held for project ${b.heldForProject}` : ''}`,
+        sku, materialId: b.materialId, storesStock: !b.heldForProject && m?.category !== 'PROJECT_MATERIAL',
       });
-    return { blockers, advice: blockers.length > 0 ? 'Issue, move or write off the stock' : '' };
+    }
+    const waiting = state.adjustmentRequests.filter((r) => r.locationId === id && OPEN_MOCK_REQUEST(r)).length;
+    if (waiting > 0) blockers.push({ kind: 'APPROVAL', text: `${waiting} adjustment${waiting === 1 ? '' : 's'} here waiting for approval` });
+    if (MOCK_SETTINGS['inventory.projectReceivingLocationId']?.value === id) blockers.push({ kind: 'SETTING', text: 'Project deliveries are booked here (Settings → Inventory)' });
+    return { blockers, advice: mockLocationAdvice(blockers.map((b) => b.kind)) };
   }
   if (method === 'GET' && p.startsWith('/locations/')) {
     const id = p.slice('/locations/'.length);
@@ -4276,6 +4287,19 @@ function mockLocationDependencyCounts(locationId: string): MockDependencyCounts 
     issueRequestLines: state.issueRequests.reduce((acc, r) => acc + r.lines.filter((l) => l.locationId === locationId).length, 0),
     toolRepairs: state.toolRepairs.filter((r) => r.locationId === locationId).length,
   };
+}
+
+/** What to do about each kind of blocker, as the server's adviceFor says it. */
+function mockLocationAdvice(kinds: string[]): string {
+  const steps = ([
+    ['LOCATIONS', 'move the locations inside it out or deactivate them'],
+    ['STOCK', 'issue, move or write off the stock'],
+    ['LOAN', 'check the tools in'],
+    ['APPROVAL', 'have the adjustments approved or rejected'],
+    ['SETTING', 'choose another place for project deliveries on Settings → Inventory'],
+  ] as const).filter(([kind]) => kinds.includes(kind)).map(([, text]) => text);
+  const joined = steps.length > 1 ? `${steps.slice(0, -1).join(', ')} and ${steps[steps.length - 1]}` : steps[0] ?? '';
+  return joined.charAt(0).toUpperCase() + joined.slice(1);
 }
 
 /** "1 movement and 2 tool repairs", as the server says it. */

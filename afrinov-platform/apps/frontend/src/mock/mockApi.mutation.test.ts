@@ -991,6 +991,22 @@ describe('mock API: a location inside another', () => {
     await api.patch(`/locations/${store.id}/status`, { active: false });
     await expect(api.patch(`/locations/${rack.id}/status`, { active: true })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
+
+  it('lists what keeps a location open as the server does, with its advice (F19-9)', async () => {
+    const store = await api.post<{ id: string }>('/locations', { name: 'Test room', type: 'STOREROOM' });
+    await api.post('/locations', { name: 'Test rack', type: 'RACK', parentId: store.id });
+    await api.put('/settings/inventory.projectReceivingLocationId', { value: store.id });
+    const check = await api.get<{ blockers: Array<{ kind: string; text: string }>; advice: string }>(`/locations/${store.id}/deactivation-check`);
+    expect(check.blockers).toEqual([
+      { kind: 'LOCATIONS', text: '1 active location inside it' },
+      { kind: 'SETTING', text: 'Project deliveries are booked here (Settings → Inventory)' },
+    ]);
+    expect(check.advice).toBe('Move the locations inside it out or deactivate them and choose another place for project deliveries on Settings → Inventory');
+    await api.put('/settings/inventory.projectReceivingLocationId', { value: '' });
+    // Stock is named with its unit, as on the server.
+    const stocked = await api.get<{ blockers: Array<{ kind: string; text: string }> }>('/locations/loc-1/deactivation-check');
+    for (const b of stocked.blockers.filter((x) => x.kind === 'STOCK')) expect(b.text).toMatch(/^\S+ \S+ of /);
+  });
 });
 
 // Qodo, PR #151: switched on in the demo, write-off approval works as on the
