@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=02f193edaed7 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=da85d53bfd19 -->
 
 # Requirements catalogue
 
@@ -796,7 +796,7 @@ Movements lists every movement with views for received, issued, returned, counts
 
 - Rows that move no stock (a due date change, a use mark, an item status change) have a blank quantity, so quantities can be summed.
 - "Other changes" shows catalogue, user and import activity in plain sentences, for the store controller and Admin, and downloads to Excel and PDF like every other report.
-- On screen, All movements, Transfers, Write-offs and adjustments, Tools check in/out and Returned stock mark a reversal and the line it reversed, and All movements shows the reversal's reason; the movement drawer shows its type in words, its times in South African time, and whether it is a reversal or was reversed.
+- All movements, Transfers, Write-offs and adjustments, Tools check in/out and Returned stock mark a reversal and the line it reversed on screen, in Excel and in the PDF, and All movements shows the reversal's reason in all three; the ledger PDFs give South African times; the movement drawer shows its type in words, its times in South African time, and whether it is a reversal or was reversed.
 - The Reference column names the kind of record in words (Stock count, Tool loan, Return; a kind with no words of its own is spelt out, SupplierReturn as Supplier return), never its type name, and says the same on screen and in Excel.
 - Excel downloads show South African times, and each report downloads under its own name (movements, received-stock, issued-stock, stock-counts, transfers, write-offs, tool-loans, returned-stock, other-changes). Both downloads hold what the report shows under the filters chosen, Issued stock's receipt filter among them, and a PDF names its period and those filters, Other changes' kind of change too.
 - The Issued stock Excel has a Receipt column saying how each slip was confirmed.
@@ -807,7 +807,7 @@ Movements lists every movement with views for received, issued, returned, counts
 
 **Where:** `frontend pages/Movements.tsx`, `frontend lib/movementReference.ts`, `frontend lib/slips.ts`, `modules/inventory/movements-export.ts`, `modules/audit/activity.service.ts`, `shared/dates.ts (dayRange)`
 
-**Tested by** (traced by hand): `frontend src/pages/Movements.test.tsx`, `frontend src/lib/movementReference.test.ts`, `frontend src/components/TransactionDrawer.test.tsx`
+**Tested by** (traced by hand): `frontend src/pages/Movements.test.tsx`, `frontend src/lib/movementReference.test.ts`, `frontend src/components/TransactionDrawer.test.tsx`, `frontend src/api/exportMovements.test.ts`
 
 ### LED-07: Integrity can be checked
 

@@ -6,7 +6,7 @@ import { errorMessage, filenameFromDisposition, triggerDownload } from './export
 import type { MovementRow } from './types';
 import { movementProject } from '../lib/heldFor';
 import { downloadPdf, type PdfAbout, type PdfColumn } from '../lib/pdf';
-import { formatDateTime, formatNumber } from '../lib/format';
+import { formatNumber, formatSaDateTime } from '../lib/format';
 import { movementReason, figureColumns } from '../lib/movementReason';
 import { saWallClock, today } from '../lib/dates';
 import { referenceText } from '../lib/movementReference';
@@ -94,7 +94,7 @@ async function buildInBrowser(query: string): Promise<ArrayBuffer> {
       m.reversesId ? `${type} (reversal)` : m.reversedById ? `${type} (reversed)` : type,
       m.materialSku, m.materialName, m.locationName, m.quantity === null ? null : Number(m.quantity), m.unitOfMeasure ?? '',
       m.recipientName ?? notKnown(m), movementProject(m) ?? '', dueText(m), movementReason(m), noteText(m),
-      m.receiptNumber ? [m.receiptNumber, m.supplierName, m.deliveryRef].filter(Boolean).join(' · ') : referenceText(m),
+      referenceText(m),
       m.actorName,
       ...figureColumns(m),
     ]);
@@ -108,6 +108,10 @@ async function buildInBrowser(query: string): Promise<ArrayBuffer> {
 const PDF_LIMIT = 5_000;
 
 const reason = (m: MovementRow) => movementReason(m);
+/** A reversal, or the line it reversed, says so in a report with no Type column, as the page's badge does (F17-1). */
+const reversalMark = (m: MovementRow) => (m.reversesId ? ' (reversal)' : m.reversedById ? ' (reversed)' : '');
+/** Times in South African time, wherever the PDF is made (F17-4). */
+const when = (iso: string) => formatSaDateTime(new Date(iso));
 const typeLabel = (m: MovementRow) => {
   const type = TYPE_LABEL[m.type] ?? m.type;
   return m.reversesId ? `${type} (reversal)` : m.reversedById ? `${type} (reversed)` : type;
@@ -118,7 +122,7 @@ const condition = (m: MovementRow) => (m.type !== 'LOAN_RETURN' ? '' : m.reasonC
 
 const LEDGER: Record<'all' | 'transfers' | 'writeoffs' | 'loans' | 'returned', Array<PdfColumn & { cell: (m: MovementRow) => string }>> = {
   all: [
-    { header: 'When', cell: (m) => formatDateTime(m.postedAt) },
+    { header: 'When', cell: (m) => when(m.postedAt) },
     { header: 'Type', cell: typeLabel },
     { header: 'Code', cell: (m) => m.materialSku },
     { header: 'Item', wrap: true, cell: (m) => m.materialName },
@@ -131,21 +135,21 @@ const LEDGER: Record<'all' | 'transfers' | 'writeoffs' | 'loans' | 'returned', A
     { header: 'By', cell: (m) => m.actorName },
   ],
   transfers: [
-    { header: 'When', cell: (m) => formatDateTime(m.postedAt) },
+    { header: 'When', cell: (m) => when(m.postedAt) },
     { header: 'Code', cell: (m) => m.materialSku },
     { header: 'Item', wrap: true, cell: (m) => m.materialName },
     { header: 'From', wrap: true, cell: (m) => m.locationName },
     { header: 'To', wrap: true, cell: (m) => m.otherLocationName ?? '' },
-    { header: 'Quantity', align: 'right', cell: (m) => formatNumber(Math.abs(Number(m.quantity))) },
+    { header: 'Quantity', align: 'right', cell: (m) => `${formatNumber(Math.abs(Number(m.quantity)))}${reversalMark(m)}` },
     { header: 'Unit', cell: (m) => m.unitOfMeasure ?? '' },
     { header: 'By', cell: (m) => m.actorName },
   ],
   writeoffs: [
-    { header: 'When', cell: (m) => formatDateTime(m.postedAt) },
+    { header: 'When', cell: (m) => when(m.postedAt) },
     { header: 'Code', cell: (m) => m.materialSku },
     { header: 'Item', wrap: true, cell: (m) => m.materialName },
     { header: 'Location', wrap: true, cell: (m) => m.locationName },
-    { header: 'Quantity', align: 'right', cell: (m) => formatNumber(Number(m.quantity)) },
+    { header: 'Quantity', align: 'right', cell: (m) => `${formatNumber(Number(m.quantity))}${reversalMark(m)}` },
     { header: 'Unit', cell: (m) => m.unitOfMeasure ?? '' },
     { header: 'Reason', wrap: true, cell: reason },
     { header: 'Responsible', wrap: true, cell: (m) => m.recipientName ?? (m.reasonCode && RESPONSIBLE_REASONS.has(m.reasonCode) ? 'Not known' : '') },
@@ -153,7 +157,7 @@ const LEDGER: Record<'all' | 'transfers' | 'writeoffs' | 'loans' | 'returned', A
     { header: 'By', cell: (m) => m.actorName },
   ],
   loans: [
-    { header: 'When', cell: (m) => formatDateTime(m.postedAt) },
+    { header: 'When', cell: (m) => when(m.postedAt) },
     { header: 'Movement', cell: typeLabel },
     { header: 'Code', cell: (m) => m.materialSku },
     { header: 'Tool', wrap: true, cell: (m) => m.materialName },
@@ -167,7 +171,7 @@ const LEDGER: Record<'all' | 'transfers' | 'writeoffs' | 'loans' | 'returned', A
     { header: 'By', cell: (m) => m.actorName },
   ],
   returned: [
-    { header: 'When', cell: (m) => formatDateTime(m.postedAt) },
+    { header: 'When', cell: (m) => when(m.postedAt) },
     { header: 'Type', cell: typeLabel },
     { header: 'Code', cell: (m) => m.materialSku },
     { header: 'Item', wrap: true, cell: (m) => m.materialName },
@@ -178,7 +182,7 @@ const LEDGER: Record<'all' | 'transfers' | 'writeoffs' | 'loans' | 'returned', A
     { header: 'Returned by', wrap: true, cell: (m) => m.recipientName ?? '' },
     { header: 'Project', cell: (m) => movementProject(m) ?? '' },
     { header: 'Back into', wrap: true, cell: (m) => (m.quantity === null ? '' : m.locationName) },
-    { header: 'From the issue of', wrap: true, cell: (m) => (m.returnOf ? `${formatDateTime(m.returnOf.postedAt)}, ${m.returnOf.locationName}` : '') },
+    { header: 'From the issue of', wrap: true, cell: (m) => (m.returnOf ? `${when(m.returnOf.postedAt)}, ${m.returnOf.locationName}` : '') },
     { header: 'Note', wrap: true, cell: (m) => m.reasonNote ?? '' },
     { header: 'By', cell: (m) => m.actorName },
   ],
