@@ -7,7 +7,12 @@
 // asked for once a price is awarded and shown on their own. Only rand is
 // compared, and a figure that can't be compared (a quantity that differs, an
 // order in another currency) is left blank and out of the totals, with a note
-// saying why, rather than being compared wrongly.
+// saying why, rather than being compared wrongly. An order not approved yet
+// (a draft, or one waiting for approval) is shown but not compared: its price
+// can still change (F16-5).
+//
+// Every total is over the compared lines only, so the lowest quotes less the
+// orders is the difference (F16-1).
 //
 // Sales no longer has a column: a Sales RFQ takes its material cost from these
 // same orders (sales-rfq.service.ts), so there is nothing of its own to compare.
@@ -15,9 +20,13 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
 import { lineMoney } from '../procurement/po-pricing.js';
+import { saToday } from '../../shared/dates.js';
 import { parseRange } from './consumption.service.js';
 
 const CURRENCY = 'ZAR';
+
+/** An order in these is not placed yet, so its price is not compared. */
+const NOT_PLACED: Record<string, string> = { DRAFT: 'is still a draft', PENDING_APPROVAL: 'is waiting for approval' };
 
 /** Each line brings every quote with it, so a selection larger than this is refused rather than loaded. */
 export const MAX_SAVINGS_LINES = 2000;
@@ -81,6 +90,8 @@ export interface SavingsReport {
     procurement: string; order: string; discount: string;
     procurementVsOrder: string;
     lines: number;
+    /** The lines in the totals: the rest are blank, each with a note. */
+    compared: number;
   };
 }
 
@@ -150,8 +161,12 @@ function figures(rfq: SavingsRfq, line: SavingsLine, orderLine: ReturnType<typeo
       number: po.number, status: po.status, supplier: po.supplier.name, currency: po.currency, quantity: orderLine.orderedQty.toString(),
       unitPrice: orderLine.unitPrice?.toString() ?? null, lineTotal: list, discountPercent: orderLine.discountPercent.toString(), discount: money?.discount ?? null,
     };
+    // Said on its own, beside any other reason, so an unapproved order is always marked (cubic, PR #271).
+    const notPlaced = NOT_PLACED[po.status];
+    if (notPlaced) notes.push(`Order ${po.number} ${notPlaced}, so it is not compared yet`);
     if (!list) notes.push(`Order ${po.number} has no price on this line`);
     else if (po.currency !== CURRENCY) notes.push(`Order ${po.number} is in ${po.currency}, so it is not compared`);
+    else if (notPlaced) { /* noted above */ }
     else if (!orderLine.orderedQty.equals(line.quantity)) notes.push(`Order ${po.number} is for ${orderLine.orderedQty.toString()}, the RFQ for ${line.quantity.toString()}, so they are not compared`);
     else comparable = list;
   }
@@ -168,11 +183,13 @@ export function buildSavingsReport(rfqs: SavingsRfq[], range: { from: string; to
       const notes = [...own.notes];
       const procurementLow = own.procurement.lowest;
       const procurementVsOrder = procurementLow && own.comparable ? D(procurementLow).minus(own.comparable).toFixed(2) : null;
-      if (procurementLow) totals.procurement.push(procurementLow);
-      if (own.comparable) totals.order.push(own.comparable);
-      if (procurementVsOrder) totals.procurementVsOrder.push(procurementVsOrder);
-      // Over the same lines as the order total, so the two can be read together.
-      if (own.order?.discount && own.comparable) totals.discount.push(own.order.discount);
+      // Every total over the same lines, so they can be read together (F16-1).
+      if (procurementVsOrder) {
+        totals.procurement.push(procurementLow!);
+        totals.order.push(own.comparable!);
+        totals.procurementVsOrder.push(procurementVsOrder);
+        if (own.order?.discount) totals.discount.push(own.order.discount);
+      }
       if (!rfq.purchaseOrder) notes.push('Not awarded yet, so there is no order to compare');
       return {
         rfqId: rfq.id, rfqNumber: rfq.number, rfqStatus: rfq.status, projectNumber: rfq.projectNumber, projectName: rfq.project?.name ?? null,
@@ -187,7 +204,7 @@ export function buildSavingsReport(rfqs: SavingsRfq[], range: { from: string; to
     from: range.from, to: range.to, currency: CURRENCY, rows,
     total: {
       procurement: sum(totals.procurement), order: sum(totals.order), discount: sum(totals.discount),
-      procurementVsOrder: sum(totals.procurementVsOrder), lines: rows.length,
+      procurementVsOrder: sum(totals.procurementVsOrder), lines: rows.length, compared: totals.procurementVsOrder.length,
     },
   };
 }
@@ -196,11 +213,18 @@ export const ProcurementSavingsService = {
   /**
    * The RFQs sent to suppliers in the period, drafts and cancelled ones aside.
    *
-   * @throws {ApiError} VALIDATION_ERROR for a bad period, or more lines than
-   * MAX_SAVINGS_LINES.
+   * @throws {ApiError} VALIDATION_ERROR for a bad period, one that has not
+   * started yet, or more lines than MAX_SAVINGS_LINES; NOT_FOUND for a project
+   * that doesn't exist.
    */
-  async report(q: { from?: string; to?: string; projectNumber?: string }): Promise<SavingsReport> {
+  async report(q: { from?: string; to?: string; projectNumber?: string }, now: Date = new Date()): Promise<SavingsReport> {
     const { from, to } = parseRange(q.from, q.to);
+    // Nothing has been sent after today, so a later period would read as nothing sent (F16-10).
+    if (from > saToday(now)) throw Errors.validation('That period has not started yet');
+    // A mistyped link is refused, not read as a project with nothing sent (F16-4).
+    if (q.projectNumber && !(await prisma.project.findUnique({ where: { projectNumber: q.projectNumber }, select: { projectNumber: true } }))) {
+      throw Errors.notFound('Project');
+    }
     const counted = { status: { in: ['SENT', 'AWARDED'] } } satisfies Prisma.RfqWhereInput;
     const chosen = {
       ...counted,

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-26 by="Ntokozo Maselala" body=598fe13dc8e5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=6840470c8a32 -->
 
 # Requirements catalogue
 
@@ -1353,11 +1353,16 @@ For a month, week or any range of days: per category, stock on hand, value, shar
 
 For each Procurement RFQ line sent in a period: every supplier's price, the order price before line discounts, the discount, and the difference from the lowest quote. Downloads as Excel and PDF.
 
-- Excluding VAT, in rand only. Figures that can't be compared are left blank with a note, not compared wrongly.
-- At most 2 000 lines at once.
-- Only for those who see Sales RFQs. Sales has no column: a Sales RFQ takes its material from the same quotes.
+- Excluding VAT. Only rand is compared and totalled: a quote or order in another currency is still shown, with its code, but left out of the comparison and the totals. A line whose quotes are all in another currency, or whose order is, says so in a note; one with rand quotes too is compared at its lowest rand quote.
+- An order not approved yet (a draft, or waiting for approval) is shown and marked, but not compared.
+- Every total adds up the compared lines only, and the total row says how many, so the lowest quotes less the orders is the difference.
+- At most 2 000 lines at once. A period that hasn't started, or a project that doesn't exist, is refused.
+- Only for those who see purchase orders, as the RFQs it links to; anyone else is told their role can't see it. Sales has no column and no access: a Sales RFQ takes its material from the same quotes.
+- Downloads write dates out and the PDF's time is South African; an order in another currency keeps its code in Excel, as on the page.
 
 **Where:** `modules/reporting/procurement-savings.service.ts`
+
+**Tested by** (traced by hand): `frontend src/pages/ProcurementSavings.test.tsx`, `frontend src/mock/mockRfq.test.ts`, `sales-rfqs.real-http.test.ts`
 
 ### RPT-05: Dashboard
 

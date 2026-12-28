@@ -80,8 +80,8 @@ export function useNavGroups(): NavGroup[] {
         { to: '/reports/stock-status', label: 'Stock status', icon: <Icon.Warning />, permissions: ['reports:view'] },
         { to: '/reports/consumption', label: 'Stock used', icon: <Icon.Cash />, permissions: ['reports:view'] },
         { to: '/reports/stock-report', label: 'Stock report', icon: <Icon.Doc />, permissions: ['reports:view'] },
-        // Buyers' quotes against the orders placed: for the managers who oversee margin, as before.
-        ...(PROCUREMENT_ENABLED ? [{ to: '/reports/procurement-savings', label: 'Procurement savings', icon: <Icon.Cash />, permissions: ['sales:view'] }] : []),
+        // Buyers' quotes against the orders placed: for whoever sees purchase orders, as the RFQs it links to (F16-2).
+        ...(PROCUREMENT_ENABLED ? [{ to: '/reports/procurement-savings', label: 'Procurement savings', icon: <Icon.Cash />, permissions: ['orders:view'] }] : []),
         // The history of every movement, as reports with downloads; mistakes are reversed from here.
         { to: '/movements', label: 'Movements', icon: <Icon.Activity />, permissions: ['reports:view'] },
       ],

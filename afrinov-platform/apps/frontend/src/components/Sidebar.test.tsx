@@ -59,12 +59,13 @@ describe('useNavGroups', () => {
     expect(useLabelsIn('Reports')).toEqual(['Stock status', 'Stock used', 'Stock report', 'Procurement savings', 'Movements']);
   });
 
-  it.each(['SALES', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO'])('shows Procurement savings to %s, who may see Sales prices', (role) => {
+  // For those who see purchase orders, as the RFQs it links to (F16-2).
+  it.each(['PROCUREMENT', 'APPROVER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER'])('shows Procurement savings to %s, who sees purchase orders', (role) => {
     signedIn.roles = [role];
     expect(useLabelsIn('Reports')).toContain('Procurement savings');
   });
 
-  it.each(['PROCUREMENT', 'STORE_CONTROLLER', 'VIEWER'])('keeps Procurement savings from %s, who may not see Sales prices', (role) => {
+  it.each(['SALES', 'STORE_CONTROLLER', 'VIEWER'])('keeps Procurement savings from %s, who sees no purchase orders', (role) => {
     signedIn.roles = [role];
     expect(useLabelsIn('Reports')).not.toContain('Procurement savings');
   });

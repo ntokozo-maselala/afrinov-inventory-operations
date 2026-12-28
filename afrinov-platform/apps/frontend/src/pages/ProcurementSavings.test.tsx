@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
-const { mockGet, mockDownload, pdf } = vi.hoisted(() => ({ mockGet: vi.fn(), mockDownload: vi.fn(), pdf: { available: true } }));
+const { mockGet, mockDownload, pdf, perms } = vi.hoisted(() => ({ mockGet: vi.fn(), mockDownload: vi.fn(), pdf: { available: true }, perms: { orders: true } }));
+vi.mock('../hooks/usePermissions', () => ({ usePermissions: () => ({ hasPermission: (p: string) => (p === 'orders:view' ? perms.orders : false) }) }));
+vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: ['PROCUREMENT'] } }) }));
 vi.mock('../api/client', () => ({
   api: { get: mockGet },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
@@ -26,7 +28,7 @@ const ROW = {
 const UNAWARDED = { ...ROW, rfqId: 'r-2', rfqNumber: 'AFRI-02A-1404-02-03', order: null, procurementVsOrder: null, notes: ['Not awarded yet, so there is no order to compare'] };
 const REPORT = {
   from: '2026-10-01', to: '2026-10-31', currency: 'ZAR', rows: [ROW, UNAWARDED],
-  total: { procurement: '4224.00', order: '2280.00', discount: '228.00', procurementVsOrder: '-168.00', lines: 2 },
+  total: { procurement: '2112.00', order: '2280.00', discount: '228.00', procurementVsOrder: '-168.00', lines: 2, compared: 1 },
 };
 
 const lastReportCall = () => mockGet.mock.calls.map((c) => String(c[0])).filter((p) => p.startsWith('/reports/procurement-savings')).pop()!;
@@ -41,6 +43,7 @@ beforeEach(() => {
   mockGet.mockReset().mockImplementation(async (path: string) => (path.startsWith('/projects') ? [{ projectNumber: 'AFRI-1404', name: 'Pipe spools' }] : REPORT));
   mockDownload.mockReset().mockResolvedValue(undefined);
   pdf.available = true;
+  perms.orders = true;
 });
 
 describe('Procurement savings page', () => {
@@ -64,8 +67,9 @@ describe('Procurement savings page', () => {
 
   it('adds a total row from the server\'s totals', async () => {
     renderPage();
-    const total = (await screen.findByText(/Total \(2 lines\)/)).closest('tr')!;
-    expect(within(total).getByText(/4.224/)).toBeInTheDocument();
+    // Over the compared lines only, and it says how many (F16-1).
+    const total = (await screen.findByText(/Total \(2 lines, 1 compared\)/)).closest('tr')!;
+    expect(within(total).getByText(/2.112/)).toBeInTheDocument();
     expect(within(total).getByText(/-.*168|168.*-/)).toHaveClass('text-danger-700');
   });
 
@@ -156,5 +160,56 @@ describe('Procurement savings page', () => {
     renderPage();
     await waitFor(() => expect(screen.queryByRole('table', { name: 'Procurement savings' })).not.toBeInTheDocument());
     expect(await screen.findByText(/permission/i)).toBeInTheDocument();
+  });
+
+  it('tells someone who can\'t see purchase orders so, and reads nothing (F16-3)', () => {
+    perms.orders = false;
+    renderPage();
+    expect(screen.getByText('Your role cannot see procurement savings')).toBeInTheDocument();
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  it('names a project the link gives that doesn\'t exist, rather than showing all projects (F16-4)', async () => {
+    mockGet.mockImplementation(async (path: string) => {
+      if (path.startsWith('/projects')) return [{ projectNumber: 'AFRI-1404', name: 'Pipe spools' }];
+      throw Object.assign(new Error('Project not found'), { code: 'NOT_FOUND' });
+    });
+    renderPage('/reports/procurement-savings?from=2026-10-01&to=2026-10-31&projectNumber=AFRI-9999');
+    expect(await screen.findByText('No project AFRI-9999')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Project')).toHaveValue('AFRI-9999'));
+    expect(screen.queryByRole('table', { name: 'Procurement savings' })).not.toBeInTheDocument();
+  });
+
+  it('marks an order not approved yet (F16-5)', async () => {
+    const draft = { ...ROW, order: { ...ROW.order, status: 'DRAFT' }, procurementVsOrder: null, notes: ['Order PO-1 is still a draft, so it is not compared yet'] };
+    mockGet.mockImplementation(async (path: string) => (path.startsWith('/projects') ? [] : { ...REPORT, rows: [draft] }));
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Procurement savings' });
+    expect(within(table).getByText('Draft')).toHaveClass('text-warning-700');
+    expect(within(table).getByText(/still a draft/)).toBeInTheDocument();
+  });
+
+  it('marks an unapproved order that has no price on the line (cubic, PR #271)', async () => {
+    const pending = { ...ROW, order: { ...ROW.order, status: 'PENDING_APPROVAL', unitPrice: null, lineTotal: null, discount: null }, procurementVsOrder: null, notes: [] };
+    mockGet.mockImplementation(async (path: string) => (path.startsWith('/projects') ? [] : { ...REPORT, rows: [pending] }));
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Procurement savings' });
+    expect(within(table).getByText('Waiting for approval')).toHaveClass('text-warning-700');
+  });
+
+  it('shows a quantity as the server sent it, without rounding through a number (cubic, PR #271)', async () => {
+    mockGet.mockImplementation(async (path: string) => (path.startsWith('/projects') ? [] : { ...REPORT, rows: [{ ...ROW, quantity: '12.3456', unitOfMeasure: 'kg' }] }));
+    renderPage();
+    expect(await screen.findByText('12,3456')).toHaveClass('font-mono');
+  });
+
+  it('shows the unit outside the monospace font, so litres don\'t read as ones (F16-6)', async () => {
+    mockGet.mockImplementation(async (path: string) => (path.startsWith('/projects') ? [] : { ...REPORT, rows: [{ ...ROW, quantity: '40', unitOfMeasure: 'l' }] }));
+    renderPage();
+    const qty = await screen.findByText('40');
+    expect(qty).toHaveClass('font-mono');
+    expect(qty.parentElement).toHaveTextContent('40 l');
+    expect(qty.parentElement).not.toHaveClass('font-mono');
   });
 });

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-09-004</b></td>
 <td align="center"><b><i>Information Architecture</i></b><br><i>Frontend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-14 by="Ntokozo Maselala" body=ee425444b1a9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-004 updated=2026-12-28 by="Ntokozo Maselala" body=d0982c61f9d9 -->
 
 # Information Architecture
 
@@ -35,7 +35,7 @@ Reports
  |- Stock status                  /reports/stock-status
  |- Stock used                    /reports/consumption
  |- Stock report                  /reports/stock-report
- |- Procurement savings           /reports/procurement-savings (sales:view; unless VITE_PROCUREMENT_ENABLED=false)
+ |- Procurement savings           /reports/procurement-savings (orders:view; unless VITE_PROCUREMENT_ENABLED=false)
  `- Movements                     /movements
 
 Operations
