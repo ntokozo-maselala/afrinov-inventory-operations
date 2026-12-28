@@ -2,9 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const { mockGet, mockPatch } = vi.hoisted(() => ({ mockGet: vi.fn(), mockPatch: vi.fn() }));
+const { mockGet, mockPatch, mockDel } = vi.hoisted(() => ({ mockGet: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn() }));
 vi.mock('../api/client', () => ({
-  api: { get: mockGet, patch: mockPatch },
+  api: { get: mockGet, patch: mockPatch, del: mockDel },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
 
@@ -142,7 +142,7 @@ describe('Locations page: details of a room with locations inside it', () => {
     const row = (await screen.findByText('Main Storeroom')).closest('tr')!;
     within(row).getByRole('button', { name: 'View' }).click();
     expect(await screen.findByText('Referenced by other records')).toBeInTheDocument();
-    expect(screen.getByText(/1 location\(s\) inside it/)).toBeInTheDocument();
+    expect(screen.getByText(/Other records use this location \(1 location inside it\)/)).toBeInTheDocument();
     expect(screen.getByText(/Move the locations inside it out before deleting or deactivating it\./)).toBeInTheDocument();
   });
 });
@@ -227,5 +227,108 @@ describe('Locations page: the type filter follows the link', () => {
     expect(screen.getByLabelText('where')).toHaveTextContent('?type=STOREROOM');
     fireEvent.change(screen.getByLabelText('Type'), { target: { value: '' } });
     expect(screen.getByLabelText('where')).toHaveTextContent(/^$/);
+  });
+});
+
+// Feature 19 review (F19-3 to F19-9).
+describe('Locations page: the Feature 19 findings', () => {
+  const PLACES = [
+    { id: 'ms', name: 'Main Storeroom', type: 'STOREROOM', active: true, parentId: null, parent: null, inventoryCount: 0, withinCount: 2, updatedAt: '2026-12-27T23:30:00Z' },
+    { id: 'd1', name: 'Rack D-1', code: 'D-1', type: 'RACK', active: true, parentId: 'ms', parent: { id: 'ms', name: 'Main Storeroom', type: 'STOREROOM' }, inventoryCount: 1 },
+    { id: 'd2', name: 'Rack D-2', code: 'D-2', type: 'RACK', active: true, parentId: 'ms', parent: { id: 'ms', name: 'Main Storeroom', type: 'STOREROOM' }, inventoryCount: 2 },
+    { id: 'c1', name: 'Container C1', code: 'C1', type: 'CONTAINER', active: false, parentId: null, parent: null, inventoryCount: 0 },
+  ];
+  const show = (entry = '/locations', extra: (path: string) => unknown = () => undefined) => {
+    mockGet.mockReset().mockImplementation(async (path: string) => {
+      const answer = extra(path);
+      if (answer !== undefined) return answer;
+      if (path === '/locations') return PLACES;
+      if (path.startsWith('/reports/inventory')) return { currency: 'ZAR', byLocation: [{ locationId: 'd1', inventoryValue: 720 }, { locationId: 'd2', inventoryValue: 1020 }] };
+      return [];
+    });
+    render(<MemoryRouter initialEntries={[entry]}><ToastProvider><Locations /></ToastProvider></MemoryRouter>);
+  };
+  const rowOf = async (name: string) => (await screen.findByText(name, { selector: 'span.font-medium' })).closest('tr')!;
+
+  it('shows a room with what its racks hold, and its value with theirs (F19-4)', async () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    show();
+    const room = await rowOf('Main Storeroom');
+    await waitFor(() => expect(within(room).getByText(/1\s?740,00/)).toBeInTheDocument());
+    expect(within(room).getByText('with what is inside')).toBeInTheDocument();
+  });
+
+  it('lists what is on a room and its racks in its details, with a link to Stock (F19-4)', async () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    show('/locations', (path) => path === '/locations/ms' ? {
+      ...PLACES[0], dependencyCounts: { locations: 2, goodsReceiptLines: 0, inventoryTransactions: 0, inventoryBalances: 0 },
+      stock: [
+        { materialId: 'm1', sku: 'FS-001', name: 'Hex bolts', unitOfMeasure: 'each', quantity: '120', heldForProject: null, locationId: 'd1', locationName: 'Rack D-1' },
+        { materialId: 'm2', sku: 'PPE-010', name: 'Gloves', unitOfMeasure: 'pair', quantity: '12', heldForProject: null, locationId: 'd2', locationName: 'Rack D-2' },
+      ],
+    } : undefined);
+    fireEvent.click(within(await rowOf('Main Storeroom')).getByRole('button', { name: 'View' }));
+    expect(await screen.findByText('Nothing on it; 2 items with the locations inside it')).toBeInTheDocument();
+    expect(screen.getByText('Hex bolts')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See on Stock' })).toHaveAttribute('href', '/stock?room=ms');
+  });
+
+  it('marks the code optional (F19-5)', async () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    show();
+    await rowOf('Rack D-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
+    expect(await screen.findByLabelText(/Location code/)).not.toBeRequired();
+    expect(screen.getByText(/Optional\. A short, unique identifier/)).toBeInTheDocument();
+  });
+
+  it('keeps Search, Status and Room in the link, so a reload keeps them (F19-6)', async () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    show('/locations?q=D-2&status=ACTIVE&room=ms');
+    expect(await rowOf('Rack D-2')).toBeInTheDocument();
+    expect(screen.queryByText('Rack D-1', { selector: 'span.font-medium' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Status')).toHaveValue('ACTIVE');
+    expect(screen.getByLabelText('Room')).toHaveValue('ms');
+  });
+
+  it('dates a change by the South African day, whatever the computer\'s time zone (F19-7)', async () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    show();
+    expect(within(await rowOf('Main Storeroom')).getByText('28 Dec 2026')).toBeInTheDocument();
+  });
+
+  it('shows no stock figures, and reads no report, without the stock reports (F19-8)', async () => {
+    signedIn.roles = ['HR'];
+    show();
+    await rowOf('Main Storeroom');
+    expect(screen.queryByRole('columnheader', { name: 'Inventory' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Value' })).not.toBeInTheDocument();
+    expect(screen.queryByText('With inventory')).not.toBeInTheDocument();
+    expect(screen.getByText(/shown to those who see the stock reports/)).toBeInTheDocument();
+    expect(mockGet).not.toHaveBeenCalledWith(expect.stringContaining('/reports/inventory'));
+    signedIn.roles = ['STORE_CONTROLLER'];
+  });
+
+  it('links each thing in the way of a deactivation, and advises only on what is there (F19-9)', async () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    show('/locations', (path) => path === '/locations/d2/deactivation-check' ? { blockers: [
+      { kind: 'STOCK', text: '12 pair of Gloves (PPE-010)', sku: 'PPE-010' },
+      { kind: 'APPROVAL', text: '1 adjustment here waiting for approval' },
+    ] } : undefined);
+    fireEvent.click(within(await rowOf('Rack D-2')).getByRole('button', { name: 'Deactivate' }));
+    expect(await screen.findByText('12 pair of Gloves (PPE-010)')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See stock' })).toHaveAttribute('href', '/stock?room=d2&q=PPE-010');
+    expect(screen.getByRole('link', { name: 'Decide' })).toHaveAttribute('href', '/stock/write-offs');
+    expect(screen.getByText('Issue, move or write off the stock and have the adjustments approved or rejected, then deactivate it.')).toBeInTheDocument();
+  });
+
+  it('closes the delete dialog when the delete is refused, leaving the reason (F19-3)', async () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    mockDel.mockReset().mockRejectedValue({ code: 'CONFLICT', message: 'This location cannot be deleted because other records use it (2 movements). Deactivate the location instead.' });
+    show();
+    fireEvent.click(within(await rowOf('Rack D-1')).getByRole('button', { name: 'Delete' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText(/other records use it \(2 movements\)/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Delete Rack D-1?')).not.toBeInTheDocument());
   });
 });

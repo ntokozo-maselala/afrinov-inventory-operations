@@ -283,6 +283,14 @@ Use these forms; the older spellings still work but are deprecated or removed.
   location, or works for a project, uses them so a close can't slip past it.
   A project's status decides `active` (Completed and Cancelled are inactive),
   enforced by a database check: never set `active` on its own.
+  A location is deleted only when nothing uses it: `dependencyCounts` lists
+  every table with a restricting key to locations, so a new one goes there
+  too, or its rows turn a refused delete into a database error. Deleting holds
+  the row `FOR UPDATE` before reading the project-deliveries setting, which
+  Settings holds `FOR SHARE` while naming it. A location's name and code are
+  unique in any capitals under the `afrinov:location-tree` lock (no
+  migration: the database's indexes are exact). How much each place holds
+  goes only to `view:reports` (`LocationReader`), cut on the server.
 - **An adjustment's reason sets its sign.** Damage, loss and scrap only remove
   stock, Found only adds it, Other goes either way; Found and Other need a note
   (`checkRequestedAdjustment`). The API still takes the signed quantity.

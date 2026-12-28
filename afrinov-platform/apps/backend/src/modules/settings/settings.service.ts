@@ -177,13 +177,16 @@ const UUID_OR_BLANK = (v: unknown) => {
  * Checks a setting that names a record which must exist, and returns the value
  * to store. The project receiving location has to be an active location, or
  * Receive stock would book project deliveries somewhere else without saying so
- * (Qodo, PR #146). The default unit has to be an active unit on the list, kept
+ * (Qodo, PR #146). The location's row is held FOR SHARE until the change
+ * commits, as deleting or deactivating it holds it FOR UPDATE before reading
+ * this setting, so neither can slip past the other (F19-2). Call it inside the
+ * transaction that writes the setting. The default unit has to be an active unit on the list, kept
  * under its listed code ("EA" is each), as an item's own unit is.
  */
 async function resolveReference(key: string, value: unknown, db: Prisma.TransactionClient | typeof prisma): Promise<unknown> {
   if (key === 'inventory.projectReceivingLocationId' && value !== '') {
-    const location = await db.location.findUnique({ where: { id: String(value) }, select: { active: true } });
-    if (!location?.active) throw Errors.validation('Choose an active location for project deliveries.');
+    const held = await db.$queryRaw<Array<{ active: boolean }>>`SELECT active FROM locations WHERE id = ${String(value)} FOR SHARE`;
+    if (!held[0]?.active) throw Errors.validation('Choose an active location for project deliveries.');
   }
   if (key === 'inventory.defaultUnitOfMeasure') {
     return (await checkUnitOfMeasure(String(value), db)).code;
@@ -486,13 +489,14 @@ export const SettingsService = {
     const def = getDefinition(key);
     if (!def) throw Errors.notFound('Setting');
     if (def.isEditable === false) throw Errors.forbidden(`Setting "${key}" is not editable`);
-    const coerced = await resolveReference(key, coerceAndValidate(def, rawValue), prisma);
-    const before = await prisma.setting.findUnique({ where: { key } });
-    if (!before) throw Errors.notFound('Setting');
-    const why = switchOffReason(key, before.value, coerced, reason);
+    const value = coerceAndValidate(def, rawValue);
     // The setting row and its audit record commit together, so a configuration
     // change can never be recorded without the history entry that explains it.
     const updated = await prisma.$transaction(async (tx) => {
+      const coerced = await resolveReference(key, value, tx);
+      const before = await tx.setting.findUnique({ where: { key } });
+      if (!before) throw Errors.notFound('Setting');
+      const why = switchOffReason(key, before.value, coerced, reason);
       const setting = await tx.setting.update({
         where: { key },
         data: { value: coerced as Prisma.InputJsonValue, updatedById: actorId },

@@ -7,14 +7,14 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=98a75b887957 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=39efd3abb34d -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 198 functional and 56 non-functional.
+rules it enforces and where it lives. 200 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -399,11 +399,14 @@ Where stock is held: racks, storerooms, shop floor areas, containers and off-sit
 
 ### LOC-01: Location master record
 
-A location has a name, a code, a type (Rack, Storeroom, Shop floor area, Container, Off-site), and optional address, description, contact person, phone, email and notes.
+A location has a name, an optional code, a type (Rack, Storeroom, Shop floor area, Container, Off-site), and optional address, description, contact person, phone, email and notes.
 
-- Name and code are each unique.
+- Name and code are each unique in any capitals: "rack d-1" is refused beside "Rack D-1", and code "d-1" beside "D-1". Every writer holds the afrinov:location-tree lock, so of two saves at once only one goes in; locations from before the rule aren't checked again.
+- The form marks the code optional.
 
-**Where:** `modules/inventory/location.service.ts:79-86`
+**Where:** `modules/inventory/location.service.ts: assertNameUnique, assertCodeUnique`, `frontend pages/Locations.tsx`
+
+**Tested by** (traced by hand): `locations-findings.real-http.test.ts`, `backend src/modules/inventory/location.service.test.ts`
 
 ### LOC-02: One level of nesting
 
@@ -417,27 +420,38 @@ A location may stand inside a room or area, such as rack D-1 in the Main Storero
 
 ### LOC-03: Deactivate only when clear
 
-A location is deactivated rather than deleted once used, and only when it is clear: no stock, no tool out from it, no adjustment waiting, and not where project deliveries go. A check lists what stands in the way. An inactive location takes no movements.
+A location is deactivated rather than deleted once used, and only when it is clear: no stock, no tool out from it, no adjustment waiting, and not where project deliveries go. A check lists what stands in the way, each with a link to where it is dealt with, and advice only for what is there. An inactive location takes no movements.
 
 - A room with active locations inside can't be deactivated until they are moved or deactivated.
 - A location inside an inactive room can't be reactivated until the room is.
 - A movement onto a location holds its row FOR SHARE, so a deactivation can't slip past it.
+- Stock is named by item and SKU: 30 pair of Leather gloves (PPE-010).
 
-**Where:** `modules/inventory/location.service.ts`, `GET /locations/:id/deactivation-check`, `ADR-038`
+**Where:** `modules/inventory/location.service.ts: blockersOf, adviceFor`, `GET /locations/:id/deactivation-check`, `frontend lib/locationBlockers.ts`, `ADR-038`
+
+**Tested by** (traced by hand): `closing-safely.real-http.test.ts`, `locations-findings.real-http.test.ts`, `frontend src/pages/Locations.test.tsx`
 
 ### LOC-04: Delete only what was never used
 
-A location can be deleted only when nothing is inside it and no record refers to it. Otherwise the user is told to deactivate it.
+A location can be deleted only when nothing is inside it, no record refers to it (stock, movements, receipt lines, write-off or count requests, project issue request lines, tool repairs) and project deliveries are not booked to it. Otherwise the user is told what uses it and to deactivate it instead.
 
-**Where:** `modules/inventory/location.service.ts:330-340`
+- Deleting holds the location FOR UPDATE before reading the deliveries setting, and Settings holds it FOR SHARE while naming it, so the two never cross.
+- Settings shows a saved deliveries location that no longer exists as such, not as "Choose on each delivery".
+- A refused delete closes its dialog and says why.
+
+**Where:** `modules/inventory/location.service.ts: remove, dependencyCounts`, `modules/settings/settings.service.ts: resolveReference`, `frontend pages/SettingsSections.tsx`
+
+**Tested by** (traced by hand): `locations-findings.real-http.test.ts`, `frontend src/pages/SettingsInventory.test.tsx`
 
 ### LOC-05: Who manages locations
 
-The store controller and Admin create, edit, deactivate and delete locations. Everyone signed in can see them.
+The store controller and Admin create, edit, deactivate and delete locations. Everyone signed in can see the places; how much each holds, and its value, only those who see the stock reports (view:reports): the server sends no stock figures to anyone else, and the screen says why they are missing.
 
 - Every change is written to the audit log.
 
-**Where:** `modules/inventory/material.routes.ts`
+**Where:** `modules/inventory/material.routes.ts`, `frontend pages/Locations.tsx`
+
+**Tested by** (traced by hand): `locations-findings.real-http.test.ts`, `frontend src/pages/Locations.test.tsx`
 
 ### LOC-06: Workbook spellings of a place are kept
 
@@ -446,6 +460,22 @@ Each spelling of a place the workbook used is kept as an alias of the one locati
 - A spelling means one place; the import stops if it already means another.
 
 **Where:** `location_aliases`, `ADR-048`
+
+### LOC-07: A room shows what its racks hold
+
+A room with locations inside it counts the items on it and on them together, and its value adds theirs. Its details list each stock line on it and inside it, with a link to the room on Stock.
+
+**Where:** `modules/inventory/location.service.ts: stockedWithin, getById`, `frontend pages/Locations.tsx`
+
+**Tested by** (traced by hand): `locations-findings.real-http.test.ts`, `frontend src/pages/Locations.test.tsx`
+
+### LOC-08: The list keeps its filters and checks its query
+
+Search, Type, Status and Room are kept in the address, so a reload or a shared link shows the same list. Created and Updated are South African days. GET /locations refuses an active filter other than true or false, and a room that is no location id (400).
+
+**Where:** `frontend pages/Locations.tsx`, `modules/inventory/material.routes.ts`
+
+**Tested by** (traced by hand): `locations-findings.real-http.test.ts`, `frontend src/pages/Locations.test.tsx`
 
 ## RCV: Receiving stock
 

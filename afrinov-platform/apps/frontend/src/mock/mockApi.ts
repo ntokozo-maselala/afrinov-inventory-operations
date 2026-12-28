@@ -1485,11 +1485,14 @@ function route(method: string, path: string, body?: unknown): unknown {
     const balances = computeBalances();
     return list
       .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || a.name.localeCompare(b.name))
-      .map((l) => ({
-        ...l,
-        parent: mockLocationParent(l),
-        ...mockStockedItems(balances, l.id),
-      }));
+      .map((l) => {
+        // As the server: a room with locations inside it counts their items with its own (F19-4).
+        const inside = state.locations.filter((x) => x.parentId === l.id).map((x) => x.id);
+        const within = inside.length > 0
+          ? { withinCount: new Set(balances.filter((b) => [l.id, ...inside].includes(b.locationId) && Number(b.quantity) > 0).map((b) => b.materialId)).size }
+          : {};
+        return { ...l, parent: mockLocationParent(l), ...mockStockedItems(balances, l.id), ...within };
+      });
   }
   // System audit A1: stock on it keeps a location open (tools out are kept on the server's list only).
   if (method === 'GET' && /^\/locations\/[^/]+\/deactivation-check$/.test(p)) {
@@ -1509,10 +1512,11 @@ function route(method: string, path: string, body?: unknown): unknown {
   if (method === 'POST' && p === '/locations') {
     const b = body as Partial<MockLocation> & { name?: string; type?: MockLocation['type']; code?: string };
     if (!b.name?.trim() || !b.type) throw err('VALIDATION_ERROR', 'Name and type are required');
-    if (state.locations.some((l) => l.name === b.name)) {
-      throw err('CONFLICT', `Location "${b.name}" already exists`);
+    // As the server: a name or code in any capitals is taken (F19-1).
+    if (state.locations.some((l) => l.name.toLowerCase() === b.name!.trim().toLowerCase())) {
+      throw err('CONFLICT', `Location name "${b.name.trim()}" already exists.`);
     }
-    if (b.code && state.locations.some((l) => l.code === b.code)) {
+    if (b.code?.trim() && state.locations.some((l) => (l.code ?? '').toLowerCase() === b.code!.trim().toLowerCase())) {
       throw err('CONFLICT', `Location code "${b.code}" is already in use.`);
     }
     if (b.parentId) mockAssertParent(b.parentId);
@@ -1561,14 +1565,14 @@ function route(method: string, path: string, body?: unknown): unknown {
     const next: MockLocation = { ...l };
     if (b.name !== undefined) {
       if (!b.name.trim()) throw err('VALIDATION_ERROR', 'Name is required');
-      if (state.locations.some((x) => x.id !== id && x.name === b.name)) {
-        throw err('CONFLICT', `Location "${b.name}" already exists`);
+      if (state.locations.some((x) => x.id !== id && x.name.toLowerCase() === b.name!.trim().toLowerCase())) {
+        throw err('CONFLICT', `Location name "${b.name.trim()}" already exists.`);
       }
       next.name = b.name.trim();
     }
     if (b.code !== undefined) {
       if (b.code) {
-        if (state.locations.some((x) => x.id !== id && x.code === b.code)) {
+        if (state.locations.some((x) => x.id !== id && (x.code ?? '').toLowerCase() === b.code!.trim().toLowerCase())) {
           throw err('CONFLICT', `Location code "${b.code}" is already in use.`);
         }
         next.code = b.code.trim();
@@ -1606,13 +1610,17 @@ function route(method: string, path: string, body?: unknown): unknown {
     const id = p.slice('/locations/'.length);
     const l = findLocation(id);
     if (!l) throw err('NOT_FOUND', 'Location not found');
+    // As the server: the place project deliveries are booked to stays (F19-2).
+    if (MOCK_SETTINGS['inventory.projectReceivingLocationId']?.value === id) {
+      throw err('CONFLICT', `Project deliveries are booked to ${l.name}. Choose another place for them on Settings → Inventory before deleting it.`);
+    }
     const counts = mockLocationDependencyCounts(id);
     if (counts.locations > 0) {
       throw err('CONFLICT', `${l.name} has ${counts.locations} location${counts.locations === 1 ? '' : 's'} inside it. Move them out of it before deleting it.`, { dependencies: counts });
     }
     const total = counts.goodsReceiptLines + counts.inventoryTransactions + counts.inventoryBalances;
     if (total > 0) {
-      throw err('CONFLICT', 'This location cannot be deleted because it is referenced by other records. Deactivate the location instead.', { dependencies: counts });
+      throw err('CONFLICT', 'This location cannot be deleted because other records use it. Deactivate the location instead.', { dependencies: counts });
     }
     state.locations = state.locations.filter((x) => x.id !== id);
     return { ok: true };

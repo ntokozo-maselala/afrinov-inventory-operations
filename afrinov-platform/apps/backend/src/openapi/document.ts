@@ -295,12 +295,20 @@ export const OPERATIONS: Operation[] = [
   // Locations
   {
     method: 'get', path: '/locations', tag: 'Locations', summary: 'List locations',
+    description: 'Anyone signed in reads the places. inventoryCount, heldForProjectCount and, for a room with locations inside it, '
+      + 'withinCount (the items on it and on them) are sent only to those holding view:reports.',
     query: z.object({
       q: z.string().optional(), type: locationType.optional(), active: yesNo.optional(),
-      parentId: z.string().optional().openapi({ description: 'Only the locations inside this room or area.' }),
+      parentId: z.uuid().optional().openapi({ description: 'Only the locations inside this room or area.' }),
     }),
+    errors: [400],
   },
-  { method: 'get', path: '/locations/:id', tag: 'Locations', summary: 'Get a location', errors: [404] },
+  {
+    method: 'get', path: '/locations/:id', tag: 'Locations', summary: 'Get a location',
+    description: 'With view:reports, also the stock on it and on the locations inside it (stock) and the counts; '
+      + 'dependencyCounts says which records keep it from being deleted.',
+    errors: [404],
+  },
   {
     method: 'post', path: '/locations', tag: 'Locations', summary: 'Create a location',
     permissions: [P.CreateLocation], body: createLocationSchema, success: 201, errors: [409],
@@ -318,11 +326,13 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/locations/:id/deactivation-check', tag: 'Locations', summary: 'What must be dealt with before deactivating',
-    description: 'The same list the deactivation would refuse with, for the screen to show first: `{ blockers: [{ kind, text }] }`.',
+    description: 'The same list the deactivation would refuse with, for the screen to show first: `{ blockers: [{ kind, text, sku? }] }`.',
     permissions: [P.ManageLocationStatus], errors: [404],
   },
   {
     method: 'delete', path: '/locations/:id', tag: 'Locations', summary: 'Delete a location',
+    description: 'Refused (409) while a location stands inside it, any record uses it (stock, movements, receipt lines, '
+      + 'write-off or count requests, project issue request lines, tool repairs) or project deliveries are booked to it.',
     permissions: [P.DeleteLocation], success: 204, successDescription: 'Deleted', errors: [404, 409],
   },
 
