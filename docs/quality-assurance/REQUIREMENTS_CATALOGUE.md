@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=26032fbba738 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=98a75b887957 -->
 
 # Requirements catalogue
 
@@ -288,9 +288,9 @@ An item has a SKU, name, description, category, unit of measure, Required Stock,
 - Adding an item answers 201 Created.
 - The unit must be on the units list.
 
-**Where:** `prisma/schema.prisma: Material`, `modules/inventory/material.service.ts`
+**Where:** `prisma/schema.prisma: Material`, `modules/inventory/material.service.ts`, `modules/migration/opening-balance.service.ts`
 
-**Tested by** (traced by hand): `materials-rules.real-http.test.ts`
+**Tested by** (traced by hand): `materials-rules.real-http.test.ts`, `opening-balances.real-http.test.ts`
 
 ### CAT-02: Five categories in two sections
 
@@ -369,9 +369,9 @@ Materials shows Stores, Projects and Tools tabs with filters for in stock, out o
 - The search, category and filters are kept in the address, so a link opens the same view.
 - Materials, an item and the leftovers lists (a project's and those with no project) need view:reports; someone without it is told the page is not for their role, and nothing is read.
 
-**Where:** `modules/inventory/catalogue.service.ts`, `modules/procurement/ordered-for.ts`, `frontend pages/Materials.tsx`
+**Where:** `modules/inventory/catalogue.service.ts`, `modules/procurement/ordered-for.ts`, `modules/inventory/material.routes.ts`, `frontend pages/Materials.tsx`, `frontend pages/ProjectLeftovers.tsx`
 
-**Tested by** (traced by hand): `frontend src/pages/Materials.test.tsx`, `materials-rules.real-http.test.ts`
+**Tested by** (traced by hand): `frontend src/pages/Materials.test.tsx`, `frontend src/pages/ProjectLeftovers.test.tsx`, `materials-rules.real-http.test.ts`
 
 ### CAT-11: Add the item, then receive it
 
