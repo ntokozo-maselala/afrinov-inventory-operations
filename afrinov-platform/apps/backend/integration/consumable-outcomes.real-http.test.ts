@@ -48,7 +48,7 @@ describe('consumable outcomes over real HTTP', () => {
     const disc = await api<{ id: string; trackUse: boolean }>('POST', '/materials', {
       sku: `IT-DISC-${run}`, name: `Cutting disc 230mm ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', unitCost: 40, trackUse: true,
     });
-    expect(disc.status).toBe(200);
+    expect(disc.status).toBe(201);
     expect(disc.body.trackUse).toBe(true);
     discId = disc.body.id;
     const glove = await api<{ id: string }>('POST', '/materials', { sku: `IT-GLOVE-${run}`, name: `Gloves ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'pair' });

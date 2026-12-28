@@ -33,6 +33,12 @@ describe('stockStateOf', () => {
     expect(stockStateOf([line('a', 0)])).toBe('OUT_OF_STOCK');
     expect(stockStateOf([line('a', 0, 'AFRI-1')])).toBe('OUT_OF_STOCK');
   });
+
+  it('counts a tool out on loan as in stock: it is still owned (F18-4)', () => {
+    expect(stockStateOf([line('t', 0)], 1)).toBe('IN_STOCK');
+    expect(stockStateOf([], 1)).toBe('IN_STOCK');
+    expect(summarise([item('t', 'TOOLS')], [line('t', 0)], new Map([['t', 1]])).states.IN_STOCK).toBe(1);
+  });
 });
 
 describe('summarise', () => {

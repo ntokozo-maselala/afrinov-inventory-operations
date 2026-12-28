@@ -517,7 +517,7 @@ describe('Movements page', () => {
     const line = (await screen.findByText('Item deactivated')).closest('tr')!;
     expect(within(line).getByText('No stock moved')).toBeInTheDocument();
     expect(within(line).getByText('All locations')).toBeInTheDocument();
-    expect(within(line).getByText('superseded')).toBeInTheDocument();
+    expect(within(line).getByText('Superseded')).toBeInTheDocument();
     expect(within(line).getByText('Replaced by the new range')).toBeInTheDocument();
     expect(within(line).queryByText('MaterialStatusChange')).not.toBeInTheDocument();
   });

@@ -90,7 +90,8 @@ export function useNavGroups(): NavGroup[] {
       // The lists the store's work draws on.
       title: 'Operations',
       items: [
-        { to: '/materials', label: 'Materials', icon: <Icon.Layers /> },
+        // The catalogue shows every item's stock and unit cost: for whoever sees stock (F18-2).
+        { to: '/materials', label: 'Materials', icon: <Icon.Layers />, permissions: ['reports:view'] },
         { to: '/locations', label: 'Locations', icon: <Icon.Map /> },
         { to: '/recipients', label: 'Recipients', icon: <Icon.Users /> },
         { to: '/suppliers', label: 'Suppliers', icon: <Icon.Truck /> },

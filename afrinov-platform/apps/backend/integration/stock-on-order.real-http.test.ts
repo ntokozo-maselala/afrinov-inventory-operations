@@ -39,7 +39,7 @@ describe('stock on order over real HTTP', () => {
     await letAdminSign(api);
     checker = await secondAdmin(server.port, api, run);
     const m = await api<{ id: string }>('POST', '/materials', { sku: `IT-OO-${run}`, name: `On order disc ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', requiredStock: 100 });
-    expect(m.status).toBe(200);
+    expect(m.status).toBe(201);
     materialId = m.body.id;
     const sup = await api<{ id: string }>('POST', '/suppliers', { name: `IT On-order Supplier ${run}` });
     supplierId = sup.body.id;

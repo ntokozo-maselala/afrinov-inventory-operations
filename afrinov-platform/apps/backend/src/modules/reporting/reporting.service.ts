@@ -353,7 +353,7 @@ export const ReportingService = {
         onHand: onHand.toString(),
         onLoan: onLoan.toString(),
         heldForProjects: heldForProjects.toString(),
-        stockState: stockStateOf(lines),
+        stockState: stockStateOf(lines, Number(onLoan)),
         active: m.active,
         onOrder: ordered.toString(),
         orders,

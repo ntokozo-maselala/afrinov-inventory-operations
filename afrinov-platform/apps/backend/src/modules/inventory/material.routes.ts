@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { LocationType } from '@prisma/client';
-import { MaterialService } from './material.service.js';
+import { MaterialService, NAME_MAX, SKU_MAX } from './material.service.js';
 import { STATUS_REASONS, type MaterialStatusReasonCode } from './material-status.js';
 import { CatalogueService } from './catalogue.service.js';
 import { LocationService } from './location.service.js';
@@ -15,8 +15,8 @@ import { enumFilter } from '../../shared/query-filters.js';
 import { listUnits } from '../../shared/units.js';
 
 export const createMaterialSchema = z.object({
-  sku: z.string().min(1),
-  name: z.string().min(1),
+  sku: z.string().trim().min(1).max(SKU_MAX),
+  name: z.string().trim().min(1).max(NAME_MAX),
   category: z.enum(['FASTENERS_SLUGS_INSULATION', 'TOOLING_PPE_ELECTRICAL', 'PROJECT_MATERIAL', 'CONSUMABLES', 'TOOLS']),
   unitOfMeasure: z.string().min(1),
   requiredStock: z.number().nonnegative().optional(),
@@ -35,7 +35,7 @@ export const createMaterialSchema = z.object({
 });
 
 export const updateMaterialSchema = z.object({
-  name: z.string().min(1).optional(),
+  name: z.string().trim().min(1).max(NAME_MAX).optional(),
   /** null clears it. */
   description: z.string().nullable().optional(),
   unitOfMeasure: z.string().min(1).optional(),
@@ -82,7 +82,10 @@ export const moveLeftoversSchema = z.object({
 });
 
 export async function materialRoutes(app: FastifyInstance): Promise<void> {
+  // The catalogue, with every item's unit cost, is the store's: for whoever sees
+  // stock, as Stock and Movements are (F18-2). HR and the Supervisor don't.
   app.get('/materials', { preHandler: [app.authenticate] }, async (req, reply) => {
+    await requirePermission(req, PermissionCode.ViewReports);
     const parsed = listMaterialsQuerySchema.safeParse(req.query ?? {});
     if (!parsed.success) {
       return reply.code(400).send({
@@ -110,6 +113,7 @@ export async function materialRoutes(app: FastifyInstance): Promise<void> {
   app.get('/units-of-measure', { preHandler: [app.authenticate] }, async () => listUnits(prisma));
 
   app.get('/materials/:id', { preHandler: [app.authenticate] }, async (req) => {
+    await requirePermission(req, PermissionCode.ViewReports);
     const id = (req.params as { id: string }).id;
     return MaterialService.getById(id);
   });
@@ -123,7 +127,8 @@ export async function materialRoutes(app: FastifyInstance): Promise<void> {
       });
     }
     const actorId = (req as unknown as { user: { id: string } }).user.id;
-    return MaterialService.create(parsed.data, actorId, { canSetCost: await userHasPermission(req, PermissionCode.EditUnitCost) });
+    const created = await MaterialService.create(parsed.data, actorId, { canSetCost: await userHasPermission(req, PermissionCode.EditUnitCost) });
+    return reply.code(201).send(created);
   });
 
   app.patch('/materials/:id', { preHandler: [app.authenticate] }, async (req, reply) => {
@@ -175,7 +180,11 @@ export async function materialRoutes(app: FastifyInstance): Promise<void> {
   // Projects items with no project still in stock: they aren't issued, so they
   // move to Stores (Project on the Order Roadmap, Phase 1). Their own route, so
   // no project number can be mistaken for them.
-  app.get('/materials/no-project/leftovers', { preHandler: [app.authenticate] }, async () => ProjectLeftoversService.listUnassigned());
+  // What is in stock: for whoever sees stock (F18-10).
+  app.get('/materials/no-project/leftovers', { preHandler: [app.authenticate] }, async (req) => {
+    await requirePermission(req, PermissionCode.ViewReports);
+    return ProjectLeftoversService.listUnassigned();
+  });
 
   app.post('/materials/no-project/leftovers/move', { preHandler: [app.authenticate] }, async (req, reply) => {
     await requirePermission(req, PermissionCode.EditMaterial);
@@ -195,6 +204,8 @@ export async function materialRoutes(app: FastifyInstance): Promise<void> {
 
   // A project's material still in stock: once it is closed, its leftovers to move to Stores.
   app.get('/projects/:projectNumber/leftovers', { preHandler: [app.authenticate] }, async (req) => {
+    // Stock, places and values: for whoever sees stock, as the catalogue is (F18-2).
+    await requirePermission(req, PermissionCode.ViewReports);
     const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     return ProjectLeftoversService.list(projectNumber);
   });

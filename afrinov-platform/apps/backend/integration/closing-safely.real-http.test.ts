@@ -18,7 +18,7 @@ describe('closing things safely over real HTTP', () => {
 
   const material = async (sku: string, category = 'CONSUMABLES') => {
     const res = await api<{ id: string }>('POST', '/materials', { sku: `${sku}-${run}`, name: `${sku} ${run}`, category, unitOfMeasure: 'each', unitCost: 10 });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     return res.body.id;
   };
   const rack = async (name: string) => (await api<{ id: string }>('POST', '/locations', { name: `${name} ${run}`, type: 'RACK' })).body.id;

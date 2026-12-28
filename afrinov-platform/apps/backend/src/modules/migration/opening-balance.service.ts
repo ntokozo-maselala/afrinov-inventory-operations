@@ -16,6 +16,7 @@ import { listUnits, unitCode } from '../../shared/units.js';
 import { kindsFrom, partUnitProblems } from './unit-check.js';
 import { recomputeBalance, lockInventoryBalances, storesStock } from '../../shared/inventory/balances.js';
 import { assertParent, lockLocationTree } from '../inventory/location.service.js';
+import { lockMaterialSkus } from '../inventory/material.service.js';
 import type { MappedImport } from './mapping.js';
 import { PROBLEM_TEXT } from './workbook-analysis.js';
 import type { MasterDataPlan } from './master-data.js';
@@ -99,6 +100,8 @@ export const OpeningBalanceService = {
       const actor = await tx.user.findUnique({ where: { id: actorId } });
       if (!actor || !actor.active) throw Errors.validation('The importing user does not exist or is inactive');
 
+      // The same hold as adding an item, so an item added meanwhile can't take a code in other capitals (F18-3).
+      await lockMaterialSkus(tx);
       const skus = plan.materials.map((m) => m.sku);
       const taken = await tx.material.findMany({ where: { sku: { in: skus, mode: 'insensitive' } }, select: { sku: true } });
       if (taken.length > 0) {

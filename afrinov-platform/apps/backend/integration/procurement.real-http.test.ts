@@ -100,7 +100,7 @@ describe('receiving stock over real HTTP', () => {
       category: 'CONSUMABLES',
       unitOfMeasure: 'm',
     });
-    expect(material.status).toBe(200);
+    expect(material.status).toBe(201);
     materialId = material.body.id;
 
     const location = await api<{ id: string }>('POST', '/locations', { name: `IT receiving ${run}`, type: 'STOREROOM' });
@@ -468,7 +468,7 @@ describe('receiving stock over real HTTP', () => {
       const beam = await api<{ id: string }>('POST', '/materials', {
         sku: `IT-AV-BEAM-${run}`, name: `Integration beam ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'PC', projectNumber,
       });
-      expect(beam.status).toBe(200);
+      expect(beam.status).toBe(201);
       const order = async (price: number) => {
         const res = await api<{ id: string }>('POST', '/purchase-orders', { supplierId, projectNumber, vatRate: 15, lines: [{ materialId: beam.body.id, orderedQty: 1, unitPrice: price }] });
         await api('POST', `/purchase-orders/${res.body.id}/submit`);
@@ -600,7 +600,7 @@ describe('receiving stock over real HTTP', () => {
       const beam = await api<{ id: string }>('POST', '/materials', {
         sku: `IT-PO-BEAM-${run}`, name: `Integration beam ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'PC', projectNumber: `IT-PO-${run}`,
       });
-      expect(beam.status).toBe(200);
+      expect(beam.status).toBe(201);
       const created = await api<{ id: string }>('POST', '/purchase-orders', {
         supplierId, projectNumber: `IT-PO-${run}`, shippingTerms: 'Delivered to site', penaltiesApply: true,
         lines: [{ materialId: beam.body.id, orderedQty: 2, deliveryDate: '2026-11-02' }],
@@ -662,7 +662,7 @@ describe('receiving stock over real HTTP', () => {
       const other = await api<{ id: string }>('POST', '/materials', {
         sku: `IT-PO2-${run}`, name: `Integration gland ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each',
       });
-      expect(other.status).toBe(200);
+      expect(other.status).toBe(201);
       const created = await api<PurchaseOrder>('POST', '/purchase-orders', {
         supplierId,
         lines: [{ materialId, orderedQty: 1, unitPrice: 12.5 }, { materialId: other.body.id, orderedQty: 1, unitPrice: 3 }],
@@ -780,7 +780,7 @@ describe('receiving stock over real HTTP', () => {
       const beam = await api<{ id: string }>('POST', '/materials', {
         sku: `IT-SO-BEAM-${run}`, name: `Integration beam ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'm', projectNumber,
       });
-      expect(beam.status).toBe(200);
+      expect(beam.status).toBe(201);
       beamId = beam.body.id;
       storeman = await as('STORE_CONTROLLER');
       buyer = await as('PROCUREMENT');
@@ -1119,7 +1119,7 @@ describe('receiving stock over real HTTP', () => {
           const loose = await api<{ id: string }>('POST', '/materials', {
             sku: `IT-SO-LOOSE-${run}`, name: `Integration loose plate ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'M',
           });
-          expect(loose.status).toBe(200);
+          expect(loose.status).toBe(201);
           looseId = loose.body.id;
         });
 
@@ -1207,7 +1207,7 @@ describe('receiving stock over real HTTP', () => {
           const closing = `IT-SO-CLOSE-${run}`;
           expect((await api('POST', '/projects', { projectNumber: closing, name: `IT closing project ${run}` })).status).toBe(201);
           const rod = await api<{ id: string }>('POST', '/materials', { sku: `IT-SO-ROD-${run}`, name: `Integration rod ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'M' });
-          expect(rod.status).toBe(200);
+          expect(rod.status).toBe(201);
           const po = await buyer<{ id: string }>('POST', '/purchase-orders', { supplierId, projectNumber: closing, lines: [{ materialId: rod.body.id, orderedQty: 4, unitPrice: 40 }] });
           const submitted = await buyer<{ status: string }>('POST', `/purchase-orders/${po.body.id}/submit`);
           if (submitted.body.status === 'PENDING_APPROVAL') expect((await api('POST', `/purchase-orders/${po.body.id}/approve`)).status).toBe(200);
@@ -1249,7 +1249,7 @@ describe('receiving stock over real HTTP', () => {
           const closing = `IT-SO-CLOSE2-${run}`;
           for (const p of [owner, closing]) expect((await api('POST', '/projects', { projectNumber: p, name: `IT ${p}` })).status).toBe(201);
           const bar = await api<{ id: string }>('POST', '/materials', { sku: `IT-SO-BAR-${run}`, name: `Integration bar ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'M' });
-          expect(bar.status).toBe(200);
+          expect(bar.status).toBe(201);
           // An old leftover item: tagged to the owner project.
           await prisma.material.update({ where: { id: bar.body.id }, data: { projectNumber: owner } });
           const po = await buyer<{ id: string }>('POST', '/purchase-orders', { supplierId, projectNumber: closing, lines: [{ materialId: bar.body.id, orderedQty: 3, unitPrice: 10 }] });

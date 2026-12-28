@@ -86,7 +86,7 @@ describe('Sales requests for quotation over real HTTP', () => {
     const material = await admin<{ id: string }>('POST', '/materials', {
       sku: `IT-SRFQ-${project}-${prices ? prices.join('-') : 'draft'}`, name: 'Plate', category: 'PROJECT_MATERIAL', unitOfMeasure: 'kg', projectNumber: project,
     });
-    expect(material.status).toBe(200);
+    expect(material.status).toBe(201);
     const rfq = await admin<{ id: string; lines: Array<{ id: string }> }>('POST', '/rfqs', { projectNumber: project, lines: [{ materialId: material.body.id, quantity: 10 }], supplierIds: [supplierId, otherSupplier] });
     expect(rfq.status).toBe(201);
     if (!prices) return rfq.body.id;

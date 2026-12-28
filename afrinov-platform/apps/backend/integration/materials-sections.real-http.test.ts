@@ -29,7 +29,7 @@ describe('Stores and Projects materials over real HTTP', () => {
 
   it('keeps a Projects material with its project, and lists it by section and project', async () => {
     const res = await create({ sku: `IT-SEC-PIPE-${run}`, category: 'PROJECT_MATERIAL', projectNumber });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ section: 'PROJECTS', projectNumber, project: { projectNumber } });
 
     const stores = await create({ sku: `IT-SEC-DISC-${run}`, category: 'CONSUMABLES', requiredStock: 10 });
@@ -53,7 +53,7 @@ describe('Stores and Projects materials over real HTTP', () => {
   // Project on the Order Roadmap, Phase 2: the order says which project it is for.
   it('adds a Projects material with no project, and refuses one with Required Stock', async () => {
     const noProject = await create({ sku: `IT-SEC-X1-${run}`, category: 'PROJECT_MATERIAL' });
-    expect(noProject.status).toBe(200);
+    expect(noProject.status).toBe(201);
     expect(noProject.body).toMatchObject({ section: 'PROJECTS', projectNumber: null });
     // An item and its stock aren't created in one call any more (system audit D3).
     const loc = await api<{ id: string }>('POST', '/locations', { name: `IT sections opening ${run}`, type: 'RACK' });

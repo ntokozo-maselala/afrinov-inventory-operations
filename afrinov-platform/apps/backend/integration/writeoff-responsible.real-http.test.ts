@@ -34,7 +34,7 @@ describe('who was responsible for a write-off, over real HTTP', () => {
     const material = await api<{ id: string }>('POST', '/materials', {
       sku: `WR-${run}`, name: `Write-off disc ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', unitCost: 32,
     });
-    expect(material.status).toBe(200);
+    expect(material.status).toBe(201);
     materialId = material.body.id;
     const location = await api<{ id: string }>('POST', '/locations', { name: `WR store ${run}`, type: 'STOREROOM' });
     expect(location.status).toBe(201);

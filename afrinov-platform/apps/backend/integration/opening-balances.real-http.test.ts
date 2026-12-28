@@ -68,7 +68,7 @@ describe('opening balance import against a real database', () => {
 
   it('refuses SKUs that already exist, and writes nothing, not even the projects', async () => {
     const taken = await api<{ sku: string }>('POST', '/materials', { sku: `IT-OB-TAKEN-${run}`, name: 'Taken', category: 'CONSUMABLES', unitOfMeasure: 'each' });
-    expect(taken.status).toBe(200);
+    expect(taken.status).toBe(201);
     await expect(OpeningBalanceService.import({
       plan: plan([material(`it-ob-taken-${run}`, balances()), material(`IT-OB-NEW-${run}`, balances())]),
       masterData: { projects: [{ projectNumber: `IT-OBP-ROLLBACK-${run}`, name: null }], recipients: [], suppliers: [] },

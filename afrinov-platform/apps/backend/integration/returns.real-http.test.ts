@@ -38,7 +38,7 @@ describe('returns over real HTTP', () => {
     expect((await api('POST', '/projects', { projectNumber, name: `Return project ${run}` })).status).toBe(201);
     // Project material belongs to its project.
     const m = await api<{ id: string }>('POST', '/materials', { sku: `IT-RET-${run}`, name: `Return cable ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'm', projectNumber });
-    expect(m.status).toBe(200);
+    expect(m.status).toBe(201);
     materialId = m.body.id;
     const rack = await api<{ id: string }>('POST', '/locations', { name: `IT return rack ${run}`, type: 'RACK' });
     expect(rack.status).toBe(201);

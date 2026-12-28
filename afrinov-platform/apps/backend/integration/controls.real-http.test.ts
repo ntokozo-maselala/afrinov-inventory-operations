@@ -35,7 +35,7 @@ describe('P3 controls over real HTTP', () => {
 
   const item = async (sku: string, unitCost?: number) => {
     const res = await admin<{ id: string }>('POST', '/materials', { sku: `${sku}-${run}`, name: `${sku} ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', ...(unitCost !== undefined ? { unitCost } : {}) });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     return res.body.id;
   };
   const receive = async (materialId: string, quantity: number) =>

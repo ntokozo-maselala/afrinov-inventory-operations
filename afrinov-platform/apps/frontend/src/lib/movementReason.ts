@@ -71,6 +71,16 @@ export function figureColumns(m: ReasonRow & { reversedById?: string | null }): 
 /** An adjustment's reason code as words: COUNT_VARIANCE → "count variance". */
 export const reasonLabel = (code: string | null | undefined): string | null => (code ? code.replace(/_/g, ' ').toLowerCase() : null);
 
+/**
+ * The same on a screen, where it stands alone in its cell: COUNT_VARIANCE →
+ * "Count variance", FOUND → "Found" (F18-8). The downloads keep reasonLabel,
+ * which the server's text matches.
+ */
+export const reasonWords = (code: string | null | undefined): string | null => {
+  const words = reasonLabel(code);
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : null;
+};
+
 /** Who an issue went to, or who brought something back; null for anything else. */
 export function counterparty(m: ReasonRow): string | null {
   if (!m.recipientName || m.reversesId) return null;

@@ -256,7 +256,13 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `stock-reconciliation.real-http.test.ts`.
 - **Materials counts items; Stock counts lines.** A line is an item at a location,
   so an item in two places is two lines, and an item never received has none.
-  Tools lists active tools only. Don't add these totals together, and don't count
+  Tools lists active tools only. A tool with every one out on loan is in stock
+  (pass `onLoan` to `stockStateOf`). Materials and an item need `view:reports`;
+  a new item's SKU is refused if another item has it in any capitals, under
+  `lockMaterialSkus`, which `MaterialService.create` and the opening-balance
+  import take; a new path that adds items takes it too (the seed's fixed demo
+  SKUs don't; the database's index is exact, so rows from before the rule
+  aren't checked). Don't add these totals together, and don't count
   items on a page: `catalogueTabOf`, `stockStateOf` and `summarise`
   (`src/modules/inventory/catalogue.service.ts`) are the one definition, read by
   `GET /materials/summary` and `check:catalogue` (ADR-031). The Tools tab is a
