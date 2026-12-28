@@ -228,7 +228,8 @@ export const OPERATIONS: Operation[] = [
     method: 'patch', path: '/users/:id', tag: 'Users', summary: 'Rename, (de)activate or change roles',
     permissions: [P.ManageUsers], body: updateUserSchema, errors: [404, 409],
     description: 'Refused (409) when it would leave no active Admin, would bring two or more active Admins down to one, '
-      + 'or would deactivate you or take away your own Admin role (ADR-036).',
+      + 'would deactivate you or take away your own Admin role (ADR-036), or would leave the manager of an open project '
+      + 'with no Project Manager, Director or Admin role (ADR-093).',
   },
   {
     method: 'post', path: '/users/:id/password', tag: 'Users', summary: 'Set a temporary password',
@@ -683,15 +684,17 @@ export const OPERATIONS: Operation[] = [
   { method: 'get', path: '/projects/:projectNumber', tag: 'Projects', summary: 'Get a project', errors: [404] },
   {
     method: 'post', path: '/projects', tag: 'Projects', summary: 'Create a project', permissions: [P.ManageProjects],
-    body: createProjectSchema, success: 201, errors: [409],
+    description: 'A manager is named only from the Project Manager, Director and Admin roles (400 otherwise: ADR-093).',
+    body: createProjectSchema, success: 201, errors: [400, 409],
   },
   {
     method: 'patch', path: '/projects/:projectNumber', tag: 'Projects', summary: 'Update a project',
     description: 'Status decides whether the project is active: Completed and Cancelled are inactive. Completing or cancelling it is '
       + 'refused (409) while orders are still open, requests for quotation not awarded or cancelled, tools out on loan to it or '
       + 'write-offs of its stock waiting, and, to complete it, while schedules are open (system audit E1, E2). '
-      + 'Completing or cancelling it, or changing its manager, also needs close:project or being its manager (403 otherwise: system audit E3).',
-    permissions: [P.ManageProjects], body: updateProjectSchema, errors: [403, 404, 409],
+      + 'Completing or cancelling it, or changing its manager, also needs close:project or being its manager (403 otherwise: system audit E3). '
+      + 'A new manager is named only from the Project Manager, Director and Admin roles (400 otherwise: ADR-093).',
+    permissions: [P.ManageProjects], body: updateProjectSchema, errors: [400, 403, 404, 409],
   },
   {
     method: 'get', path: '/projects/:projectNumber/closing-check', tag: 'Projects', summary: 'What must be dealt with before closing a project',
@@ -706,7 +709,7 @@ export const OPERATIONS: Operation[] = [
     permissions: [P.ManageProjects], errors: [403, 404, 409],
   },
   // Job tracking (ADR-032). Anyone signed in may read; only the project's manager,
-  // or a holder of manage:project_schedule (Admin), may change. Each change
+  // or a holder of manage:project_schedule (Admin, the Director, the Workshop Manager), may change. Each change
   // answers with the whole schedule, its steps and totals.
   {
     method: 'get', path: '/project-step-templates', tag: 'Projects', summary: 'List the step templates a schedule can start from',
@@ -755,24 +758,24 @@ export const OPERATIONS: Operation[] = [
     method: 'patch', path: '/project-schedules/:id', tag: 'Projects', summary: 'Change a schedule, or move it on',
     description: 'Status: Planning to Active once every step has its planned start and end (the plan is then locked, and each step’s '
       + 'expected dates start as its plan); Active to Done once every step is at 100%; Done back to Active; Planning or Active to Cancelled. '
-      + 'A done or cancelled schedule is otherwise read-only (409 INVALID_STATE). Admin (manage:project_schedule) or the project’s own manager.',
+      + 'A done or cancelled schedule is otherwise read-only (409 INVALID_STATE). a holder of manage:project_schedule (Admin, the Director, the Workshop Manager) or the project’s own manager.',
     permissions: [P.ManageProjectSchedule], body: updateScheduleSchema, errors: [403, 404, 409],
   },
   {
     method: 'post', path: '/project-schedules/:id/next-month', tag: 'Projects', summary: "Start a recurring job's next month",
     description: 'A new Planning schedule on the same project with this one’s steps at 0%, their plan and due date moved on a month, '
-      + 'named after its month unless a name is given. This one is unchanged. Retry-safe with an Idempotency-Key header. Admin (manage:project_schedule) or the project’s own manager.',
+      + 'named after its month unless a name is given. This one is unchanged. Retry-safe with an Idempotency-Key header. a holder of manage:project_schedule (Admin, the Director, the Workshop Manager) or the project’s own manager.',
     permissions: [P.ManageProjectSchedule], body: nextMonthSchema, success: 201, errors: [403, 404, 409],
   },
   {
     method: 'post', path: '/project-schedules/:id/replan', tag: 'Projects', summary: 'Re-plan a started schedule',
-    description: 'New planned dates for the steps given, with the reason. The old plan is kept in the audit log. Active schedules only. Admin (manage:project_schedule) or the project’s own manager.',
+    description: 'New planned dates for the steps given, with the reason. The old plan is kept in the audit log. Active schedules only. a holder of manage:project_schedule (Admin, the Director, the Workshop Manager) or the project’s own manager.',
     permissions: [P.ManageProjectSchedule], body: replanSchema, errors: [403, 404, 409],
   },
   {
     method: 'post', path: '/project-schedules/:id/steps', tag: 'Projects', summary: 'Add a step to a schedule',
     description: 'At the position given (the end by default). Once the schedule has started, the step needs its planned dates and a reason. '
-      + 'Assigned only to an active user. Retry-safe with an Idempotency-Key header. Admin (manage:project_schedule) or the project’s own manager.',
+      + 'Assigned only to an active user. Retry-safe with an Idempotency-Key header. a holder of manage:project_schedule (Admin, the Director, the Workshop Manager) or the project’s own manager.',
     permissions: [P.ManageProjectSchedule], body: addStepSchema, success: 201, errors: [403, 404, 409],
   },
   {
@@ -780,12 +783,12 @@ export const OPERATIONS: Operation[] = [
     description: 'While planning: name, position, planned dates, assignee and notes. Once started: expected dates, progress, actual dates, '
       + 'name, position, assignee and notes; the plan changes only by a re-plan. An actual end goes with progress 100 and an actual start. '
       + 'shiftLaterBy moves the expected dates of the unfinished steps after this one by that many working days. '
-      + 'Retry-safe with an Idempotency-Key header, so a replay never moves them twice. Admin (manage:project_schedule) or the project’s own manager.',
+      + 'Retry-safe with an Idempotency-Key header, so a replay never moves them twice. a holder of manage:project_schedule (Admin, the Director, the Workshop Manager) or the project’s own manager.',
     permissions: [P.ManageProjectSchedule], body: updateStepSchema, errors: [403, 404, 409],
   },
   {
     method: 'delete', path: '/project-steps/:id', tag: 'Projects', summary: 'Remove a step',
-    description: 'Once the schedule has started, needs ?reason= and keeps at least one step. Admin (manage:project_schedule) or the project’s own manager.',
+    description: 'Once the schedule has started, needs ?reason= and keeps at least one step. a holder of manage:project_schedule (Admin, the Director, the Workshop Manager) or the project’s own manager.',
     query: z.object({ reason: z.string().optional() }),
     permissions: [P.ManageProjectSchedule], errors: [403, 404, 409],
   },
@@ -811,28 +814,28 @@ export const OPERATIONS: Operation[] = [
     method: 'put', path: '/project-steps/:id/crew', tag: 'Project Control', summary: "Set a step's crew",
     description: 'The whole crew: people the store issues to (workers and contractors) with a trade, each with planned hours (more than 0, to 2 places). '
       + 'Someone taken off keeps the hours they recorded. A done or cancelled schedule, or a closed project, is read-only (409). '
-      + "Only the project's manager or Admin (manage:project_schedule). Returns the schedule. Retry-safe with an Idempotency-Key header.",
+      + "Only the project's manager or a holder of manage:project_schedule (Admin, the Director, the Workshop Manager). Returns the schedule. Retry-safe with an Idempotency-Key header.",
     body: crewSchema, errors: [403, 404, 409],
   },
   {
     method: 'put', path: '/project-steps/:id/day-off-work', tag: 'Project Control', summary: "Give out a step's weekend or closed-day work",
     description: "Everyone on the step that day, and their hours: the list replaces the day's, and empty clears it. Their job cards go out when the day begins, or at once if it has. "
       + 'Refused for a working day, a day past its deadline, someone not on the crew or a finished step (400), and for someone marked away, or whose card has been sent or already holds it (409). '
-      + "Only the project's manager or Admin (manage:project_schedule). Returns the schedule. Retry-safe with an Idempotency-Key header.",
+      + "Only the project's manager or a holder of manage:project_schedule (Admin, the Director, the Workshop Manager). Returns the schedule. Retry-safe with an Idempotency-Key header.",
     body: dayOffWorkSchema, errors: [400, 403, 404, 409],
   },
   {
     method: 'post', path: '/project-steps/:id/rework', tag: 'Project Control', summary: 'Open a finished step again for rework',
-    description: "Who redoes it, the hours it needs, and why. Only the project's manager or Admin (manage:project_schedule). Returns the schedule. Retry-safe with an Idempotency-Key header.",
+    description: "Who redoes it, the hours it needs, and why. Only the project's manager or a holder of manage:project_schedule (Admin, the Director, the Workshop Manager). Returns the schedule. Retry-safe with an Idempotency-Key header.",
     body: reworkSchema, errors: [400, 403, 404, 409],
   },
   {
     method: 'get', path: '/projects/:projectNumber/crew-candidates', tag: 'Project Control', summary: 'List who can be put on a crew',
-    description: "Active workers and contractors, with their trade. For the project's manager or Admin (manage:project_schedule).", errors: [403, 404],
+    description: "Active workers and contractors, with their trade. For the project's manager or a holder of manage:project_schedule (Admin, the Director, the Workshop Manager).", errors: [403, 404],
   },
   {
     method: 'put', path: '/project-schedules/:id/at-risk', tag: 'Project Control', summary: 'Mark a schedule at risk, or clear it',
-    description: "The project manager's own judgement, with why; null clears it. On the board and in the report; each change is in the audit log. The project's manager or Admin (manage:project_schedule).",
+    description: "The project manager's own judgement, with why; null clears it. On the board and in the report; each change is in the audit log. The project's manager or a holder of manage:project_schedule (Admin, the Director, the Workshop Manager).",
     body: atRiskSchema, errors: [403, 404, 409],
   },
   {
@@ -850,7 +853,7 @@ export const OPERATIONS: Operation[] = [
     method: 'get', path: '/capacity', tag: 'Project Control', summary: "Get a month's capacity and load",
     description: 'Capacity per person is the month\'s working days × projects.hoursPerDay; load is time recorded in the month, plus time on job cards sent and waiting, plus the hours left on each step (what each person last said is still needed, or what is left of their plan), spread over the step\'s remaining working days. '
       + 'By trade too. With salesRfqId, start and end, a job not yet won adds its hours by role over those dates, and `fits` says whether every trade it needs has room. '
-      + 'For view:time, manage:project_schedule, view:project_budget, accept:project_budget, or anyone managing an open project.',
+      + 'For view:time, view:workload, manage:project_schedule, view:project_budget, accept:project_budget, or anyone managing an open project.',
     query: capacityQuerySchema, errors: [403, 404],
   },
   {

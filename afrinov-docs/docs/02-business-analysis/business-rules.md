@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-02-004</b></td>
 <td align="center"><b><i>Business Rules</i></b><br><i>Business Analysis</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-14 by="Ntokozo Maselala" body=d9b7948b5ab4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-02-004 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=a453f3d552f7 -->
 
 # Business Rules
 
@@ -46,7 +46,7 @@ column says how the platform implements each rule today.
 | (new, no ID) | Overtime is weekday time before 07:00 or from 17:00 (1.5×), Saturday (1.5×), Sunday and public holidays (2×); more than 3 h of overtime a day or 10 h of overtime a week is flagged | Owner, 2 Dec 2026; BCEA (ADR-060) | Judged minute by minute in South African time; every figure a setting; approval fixes the split and the rules used |
 | (new, no ID) | No hours are approved without HR's clock times, with or without a job card: they are in with a clock-out, and the hours fit them less lunch | Owner, 14 Dec 2026 (ADR-074) | `clockHoldUp` for a card, `dayHoldUp` for a day recorded without one, whose stretches also fall inside them; HR's times are kept as the day's and stay while it is approved |
 | (new, no ID) | Only approved time counts | ADR-060 | Booked hours and labour spend count APPROVED days; a project isn't completed or cancelled while any day with time on it (draft, submitted or sent back) is not approved |
-| (new, no ID) | Only the project's manager or an Admin gives out work; nobody gives themselves any | Owner, 14 Dec 2026 (ADR-074) | `projectFor` on a step's crew and its weekend work; a job card refuses work added or taken off; from the job card start date no hours are recorded without a card |
+| (new, no ID) | Only the project's manager or an Admin gives out work, or the Director or the Workshop Manager standing in (ADR-093); nobody gives themselves any | Owner, 14 Dec 2026 (ADR-074); 28 Dec 2026 (ADR-093) | `projectFor` on a step's crew and its weekend work; a job card refuses work added or taken off; from the job card start date no hours are recorded without a card |
 | (new, no ID) | Every clocked hour, less lunch, is either worked on allocated work or unallocated; there is no third kind, and unallocated time changes nobody's pay | Owner, 14 Dec 2026 (ADR-074) | `cardTotals`, read by the card, Who is busy, Timesheets, the printed card and Excel; `paidSplit` never reads it |
 | (new, no ID) | A card's project hours come only from the project's plan: its crews, and the weekend or closed-day work given out on its steps | Owner, 14 Dec 2026 (ADR-074) | `workFor` reads the plan; `issue`, `addNewWork` and `giveOutDayOffWork` write the lines; nothing else does |
 | (new, no ID) | Only its own person fills in, sends or takes back a timesheet | Owner, 8 Dec 2026 (ADR-073) | `needOwn` on the card; `needOwnDay` on a day without one once job cards start |

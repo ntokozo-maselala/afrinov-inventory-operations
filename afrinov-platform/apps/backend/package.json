@@ -28,6 +28,7 @@
     "check:catalogue": "tsx --env-file-if-exists=.env scripts/check-catalogue.ts",
     "check:item-status": "tsx --env-file-if-exists=.env scripts/check-item-status.ts",
     "check:receipts": "tsx --env-file-if-exists=.env scripts/check-receipts.ts",
+    "check:project-managers": "tsx --env-file-if-exists=.env scripts/check-project-managers.ts",
     "check:performance": "tsx scripts/check-performance.ts",
     "alerts": "tsx --env-file-if-exists=.env scripts/alerts.ts",
     "import:workbook": "tsx --env-file-if-exists=.env scripts/import-workbook.ts",

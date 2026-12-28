@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=23d64c0d80b1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=e787da0f55c2 -->
 
 # Document Register
 
@@ -40,7 +40,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-02-001 | [Business Context](../../afrinov-docs/docs/02-business-analysis/business-context.md) | Business Analysis | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-02-002 | [Business Process Model (Overview)](../../afrinov-docs/docs/02-business-analysis/business-process-model.md) | Business Analysis | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-02-003 | [Business Requirements](../../afrinov-docs/docs/02-business-analysis/business-requirements.md) | Business Analysis | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-02-004 | [Business Rules](../../afrinov-docs/docs/02-business-analysis/business-rules.md) | Business Analysis | 14/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-02-004 | [Business Rules](../../afrinov-docs/docs/02-business-analysis/business-rules.md) | Business Analysis | 28/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-02-005 | [AS-IS: Current State (Excel System)](../../afrinov-docs/docs/02-business-analysis/current-state-as-is.md) | Business Analysis | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-02-006 | [Functional Requirements](../../afrinov-docs/docs/02-business-analysis/functional-requirements.md) | Business Analysis | 14/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-02-007 | [Gap Analysis: AS-IS vs TO-BE](../../afrinov-docs/docs/02-business-analysis/gap-analysis.md) | Business Analysis | 11/12/2026 | Ntokozo Maselala |
@@ -65,7 +65,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-04-008 | [Process: Supplier Management](../../afrinov-docs/docs/04-processes/supplier-management.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-009 | [Process: Tool Check-out and Check-in](../../afrinov-docs/docs/04-processes/tool-loans.md) | Business Process | 25/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-010 | [Process: Quality Control of a Project](../../afrinov-docs/docs/04-processes/quality-control.md) | Business Process | 06/12/2026 | Sbonakaliso Ngcobo |
-| AFRI-OMS-04-011 | [Process: Project Control](../../afrinov-docs/docs/04-processes/project-control.md) | Business Process | 14/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-04-011 | [Process: Project Control](../../afrinov-docs/docs/04-processes/project-control.md) | Business Process | 28/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-05-001 | [SAP Business Processes Studied](../../afrinov-docs/docs/05-sap-study/sap-business-processes.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-002 | [SAP Document Flow — What Was Studied](../../afrinov-docs/docs/05-sap-study/sap-document-flow.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-05-003 | [SAP Inventory Model — What Was Studied](../../afrinov-docs/docs/05-sap-study/sap-inventory-model.md) | SAP Study | 26/11/2026 | Ntokozo Maselala |
@@ -124,7 +124,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-12-001 | [Alerting](../../afrinov-docs/docs/12-operations/alerting.md) | Operations | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-002 | [Backup & Recovery](../../afrinov-docs/docs/12-operations/backup-and-recovery.md) | Operations | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-003 | [CI/CD](../../afrinov-docs/docs/12-operations/ci-cd.md) | Operations | 22/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-12-004 | [Deployment](../../afrinov-docs/docs/12-operations/deployment.md) | Operations | 22/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-12-004 | [Deployment](../../afrinov-docs/docs/12-operations/deployment.md) | Operations | 28/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-12-005 | [Disaster Recovery](../../afrinov-docs/docs/12-operations/disaster-recovery.md) | Operations | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-006 | [Environments](../../afrinov-docs/docs/12-operations/environments.md) | Operations | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-12-007 | [Error Handling and User Feedback](../../afrinov-docs/docs/12-operations/error-handling.md) | Operations | 11/12/2026 | Ntokozo Maselala |

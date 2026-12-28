@@ -1,7 +1,7 @@
 import { useAuth } from '../auth';
 export { isClientOnly } from '../lib/clientRole';
 
-export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER' | 'HR' | 'SUPERVISOR' | 'CLIENT';
+export type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER' | 'HR' | 'SUPERVISOR' | 'PROJECT_MANAGER' | 'CLIENT';
 
 export function useHasRole(requiredRoles: RoleName | RoleName[]): boolean {
   const { user } = useAuth();
@@ -62,7 +62,7 @@ export const PERMISSION_ROLES = {
   'inventory:count': ['STORE_CONTROLLER', 'DIRECTOR'], // adjust:inventory (a count posts its differences as adjustments)
   // The stock lists and reports: the Dashboard, Stock, Tools and the Reports pages read only routes behind it.
   // HR and Supervisor work on job cards and timesheets, and a client's person sees only their plans.
-  'reports:view': ['STORE_CONTROLLER', 'PROCUREMENT', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER'], // view:reports
+  'reports:view': ['STORE_CONTROLLER', 'PROCUREMENT', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER', 'PROJECT_MANAGER'], // view:reports
   'writeoffs:approve': ['STORE_CONTROLLER', 'DIRECTOR'], // approve:write_off (someone else's, over the limit; never their own)
   'writeoffs:view': ['STORE_CONTROLLER', 'DIRECTOR'], // approve:write_off or adjust:inventory (the Write-offs to approve page)
   // ADR-043: project material is issued on the Workshop Manager's approval; the Director stands in.
@@ -73,7 +73,7 @@ export const PERMISSION_ROLES = {
   'tools:lend': ['STORE_CONTROLLER', 'TECHNICIAN', 'DIRECTOR'], // checkout:tool, checkin:tool
   'tools:extend': ['STORE_CONTROLLER', 'DIRECTOR'], // extend:tool_loan
   'locations:manage': ['STORE_CONTROLLER', 'DIRECTOR'], // create/edit/delete:location, manage:location_status
-  'projects:manage': ['STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'SALES', 'DIRECTOR'], // manage:projects
+  'projects:manage': ['STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'SALES', 'DIRECTOR', 'PROJECT_MANAGER'], // manage:projects
   'projects:close': ['DIRECTOR'], // close:project (Admin; a project's own manager closes it too: canCloseProject)
   'recipients:manage': ['STORE_CONTROLLER', 'DIRECTOR'], // manage:recipients
   'suppliers:manage': ['STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR'], // create:supplier, edit:supplier (ADR-018)
@@ -83,7 +83,7 @@ export const PERMISSION_ROLES = {
   'stores:approve': ['PROCUREMENT_MANAGER', 'WORKSHOP_MANAGER', 'DIRECTOR'], // approve:stores_order (signing Stores orders)
   'stores:view': ['STORE_CONTROLLER', 'PROCUREMENT_MANAGER', 'WORKSHOP_MANAGER', 'DIRECTOR'], // order:stores_stock or approve:stores_order (the store's orders)
   'orders:approve': ['PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER'], // approve:purchase_order (the server decides which step of which order)
-  'orders:view': ['PROCUREMENT', 'APPROVER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER'], // view:purchase_order (project orders; the store sees its own through stores:order)
+  'orders:view': ['PROCUREMENT', 'APPROVER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'PROJECT_MANAGER'], // view:purchase_order (project orders; the store sees its own through stores:order; the Project Manager every project's, ADR-093)
   'orders:receive': ['STORE_CONTROLLER', 'DIRECTOR'], // receive:purchase_order
   'receipts:view': ['STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR'], // view:goods_receipt (the Procurement Manager sees deliveries; booking them stays with inventory:receive)
   'sales:view': ['SALES', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO'], // view:sales_rfq (what a job is priced at; buyers and the store don't see it)
@@ -92,7 +92,7 @@ export const PERMISSION_ROLES = {
   'labourRates:manage': ['WORKSHOP_MANAGER', 'DIRECTOR'], // manage:labour_rates
   'labourRates:view': ['WORKSHOP_MANAGER', 'SALES', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO'], // manage:labour_rates or view:sales_rfq
   // ADR-049: a project's Quality Control Plan. A project's own manager sees its plan too (canSeeQualityPlan).
-  'quality:view': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'CLIENT'], // view:quality; a client's person sees only their projects' plans (ADR-061)
+  'quality:view': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'PROJECT_MANAGER', 'CLIENT'], // view:quality; a client's person sees only their projects' plans (ADR-061)
   'quality:manage': ['QUALITY_ENGINEER'], // manage:quality (the data pack and its index; a plan is drafted with quality:draft and approved by role: canApproveQualityPlan)
   // ADR-055: the Quality Engineer drafts a plan, and the Workshop Manager may too.
   'quality:draft': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'], // manage:quality or contribute:quality
@@ -107,10 +107,10 @@ export const PERMISSION_ROLES = {
   'time:approve': ['WORKSHOP_MANAGER', 'DIRECTOR'], // approve:time
   'time:view': ['TIMEKEEPER', 'SUPERVISOR', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'HR'], // view:time
   // ADR-074: everyone's job cards and who is busy. Whoever manages an open project sees who is busy too (the server says: MyJobCards.seesWorkload).
-  'workload:view': ['TIMEKEEPER', 'SUPERVISOR', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO'], // view:workload
+  'workload:view': ['TIMEKEEPER', 'SUPERVISOR', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'PROJECT_MANAGER'], // view:workload
   'clock:load': ['HR', 'DIRECTOR'], // load:clock_times (job cards, ADR-073)
   // Capacity: the workshop, management, Sales and project managers (the server also lets anyone managing an open project in).
-  'capacity:view': ['TIMEKEEPER', 'SUPERVISOR', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'SALES', 'HR'], // view:time, view:project_budget or accept:project_budget
+  'capacity:view': ['TIMEKEEPER', 'SUPERVISOR', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'SALES', 'HR', 'PROJECT_MANAGER'], // view:time, view:workload, view:project_budget or accept:project_budget
   'trade:set': ['STORE_CONTROLLER', 'WORKSHOP_MANAGER', 'DIRECTOR'], // manage:recipients or manage:labour_rates
 } as const satisfies Record<string, readonly RoleName[]>;
 

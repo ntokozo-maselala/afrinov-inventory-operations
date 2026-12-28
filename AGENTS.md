@@ -56,6 +56,9 @@ inactive items still holding stock, run
 `npm run check:item-status --workspace=@afrinov/backend` (read-only).
 To see how slips were confirmed by the people collecting them, and which still
 wait, run `npm run check:receipts --workspace=@afrinov/backend` (read-only).
+To list projects whose manager doesn't hold the Project Manager, Director or
+Admin role, to settle one by one, run
+`npm run check:project-managers --workspace=@afrinov/backend` (read-only).
 To measure a running API against the performance targets (QA-08,
 `docs/engineering/QUALITY_GATES.md`), run
 `npm run check:performance --workspace=@afrinov/backend` with `PERF_API_URL`,
@@ -410,7 +413,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 123 (the Director stands in, ADR-092), 122 (the Procurement Manager buys, ADR-091), 121 (stand-ins on time, ADR-090), 109, 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 125 (the Project Manager's role, ADR-093; 124 has none), 123 (the Director stands in, ADR-092), 122 (the Procurement Manager buys, ADR-091), 121 (stand-ins on time, ADR-090), 109, 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
   82, 81, 80, 77; 107, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
   `QualityRecordKind` type, so after 80 is put back run 83, 93 and 96 again for its later values.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`
@@ -470,7 +473,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `projects.jobCardCutOff` (24:00) on the next working day. Only its own person fills it in and sends
   it. A line needs a reason only over plan (`lineProblem`), and a day that runs late needs
   its own `late_reason`; a deadline is always `cutOff(day, closed, cutOffAt)` with
-  `planSettings` (`projects.jobCardCutOff`), counted from today when a card goes out or is sent back late. A clock-out before the clock-in is never taken as the next morning's: it needs `night` from HR. No hours are approved without HR's clock times: a card waits by `clockHoldUp`, a day recorded without one by `dayHoldUp`, and HR's times can't change while either is approved (a day approved before the rule can still be given them once). Only the project's manager or Admin gives out work (ADR-074): never add a path by which
+  `planSettings` (`projects.jobCardCutOff`), counted from today when a card goes out or is sent back late. A clock-out before the clock-in is never taken as the next morning's: it needs `night` from HR. No hours are approved without HR's clock times: a card waits by `clockHoldUp`, a day recorded without one by `dayHoldUp`, and HR's times can't change while either is approved (a day approved before the rule can still be given them once). Only the project's manager, Admin, or the Director or Workshop Manager standing in (ADR-074, ADR-093), gives out work: never add a path by which
   someone gives themselves any. Weekend work is `day_off_work` (`setDayOffWork`, `giveOutDayOffWork`),
   under the `afrinov:job-cards` lock, taken before any row. Work planned that
   day joins today's card until it is sent or closed (`addNewWork`, never inside a plan's transaction). Pay is the clocked
@@ -483,6 +486,18 @@ Use these forms; the older spellings still work but are deprecated or removed.
   or progress ends with `settlePlan` (`schedule-plan.service.ts`), under the
   schedule's row lock. `overlapping` sees only ledger writes: race cards with
   `Promise.all`.
+- **Only a Project Manager, the Director or an Admin is named a project's
+  manager (ADR-093).** `checkManagerNamed` (`src/shared/project-managers.ts`)
+  refuses anyone else, with the project's row held and under the
+  `afrinov:admins` lock, and `UserService.update` won't take the last of those
+  roles from someone managing an open project. A path that sets
+  `projects.manager_id` calls it; in integration tests name a manager with the
+  `PROJECT_MANAGER` role, or write `manager_id` with Prisma to test a manager
+  named before the rule. The role sees every project's orders with prices and
+  approves nothing; the Director and the Workshop Manager stand in through
+  `manage:project_schedule`, and `audit` in `project-schedule.service.ts` marks
+  `standingIn` for anyone but the manager. After migration 108 is put back,
+  run 125 again.
 - **The server decides whose work a person sees (ADR-074).** `workloadScope`
   (`project-control/workload-scope.ts`) is the one answer: everyone's with
   `view:workload` or managing an open project, else their own, never the person a

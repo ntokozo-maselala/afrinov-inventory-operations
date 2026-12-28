@@ -80,7 +80,7 @@ describe('Project Control over real HTTP', () => {
   const workshop = () => as('workshop', 'WORKSHOP_MANAGER');
   const timekeeper = () => as('timekeeper', 'TIMEKEEPER');
   const store = () => as('store', 'STORE_CONTROLLER');
-  const manager = () => as('manager', 'VIEWER');
+  const manager = () => as('manager', 'PROJECT_MANAGER');
   /** HR's clock times, which a day waits for (ADR-074). */
   const clocked = async (recipientId: string, day: string, clockIn: string, clockOut: string, night = false) =>
     expect((await (await as('hr', 'HR')).api('PUT', `/clock-times/${day}`, { people: [{ recipientId, clockIn, clockOut, night }] })).status).toBe(200);
@@ -251,7 +251,8 @@ describe('Project Control over real HTTP', () => {
 
       expect((await pm<ApiErrorBody>('PUT', `/project-steps/${cutting!.id}/crew`, { crew: [{ recipientId: noTrade, plannedHours: 4 }] })).body.error.message).toMatch(/trade/);
       expect((await pm('PUT', `/project-steps/${cutting!.id}/crew`, { crew: [{ recipientId: machine, plannedHours: 4 }] })).status).toBe(400);
-      expect((await (await workshop()).api('PUT', `/project-steps/${cutting!.id}/crew`, { crew: [] })).status).toBe(403);
+      // The Workshop Manager may, standing in (ADR-093: project-manager-role.real-http.test.ts); the store may not.
+      expect((await (await store()).api('PUT', `/project-steps/${cutting!.id}/crew`, { crew: [] })).status).toBe(403);
     });
 
     it('refuses time on a schedule not started', async () => {

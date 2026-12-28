@@ -12,6 +12,7 @@ import { ProjectScheduleService } from './project-schedule.service.js';
 import { QualityPlanService } from '../quality/quality-plan.service.js';
 import { QualityRecordService } from '../quality/quality-record.service.js';
 import { toolsOutOn } from '../../shared/inventory/tool-loans.js';
+import { checkManagerNamed } from '../../shared/project-managers.js';
 
 export type ProjectStatus = 'PLANNING' | 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'CANCELLED';
 
@@ -199,6 +200,8 @@ export const ProjectService = {
     }
 
     const created = await prisma.$transaction(async (tx) => {
+      // Only a Project Manager, the Director or an Admin is named (ADR-093).
+      if (input.managerId) await checkManagerNamed(tx, input.managerId);
       const project = await tx.project.create({
         data: {
           projectNumber,
@@ -275,6 +278,11 @@ export const ProjectService = {
       // Who closes it, or hands it to another manager, is checked against the
       // project as it is now, held so a change of manager can't slip between.
       if (closing || managerChanging) await assertMayClose(input.projectNumber, actorId, rights, closing ? CLOSE_REFUSED : HANDOVER_REFUSED, tx);
+      // Only a Project Manager, the Director or an Admin is named (ADR-093), checked with the project's row held.
+      if (managerChanging && input.managerId) {
+        await tx.$queryRaw`SELECT 1 FROM "projects" WHERE "project_number" = ${input.projectNumber} FOR UPDATE`;
+        await checkManagerNamed(tx, input.managerId);
+      }
       // A project closes only when nothing still depends on it (system audit E1);
       // completing it also needs every schedule done or cancelled (ADR-032).
       if (input.status && isClosedStatus(input.status) && input.status !== before.status) {

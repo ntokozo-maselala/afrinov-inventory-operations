@@ -49,8 +49,9 @@ export const PermissionCode = {
   // Completing, cancelling or archiving a project: Admin, or the project's own
   // manager without it (system audit E3).
   CloseProject: 'close:project',
-  // Changing any project's schedules and steps (ADR-032). Admin only for now: a
-  // project's own manager changes that project's without it.
+  // Changing any project's schedules and steps, and giving out its work (ADR-032):
+  // Admin, and the Director and the Workshop Manager standing in for an absent
+  // Project Manager (ADR-093). A project's own manager changes that project's without it.
   ManageProjectSchedule: 'manage:project_schedule',
   ManageRecipients: 'manage:recipients',
   ManageSettings: 'manage:settings',
@@ -189,7 +190,13 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
     PermissionCode.ViewProjectBudget, PermissionCode.ViewTime, PermissionCode.ViewWorkload],
   WORKSHOP_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ManageLabourRates, PermissionCode.ViewQuality, PermissionCode.ContributeQuality, PermissionCode.ViewReports,
     // Records the crew's days, and approves those a timekeeper recorded (ADR-060).
-    PermissionCode.RecordTime, PermissionCode.ApproveTime, PermissionCode.ViewTime, PermissionCode.ViewWorkload],
+    PermissionCode.RecordTime, PermissionCode.ApproveTime, PermissionCode.ViewTime, PermissionCode.ViewWorkload,
+    // Stands in for an absent Project Manager (ADR-093): any project's schedule and work, not its money or closing.
+    PermissionCode.ManageProjectSchedule],
+  // Runs the projects they are named on (ADR-093). Across all projects: setting them up, who is busy, every
+  // order with its prices, quality and reports. Budget, schedule, work and closing stay with being named on one.
+  // Approves nothing: the Workshop Manager keeps time, project issues and quality plans.
+  PROJECT_MANAGER: [PermissionCode.ManageProjects, PermissionCode.ViewWorkload, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewQuality, PermissionCode.ViewReports],
   // Owns each project's Quality Control Plan (ADR-049): drafts it, and signs its column B (ADR-061).
   QUALITY_ENGINEER: [PermissionCode.ViewQuality, PermissionCode.ManageQuality, PermissionCode.ViewReports],
   // A client's person (ADR-061): no permissions. They see the plans of the projects an Admin gives them and sign

@@ -57,13 +57,13 @@ describe('RolePermissions', () => {
 
   it("keeps project orders and RFQs from the store controller, who sees the store's own", () => {
     const holders = (code: string) => Object.entries(RolePermissions).filter(([, p]) => (p as string[]).includes(code)).map(([role]) => role).filter((role) => role !== 'DIRECTOR').sort();
-    expect(holders(PermissionCode.ViewPurchaseOrder)).toEqual(['ADMIN', 'APPROVER', 'CEO', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'WORKSHOP_MANAGER']);
+    expect(holders(PermissionCode.ViewPurchaseOrder)).toEqual(['ADMIN', 'APPROVER', 'CEO', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'PROJECT_MANAGER', 'WORKSHOP_MANAGER']);
   });
 
   it('leaves Quality Control Plans to the Quality Engineer, seen by the workshop and management (ADR-049)', () => {
     const holders = (code: string) => Object.entries(RolePermissions).filter(([, p]) => (p as string[]).includes(code)).map(([role]) => role).filter((role) => role !== 'DIRECTOR').sort();
     expect(holders(PermissionCode.ManageQuality)).toEqual(['ADMIN', 'QUALITY_ENGINEER']);
-    expect(holders(PermissionCode.ViewQuality)).toEqual(['ADMIN', 'CEO', 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER']);
+    expect(holders(PermissionCode.ViewQuality)).toEqual(['ADMIN', 'CEO', 'PROJECT_MANAGER', 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER']);
     // Column A of the plan in force (ADR-050).
     expect(holders(PermissionCode.ContributeQuality)).toEqual(['ADMIN', 'WORKSHOP_MANAGER']);
     // Engineering's part of concessions and technical queries (ADR-051).
@@ -71,7 +71,7 @@ describe('RolePermissions', () => {
 
   it('shows who is busy to the workshop and management, not HR, and gives a Supervisor nothing but sight (ADR-074)', () => {
     const holders = (code: string) => Object.entries(RolePermissions).filter(([, p]) => (p as string[]).includes(code)).map(([role]) => role).filter((role) => role !== 'DIRECTOR').sort();
-    expect(holders(PermissionCode.ViewWorkload)).toEqual(['ADMIN', 'CEO', 'SUPERVISOR', 'TIMEKEEPER', 'WORKSHOP_MANAGER']);
+    expect(holders(PermissionCode.ViewWorkload)).toEqual(['ADMIN', 'CEO', 'PROJECT_MANAGER', 'SUPERVISOR', 'TIMEKEEPER', 'WORKSHOP_MANAGER']);
     expect(holders(PermissionCode.ViewTime)).toEqual(['ADMIN', 'CEO', 'HR', 'SUPERVISOR', 'TIMEKEEPER', 'WORKSHOP_MANAGER']);
     expect(RolePermissions.SUPERVISOR).toEqual([PermissionCode.ViewTime, PermissionCode.ViewWorkload]);
   });
@@ -92,6 +92,15 @@ describe('RolePermissions', () => {
     for (const code of [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveSalesRfq, PermissionCode.ApproveTime, PermissionCode.ViewQuality, PermissionCode.AcceptProjectBudget]) {
       expect(RolePermissions.DIRECTOR).toContain(code);
     }
+  });
+
+  it('gives the Project Manager sight across projects and no approval, and the Workshop Manager any schedule but no money or closing (ADR-093)', () => {
+    expect(RolePermissions.PROJECT_MANAGER).toEqual([PermissionCode.ManageProjects, PermissionCode.ViewWorkload, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewQuality, PermissionCode.ViewReports]);
+    expect(RolePermissions.PROJECT_MANAGER!.filter((c) => c.startsWith('approve:') || c.startsWith('accept:'))).toEqual([]);
+    const holders = (code: string) => Object.entries(RolePermissions).filter(([, p]) => (p as string[]).includes(code)).map(([role]) => role).sort();
+    expect(holders(PermissionCode.ManageProjectSchedule)).toEqual(['ADMIN', 'DIRECTOR', 'WORKSHOP_MANAGER']);
+    expect(RolePermissions.WORKSHOP_MANAGER).not.toEqual(expect.arrayContaining([PermissionCode.CloseProject]));
+    expect(RolePermissions.WORKSHOP_MANAGER).not.toEqual(expect.arrayContaining([PermissionCode.ViewProjectBudget]));
   });
 
   it('only references known permission codes', () => {

@@ -219,6 +219,8 @@ describe('usePermissions — the role check sheet', () => {
       'time:record', 'time:approve', 'time:view', 'workload:view', 'capacity:view', 'trade:set', 'reports:view'],
     // Records each worker's day for the Workshop Manager to approve (ADR-060).
     TIMEKEEPER: ['time:record', 'time:view', 'workload:view', 'capacity:view', 'reports:view'],
+    // Runs the projects they're named on (ADR-093): across all of them, who is busy, every order with prices, quality and reports.
+    PROJECT_MANAGER: ['projects:manage', 'orders:view', 'quality:view', 'workload:view', 'capacity:view', 'reports:view'],
     // Sees everyone's days and changes nothing (ADR-074); no stock reports.
     SUPERVISOR: ['time:view', 'workload:view', 'capacity:view'],
     // Loads the clock times job cards are measured against (ADR-073); not who is busy (ADR-074), nor stock reports.

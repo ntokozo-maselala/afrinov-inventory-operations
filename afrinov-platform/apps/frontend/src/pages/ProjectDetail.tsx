@@ -177,7 +177,7 @@ export function ProjectDetail() {
           </dl>
           {!canChange && (
             <p className="text-xs text-surface-500 mt-3">
-              {p.manager ? `Only ${p.manager.name}, the project's manager, or an administrator can change its schedules.` : 'Only the project’s manager or an administrator can change its schedules. This project has no manager set yet.'}
+              {p.manager ? `Only ${p.manager.name}, the project's manager, someone standing in for them or an administrator can change its schedules.` : 'Only the project’s manager, someone standing in for them or an administrator can change its schedules. This project has no manager set yet.'}
             </p>
           )}
         </section>

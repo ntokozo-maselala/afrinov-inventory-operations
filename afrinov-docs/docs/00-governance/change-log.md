@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=1774abbf7ade -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=ee8837d8df28 -->
 
 # Documentation Change Log
 
@@ -15,6 +15,7 @@
 
 | Date | Document(s) | Change | Author |
 |---|---|---|---|
+| 2026-12-28 | `00-governance/decision-log.md`, `08-api/authorization.md`, `12-operations/deployment.md`, `AGENTS.md` | ADR-093: the Project Manager's role (migrations 124 and 125): every project's orders with prices, who is busy, quality and reports, and no approvals; a manager named only from the Project Manager, Director and Admin roles, `check:project-managers` for those named before; the Workshop Manager stands in on any project's schedule and work, marked in the audit log. | Engineering |
 | 2026-12-28 | `00-governance/decision-log.md`, `04-processes/purchase-order-lifecycle.md`, `08-api/authorization.md`, `AGENTS.md` | ADR-092: the Director stands in for every role (migration 123): every permission but managing users, settings and the audit log, and, until the quality branch is in, Quality's work; and a stand-in on the Procurement Manager's signature, never giving both signatures of one order. | Engineering |
 | 2026-12-28 | `00-governance/decision-log.md`, `04-processes/purchase-order-lifecycle.md`, `08-api/authorization.md`, `09-frontend/page-inventory.md`, `AGENTS.md` | ADR-091: the Procurement Manager does all of Procurement (migration 122): the buyer's permissions, Stores orders and sight of deliveries, but not booking stock in. Nobody signs an order they raised, so one the Procurement Manager raises is signed by the CEO or the Workshop Manager standing in. | Engineering |
 | 2026-12-28 | `00-governance/decision-log.md`, `07-data/database-schema.md`, `AGENTS.md` | ADR-090: who stands in for whom is one list (`src/shared/stand-ins.ts`), read by project issue approval, order signing and time approval, with the same people as before; an approval, return or reopening of a working day or job card keeps whether the decider stood in (migration 121), shown as "(standing in)" on Timesheets, Job cards and the Excel. ADR-089 is left for the quality branch's flow test. | Engineering |

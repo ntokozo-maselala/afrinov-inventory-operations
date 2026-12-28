@@ -92,15 +92,16 @@ describe('P3 controls over real HTTP', () => {
 
   it('lets only an Admin or the project\'s manager complete or hand on a project (E3)', async () => {
     const job = `IT-P3-${run}`;
-    expect((await admin('POST', '/projects', { projectNumber: job, name: `P3 job ${run}`, status: 'ACTIVE', managerId: storeId })).status).toBe(201);
+    const pm = await user('PROJECT_MANAGER');
+    expect((await admin('POST', '/projects', { projectNumber: job, name: `P3 job ${run}`, status: 'ACTIVE', managerId: pm.id })).status).toBe(201);
     // Sales edits it, but neither closes it nor makes itself its manager.
     expect((await sales('PATCH', `/projects/${job}`, { notes: 'Client called' })).status).toBe(200);
     expect((await sales<Failure>('PATCH', `/projects/${job}`, { status: 'CANCELLED' })).status).toBe(403);
     expect((await sales<Failure>('DELETE', `/projects/${job}`)).status).toBe(403);
     expect((await sales<Failure>('PATCH', `/projects/${job}`, { managerId: salesId })).status).toBe(403);
-    expect(await prisma.project.findUniqueOrThrow({ where: { projectNumber: job } })).toMatchObject({ status: 'ACTIVE', managerId: storeId });
+    expect(await prisma.project.findUniqueOrThrow({ where: { projectNumber: job } })).toMatchObject({ status: 'ACTIVE', managerId: pm.id });
     // Its manager closes it.
-    expect((await store<{ status: string }>('PATCH', `/projects/${job}`, { status: 'COMPLETED' })).body.status).toBe('COMPLETED');
+    expect((await pm.call<{ status: string }>('PATCH', `/projects/${job}`, { status: 'COMPLETED' })).body.status).toBe('COMPLETED');
   });
 
   it('keeps a sign-in log for Admins: sign-ins, wrong passwords and sign-outs (F3)', async () => {

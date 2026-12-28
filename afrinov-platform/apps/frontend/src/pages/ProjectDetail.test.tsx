@@ -139,7 +139,7 @@ describe('ProjectDetail', () => {
     // Not the project's manager: nothing to change, and who can.
     expect(within(card).queryByRole('button', { name: 'Re-plan' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Update Engineering/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Only Thandi M, the project's manager, or an administrator/)).toBeInTheDocument();
+    expect(screen.getByText(/Only Thandi M, the project's manager, someone standing in for them or an administrator/)).toBeInTheDocument();
     expect(mockGet).not.toHaveBeenCalledWith('/projects/AFRI-1086/assignees');
   });
 

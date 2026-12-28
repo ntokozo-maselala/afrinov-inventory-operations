@@ -199,7 +199,7 @@ describe('Date ranges on Job cards over real HTTP', () => {
     const [from, to] = ['2025-12-15', '2025-12-21'];
     expect((await busy(from, to, `&recipientId=${a}`)).people[0]!.periods.every((p) => p.cardId)).toBe(true);
     // A project's manager sees who is busy, and no card.
-    const manager = await user('VIEWER');
+    const manager = await user('PROJECT_MANAGER');
     expect((await admin('POST', '/projects', { projectNumber: `DR-${run}`, name: `Ranges ${run}`, client: 'A client', status: 'ACTIVE', managerId: manager.id })).status).toBe(201);
     const theirs = (await manager.api<Workload>('GET', `/job-cards/workload?from=${from}&to=${to}&recipientId=${a}`)).body.people[0]!.periods;
     expect(theirs.map((p) => p.cardId)).toEqual([null, null, null]);

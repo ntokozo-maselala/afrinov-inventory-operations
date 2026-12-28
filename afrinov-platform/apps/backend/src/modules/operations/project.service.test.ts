@@ -17,7 +17,7 @@ type Proj = {
   createdAt: Date;
   updatedAt: Date;
 };
-type User = { id: string; name: string; email: string };
+type User = { id: string; name: string; email: string; roles: string[] };
 type AuditRow = { actorId: string; action: string; entityType: string; entityId: string };
 
 const db = {
@@ -143,6 +143,14 @@ function makePrisma(): unknown {
     qualityRecord: { count: async () => 0 },
     // The service wraps each mutation and its audit write in one transaction;
     // the mock runs the callback against the same in-memory client.
+    // Who may be named its manager (ADR-093): their roles, read under the accounts lock.
+    user: {
+      findUnique: async ({ where }: { where: { id: string } }) => {
+        const u = db.users.get(where.id);
+        return u ? { name: u.name, roles: u.roles.map((name) => ({ role: { name } })) } : null;
+      },
+    },
+    $executeRaw: async () => { db.locks += 1; return 0; },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(makePrisma()),
     // The row lock taken before counting open schedules.
     // Who manages it, read with the row held, for closing without close:project.
@@ -166,8 +174,10 @@ beforeEach(() => {
   db.waitingDays.clear();
   db.cards = [];
   db.locks = 0;
-  db.users.set('user-1', { id: 'user-1', name: 'Alice', email: 'alice@example.com' });
-  db.users.set('user-2', { id: 'user-2', name: 'Bob', email: 'bob@example.com' });
+  db.users.set('user-1', { id: 'user-1', name: 'Alice', email: 'alice@example.com', roles: ['ADMIN'] });
+  db.users.set('user-2', { id: 'user-2', name: 'Bob', email: 'bob@example.com', roles: ['PROJECT_MANAGER'] });
+  db.users.set('user-3', { id: 'user-3', name: 'Carol', email: 'carol@example.com', roles: ['SALES'] });
+  db.users.set('user-4', { id: 'user-4', name: 'Dan', email: 'dan@example.com', roles: ['DIRECTOR', 'VIEWER'] });
 });
 
 const ADMIN = { canClose: true };
@@ -312,6 +322,31 @@ describe('ProjectService', () => {
     expect((await ProjectService.update({ projectNumber: 'P-11', status: 'COMPLETED' }, 'user-2', SALES)).status).toBe('COMPLETED');
     // Reopening isn't closing.
     expect((await ProjectService.update({ projectNumber: 'P-11', status: 'ACTIVE' }, 'user-3', SALES)).status).toBe('ACTIVE');
+  });
+
+  // ADR-093: only someone whose job it is is named, as naming gives the project's money and work.
+  it('names only a Project Manager, the Director or an Admin', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    await expect(ProjectService.create({ projectNumber: 'P-20', name: 'X', managerId: 'user-3' }, 'user-1'))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: "Carol isn't a Project Manager. Give them the Project Manager role first, or name the Director or an Admin." });
+    expect(db.projects.has('P-20')).toBe(false);
+    await expect(ProjectService.create({ projectNumber: 'P-20', name: 'X', managerId: 'nobody' }, 'user-1')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    for (const [n, managerId] of [['P-21', 'user-2'], ['P-22', 'user-4'], ['P-23', 'user-1']] as const) {
+      expect((await ProjectService.create({ projectNumber: n, name: 'X', managerId }, 'user-1')).managerId).toBe(managerId);
+    }
+    // A handover is checked the same way, with the project's row held.
+    await expect(ProjectService.update({ projectNumber: 'P-21', managerId: 'user-3' }, 'user-1', ADMIN)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(db.projects.get('P-21')!.managerId).toBe('user-2');
+    db.locks = 0;
+    expect((await ProjectService.update({ projectNumber: 'P-21', managerId: 'user-4' }, 'user-1', ADMIN)).managerId).toBe('user-4');
+    expect(db.locks).toBe(2);
+  });
+
+  it('leaves a manager named before the rule in place while the rest of the project changes', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    await ProjectService.create({ projectNumber: 'P-24', name: 'X' }, 'user-1');
+    db.projects.get('P-24')!.managerId = 'user-3';
+    expect(await ProjectService.update({ projectNumber: 'P-24', name: 'Renamed', managerId: 'user-3' }, 'user-1', ADMIN)).toMatchObject({ name: 'Renamed', managerId: 'user-3' });
   });
 
   it('throws when not found', async () => {

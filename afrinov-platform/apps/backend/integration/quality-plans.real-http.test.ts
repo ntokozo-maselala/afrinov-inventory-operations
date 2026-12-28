@@ -107,7 +107,9 @@ describe('Quality Control Plans over real HTTP', () => {
     manager = pm.api;
     managerToken = pm.token;
     ({ api: storeman } = await user('storeman', ['STORE_CONTROLLER']));
-    expect((await admin('POST', '/projects', { projectNumber, name: `Hot air manifold ${run}`, client: 'Northam Platinum', status: 'ACTIVE', managerId: pm.id })).status).toBe(201);
+    expect((await admin('POST', '/projects', { projectNumber, name: `Hot air manifold ${run}`, client: 'Northam Platinum', status: 'ACTIVE' })).status).toBe(201);
+    // Named before ADR-093, without the Project Manager role: what being named gives, apart from any role.
+    await prisma.project.update({ where: { projectNumber }, data: { managerId: pm.id } });
     expect((await admin('POST', '/projects', { projectNumber: closedProject, name: `Closed job ${run}`, status: 'ACTIVE' })).status).toBe(201);
     expect((await admin('PATCH', `/projects/${closedProject}`, { status: 'CANCELLED' })).status).toBe(200);
   });

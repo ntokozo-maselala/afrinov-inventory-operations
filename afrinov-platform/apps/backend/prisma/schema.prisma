@@ -44,6 +44,8 @@ enum RoleName {
   HR
   // Sees everyone's job cards, timesheets and who is busy, and changes nothing (ADR-074).
   SUPERVISOR
+  // Runs the projects they are named on, follows every project's orders with prices, and approves nothing (ADR-093).
+  PROJECT_MANAGER
   // A client's person: signs column C of the plans of the projects they are given, and sees nothing else (ADR-061).
   CLIENT
 }

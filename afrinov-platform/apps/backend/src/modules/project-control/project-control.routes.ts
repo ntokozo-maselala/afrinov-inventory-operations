@@ -128,7 +128,7 @@ async function controlViewer(req: FastifyRequest, projectNumber: string): Promis
  * who manages an open project.
  */
 async function requireCapacityRight(req: FastifyRequest): Promise<void> {
-  for (const p of [PermissionCode.ViewTime, PermissionCode.ManageProjectSchedule, PermissionCode.ViewProjectBudget, PermissionCode.AcceptProjectBudget]) {
+  for (const p of [PermissionCode.ViewTime, PermissionCode.ViewWorkload, PermissionCode.ManageProjectSchedule, PermissionCode.ViewProjectBudget, PermissionCode.AcceptProjectBudget]) {
     if (await userHasPermission(req, p)) return;
   }
   if (await managesOpenProject(actorId(req))) return;

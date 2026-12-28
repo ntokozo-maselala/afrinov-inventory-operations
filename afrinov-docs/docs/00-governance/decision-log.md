@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=84d48a84610e -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=16e908cbdd0f -->
 
 # Architecture & Product Decision Log
 
@@ -3529,3 +3529,43 @@ Manager now wait on them too, and Sales RFQs and the store's pages open for
 them. A Director who loads a day's clock times may still approve it; nothing
 relates the two, as nothing did for HR. Rolled back by
 `prisma/rollbacks/20260101000123_director_stands_in.sql`, with the code.
+
+### ADR-093 — A Project Manager role
+**Date:** 2026-12-28 · **Status:** Accepted · Builds on ADR-032, ADR-039, ADR-060, ADR-074 and ADR-092
+
+**Context:** Afrinov has a Project Manager job, but the platform had no role
+for it: any user could be named a project's manager, and being named handed
+them the project's budget and spend, its schedule and work, and its closing
+(Role Access and Permissions, 28 Dec 2026).
+
+**Decision (owner, 28 Dec 2026):**
+- **A role of its own** (`PROJECT_MANAGER`, migrations 124 and 125). Across
+  every project: setting projects up (`manage:projects`), who is busy and
+  capacity (`view:workload`), every order with its prices
+  (`view:purchase_order`), quality plans and records (`view:quality`) and
+  reports. The budget, schedule, crews, work given out, closing and handover
+  stay with being named on a project, as before.
+- **Approves nothing.** The Workshop Manager keeps time, project issues and
+  quality plans.
+- **Only the role is named** (`shared/project-managers.ts`): a project's manager
+  holds the Project Manager, Director or Admin role (400 otherwise), checked
+  with the project's row held and under the accounts lock; someone managing an
+  open project keeps one of those roles (409 otherwise), so the gap can't
+  reopen by taking the role away.
+- **Managers named before are listed, then settled one by one.** They keep
+  their projects, and editing a project leaves its manager alone;
+  `npm run check:project-managers` (read-only) lists them.
+- **Two stand-ins for an absent Project Manager:** the Director (who holds
+  `manage:project_schedule` since ADR-092) and the Workshop Manager (given it
+  by migration 125) change any project's schedule and give out its work. The
+  Workshop Manager neither closes the project nor sees its money. A schedule
+  change by anyone but the project's manager is marked `standingIn` in its
+  audit record.
+
+**Consequences:** The Project Manager follows every project's orders on the
+Procurement step and on Orders, and sees who is busy, but not clock times,
+timesheets or a day's job cards, which need `view:time`. Capacity also opens to
+`view:workload`: of the roles holding it, only the Project Manager had no other way in. Rolled back
+by `prisma/rollbacks/20260101000125_project_manager_permissions.sql`, with the
+code (the enum value of migration 124 stays); after migration 108 is put back,
+run 125 again.
