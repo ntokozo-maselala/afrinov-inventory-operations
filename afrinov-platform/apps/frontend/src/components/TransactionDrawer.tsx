@@ -15,7 +15,7 @@ import { STATUS_TYPES } from '../lib/itemStatus';
 import { QuantityInput } from './QuantityInput';
 import { useUnits } from '../hooks/useUnits';
 import { parseQuantity } from '../lib/quantity';
-import { formatDateTime } from '../lib/format';
+import { formatSaDateTime } from '../lib/format';
 import { movementTypeLabel } from './Badge';
 
 
@@ -170,7 +170,7 @@ export function TransactionDrawer({ transaction, onClose: _onClose, onReversed, 
         <h3 className="text-h3 text-surface-900">Transaction details</h3>
         <dl className="text-sm grid grid-cols-1 sm:grid-cols-3 gap-y-2">
           <dt className="text-surface-500">When</dt>
-          <dd className="col-span-2">{formatDateTime(transaction.postedAt)}</dd>
+          <dd className="col-span-2">{formatSaDateTime(new Date(transaction.postedAt))}</dd>
           <dt className="text-surface-500">Type</dt>
           <dd className="col-span-2">{TYPE_TEXT[transaction.type] ?? movementTypeLabel(transaction.type)}{transaction.reversesId ? ' (reversal)' : transaction.reversedById ? ' (reversed)' : ''}</dd>
           <dt className="text-surface-500">Material</dt>
@@ -194,7 +194,7 @@ export function TransactionDrawer({ transaction, onClose: _onClose, onReversed, 
           {isMark && transaction.returnOf && (
             <>
               <dt className="text-surface-500">Against the issue of</dt>
-              <dd className="col-span-2">{formatDateTime(transaction.returnOf.postedAt)} · {transaction.returnOf.locationName}</dd>
+              <dd className="col-span-2">{formatSaDateTime(new Date(transaction.returnOf.postedAt))} · {transaction.returnOf.locationName}</dd>
             </>
           )}
           {transaction.dueOn && (

@@ -99,11 +99,14 @@ describe('InventoryService.issueSlips and receipts (ADR-034)', () => {
 
   it('passes over a slip with every line reversed: it has nothing to confirm (F17-6)', async () => {
     findMany
+      // iss-2's every line was reversed; iss-1 still has a live line.
       .mockResolvedValueOnce([{ issueId: 'iss-2', postedAt: at }, { issueId: 'iss-1', postedAt: at }])
-      .mockResolvedValueOnce([{ issueId: 'iss-2' }])
-      .mockResolvedValueOnce([line('tx-2', 'iss-2', 'A')]);
+      .mockResolvedValueOnce([{ issueId: 'iss-1' }])
+      .mockResolvedValueOnce([line('tx-1', 'iss-1', 'A')]);
     const slips = await InventoryService.issueSlips({ receipt: 'unconfirmed' });
-    expect(slips.map((s) => s.id)).toEqual(['iss-2']);
+    expect(slips.map((s) => s.id)).toEqual(['iss-1']);
+    // Only the live slip's lines are read.
+    expect(findMany.mock.calls[2]![0].where).toMatchObject({ issueId: { in: ['iss-1'] } });
   });
 
   it('reads on to the next batch until the page is full, starting after the last slip read', async () => {

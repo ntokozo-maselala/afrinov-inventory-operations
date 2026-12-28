@@ -37,7 +37,7 @@ import {
 import type { Material } from '../api/types';
 import { useCanViewActivity, usePermissions } from '../hooks/usePermissions';
 import { notAfter, today } from '../lib/dates';
-import { formatDate } from '../lib/format';
+import { formatDayOnly } from '../lib/format';
 import { locationLabel } from '../lib/locations';
 
 type Filter = 'recipientId' | 'locationId' | 'actorId' | 'materialId' | 'supplierId' | 'entityType' | 'q';
@@ -177,21 +177,23 @@ function MovementsReports() {
       else if (f === 'locationId') words.push(`Location: ${name(locations.data, v)}${inside ? ' and the locations inside it' : ''}`);
       else if (f === 'actorId') words.push(`Person: ${name(actors.data, v)}`);
       else if (f === 'materialId') words.push(`Item: ${itemOptions.find((o) => o.value === v)?.label ?? v}`);
+      else if (f === 'entityType') words.push(`Kind of change: ${ACTIVITY_TYPE_LABEL[v] ?? v}`);
       else if (f === 'q') words.push(`Search: "${v}"`);
     }
     return words;
   }
 
   async function download(format: DownloadFormat) {
+    const period = from === to ? formatDayOnly(from) : `${formatDayOnly(from)} to ${formatDayOnly(to)}`;
     if (report.id === 'other') {
       const words = filterWords();
-      if (format === 'pdf') await downloadOtherChangesPdf(query, { title: `Other changes, ${from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`}`, lines: words.length ? [words.join('  ·  ')] : [] });
+      if (format === 'pdf') await downloadOtherChangesPdf(query, { title: `Other changes, ${period}`, lines: words.length ? [words.join('  ·  ')] : [] });
       else await downloadOtherChanges(query);
       return;
     }
     if (format === 'pdf') {
       const words = filterWords();
-      const about = { title: `${report.label}, ${from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`}`, lines: words.length ? [words.join('  ·  ')] : [] };
+      const about = { title: `${report.label}, ${period}`, lines: words.length ? [words.join('  ·  ')] : [] };
       if (report.id === 'received') await downloadReceivedStockPdf(query, about);
       else if (report.id === 'issued') await downloadIssuedStockPdf(query, about);
       else if (report.id === 'counts') await downloadStockCountsPdf(query, about);
@@ -213,7 +215,7 @@ function MovementsReports() {
   const unknownFilter = report.filters.find((f) => {
     const v = params.get(f);
     const list = lists[f];
-    return !!v && v !== '__none__' && !!list && !list.some((o) => o.id === v);
+    return !!v && (f !== 'recipientId' || v !== '__none__') && !!list && !list.some((o) => o.id === v);
   });
   const unknownLink = unknownFilter ? UNKNOWN[unknownFilter] : undefined;
 

@@ -9,17 +9,9 @@ import { EmptyState, ErrorState } from './EmptyState';
 import { StaleDataNotice } from './StaleDataNotice';
 import { formatDateTime } from '../lib/format';
 import type { ActivityRow } from '../api/types';
+import { ACTIVITY_TYPE_LABEL } from '../lib/activityKinds';
 
-export const ACTIVITY_TYPE_LABEL: Record<string, string> = {
-  Material: 'Item',
-  Location: 'Location',
-  Rack: 'Rack',
-  Project: 'Project',
-  Recipient: 'Recipient',
-  Supplier: 'Supplier',
-  User: 'User',
-  WorkbookImport: 'Import',
-};
+export { ACTIVITY_TYPE_LABEL };
 
 export function OtherActivity({ query }: { query: string }) {
   const list = usePagedList<ActivityRow>(`/activity?${query}`, 50);

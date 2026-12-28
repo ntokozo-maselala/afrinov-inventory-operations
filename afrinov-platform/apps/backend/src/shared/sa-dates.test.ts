@@ -23,6 +23,7 @@ describe('South African days', () => {
 
   it('refuse a day the calendar has not got, and a period not started yet (F17-7)', () => {
     expect(() => dayRange('2026-02-30', undefined)).toThrow(/there is no 2026-02-30/);
+    expect(() => dayRange(undefined, '2026-02-30T00:00:00Z')).toThrow(/there is no 2026-02-30/);
     const now = new Date('2026-10-20T23:30:00.000Z'); // 21 October in South Africa
     expect(dayRange('2026-10-21', '2026-10-21', now)).toBeDefined();
     expect(() => dayRange('2026-10-22', undefined, now)).toThrow('That period has not started yet');

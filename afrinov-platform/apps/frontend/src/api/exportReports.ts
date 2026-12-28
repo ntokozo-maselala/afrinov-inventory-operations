@@ -7,7 +7,8 @@ import { api } from './client';
 import { triggerDownload } from './exportReport';
 import type { ActivityRow, CountRecord, IssueSlip, ReceiptRecord } from './types';
 import { downloadPdf, type PdfAbout } from '../lib/pdf';
-import { formatDate, formatDateTime, formatNumber } from '../lib/format';
+import { formatDate, formatDateTime, formatNumber, formatSaDateTime } from '../lib/format';
+import { ACTIVITY_TYPE_LABEL } from '../lib/activityKinds';
 import { issueStillOut, tracksUseOn } from '../lib/movementReason';
 import { describeReceipt, isConfirmed } from '../lib/receipts';
 import { saWallClock } from '../lib/dates';
@@ -185,10 +186,6 @@ export async function downloadStockCountsPdf(query: string, about: PdfAbout): Pr
 }
 
 /** What kind of record a change was to, in the page's words. Kept here so the downloads don't load the page. */
-const CHANGE_KIND: Record<string, string> = {
-  Material: 'Item', Location: 'Location', Rack: 'Rack', Project: 'Project', Recipient: 'Recipient', Supplier: 'Supplier', User: 'User', WorkbookImport: 'Import',
-};
-
 /** Other changes (GET /activity) as Excel: one row per change, as the page lists them (F17-11). */
 export async function downloadOtherChanges(query: string): Promise<void> {
   const rows = await fetchAll<ActivityRow>(`/activity?${query}`);
@@ -196,7 +193,7 @@ export async function downloadOtherChanges(query: string): Promise<void> {
     'Other changes',
     `afrinov-other-changes-${fileRange(query)}.xlsx`,
     ['When', 'Kind', 'What happened', 'By'],
-    rows.map((r) => [saWallClock(r.at), CHANGE_KIND[r.entityType] ?? r.entityType, r.summary, r.actorName]),
+    rows.map((r) => [saWallClock(r.at), ACTIVITY_TYPE_LABEL[r.entityType] ?? r.entityType, r.summary, r.actorName]),
     'Nothing was changed on these dates.',
   );
 }
@@ -209,7 +206,7 @@ export async function downloadOtherChangesPdf(query: string, about: PdfAbout): P
     lines: [...about.lines, plural(rows.length, 'change')],
     sections: [{
       columns: [{ header: 'When' }, { header: 'Kind' }, { header: 'What happened', wrap: true }, { header: 'By' }],
-      rows: rows.map((r) => [formatDateTime(r.at), CHANGE_KIND[r.entityType] ?? r.entityType, r.summary, r.actorName]),
+      rows: rows.map((r) => [formatSaDateTime(new Date(r.at)), ACTIVITY_TYPE_LABEL[r.entityType] ?? r.entityType, r.summary, r.actorName]),
       empty: 'Nothing was changed on these dates.',
     }],
   }, `afrinov-other-changes-${fileRange(query)}.pdf`);

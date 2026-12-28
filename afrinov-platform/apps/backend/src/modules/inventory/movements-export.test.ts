@@ -55,6 +55,18 @@ describe('movementsFilename (F17-10)', () => {
     expect(movementsFilename('2026-10-01', undefined, late, 'loans')).toBe('afrinov-tool-loans-2026-10-01-to-2026-10-21.xlsx');
     expect(movementsFilename(undefined, undefined, late, 'unknown')).toBe('afrinov-movements-2026-10-21.xlsx');
   });
+
+  it('gives every report the download route takes a name of its own', () => {
+    const now = new Date('2026-10-21T08:00:00.000Z');
+    const names = Object.fromEntries((['issued', 'transfers', 'writeoffs', 'loans', 'returned'] as const).map((r) => [r, movementsFilename('2026-10-01', '2026-10-07', now, r)]));
+    expect(names).toEqual({
+      issued: 'afrinov-issued-stock-2026-10-01-to-2026-10-07.xlsx',
+      transfers: 'afrinov-transfers-2026-10-01-to-2026-10-07.xlsx',
+      writeoffs: 'afrinov-write-offs-2026-10-01-to-2026-10-07.xlsx',
+      loans: 'afrinov-tool-loans-2026-10-01-to-2026-10-07.xlsx',
+      returned: 'afrinov-returned-stock-2026-10-01-to-2026-10-07.xlsx',
+    });
+  });
 });
 
 describe('buildMovementsXlsx', () => {
@@ -65,6 +77,15 @@ describe('buildMovementsXlsx', () => {
     expect((sheet.getCell('A5').value as Date).toISOString()).toBe('2026-10-20T10:00:00.000Z');
     expect(sheet.getRow(5).getCell(13).value).toBe('Stock count');
     expect(sheet.getRow(6).getCell(13).value || '').toBe('');
+  });
+
+  it('puts a kind of record it has no words for in words all the same, and a return by its issue in South African time', async () => {
+    const sheet = await sheetOf([
+      movement('ISSUE', { referenceType: 'SupplierReturn' }),
+      movement('RETURN', { returnOf: { id: 'tx-1', postedAt: '2026-09-30T22:30:00.000Z', issueId: 'iss-1', locationName: 'Rack A' } }),
+    ]);
+    expect(sheet.getRow(5).getCell(13).value).toBe('Supplier return');
+    expect(sheet.getRow(6).getCell(13).value).toBe('Return on the issue of 01 Oct 2026, 00:30 from Rack A');
   });
 
   it('uses the check-out and check-in labels for tool movements', async () => {

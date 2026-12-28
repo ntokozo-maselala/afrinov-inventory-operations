@@ -220,6 +220,8 @@ describe('Movements page', () => {
     const [sheet, older, clean] = await screen.findAllByRole('region', { name: 'Count at Boiler Shop' });
     const disc = within(sheet!).getByText('DISC-115').closest('tr')!;
     expect([...disc.querySelectorAll('td')].slice(1).map((td) => td.textContent)).toEqual(['9 each', '7 each', '-2', '2 cracked']);
+    // The unit sits in the ordinary font beside the figure, so 2 l is never read as 2 1.
+    expect([...disc.querySelectorAll('td')].slice(1, 3).map((td) => td.querySelector('span.font-sans')?.textContent)).toEqual(['each', 'each']);
     expect(within(within(sheet!).getByText('GLOVE-L').closest('tr')!).getByText('✓')).toBeInTheDocument();
     // Feature 08, F08-2: part-units with a decimal comma, as the rest of the app shows them.
     expect([...within(sheet!).getByText('ROD').closest('tr')!.querySelectorAll('td')].slice(1, 4).map((td) => td.textContent)).toEqual(['12,5 kg', '12,25 kg', '-0,25']);
@@ -332,6 +334,7 @@ describe('Movements page', () => {
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(5);
     expect(cells(rows[0]!).slice(1)).toEqual(['Boiler Shop', 'DISC-115 Cutting disc', '9 each', '7 each', '-2', '2 cracked', 'Vusi']);
+    expect(rows[0]!.querySelectorAll('td')[3]!.querySelector('span.font-sans')?.textContent).toBe('each');
     expect(cells(rows[1]!)[5]).toBe('✓');
     expect(cells(rows[2]!).slice(3, 6)).toEqual(['12,5 kg', '12,25 kg', '-0,25']);
     expect(cells(rows[3]!).slice(2, 6)).toEqual(['DISC-115 Cutting disc', '—', '—', '-2 each']);
@@ -393,6 +396,24 @@ describe('Movements page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
     await waitFor(() => expect(exports.other).toHaveBeenCalledWith('from=2026-10-12&to=2026-10-12'));
+  });
+
+  it('downloads Other changes as a PDF that names its day and the kind of change chosen (F17-11)', async () => {
+    perms.activity = true;
+    for (const f of Object.values(exports)) f.mockReset().mockResolvedValue(undefined);
+    renderAt('/movements?report=other&from=2026-10-12&entityType=Material');
+    await screen.findByRole('link', { name: 'Added item WSHR-16 Flat washer' });
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'PDF (.pdf)' }));
+    await waitFor(() => expect(exports.otherPdf).toHaveBeenCalledWith(
+      'from=2026-10-12&to=2026-10-12&entityType=Material',
+      { title: 'Other changes, 12 Oct 2026', lines: ['Kind of change: Item'] },
+    ));
+  });
+
+  it('says a link names a supplier the system does not have, even one spelt as the no-recipient choice', async () => {
+    renderAt('/movements?report=received&supplierId=__none__');
+    expect(await screen.findByText('No such supplier')).toBeInTheDocument();
   });
 
   it('downloads the chosen report as a PDF that names its dates and filters', async () => {

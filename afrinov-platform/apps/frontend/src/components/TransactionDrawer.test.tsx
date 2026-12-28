@@ -13,7 +13,6 @@ vi.mock('../hooks/usePermissions', () => ({
 }));
 
 const { TransactionDrawer } = await import('./TransactionDrawer');
-const { formatDateTime } = await import('../lib/format');
 
 const issue = {
   id: 'tx-1',
@@ -45,7 +44,8 @@ describe('TransactionDrawer', () => {
 
   it('shows when in South African day order and the type in words, saying a reversed line is reversed (F17-5)', () => {
     renderDrawer({ reversedById: 'tx-2', type: 'ADJUSTMENT', quantity: '-1' });
-    expect(screen.getByText(formatDateTime('2026-10-01T08:00:00Z'))).toBeInTheDocument();
+    // 08:00 UTC is 10:00 in South Africa, wherever the browser is.
+    expect(screen.getByText('01 Oct 2026, 10:00')).toBeInTheDocument();
     expect(screen.queryByText(/ADJUSTMENT/)).not.toBeInTheDocument();
     expect(screen.getByText('Adjustment (reversed)')).toBeInTheDocument();
   });

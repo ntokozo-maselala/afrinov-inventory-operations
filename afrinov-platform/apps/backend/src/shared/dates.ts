@@ -62,7 +62,9 @@ const realDay = (day: string): boolean => {
 };
 
 function parseTime(value: string, name: string): Date {
-  if (DAY.test(value) && !realDay(value)) throw Errors.validation(`Invalid ${name} date: there is no ${value}`);
+  // A time carries its day first, so 2026-02-30T00:00Z is refused as 2026-02-30 is.
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(value)?.[0];
+  if (day && !realDay(day)) throw Errors.validation(`Invalid ${name} date: there is no ${day}`);
   const d = DAY.test(value) ? saDayStart(value) : new Date(value);
   if (Number.isNaN(d.getTime())) throw Errors.validation(`Invalid ${name} date`);
   return d;

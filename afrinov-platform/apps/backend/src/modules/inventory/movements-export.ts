@@ -88,7 +88,7 @@ export function reasonText(m: Pick<MovementRow, 'type' | 'quantity' | 'reasonCod
 const QTY = '#,##0.####';
 
 /** Each report's name in a file name, so two reports never download under one name (F17-10). Kept in step with the frontend's exportMovements.ts. */
-export const REPORT_FILE_NAME: Record<string, string> = { transfers: 'transfers', writeoffs: 'write-offs', loans: 'tool-loans', returned: 'returned-stock' };
+export const REPORT_FILE_NAME: Record<string, string> = { issued: 'issued-stock', transfers: 'transfers', writeoffs: 'write-offs', loans: 'tool-loans', returned: 'returned-stock' };
 
 export function movementsFilename(from: string | undefined, to: string | undefined, now: Date, report?: string): string {
   const today = saToday(now);
@@ -110,11 +110,14 @@ const REFERENCE_WORDS: Record<string, string> = {
   [STATUS_CHANGE_REFERENCE]: '',
 };
 
-/** What the reference column says: the receipt's supplier and delivery note, or the kind of record. */
+/** A kind of record not in REFERENCE_WORDS, in words all the same: SupplierReturn reads "Supplier return", so nothing is hidden. */
+const referenceWords = (type: string): string => REFERENCE_WORDS[type] ?? type.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/(?<= )[A-Z]/g, (c) => c.toLowerCase());
+
+/** What the reference column says: the receipt's supplier and delivery note, or the kind of record. Word for word as the page's referenceText. */
 function reference(m: MovementRow): string {
   if (m.receiptNumber) return [m.receiptNumber, m.supplierName, m.deliveryRef].filter(Boolean).join(' · ');
   if (m.returnOf) return `${m.type === 'RETURN' ? 'Return' : 'Mark'} on the issue of ${saDateTimeText(new Date(m.returnOf.postedAt))} from ${m.returnOf.locationName}`;
-  return m.referenceType ? REFERENCE_WORDS[m.referenceType] ?? '' : '';
+  return m.referenceType ? referenceWords(m.referenceType) : '';
 }
 
 /** When a tool loan is due, as its row tells it: agreed at check-out, as it stood at check-in, or the change. */
