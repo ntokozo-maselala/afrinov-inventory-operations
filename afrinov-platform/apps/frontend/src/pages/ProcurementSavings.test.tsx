@@ -190,6 +190,20 @@ describe('Procurement savings page', () => {
     expect(within(table).getByText(/still a draft/)).toBeInTheDocument();
   });
 
+  it('marks an unapproved order that has no price on the line (cubic, PR #271)', async () => {
+    const pending = { ...ROW, order: { ...ROW.order, status: 'PENDING_APPROVAL', unitPrice: null, lineTotal: null, discount: null }, procurementVsOrder: null, notes: [] };
+    mockGet.mockImplementation(async (path: string) => (path.startsWith('/projects') ? [] : { ...REPORT, rows: [pending] }));
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Procurement savings' });
+    expect(within(table).getByText('Waiting for approval')).toHaveClass('text-warning-700');
+  });
+
+  it('shows a quantity as the server sent it, without rounding through a number (cubic, PR #271)', async () => {
+    mockGet.mockImplementation(async (path: string) => (path.startsWith('/projects') ? [] : { ...REPORT, rows: [{ ...ROW, quantity: '12.3456', unitOfMeasure: 'kg' }] }));
+    renderPage();
+    expect(await screen.findByText('12,3456')).toHaveClass('font-mono');
+  });
+
   it('shows the unit outside the monospace font, so litres don\'t read as ones (F16-6)', async () => {
     mockGet.mockImplementation(async (path: string) => (path.startsWith('/projects') ? [] : { ...REPORT, rows: [{ ...ROW, quantity: '40', unitOfMeasure: 'l' }] }));
     renderPage();

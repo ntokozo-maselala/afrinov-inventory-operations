@@ -5,7 +5,7 @@ import { Prisma } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { MAX_SAVINGS_LINES, ProcurementSavingsService, buildSavingsReport, type SavingsRfq } from './procurement-savings.service.js';
 import { buildSavingsXlsx, moneyText, savingsFilename } from './procurement-savings-export.js';
-import { saDateTimeText } from '../../shared/dates.js';
+import { pdfText } from '../../test-support/pdf-text.js';
 import { buildSavingsPdf } from './procurement-savings-pdf.js';
 
 const { count, findMany, findProject } = vi.hoisted(() => ({ count: vi.fn(), findMany: vi.fn(), findProject: vi.fn() }));
@@ -121,6 +121,13 @@ describe('Procurement savings report', () => {
     expect(Number(r.total.procurement) - Number(r.total.order)).toBe(Number(r.total.procurementVsOrder));
   });
 
+  it('marks an order not approved yet beside any other reason it isn\'t compared (cubic, PR #271)', () => {
+    const r = build([rfq([line()], { purchaseOrder: order([orderLine()], { status: 'DRAFT', currency: 'USD' }) })]);
+    expect(r.rows[0]!.notes).toEqual(['Order PO-1 is still a draft, so it is not compared yet', 'Order PO-1 is in USD, so it is not compared']);
+    const unpriced = build([rfq([line()], { purchaseOrder: order([orderLine({ unitPrice: null })], { status: 'PENDING_APPROVAL' }) })]);
+    expect(unpriced.rows[0]!.notes).toEqual(['Order PO-1 is waiting for approval, so it is not compared yet', 'Order PO-1 has no price on this line']);
+  });
+
   it('shows an order not approved yet but does not compare it (F16-5)', () => {
     for (const [status, words] of [['DRAFT', 'is still a draft'], ['PENDING_APPROVAL', 'is waiting for approval']] as const) {
       const r = build([rfq([line()], { purchaseOrder: order([orderLine()], { status }) })]);
@@ -204,9 +211,10 @@ describe('Procurement savings report', () => {
 
   it('dates the PDF in words and stamps it in South African time (F16-8)', async () => {
     const pdf = await buildSavingsPdf(build([rfq([line()])]), { scope: 'All projects', generatedAt: new Date('2026-11-30T22:30:00Z') });
-    const text = pdf.toString('latin1');
-    expect(text).toContain('Procurement savings, 1 November 2026 to 30 November 2026');
-    expect(saDateTimeText(new Date('2026-11-30T22:30:00Z'))).toBe('01 Dec 2026, 00:30');
+    const text = pdfText(pdf);
+    expect(text).toContain('Period: 1 November 2026 to 30 November 2026');
+    expect(text).toContain('Generated 01 Dec 2026, 00:30');
+    expect(text).not.toContain('UTC');
   });
 
   it('downloads as an A4 landscape PDF, running onto more pages as it needs', async () => {

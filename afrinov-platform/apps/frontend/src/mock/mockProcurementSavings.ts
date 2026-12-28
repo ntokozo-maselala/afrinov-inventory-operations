@@ -71,9 +71,11 @@ function figuresOf(rfq: MockRfq, data: SavingsData) {
         number: po.number, status: po.status, supplier: data.supplier(po.supplierId)?.name ?? po.supplierId, currency, quantity: qty(paired.orderedQty),
         unitPrice: hasPrice ? String(Number(paired.unitPrice)) : null, lineTotal: list, discountPercent: String(percent), discount,
       };
+      const notPlaced = NOT_PLACED[po.status];
+      if (notPlaced) notes.push(`Order ${po.number} ${notPlaced}, so it is not compared yet`);
       if (!list) notes.push(`Order ${po.number} has no price on this line`);
       else if (currency !== CURRENCY) notes.push(`Order ${po.number} is in ${currency}, so it is not compared`);
-      else if (NOT_PLACED[po.status]) notes.push(`Order ${po.number} ${NOT_PLACED[po.status]}, so it is not compared yet`);
+      else if (notPlaced) { /* noted above */ }
       else if (Number(paired.orderedQty) !== Number(line.quantity)) notes.push(`Order ${po.number} is for ${qty(paired.orderedQty)}, the RFQ for ${qty(line.quantity)}, so they are not compared`);
       else comparable = list;
     }

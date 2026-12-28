@@ -68,7 +68,9 @@ async function buildInBrowser(query: string): Promise<ArrayBuffer> {
   if (r.rows.length === 0) ws.addRow(['No Procurement RFQ was sent for this selection in this period.']);
   else {
     const t = r.total;
-    ws.addRow([null, null, `Total (${t.lines} line${t.lines === 1 ? '' : 's'}, ${t.compared} compared)`, null, null, null, Number(t.procurement), null, Number(t.order), Number(t.discount), Number(t.procurementVsOrder)]).font = { bold: true };
+    const total = ws.addRow([null, null, `Total (${t.lines} line${t.lines === 1 ? '' : 's'}, ${t.compared} compared)`, null, null, null, Number(t.procurement), null, Number(t.order), Number(t.discount), Number(t.procurementVsOrder)]);
+    total.font = { bold: true };
+    for (const c of [7, 9, 10, 11]) total.getCell(c).numFmt = MONEY;
   }
   return (await wb.xlsx.writeBuffer()) as ArrayBuffer;
 }

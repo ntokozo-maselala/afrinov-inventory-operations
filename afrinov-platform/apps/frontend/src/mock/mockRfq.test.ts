@@ -278,7 +278,7 @@ describe('mock: Procurement savings report', () => {
     const draft = await report();
     expect(draft.rows[0]).toMatchObject({ order: { lineTotal: '2112.00' }, procurementVsOrder: null });
     expect(draft.rows[0]!.notes[0]).toMatch(/is still a draft, so it is not compared yet/);
-    expect(draft.total).toMatchObject({ procurement: '0.00', lines: 1, compared: 0 });
+    expect(draft.total).toEqual({ procurement: '0.00', order: '0.00', discount: '0.00', procurementVsOrder: '0.00', lines: 1, compared: 0 });
     const po = awarded.purchaseOrder.id;
     await api.post(`/purchase-orders/${po}/submit`, {});
     mockOrderRaisedBy(po, 'user-2');

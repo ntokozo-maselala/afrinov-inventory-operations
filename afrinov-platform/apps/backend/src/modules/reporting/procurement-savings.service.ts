@@ -161,9 +161,12 @@ function figures(rfq: SavingsRfq, line: SavingsLine, orderLine: ReturnType<typeo
       number: po.number, status: po.status, supplier: po.supplier.name, currency: po.currency, quantity: orderLine.orderedQty.toString(),
       unitPrice: orderLine.unitPrice?.toString() ?? null, lineTotal: list, discountPercent: orderLine.discountPercent.toString(), discount: money?.discount ?? null,
     };
+    // Said on its own, beside any other reason, so an unapproved order is always marked (cubic, PR #271).
+    const notPlaced = NOT_PLACED[po.status];
+    if (notPlaced) notes.push(`Order ${po.number} ${notPlaced}, so it is not compared yet`);
     if (!list) notes.push(`Order ${po.number} has no price on this line`);
     else if (po.currency !== CURRENCY) notes.push(`Order ${po.number} is in ${po.currency}, so it is not compared`);
-    else if (NOT_PLACED[po.status]) notes.push(`Order ${po.number} ${NOT_PLACED[po.status]}, so it is not compared yet`);
+    else if (notPlaced) { /* noted above */ }
     else if (!orderLine.orderedQty.equals(line.quantity)) notes.push(`Order ${po.number} is for ${orderLine.orderedQty.toString()}, the RFQ for ${line.quantity.toString()}, so they are not compared`);
     else comparable = list;
   }

@@ -16,7 +16,7 @@ import { EmptyState, ErrorState } from '../components/EmptyState';
 import { StaleDataNotice } from '../components/StaleDataNotice';
 import { downloadProcurementSavings, SAVINGS_PDF_AVAILABLE } from '../api/exportProcurementSavings';
 import type { SavingsPrice, SavingsReport, SavingsRow } from '../api/reportTypes';
-import { formatNumber } from '../lib/format';
+import { formatQuantityText } from '../lib/format';
 import { formatMoney } from '../lib/poMoney';
 import { monthToDate, notAfter, today as todayIso } from '../lib/dates';
 import { NoAccess } from '../components/NoAccess';
@@ -70,17 +70,20 @@ function columns(currency: string): DataTableColumn<SavingsRow>[] {
       </div>
     ) },
     { key: 'qty', header: 'Qty', align: 'right', className: 'text-num', // The unit outside the monospace font, where "l" reads as "1" (F16-6).
-      render: (r) => <span className="whitespace-nowrap"><span className="font-mono">{formatNumber(Number(r.quantity))}</span> {r.unitOfMeasure}</span> },
+      render: (r) => <span className="whitespace-nowrap"><span className="font-mono">{formatQuantityText(r.quantity)}</span> {r.unitOfMeasure}</span> },
     { key: 'procurement', header: 'Procurement RFQ prices', render: (r) => <Prices prices={r.procurement.prices} lowest={r.procurement.lowest} /> },
-    { key: 'order', header: 'PO price', align: 'right', render: (r) => (r.order?.lineTotal
-      ? (
+    // The order's status is shown whether or not the line has a price (cubic, PR #271).
+    { key: 'order', header: 'PO price', align: 'right', render: (r) => {
+      const status = r.order && NOT_PLACED[r.order.status];
+      if (!r.order?.lineTotal && !status) return dash;
+      return (
         <div className="whitespace-nowrap">
-          <span className="font-mono">{formatMoney(r.order.lineTotal, r.order.currency)}</span>
-          <div className="text-meta">{r.order.supplier}</div>
-          {NOT_PLACED[r.order.status] && <div className="text-xs font-medium text-warning-700">{NOT_PLACED[r.order.status]}</div>}
+          {r.order?.lineTotal ? <span className="font-mono">{formatMoney(r.order.lineTotal, r.order.currency)}</span> : dash}
+          {r.order?.lineTotal && <div className="text-meta">{r.order.supplier}</div>}
+          {status && <div className="text-xs font-medium text-warning-700">{status}</div>}
         </div>
-      )
-      : dash) },
+      );
+    } },
     { key: 'discount', header: 'Line discount', align: 'right', render: (r) => (r.order?.discount && Number(r.order.discount) > 0 ? <span className="font-mono">{formatMoney(r.order.discount, r.order.currency)}</span> : dash) },
     { key: 'procurementVsOrder', header: 'Procurement vs PO', align: 'right', render: (r) => <Difference value={r.procurementVsOrder} currency={currency} /> },
   ];
