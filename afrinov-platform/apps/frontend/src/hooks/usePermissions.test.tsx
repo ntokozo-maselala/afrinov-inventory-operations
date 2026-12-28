@@ -203,7 +203,9 @@ describe('usePermissions — the role check sheet', () => {
     SALES: ['sales:view', 'sales:manage', 'projects:manage', 'labourRates:view', 'budget:accept', 'capacity:view', 'reports:view'],
     // View only: orders are signed by the roles below.
     APPROVER: ['orders:view', 'reports:view'],
-    PROCUREMENT_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'sales:view', 'labourRates:view', 'reports:view'],
+    // All of Procurement besides (ADR-091): the buyer's work and Stores orders, and deliveries seen but never booked in.
+    PROCUREMENT_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'sales:view', 'labourRates:view', 'reports:view',
+      'materials:create', 'materials:cost', 'projects:manage', 'suppliers:manage', 'procurement:manage', 'stores:order', 'receipts:view'],
     // The Director approves a Sales RFQ's price.
     // The Director stands in for the Workshop Manager on project issues (ADR-043).
     // ADR-060: budgets and spend, accepting a budget, and standing in to approve a working day.

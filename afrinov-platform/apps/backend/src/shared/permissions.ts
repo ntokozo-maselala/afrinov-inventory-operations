@@ -163,7 +163,15 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
   // View only: orders are signed by the roles below (po-approval.ts).
   APPROVER: [PermissionCode.ViewPurchaseOrder, PermissionCode.ViewReports],
   // These open the orders they sign. Who signs which order is decided in po-approval.ts.
-  PROCUREMENT_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewReports],
+  PROCUREMENT_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewReports,
+    // All of Procurement, the buyer's work included (migration 122): never signing an order they raised.
+    PermissionCode.CreateMaterial, PermissionCode.EditUnitCost, PermissionCode.CreateSupplier, PermissionCode.EditSupplier,
+    PermissionCode.CreatePurchaseOrder, PermissionCode.SubmitPurchaseOrder, PermissionCode.CancelPurchaseOrder, PermissionCode.ClosePurchaseOrder,
+    PermissionCode.ManageProjects,
+    // Raises Stores orders too, signed then by the Workshop Manager standing in.
+    PermissionCode.OrderStoresStock,
+    // Sees deliveries; booking stock in (receive:inventory) stays with the store.
+    PermissionCode.ViewGoodsReceipt],
   DIRECTOR: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ApproveSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports,
     // Project Control (ADR-060): budgets and spend, accepting a budget, and standing in to approve a day.
     PermissionCode.ViewProjectBudget, PermissionCode.AcceptProjectBudget, PermissionCode.ApproveTime, PermissionCode.ViewTime, PermissionCode.ViewWorkload],

@@ -26,7 +26,7 @@ export function useCanManageMaterials(): boolean {
 }
 
 export function useCanManageProcurement(): boolean {
-  return useHasRole(['ADMIN', 'PROCUREMENT']);
+  return useHasRole(['ADMIN', 'PROCUREMENT', 'PROCUREMENT_MANAGER']);
 }
 
 export function useCanApprove(): boolean {
@@ -51,8 +51,8 @@ export function useCanManageUsers(): boolean {
  */
 export const PERMISSION_ROLES = {
   'materials:manage': ['STORE_CONTROLLER'], // create:material, edit:material
-  'materials:create': ['STORE_CONTROLLER', 'PROCUREMENT'], // create:material (buyers add an item from an order line)
-  'materials:cost': ['PROCUREMENT'], // edit:unit_cost (system audit C1: the store doesn't price what it writes off)
+  'materials:create': ['STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER'], // create:material (buyers add an item from an order line)
+  'materials:cost': ['PROCUREMENT', 'PROCUREMENT_MANAGER'], // edit:unit_cost (system audit C1: the store doesn't price what it writes off)
   'inventory:receive': ['STORE_CONTROLLER', 'PROCUREMENT'], // receive:inventory
   'inventory:issue': ['STORE_CONTROLLER', 'TECHNICIAN'], // issue:inventory
   'inventory:return': ['STORE_CONTROLLER', 'TECHNICIAN'], // issue:inventory (returns are booked by the people who issue)
@@ -72,19 +72,19 @@ export const PERMISSION_ROLES = {
   'tools:lend': ['STORE_CONTROLLER', 'TECHNICIAN'], // checkout:tool, checkin:tool
   'tools:extend': ['STORE_CONTROLLER'], // extend:tool_loan
   'locations:manage': ['STORE_CONTROLLER'], // create/edit/delete:location, manage:location_status
-  'projects:manage': ['STORE_CONTROLLER', 'PROCUREMENT', 'SALES'], // manage:projects
+  'projects:manage': ['STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'SALES'], // manage:projects
   'projects:close': [], // close:project (Admin; a project's own manager closes it too: canCloseProject)
   'recipients:manage': ['STORE_CONTROLLER'], // manage:recipients
-  'suppliers:manage': ['STORE_CONTROLLER', 'PROCUREMENT'], // create:supplier, edit:supplier (ADR-018)
+  'suppliers:manage': ['STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER'], // create:supplier, edit:supplier (ADR-018)
   'activity:view': ['STORE_CONTROLLER'], // view:audit_log
-  'procurement:manage': ['PROCUREMENT'], // create/submit/cancel/close:purchase_order (project orders)
-  'stores:order': ['STORE_CONTROLLER'], // order:stores_stock (Stores orders: those without a project)
+  'procurement:manage': ['PROCUREMENT', 'PROCUREMENT_MANAGER'], // create/submit/cancel/close:purchase_order (project orders; the Procurement Manager does the buyer's work too)
+  'stores:order': ['STORE_CONTROLLER', 'PROCUREMENT_MANAGER'], // order:stores_stock (Stores orders: those without a project)
   'stores:approve': ['PROCUREMENT_MANAGER', 'WORKSHOP_MANAGER'], // approve:stores_order (signing Stores orders)
   'stores:view': ['STORE_CONTROLLER', 'PROCUREMENT_MANAGER', 'WORKSHOP_MANAGER'], // order:stores_stock or approve:stores_order (the store's orders)
   'orders:approve': ['PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER'], // approve:purchase_order (the server decides which step of which order)
   'orders:view': ['PROCUREMENT', 'APPROVER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER'], // view:purchase_order (project orders; the store sees its own through stores:order)
   'orders:receive': ['STORE_CONTROLLER'], // receive:purchase_order
-  'receipts:view': ['STORE_CONTROLLER', 'PROCUREMENT'], // view:goods_receipt
+  'receipts:view': ['STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER'], // view:goods_receipt (the Procurement Manager sees deliveries; booking them stays with inventory:receive)
   'sales:view': ['SALES', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO'], // view:sales_rfq (what a job is priced at; buyers and the store don't see it)
   'sales:manage': ['SALES'], // manage:sales_rfq
   'sales:approve': ['DIRECTOR'], // approve:sales_rfq (never one they raised or submitted)

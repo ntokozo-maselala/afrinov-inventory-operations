@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=e8f5b3046abc -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=61cb3f159951 -->
 
 # Architecture & Product Decision Log
 
@@ -3469,3 +3469,29 @@ role that does. Rolled back by `prisma/rollbacks/20260101000121_time_stand_ins.s
 Migration 121 follows the quality branch's 110 to 120, so neither renumbers the
 other; `prisma migrate deploy` applies those when they arrive, though their
 numbers are lower.
+
+### ADR-091 — The Procurement Manager does all of Procurement
+**Date:** 2026-12-28 · **Status:** Accepted · Builds on ADR-020, ADR-030 and ADR-090
+
+**Context:** The Procurement Manager signed orders and saw them, but couldn't
+raise one, add a supplier or see a delivery: that was the buyer's work, so a
+small team needed two people for every order even when the manager was there.
+
+**Decision (owner, 28 Dec 2026):**
+- **The Procurement Manager holds the buyer's permissions** (migration 122):
+  suppliers, adding an item from an order line, unit costs, projects, and
+  raising, submitting, cancelling and closing project orders and requests for
+  quotation.
+- **They raise Stores orders too** (`order:stores_stock`), as the store does.
+- **They see deliveries, and book none in.** `view:goods_receipt`, but not
+  `receive:inventory`: the store keeps booking stock in, so a delivery is
+  counted by someone other than whoever ordered it. Receiving asks for
+  `receive:inventory` first, so holding `order:stores_stock` doesn't open it.
+- **Nobody signs an order they raised**, as before. One the Procurement Manager
+  raises is signed by the CEO or the Workshop Manager standing in (ADR-090);
+  over the threshold the Director, or a stand-in, still countersigns. A Stores
+  order they raise is signed by the Workshop Manager.
+
+**Consequences:** Orders the Procurement Manager raises wait for the CEO or the
+Workshop Manager, so each needs to be on hand. Nobody else's access changes.
+Rolled back by `prisma/rollbacks/20260101000122_procurement_manager_buys.sql`.

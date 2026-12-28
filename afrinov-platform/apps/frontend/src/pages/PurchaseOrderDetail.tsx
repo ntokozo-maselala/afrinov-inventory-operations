@@ -135,12 +135,13 @@ const STEP_HOLDERS: Partial<Record<POStatus, string[]>> = {
   RECEIVED: ['STORE_CONTROLLER'],
 };
 const OWN_STEPS: POStatus[] = ['DRAFT', 'PENDING_APPROVAL', 'CLOSED'];
-const OWNER: Record<OrderKind, { role: string; label: string }> = {
-  projects: { role: 'PROCUREMENT', label: 'Buyer' },
-  stores: { role: 'STORE_CONTROLLER', label: 'Store Controller' },
+// The Procurement Manager does all of Procurement, the buyer's steps and Stores orders included (migration 122).
+const OWNER: Record<OrderKind, { roles: string[]; label: string }> = {
+  projects: { roles: ['PROCUREMENT', 'PROCUREMENT_MANAGER'], label: 'Buyer' },
+  stores: { roles: ['STORE_CONTROLLER', 'PROCUREMENT_MANAGER'], label: 'Store Controller' },
 };
 function stepHolders(step: POStatus, kind: OrderKind): string[] {
-  return OWN_STEPS.includes(step) ? [OWNER[kind].role] : STEP_HOLDERS[step] ?? [];
+  return OWN_STEPS.includes(step) ? OWNER[kind].roles : STEP_HOLDERS[step] ?? [];
 }
 const SIGNATURE_LABEL: Record<string, string> = { MANAGER: 'Procurement Manager', DIRECTOR: 'Director' };
 const SIGNATURE_ROLE: Record<string, string> = { MANAGER: 'PROCUREMENT_MANAGER', DIRECTOR: 'DIRECTOR' };

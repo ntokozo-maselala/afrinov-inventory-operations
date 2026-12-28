@@ -20,10 +20,10 @@ describe('RolePermissions', () => {
     expect(authorized).toEqual(['ADMIN', 'STORE_CONTROLLER']);
   });
 
-  it('lets store controllers add and edit suppliers, as well as procurement (ADR-018), but not Sales, who never asks them', () => {
+  it('lets store controllers add and edit suppliers, as well as Procurement (ADR-018), but not Sales, who never asks them', () => {
     for (const code of [PermissionCode.CreateSupplier, PermissionCode.EditSupplier]) {
       const roles = Object.entries(RolePermissions).filter(([, p]) => p.includes(code)).map(([role]) => role).sort();
-      expect(roles).toEqual(['ADMIN', 'PROCUREMENT', 'STORE_CONTROLLER']);
+      expect(roles).toEqual(['ADMIN', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'STORE_CONTROLLER']);
     }
   });
 
@@ -42,15 +42,15 @@ describe('RolePermissions', () => {
 
   it('lets procurement add catalogue items from an order line, while editing them stays with the store', () => {
     const holders = (code: string) => Object.entries(RolePermissions).filter(([, p]) => (p as string[]).includes(code)).map(([role]) => role).sort();
-    expect(holders(PermissionCode.CreateMaterial)).toEqual(['ADMIN', 'PROCUREMENT', 'STORE_CONTROLLER']);
+    expect(holders(PermissionCode.CreateMaterial)).toEqual(['ADMIN', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'STORE_CONTROLLER']);
     expect(holders(PermissionCode.EditMaterial)).toEqual(['ADMIN', 'STORE_CONTROLLER']);
   });
 
-  it('splits ordering: the store controller orders Stores stock, procurement buys for projects', () => {
+  it('splits ordering: the store controller orders Stores stock, Procurement buys for projects, and the Procurement Manager does both', () => {
     const holders = (code: string) => Object.entries(RolePermissions).filter(([, p]) => (p as string[]).includes(code)).map(([role]) => role).sort();
-    expect(holders(PermissionCode.OrderStoresStock)).toEqual(['ADMIN', 'STORE_CONTROLLER']);
+    expect(holders(PermissionCode.OrderStoresStock)).toEqual(['ADMIN', 'PROCUREMENT_MANAGER', 'STORE_CONTROLLER']);
     for (const code of [PermissionCode.CreatePurchaseOrder, PermissionCode.SubmitPurchaseOrder, PermissionCode.CancelPurchaseOrder, PermissionCode.ClosePurchaseOrder]) {
-      expect(holders(code)).toEqual(['ADMIN', 'PROCUREMENT']);
+      expect(holders(code)).toEqual(['ADMIN', 'PROCUREMENT', 'PROCUREMENT_MANAGER']);
     }
   });
 
@@ -73,6 +73,14 @@ describe('RolePermissions', () => {
     expect(holders(PermissionCode.ViewWorkload)).toEqual(['ADMIN', 'CEO', 'DIRECTOR', 'SUPERVISOR', 'TIMEKEEPER', 'WORKSHOP_MANAGER']);
     expect(holders(PermissionCode.ViewTime)).toEqual(['ADMIN', 'CEO', 'DIRECTOR', 'HR', 'SUPERVISOR', 'TIMEKEEPER', 'WORKSHOP_MANAGER']);
     expect(RolePermissions.SUPERVISOR).toEqual([PermissionCode.ViewTime, PermissionCode.ViewWorkload]);
+  });
+
+  it("gives the Procurement Manager all of Procurement and sight of deliveries, but not the store's booking in (migration 122)", () => {
+    const pm = RolePermissions.PROCUREMENT_MANAGER!;
+    // Everything the buyer holds, but booking stock in.
+    expect(RolePermissions.PROCUREMENT!.filter((c) => !pm.includes(c))).toEqual([PermissionCode.ReceiveInventory]);
+    expect(pm).toEqual(expect.arrayContaining([PermissionCode.OrderStoresStock, PermissionCode.ViewGoodsReceipt, PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveStoresOrder]));
+    for (const code of [PermissionCode.ReceiveInventory, PermissionCode.ReceivePurchaseOrder, PermissionCode.EditMaterial, PermissionCode.ManageSalesRfq]) expect(pm).not.toContain(code);
   });
 
   it('only references known permission codes', () => {

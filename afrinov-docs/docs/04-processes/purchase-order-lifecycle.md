@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-003</b></td>
 <td align="center"><b><i>Process: Purchase Order Lifecycle</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-26 by="Ntokozo Maselala" body=96708a9844b0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=efffe50a2dce -->
 
 # Process: Purchase Order Lifecycle
 
@@ -116,7 +116,7 @@ An order is signed by role, according to its value in rand excluding VAT
 - The CEO or Workshop Manager may sign either step of a project order in place
   of its usual signer, and the Workshop Manager a Stores order. Stand-ins may
   sign at any time; the signature and the Activity record that one did.
-- Nobody signs an order twice, and the Director's step waits for the Manager's.
+- Nobody signs an order they raised, and nobody signs one twice; the Director's step waits for the Manager's. The Procurement Manager raises orders of both kinds too (ADR-091): one they raise is signed by the CEO or the Workshop Manager standing in, a Stores order by the Workshop Manager.
   Admin signs only by holding one of these roles.
 - The order is `APPROVED` when its last signature is in, and takes its small
   print then.
