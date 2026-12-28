@@ -4,11 +4,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Prisma } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { MAX_SAVINGS_LINES, ProcurementSavingsService, buildSavingsReport, type SavingsRfq } from './procurement-savings.service.js';
-import { buildSavingsXlsx, savingsFilename } from './procurement-savings-export.js';
+import { buildSavingsXlsx, moneyText, savingsFilename } from './procurement-savings-export.js';
+import { saDateTimeText } from '../../shared/dates.js';
 import { buildSavingsPdf } from './procurement-savings-pdf.js';
 
-const { count, findMany } = vi.hoisted(() => ({ count: vi.fn(), findMany: vi.fn() }));
-vi.mock('../../shared/db.js', () => ({ prisma: { rfqLine: { count }, rfq: { findMany } } }));
+const { count, findMany, findProject } = vi.hoisted(() => ({ count: vi.fn(), findMany: vi.fn(), findProject: vi.fn() }));
+vi.mock('../../shared/db.js', () => ({ prisma: { rfqLine: { count }, rfq: { findMany }, project: { findUnique: findProject } } }));
 
 const D = (v: number) => new Prisma.Decimal(v);
 const quote = (supplier: string, unitPrice: number, over: Record<string, unknown> = {}) => ({
@@ -39,7 +40,7 @@ describe('Procurement savings report', () => {
     expect(row.order).toMatchObject({ number: 'PO-1', supplier: 'Macsteel', lineTotal: '2112.00' });
     expect(row).toMatchObject({ procurementVsOrder: '0.00', notes: [] });
     expect(row).not.toHaveProperty('sales');
-    expect(r.total).toEqual({ procurement: '2112.00', order: '2112.00', discount: '0.00', procurementVsOrder: '0.00', lines: 1 });
+    expect(r.total).toEqual({ procurement: '2112.00', order: '2112.00', discount: '0.00', procurementVsOrder: '0.00', lines: 1, compared: 1 });
   });
 
   it('shows a negative difference when the order did not go to the cheapest', () => {
@@ -112,6 +113,45 @@ describe('Procurement savings report', () => {
     expect(r.total).toMatchObject({ order: '0.00', discount: '0.00' });
   });
 
+  it('adds up every total over the compared lines only, so they reconcile (F16-1)', () => {
+    const compared = line();
+    const unawarded = line({ id: 'l-2', lineNo: 2, materialId: 'm-2', prices: [quote('EMV', 500)] });
+    const r = build([rfq([compared, unawarded], { purchaseOrder: order([orderLine({ unitPrice: D(80) })]) })]);
+    expect(r.total).toMatchObject({ procurement: '2112.00', order: '1920.00', procurementVsOrder: '192.00', lines: 2, compared: 1 });
+    expect(Number(r.total.procurement) - Number(r.total.order)).toBe(Number(r.total.procurementVsOrder));
+  });
+
+  it('shows an order not approved yet but does not compare it (F16-5)', () => {
+    for (const [status, words] of [['DRAFT', 'is still a draft'], ['PENDING_APPROVAL', 'is waiting for approval']] as const) {
+      const r = build([rfq([line()], { purchaseOrder: order([orderLine()], { status }) })]);
+      expect(r.rows[0]!.order).toMatchObject({ status, lineTotal: '2112.00' });
+      expect(r.rows[0]).toMatchObject({ procurementVsOrder: null, notes: [`Order PO-1 ${words}, so it is not compared yet`] });
+      expect(r.total).toMatchObject({ order: '0.00', compared: 0 });
+    }
+  });
+
+  describe('what it refuses', () => {
+    beforeEach(() => {
+      count.mockReset().mockResolvedValue(0);
+      findMany.mockReset().mockResolvedValue([]);
+      findProject.mockReset();
+    });
+
+    it('refuses a period that has not started yet, but not one running past today (F16-10)', async () => {
+      const now = new Date('2026-12-28T10:00:00Z');
+      await expect(ProcurementSavingsService.report({ from: '2026-12-29', to: '2026-12-31' }, now)).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: 'That period has not started yet' });
+      await expect(ProcurementSavingsService.report({ from: '2026-12-01', to: '2026-12-31' }, now)).resolves.toMatchObject({ rows: [] });
+    });
+
+    it('refuses a project that does not exist, rather than reading it as nothing sent (F16-4)', async () => {
+      findProject.mockResolvedValue(null);
+      await expect(ProcurementSavingsService.report({ from: '2026-11-01', to: '2026-11-30', projectNumber: 'AFRI-9999' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      expect(findMany).not.toHaveBeenCalled();
+      findProject.mockResolvedValue({ projectNumber: 'AFRI-1404' });
+      await expect(ProcurementSavingsService.report({ from: '2026-11-01', to: '2026-11-30', projectNumber: 'AFRI-1404' })).resolves.toMatchObject({ rows: [] });
+    });
+  });
+
   describe('how much it loads (Qodo, PR #159)', () => {
     beforeEach(() => {
       count.mockReset();
@@ -136,16 +176,37 @@ describe('Procurement savings report', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await buildSavingsXlsx(r, { scope: 'All projects' }) as unknown as ArrayBuffer);
     const ws = wb.getWorksheet('Procurement savings')!;
-    expect(String(ws.getCell('A1').value)).toContain('2026-11-01 to 2026-11-30');
+    // Dates written out and prices as the page shows them (F16-7, F16-8).
+    expect(String(ws.getCell('A1').value)).toBe('Procurement savings, 1 November 2026 to 30 November 2026');
     const first = ws.getRow(6);
-    expect(String(first.getCell(6).value)).toBe('EMV: ZAR 2280.00\nMacsteel: ZAR 2112.00');
+    expect(String(first.getCell(6).value)).toBe('EMV: R 2 280,00\nMacsteel: R 2 112,00');
     expect(first.getCell(7).value).toBe(2112);
     expect(first.getCell(11).value).toBe(0);
     expect(String(ws.getRow(5).values)).not.toMatch(/Sales/);
     const total = ws.getRow(8);
-    expect(String(total.getCell(3).value)).toContain('Total (2 lines)');
-    expect(total.getCell(7).value).toBe(4224);
+    // The second line is not on the order, so it is out of every total.
+    expect(String(total.getCell(3).value)).toContain('Total (2 lines, 1 compared)');
+    expect(total.getCell(7).value).toBe(2112);
     expect(savingsFilename(r, 'AFRI-1404')).toBe('afrinov-procurement-savings-AFRI-1404-2026-11-01-to-2026-11-30.xlsx');
+  });
+
+  it('marks an order in another currency in the sheet, so it isn\'t read as rand (F16-7)', async () => {
+    const r = build([rfq([line()], { purchaseOrder: order([orderLine({ discountPercent: D(5) })], { currency: 'USD' }) })]);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await buildSavingsXlsx(r, { scope: 'All projects' }) as unknown as ArrayBuffer);
+    const row = wb.getWorksheet('Procurement savings')!.getRow(6);
+    expect(row.getCell(9).value).toBe(2112);
+    expect(row.getCell(9).numFmt).toContain('"USD "');
+    expect(row.getCell(10).numFmt).toContain('"USD "');
+    expect(row.getCell(7).numFmt).not.toContain('USD');
+    expect(moneyText('-1240.5', 'USD')).toBe('-USD 1 240,50');
+  });
+
+  it('dates the PDF in words and stamps it in South African time (F16-8)', async () => {
+    const pdf = await buildSavingsPdf(build([rfq([line()])]), { scope: 'All projects', generatedAt: new Date('2026-11-30T22:30:00Z') });
+    const text = pdf.toString('latin1');
+    expect(text).toContain('Procurement savings, 1 November 2026 to 30 November 2026');
+    expect(saDateTimeText(new Date('2026-11-30T22:30:00Z'))).toBe('01 Dec 2026, 00:30');
   });
 
   it('downloads as an A4 landscape PDF, running onto more pages as it needs', async () => {

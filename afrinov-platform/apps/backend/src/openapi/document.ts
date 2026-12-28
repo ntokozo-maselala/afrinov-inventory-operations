@@ -1671,13 +1671,15 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/reports/procurement-savings', tag: 'Reports', summary: 'Procurement quotes and order prices compared',
     description: 'Each line of a Procurement RFQ sent between ?from and ?to (YYYY-MM-DD, both included; default this month), optionally for one ?projectNumber=. '
-      + 'Line totals excl. VAT: every quote by supplier, compared at its lowest, the order before line discounts. Only rand is compared; a figure that cannot be compared is null, with a note, and out of the totals. A selection of more than 2000 lines is refused (400).',
-    procurement: true, permissions: [P.ViewSalesRfq], errors: [400],
+      + 'Line totals excl. VAT: every quote by supplier, compared at its lowest, the order before line discounts. Only rand is compared, and an order not approved yet (draft or waiting for approval) is not; a figure that cannot be compared is null, with a note. '
+      + 'Every total is over the compared lines only (total.compared of total.lines), so procurement less order is procurementVsOrder. '
+      + 'A selection of more than 2000 lines, or a period starting after today, is refused (400); an unknown ?projectNumber is 404.',
+    procurement: true, permissions: [P.ViewPurchaseOrder], errors: [400, 404],
   },
   {
     method: 'get', path: '/reports/procurement-savings/export', tag: 'Reports', summary: 'Download Procurement savings as Excel or PDF',
-    description: 'The Procurement savings report, same query, one row per RFQ line with a total row. ?format=xlsx (default) or pdf (A4 landscape, with the totals above the table); any other format is refused (400).',
-    procurement: true, permissions: [P.ViewSalesRfq], errors: [400],
+    description: 'The Procurement savings report, same query, one row per RFQ line with a total row. ?format=xlsx (default) or pdf (A4 landscape, with the totals above the table); any other format is refused (400). Dates are written out and the PDF\'s time is South African.',
+    procurement: true, permissions: [P.ViewPurchaseOrder], errors: [400, 404],
   },
   {
     method: 'get', path: '/reports/consumption', tag: 'Reports', summary: 'Stock used in a date range',

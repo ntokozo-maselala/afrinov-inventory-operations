@@ -11,6 +11,7 @@ import {
   client,
   login,
   requireAdminPassword,
+  secondAdmin,
   runId,
   startServer,
   type TestServer,
@@ -515,12 +516,24 @@ describe('Sales requests for quotation over real HTTP', () => {
       await admin('PUT', `/rfqs/${rfq.body.id}/suppliers/${other.body.id}/quote`, { prices: [{ rfqLineId: line, unitPrice: 88 }] });
       await admin('POST', `/rfqs/${rfq.body.id}/award`, { supplierId: other.body.id });
 
+      // Awarding makes a draft order: shown, but not compared until it is approved (F16-5).
+      const draft = await admin<Report>('GET', `/reports/procurement-savings?${query}`);
+      expect(draft.body.rows[0]).toMatchObject({ order: { status: 'DRAFT', lineTotal: '2112.00' }, procurementVsOrder: null });
+      expect(draft.body.rows[0]!.notes[0]).toMatch(/is still a draft, so it is not compared yet/);
+      expect(draft.body.total).toMatchObject({ procurement: '0.00', order: '0.00', lines: 1, compared: 0 });
+      const po = (await admin<{ purchaseOrder: { id: string } }>('GET', `/rfqs/${rfq.body.id}`)).body.purchaseOrder.id;
+      const submitted = await admin<{ status: string }>('POST', `/purchase-orders/${po}/submit`);
+      expect(submitted.status).toBe(200);
+      if (submitted.body.status === 'PENDING_APPROVAL') {
+        expect((await (await secondAdmin(server.port, admin, run))('POST', `/purchase-orders/${po}/approve`)).status).toBe(200);
+      }
+
       const report = await admin<Report>('GET', `/reports/procurement-savings?${query}`);
       expect(report.status).toBe(200);
       expect(report.body.rows).toHaveLength(1);
       expect(report.body.rows[0]).toMatchObject({ procurement: { lowest: '2112.00' }, order: { lineTotal: '2112.00' }, procurementVsOrder: '0.00', notes: [] });
       expect(report.body.rows[0]).not.toHaveProperty('sales');
-      expect(report.body.total).toEqual({ procurement: '2112.00', order: '2112.00', discount: '0.00', procurementVsOrder: '0.00', lines: 1 });
+      expect(report.body.total).toEqual({ procurement: '2112.00', order: '2112.00', discount: '0.00', procurementVsOrder: '0.00', lines: 1, compared: 1 });
       // Buyers no longer link lines to Sales lines.
       expect((await admin('GET', `/rfqs/${rfq.body.id}/sales-lines`)).status).toBe(404);
     });
@@ -528,6 +541,18 @@ describe('Sales requests for quotation over real HTTP', () => {
     it('filters by project and period, refusing a bad period', async () => {
       expect((await admin<Report>('GET', `/reports/procurement-savings?from=2020-01-01&to=2020-01-31&projectNumber=${job}`)).body.rows).toEqual([]);
       expect((await admin('GET', `/reports/procurement-savings?from=${day}&to=2020-01-01`)).status).toBe(400);
+      // A period not started yet, and a project that doesn't exist, are refused (F16-10, F16-4).
+      expect((await admin('GET', '/reports/procurement-savings?from=2999-01-01&to=2999-01-31')).status).toBe(400);
+      expect((await admin('GET', `/reports/procurement-savings?${query.replace(job, `NO-SUCH-${run}`)}`)).status).toBe(404);
+    });
+
+    it('is for those who see purchase orders: buyers yes, Sales and the store no (F16-2)', async () => {
+      for (const role of ['PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'WORKSHOP_MANAGER'] as const) {
+        expect((await (await as(role))('GET', `/reports/procurement-savings?${query}`)).status, role).toBe(200);
+      }
+      for (const role of ['SALES', 'STORE_CONTROLLER'] as const) {
+        expect((await (await as(role))('GET', `/reports/procurement-savings?${query}`)).status, role).toBe(403);
+      }
     });
 
     it('downloads as Excel and PDF', async () => {

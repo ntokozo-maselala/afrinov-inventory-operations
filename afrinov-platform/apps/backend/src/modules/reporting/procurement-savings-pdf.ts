@@ -3,6 +3,8 @@
 // material, and a total row. A4 landscape, as the other report PDFs.
 import PDFDocument from 'pdfkit';
 import type { SavingsPrice, SavingsReport, SavingsRow } from './procurement-savings.service.js';
+import { saDateTimeText } from '../../shared/dates.js';
+import { dayText, totalLabel } from './procurement-savings-export.js';
 
 const MARGIN = 36;
 const PAGE_WIDTH = 841.89;
@@ -121,15 +123,16 @@ function drawHeader(doc: PDFKit.PDFDocument, r: SavingsReport, scope: string, ge
   doc.font('Helvetica').fontSize(10).text('Procurement savings', MARGIN, 38);
   const right = { width: 260, align: 'right' as const };
   doc.fontSize(9);
-  doc.text(`Period: ${r.from} to ${r.to}`, PAGE_WIDTH - MARGIN - 260, 14, right);
+  doc.text(`Period: ${dayText(r.from)} to ${dayText(r.to)}`, PAGE_WIDTH - MARGIN - 260, 14, right);
   doc.text(scope, PAGE_WIDTH - MARGIN - 260, 27, right);
-  doc.text(`Generated ${generatedAt.toISOString().replace('T', ' ').slice(0, 16)} UTC`, PAGE_WIDTH - MARGIN - 260, 40, right);
+  // South African time, as every other report (F16-8).
+  doc.text(`Generated ${saDateTimeText(generatedAt)}`, PAGE_WIDTH - MARGIN - 260, 40, right);
 
   // How to read it, above the table rather than under it, where it could be left on a page of its own.
   doc.fillColor(MUTED).font('Helvetica').fontSize(8).text(
     `What suppliers quoted the buyers, and what the order was placed at. Line totals excl. VAT, ${r.currency}; quotes at their lowest, the order before line discounts. `
     + 'RFQs count by the day they were sent. The lowest rand price is in bold. A difference is positive where the order is lower; '
-    + 'one that can\'t be compared is blank and out of the totals, with the reason under the material.',
+    + 'one that can\'t be compared is blank and out of the totals, with the reason under the material; each total adds up the compared lines only.',
     MARGIN, 66, { width: CONTENT_WIDTH },
   );
   doc.y += 8;
@@ -170,7 +173,7 @@ export async function buildSavingsPdf(r: SavingsReport, meta: { scope: string; g
     try {
       const doc = new PDFDocument({
         size: 'A4', layout: 'landscape', margin: MARGIN, bufferPages: true,
-        info: { Title: `Procurement savings, ${r.from} to ${r.to}`, Author: 'Afrinov IMS', Subject: 'Procurement savings', CreationDate: generatedAt },
+        info: { Title: `Procurement savings, ${dayText(r.from)} to ${dayText(r.to)}`, Author: 'Afrinov IMS', Subject: 'Procurement savings', CreationDate: generatedAt },
       });
       const chunks: Buffer[] = [];
       doc.on('data', (c) => chunks.push(c as Buffer));
@@ -188,7 +191,7 @@ export async function buildSavingsPdf(r: SavingsReport, meta: { scope: string; g
         const t = r.total;
         const bold = (text: string, value?: string): Run[] => [{ text, bold: true, color: value !== undefined && Number(value) < 0 ? NEGATIVE : INK }];
         drawRow(doc, [
-          bold(`Total (${t.lines} line${t.lines === 1 ? '' : 's'})`), [], [],
+          bold(totalLabel(t)), [], [],
           bold(money(t.procurement)), bold(money(t.order)), bold(money(t.discount)),
           bold(money(t.procurementVsOrder), t.procurementVsOrder),
         ], { fill: '#f1f5f9' });

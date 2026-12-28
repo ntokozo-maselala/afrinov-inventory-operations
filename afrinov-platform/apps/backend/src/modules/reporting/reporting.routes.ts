@@ -168,19 +168,20 @@ export async function reportingRoutes(app: FastifyInstance, opts: { procurementE
       .send(buf);
   });
 
-  // What Sales was quoted beside what buyers were and what was ordered, so only
-  // for those who may see Sales' prices, and only with procurement on.
+  // What suppliers quoted the buyers beside what was ordered, so for those who
+  // see purchase orders and the RFQs the rows link to, and only with procurement
+  // on. Not Sales: they see no supplier's price (F16-2).
   if (orders) {
     const savingsQuery = (req: FastifyRequest) => {
       const q = req.query as Record<string, string | undefined>;
       return { from: q['from'], to: q['to'], projectNumber: q['projectNumber'] || undefined };
     };
     app.get('/reports/procurement-savings', { preHandler: [app.authenticate] }, async (req) => {
-      await requirePermission(req, PermissionCode.ViewSalesRfq);
+      await requirePermission(req, PermissionCode.ViewPurchaseOrder);
       return ProcurementSavingsService.report(savingsQuery(req));
     });
     app.get('/reports/procurement-savings/export', { preHandler: [app.authenticate] }, async (req, reply) => {
-      await requirePermission(req, PermissionCode.ViewSalesRfq);
+      await requirePermission(req, PermissionCode.ViewPurchaseOrder);
       const format = ((req.query as Record<string, string | undefined>)['format'] ?? 'xlsx').toLowerCase();
       if (format !== 'xlsx' && format !== 'pdf') throw Errors.validation('Unsupported export format', { format });
       const q = savingsQuery(req);

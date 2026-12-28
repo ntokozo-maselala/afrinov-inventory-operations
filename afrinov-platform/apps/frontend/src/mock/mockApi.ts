@@ -53,6 +53,7 @@ import type {
 import type { ApiError } from '../api/client';
 import type { CatalogueSummary, IssueOutcomes, ReturnableLine, StockState } from '../api/types';
 import { catalogueTabOf } from '../lib/categories';
+import { today as todaySa } from '../lib/dates';
 
 /** As the server: with procurement on, a delivery is always against an approved order, the store's own or a project's. */
 const COUNTER_RECEIPTS_OFF = "Deliveries to the store are booked against an approved order, the store's own or a project's: choose the order on Receive stock.";
@@ -2533,6 +2534,9 @@ function route(method: string, path: string, body?: unknown): unknown {
     const from = qs.from || new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
     const to = qs.to || new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
     if (from > to) throw err('VALIDATION_ERROR', 'The start date is after the end date');
+    // As the server: a period not started yet, or a project that doesn't exist, is refused (F16-10, F16-4).
+    if (from > todaySa()) throw err('VALIDATION_ERROR', 'That period has not started yet');
+    if (qs.projectNumber && !state.projects.some((x) => x.projectNumber === qs.projectNumber)) throw err('NOT_FOUND', 'Project not found');
     const savings = computeProcurementSavings({ from, to, projectNumber: qs.projectNumber || undefined }, {
       rfqs: state.rfqs, purchaseOrders: state.purchaseOrders,
       material: findMaterial, supplier: findSupplier, projectName: (n) => projectRef(n)?.name,

@@ -276,5 +276,7 @@ export interface SavingsReport {
     procurement: string; order: string; discount: string;
     procurementVsOrder: string;
     lines: number;
+    /** The lines in the totals (F16-1). */
+    compared: number;
   };
 }

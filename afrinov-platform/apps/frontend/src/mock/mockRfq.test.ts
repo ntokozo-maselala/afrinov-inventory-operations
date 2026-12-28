@@ -1,7 +1,7 @@
 // The mock API raises and edits requests for quotation as the server does
 // (rfq.service.ts), so frontend-only mode shows the same numbers and Activity.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createMockApi, resetMockState } from './mockApi';
+import { createMockApi, resetMockState, mockOrderRaisedBy } from './mockApi';
 
 const api = createMockApi();
 
@@ -273,11 +273,20 @@ describe('mock: Procurement savings report', () => {
   it('compares the lowest quote with the order once awarded, with no Sales column', async () => {
     const r = await quotedRfq();
     expect((await report()).rows[0]).toMatchObject({ order: null, procurementVsOrder: null, notes: ['Not awarded yet, so there is no order to compare'] });
-    await api.post(`/rfqs/${r.id}/award`, { supplierId: 'sup-2' });
+    const awarded = await api.post<{ purchaseOrder: { id: string } }>(`/rfqs/${r.id}/award`, { supplierId: 'sup-2' });
+    // A draft order is shown but not compared (F16-5); every total is over the compared lines (F16-1).
+    const draft = await report();
+    expect(draft.rows[0]).toMatchObject({ order: { lineTotal: '2112.00' }, procurementVsOrder: null });
+    expect(draft.rows[0]!.notes[0]).toMatch(/is still a draft, so it is not compared yet/);
+    expect(draft.total).toMatchObject({ procurement: '0.00', lines: 1, compared: 0 });
+    const po = awarded.purchaseOrder.id;
+    await api.post(`/purchase-orders/${po}/submit`, {});
+    mockOrderRaisedBy(po, 'user-2');
+    await api.post(`/purchase-orders/${po}/approve`, {});
     const { rows, total } = await report();
     expect(rows[0]).toMatchObject({ procurement: { lowest: '2112.00' }, order: { lineTotal: '2112.00' }, procurementVsOrder: '0.00', notes: [] });
     expect(rows[0]).not.toHaveProperty('sales');
-    expect(total).toEqual({ procurement: '2112.00', order: '2112.00', discount: '0.00', procurementVsOrder: '0.00', lines: 1 });
+    expect(total).toEqual({ procurement: '2112.00', order: '2112.00', discount: '0.00', procurementVsOrder: '0.00', lines: 1, compared: 1 });
   });
 
   it('filters by project and period, leaves out drafts, and refuses a backward period', async () => {
@@ -287,6 +296,9 @@ describe('mock: Procurement savings report', () => {
     expect((await report(`from=${today}&to=${today}&projectNumber=AFRI-1402`)).rows).toEqual([]);
     expect((await report('from=2020-01-01&to=2020-01-31')).rows).toEqual([]);
     await expect(report('from=2020-02-01&to=2020-01-01')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    // As the server: a period not started yet, and a project that doesn't exist (F16-10, F16-4).
+    await expect(report('from=2999-01-01&to=2999-01-31')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(report(`from=${today}&to=${today}&projectNumber=NO-SUCH`)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('no longer links lines to Sales lines', async () => {

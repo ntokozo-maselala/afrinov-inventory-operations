@@ -3,6 +3,7 @@
 // (GET /reports/procurement-savings). Sales has no column: a Sales RFQ takes its
 // material cost from these same orders. The server works out every
 // figure; what can't be compared comes back blank, with a note saying why.
+// For whoever sees purchase orders (orders:view), as the RFQs it links to (F16-2).
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
@@ -18,17 +19,24 @@ import type { SavingsPrice, SavingsReport, SavingsRow } from '../api/reportTypes
 import { formatNumber } from '../lib/format';
 import { formatMoney } from '../lib/poMoney';
 import { monthToDate, notAfter, today as todayIso } from '../lib/dates';
+import { NoAccess } from '../components/NoAccess';
+import { usePermissions } from '../hooks/usePermissions';
+import { useAuth } from '../auth';
+import { reportsFallback } from '../lib/clientRole';
 
 interface Project { projectNumber: string; name?: string | null }
 
 const dash = <span className="text-surface-400">—</span>;
+
+/** An order not approved yet is shown but not compared: its price can still change (F16-5). */
+const NOT_PLACED: Record<string, string> = { DRAFT: 'Draft', PENDING_APPROVAL: 'Waiting for approval' };
 
 /** Every supplier's line total, with the lowest in rand marked. */
 function Prices({ prices, lowest }: { prices: SavingsPrice[]; lowest: string | null }) {
   if (prices.length === 0) return dash;
   const marked = prices.findIndex((p) => p.lineTotal === lowest && p.currency === 'ZAR');
   return (
-    <ul className="text-sm space-y-0.5 min-w-44">
+    <ul className="text-sm space-y-0.5 min-w-40">
       {prices.map((p, i) => (
         <li key={`${p.supplier}-${i}`} className={i === marked ? 'font-semibold' : 'text-surface-600'}>
           {p.supplier}: <span className="font-mono">{formatMoney(p.lineTotal, p.currency)}</span>
@@ -44,31 +52,51 @@ function Difference({ value, currency }: { value: string | null; currency: strin
   return <span className={`font-mono whitespace-nowrap ${Number(value) < 0 ? 'text-danger-700' : ''}`}>{formatMoney(value, currency)}</span>;
 }
 
+// One column for the project and its RFQ, and narrower minimums, so the
+// difference is on screen at 1440 px without scrolling across (F16-9).
 function columns(currency: string): DataTableColumn<SavingsRow>[] {
   return [
-    { key: 'project', header: 'Project', render: (r) => <div className="min-w-24"><div className="font-mono text-sm">{r.projectNumber ?? '—'}</div>{r.projectName && <div className="text-meta">{r.projectName}</div>}</div> },
-    { key: 'rfq', header: 'RFQ no.', render: (r) => (
-      <div className="min-w-40 text-sm">
-        <div><span className="text-meta">Procurement </span><Link to={`/rfqs/${r.rfqId}`} className="btn-link text-mono">{r.rfqNumber}</Link></div>
+    { key: 'rfq', header: 'Project / RFQ', render: (r) => (
+      <div className="min-w-32 text-sm">
+        <div className="font-mono">{r.projectNumber ?? '—'}</div>
+        {r.projectName && <div className="text-meta">{r.projectName}</div>}
+        <Link to={`/rfqs/${r.rfqId}`} className="btn-link text-mono text-xs">{r.rfqNumber}</Link>
       </div>
     ) },
     { key: 'material', header: 'Material', render: (r) => (
-      <div className="min-w-56">
+      <div className="min-w-44">
         <span className="text-mono text-xs">{r.sku}</span> {r.material}
         {r.notes.length > 0 && <ul className="text-xs text-warning-700 mt-1 space-y-0.5">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       </div>
     ) },
-    { key: 'qty', header: 'Qty', align: 'right', className: 'text-num', render: (r) => <span className="font-mono whitespace-nowrap">{formatNumber(Number(r.quantity))} {r.unitOfMeasure}</span> },
+    { key: 'qty', header: 'Qty', align: 'right', className: 'text-num', // The unit outside the monospace font, where "l" reads as "1" (F16-6).
+      render: (r) => <span className="whitespace-nowrap"><span className="font-mono">{formatNumber(Number(r.quantity))}</span> {r.unitOfMeasure}</span> },
     { key: 'procurement', header: 'Procurement RFQ prices', render: (r) => <Prices prices={r.procurement.prices} lowest={r.procurement.lowest} /> },
     { key: 'order', header: 'PO price', align: 'right', render: (r) => (r.order?.lineTotal
-      ? <div className="whitespace-nowrap"><span className="font-mono">{formatMoney(r.order.lineTotal, r.order.currency)}</span><div className="text-meta">{r.order.supplier}</div></div>
+      ? (
+        <div className="whitespace-nowrap">
+          <span className="font-mono">{formatMoney(r.order.lineTotal, r.order.currency)}</span>
+          <div className="text-meta">{r.order.supplier}</div>
+          {NOT_PLACED[r.order.status] && <div className="text-xs font-medium text-warning-700">{NOT_PLACED[r.order.status]}</div>}
+        </div>
+      )
       : dash) },
     { key: 'discount', header: 'Line discount', align: 'right', render: (r) => (r.order?.discount && Number(r.order.discount) > 0 ? <span className="font-mono">{formatMoney(r.order.discount, r.order.currency)}</span> : dash) },
     { key: 'procurementVsOrder', header: 'Procurement vs PO', align: 'right', render: (r) => <Difference value={r.procurementVsOrder} currency={currency} /> },
   ];
 }
 
+/** Someone who can't see purchase orders is told so, and nothing is read (F16-3). */
 export function ProcurementSavings() {
+  const { hasPermission } = usePermissions();
+  const roles = useAuth().user?.roles;
+  if (!hasPermission('orders:view')) {
+    return <NoAccess title="Procurement savings" action="see procurement savings" section={reportsFallback(roles)} />;
+  }
+  return <ProcurementSavingsPage />;
+}
+
+function ProcurementSavingsPage() {
   // The period lives in the address, as on Stock used; it opens on this month so far.
   const [params, setParams] = useSearchParams();
   const today = useMemo(() => todayIso(), []);
@@ -111,6 +139,9 @@ export function ProcurementSavings() {
   const currency = r?.currency ?? 'ZAR';
 
   const total = r?.total;
+  // A link naming a project that doesn't exist: the server refuses it (F16-4).
+  const unknown = report.error?.code === 'NOT_FOUND' && !!project;
+  const listed = !project || !projects.data || projects.data.some((p) => p.projectNumber === project);
   const money = (value: string | undefined) => <span className="font-mono">{formatMoney(value ?? '0', currency)}</span>;
 
   return (
@@ -139,12 +170,19 @@ export function ProcurementSavings() {
           <Select id="ps-project" value={project} onChange={(e) => setProject(e.target.value)}>
             <option value="">All projects</option>
             {(projects.data ?? []).map((p) => <option key={p.projectNumber} value={p.projectNumber}>{p.name ? `${p.projectNumber} · ${p.name}` : p.projectNumber}</option>)}
+            {!listed && <option value={project}>{project}</option>}
           </Select>
         </Field>
       </FilterBar>
 
       {problem && <p className="text-sm text-danger-600 mb-3">{problem}</p>}
-      {report.error && !report.stale && <ErrorState error={report.error} onRetry={report.reload} />}
+      {unknown && (
+        <EmptyState
+          title={`No project ${project}`}
+          description="The link names a project that doesn't exist. Pick one from the list above."
+        />
+      )}
+      {report.error && !report.stale && !unknown && <ErrorState error={report.error} onRetry={report.reload} />}
       {report.stale && <StaleDataNotice error={report.error} onRetry={report.reload} />}
 
       {r && total && (
@@ -171,7 +209,7 @@ export function ProcurementSavings() {
             emptyState={<EmptyState title="Nothing to compare" description="No Procurement RFQ was sent for this selection in this period." />}
             footer={r.rows.length > 0 && (
               <tr className="font-semibold">
-                <td colSpan={4}>Total ({total.lines} line{total.lines === 1 ? '' : 's'})</td>
+                <td colSpan={3}>Total ({total.lines} line{total.lines === 1 ? '' : 's'}, {total.compared} compared)</td>
                 <td>{money(total.procurement)}</td>
                 <td className="text-right">{money(total.order)}</td>
                 <td className="text-right">{money(total.discount)}</td>
@@ -180,7 +218,7 @@ export function ProcurementSavings() {
             )}
           />
           <p className="text-meta">
-            RFQs count by the day they were sent. The lowest rand price is in bold. A difference is positive where the order is lower. One that can&apos;t be compared is blank and out of the totals, with the reason under the material, so each total adds up only what it can compare.
+            RFQs count by the day they were sent. The lowest rand price is in bold. A difference is positive where the order is lower. One that can&apos;t be compared is blank and out of the totals, with the reason under the material, so each total adds up the compared lines only. An order not approved yet is shown but not compared.
           </p>
         </div>
       )}
