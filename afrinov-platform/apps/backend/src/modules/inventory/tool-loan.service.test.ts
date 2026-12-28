@@ -4,6 +4,7 @@
 // someone with an overdue tool is lent more only with a reason.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Prisma } from '@prisma/client';
+import { dayText } from '../../shared/dates.js';
 
 type Row = {
   id: string; materialId: string; locationId: string; type: string; quantity: Prisma.Decimal;
@@ -368,7 +369,7 @@ describe('ToolLoanService due dates', () => {
     db.projectEnd = day(daysFromNow(3));
     expect((await lendScraper('r-sabelo', { projectNumber: 'AFRI-1325' })).dueOn).toBe(db.projectEnd);
     await expect(lendScraper('r-sabelo', { projectNumber: 'AFRI-1325', dueOn: day(daysFromNow(5)) }))
-      .rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining(`Project AFRI-1325 ends on ${db.projectEnd}`) });
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining(`Project AFRI-1325 ends on ${dayText(db.projectEnd!)}`) });
   });
 
   it('takes a chosen due date from today up to the longest loan, and only an administrator past it', async () => {
@@ -459,7 +460,7 @@ describe('ToolLoanService.changeDueDate', () => {
   it('refuses the same date, a date before today, or one past the longest loan', async () => {
     const loanId = pastLoan('r-sabelo', 10, daysFromNow(-3));
     const extend = (dueOn: string, canExceedMaxLoan = false) => ToolLoanService.changeDueDate({ loanId, dueOn, reason: 'Still needed', actorId: 'u-1', canExceedMaxLoan });
-    await expect(extend(day(daysFromNow(-3)))).rejects.toMatchObject({ message: `The tool is already due back on ${day(daysFromNow(-3))}.` });
+    await expect(extend(day(daysFromNow(-3)))).rejects.toMatchObject({ message: `The tool is already due back on ${dayText(day(daysFromNow(-3)))}.` });
     await expect(extend(day(daysFromNow(-1)))).rejects.toMatchObject({ message: 'The due date cannot be before today.' });
     // 30 days from when it went out, ten days ago.
     await expect(extend(day(daysFromNow(21)))).rejects.toMatchObject({ message: expect.stringContaining('at most 30 days') });

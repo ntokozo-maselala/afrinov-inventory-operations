@@ -100,7 +100,7 @@ describe('receiving stock over real HTTP', () => {
       category: 'CONSUMABLES',
       unitOfMeasure: 'm',
     });
-    expect(material.status).toBe(200);
+    expect(material.status).toBe(201);
     materialId = material.body.id;
 
     const location = await api<{ id: string }>('POST', '/locations', { name: `IT receiving ${run}`, type: 'STOREROOM' });
@@ -132,15 +132,15 @@ describe('receiving stock over real HTTP', () => {
       ...extra,
     });
 
-    // Every delivery to the store is against an approved Stores order.
+    // Every delivery to the store is against an approved order, the store's own or a project's.
     it('refuses a delivery with no order, by either way in', async () => {
       const line = { materialId, locationId: into, quantity: 1 };
       const counter = await api<{ error: { message: string } }>('POST', '/stock-receipts', { supplierId, deliveryRef: `NO-PO-${run}`, lines: [line] });
       expect(counter.status).toBe(400);
-      expect(counter.body.error.message).toMatch(/booked against an approved Stores order/);
+      expect(counter.body.error.message).toMatch(/booked against an approved order, the store's own or a project's/);
       const receipt = await api<{ error: { message: string } }>('POST', '/goods-receipts', { supplierId, deliveryRef: `NO-PO-${run}`, lines: [line], post: true });
       expect(receipt.status).toBe(400);
-      expect(receipt.body.error.message).toMatch(/booked against an approved Stores order/);
+      expect(receipt.body.error.message).toMatch(/booked against an approved order, the store's own or a project's/);
       const { ledger } = await ledgerAndBalance(materialId, into);
       expect(Number(ledger)).toBe(0);
     });
@@ -156,7 +156,7 @@ describe('receiving stock over real HTTP', () => {
       });
       const res = await api<{ error: { message: string } }>('POST', `/goods-receipts/${saved.id}/post`);
       expect(res.status).toBe(400);
-      expect(res.body.error.message).toMatch(/booked against an approved Stores order/);
+      expect(res.body.error.message).toMatch(/booked against an approved order, the store's own or a project's/);
       expect((await prisma.goodsReceipt.findUniqueOrThrow({ where: { id: saved.id } })).status).toBe('SUBMITTED');
       const { ledger } = await ledgerAndBalance(materialId, into);
       expect(Number(ledger)).toBe(0);
@@ -366,7 +366,7 @@ describe('receiving stock over real HTTP', () => {
 
       const late = await api<{ error: { code: string } }>('POST', '/goods-receipts', {
         purchaseOrderId: order.id,
-        supplierId,
+        supplierId, deliveryRef: `DN-${run}-late`,
         lines: [{ materialId, locationId, quantity: 1, purchaseOrderLineId: order.lines[0]!.id }],
       });
       expect(late.status).toBe(409);
@@ -468,7 +468,7 @@ describe('receiving stock over real HTTP', () => {
       const beam = await api<{ id: string }>('POST', '/materials', {
         sku: `IT-AV-BEAM-${run}`, name: `Integration beam ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'PC', projectNumber,
       });
-      expect(beam.status).toBe(200);
+      expect(beam.status).toBe(201);
       const order = async (price: number) => {
         const res = await api<{ id: string }>('POST', '/purchase-orders', { supplierId, projectNumber, vatRate: 15, lines: [{ materialId: beam.body.id, orderedQty: 1, unitPrice: price }] });
         await api('POST', `/purchase-orders/${res.body.id}/submit`);
@@ -600,7 +600,7 @@ describe('receiving stock over real HTTP', () => {
       const beam = await api<{ id: string }>('POST', '/materials', {
         sku: `IT-PO-BEAM-${run}`, name: `Integration beam ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'PC', projectNumber: `IT-PO-${run}`,
       });
-      expect(beam.status).toBe(200);
+      expect(beam.status).toBe(201);
       const created = await api<{ id: string }>('POST', '/purchase-orders', {
         supplierId, projectNumber: `IT-PO-${run}`, shippingTerms: 'Delivered to site', penaltiesApply: true,
         lines: [{ materialId: beam.body.id, orderedQty: 2, deliveryDate: '2026-11-02' }],
@@ -662,7 +662,7 @@ describe('receiving stock over real HTTP', () => {
       const other = await api<{ id: string }>('POST', '/materials', {
         sku: `IT-PO2-${run}`, name: `Integration gland ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each',
       });
-      expect(other.status).toBe(200);
+      expect(other.status).toBe(201);
       const created = await api<PurchaseOrder>('POST', '/purchase-orders', {
         supplierId,
         lines: [{ materialId, orderedQty: 1, unitPrice: 12.5 }, { materialId: other.body.id, orderedQty: 1, unitPrice: 3 }],
@@ -674,7 +674,7 @@ describe('receiving stock over real HTTP', () => {
       expect(order.status).toBe('APPROVED');
 
       const receipts = await Promise.all(order.lines.map(async (line) => (await api<GoodsReceipt>('POST', '/goods-receipts', {
-        purchaseOrderId: order.id, supplierId,
+        purchaseOrderId: order.id, supplierId, deliveryRef: `DN-${run}-${line.id.slice(0, 4)}`,
         lines: [{ materialId: line.materialId, locationId, quantity: 1, purchaseOrderLineId: line.id }],
       })).body));
 
@@ -703,7 +703,7 @@ describe('receiving stock over real HTTP', () => {
 
       const results = await Promise.all(orders.map((order) => api<{ status: string; number: string }>('POST', '/goods-receipts', {
         purchaseOrderId: order.id,
-        supplierId,
+        supplierId, deliveryRef: `DN-${order.id.slice(0, 8)}`,
         lines: [{ materialId, locationId, quantity: 1, purchaseOrderLineId: order.lines[0]!.id }],
         post: true,
       })));
@@ -728,7 +728,7 @@ describe('receiving stock over real HTTP', () => {
       const { ledger: before } = await ledgerAndBalance(materialId, locationId);
 
       const results = await Promise.all(orders.map((order) => api('POST', '/goods-receipts', {
-        purchaseOrderId: order.id, supplierId,
+        purchaseOrderId: order.id, supplierId, deliveryRef: `DN-${order.id.slice(0, 8)}`,
         lines: [{ materialId, locationId, quantity: 1, purchaseOrderLineId: order.lines[0]!.id }],
         post: true,
       })));
@@ -780,7 +780,7 @@ describe('receiving stock over real HTTP', () => {
       const beam = await api<{ id: string }>('POST', '/materials', {
         sku: `IT-SO-BEAM-${run}`, name: `Integration beam ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'm', projectNumber,
       });
-      expect(beam.status).toBe(200);
+      expect(beam.status).toBe(201);
       beamId = beam.body.id;
       storeman = await as('STORE_CONTROLLER');
       buyer = await as('PROCUREMENT');
@@ -1119,7 +1119,7 @@ describe('receiving stock over real HTTP', () => {
           const loose = await api<{ id: string }>('POST', '/materials', {
             sku: `IT-SO-LOOSE-${run}`, name: `Integration loose plate ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'M',
           });
-          expect(loose.status).toBe(200);
+          expect(loose.status).toBe(201);
           looseId = loose.body.id;
         });
 
@@ -1207,7 +1207,7 @@ describe('receiving stock over real HTTP', () => {
           const closing = `IT-SO-CLOSE-${run}`;
           expect((await api('POST', '/projects', { projectNumber: closing, name: `IT closing project ${run}` })).status).toBe(201);
           const rod = await api<{ id: string }>('POST', '/materials', { sku: `IT-SO-ROD-${run}`, name: `Integration rod ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'M' });
-          expect(rod.status).toBe(200);
+          expect(rod.status).toBe(201);
           const po = await buyer<{ id: string }>('POST', '/purchase-orders', { supplierId, projectNumber: closing, lines: [{ materialId: rod.body.id, orderedQty: 4, unitPrice: 40 }] });
           const submitted = await buyer<{ status: string }>('POST', `/purchase-orders/${po.body.id}/submit`);
           if (submitted.body.status === 'PENDING_APPROVAL') expect((await api('POST', `/purchase-orders/${po.body.id}/approve`)).status).toBe(200);
@@ -1249,7 +1249,7 @@ describe('receiving stock over real HTTP', () => {
           const closing = `IT-SO-CLOSE2-${run}`;
           for (const p of [owner, closing]) expect((await api('POST', '/projects', { projectNumber: p, name: `IT ${p}` })).status).toBe(201);
           const bar = await api<{ id: string }>('POST', '/materials', { sku: `IT-SO-BAR-${run}`, name: `Integration bar ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'M' });
-          expect(bar.status).toBe(200);
+          expect(bar.status).toBe(201);
           // An old leftover item: tagged to the owner project.
           await prisma.material.update({ where: { id: bar.body.id }, data: { projectNumber: owner } });
           const po = await buyer<{ id: string }>('POST', '/purchase-orders', { supplierId, projectNumber: closing, lines: [{ materialId: bar.body.id, orderedQty: 3, unitPrice: 10 }] });
@@ -1273,7 +1273,7 @@ describe('receiving stock over real HTTP', () => {
       it("keeps a saved receipt for the store's order from a buyer: not listed, not found, not posted", async () => {
         const store = await approvedOrder(2);
         const saved = await storeman<{ id: string }>('POST', '/goods-receipts', {
-          purchaseOrderId: store.id, supplierId,
+          purchaseOrderId: store.id, supplierId, deliveryRef: `DN-${run}-kept`,
           lines: [{ materialId, locationId, quantity: 1, purchaseOrderLineId: store.lines[0]!.id }],
         });
         expect(saved.status).toBe(201);
@@ -1287,7 +1287,7 @@ describe('receiving stock over real HTTP', () => {
       it("keeps a buyer from receiving the store's order through a goods receipt", async () => {
         const store = await approvedOrder(2);
         const receipt = await buyer('POST', '/goods-receipts', {
-          purchaseOrderId: store.id, supplierId, post: true,
+          purchaseOrderId: store.id, supplierId, deliveryRef: `DN-${run}-buyer`, post: true,
           lines: [{ materialId, locationId, quantity: 1, purchaseOrderLineId: store.lines[0]!.id }],
         });
         expect(receipt.status).toBe(404);

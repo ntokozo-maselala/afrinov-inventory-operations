@@ -31,7 +31,7 @@ import { computeProcurementSavings } from './mockProcurementSavings';
 import { mockOpenSchedules, mockScheduleCovers, resetMockSchedules, routeSchedules } from './mockSchedules';
 import { mockPinFields, mockReceiptOf, mockRecordApproval, resetMockReceipts, routeReceipts } from './mockReceipts';
 import { PROCUREMENT_ENABLED } from '../config/features';
-import { unitKindOf, type UnitOfMeasure } from '../lib/quantity';
+import { mostReceivable, unitKindOf, type UnitOfMeasure } from '../lib/quantity';
 import type {
   MockMaterial,
   MockLocation,
@@ -53,9 +53,10 @@ import type {
 import type { ApiError } from '../api/client';
 import type { CatalogueSummary, IssueOutcomes, ReturnableLine, StockState } from '../api/types';
 import { catalogueTabOf } from '../lib/categories';
+import { today as todaySa } from '../lib/dates';
 
-/** As the server: with procurement on, a delivery is always against an approved Stores order. */
-const COUNTER_RECEIPTS_OFF = 'Deliveries to the store are booked against an approved Stores order: choose the order on Receive stock.';
+/** As the server: with procurement on, a delivery is always against an approved order, the store's own or a project's. */
+const COUNTER_RECEIPTS_OFF = "Deliveries to the store are booked against an approved order, the store's own or a project's: choose the order on Receive stock.";
 
 interface Balance {
   materialId: string;
@@ -1484,19 +1485,37 @@ function route(method: string, path: string, body?: unknown): unknown {
     const balances = computeBalances();
     return list
       .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || a.name.localeCompare(b.name))
-      .map((l) => ({
-        ...l,
-        parent: mockLocationParent(l),
-        ...mockStockedItems(balances, l.id),
-      }));
+      .map((l) => {
+        // As the server: a room with locations inside it counts their items with its own (F19-4).
+        const inside = state.locations.filter((x) => x.parentId === l.id).map((x) => x.id);
+        const within = inside.length > 0
+          ? { withinCount: new Set(balances.filter((b) => [l.id, ...inside].includes(b.locationId) && Number(b.quantity) > 0).map((b) => b.materialId)).size }
+          : {};
+        return { ...l, parent: mockLocationParent(l), ...mockStockedItems(balances, l.id), ...within };
+      });
   }
-  // System audit A1: stock on it keeps a location open (tools out are kept on the server's list only).
+  // System audit A1, as the server's blockersOf: locations inside it, stock on it,
+  // adjustments waiting there and project deliveries booked to it (tools out are
+  // kept on the server's list only).
   if (method === 'GET' && /^\/locations\/[^/]+\/deactivation-check$/.test(p)) {
     const id = p.split('/')[2]!;
     if (!findLocation(id)) throw err('NOT_FOUND', 'Location not found');
-    const blockers = computeBalances().filter((b) => b.locationId === id && Number(b.quantity) !== 0)
-      .map((b) => ({ kind: 'STOCK', text: `${b.quantity} of ${findMaterial(b.materialId)?.sku ?? b.materialId}` }));
-    return { blockers };
+    const blockers: Array<{ kind: string; text: string; sku?: string; materialId?: string; storesStock?: boolean }> = [];
+    const inside = state.locations.filter((l) => l.parentId === id && l.active).length;
+    if (inside > 0) blockers.push({ kind: 'LOCATIONS', text: `${inside} active location${inside === 1 ? '' : 's'} inside it` });
+    for (const b of computeBalances().filter((x) => x.locationId === id && Number(x.quantity) !== 0)) {
+      const m = findMaterial(b.materialId);
+      const sku = m?.sku ?? b.materialId;
+      blockers.push({
+        kind: 'STOCK',
+        text: `${b.quantity} ${m?.unitOfMeasure ?? 'each'} of ${m?.name ? `${m.name} (${sku})` : sku}${b.heldForProject ? `, held for project ${b.heldForProject}` : ''}`,
+        sku, materialId: b.materialId, storesStock: !b.heldForProject && m?.category !== 'PROJECT_MATERIAL',
+      });
+    }
+    const waiting = state.adjustmentRequests.filter((r) => r.locationId === id && OPEN_MOCK_REQUEST(r)).length;
+    if (waiting > 0) blockers.push({ kind: 'APPROVAL', text: `${waiting} adjustment${waiting === 1 ? '' : 's'} here waiting for approval` });
+    if (MOCK_SETTINGS['inventory.projectReceivingLocationId']?.value === id) blockers.push({ kind: 'SETTING', text: 'Project deliveries are booked here (Settings → Inventory)' });
+    return { blockers, advice: mockLocationAdvice(blockers.map((b) => b.kind)) };
   }
   if (method === 'GET' && p.startsWith('/locations/')) {
     const id = p.slice('/locations/'.length);
@@ -1508,10 +1527,11 @@ function route(method: string, path: string, body?: unknown): unknown {
   if (method === 'POST' && p === '/locations') {
     const b = body as Partial<MockLocation> & { name?: string; type?: MockLocation['type']; code?: string };
     if (!b.name?.trim() || !b.type) throw err('VALIDATION_ERROR', 'Name and type are required');
-    if (state.locations.some((l) => l.name === b.name)) {
-      throw err('CONFLICT', `Location "${b.name}" already exists`);
+    // As the server: a name or code in any capitals is taken (F19-1).
+    if (state.locations.some((l) => l.name.toLowerCase() === b.name!.trim().toLowerCase())) {
+      throw err('CONFLICT', `Location name "${b.name.trim()}" already exists.`);
     }
-    if (b.code && state.locations.some((l) => l.code === b.code)) {
+    if (b.code?.trim() && state.locations.some((l) => (l.code ?? '').toLowerCase() === b.code!.trim().toLowerCase())) {
       throw err('CONFLICT', `Location code "${b.code}" is already in use.`);
     }
     if (b.parentId) mockAssertParent(b.parentId);
@@ -1560,17 +1580,19 @@ function route(method: string, path: string, body?: unknown): unknown {
     const next: MockLocation = { ...l };
     if (b.name !== undefined) {
       if (!b.name.trim()) throw err('VALIDATION_ERROR', 'Name is required');
-      if (state.locations.some((x) => x.id !== id && x.name === b.name)) {
-        throw err('CONFLICT', `Location "${b.name}" already exists`);
+      if (state.locations.some((x) => x.id !== id && x.name.toLowerCase() === b.name!.trim().toLowerCase())) {
+        throw err('CONFLICT', `Location name "${b.name.trim()}" already exists.`);
       }
       next.name = b.name.trim();
     }
     if (b.code !== undefined) {
-      if (b.code) {
-        if (state.locations.some((x) => x.id !== id && x.code === b.code)) {
-          throw err('CONFLICT', `Location code "${b.code}" is already in use.`);
+      // As the server: blanks clear the code, like null (F19-5).
+      const code = b.code?.trim() ?? '';
+      if (code) {
+        if (state.locations.some((x) => x.id !== id && (x.code ?? '').toLowerCase() === code.toLowerCase())) {
+          throw err('CONFLICT', `Location code "${code}" is already in use.`);
         }
-        next.code = b.code.trim();
+        next.code = code;
       } else {
         next.code = undefined;
       }
@@ -1605,13 +1627,18 @@ function route(method: string, path: string, body?: unknown): unknown {
     const id = p.slice('/locations/'.length);
     const l = findLocation(id);
     if (!l) throw err('NOT_FOUND', 'Location not found');
+    // As the server: the place project deliveries are booked to stays (F19-2).
+    if (MOCK_SETTINGS['inventory.projectReceivingLocationId']?.value === id) {
+      throw err('CONFLICT', `Project deliveries are booked to ${l.name}. Choose another place for them on Settings → Inventory before deleting it.`);
+    }
     const counts = mockLocationDependencyCounts(id);
     if (counts.locations > 0) {
       throw err('CONFLICT', `${l.name} has ${counts.locations} location${counts.locations === 1 ? '' : 's'} inside it. Move them out of it before deleting it.`, { dependencies: counts });
     }
-    const total = counts.goodsReceiptLines + counts.inventoryTransactions + counts.inventoryBalances;
-    if (total > 0) {
-      throw err('CONFLICT', 'This location cannot be deleted because it is referenced by other records. Deactivate the location instead.', { dependencies: counts });
+    // As the server: every record that keeps it, said in words (F19-3).
+    const uses = mockDependencyText(counts);
+    if (uses) {
+      throw err('CONFLICT', `This location cannot be deleted because other records use it (${uses}). Deactivate the location instead.`, { dependencies: counts });
     }
     state.locations = state.locations.filter((x) => x.id !== id);
     return { ok: true };
@@ -2003,6 +2030,9 @@ function route(method: string, path: string, body?: unknown): unknown {
       post?: boolean;
     };
     if (!b.supplierId || !b.lines?.length) throw err('VALIDATION_ERROR', 'Supplier and at least one line required');
+    // As the server (F06-4): the delivery note or invoice number, 1 to 120 characters.
+    const deliveryRef = typeof b.deliveryRef === 'string' ? b.deliveryRef.trim() : '';
+    if (!deliveryRef || deliveryRef.length > 120) throw err('VALIDATION_ERROR', 'Invalid goods receipt payload');
     if (PROCUREMENT_ENABLED && !b.purchaseOrderId) throw err('VALIDATION_ERROR', COUNTER_RECEIPTS_OFF);
     const receivedAt = mockReceivedAt(b.receivedAt);
     if (!state.suppliers.find((s) => s.id === b.supplierId)) throw err('NOT_FOUND', 'Supplier not found');
@@ -2025,7 +2055,7 @@ function route(method: string, path: string, body?: unknown): unknown {
         const outstanding = Number(pol.orderedQty) - Number(pol.receivedQty);
         if (qty <= outstanding) continue;
         // As the server (system audit A8): over what is owed only within the allowance, with a reason.
-        const upTo = mockMostReceivable(Number(pol.orderedQty)) - Number(pol.receivedQty);
+        const upTo = mockMostReceivable(Number(pol.orderedQty), pol.materialId) - Number(pol.receivedQty);
         if (qty > upTo + 0.00005) throw err('VALIDATION_ERROR', `Receiving ${qty} would exceed what is still outstanding on ${po.number} (${outstanding}).`);
         if (b.lines.some((l) => l.purchaseOrderLineId === id && !(l as { overDeliveryReason?: string }).overDeliveryReason?.trim())) throw err('VALIDATION_ERROR', `${qty} is more than ${po.number} still owes (${outstanding}): say why the extra is kept.`);
       }
@@ -2037,7 +2067,7 @@ function route(method: string, path: string, body?: unknown): unknown {
       number: `GR-2026-${String(state.goodsReceipts.length + 1).padStart(4, '0')}`,
       purchaseOrderId: b.purchaseOrderId,
       supplierId: b.supplierId,
-      deliveryRef: b.deliveryRef,
+      deliveryRef,
       status: 'SUBMITTED',
       receivedAt,
       lines: b.lines.map((l) => ({
@@ -2167,7 +2197,19 @@ function route(method: string, path: string, body?: unknown): unknown {
   if (method === 'POST' && p === '/issue-requests') return handleIssueRequest((body as IssueBody & { note?: string }) ?? {});
   if (method === 'GET' && p === '/issue-requests/summary') {
     const waiting = state.issueRequests.filter((r) => r.status === 'PENDING').sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
-    return { waiting: waiting.length, oldestRequestedAt: waiting[0]?.requestedAt ?? null, oldestDays: waiting[0] ? mockDaysBetween(waiting[0].requestedAt, new Date().toISOString()) : null };
+    // As the server: what the waiting requests ask of each project's stock (F05-1).
+    const stock = new Map<string, { projectNumber: string; materialId: string; locationId: string; quantity: number }>();
+    for (const r of waiting) for (const l of r.lines) {
+      const key = `${r.projectNumber}|${l.materialId}|${l.locationId}`;
+      const seen = stock.get(key);
+      if (seen) seen.quantity += l.quantity;
+      else stock.set(key, { projectNumber: r.projectNumber, materialId: l.materialId, locationId: l.locationId, quantity: l.quantity });
+    }
+    return {
+      waiting: waiting.length, oldestRequestedAt: waiting[0]?.requestedAt ?? null, oldestDays: waiting[0] ? mockDaysBetween(waiting[0].requestedAt, new Date().toISOString()) : null,
+      // Rounded to the 4 decimal places quantities are kept to, as the server's decimals are.
+      stock: [...stock.values()].map((x) => ({ ...x, quantity: String(Math.round(x.quantity * 1e4) / 1e4) })),
+    };
   }
   if (method === 'GET' && p === '/issue-requests') return listIssueRequests(qs);
   const issueDecision = /^\/issue-requests\/([^/]+)\/(approve|reject|cancel)$/.exec(p);
@@ -2518,6 +2560,9 @@ function route(method: string, path: string, body?: unknown): unknown {
     const from = qs.from || new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
     const to = qs.to || new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
     if (from > to) throw err('VALIDATION_ERROR', 'The start date is after the end date');
+    // As the server: a period not started yet, or a project that doesn't exist, is refused (F16-10, F16-4).
+    if (from > todaySa()) throw err('VALIDATION_ERROR', 'That period has not started yet');
+    if (qs.projectNumber && !state.projects.some((x) => x.projectNumber === qs.projectNumber)) throw err('NOT_FOUND', 'Project not found');
     const savings = computeProcurementSavings({ from, to, projectNumber: qs.projectNumber || undefined }, {
       rfqs: state.rfqs, purchaseOrders: state.purchaseOrders,
       material: findMaterial, supplier: findSupplier, projectName: (n) => projectRef(n)?.name,
@@ -2885,10 +2930,11 @@ interface IssueBody {
   /** Each line takes Stores stock, or the stock held for the issue's project. */
   lines?: Array<{ materialId: string; locationId: string; quantity: number; heldForProject?: string | null }>;
 }
-/** As the server (system audit A8): the most an order line may receive in all. */
-function mockMostReceivable(orderedQty: number): number {
+/** As the server (system audit A8): the most an order line may receive in all; whole extra units of a counted item (F06-1). */
+function mockMostReceivable(orderedQty: number, materialId: string): number {
   const pct = Math.min(Math.max(Number(MOCK_SETTINGS['purchaseOrders.overDeliveryPercent']?.value) || 0, 0), 100);
-  return Math.floor(orderedQty * (1 + pct / 100) * 10000) / 10000;
+  const unit = state.materials.find((m) => m.id === materialId)?.unitOfMeasure;
+  return mostReceivable(orderedQty, pct / 100, unitKindOf(MOCK_UNITS, unit));
 }
 
 /** As the server (system audit A6, A7): an order line received less, the order owing it again. */
@@ -2960,7 +3006,7 @@ function handleReceiptPost(gr: MockGoodsReceipt): void {
         const alreadyReceived = Number(pol.receivedQty);
         const receiving = Number(line.quantity);
         const projected = alreadyReceived + receiving;
-        if (projected > mockMostReceivable(orderedQty) + 0.00005 || (projected > orderedQty && !line.overDeliveryReason)) {
+        if (projected > mockMostReceivable(orderedQty, pol.materialId) + 0.00005 || (projected > orderedQty && !line.overDeliveryReason)) {
           throw err('VALIDATION_ERROR', `Receiving ${receiving} would exceed the ordered quantity of ${orderedQty} for this line.`);
         }
         pol.receivedQty = String(projected);
@@ -3777,7 +3823,11 @@ function handleIssueRequest(b: IssueBody & { note?: string }) {
   if (!b.projectNumber) throw err('VALIDATION_ERROR', 'Invalid issue payload');
   const lines = b.lines ?? [];
   if (lines.length === 0) throw err('VALIDATION_ERROR', 'Add at least one item to issue');
-  if (lines.some((l) => !l.materialId || !l.locationId || !(l.quantity > 0))) throw err('VALIDATION_ERROR', 'Invalid issue payload');
+  // As the server's issueRequestSchema: at most 50 lines, each quantity kept to 4
+  // decimal places (storedQuantity), and a note of up to 500 characters.
+  const stored = (q: unknown) => typeof q === 'number' && q >= 0.0001 && q <= 1e9 && Math.abs(q * 1e4 - Math.round(q * 1e4)) < 1e-6;
+  if (lines.length > 50 || lines.some((l) => !l.materialId || !l.locationId || !stored(l.quantity))) throw err('VALIDATION_ERROR', 'Invalid issue payload');
+  if (b.note !== undefined && (typeof b.note !== 'string' || b.note.trim().length > 500)) throw err('VALIDATION_ERROR', 'Invalid issue payload');
   const recipient = state.recipients.find((x) => x.id === b.recipientId);
   if (!recipient) throw err('NOT_FOUND', 'Recipient not found');
   if (!recipient.active) throw err('VALIDATION_ERROR', 'Recipient is inactive');
@@ -4220,14 +4270,49 @@ function mockAssertNoActiveChildren(l: MockLocation): void {
   if (inside > 0) throw err('CONFLICT', `${l.name} has ${inside} active location${inside === 1 ? '' : 's'} inside it. Move or deactivate them first.`, { locations: inside });
 }
 
-function mockLocationDependencyCounts(locationId: string): { locations: number; goodsReceiptLines: number; inventoryTransactions: number; inventoryBalances: number } {
+interface MockDependencyCounts {
+  locations: number; goodsReceiptLines: number; inventoryTransactions: number; inventoryBalances: number;
+  adjustmentRequests: number; issueRequestLines: number; toolRepairs: number;
+}
+
+/** As the server's dependencyCounts: every record that keeps a location from being deleted. */
+function mockLocationDependencyCounts(locationId: string): MockDependencyCounts {
   const balances = computeBalances();
   return {
     locations: state.locations.filter((l) => l.parentId === locationId).length,
     goodsReceiptLines: state.goodsReceipts.reduce((acc, g) => acc + g.lines.filter((l) => l.locationId === locationId).length, 0),
     inventoryTransactions: state.transactions.filter((t) => t.locationId === locationId).length,
     inventoryBalances: balances.filter((b) => b.locationId === locationId).length,
+    adjustmentRequests: state.adjustmentRequests.filter((r) => r.locationId === locationId).length,
+    issueRequestLines: state.issueRequests.reduce((acc, r) => acc + r.lines.filter((l) => l.locationId === locationId).length, 0),
+    toolRepairs: state.toolRepairs.filter((r) => r.locationId === locationId).length,
   };
+}
+
+/** What to do about each kind of blocker, as the server's adviceFor says it. */
+function mockLocationAdvice(kinds: string[]): string {
+  const steps = ([
+    ['LOCATIONS', 'move the locations inside it out or deactivate them'],
+    ['STOCK', 'issue, move or write off the stock'],
+    ['LOAN', 'check the tools in'],
+    ['APPROVAL', 'have the adjustments approved or rejected'],
+    ['SETTING', 'choose another place for project deliveries on Settings → Inventory'],
+  ] as const).filter(([kind]) => kinds.includes(kind)).map(([, text]) => text);
+  const joined = steps.length > 1 ? `${steps.slice(0, -1).join(', ')} and ${steps[steps.length - 1]}` : steps[0] ?? '';
+  return joined.charAt(0).toUpperCase() + joined.slice(1);
+}
+
+/** "1 movement and 2 tool repairs", as the server says it. */
+function mockDependencyText(c: MockDependencyCounts): string {
+  const parts = ([
+    [c.inventoryTransactions, 'movement', 'movements'],
+    [c.inventoryBalances, 'stock line', 'stock lines'],
+    [c.goodsReceiptLines, 'receipt line', 'receipt lines'],
+    [c.adjustmentRequests, 'write-off or count request', 'write-off or count requests'],
+    [c.issueRequestLines, 'project issue request line', 'project issue request lines'],
+    [c.toolRepairs, 'tool repair', 'tool repairs'],
+  ] as const).filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? '';
 }
 
 // ── Mock users store (admin) ───────────────────────────────────────────
@@ -4542,7 +4627,7 @@ function computeCurrentStock(qs: Record<string, string>): MockStockRow[] {
       quantity: String(b.quantity),
       ...(() => {
         const item = classifyItem((totals.get(m.id) ?? 0) + onLoanOf(m.id), required, bands);
-        return { belowThreshold: alertsOn && needsAttention(item.status), stockStatus: alertsOn ? item.status : null, percentOfRequired: item.percentOfRequired };
+        return { belowThreshold: alertsOn && needsAttention(item.status), stockStatus: alertsOn ? item.status : null, percentOfRequired: item.percentOfRequired, onLoan: String(onLoanOf(m.id)) };
       })(),
     });
   }

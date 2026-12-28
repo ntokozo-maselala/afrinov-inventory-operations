@@ -129,6 +129,8 @@ export interface CurrentStockRow {
   quantity: string; belowThreshold: boolean;
   /** The item's status from its total across locations, the same on each of its rows. */
   stockStatus?: StockStatus | null; percentOfRequired?: number | null;
+  /** The item's tools out on loan, counted in the percentage. */
+  onLoan?: string;
 }
 
 /** One ledger entry (GET /inventory-transactions). */

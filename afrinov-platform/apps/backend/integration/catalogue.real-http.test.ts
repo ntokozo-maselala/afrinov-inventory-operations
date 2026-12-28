@@ -24,7 +24,7 @@ describe('catalogue counts over real HTTP', () => {
 
   const add = async (name: string, category: string) => {
     const res = await api<{ id: string }>('POST', '/materials', { sku: `IT-CAT-${name}-${run}`, name: `Catalogue ${name} ${run}`, category, unitOfMeasure: 'each' });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     return res.body.id;
   };
   const stock = async (materialId: string, locationId: string, quantity: number) => {

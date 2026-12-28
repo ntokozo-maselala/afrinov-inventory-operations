@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-ENG-011</b></td>
 <td align="center"><b><i>Verification evidence</i></b><br><i>Engineering Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-11-30 by="Ntokozo Maselala" body=7717c659efe5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-ENG-011 updated=2026-12-22 by="Ntokozo Maselala" body=721343186558 -->
 
 # Verification evidence
 
@@ -212,3 +212,123 @@ The commands, exit statuses and results are in the
 - **Security:** 0 vulnerabilities; gitleaks found no new leak in 613 commits;
   CodeQL 0 alerts.
 - **Documents:** 223 current.
+
+## SEC-07 check, 2026-12-21
+
+Whether any account still accepts the admin password committed in
+`db1501ac0b`. Read-only: each container stopped before the check was started,
+checked and stopped again; nothing was written.
+
+- **Method:** for every database in each container, every row of `users` was
+  read and its bcrypt hash compared with the committed value (`bcryptjs`, the
+  library the API uses). The value was read from Git inside the script and
+  never printed. Each database printed how many accounts it read, so none was
+  skipped silently; only the built-in `postgres` database, which has no
+  `users` table, was.
+- **Control:** the same comparison matched a fresh hash of the value and
+  refused a wrong one.
+- **Scope and result:**
+
+  | Container (port) | Databases with users | Matches |
+  |---|---|---|
+  | Test server (5433) | 31 | 0 |
+  | Development database, holding the stock import (5432) | 2 (24 accounts) | 0 |
+  | Production rehearsal (5442) | 1 (1 account) | 0 |
+  | Presentation (5499) | 1 (11 accounts) | 0 |
+  | Outcomes demo (5451) | 2 (71 accounts) | 0 |
+  | Demo (5439) | 1 (6 accounts) | 0 |
+
+  No stored hash in any of them accepts the committed value. Whether the
+  account that file seeded exists was not checked in every database, and
+  doesn't decide the result: an account there with another password is not
+  at risk from this value.
+- **Not verified, the owner's confirmation:** the app was never installed on
+  any other machine or server, and the value was never used for any other
+  account or service.
+
+## OPS-01 rehearsal, 2026-12-22
+
+The release, rollback, restore and alerting of ADR-088, run end to end on an
+isolated stack: a fresh clone of the OPS-01 branch in its own folder, its own
+Compose project (`afrinov-ops01`), its own ports (database 5452, API 4110, from a Compose file of the
+rehearsal's own, not committed: the committed `docker-compose.rehearsal.yml`
+uses 5442 and 4100, which the long-standing local rehearsal holds)
+and its own random secrets, never printed. Production Compose files, so the
+API ran as `production`. The off-site store was a folder (`:local:`) inside
+the backup volume, as in CI: this shows the copy and the restore path, not
+Azure or any storage independent of the server, which the restore test on
+the server shows (deployment guide, 8.3). No other
+stack or database on the machine was touched; the stack was removed
+afterwards, with its clone. The commands are in `ops/` and the deployment
+guide.
+
+| Step | What was done | Result |
+|---|---|---|
+| A | First install (guide, Part 4) | Ready; smoke test 5 / 5; 109 migrations |
+| B | Entries through the API (`check:performance --writes`) | Every performance target met on this machine; 61 ledger lines |
+| C | Backup, then the restore test from the off-site copy (Part 8.3) | Restored copy matched the backup's figures (ledger 61, migrations 109); recorded; copy dropped |
+| D | `ops/deploy.sh v-b`: a release with one migration (a table, rehearsal only, never pushed) | Backup taken and named; the migration listed before installing; ready; smoke test 5 / 5; 110 migrations; both releases' images kept |
+| E | Entries after the release, so after its backup | 128 ledger lines |
+| F | `ops/rollback.sh` | Backup restored into a new database, matching its figures; swapped in; the earlier version started from its kept images, no build; smoke test 5 / 5. Live: ledger 61, migrations 109, the release's table absent. Kept as `afrinov_failed_…`: ledger 128, migrations 110, the table present. `check:issued-stock`: everything adds up |
+| D2 | `ops/deploy.sh v-c`: a release without migrations | "None: the way back is ops/deploy.sh v-a"; smoke test 5 / 5 |
+| G | The database volume deleted; the stack started on an empty database; `ops/restore.sh latest` | The newest off-site copy restored, matching the backup (ledger 61 before and after); smoke test 5 / 5; `check:issued-stock`: everything adds up; the empty database kept as `afrinov_replaced_…`. Run again after the fix below: a backup of the restored database taken and copied off site |
+| H | The database container stopped, then started | 43 s later the API sent "PROBLEM: The API cannot reach the database" (to the log: no Microsoft 365 account here); at the next check after it came back, "Cleared" |
+| I | `ops/evidence.sh` | The record written; none of the stack's three secrets appears in it or in the log (checked by search) |
+
+**Found and fixed during the rehearsal:**
+
+- The first run's rollback rebuilt the earlier version from source, and a
+  network reset in `npm` during the build left the API stopped. `deploy.sh`
+  now keeps the running version's images (and screens) before changing
+  anything, and `rollback.sh` starts them without building (step F above).
+- After `npm ci` the server's own scripts stopped with "`@prisma/client` does
+  not provide an export named `PrismaClient`": nothing generated the client.
+  The deployment guide's Part 2 had the same gap, so on a new server the
+  go-live import would have stopped the same way: QA-10 in the
+  [defect register](../quality-assurance/DEFECT_REGISTER.md). Fixed in the
+  scripts and the guide.
+- The restore tool's own last line told the operator to point `DATABASE_URL`
+  at the copy, which the scripts had already swapped in; it is no longer shown
+  there.
+
+**Not shown here, and why:** email delivery through Microsoft Graph and the
+Azure availability test need Afrinov's Microsoft 365 and Azure accounts; the
+mailer is tested against Graph's documented answers (`alert-mailer.test.ts`).
+The host's network exposure (`ss`), memory and operating system lines of the
+record are blank on a Windows development machine. All are for the production
+server (OPS-01; `docs/proposals/2026-12-ops-01/plan.md`, section 5).
+
+### Round 2, after the review of PR #256
+
+Merged to `main` with the fixes as `74e1e685` on 2026-12-22.
+
+The release scripts again, after the fixes of the review, at `4f01e1c8`, on
+a new isolated stack set up as above (a fresh clone, `afrinov-ops01`, ports
+5452 and 4110, random secrets, removed afterwards). `AFRINOV_API_URL` was
+left unset: every script found the stack's own API on 4110 through Compose.
+Versions: v-a is `4f01e1c8`; v-b is v-a plus one migration,
+`20260101000199_ops01_rehearsal_probe`, which creates the table
+`ops01_rehearsal_probe (id integer PRIMARY KEY)` and inserts one row; v-d
+(`7003404e`) is v-a with `RUN false` added at the end of the backend's
+Dockerfile. v-b and v-d were commits in the rehearsal's clone only, removed
+with it and never pushed; their contents, given here, are what to make again
+to repeat the run (v-b's id was not kept). Exit is the script's exit status.
+
+| Step | What was done | Exit | Result |
+|---|---|---|---|
+| A, B | Install of v-a; entries through the API; a backup | — | Smoke test 5 of 5; 109 migrations; 63 ledger lines |
+| H | `ops/deploy.sh` to `origin/main`, from before the release scripts | 1 | Refused ("has no ops/deploy.sh"), nothing changed |
+| I | `ops/deploy.sh v-b` with an untracked file in the checkout | 1 | Refused, nothing changed |
+| G | `ops/deploy.sh v-d`: its build fails | 1 | Stopped at "building the images": the checkout back on v-a by itself, the image tags back on v-a's, no state file left, the API ready throughout, the history line "STOPPED before the cutover" |
+| G2 | `ops/rollback.sh` after G | 1 | Refused: no release noted |
+| D, E | `ops/deploy.sh v-b`; entries after it | 0 | 110 migrations, the probe table there; the state file noted the cutover; 129 ledger lines |
+| F | `ops/rollback.sh --yes` | 0 | Kept images used; live back at 109 migrations and 63 lines, the probe table gone; the failed database kept with 110 and 129; `check:issued-stock` "Everything adds up" |
+| K | `ops/deploy.sh v-b` again; its backup removed from the server's disk; `ops/rollback.sh --yes` with the bare name noted | 0, 0 | The copy fetched from `daily/` off site and restored, matching its figures (63 lines, 109 migrations) |
+| J | `ops/restore.sh latest --yes` | 0 | Restored and matching, smoke test passed, a backup taken afterwards |
+| L | `ops/evidence.sh` with `--site` alone, with an `http://` address, then with none | 1, 1, 0 | The first two refused; the record written. It said the checkout was not clean, rightly: the rehearsal had written its record into the checkout under a name not ignored |
+
+**Found and fixed during round 2:** `deploy.sh`'s way back ran from an EXIT
+trap after `main` had returned, when its local variables were gone, so the
+first run of G stopped with "step: unbound variable" and left the checkout on
+v-d. The values the trap reads are now global; G above is the run after the
+fix.

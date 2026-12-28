@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-001</b></td>
 <td align="center"><b><i>Process: Goods Receiving</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-001 updated=2026-11-26 by="Ntokozo Maselala" body=89da86158a53 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-001 updated=2026-12-23 by="Ntokozo Maselala" body=830d3ca85c23 -->
 
 # Process: Goods Receiving
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; the delivery note, the no-order message and whole-unit over-delivery against PR #261, 2026-12-23
 
 ## Inputs
 Delivery from a supplier with a delivery note or invoice reference
@@ -59,13 +59,17 @@ own or a project's (ADR-027).
    retired: it skipped the count of what arrived (system audit D3, ADR-039).
    A receipt with no order is refused, by `POST /stock-receipts`, by
    `POST /goods-receipts` without `purchaseOrderId`, and by posting one saved
-   with no order before this rule (`POST /goods-receipts/:id/post`), all 400.
+   with no order before this rule (`POST /goods-receipts/:id/post`), all 400,
+   with a message that names either kind of order. `POST /goods-receipts`
+   also refuses a receipt with no delivery note or invoice number, or one
+   over 120 characters (400), as the screen does.
    When no order is waiting, the page says so and links to Order stock. A
    Stores item's **Receive** opens it on the orders still owed that item
    (`?materialId=`), choosing the order when only one is; a Projects item has
    no Receive.
 2. Posting inserts RECEIPT transactions, increments each order line's
-   received quantity (never above the ordered quantity), marks the receipt
+   received quantity (never above the ordered quantity plus the over-delivery
+   allowance, see Exceptions), marks the receipt
    `POSTED`, and moves the order to PARTIALLY_RECEIVED or RECEIVED — all in
    one transaction. A project order's RECEIPTs are held for its project
    (`held_for_project`); a Stores order's are Stores stock.
@@ -78,8 +82,9 @@ own or a project's (ADR-027).
 
 ## Business rules
 - Quantity received need not equal quantity ordered (partial delivery is
-  normal); it may not exceed it. Over-receipt is refused when the receipt
-  is recorded, and rolls back if it is posted. Each receipt credits the
+  normal); it may not exceed it by more than the over-delivery allowance
+  (see Exceptions), and anything over what is owed needs a reason. Over-receipt
+  is refused when the receipt is recorded, and rolls back if it is posted. Each receipt credits the
   order's lines, so what is left shows as still owed.
 - Once posted, a receipt is never edited. A counter receipt is corrected by
   reversing its transactions (ADR-005); a receipt against a purchase order
@@ -88,7 +93,9 @@ own or a project's (ADR-027).
 ## Exceptions
 - Supplier sends more than ordered → up to `purchaseOrders.overDeliveryPercent`
   of the ordered quantity (default 0%) may be received, each such line with a
-  reason; the order line shows the extra (ADR-040).
+  reason; the order line shows the extra (ADR-040). For a counted item the
+  allowance is whole units only: 10% of 4 is none, of 15 is one
+  (`mostReceivable`); an order raised in part-units keeps its part.
 - Goods sent back to the supplier → on Movements, open the receipt and
   **Return to supplier** (`POST /goods-receipts/:id/lines/:lineId/return`), with
   a reason and the supplier's reference: a `RETURN_TO_SUPPLIER` movement takes

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-003</b></td>
 <td align="center"><b><i>System verification and release assessment</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>21/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-21 by="Ntokozo Maselala" body=897f48712956 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-003 updated=2026-12-28 by="Ntokozo Maselala" body=7b5e70efdea4 -->
 
 # System verification and release assessment
 
@@ -56,14 +56,18 @@ The verdict doesn't change, for the reasons ENG-012 gives. They are outside
 the code, and this verification can't close them:
 
 1. **OPS-01:** nothing is installed, restored or watched on a production host.
-2. **SEC-07:** the bootstrap admin password in the public history has no
-   recorded rotation.
+   *Narrowed on 22 December 2026 (ADR-088): recovery objectives agreed (RPO 24 hours, RTO one working day); alerts by email and an outside availability test built; releases, rollback and restore scripted; all rehearsed on an isolated stack (`VERIFICATION_EVIDENCE.md`, OPS-01 rehearsal). What remains needs the server: the install, a restore there, and alerts delivered there.*
+2. ~~**SEC-07:** the bootstrap admin password in the public history has no
+   recorded rotation.~~ **Closed** on 21 December 2026: every database on the
+   development machine was checked and no account accepts it, and the owner
+   confirmed the app was never installed elsewhere and the password never
+   used elsewhere (`EXCEPTIONS.md`, EX-01). OPS-01 alone now blocks.
 
 QA-01 and QA-02 were fixed on 18 December 2026, at the owner's request, with
 regression tests that fail on the old code; they leave the verdict as it was.
 
-**What would change the verdict.** With OPS-01 and SEC-07 done (QA-01/02
-are fixed), the release becomes **CONDITIONALLY READY**. It is conditional on the
+**What would change the verdict.** With OPS-01 done (SEC-07 is closed and
+QA-01/02 are fixed), the release becomes **CONDITIONALLY READY**. It is conditional on the
 owner accepting:
 
 - RQ-1 to RQ-5: the open time rules;
@@ -85,7 +89,7 @@ training, the parallel run against the workbook, and the production import.
 | New tests written and run | 7 race tests (six runs each, one mutation run), 11 overtime decisions, 10 Admin-floor races; for the fixes, 10 integration and 4 unit regression tests; for QA-04 and QA-05, 2 race and 6 integration tests; for QA-03, 8 integration tests; for QA-06, 4 browser workflow specs |
 | Probe requests | 68,908 over the 278 routes listed (281 exist; the three quality uploads were missed, see the execution report's correction) and 16 roles; 175 server errors, all QA-01/02. After the fixes, the hostile-input phase again: 64,580 requests over 275 routes, 0 server errors |
 | Routes called by the integration suite | 248 of 278 (89%) at the baseline: 241 of the 271 literal routes, and all 7 template (decision) routes. 252 of 278 (91%) with QA-05's tests. On the corrected count, 255 of 281 (91%): the three quality uploads the route list missed are called through `fetch`. The 26 left are all reads. QA-03's sweep sends a request to every route but the three public ones, but only without signing in, so it isn't counted here |
-| Requirements | 188 functional: 172 verified by integration, 15 by unit or structure, 1 partial (RPT-06), 0 unverified. 47 non-functional checked by their own experiments. Since QA-07 (added in `2ff6a1f4`; the catalogue's source baseline is `fce66061`): 193 functional, all traced to tests: 181 integration (2 of them traced by hand), 10 their screens' tests (3 by hand), 2 unit; RPT-06 still partial; 53 non-functional |
+| Requirements | 188 functional: 172 verified by integration, 15 by unit or structure, 1 partial (RPT-06), 0 unverified. 47 non-functional checked by their own experiments. Since QA-07 (added in `2ff6a1f4`; the catalogue's source baseline is `fce66061`): 193 functional, all traced to tests: 181 integration (2 of them traced by hand), 10 their screens' tests (3 by hand), 2 unit; RPT-06 still partial; 53 non-functional, 56 since OPS-01 (NFR-REL-12, NFR-OPS-06 and NFR-OPS-07, the first two partial). PR #259 added RPT-07, and later fixes more, to 198 functional with PR #268 (RPT-08) and 200 with PR #274 (LOC-07, LOC-08), traced in the [matrix](REQUIREMENTS_MATRIX.md) |
 | Defects | 3 found (QA-01 Low, QA-02 Medium, QA-09 Low), all fixed and verified; 0 open; 0 Critical, 0 High |
 | Test gaps and process findings | 6 (QA-03 to QA-08), all closed: QA-03 to QA-06 with tests, QA-07 with the requirements under document control, QA-08 with agreed targets and a check that measures them |
 | Decisions needed from the owner | 5 (RQ-1 to RQ-5) |
@@ -133,7 +137,7 @@ and the routes decoding a path differently.
 - Injection strings caused nothing: queries are bound or go through Prisma.
 - Headers and CORS are correct, and there are no vulnerable dependencies.
 
-Still open from earlier reviews: SEC-07 (High), SEC-06 (token storage), SEC-03
+Still open from earlier reviews: SEC-06 (token storage), SEC-03
 (the owner role on the database), SEC-05 (proxy setting at deployment) and
 TD-014 (reads open to any signed-in person).
 
@@ -163,7 +167,7 @@ TD-014 (reads open to any signed-in person).
 - The API stayed up through every probe.
 - A lost database answers 503 (unit tests; `health/ready`).
 - The backup drill passes in CI.
-- Production recovery is unproven (OPS-01).
+- Production recovery is unproven (OPS-01); it is rehearsed on an isolated stack (ADR-088).
 
 ## Production readiness by dimension
 
@@ -195,9 +199,10 @@ ENG-012's table stands. This verification changes only these rows:
 
 In order:
 
-1. **SEC-07, OPS-01** (owner, operator): as in ENG-012.
-2. **QA-01, QA-02** (engineering, P2): done on 18 December 2026; merge the
-   fix with its regression tests.
+1. **OPS-01** (owner, operator): the host steps of `docs/proposals/2026-12-ops-01/plan.md`, section 5; the rest was built and rehearsed on 22 December 2026 (ADR-088). **SEC-07**: closed on
+   21 December 2026 (EX-01).
+2. **QA-01, QA-02** (engineering, P2): done on 18 December 2026, merged
+   with their regression tests in PR #253.
 3. **QA-06**: closed with tests on 19 December 2026 (Playwright specs for
    BP-02, BP-03, BP-09 and BP-11). **QA-09**: fixed on 19 December 2026
    (a transaction now has 15 s, not 5).
@@ -210,5 +215,5 @@ In order:
    controlled documents; rebuild the matrix at each release with
    `npm run docs:requirements`). **QA-08**: closed on 19 December 2026 (targets agreed;
    the check runs at the rehearsal: deployment guide, Part 9, step 3).
-7. Merge PR #253. Its race and regression tests already pass in CI on the
-   PR (CI on `3130af58` (PR #253): 698 integration tests); merging runs them on `main` too.
+7. ~~Merge PR #253.~~ **Done** on 21 December 2026 (`1ecaaa3d`); every
+   workflow passed on `main` at that commit.

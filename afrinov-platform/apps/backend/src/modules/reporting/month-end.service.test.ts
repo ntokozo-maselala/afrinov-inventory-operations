@@ -5,6 +5,8 @@ import { MonthEndService } from './month-end.service.js';
 const mocks = vi.hoisted(() => ({
   balances: vi.fn(), materials: vi.fn(), locations: vi.fn(), projects: vi.fn(), setting: vi.fn(), consumption: vi.fn(),
 }));
+// Closed months and projects' audit records: none unless a test adds some.
+const records = vi.hoisted(() => ({ closes: [] as Array<{ month: string; closedAt: Date; closedBy: { name: string } }>, audit: [] as Array<{ entityId: string; createdAt: Date; before: unknown; after: unknown }> }));
 // Tools out on loan, per item (see tool-loans.ts); none unless a test lends some.
 const loans = vi.hoisted(() => ({ out: new Map<string, number>() }));
 vi.mock('../../shared/inventory/tool-loans.js', async () => {
@@ -15,22 +17,23 @@ vi.mock('../../shared/db.js', () => ({ prisma: {
   inventoryTransaction: { groupBy: mocks.balances },
   material: { findMany: mocks.materials }, location: { findMany: mocks.locations }, project: { findMany: mocks.projects },
   // No month is closed here (system audit G1).
-  monthClose: { findUnique: async () => null },
+  monthClose: { findUnique: async () => null, findMany: async () => records.closes },
+  auditLogEntry: { findMany: async () => records.audit },
 } }));
 vi.mock('../settings/settings.service.js', () => ({ SettingsService: { getValue: mocks.setting } }));
 vi.mock('./consumption.service.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('./consumption.service.js')>(), ConsumptionService: { report: mocks.consumption },
 }));
 
-type ReportMaterial = Pick<Material, 'id' | 'sku' | 'name' | 'category' | 'requiredStock' | 'unitCost' | 'active'> & { projectNumber?: string | null };
+type ReportMaterial = Pick<Material, 'id' | 'sku' | 'name' | 'category' | 'requiredStock' | 'unitCost' | 'unitOfMeasure' | 'active'> & { projectNumber?: string | null };
 const material = (id: string, overrides: Partial<ReportMaterial> = {}): ReportMaterial => ({
   id, sku: `CON-${id}`, name: `Item ${id}`, category: 'CONSUMABLES',
-  requiredStock: new Prisma.Decimal(10), unitCost: new Prisma.Decimal(2), active: true, ...overrides,
+  requiredStock: new Prisma.Decimal(10), unitCost: new Prisma.Decimal(2), unitOfMeasure: 'each', active: true, ...overrides,
 });
 const balance = (materialId: string, quantity: number | null, locationId = 'a', heldForProject: string | null = null) => ({
   materialId, locationId, heldForProject, _sum: { quantity: quantity === null ? null : new Prisma.Decimal(quantity) },
 });
-const used = (sku: string, value: number | null, category = 'CONSUMABLES') => ({ sku, name: sku, category, used: 3, value });
+const used = (sku: string, value: number | null, category = 'CONSUMABLES') => ({ sku, name: sku, category, unitOfMeasure: 'kg', used: 3, value });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -56,9 +59,9 @@ describe('MonthEndService.report', () => {
     expect(report).toEqual({
       month: '2026-09', from: '2026-09-01', to: '2026-09-30', generatedAt: '2026-10-09T10:00:00.000Z',
       currency: 'USD', bands: { urgentBelowPercent: 20, warningBelowPercent: 40 }, categories: [], projects: [],
-      total: { items: 0, itemsInStock: 0, value: 0, urgent: 0, warning: 0, usedValue: 0 },
+      total: { items: 0, itemsInStock: 0, value: 0, urgent: 0, warning: 0, usedValue: 0, unpriced: 0, usedUnpriced: 0, onLoan: 0 },
       // An open month, worked out now at today's prices (system audit G1).
-      valuedAt: 'TODAY', closed: null,
+      valuedAt: 'TODAY', closed: null, keptMonths: [],
     });
   });
 
@@ -86,9 +89,9 @@ describe('MonthEndService.report', () => {
     const category = (await MonthEndService.report({ month: '2026-09' })).categories[0]!;
     expect(category.items).toEqual([{
       sku: 'CON-1', name: 'Item 1', location: 'A-1 (1), B-2 (0.2346)', requiredStock: 3, currentStock: 1.2346,
-      unitCost: 1.23, value: 1.52, percentOfRequired: 0.4115, reorderQuantity: 1.7654, status: 'OK',
+      unitCost: 1.23, value: 1.52, percentOfRequired: 0.4115, reorderQuantity: 1.7654, status: 'OK', project: undefined, unit: 'each', onLoan: 0,
     }]);
-    expect(category.used).toEqual([{ sku: 'CON-1', name: 'CON-1', location: 'A-1 (1), B-2 (0.2346)', used: 3, value: 3.69 }]);
+    expect(category.used).toEqual([{ sku: 'CON-1', name: 'CON-1', location: 'A-1 (1), B-2 (0.2346)', used: 3, value: 3.69, unit: 'kg' }]);
   });
 
   it('retains inactive stock and deficits, omits inactive empty items, and sorts SKUs numerically', async () => {
@@ -113,7 +116,8 @@ describe('MonthEndService.report', () => {
     const report = await MonthEndService.report({ month: '2026-09' });
     expect(report.categories[0]!.items[0]).toMatchObject({ unitCost: null, value: null, percentOfRequired: null, reorderQuantity: null, status: 'NOT_SET' });
     expect(report.categories[0]!.items[1]).toMatchObject({ unitCost: 0, value: 0, percentOfRequired: 0.2, status: 'WARNING' });
-    expect(report.total).toEqual({ items: 2, itemsInStock: 2, value: 0, urgent: 0, warning: 1, usedValue: 0 });
+    // The unpriced item in stock is counted, not valued (F15-3).
+    expect(report.total).toEqual({ items: 2, itemsInStock: 2, value: 0, urgent: 0, warning: 1, usedValue: 0, unpriced: 1, usedUnpriced: 0, onLoan: 0 });
   });
 
   it.each([[2.4999, 'URGENT'], [2.5, 'WARNING'], [5.9999, 'WARNING'], [6, 'OK']] as const)(
@@ -138,14 +142,63 @@ describe('MonthEndService.report', () => {
     expect(report.categories.map((c) => c.category)).toEqual(['CONSUMABLES', 'PROJECT_MATERIAL', 'TOOLS']);
     expect(report.categories[1]).toMatchObject({ items: [], itemsInStock: 0, value: 0, usedValue: 3.45 });
     expect(report.categories[1]!.used).toEqual([
-      { sku: 'OLD-2', name: 'OLD-2', location: '', used: 3, value: 3.45 },
-      { sku: 'OLD-10', name: 'OLD-10', location: '', used: 3, value: null },
+      { sku: 'OLD-2', name: 'OLD-2', location: '', used: 3, value: 3.45, unit: 'kg' },
+      { sku: 'OLD-10', name: 'OLD-10', location: '', used: 3, value: null, unit: 'kg' },
     ]);
-    expect(report.total).toEqual({ items: 2, itemsInStock: 2, value: 10, urgent: 1, warning: 0, usedValue: 5.8 });
+    expect(report.total).toEqual({ items: 2, itemsInStock: 2, value: 10, urgent: 1, warning: 0, usedValue: 5.8, unpriced: 0, usedUnpriced: 1, onLoan: 0 });
   });
 
   // Project Material Through the Store Roadmap, Phase 2: stock received
   // against a project order is that project's, not the store's.
+  // F15-2: a live range names the closed months whose stock used is at kept costs.
+  it('names the closed months inside a live range', async () => {
+    records.closes = [
+      { month: '2026-09', closedAt: new Date('2026-10-01T06:00:00Z'), closedBy: { name: 'Admin' } },
+      { month: '2026-08', closedAt: new Date('2026-09-01T06:00:00Z'), closedBy: { name: 'Admin' } },
+      { month: '2026-06', closedAt: new Date('2026-07-01T06:00:00Z'), closedBy: { name: 'Admin' } },
+    ];
+    try {
+      expect((await MonthEndService.report({ from: '2026-08-15', to: '2026-10-05' })).keptMonths).toEqual(['2026-08', '2026-09']);
+    } finally { records.closes = []; }
+  });
+
+  // F15-3 and F15-4: unpriced items and tools on loan are counted where they leave the value.
+  it('counts unpriced stock and tools on loan per category and in total', async () => {
+    mocks.materials.mockResolvedValue([
+      material('1', { unitCost: null }),
+      { ...material('T', { category: 'TOOLS', requiredStock: new Prisma.Decimal(3), unitCost: new Prisma.Decimal(2100) }), sku: 'TL-1' },
+    ]);
+    mocks.balances.mockResolvedValue([balance('1', 4), balance('T', 1)]);
+    loans.out.set('T', 2);
+    const report = await MonthEndService.report({ month: '2026-09' }).finally(() => loans.out.clear());
+    expect(report.categories[0]).toMatchObject({ unpriced: 1, value: 0 });
+    expect(report.categories[1]).toMatchObject({ onLoan: 2, value: 2100 });
+    expect(report.categories[1]!.items[0]).toMatchObject({ currentStock: 1, onLoan: 2, percentOfRequired: 1, unit: 'each' });
+    expect(report.total).toMatchObject({ unpriced: 1, onLoan: 2 });
+  });
+
+  // F15-11: a past period gives each project's status then, from its audit records.
+  it('gives a project its status at the end of a past period, and today\'s beside it', async () => {
+    mocks.materials.mockResolvedValue([
+      { ...material('F', { category: 'PROJECT_MATERIAL', requiredStock: new Prisma.Decimal(0) }), sku: 'PM-F', projectNumber: 'SAMPLE-730', project: { name: 'Chute repair', status: 'COMPLETED' } },
+      { ...material('G', { category: 'PROJECT_MATERIAL', requiredStock: new Prisma.Decimal(0) }), sku: 'PM-G', projectNumber: 'SAMPLE-740', project: { name: 'Hopper', status: 'ACTIVE' } },
+    ]);
+    mocks.balances.mockResolvedValue([balance('F', 1), balance('G', 2)]);
+    records.audit = [
+      { entityId: 'SAMPLE-730', createdAt: new Date('2026-08-01T08:00:00Z'), before: null, after: { status: 'PLANNING' } },
+      { entityId: 'SAMPLE-730', createdAt: new Date('2026-09-10T08:00:00Z'), before: { status: 'PLANNING' }, after: { status: 'ACTIVE' } },
+      { entityId: 'SAMPLE-730', createdAt: new Date('2026-10-05T08:00:00Z'), before: { status: 'ACTIVE' }, after: { status: 'COMPLETED' } },
+    ];
+    try {
+      const report = await MonthEndService.report({ month: '2026-09' });
+      expect(report.projects).toEqual([
+        expect.objectContaining({ projectNumber: 'SAMPLE-730', status: 'ACTIVE', statusNow: 'COMPLETED' }),
+        expect.objectContaining({ projectNumber: 'SAMPLE-740', status: 'ACTIVE' }),
+      ]);
+      expect(report.projects[1]).not.toHaveProperty('statusNow');
+    } finally { records.audit = []; }
+  });
+
   it('keeps stock held for a project out of Stores figures and puts it under the project that holds it', async () => {
     mocks.materials.mockResolvedValue([
       material('1'),

@@ -1,5 +1,6 @@
 import { useParams, Link } from 'react-router-dom';
 import { StockStatusBadge } from '../components/StockStatusBadge';
+import { loanText } from '../lib/stockStatus';
 import { useState } from 'react';
 import { describePack, inPacks } from '../lib/packs';
 import { useApi } from '../hooks/useApi';
@@ -16,7 +17,7 @@ import { MaterialForm } from '../components/MaterialForm';
 import { useToast } from '../components/Toast';
 import { useCanManageMaterials, usePermissions } from '../hooks/usePermissions';
 import { canReceiveStock } from '../lib/orderKind';
-import { formatDateTime, formatNumber } from '../lib/format';
+import { formatNumber, formatQuantityText, formatSaDateTime } from '../lib/format';
 import { daysAgo, today } from '../lib/dates';
 import { TransactionDrawer } from '../components/TransactionDrawer';
 import { MovementReason } from '../components/MovementReason';
@@ -28,6 +29,10 @@ import { StaleDataNotice } from '../components/StaleDataNotice';
 import { NO_PROJECT_LEFTOVERS, leftoversLink } from '../components/LeftoversNotice';
 import { CostHistory } from '../components/CostHistory';
 import { projectStatusLabel } from '../lib/projectStatus';
+import { locationTypeLabel } from '../lib/locationTypes';
+import { ReversalMark } from '../components/reports/LedgerReport';
+import { PriceDialog } from '../components/PriceDialog';
+import { NoCatalogueAccess } from '../components/NoCatalogueAccess';
 
 
 /** Project material of a completed or cancelled project: nothing more is ordered for it; its leftovers go to Stores. */
@@ -51,6 +56,14 @@ function leftoversProject(m: Material): string {
  * Management permissions expose editing, project assignment for unassigned Projects items, and activation controls.
  */
 export function MaterialDetail() {
+  // An item's stock, movements and cost history are the store's: a role that
+  // doesn't see stock is told so, never shown noughts for refused figures (F18-2).
+  const { hasPermission } = usePermissions();
+  if (!hasPermission('reports:view')) return <NoCatalogueAccess title="Material" />;
+  return <Item />;
+}
+
+function Item() {
   const { id } = useParams<{ id: string }>();
   const material = useApi<Material>(id ? `/materials/${id}` : null);
   const stock = useApi<CurrentStockRow[]>(id ? `/reports/current-stock?materialId=${id}` : null);
@@ -59,6 +72,7 @@ export function MaterialDetail() {
   const [editing, setEditing] = useState(false);
   /** The status being changed to, while its dialog is open. */
   const [changingTo, setChangingTo] = useState<boolean | null>(null);
+  const [pricing, setPricing] = useState(false);
   const canManage = useCanManageMaterials();
   // The same permissions as the Receive, Issue and Check out buttons elsewhere.
   const { hasPermission } = usePermissions();
@@ -95,6 +109,8 @@ export function MaterialDetail() {
   const unitCost = material.data?.unitCost;
   // Only Procurement and Admin price an item (system audit C1).
   const canSetCost = hasPermission('materials:cost');
+  // Whoever prices but doesn't edit (Procurement) prices here; an editor who prices too uses Edit (F18-1).
+  const pricesOnly = canSetCost && !canManage;
   const hasPrice = unitCost !== null && unitCost !== undefined && unitCost !== '';
   // An inactive item cannot be moved; tools are lent on the Tools page, not issued.
   const active = !!material.data?.active;
@@ -102,10 +118,13 @@ export function MaterialDetail() {
   const receiveLink = id ? `/stock/receive?materialId=${encodeURIComponent(id)}` : '/stock/receive';
   const historyLink = id ? `/movements?report=all&materialId=${encodeURIComponent(id)}&from=${daysAgo(365)}&to=${today()}` : '/movements';
 
+  // A saved price adds a row to the cost history, which then loads again.
+  const [costSaves, setCostSaves] = useState(0);
   // The required stock drives the item's status, so the stock rows reload too.
   function reloadItem() {
     material.reload();
     stock.reload();
+    setCostSaves((n) => n + 1);
   }
 
   return (
@@ -114,7 +133,7 @@ export function MaterialDetail() {
         title={material.data?.name ?? (material.loading ? 'Loading…' : 'Material')}
         description={material.data ? `${material.data.sku} · ${placeOf(material.data)}` : ''}
         breadcrumb={[
-          { label: 'Catalogue', to: '/materials' },
+          { label: 'Materials', to: '/materials' },
           { label: material.data?.sku ?? 'Material' },
         ]}
         actions={material.data && (
@@ -130,6 +149,7 @@ export function MaterialDetail() {
               ? <Button variant="ghost" size="sm" onClick={() => setChangingTo(false)}>Deactivate</Button>
               : <Button variant="secondary" size="sm" onClick={() => setChangingTo(true)}>Reactivate</Button>)}
             {canManage && <Button variant="primary" size="sm" leadingIcon={<Icon.Edit size={12} />} onClick={() => setEditing(true)}>Edit</Button>}
+            {pricesOnly && <Button variant="primary" size="sm" onClick={() => setPricing(true)}>{hasPrice ? 'Change price' : 'Set price'}</Button>}
           </>
         )}
       />
@@ -159,12 +179,12 @@ export function MaterialDetail() {
                 <dd className="col-span-2 text-num">
                   {hasPrice
                     ? `R ${formatNumber(Number(unitCost), { fixed: true })}`
-                    : <span className="text-warning-700">No price{canManage && canSetCost && <> · <button type="button" className="btn-link" onClick={() => setEditing(true)}>Set one</button></>}</span>}
+                    : <span className="text-warning-700">No price{canSetCost && <> · <button type="button" className="btn-link" onClick={() => (canManage ? setEditing(true) : setPricing(true))}>Set one</button></>}</span>}
                 </dd>
                 {material.data.description && (<><dt className="text-surface-500">Description</dt><dd className="col-span-2">{material.data.description}</dd></>)}
               </dl>
             </section>
-            <CostHistory materialId={material.data.id} />
+            <CostHistory key={costSaves} materialId={material.data.id} />
             {!storesItem ? (
               // Project material comes through the store, held for the project its
               // order is for, and has no stock status. The item is added for one
@@ -193,7 +213,7 @@ export function MaterialDetail() {
                   <div className="text-eyebrow">Status</div>
                   <div className="pt-1">
                     {itemStatus?.stockStatus
-                      ? <StockStatusBadge status={itemStatus.stockStatus} percent={itemStatus.percentOfRequired} />
+                      ? <StockStatusBadge status={itemStatus.stockStatus} percent={itemStatus.percentOfRequired} onLoan={loanText(itemStatus.onLoan, itemStatus.unitOfMeasure)} />
                       : <span className="text-surface-400">—</span>}
                     {itemStatus?.percentOfRequired !== null && itemStatus?.percentOfRequired !== undefined && (
                       <span className="ml-2 text-sm text-surface-600">{itemStatus.percentOfRequired}% of required</span>
@@ -264,10 +284,10 @@ export function MaterialDetail() {
                 columns={[
                   // A location can hold Stores stock and stock held for a project: each its own line.
                   { key: 'loc', header: 'Location', render: locationWithHolder },
-                  { key: 'type', header: 'Type', render: (r) => <span className="text-meta">{r.locationType}</span> },
+                  { key: 'type', header: 'Type', render: (r) => <span className="text-meta">{locationTypeLabel(r.locationType)}</span> },
                   { key: 'qty', header: 'On hand', align: 'right', className: 'text-num', render: (r) => <OnHand quantity={r.quantity} packSize={material.data?.packSize} packLabel={material.data?.packLabel} /> },
                   { key: 'required', header: 'Required', align: 'right', className: 'text-num', render: (r) => <span className="font-mono text-surface-500">{formatNumber(Number(r.requiredStock))}</span> },
-                  { key: 'status', header: 'Item status', render: (r) => <StockStatusBadge status={r.stockStatus} percent={r.percentOfRequired} /> },
+                  { key: 'status', header: 'Item status', render: (r) => <StockStatusBadge status={r.stockStatus} percent={r.percentOfRequired} onLoan={loanText(r.onLoan, r.unitOfMeasure)} /> },
                 ]}
                 emptyState={(
                   <EmptyState
@@ -291,7 +311,7 @@ export function MaterialDetail() {
                 isLoading={moves.loading}
                 rowKey={(m) => m.id}
                 rows={moves.data ?? []}
-                columns={movementColumns({ onSelect: (m) => setSelected(m) })}
+                columns={movementColumns({ unit: material.data.unitOfMeasure, onSelect: (m) => setSelected(m) })}
                 emptyState={<EmptyState title="No movements yet" description="Once stock is received, issued, or adjusted, it will show up here." />}
               />
             </section>
@@ -319,6 +339,14 @@ export function MaterialDetail() {
             onError={(err) => toast.error('Could not save item', err.message)}
           />
         </Drawer>
+      )}
+
+      {pricing && material.data && (
+        <PriceDialog
+          material={material.data}
+          onClose={() => setPricing(false)}
+          onSaved={() => { setPricing(false); reloadItem(); toast.success(`${material.data!.sku} priced`); }}
+        />
       )}
 
       {changingTo !== null && material.data && (
@@ -364,12 +392,17 @@ export function MaterialDetail() {
   );
 }
 
-function movementColumns({ onSelect }: { onSelect: (m: MovementRow) => void }): DataTableColumn<MovementRow>[] {
+/**
+ * The item's last movements, as Movements shows them (F18-6): South African
+ * time, the quantity in the item's own figures and unit, and a reversal or a
+ * movement since reversed marked beside its type.
+ */
+function movementColumns({ unit, onSelect }: { unit: string; onSelect: (m: MovementRow) => void }): DataTableColumn<MovementRow>[] {
   return [
-    { key: 'when', header: 'When', render: (m) => <button className="text-left btn-link text-meta whitespace-nowrap" onClick={() => onSelect(m)}>{formatDateTime(m.postedAt)}</button> },
-    { key: 'type', header: 'Type', render: (m) => <MovementBadge type={m.type} /> },
+    { key: 'when', header: 'When', render: (m) => <button className="text-left btn-link text-meta whitespace-nowrap" onClick={() => onSelect(m)}>{formatSaDateTime(new Date(m.postedAt))}</button> },
+    { key: 'type', header: 'Type', render: (m) => <span className="inline-flex flex-wrap items-center gap-1"><MovementBadge type={m.type} /><ReversalMark movement={m} /></span> },
     { key: 'loc', header: 'Location', render: (m) => m.locationName },
-    { key: 'qty', header: 'Quantity', align: 'right', className: 'text-num', render: (m) => (m.quantity === null ? <span className="text-meta">No stock moved</span> : <span className="font-mono">{m.quantity}</span>) },
+    { key: 'qty', header: 'Quantity', align: 'right', className: 'text-num', render: (m) => (m.quantity === null ? <span className="text-meta">No stock moved</span> : <span className={`font-mono whitespace-nowrap ${Number(m.quantity) < 0 ? 'text-danger-700' : 'text-success-700'}`}>{formatQuantityText(m.quantity)}<span className="text-meta font-sans"> {m.unitOfMeasure ?? unit}</span></span>) },
     // No Issued to column here, so the reason says who it went to and what became of it.
     { key: 'reason', header: 'Reason', render: (m) => <MovementReason movement={m} withWho /> },
     { key: 'proj', header: 'Project', render: (m) => m.projectNumber ? <span className="text-mono text-xs">{m.projectNumber}</span> : <span className="text-surface-300">—</span> },

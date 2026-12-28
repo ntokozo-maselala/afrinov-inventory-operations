@@ -96,6 +96,10 @@ function NavItemComponent({
         />
       )}
       {!isCollapsed && item.badge}
+      {/* Collapsed, the badge sits on the icon's corner, so a count stays in sight. */}
+      {isCollapsed && item.badge && (
+        <span className="pointer-events-none absolute -top-0.5 right-0.5 scale-75 origin-top-right">{item.badge}</span>
+      )}
     </>
   );
 

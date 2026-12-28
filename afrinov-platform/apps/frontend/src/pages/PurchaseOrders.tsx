@@ -16,6 +16,7 @@ import { formatMoney, type PoTotals } from '../lib/poMoney';
 import { useAuth } from '../auth';
 import { revisionLabel } from '../lib/poDocument';
 import { StaleDataNotice } from '../components/StaleDataNotice';
+import { UnitTotals } from '../components/UnitTotals';
 
 export interface PO {
   id: string; number: string; revision?: number; status: string;
@@ -24,7 +25,7 @@ export interface PO {
   createdAt: string;
   currency?: string;
   totals?: PoTotals;
-  lines: Array<{ id: string; material: { sku: string; name: string }; orderedQty: string; receivedQty: string }>;
+  lines: Array<{ id: string; material: { sku: string; name: string; unitOfMeasure?: string }; orderedQty: string; receivedQty: string }>;
 }
 
 /** Orders a buyer still has to finish or chase: the default view for Procurement. */
@@ -177,7 +178,8 @@ export function orderColumns(): DataTableColumn<PO>[] {
     },
     { key: 'created', header: 'Created', render: (p) => <span className="text-meta">{formatDate(p.createdAt)}</span>, width: '9rem' },
     { key: 'lines', header: 'Lines', align: 'right', render: (p) => formatNumber(p.lines.length), width: '5rem' },
-    { key: 'units', header: 'Units', align: 'right', className: 'text-num', render: (p) => <span className="font-mono">{formatNumber(p.lines.reduce((a, l) => a + Number(l.orderedQty), 0))}</span>, width: '6rem' },
+    // One figure per unit: litres and pairs are never added together (F11-3).
+    { key: 'units', header: 'Units', align: 'right', className: 'text-num', render: (p) => <UnitTotals lines={p.lines} />, width: '8rem' },
     {
       key: 'total', header: 'Total', align: 'right', className: 'text-num', width: '10rem',
       render: (p) => {

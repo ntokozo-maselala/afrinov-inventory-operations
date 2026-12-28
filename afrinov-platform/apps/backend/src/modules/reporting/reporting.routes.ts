@@ -1,11 +1,11 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { ReportingService, type StockStatusRow } from './reporting.service.js';
+import { ReportingService, type OnOrderLine, type StockStatusRow } from './reporting.service.js';
 import { ReportService } from './report.service.js';
 import { parseReportQuery } from './report-query.schema.js';
 import { buildInventoryPdf, buildInventoryXlsx } from './report-export.js';
 import { buildReorderXlsx, reorderFilename } from './reorder-export.js';
 import { ConsumptionService, NO_PROJECT, NO_RECIPIENT, type ConsumptionQuery } from './consumption.service.js';
-import { buildConsumptionXlsx, consumptionFilename } from './consumption-export.js';
+import { buildConsumptionXlsx, categoryLabel, consumptionFilename } from './consumption-export.js';
 import { MonthEndService, type StockReportQuery } from './month-end.service.js';
 import { MonthCloseService } from './month-close.service.js';
 import { z } from 'zod';
@@ -30,13 +30,15 @@ function exportFilename(rangeLabel: string, generatedAt: string, extension: 'xls
 
 /**
  * Stock status as this user may see it: the Stores orders' ids and numbers only
- * for someone who can open Stores orders (the order routes answer others 404);
+ * for someone who can open Stores orders, as the order routes decide it (order
+ * or approve Stores orders; they answer others 404);
  * what is on order and when it is due stays, as it sets the re-order quantity
  * (Qodo, PR #134).
  */
 async function forViewer(req: FastifyRequest, rows: StockStatusRow[]): Promise<StockStatusRow[]> {
-  if (await userHasPermission(req, PermissionCode.OrderStoresStock)) return rows;
-  return rows.map((r) => ({ ...r, orders: r.orders.map((o) => ({ ...o, purchaseOrderId: null, number: null })) }));
+  if (await userHasPermission(req, PermissionCode.OrderStoresStock) || await userHasPermission(req, PermissionCode.ApproveStoresOrder)) return rows;
+  const hide = (o: OnOrderLine): OnOrderLine => ({ ...o, purchaseOrderId: null, number: null });
+  return rows.map((r) => ({ ...r, orders: r.orders.map(hide), awaitingOrders: r.awaitingOrders.map(hide) }));
 }
 
 /** `procurementEnabled`: what is on approved Stores orders is counted only then (Qodo, PR #134). */
@@ -150,34 +152,36 @@ export async function reportingRoutes(app: FastifyInstance, opts: { procurementE
       ConsumptionService.report(q),
       SettingsService.getValue<string>('general.defaultCurrency'),
     ]);
+    // The report has refused an unknown recipient, so a real one has a name, even with nothing issued.
+    const recipient = q.recipientId && q.recipientId !== NO_RECIPIENT ? await ConsumptionService.recipientName(q.recipientId) : null;
     const scope = [
       q.projectNumber === NO_PROJECT ? 'Issues with no project' : q.projectNumber ? `Project ${q.projectNumber}` : 'All projects',
-      q.category ? `category ${q.category}` : null,
-      q.recipientId === NO_RECIPIENT ? 'issues with no recipient recorded'
-        : q.recipientId ? `issued to ${report.byRecipient[0]?.name ?? 'one recipient'}` : null,
+      q.category ? `category ${categoryLabel(q.category)}` : null,
+      q.recipientId === NO_RECIPIENT ? 'issues with no recipient recorded' : recipient ? `issued to ${recipient}` : null,
     ].filter(Boolean).join(', ');
     const buf = await buildConsumptionXlsx(report, { currency, scope });
     return reply
       .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-      .header('Content-Disposition', `attachment; filename="${consumptionFilename(report, q.projectNumber === NO_PROJECT ? 'no-project' : q.projectNumber)}"`)
+      .header('Content-Disposition', `attachment; filename="${consumptionFilename(report, q.projectNumber === NO_PROJECT ? 'no-project' : q.projectNumber, { recipient: q.recipientId === NO_RECIPIENT ? 'no-recipient' : recipient ?? undefined, category: q.category })}"`)
       .header('Content-Length', String(buf.length))
       .header('Cache-Control', 'no-store')
       .send(buf);
   });
 
-  // What Sales was quoted beside what buyers were and what was ordered, so only
-  // for those who may see Sales' prices, and only with procurement on.
+  // What suppliers quoted the buyers beside what was ordered, so for those who
+  // see purchase orders and the RFQs the rows link to, and only with procurement
+  // on. Not Sales: they see no supplier's price (F16-2).
   if (orders) {
     const savingsQuery = (req: FastifyRequest) => {
       const q = req.query as Record<string, string | undefined>;
       return { from: q['from'], to: q['to'], projectNumber: q['projectNumber'] || undefined };
     };
     app.get('/reports/procurement-savings', { preHandler: [app.authenticate] }, async (req) => {
-      await requirePermission(req, PermissionCode.ViewSalesRfq);
+      await requirePermission(req, PermissionCode.ViewPurchaseOrder);
       return ProcurementSavingsService.report(savingsQuery(req));
     });
     app.get('/reports/procurement-savings/export', { preHandler: [app.authenticate] }, async (req, reply) => {
-      await requirePermission(req, PermissionCode.ViewSalesRfq);
+      await requirePermission(req, PermissionCode.ViewPurchaseOrder);
       const format = ((req.query as Record<string, string | undefined>)['format'] ?? 'xlsx').toLowerCase();
       if (format !== 'xlsx' && format !== 'pdf') throw Errors.validation('Unsupported export format', { format });
       const q = savingsQuery(req);

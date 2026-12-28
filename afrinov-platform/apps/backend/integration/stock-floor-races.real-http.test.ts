@@ -29,7 +29,7 @@ describe('racing stock out of one balance (BR-009, ADR-047)', () => {
     const res = await api<{ id: string }>('POST', '/materials', {
       sku: `RACE${n}-${run}`, name: `Race item ${n} ${run}`, category, unitOfMeasure: 'each', unitCost: 1, requiredStock: 0,
     });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     return res.body.id;
   }
   async function shelf(): Promise<string> {

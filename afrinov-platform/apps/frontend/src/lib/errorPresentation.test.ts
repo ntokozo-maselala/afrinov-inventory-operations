@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { presentError, fieldErrorsFrom, isRetryable } from './errorPresentation';
+import { presentError, fieldErrorsFrom, isRetryable, decidedElsewhere } from './errorPresentation';
 
 describe('errorPresentation', () => {
   describe('category mapping', () => {
@@ -167,6 +167,19 @@ describe('errorPresentation', () => {
       expect(isRetryable({ code: 'SERVICE_UNAVAILABLE', message: 'x' })).toBe(true);
       expect(isRetryable({ code: 'FORBIDDEN', message: 'x' })).toBe(false);
       expect(isRetryable({ code: 'NOT_FOUND', message: 'x' })).toBe(false);
+    });
+  });
+
+  describe('decidedElsewhere', () => {
+    it('is a request decided or gone before this person acted', () => {
+      expect(decidedElsewhere({ code: 'INVALID_STATE', message: 'This request was already approved.', details: { status: 'APPROVED' } })).toBe(true);
+      expect(decidedElsewhere({ code: 'NOT_FOUND', message: 'x' })).toBe(true);
+    });
+
+    it('is not any other refusal', () => {
+      expect(decidedElsewhere({ code: 'INVALID_STATE', message: 'x' })).toBe(false);
+      expect(decidedElsewhere({ code: 'INSUFFICIENT_BALANCE', message: 'x', details: { status: 'APPROVED' } })).toBe(false);
+      expect(decidedElsewhere(new Error('x'))).toBe(false);
     });
   });
 });

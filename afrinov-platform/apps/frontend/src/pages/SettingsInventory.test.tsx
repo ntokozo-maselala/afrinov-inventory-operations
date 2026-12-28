@@ -54,6 +54,19 @@ describe('Settings: project receiving location', () => {
     ]);
     expect(field).toHaveValue('loc-old');
   });
+
+  it('says so when the location saved here no longer exists, rather than showing no location (F19-2)', async () => {
+    mockGet.mockReset().mockImplementation(async (path: string) => {
+      if (path === '/settings') return SETTINGS;
+      if (path === '/locations') return [{ id: 'loc-floor', name: 'Workshop floor', active: true }];
+      return [];
+    });
+    render(<MemoryRouter><ToastProvider><SettingsProvider canEdit><Loaded /></SettingsProvider></ToastProvider></MemoryRouter>);
+    const field = await screen.findByLabelText('Project receiving location');
+    await within(field).findByRole('option', { name: 'A location that no longer exists' });
+    expect(field).toHaveValue('loc-old');
+    expect(screen.getByText(/The location saved here no longer exists/)).toBeInTheDocument();
+  });
 });
 
 // The unit a new material starts on is a unit on the list, never free text.

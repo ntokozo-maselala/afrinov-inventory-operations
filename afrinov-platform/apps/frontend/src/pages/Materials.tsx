@@ -7,7 +7,8 @@
 // (ADR-046); its order says which project the stock is held for, which can be
 // another. So the Projects tab shows the item's Project and "Ordered for", the
 // projects of the orders it is on, and filters by the latter (?orderedFor=); an
-// older ?project= link opens the whole Projects tab.
+// older ?project= link opens the whole Projects tab. Search and Category are in
+// the link too (?q=, ?category=), so Back from an item keeps them (F18-5).
 import { useMemo, useState, useRef, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
@@ -26,6 +27,7 @@ import { formatNumber } from '../lib/format';
 import { formatCurrency } from '../lib/currency';
 import { MaterialForm } from '../components/MaterialForm';
 import { useCanManageMaterials, usePermissions } from '../hooks/usePermissions';
+import { NoCatalogueAccess } from '../components/NoCatalogueAccess';
 import { PROCUREMENT_ENABLED } from '../config/features';
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { CATEGORIES, STORES_CATEGORIES, TOOLS_CATEGORY, catalogueTabOf, categoryLabel, sectionOf, type CatalogueTab } from '../lib/categories';
@@ -101,6 +103,14 @@ const NOT_ORDERED = 'none';
  * Defaults to All items. The add form starts on the selected tab's section and category.
  */
 export function Materials() {
+  // Every figure here is the store's, prices included: say so plainly to a role
+  // that doesn't see stock, before asking the server for anything (F18-2).
+  const { hasPermission } = usePermissions();
+  if (!hasPermission('reports:view')) return <NoCatalogueAccess title="Materials" />;
+  return <Catalogue />;
+}
+
+function Catalogue() {
   const [params, setParams] = useSearchParams();
   const mats = useApi<Material[]>('/materials');
   // On hand beside Required Stock, from Stock status. Not on the Projects tab:
@@ -110,12 +120,11 @@ export function Materials() {
   const stock = useMemo(() => new Map((status.data ?? []).map((r) => [r.materialId, r])), [status.data]);
   const stockFailed = !!status.error && status.error.code !== 'FORBIDDEN' && status.error.code !== 'UNAUTHENTICATED';
   const summary = useApi<CatalogueSummary>('/materials/summary');
-  const [q, setQ] = useState('');
-  const [category, setCategory] = useState('');
+  const q = params.get('q') ?? '';
   const tab: Tab = TABS.find((t) => t.value === params.get('section'))?.value ?? 'ALL';
+  const { hasPermission } = usePermissions();
   // The projects each Projects item was ordered for, from its orders. For those
   // who see project orders, and the store, which receives and issues them.
-  const { hasPermission } = usePermissions();
   const seesOrders = PROCUREMENT_ENABLED && (hasPermission('orders:view') || hasPermission('orders:receive'));
   const orders = useApi<OrderedFor[]>(tab === 'PROJECTS' && seesOrders ? ORDERED_FOR_PATH : null);
   const orderedFor = useMemo(() => new Map((orders.data ?? []).map((o) => [o.materialId, o.projects])), [orders.data]);
@@ -156,6 +165,8 @@ export function Materials() {
   const view = views.find((v) => v.value === (params.get('view') ?? '')) ?? views[0]!;
   const categories = tab === 'ALL' ? CATEGORIES : STORES_CATEGORIES.filter((c) => c.value !== TOOLS_CATEGORY);
   const showCategories = tab === 'ALL' || tab === 'STORES';
+  // A category this tab doesn't offer (an old link, or any on a tab without the filter) is no filter at all.
+  const category = showCategories && categories.some((c) => c.value === params.get('category')) ? params.get('category')! : '';
   const showStock = tab !== 'PROJECTS' && !!status.data;
   const stockView = STOCK_VIEWS.find((v) => v.value === (params.get('stock') ?? '')) ?? STOCK_VIEWS[0]!;
   /** Replace a query parameter without adding browser history; an empty value removes it. */
@@ -164,6 +175,8 @@ export function Materials() {
     if (value) next.set(key, value); else next.delete(key);
     return next;
   }, { replace: true });
+  const setQ = (value: string) => setParam('q', value);
+  const setCategory = (value: string) => setParam('category', value);
   /**
    * Replace the tab in the URL, and drop what doesn't apply to Projects when
    * switching to it. All items is represented by an absent section parameter.
@@ -171,9 +184,9 @@ export function Materials() {
   // Clicking the tab already open keeps its filters; only a real switch clears them.
   const setTab = (value: Tab) => {
     if (value === tab) return;
-    setCategory('');
     setParams((p) => {
       const next = new URLSearchParams(p);
+      next.delete('category');
       if (value === 'ALL') next.delete('section'); else next.set('section', value);
       next.delete('project');
       next.delete('orderedFor');
@@ -251,7 +264,7 @@ export function Materials() {
       {tab === 'PROJECTS' && <LeftoversNotice className="mb-4" />}
 
       <FilterBar
-        onClear={filtering ? () => { setQ(''); setCategory(''); setParams((p) => { const next = new URLSearchParams(p); next.delete('view'); next.delete('stock'); next.delete('orderedFor'); return next; }, { replace: true }); } : undefined}
+        onClear={filtering ? () => setParams((p) => { const next = new URLSearchParams(p); for (const k of ['q', 'category', 'view', 'stock', 'orderedFor']) next.delete(k); return next; }, { replace: true }) : undefined}
         count={mats.loading ? 'Loading…' : `${filtered.length} of ${inTab.length}`}
       >
         <SearchField id="materials-search" inputRef={searchRef} value={q} onChange={setQ} placeholder={tab === 'PROJECTS' ? 'SKU or name…' : 'SKU, name or serial number…'} />
@@ -388,6 +401,8 @@ function stockCell(m: Material, r: StockStatusItem | undefined) {
   if (!r) return <span className="text-surface-400" title="Not known">—</span>;
   const state = stateOf(m, r);
   if (!state) return isProjects(m) ? <Badge tone="neutral" className="whitespace-nowrap">Bought per order</Badge> : <span className="text-surface-400" title="Not known">—</span>;
+  // A tool out on loan is still owned: in stock, though none is on the shelf (F18-4).
+  if (state === 'IN_STOCK' && Number(r.onHand) === 0 && Number(r.onLoan ?? 0) > 0) return <Badge tone="info" className="whitespace-nowrap">All on loan</Badge>;
   return <Badge tone={STATE_BADGE[state].tone} className="whitespace-nowrap">{STATE_BADGE[state].label}</Badge>;
 }
 

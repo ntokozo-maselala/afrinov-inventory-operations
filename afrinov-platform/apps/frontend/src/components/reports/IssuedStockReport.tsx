@@ -20,7 +20,8 @@ import { today } from '../../lib/dates';
 import { ReportBar, countWords, type ReportView } from './ReportView';
 import type { IssueSlip, MovementRow, ReceiptSummary } from '../../api/types';
 import { HandoverPanel, type HandoverSlip } from '../HandoverPanel';
-import { describeReceipt, isConfirmed, useReceiptMode } from '../../lib/receipts';
+import { RECEIPT_FILTERS, describeReceipt, isConfirmed, useReceiptMode, type ReceiptFilter } from '../../lib/receipts';
+import { allReversed } from '../../lib/slips';
 import { useReceiptImage } from '../../api/receiptImage';
 import { usePermissions } from '../../hooks/usePermissions';
 
@@ -68,27 +69,28 @@ function columns(open: (l: MovementRow) => void, tracked: boolean): DataTableCol
       </>
     ) },
     { key: 'loc', header: 'From location', render: ({ l }) => l.locationName, width: '10rem' },
-    { key: 'qty', header: 'Issued qty', align: 'right', className: 'text-num', render: ({ l }) => <span className="font-mono">{issued(l)} <span className="text-meta">{l.unitOfMeasure}</span></span>, width: '7rem' },
+    { key: 'qty', header: 'Issued qty', align: 'right', className: 'text-num', render: ({ l }) => <span className="font-mono">{issued(l)} <span className="text-meta font-sans">{l.unitOfMeasure}</span></span>, width: '7rem' },
     { key: 'ret', header: 'Returned', align: 'right', className: 'text-num', render: ({ l }) => <span className="font-mono">{returned(l)}</span>, width: '6rem' },
     ...(tracked ? [
       { key: 'use', header: 'Used up / broken', align: 'right' as const, render: ({ l }: Row) => closedOff(l), width: '9rem' },
       { key: 'out', header: 'Still out', align: 'right' as const, className: 'text-num', render: ({ l }: Row) => stillOut(l), width: '6rem' },
     ] : []),
     { key: 'by', header: 'Issued by', render: ({ s }) => <span className="text-meta">{s.issuedByName}</span>, width: '9rem' },
-    { key: 'receipt', header: 'Receipt', render: ({ s }) => <ReceiptBadge r={s.receipt} recipientName={s.recipientName} />, width: '9rem' },
+    { key: 'receipt', header: 'Receipt', render: ({ s }) => <ReceiptBadge r={s.receipt} recipientName={s.recipientName} allReversed={allReversed(s)} />, width: '9rem' },
   ];
 }
 
-/** Whether the person collecting confirmed the slip (ADR-034). */
-type ReceiptFilter = '' | 'unconfirmed' | 'disputed' | 'confirmed';
-// Disputed: said to be wrong by the person collecting, not confirmed since (edge case E2).
-const RECEIPT_FILTERS: Array<[ReceiptFilter, string]> = [['', 'All slips'], ['unconfirmed', 'Not confirmed'], ['disputed', 'Disputed'], ['confirmed', 'Confirmed']];
-
 export function IssuedStockReport({ query, view, onView }: { query: string; view: ReportView; onView: (v: ReportView) => void }) {
-  // The Dashboard links here with ?receipt=unconfirmed.
-  const [params] = useSearchParams();
-  const [receipt, setReceipt] = useState<ReceiptFilter>(() => RECEIPT_FILTERS.find(([v]) => v && v === params.get('receipt'))?.[0] ?? '');
-  const list = usePagedList<IssueSlip>(`/inventory-issues?${query}${receipt ? `${query ? '&' : ''}receipt=${receipt}` : ''}`, 50);
+  // The receipt filter lives in the address (the Dashboard links here with
+  // ?receipt=unconfirmed), so the page's query, and with it both downloads, carry it.
+  const [params, setParams] = useSearchParams();
+  const receipt: ReceiptFilter = RECEIPT_FILTERS.find(([v]) => v && v === params.get('receipt'))?.[0] ?? '';
+  const setReceipt = (value: ReceiptFilter) => setParams((p) => {
+    const next = new URLSearchParams(p);
+    if (value) next.set('receipt', value); else next.delete('receipt');
+    return next;
+  }, { replace: true });
+  const list = usePagedList<IssueSlip>(`/inventory-issues?${query}`, 50);
   const [selected, setSelected] = useState<MovementRow | null>(null);
   const [handover, setHandover] = useState<{ slip: HandoverSlip; start?: 'PAPER' } | null>(null);
   const receiptMode = useReceiptMode();
@@ -168,15 +170,15 @@ function handoverSlip(s: IssueSlip): HandoverSlip {
   };
 }
 
-function ReceiptBadge({ r, recipientName }: { r: ReceiptSummary | null | undefined; recipientName: string | null }) {
-  const d = describeReceipt(r, recipientName);
+function ReceiptBadge({ r, recipientName, allReversed: reversed }: { r: ReceiptSummary | null | undefined; recipientName: string | null; allReversed: boolean }) {
+  const d = describeReceipt(r, recipientName, reversed);
   return <Badge tone={d.tone} title={d.text}>{d.badge}</Badge>;
 }
 
 /** Who confirmed the slip and how, or why not, with the signature and a way to confirm it now. */
 function SlipReceipt({ s, canConfirm, onConfirm }: { s: IssueSlip; canConfirm: boolean; onConfirm: (start?: 'PAPER') => void }) {
   const r = s.receipt;
-  const d = describeReceipt(r, s.recipientName);
+  const d = describeReceipt(r, s.recipientName, allReversed(s));
   const image = useReceiptImage(s.id, !!r?.hasImage);
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-surface-200 bg-surface-50 px-3 py-2">
@@ -186,7 +188,7 @@ function SlipReceipt({ s, canConfirm, onConfirm }: { s: IssueSlip; canConfirm: b
       </div>
       {image && <img src={image} alt={`${r?.method === 'PAPER' ? 'Signed slip' : 'Signature'} of ${r?.signerName ?? 'the person collecting'}`} className="h-14 max-w-[10rem] rounded border border-surface-200 bg-white object-contain" />}
       {/* Printed, a slip nobody confirmed on screen is signed on paper, then photographed onto it. */}
-      {!isConfirmed(r) && (
+      {!isConfirmed(r) && !allReversed(s) && (
         <div className="hidden print:grid grid-cols-[1fr_1fr_8rem] gap-6 w-full pt-8 text-xs text-surface-500">
           <div className="border-t border-surface-700 pt-1">Received by (name)</div>
           <div className="border-t border-surface-700 pt-1">Signature</div>
@@ -232,7 +234,7 @@ function SlipCard({ s, tracked, onOpen, canConfirm, onConfirm }: { s: IssueSlip;
                 {l.reversedById && <> <Badge tone="neutral">Reversed</Badge></>}
               </td>
               <td className="py-1.5">{l.locationName}</td>
-              <td className="py-1.5 text-right font-mono">{issued(l)} <span className="text-meta">{l.unitOfMeasure}</span></td>
+              <td className="py-1.5 text-right font-mono">{issued(l)} <span className="text-meta font-sans">{l.unitOfMeasure}</span></td>
               <td className="py-1.5 text-right font-mono">{returned(l)}</td>
               {tracked && <td className="py-1.5 text-right">{closedOff(l)}</td>}
               {tracked && <td className="py-1.5 text-right">{stillOut(l)}</td>}

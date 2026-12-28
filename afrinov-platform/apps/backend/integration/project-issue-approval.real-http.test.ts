@@ -175,7 +175,16 @@ describe('project issue approval over real HTTP (ADR-043)', () => {
 
   it('keeps the project open while an issue of it waits', async () => {
     expect((await api('POST', '/inventory-adjustments', { materialId: plate, locationId: rack, quantity: 1, reasonCode: 'FOUND', reasonNote: 'Recount', heldForProject: job })).status).toBe(201);
+    // What waits is listed per project, item and location, for the counter screen (F05-1):
+    // asking for one more adds exactly one to that stock's figure.
+    type Summary = { waiting: number; stock: Array<{ projectNumber: string; materialId: string; locationId: string; quantity: string }> };
+    const waitingOnPlate = async () => {
+      const summary = await storeman<Summary>('GET', '/issue-requests/summary');
+      return Number(summary.body.stock.find((w) => w.projectNumber === job && w.materialId === plate && w.locationId === rack)?.quantity ?? 0);
+    };
+    const before = await waitingOnPlate();
     const asked = await ask(storeman, [{ materialId: plate, quantity: 1 }]);
+    expect(await waitingOnPlate()).toBe(before + 1);
     const close = await api<Failure>('PATCH', `/projects/${job}`, { status: 'COMPLETED' });
     expect(close.status).toBe(409);
     expect(close.body.error.message).toMatch(/1 issue of its material waiting for the Workshop Manager/);

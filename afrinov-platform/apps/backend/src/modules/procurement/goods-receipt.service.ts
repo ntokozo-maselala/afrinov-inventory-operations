@@ -54,7 +54,7 @@ export interface CreateGoodsReceiptInput {
 type OrderForReceipt = {
   number: string;
   supplierId: string;
-  lines: Array<{ id: string; materialId: string; orderedQty: Prisma.Decimal; receivedQty: Prisma.Decimal; material: { sku: string } }>;
+  lines: Array<{ id: string; materialId: string; orderedQty: Prisma.Decimal; receivedQty: Prisma.Decimal; material: { sku: string; unit: { kind: 'COUNTED' | 'MEASURED' } } }>;
 };
 
 /**
@@ -85,7 +85,7 @@ function assertLinesOnOrder(po: OrderForReceipt, input: CreateGoodsReceiptInput,
     const outstanding = orderLine.orderedQty.minus(orderLine.receivedQty);
     if (!qty.gt(outstanding)) continue;
     // Over what is owed: within the over-delivery allowance, with a reason (system audit A8).
-    const upTo = mostReceivable(orderLine.orderedQty, share).minus(orderLine.receivedQty);
+    const upTo = mostReceivable(orderLine.orderedQty, share, orderLine.material.unit.kind).minus(orderLine.receivedQty);
     if (qty.gt(upTo)) {
       throw Errors.validation(
         share.isZero()
@@ -137,7 +137,7 @@ export const GoodsReceiptService = {
     if (input.purchaseOrderId) {
       const po = await prisma.purchaseOrder.findUnique({
         where: { id: input.purchaseOrderId },
-        include: { lines: { include: { material: { select: { sku: true } } } } },
+        include: { lines: { include: { material: { select: { sku: true, unit: { select: { kind: true } } } } } } },
       });
       if (!po) throw Errors.notFound('PurchaseOrder');
       if (!RECEIVABLE_STATUSES.includes(po.status)) {

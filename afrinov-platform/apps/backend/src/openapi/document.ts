@@ -239,7 +239,8 @@ export const OPERATIONS: Operation[] = [
   // Materials
   {
     method: 'get', path: '/materials', tag: 'Materials', summary: 'List materials',
-    description: 'Each material carries its section (STORES or PROJECTS) and, for Projects material, its project.',
+    description: 'Each material carries its section (STORES or PROJECTS), its unit cost and, for Projects material, its project. For whoever sees stock (F18-2).',
+    permissions: [P.ViewReports],
     query: z.object({
       category: materialCategorySchema.optional(), active: yesNo.optional(), q: z.string().optional(),
       section: z.enum(['STORES', 'PROJECTS']).optional(), projectNumber: z.string().optional(),
@@ -252,15 +253,15 @@ export const OPERATIONS: Operation[] = [
       + 'Stores and Tools items with no line on Stock and by stock state; and the tools the Tools page lists.',
     permissions: [P.ViewReports],
   },
-  { method: 'get', path: '/materials/:id', tag: 'Materials', summary: 'Get a material', errors: [404] },
+  { method: 'get', path: '/materials/:id', tag: 'Materials', summary: 'Get a material', permissions: [P.ViewReports], errors: [404] },
   {
     method: 'get', path: '/units-of-measure', tag: 'Materials', summary: 'List units of measure',
     description: 'Every unit an item can have, in display order. A COUNTED unit takes whole quantities only; a MEASURED one up to 4 decimal places. needsReview marks a unit carried over from before the list that matched none of its codes.',
   },
   {
     method: 'post', path: '/materials', tag: 'Materials', summary: 'Create a material',
-    description: 'Answers 200, not 201. A Projects material needs no project of its own (the order it is bought on says which); any project given must be open. A Stores material has no project. '
-      + 'A unitCost needs edit:unit_cost (403 otherwise) and starts the item\'s cost history (system audit C1, C3).', permissions: [P.CreateMaterial], body: createMaterialSchema, errors: [403, 409],
+    description: 'Answers 201 Created. The SKU (up to 64 characters) is refused if another item has it in any capitals, and the name is up to 200 characters; both are trimmed and never blank (F18-3). A Projects material needs no project of its own (the order it is bought on says which); any project given must be open. A Stores material has no project. '
+      + 'A unitCost needs edit:unit_cost (403 otherwise) and starts the item\'s cost history (system audit C1, C3).', permissions: [P.CreateMaterial], body: createMaterialSchema, success: 201, errors: [400, 403, 409],
   },
   {
     method: 'patch', path: '/materials/:id', tag: 'Materials', summary: 'Update a material',
@@ -294,12 +295,20 @@ export const OPERATIONS: Operation[] = [
   // Locations
   {
     method: 'get', path: '/locations', tag: 'Locations', summary: 'List locations',
+    description: 'Anyone signed in reads the places. inventoryCount, heldForProjectCount and, for a room with locations inside it, '
+      + 'withinCount (the items on it and on them) are sent only to those holding view:reports.',
     query: z.object({
       q: z.string().optional(), type: locationType.optional(), active: yesNo.optional(),
-      parentId: z.string().optional().openapi({ description: 'Only the locations inside this room or area.' }),
+      parentId: z.uuid().optional().openapi({ description: 'Only the locations inside this room or area.' }),
     }),
+    errors: [400],
   },
-  { method: 'get', path: '/locations/:id', tag: 'Locations', summary: 'Get a location', errors: [404] },
+  {
+    method: 'get', path: '/locations/:id', tag: 'Locations', summary: 'Get a location',
+    description: 'With view:reports, also the stock on it and on the locations inside it (stock) and the counts; '
+      + 'dependencyCounts says which records keep it from being deleted (its stock lines, inventoryBalances, only with view:reports).',
+    errors: [404],
+  },
   {
     method: 'post', path: '/locations', tag: 'Locations', summary: 'Create a location',
     permissions: [P.CreateLocation], body: createLocationSchema, success: 201, errors: [409],
@@ -317,11 +326,13 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/locations/:id/deactivation-check', tag: 'Locations', summary: 'What must be dealt with before deactivating',
-    description: 'The same list the deactivation would refuse with, for the screen to show first: `{ blockers: [{ kind, text }] }`.',
+    description: 'The same list the deactivation would refuse with, for the screen to show first: `{ blockers: [{ kind, text, sku?, materialId?, storesStock? }], advice }`: `storesStock` says whether a STOCK line is the store\'s own (on the Stock list) or held for a project or of a Projects item (on the item\'s page), and `advice` what to do about the list.',
     permissions: [P.ManageLocationStatus], errors: [404],
   },
   {
     method: 'delete', path: '/locations/:id', tag: 'Locations', summary: 'Delete a location',
+    description: 'Refused (409) while a location stands inside it, any record uses it (stock, movements, receipt lines, '
+      + 'write-off or count requests, project issue request lines, tool repairs) or project deliveries are booked to it.',
     permissions: [P.DeleteLocation], success: 204, successDescription: 'Deleted', errors: [404, 409],
   },
 
@@ -483,7 +494,7 @@ export const OPERATIONS: Operation[] = [
     method: 'post', path: '/stock-receipts', tag: 'Stock movements', summary: 'Receive stock from a supplier',
     description: 'The supplier, delivery/invoice number, delivery date (defaults to now) and up to 50 lines, booked '
       + 'all-or-nothing as a goods receipt with no purchase order. Only while procurement is switched off: with it on, '
-      + 'every delivery is booked against an approved Stores order (POST /goods-receipts) and this is refused with 400. '
+      + 'every delivery is booked against an approved order, the store\'s own or a project\'s (POST /goods-receipts), and this is refused with 400. '
       + 'Refused with 404 for an unknown supplier, material or location, and 400 for an inactive one.',
     permissions: [P.ReceiveInventory], body: stockReceiptSchema, success: 201, errors: [404],
   },
@@ -542,7 +553,8 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/issue-requests/summary', tag: 'Stock movements', summary: 'How many project issues wait, and the oldest',
-    description: '{ waiting, oldestRequestedAt, oldestDays }, for the Dashboard. Needs approve:project_issue or issue:inventory.',
+    description: '{ waiting, oldestRequestedAt, oldestDays, stock }, for the Dashboard, the menu and Issue stock. stock lists what the waiting requests ask for, '
+      + 'per project, item and location ({ projectNumber, materialId, locationId, quantity }): a new request may not take it. Needs approve:project_issue or issue:inventory.',
     errors: [403],
   },
   {
@@ -1040,7 +1052,8 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/projects/:projectNumber/leftovers', tag: 'Projects', summary: 'List the project material still in stock',
     description: 'Its leftovers (Stores stock of its own items) and any item with stock held for it, each with `held`, how much is held for the project, and `itemProject`, the item\'s own. '
-      + 'Once the project is completed or cancelled (closed: true), these move to Stores.',
+      + 'Once the project is completed or cancelled (closed: true), these move to Stores. Needs view:reports, as the catalogue does (F18-2).',
+    permissions: [P.ViewReports],
     errors: [404],
   },
   {
@@ -1055,6 +1068,7 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/materials/no-project/leftovers', tag: 'Projects', summary: 'List Projects items with no project still in stock',
     description: 'They are not issued, so they move to Stores. Returns { project: null, items }.',
+    permissions: [P.ViewReports],
   },
   {
     method: 'post', path: '/materials/no-project/leftovers/move', tag: 'Projects', summary: 'Move Projects items with no project to Stores',
@@ -1685,7 +1699,12 @@ export const OPERATIONS: Operation[] = [
       + "rebuilt from the ledger, per category in the stock workbook's Summary columns (required, current, value, "
       + '% of required, re-order quantity, URGENCY), with the stock used in the period (Stock Report sheets). '
       + 'The response month is set only when the period is exactly one calendar month. Days and months are South African (system audit G2). '
-      + 'A closed month returns the report kept when it was closed (valuedAt CLOSED, closed); any other period is valued at today\'s unit costs (valuedAt TODAY; G1). '
+      + 'A closed month returns the report kept when it was closed (valuedAt CLOSED, closed); any other period is valued at today\'s unit costs (valuedAt TODAY; G1), and keptMonths names the closed months in it whose stock used is at their kept costs. '
+      + 'Each item gives its unit and tools on loan (onLoan: counted towards Required Stock, not in stock or value); each category and the total give onLoan as the sum of their items\' quantities on loan, in each item\'s own unit, so it has no single unit when those differ (read the items for each), '
+      + 'items in stock without a unit price (unpriced) and items used without one (usedUnpriced). '
+      + 'A project\'s status is the one at the end of the period, with statusNow when it differs. '
+      + 'A month closed before these fields were added keeps its report as it was: unit, onLoan, unpriced, usedUnpriced and statusNow may be absent, '
+      + 'and its project status is the one on the day it was closed, until the month is reopened and closed again. '
       + 'Refused with 400 for a period that has not started, a reversed range, or only one of from/to.',
     permissions: [P.ViewReports], errors: [400],
   },
@@ -1706,7 +1725,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/reports/month-end/export', tag: 'Reports', summary: 'Download the stock report',
-    description: 'The stock report (same ?from/?to/?month) as Excel in the workbook layout: Overview, then a Summary and a Used sheet per category.',
+    description: 'The stock report (same ?from/?to/?month) as Excel in the workbook layout: Overview, then a Summary and a Used sheet per category, each with a Unit column; the close date is the South African day.',
     permissions: [P.ViewReports], errors: [400],
     produces: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
   },
@@ -1721,13 +1740,15 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/reports/procurement-savings', tag: 'Reports', summary: 'Procurement quotes and order prices compared',
     description: 'Each line of a Procurement RFQ sent between ?from and ?to (YYYY-MM-DD, both included; default this month), optionally for one ?projectNumber=. '
-      + 'Line totals excl. VAT: every quote by supplier, compared at its lowest, the order before line discounts. Only rand is compared; a figure that cannot be compared is null, with a note, and out of the totals. A selection of more than 2000 lines is refused (400).',
-    procurement: true, permissions: [P.ViewSalesRfq], errors: [400],
+      + 'Line totals excl. VAT: every quote by supplier, compared at its lowest, the order before line discounts. Only rand is compared, and an order not approved yet (draft or waiting for approval) is not; a figure that cannot be compared is null, with a note. '
+      + 'Every total is over the compared lines only (total.compared of total.lines), so procurement less order is procurementVsOrder. '
+      + 'A selection of more than 2000 lines, or a period starting after today, is refused (400); an unknown ?projectNumber is 404.',
+    procurement: true, permissions: [P.ViewPurchaseOrder], errors: [400, 404],
   },
   {
     method: 'get', path: '/reports/procurement-savings/export', tag: 'Reports', summary: 'Download Procurement savings as Excel or PDF',
-    description: 'The Procurement savings report, same query, one row per RFQ line with a total row. ?format=xlsx (default) or pdf (A4 landscape, with the totals above the table); any other format is refused (400).',
-    procurement: true, permissions: [P.ViewSalesRfq], errors: [400],
+    description: 'The Procurement savings report, same query, one row per RFQ line with a total row. ?format=xlsx (default) or pdf (A4 landscape, with the totals above the table); any other format is refused (400). Dates are written out and the PDF\'s time is South African.',
+    procurement: true, permissions: [P.ViewPurchaseOrder], errors: [400, 404],
   },
   {
     method: 'get', path: '/reports/consumption', tag: 'Reports', summary: 'Stock used in a date range',

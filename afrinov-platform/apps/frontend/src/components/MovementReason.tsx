@@ -6,7 +6,7 @@
 // downloads is in lib/movementReason.ts.
 import { Badge } from './Badge';
 import { formatNumber } from '../lib/format';
-import { counterparty, reasonLabel, stillOutOn, visitFigures, type ReasonRow } from '../lib/movementReason';
+import { counterparty, reasonWords, stillOutOn, visitFigures, type ReasonRow } from '../lib/movementReason';
 import { STATUS_TYPES } from '../lib/itemStatus';
 
 function Figure({ label, value }: { label: string; value: number }) {
@@ -22,7 +22,7 @@ export function MovementReason({ movement: m, withWho = false }: { movement: Rea
   const who = withWho ? counterparty(m) : null;
   const out = stillOutOn(m);
   const v = visitFigures(m);
-  const code = reasonLabel(m.reasonCode);
+  const code = reasonWords(m.reasonCode);
   if (!who && out === null && !v && !code && !m.reasonNote) return <span className="text-surface-300">—</span>;
 
   const status = out !== null && (out > 0

@@ -59,14 +59,32 @@ describe('useNavGroups', () => {
     expect(useLabelsIn('Reports')).toEqual(['Stock status', 'Stock used', 'Stock report', 'Procurement savings', 'Movements']);
   });
 
-  it.each(['SALES', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO'])('shows Procurement savings to %s, who may see Sales prices', (role) => {
+  // For those who see purchase orders, as the RFQs it links to (F16-2).
+  it.each(['PROCUREMENT', 'APPROVER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER'])('shows Procurement savings to %s, who sees purchase orders', (role) => {
     signedIn.roles = [role];
     expect(useLabelsIn('Reports')).toContain('Procurement savings');
   });
 
-  it.each(['PROCUREMENT', 'STORE_CONTROLLER', 'VIEWER'])('keeps Procurement savings from %s, who may not see Sales prices', (role) => {
+  it.each(['SALES', 'STORE_CONTROLLER', 'VIEWER'])('keeps Procurement savings from %s, who sees no purchase orders', (role) => {
     signedIn.roles = [role];
     expect(useLabelsIn('Reports')).not.toContain('Procurement savings');
+  });
+
+  // Feature 03 and 04 findings: HR and Supervisor were offered stock pages whose every read said no.
+  it('offers the stock lists and reports only to those who may read them', () => {
+    const pages = ['Dashboard', 'Stock', 'Tools', 'Stock status', 'Stock used', 'Stock report', 'Movements'];
+    const labelsOf = (groups: ReturnType<typeof useNavGroups>) => groups.flatMap((g) => g.items.map((i) => i.label));
+    signedIn.roles = ['HR'];
+    const hr = labelsOf(useNavGroups());
+    signedIn.roles = ['SUPERVISOR'];
+    const supervisor = labelsOf(useNavGroups());
+    signedIn.roles = ['VIEWER'];
+    const viewer = labelsOf(useNavGroups());
+    for (const page of pages) {
+      expect(hr).not.toContain(page);
+      expect(supervisor).not.toContain(page);
+      expect(viewer).toContain(page);
+    }
   });
 
   it('has no Procurement savings with procurement off', () => {

@@ -99,9 +99,9 @@ describe('mock API mutation flows', () => {
     it('refuses lines that do not name their order line, and credits the order when they do', async () => {
       const po = await api.get<{ id: string; supplierId: string; lines: Array<{ id: string; materialId: string }> }>('/purchase-orders/po-1');
       const line = po.lines[0]!;
-      const bad = await api.post('/goods-receipts', { purchaseOrderId: po.id, supplierId: po.supplierId, lines: [{ materialId: line.materialId, locationId: 'loc-1', quantity: 1 }] }).catch((x: unknown) => x);
+      const bad = await api.post('/goods-receipts', { purchaseOrderId: po.id, supplierId: po.supplierId, deliveryRef: 'DN-1', lines: [{ materialId: line.materialId, locationId: 'loc-1', quantity: 1 }] }).catch((x: unknown) => x);
       expect(isApiError(bad) && (bad as ApiError).code).toBe('VALIDATION_ERROR');
-      const gr = await api.post<{ id: string }>('/goods-receipts', { purchaseOrderId: po.id, supplierId: po.supplierId, lines: [{ materialId: line.materialId, locationId: 'loc-1', quantity: 1, purchaseOrderLineId: line.id }] });
+      const gr = await api.post<{ id: string }>('/goods-receipts', { purchaseOrderId: po.id, supplierId: po.supplierId, deliveryRef: 'DN-1', lines: [{ materialId: line.materialId, locationId: 'loc-1', quantity: 1, purchaseOrderLineId: line.id }] });
       await api.post(`/goods-receipts/${gr.id}/post`, {});
       const after = await api.get<{ status: string; lines: Array<{ id: string; receivedQty: string }> }>('/purchase-orders/po-1');
       expect(after.status).toBe('PARTIALLY_RECEIVED');
@@ -502,7 +502,7 @@ describe('mock API mutation flows', () => {
     it('receives everything outstanding on a goods receipt, then closes', async () => {
       const po = await approvedPO();
       const order = await api.get<{ supplierId: string; lines: Array<{ id: string; materialId: string; orderedQty: string }> }>(`/purchase-orders/${po.id}`);
-      await api.post('/goods-receipts', { supplierId: order.supplierId, purchaseOrderId: po.id, post: true, lines: order.lines.map((l) => ({ materialId: l.materialId, locationId: 'loc-1', quantity: Number(l.orderedQty), purchaseOrderLineId: l.id })) });
+      await api.post('/goods-receipts', { supplierId: order.supplierId, purchaseOrderId: po.id, deliveryRef: 'DN-1', post: true, lines: order.lines.map((l) => ({ materialId: l.materialId, locationId: 'loc-1', quantity: Number(l.orderedQty), purchaseOrderLineId: l.id })) });
       const received = await api.get<{ status: string }>(`/purchase-orders/${po.id}`);
       expect(received.status).toBe('RECEIVED');
       expect(await codeOf(api.post(`/purchase-orders/${po.id}/cancel`, { reason: 'Too late' }))).toBe('INVALID_STATE');
@@ -514,7 +514,7 @@ describe('mock API mutation flows', () => {
       const draft = await makeDraftPO();
       const code = await codeOf(api.post('/goods-receipts', {
         purchaseOrderId: draft.id,
-        supplierId: 'sup-1',
+        supplierId: 'sup-1', deliveryRef: 'DN-1',
         lines: [{ materialId: 'mat-1', locationId: 'loc-1', quantity: 1 }],
       }));
       expect(code).toBe('INVALID_STATE');
@@ -671,6 +671,17 @@ describe('mock API mutation flows', () => {
         .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
       await expect(api.post('/issue-requests', { recipientId: 'rcp-1', projectNumber: 'NOPE', lines: [{ materialId: 'mat-1', locationId: 'loc-1', quantity: 1 }] }))
         .rejects.toMatchObject({ code: 'NOT_FOUND' });
+    });
+
+    it('takes a project request on the server\'s terms: 4 decimal places, 50 lines, a 500-character note', async () => {
+      const line = { materialId: 'mat-1', locationId: 'loc-1', quantity: 1 };
+      const ask = (body: object) => api.post('/issue-requests', { recipientId: 'rcp-1', projectNumber: 'NOPE', lines: [line], ...body });
+      await expect(ask({ lines: [{ ...line, quantity: 0.00001 }] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      await expect(ask({ lines: [{ ...line, quantity: 1.23456 }] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      await expect(ask({ lines: Array.from({ length: 51 }, () => line) })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      await expect(ask({ note: 'x'.repeat(501) })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      // Within those terms it reaches the project check.
+      await expect(ask({ lines: [{ ...line, quantity: 1.2345 }], note: 'x'.repeat(500) })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });
   });
 
@@ -979,6 +990,28 @@ describe('mock API: a location inside another', () => {
     await api.patch(`/locations/${rack.id}/status`, { active: false });
     await api.patch(`/locations/${store.id}/status`, { active: false });
     await expect(api.patch(`/locations/${rack.id}/status`, { active: true })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('lists what keeps a location open as the server does, with its advice (F19-9)', async () => {
+    const store = await api.post<{ id: string }>('/locations', { name: 'Test room', type: 'STOREROOM' });
+    await api.post('/locations', { name: 'Test rack', type: 'RACK', parentId: store.id });
+    await api.put('/settings/inventory.projectReceivingLocationId', { value: store.id });
+    const check = await api.get<{ blockers: Array<{ kind: string; text: string }>; advice: string }>(`/locations/${store.id}/deactivation-check`);
+    expect(check.blockers).toEqual([
+      { kind: 'LOCATIONS', text: '1 active location inside it' },
+      { kind: 'SETTING', text: 'Project deliveries are booked here (Settings → Inventory)' },
+    ]);
+    expect(check.advice).toBe('Move the locations inside it out or deactivate them and choose another place for project deliveries on Settings → Inventory');
+    await api.put('/settings/inventory.projectReceivingLocationId', { value: '' });
+    // Stock is named with its unit, item and SKU, and carries what its link needs, as on the server.
+    const bin = await api.post<{ id: string }>('/locations', { name: 'Test bin', type: 'RACK' });
+    await api.post('/inventory-adjustments', { materialId: 'mat-1', locationId: bin.id, quantity: 7, reasonCode: 'FOUND', reasonNote: 'Mock test' });
+    const stocked = await api.get<{ blockers: Array<Record<string, unknown>>; advice: string }>(`/locations/${bin.id}/deactivation-check`);
+    expect(stocked.blockers).toEqual([{
+      kind: 'STOCK', text: '7 each of M16 x 40 8.8 BLACK HEX SET SCREW (M16X40-88-HEX)',
+      sku: 'M16X40-88-HEX', materialId: 'mat-1', storesStock: true,
+    }]);
+    expect(stocked.advice).toBe('Issue, move or write off the stock');
   });
 });
 

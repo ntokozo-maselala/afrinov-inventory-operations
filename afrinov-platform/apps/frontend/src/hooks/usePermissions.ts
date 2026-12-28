@@ -59,6 +59,9 @@ export const PERMISSION_ROLES = {
   'inventory:transfer': ['STORE_CONTROLLER'], // transfer:inventory
   'inventory:adjust': ['STORE_CONTROLLER'], // adjust:inventory
   'inventory:count': ['STORE_CONTROLLER'], // adjust:inventory (a count posts its differences as adjustments)
+  // The stock lists and reports: the Dashboard, Stock, Tools and the Reports pages read only routes behind it.
+  // HR and Supervisor work on job cards and timesheets, and a client's person sees only their plans.
+  'reports:view': ['STORE_CONTROLLER', 'PROCUREMENT', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER'], // view:reports
   'writeoffs:approve': ['STORE_CONTROLLER'], // approve:write_off (someone else's, over the limit; never their own)
   'writeoffs:view': ['STORE_CONTROLLER'], // approve:write_off or adjust:inventory (the Write-offs to approve page)
   // ADR-043: project material is issued on the Workshop Manager's approval; the Director stands in.
@@ -118,6 +121,7 @@ export type Permission = keyof typeof PERMISSION_ROLES;
  * then sees the approvals it may make (Qodo, PR #151). Any one admits.
  */
 const SERVER_GRANTS: Partial<Record<Permission, readonly string[]>> = {
+  'reports:view': ['view:reports'],
   'writeoffs:approve': ['approve:write_off'],
   'writeoffs:view': ['approve:write_off', 'adjust:inventory'],
   'issues:view': ['approve:project_issue', 'issue:inventory'],

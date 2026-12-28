@@ -9,10 +9,12 @@ const { mockGet, mockPost, auth } = vi.hoisted(() => ({ mockGet: vi.fn(), mockPo
 vi.mock('../api/client', () => ({
   api: { get: mockGet, post: mockPost },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
+  isSafeServerMessage: () => true,
 }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: auth.id, roles: auth.roles } }) }));
 
-const { IssueApprovals } = await import('./IssueApprovals');
+const { IssueApprovals, QuantityText, startingAmount } = await import('./IssueApprovals');
+const { ISSUES_CHANGED_EVENT } = await import('../hooks/useIssuesWaiting');
 const { ToastProvider } = await import('../components/Toast');
 
 const SIPHO = { id: 'u-sipho', name: 'Sipho Dlamini' };
@@ -117,5 +119,102 @@ describe('Issues to approve', () => {
     fireEvent.change(await screen.findByLabelText('Show'), { target: { value: 'APPROVED' } });
     expect(await screen.findAllByText(/Lindiwe Zulu \(Director, standing in\)/)).not.toHaveLength(0);
     expect(screen.getAllByText(/approved 3 each/).length).toBeGreaterThan(0);
+  });
+
+  it('prints the unit beside the figure in the ordinary font, so 2 l is not read as 2 1 (F10-1)', () => {
+    render(<span data-testid="q"><QuantityText q="2.0000" unit="l" /></span>);
+    const unit = within(screen.getByTestId('q')).getByText('l');
+    expect(unit).toHaveClass('font-sans');
+    expect(within(screen.getByTestId('q')).getByText('2')).toHaveClass('font-mono');
+  });
+
+  it('fills the approve box as the page writes numbers, with a comma (F10-2)', async () => {
+    mockGet.mockImplementation(async (path: string) => (path.startsWith('/issue-requests') ? [request('ir-1', {
+      lines: [{ id: 'l-1', lineNo: 1, material: { id: 'm-1', sku: 'PL-10', name: 'Plate 10mm', unitOfMeasure: 'kg' }, location: { id: 'loc-1', name: 'Yard' }, quantity: '12.5000', approvedQuantity: null, onHand: '40' }],
+    })] : []));
+    renderPage();
+    fireEvent.click(within((await screen.findAllByText('To Bongani'))[0]!.closest('tr')!).getByRole('button', { name: 'Approve' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Approve this issue?' });
+    expect(within(dialog).getByLabelText(/PL-10/)).toHaveValue('12,5');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and issue' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/issue-requests/ir-1/approve', { lines: [{ lineId: 'l-1', quantity: 12.5 }] }, expect.any(Object)));
+  });
+
+  it('fills a short line with what is held and warns when more is typed (F10-5)', async () => {
+    expect(startingAmount({ quantity: '4', onHand: '3' })).toBe('3');
+    expect(startingAmount({ quantity: '4', onHand: '0' })).toBe('0');
+    expect(startingAmount({ quantity: '4', onHand: null })).toBe('4');
+    mockGet.mockImplementation(async (path: string) => (path.startsWith('/issue-requests') ? [request('ir-1', {
+      lines: [{ ...request('x').lines[0], quantity: '4', onHand: '3' }],
+    })] : []));
+    renderPage();
+    fireEvent.click(within((await screen.findAllByText('To Bongani'))[0]!.closest('tr')!).getByRole('button', { name: 'Approve' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Approve this issue?' });
+    expect(within(dialog).getByLabelText(/PL-10/)).toHaveValue('3');
+    expect(within(dialog).getByText(/filled in with what is held/)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(/PL-10/), { target: { value: '4' } });
+    expect(within(dialog).getByText(/Only 3 each is held for the project there now/)).toBeInTheDocument();
+  });
+
+  it('closes the dialog and drops the row when someone else decided first (F10-3)', async () => {
+    mockPost.mockRejectedValue({ code: 'INVALID_STATE', message: 'This request was already approved.', details: { status: 'APPROVED' } });
+    renderPage();
+    fireEvent.click(within((await screen.findAllByText('To Bongani'))[0]!.closest('tr')!).getByRole('button', { name: 'Approve' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Approve this issue?' });
+    const asked = mockGet.mock.calls.length;
+    mockGet.mockImplementation(async () => []);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and issue' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Approve this issue?' })).not.toBeInTheDocument());
+    expect(await screen.findByText('This request was already approved.')).toBeInTheDocument();
+    expect(mockGet.mock.calls.length).toBeGreaterThan(asked);
+    expect(await screen.findByText('Nothing is waiting')).toBeInTheDocument();
+  });
+
+  it('closes the reject dialog too when the request was decided elsewhere (F10-3)', async () => {
+    mockPost.mockRejectedValue({ code: 'INVALID_STATE', message: 'This request was already cancelled.', details: { status: 'CANCELLED' } });
+    renderPage();
+    fireEvent.click(within((await screen.findAllByText('To Bongani'))[0]!.closest('tr')!).getByRole('button', { name: 'Reject' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reject this issue?' });
+    fireEvent.change(within(dialog).getByLabelText(/Why/), { target: { value: 'Use the offcuts first' } });
+    const asked = mockGet.mock.calls.length;
+    mockGet.mockImplementation(async () => []);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reject' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reject this issue?' })).not.toBeInTheDocument());
+    expect(mockGet.mock.calls.length).toBeGreaterThan(asked);
+    expect(await screen.findByText('Nothing is waiting')).toBeInTheDocument();
+  });
+
+  it('keeps the dialog open for any other refusal, such as short stock', async () => {
+    mockPost.mockRejectedValue({ code: 'INSUFFICIENT_BALANCE', message: 'Cannot issue 4 × PL-10: only 3 available.' });
+    renderPage();
+    fireEvent.click(within((await screen.findAllByText('To Bongani'))[0]!.closest('tr')!).getByRole('button', { name: 'Approve' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Approve this issue?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and issue' }));
+    expect(await within(dialog).findByText(/only 3 available/)).toBeInTheDocument();
+  });
+
+  it('tells the menu count at once after a decision (F10-4)', async () => {
+    const heard = vi.fn();
+    window.addEventListener(ISSUES_CHANGED_EVENT, heard);
+    try {
+      renderPage();
+      fireEvent.click(within((await screen.findAllByText('To Bongani'))[0]!.closest('tr')!).getByRole('button', { name: 'Approve' }));
+      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Approve this issue?' })).getByRole('button', { name: 'Approve and issue' }));
+      await waitFor(() => expect(heard).toHaveBeenCalled());
+    } finally {
+      window.removeEventListener(ISSUES_CHANGED_EVENT, heard);
+    }
+  });
+
+  it('says a request its asker cancelled was cancelled, not decided (F10-6)', async () => {
+    mockGet.mockImplementation(async (path: string) => (path.startsWith('/issue-requests') ? [request('ir-3', {
+      status: 'CANCELLED', decidedBy: SIPHO, decidedAt: '2026-11-16T09:00:00.000Z', decisionNote: 'Wrong recipient',
+    })] : []));
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('Show'), { target: { value: 'CANCELLED' } });
+    expect(await screen.findAllByText('Cancelled the same day')).not.toHaveLength(0);
+    expect(screen.getAllByText(/by Sipho Dlamini,/).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Decided the same day')).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Cancelled' })).toBeInTheDocument();
   });
 });

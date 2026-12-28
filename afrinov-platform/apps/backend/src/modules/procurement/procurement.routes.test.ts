@@ -71,8 +71,26 @@ describe('order quantities and prices', () => {
     expect(createPOSchema.safeParse(line(0.00001)).success).toBe(false);
     expect(createPOSchema.safeParse(line(1, 0.30501)).success).toBe(false);
     expect(updatePOSchema.safeParse({ linePrices: [{ lineId: '30000000-0000-4000-8000-000000000001', unitPrice: 0.30501 }] }).success).toBe(false);
-    const receipt = (quantity: number) => createGRSchema.safeParse({ supplierId: 's', lines: [{ materialId: createBody.lines[0]!.materialId, locationId: createBody.supplierId, quantity }] });
+    const receipt = (quantity: number) => createGRSchema.safeParse({ supplierId: 's', deliveryRef: 'DN-1', lines: [{ materialId: createBody.lines[0]!.materialId, locationId: createBody.supplierId, quantity }] });
     expect(receipt(9.7).success).toBe(true);
     expect(receipt(0.30000000000000004).success).toBe(false);
+  });
+});
+
+describe('goods receipt payload', () => {
+  // The screen asks for the delivery note, and so does the server (F06-4).
+  it('needs the delivery note or invoice number, up to 120 characters', async () => {
+    const { createGRSchema } = await import('./procurement.routes.js');
+    const receipt = (deliveryRef?: string) => createGRSchema.safeParse({
+      supplierId: 's', ...(deliveryRef === undefined ? {} : { deliveryRef }),
+      lines: [{ materialId: createBody.lines[0]!.materialId, locationId: createBody.lines[0]!.materialId, quantity: 1 }],
+    });
+    expect(receipt('INV-2041').success).toBe(true);
+    expect(receipt().success).toBe(false);
+    expect(receipt('   ').success).toBe(false);
+    expect(receipt('x'.repeat(120)).success).toBe(true);
+    expect(receipt('x'.repeat(121)).success).toBe(false);
+    const kept = receipt('  INV-2041 ');
+    expect(kept.success && kept.data.deliveryRef).toBe('INV-2041');
   });
 });

@@ -2,12 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const { mockGet, mockDownload, mockPdf, perms } = vi.hoisted(() => ({ mockGet: vi.fn(), mockDownload: vi.fn(), mockPdf: vi.fn(), perms: { admin: false, receive: false } }));
+const { mockGet, mockDownload, mockPdf, perms } = vi.hoisted(() => ({ mockGet: vi.fn(), mockDownload: vi.fn(), mockPdf: vi.fn(), perms: { admin: false, receive: false, reports: true } }));
 vi.mock('../api/client', () => ({
   api: { get: mockGet },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
-vi.mock('../hooks/usePermissions', () => ({ useIsAdmin: () => perms.admin, useHasRole: () => perms.receive, usePermissions: () => ({ hasPermission: () => perms.receive }) }));
+vi.mock('../hooks/usePermissions', () => ({ useIsAdmin: () => perms.admin, useHasRole: () => perms.receive, usePermissions: () => ({ hasPermission: (p: string) => (p === 'reports:view' ? perms.reports : perms.receive) }) }));
+vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: ['STORE_CONTROLLER'] } }) }));
 vi.mock('../api/exportReorderList', () => ({ downloadReorderList: mockDownload, downloadReorderListPdf: mockPdf }));
 const features = vi.hoisted(() => ({ procurement: true }));
 vi.mock('../config/features', () => ({ get PROCUREMENT_ENABLED() { return features.procurement; } }));
@@ -113,7 +114,7 @@ describe('StockStatus page', () => {
   it('shows a tool out on loan beside what is on hand', async () => {
     mockGet.mockImplementation(async (path: string) => (path.startsWith('/settings/values') ? {} : [{ ...row('TL-1', 'Torque wrench', 'WARNING', '0', '10', 20, '8'), category: 'TOOLS', onLoan: '2' }]));
     renderPage();
-    expect(await screen.findByText('+2 checked out')).toBeInTheDocument();
+    expect(await screen.findByText('+2 each checked out')).toBeInTheDocument();
   });
 
   it('opens on the view a link asks for', async () => {
@@ -215,10 +216,10 @@ describe('StockStatus on order', () => {
     const disc = cellOf('Grinding disc', 'On order');
     expect(disc).toHaveTextContent('30');
     const late = within(disc).getByText(/AFRI-0007/).closest('div')!;
-    expect(late).toHaveTextContent(/AFRI-0007 · 10 · overdue, was due/);
+    expect(late).toHaveTextContent(/AFRI-0007 · 10 each · overdue, was due/);
     expect(late).toHaveClass('text-danger-600');
     const due = within(disc).getByText(/AFRI-0009/).closest('div')!;
-    expect(due).toHaveTextContent(/AFRI-0009 · 20 · due/);
+    expect(due).toHaveTextContent(/AFRI-0009 · 20 each · due/);
     expect(due).not.toHaveClass('text-danger-600');
     // Only someone who orders stock opens the order.
     expect(within(disc).queryByRole('link')).not.toBeInTheDocument();
@@ -278,7 +279,7 @@ describe('StockStatus on order', () => {
     await screen.findByText('Grinding disc');
     const cell = cellOf('Grinding disc', 'On order');
     expect(within(cell).getAllByText(/AFRI-0011/)).toHaveLength(2);
-    expect(within(cell).getByText(/An order/)).toHaveTextContent('An order · 3 · due');
+    expect(within(cell).getByText(/An order/)).toHaveTextContent('An order · 3 each · due');
   });
 
   // Qodo, PR #134: the download holds what is still to order.

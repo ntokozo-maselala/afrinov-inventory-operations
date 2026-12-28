@@ -24,7 +24,7 @@ import { formatDay, lateBy, movedWay } from '../../lib/toolLoans';
 import { MovementReason } from '../MovementReason';
 import type { MovementRow, WriteoffsByResponsible } from '../../api/types';
 import { movementProject } from '../../lib/heldFor';
-import { STATUS_TYPES } from '../../lib/itemStatus';
+import { referenceText } from '../../lib/movementReference';
 
 export type LedgerReportKind = 'all' | 'transfers' | 'writeoffs' | 'loans' | 'returned';
 
@@ -183,7 +183,7 @@ const qty = (m: MovementRow, signed = true) => {
   if (m.quantity === null) return <span className="text-meta">No stock moved</span>;
   const n = Number(m.quantity);
   const shown = signed ? m.quantity : String(Math.abs(n));
-  return <span className={`font-mono ${signed ? (n >= 0 ? 'text-success-700' : 'text-danger-700') : ''}`}>{shown}{m.unitOfMeasure ? <span className="text-meta"> {m.unitOfMeasure}</span> : null}</span>;
+  return <span className={`font-mono ${signed ? (n >= 0 ? 'text-success-700' : 'text-danger-700') : ''}`}>{shown}{m.unitOfMeasure ? <span className="text-meta font-sans"> {m.unitOfMeasure}</span> : null}</span>;
 };
 const when = (open: (m: MovementRow) => void): Col => ({ key: 'when', header: 'When', render: (m) => <button className="text-left btn-link text-meta whitespace-nowrap" onClick={() => open(m)}>{formatDateTime(m.postedAt)}</button>, width: '11rem' });
 // The code on its own line, never broken, and room for the name beside the other columns.
@@ -227,30 +227,39 @@ const loanNote = (m: MovementRow) => (m.reasonNote || m.overdueOverrideReason
   )
   : none);
 
-const project: Col = { key: 'proj', header: 'Project', render: (m) => (movementProject(m) ? <span className="text-mono text-xs">{movementProject(m)}</span> : none), width: '8rem' };
+/** A reversal, or a movement reversed since, says so beside its type on every report (F17-1). */
+export function ReversalMark({ movement: m }: { movement: Pick<MovementRow, 'reversesId' | 'reversedById'> }) {
+  if (m.reversesId) return <Badge tone="neutral">Reversal</Badge>;
+  if (m.reversedById) return <Badge tone="neutral">Reversed</Badge>;
+  return null;
+}
+const typeCell = (m: MovementRow) => <span className="inline-flex flex-wrap items-center gap-1"><MovementBadge type={m.type} /><ReversalMark movement={m} /></span>;
+
+const project: Col = { key: 'proj', header: 'Project', render: (m) => (movementProject(m) ? <span className="text-mono text-xs whitespace-nowrap">{movementProject(m)}</span> : none), width: '8rem' };
 
 const COLUMNS: Record<LedgerReportKind, (open: (m: MovementRow) => void) => Col[]> = {
   all: (open) => [
     when(open),
-    { key: 'type', header: 'Type', render: (m) => <MovementBadge type={m.type} />, width: '8rem' },
+    { key: 'type', header: 'Type', render: typeCell, width: '8rem' },
     item, loc,
     { key: 'qty', header: 'Quantity', align: 'right', className: 'text-num', render: (m) => qty(m), width: '8rem' },
     {
       ...reason,
-      // A due date change says what moved and why.
+      // A due date change says what moved and why; a reversal why it was made (F17-1).
       render: (m, i) => (m.type === 'DUE_DATE_CHANGE' && m.dueOn
         ? <span className="text-meta">{m.previousDueOn ? `${formatDay(m.previousDueOn)} → ` : ''}{formatDay(m.dueOn)}: {m.reasonNote}</span>
+        : m.reversesId ? (m.reasonNote ? <span className="text-meta">{m.reasonNote}</span> : none)
         : reason.render(m, i)),
     },
     issuedTo, project,
-    // A mark of its own or a withdrawal names the issue it is against.
-    { key: 'ref', header: 'Reference', render: (m) => m.referenceType === 'ConsumableOutcome' && m.returnOf
-      ? <span className="text-meta">Issue of {formatDateTime(m.returnOf.postedAt)}</span>
-      : m.referenceType && !STATUS_TYPES.has(m.type) ? <span className="text-meta">{m.referenceType}</span> : none },
+    // In words, never the record's type name (F06-2, F17-2): a delivery its receipt and
+    // delivery note, a return or mark the issue it is against, else the kind of record.
+    { key: 'ref', header: 'Reference', render: (m) => (referenceText(m) ? <span className="text-meta">{referenceText(m)}</span> : none) },
     by,
   ],
   transfers: (open) => [
-    when(open), item,
+    when(open),
+    { ...item, render: (m, i) => <>{item.render(m, i)}<ReversalMark movement={m} /></> },
     { key: 'from', header: 'From', render: (m) => m.locationName, width: '10rem' },
     { key: 'toLoc', header: 'To', render: (m) => m.otherLocationName ?? none, width: '10rem' },
     { key: 'qty', header: 'Quantity', align: 'right', className: 'text-num', render: (m) => qty(m, false), width: '8rem' },
@@ -261,7 +270,7 @@ const COLUMNS: Record<LedgerReportKind, (open: (m: MovementRow) => void) => Col[
     {
       key: 'qty', header: 'Quantity', align: 'right', className: 'text-num', width: '9rem',
       // Marked because the totals by who was responsible leave these out.
-      render: (m) => <>{qty(m)}{m.reversesId ? <> <Badge tone="neutral">Reversal</Badge></> : m.reversedById ? <> <Badge tone="neutral">Reversed</Badge></> : null}</>,
+      render: (m) => <>{qty(m)} <ReversalMark movement={m} /></>,
     },
     reason,
     {
@@ -269,12 +278,13 @@ const COLUMNS: Record<LedgerReportKind, (open: (m: MovementRow) => void) => Col[
       render: (m) => (m.recipientName ? <span className="text-meta">{m.recipientName}</span>
         : m.reasonCode && RESPONSIBLE_REASONS.has(m.reasonCode) ? <span className="text-meta italic">Not known</span> : none),
     },
-    { key: 'note', header: 'Note', render: (m) => m.reasonNote ? <span className="text-meta">{m.reasonNote}</span> : none },
+    // Wide enough to read a note as a line, not a word a line (F17-12).
+    { key: 'note', header: 'Note', render: (m) => m.reasonNote ? <span className="text-meta block min-w-[12rem]">{m.reasonNote}</span> : none },
     by,
   ],
   loans: (open) => [
     when(open),
-    { key: 'type', header: 'Movement', render: (m) => <MovementBadge type={m.type} />, width: '8rem' },
+    { key: 'type', header: 'Movement', render: typeCell, width: '8rem' },
     item,
     { key: 'qty', header: 'Quantity', align: 'right', className: 'text-num', render: (m) => qty(m, false), width: '7rem' },
     { key: 'who', header: 'Person', render: (m) => m.recipientName ? <span className="text-meta">{m.recipientName}</span> : none, width: '9rem' },
@@ -287,7 +297,7 @@ const COLUMNS: Record<LedgerReportKind, (open: (m: MovementRow) => void) => Col[
   // Returns, and (ADR-026) used up or broken booked with nothing back on the shelf and withdrawals of marks.
   returned: (open) => [
     when(open),
-    { key: 'type', header: 'Type', render: (m) => <MovementBadge type={m.type} />, width: '8rem' },
+    { key: 'type', header: 'Type', render: typeCell, width: '8rem' },
     item,
     { key: 'qty', header: 'Back on the shelf', align: 'right', className: 'text-num', render: (m) => qty(m, false), width: '8rem' },
     { key: 'came', header: 'Used up / broken', render: (m) => (m.type === 'RETURN' && !(Number(m.usedUpQuantity ?? 0) + Number(m.brokenQuantity ?? 0) > 0) ? none : <MovementReason movement={{ ...m, reasonNote: null, type: m.type === 'RETURN' ? 'USED_UP' : m.type }} />), width: '9rem' },

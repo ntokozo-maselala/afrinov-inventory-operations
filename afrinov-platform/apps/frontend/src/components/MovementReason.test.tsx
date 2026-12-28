@@ -20,7 +20,7 @@ describe('MovementReason', () => {
 
   it('says why an item was deactivated, with its note', () => {
     render(<MovementReason movement={{ type: 'ITEM_DEACTIVATED', quantity: null, reasonCode: 'SUPPLIER_DISCONTINUED', reasonNote: 'Range withdrawn' }} />);
-    expect(screen.getByText('supplier discontinued')).toBeInTheDocument();
+    expect(screen.getByText('Supplier discontinued')).toBeInTheDocument();
     expect(screen.getByText('Range withdrawn')).toBeInTheDocument();
   });
 
@@ -58,7 +58,7 @@ describe('MovementReason', () => {
 
   it('shows an adjustment reason, and a dash when there is nothing to say', () => {
     const { unmount } = render(<MovementReason movement={{ type: 'ADJUSTMENT', quantity: '-5', reasonCode: 'COUNT_VARIANCE' }} />);
-    expect(screen.getByText('count variance')).toBeInTheDocument();
+    expect(screen.getByText('Count variance')).toBeInTheDocument();
     unmount();
     render(<MovementReason movement={{ type: 'RECEIPT', quantity: '100', reasonCode: null }} />);
     expect(screen.getByText('—')).toBeInTheDocument();

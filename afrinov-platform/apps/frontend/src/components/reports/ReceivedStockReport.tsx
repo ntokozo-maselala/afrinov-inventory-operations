@@ -23,9 +23,10 @@ const COLUMNS: DataTableColumn<Row>[] = [
   { key: 'noteDate', header: 'Note dated', render: ({ r }) => <span className="whitespace-nowrap text-meta">{formatDate(r.receivedAt)}</span>, width: '8rem' },
   { key: 'supplier', header: 'Supplier', render: ({ r }) => r.supplierName, width: '10rem' },
   { key: 'ref', header: 'Delivery note', render: ({ r }) => r.deliveryRef ?? none, width: '9rem' },
-  { key: 'item', header: 'Item', render: ({ l }) => <><Link to={`/materials/${l.materialId}`} className="btn-link text-mono text-xs">{l.sku}</Link> <span className="text-surface-700">{l.name}</span></> },
+  // The code on its own line, never broken, with room for the name (F17-12).
+  { key: 'item', header: 'Item', render: ({ l }) => <div className="min-w-[10rem]"><Link to={`/materials/${l.materialId}`} className="btn-link text-mono text-xs whitespace-nowrap">{l.sku}</Link> <span className="block text-surface-700">{l.name}</span></div> },
   { key: 'loc', header: 'Into location', render: ({ l }) => l.locationName, width: '10rem' },
-  { key: 'qty', header: 'Quantity', align: 'right', className: 'text-num', render: ({ l }) => <span className="font-mono">{l.quantity} <span className="text-meta">{l.unitOfMeasure}</span></span>, width: '7rem' },
+  { key: 'qty', header: 'Quantity', align: 'right', className: 'text-num', render: ({ l }) => <span className="font-mono">{l.quantity} <span className="text-meta font-sans">{l.unitOfMeasure}</span></span>, width: '7rem' },
   { key: 'number', header: 'Receipt no.', render: ({ r }) => <span className="text-mono text-xs">{r.number}</span>, width: '9rem' },
   { key: 'by', header: 'Received by', render: ({ r }) => <span className="text-meta">{r.receivedByName}</span>, width: '9rem' },
 ];
@@ -80,7 +81,7 @@ function DeliveryCard({ r }: { r: ReceiptRecord }) {
             <tr key={`${l.materialId}-${i}`} className="border-b border-surface-100 last:border-0">
               <td className="py-1.5"><Link to={`/materials/${l.materialId}`} className="btn-link text-mono text-xs">{l.sku}</Link> {l.name}</td>
               <td className="py-1.5">{l.locationName}</td>
-              <td className="py-1.5 text-right font-mono">{l.quantity} <span className="text-meta">{l.unitOfMeasure}</span></td>
+              <td className="py-1.5 text-right font-mono">{l.quantity} <span className="text-meta font-sans">{l.unitOfMeasure}</span></td>
             </tr>
           ))}
         </tbody>

@@ -37,7 +37,7 @@ npm ci                 # install from the workspace-root lockfile
 
 npm run typecheck      # both workspaces
 npm run lint           # both workspaces
-npm test               # both workspaces (backend 1661, frontend 1950)
+npm test               # both workspaces (backend 1731, frontend 1961)
 npm run build          # both workspaces
 ```
 
@@ -137,7 +137,8 @@ so the lockfile picks it up, then verify from a clean `npm ci`.
   `NO_BACKSLASH_ESCAPES`, high); prisma 7.10.1 pins `mysql2` 3.24.4 and no
   3.24.x is patched. We use PostgreSQL, so the CLI never runs it; 3.26.1 is
   what the next Prisma major asks for. Remove once a prisma 7 release depends
-  on `mysql2` ≥ 3.25.0 (`npm view prisma@latest dependencies.mysql2`).
+  on `mysql2` ≥ 3.25.0 (`npm view prisma@7 dependencies.mysql2`: its last line is the newest
+  7.x; `latest` is the 8.0 release candidate).
 - **`exceljs` → `unzipper` 0.12.5 and `glob` 14.0.8** — GHSA-2756-j7rr-9464 (zip
   slip, high) and GHSA-c6wh-w8c3-cv3g (moderate); exceljs 4.4.0 asks for
   `unzipper` ^0.10 and, through `archiver` 5, `glob` 7. Remove each once an
@@ -255,7 +256,13 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `stock-reconciliation.real-http.test.ts`.
 - **Materials counts items; Stock counts lines.** A line is an item at a location,
   so an item in two places is two lines, and an item never received has none.
-  Tools lists active tools only. Don't add these totals together, and don't count
+  Tools lists active tools only. A tool with every one out on loan is in stock
+  (pass `onLoan` to `stockStateOf`). Materials and an item need `view:reports`;
+  a new item's SKU is refused if another item has it in any capitals, under
+  `lockMaterialSkus`, which `MaterialService.create` and the opening-balance
+  import take; a new path that adds items takes it too (the seed's fixed demo
+  SKUs don't; the database's index is exact, so rows from before the rule
+  aren't checked). Don't add these totals together, and don't count
   items on a page: `catalogueTabOf`, `stockStateOf` and `summarise`
   (`src/modules/inventory/catalogue.service.ts`) are the one definition, read by
   `GET /materials/summary` and `check:catalogue` (ADR-031). The Tools tab is a
@@ -276,6 +283,15 @@ Use these forms; the older spellings still work but are deprecated or removed.
   location, or works for a project, uses them so a close can't slip past it.
   A project's status decides `active` (Completed and Cancelled are inactive),
   enforced by a database check: never set `active` on its own.
+  A location is deleted only when no restricting record uses it (aliases go
+  with it, a data exception lets go): `dependencyCounts` lists
+  every table with a restricting key to locations, so a new one goes there
+  too, or its rows turn a refused delete into a database error. Deleting holds
+  the row `FOR UPDATE` before reading the project-deliveries setting, which
+  Settings holds `FOR SHARE` while naming it. A location's name and code are
+  unique in any capitals under the `afrinov:location-tree` lock (no
+  migration: the database's indexes are exact). How much each place holds
+  goes only to `view:reports` (`LocationReader`), cut on the server.
 - **An adjustment's reason sets its sign.** Damage, loss and scrap only remove
   stock, Found only adds it, Other goes either way; Found and Other need a note
   (`checkRequestedAdjustment`). The API still takes the signed quantity.
@@ -612,7 +628,20 @@ Use these forms; the older spellings still work but are deprecated or removed.
   site and records each run in `backup_runs`, which the app only reads
   (`GET /backups/status`). A new table is in every backup automatically; if a
   migration changes the table count a lot, check `BACKUP_MIN_TABLES`. CI runs a
-  backup and restore test after the integration tests.
+  backup and restore test after the integration tests. The key and the
+  off-site access live in `apps/backend/secrets/`, which `.dockerignore` keeps
+  out of every image; the backend `checks` job builds the image and fails if
+  they get into any layer, and a change to `.dockerignore` runs it.
+- **The API emails its own alerts; releases go through `ops/` (ADR-088).**
+  `modules/alerts` checks every five minutes what the API can see and emails
+  the `ALERT_TO` addresses (both Admins) through Microsoft Graph (never SMTP with a password), or logs the
+  alert without the `ALERT_*` settings; a new condition is a rule in
+  `alert-rules.ts` with its test, and its detail says what to do. A version
+  is installed with `ops/deploy.sh` and undone with `ops/rollback.sh`;
+  `ops/restore.sh` puts a backup in place. They are bash, run on the server
+  from `apps/backend`, and checked by ShellCheck in CI: keep each script's
+  body inside `main()`, because the checkout replaces the file as it runs.
+  Recovery objectives: RPO 24 hours, RTO one working day.
 - **Production runs both Compose files.** `apps/backend/docker-compose.prod.yml`
   binds the database and API to `127.0.0.1` only; the server's
   `apps/backend/.env` sets `COMPOSE_FILE` to include it. The step-by-step guide

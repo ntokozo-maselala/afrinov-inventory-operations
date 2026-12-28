@@ -58,7 +58,7 @@ describe('proof of receipt over real HTTP', () => {
     expect(location.status).toBe(201);
     locationId = location.body.id;
     const material = await api<{ id: string }>('POST', '/materials', { sku: `IT-RC-${run}`, name: `Receipt disc ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each' });
-    expect(material.status).toBe(200);
+    expect(material.status).toBe(201);
     materialId = material.body.id;
     expect((await api('POST', '/inventory-adjustments', { materialId, locationId, quantity: 100, reasonCode: 'COUNT_VARIANCE' })).status).toBe(201);
     const tool = await api<{ id: string }>('POST', '/materials', { sku: `IT-RC-TOOL-${run}`, name: `Receipt drill ${run}`, category: 'TOOLS', unitOfMeasure: 'each' });

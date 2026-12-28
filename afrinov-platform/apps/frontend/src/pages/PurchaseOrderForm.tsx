@@ -89,6 +89,21 @@ let nextSession = 1;
 const priceFrom = (cost: string | null | undefined) => (cost != null && cost !== '' ? String(Number(cost)) : '');
 interface ReorderRow { materialId: string; reorderQuantity: string; lastSupplier?: { id: string } | null }
 
+/** An order as the list gives it: enough to see which open orders already hold an item. */
+export interface OpenOrder { number: string; status: string; lines: Array<{ materialId: string; orderedQty: string | number }> }
+
+/**
+ * The drafts and orders waiting to be signed that already hold an item, and
+ * how much each holds (F11-6). Signed orders are counted by what needs
+ * ordering already, so they are left out here.
+ */
+export function openOrdersOf(orders: readonly OpenOrder[], materialId: string): Array<{ number: string; status: string; qty: number }> {
+  return orders
+    .filter((o) => o.status === 'DRAFT' || o.status === 'PENDING_APPROVAL')
+    .map((o) => ({ number: o.number, status: o.status, qty: o.lines.filter((l) => l.materialId === materialId).reduce((a, l) => a + Number(l.orderedQty), 0) }))
+    .filter((o) => o.qty > 0);
+}
+
 const SETTING_KEYS = [
   'purchaseOrders.vatRate', 'purchaseOrders.deliveryTo', 'purchaseOrders.deliveryAddress', 'purchaseOrders.deliveryCountry',
   'purchaseOrders.deliveryContactName', 'purchaseOrders.deliveryContactPhone',
@@ -238,20 +253,42 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
   });
   const [filledFromLink, setFilledFromLink] = useState(false);
   const reorder = useApi<ReorderRow[]>(preset && preset.materialIds.length > 0 ? '/reports/stock-status' : null);
-  if (preset && suppliersReq.data && materialsReq.data && (preset.materialIds.length === 0 || reorder.data || reorder.error)) {
+  // What needs ordering counts only signed orders, so a draft or an order
+  // waiting to be signed would be ordered again (F11-6): they are taken off
+  // too, and the line says where they are.
+  const waiting = useApi<OpenOrder[]>(preset && preset.materialIds.length > 0 ? `/purchase-orders?kind=${stores ? 'stores' : 'projects'}` : null);
+  const [alreadyOrdered, setAlreadyOrdered] = useState<Record<string, string>>({});
+  // When the other orders couldn't be read, nothing is known about what they
+  // hold, so no quantity is filled in: a full shortfall could order it twice.
+  const [othersUnchecked, setOthersUnchecked] = useState(false);
+  if (preset && suppliersReq.data && materialsReq.data && (preset.materialIds.length === 0 || ((reorder.data || reorder.error) && (waiting.data || waiting.error)))) {
     setPreset(null);
     const asked = (reorder.data ?? []).filter((r) => preset.materialIds.includes(r.materialId));
     const lastSuppliers = [...new Set(asked.map((r) => r.lastSupplier?.id ?? ''))];
     const suggested = preset.supplierId || (lastSuppliers.length === 1 ? lastSuppliers[0]! : '');
     if (suppliers.some((s) => s.id === suggested && s.active)) chooseSupplier(suggested);
     const toOrder = new Map(asked.map((r) => [r.materialId, Number(r.reorderQuantity)]));
+    const notes: Record<string, string> = {};
+    const unchecked = !!waiting.error;
+    setOthersUnchecked(unchecked);
     const presetLines = preset.materialIds
       .map((id) => materials.find((m) => m.id === id && m.active))
       .filter((m): m is Material => !!m)
       .map((m) => {
-        const qty = toOrder.get(m.id) ?? 0;
+        if (unchecked) {
+          notes[m.id] = 'Other orders could not be checked for this item, so the quantity is left for you: look for a draft or an order waiting to be signed before you fill it in.';
+          return { ...blankLine(), materialId: m.id, orderedQty: '', unitPrice: priceFrom(m.unitCost) };
+        }
+        const open = openOrdersOf(waiting.data ?? [], m.id);
+        const held = open.reduce((a, o) => a + o.qty, 0);
+        const qty = Math.max(0, Math.round(((toOrder.get(m.id) ?? 0) - held) * 1e4) / 1e4);
+        if (held > 0) {
+          const where = open.map((o) => `${o.number} (${o.status === 'DRAFT' ? 'draft' : 'waiting to be signed'})`).join(', ');
+          notes[m.id] = `${formatNumber(held)} ${m.unitOfMeasure} already on ${where}: ${qty > 0 ? `filled with the ${formatNumber(qty)} still short` : 'nothing more is short'}.`;
+        }
         return { ...blankLine(), materialId: m.id, orderedQty: qty > 0 ? String(qty) : '', unitPrice: priceFrom(m.unitCost) };
       });
+    setAlreadyOrdered(notes);
     if (presetLines.length > 0) { setLines(presetLines); setFilledFromLink(true); }
     // Ordered from an item's page: its tagged project is suggested, not fixed.
     const hint = stores ? '' : presetLines.map((l) => suggestedProject(materials.find((m) => m.id === l.materialId)!)).find(Boolean);
@@ -434,7 +471,9 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
           </div>
           {lines.length === 0 && <p className="text-meta italic">No lines yet.</p>}
           {filledFromLink && (
-            <p className="text-meta mb-2">Filled in from what needs ordering: quantities bring each item up to its Required Stock, and prices start from unit cost. Change them to what you are ordering.</p>
+            <p className="text-meta mb-2">{othersUnchecked
+              ? 'Filled in from what needs ordering, but other orders could not be checked, so quantities are left blank. Prices start from unit cost. Fill in what you are ordering.'
+              : 'Filled in from what needs ordering: quantities bring each item up to its Required Stock, less what other orders already hold, and prices start from unit cost. Change them to what you are ordering.'}</p>
           )}
           <div className={`hidden md:grid ${NEW_LINE_GRID} text-meta mb-1`}>
             <span>Material</span><span>Units</span><span>Quantity</span><span className="text-right">Unit price</span><span className="text-right">Discount %</span><span className="text-right">Subtotal</span><span>Delivery date</span><span />
@@ -458,6 +497,7 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
                         )));
                     })()}
                   </Select>
+                  {alreadyOrdered[l.materialId] && <p className="text-xs text-warning-700 mt-1">{alreadyOrdered[l.materialId]}</p>}
                 </div>
                 <div className="col-span-3 md:col-span-1">
                   <LineValue label={`Line ${i + 1} units`}>{materials.find((m) => m.id === l.materialId)?.unitOfMeasure ?? '—'}</LineValue>

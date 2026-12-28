@@ -57,6 +57,9 @@ if [ -f "$BACKUP_DIR/$source_name" ] || [ -f "$source_name" ]; then
   manifest_src="${src%.dump.gpg}.dump.json"
   [ -f "$manifest_src" ] && cp "$manifest_src" "$work/manifest.json"
 elif [ -n "${BACKUP_REMOTE:-}" ]; then
+  # Off site, copies are kept under daily/ and monthly/: a bare name (as a
+  # release noted it) is the daily one.
+  case "$source_name" in */*) ;; *) source_name="daily/$source_name" ;; esac
   rclone -q copyto "$BACKUP_REMOTE/$source_name" "$work/$file" || fail "could not fetch $source_name from $BACKUP_REMOTE"
   rclone -q copyto "$BACKUP_REMOTE/${source_name%.dump.gpg}.dump.json" "$work/manifest.json" 2>/dev/null || true
 else

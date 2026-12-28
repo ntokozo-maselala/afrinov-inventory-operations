@@ -21,6 +21,7 @@ import { prisma } from '../../shared/db.js';
 import { heldForRepair, heldAt, TOOL_REPAIR_REFERENCE } from '../../shared/inventory/tool-repairs.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
+import { dayText } from '../../shared/dates.js';
 import { toDecimal, gtZero } from '../../shared/decimal.js';
 import { recomputeBalance, getCurrentBalance, lockInventoryBalances, storesStock } from '../../shared/inventory/balances.js';
 import { checkLocationActive, checkMaterialActive, checkProjectTakesIssues, checkRecipientActive } from './inventory.service.js';
@@ -730,7 +731,7 @@ export const ToolLoanService = {
       const terms = await loanTerms();
       const today = dayOf(new Date());
       const current = dueOf(loan, terms);
-      if (input.dueOn === current) throw Errors.validation(`The tool is already due back on ${current}.`);
+      if (input.dueOn === current) throw Errors.validation(`The tool is already due back on ${dayText(current)}.`);
       const problem = dueOnProblem(input.dueOn, {
         outDay: dayOf(loan.postedAt), today, terms, projectNumber: loan.projectNumber,
         projectEnd: loan.project?.endDate ? dayOf(loan.project.endDate) : null, canExceedMax: input.canExceedMaxLoan === true,

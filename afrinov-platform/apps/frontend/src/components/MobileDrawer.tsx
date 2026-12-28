@@ -2,6 +2,7 @@ import { useEffect, useRef, useCallback, type ReactNode } from 'react';
 import { MobileNav } from './MobileNav';
 import { useAppShell } from '../hooks/useAppShell';
 import { useNavGroups } from '../hooks/useNavGroups';
+import { useMenuWithIssuesWaiting } from './IssuesWaitingBadge';
 import { Icon } from './Icon';
 
 function FocusTrap({ children }: { children: ReactNode }) {
@@ -44,7 +45,7 @@ function FocusTrap({ children }: { children: ReactNode }) {
 
 export function MobileDrawer() {
   const { sidebarMode, closeMobile, isMobile, prefersReducedMotion } = useAppShell();
-  const navGroups = useNavGroups();
+  const navGroups = useMenuWithIssuesWaiting(useNavGroups());
   const drawerRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
 

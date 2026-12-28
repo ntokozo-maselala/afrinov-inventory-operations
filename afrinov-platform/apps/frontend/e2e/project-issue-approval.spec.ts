@@ -24,7 +24,7 @@ test('a project issue waits for the Workshop Manager, who approves less than was
     // Set-up: a project holding 20 plates, a welder, a store controller and a Workshop Manager.
     ok(await admin('POST', '/projects', { projectNumber, name: `E2E approval job ${run}`, status: 'ACTIVE' }), 201, 'project');
     const locationId = ok(await admin<{ id: string }>('POST', '/locations', { name: `E2E project rack ${run}`, type: 'RACK' }), 201, 'location').id;
-    const materialId = ok(await admin<{ id: string }>('POST', '/materials', { sku, name: `E2E plate ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'each', unitCost: 10 }), 200, 'material').id;
+    const materialId = ok(await admin<{ id: string }>('POST', '/materials', { sku, name: `E2E plate ${run}`, category: 'PROJECT_MATERIAL', unitOfMeasure: 'each', unitCost: 10 }), 201, 'material').id;
     ok(await admin('POST', '/inventory-adjustments', { materialId, locationId, quantity: 20, reasonCode: 'FOUND', reasonNote: 'Opening stock', heldForProject: projectNumber }), 201, 'project stock');
     const recipientId = ok(await admin<{ id: string }>('POST', '/recipients', { name: welder, type: 'WORKER' }), 201, 'welder').id;
     const storeman = await person(admin, run, 'Store', ['STORE_CONTROLLER']);

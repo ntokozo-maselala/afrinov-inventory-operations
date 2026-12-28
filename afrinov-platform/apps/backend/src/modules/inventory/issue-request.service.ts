@@ -26,6 +26,15 @@ import { loadSlip, slipFingerprint } from './receipt-confirmation.service.js';
 type Decimal = Prisma.Decimal;
 
 /** Who approves a project issue, and who stands in (owner's answer, 16 Nov 2026). */
+/** GET /issue-requests/summary. */
+export interface IssueRequestSummary {
+  waiting: number;
+  oldestRequestedAt: string | null;
+  oldestDays: number | null;
+  /** Asked for by the waiting requests, per project, item and location. */
+  stock: Array<{ projectNumber: string; materialId: string; locationId: string; quantity: string }>;
+}
+
 export const ISSUE_APPROVER_ROLE = 'WORKSHOP_MANAGER';
 export const ISSUE_STAND_IN_ROLE = 'DIRECTOR';
 
@@ -244,13 +253,34 @@ export const IssueRequestService = {
     });
   },
 
-  /** How many wait for approval, and since when the oldest has, for the Dashboard. */
-  async summary(now = new Date()): Promise<{ waiting: number; oldestRequestedAt: string | null; oldestDays: number | null }> {
-    const [waiting, oldest] = await Promise.all([
+  /**
+   * How many wait for approval, and since when the oldest has, for the Dashboard
+   * and the menu. `stock` is what the waiting requests ask of each project's
+   * stock (project, item and location), which a new request may not take: the
+   * counter screen shows it beside what is held (F05-1).
+   */
+  async summary(now = new Date()): Promise<IssueRequestSummary> {
+    const [waiting, oldest, asked] = await Promise.all([
       prisma.issueRequest.count({ where: { status: IssueRequestStatus.PENDING } }),
       prisma.issueRequest.findFirst({ where: { status: IssueRequestStatus.PENDING }, orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }], select: { requestedAt: true } }),
+      prisma.issueRequestLine.findMany({
+        where: { request: { status: IssueRequestStatus.PENDING } },
+        select: { materialId: true, locationId: true, quantity: true, request: { select: { projectNumber: true } } },
+      }),
     ]);
-    return { waiting, oldestRequestedAt: oldest?.requestedAt.toISOString() ?? null, oldestDays: oldest ? daysBetweenDays(oldest.requestedAt, now) : null };
+    const stock = new Map<string, { projectNumber: string; materialId: string; locationId: string; quantity: Decimal }>();
+    for (const l of asked) {
+      const key = `${l.request.projectNumber}|${l.materialId}|${l.locationId}`;
+      const seen = stock.get(key);
+      if (seen) seen.quantity = seen.quantity.plus(l.quantity);
+      else stock.set(key, { projectNumber: l.request.projectNumber, materialId: l.materialId, locationId: l.locationId, quantity: toDecimal(l.quantity) });
+    }
+    return {
+      waiting,
+      oldestRequestedAt: oldest?.requestedAt.toISOString() ?? null,
+      oldestDays: oldest ? daysBetweenDays(oldest.requestedAt, now) : null,
+      stock: [...stock.values()].map((s) => ({ ...s, quantity: s.quantity.toString() })),
+    };
   },
 
   /**

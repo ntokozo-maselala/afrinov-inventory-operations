@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { usePermissions } from '../hooks/usePermissions';
+import { NoCatalogueAccess } from '../components/NoCatalogueAccess';
 import { PageHeader } from '../components/PageHeader';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
@@ -38,7 +39,14 @@ interface Leftovers { project: { projectNumber: string; name: string | null; sta
 /** Leftovers move to a Stores category other than Tools: a tool is lent one by one, not issued. */
 const CATEGORY_OPTIONS = STORES_CATEGORIES.filter((c) => c.value !== 'TOOLS');
 
+/** Leftovers are stock, places and values: for whoever sees stock, as the catalogue is (F18-2). */
 export function ProjectLeftovers() {
+  const { hasPermission } = usePermissions();
+  if (!hasPermission('reports:view')) return <NoCatalogueAccess title="Project leftovers" action="see the stock left over from projects" />;
+  return <LeftoversPage />;
+}
+
+function LeftoversPage() {
   const { projectNumber = '' } = useParams<{ projectNumber: string }>();
   const unassigned = !projectNumber;
   const path = unassigned ? '/materials/no-project/leftovers' : `/projects/${encodeURIComponent(projectNumber)}/leftovers`;

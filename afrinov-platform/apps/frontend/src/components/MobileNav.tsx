@@ -12,6 +12,7 @@ interface MobileNavItemProps {
     label: string;
     end?: boolean;
     icon: ReactNode;
+    badge?: ReactNode;
     exact?: boolean;
     excludes?: string[];
     children?: Array<{
@@ -101,6 +102,7 @@ function MobileNavItem({ item, onNavigate, prefersReducedMotion = false }: Mobil
         {item.icon}
       </span>
       <span className="flex-1 truncate">{item.label}</span>
+      {item.badge}
     </NavLink>
   );
 }
@@ -113,6 +115,7 @@ interface MobileNavProps {
       label: string;
       end?: boolean;
       icon: ReactNode;
+      badge?: ReactNode;
       exact?: boolean;
       children?: Array<{
         to: string;

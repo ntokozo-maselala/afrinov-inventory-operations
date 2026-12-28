@@ -2,7 +2,7 @@
 //
 // A loan has no stored state: it is worked out each time from its due date and
 // today. The due date is agreed at check-out (dueOn on the LOAN row); a change
-import { saDayOf } from '../../shared/dates.js';
+import { dayText, saDayOf } from '../../shared/dates.js';
 // (tool_loan_extensions) gives a later or earlier one, and the most recent
 // change wins; a loan from before due dates falls due the default loan period
 // after it went out. Dates are calendar days (YYYY-MM-DD),
@@ -82,11 +82,11 @@ export function dueOnProblem(dueOn: string, args: {
   // A project that has already ended allows today at the latest.
   if (projectEnd && dueOn > projectEnd && dueOn > today) {
     const project = projectNumber ? `Project ${projectNumber}` : 'The project';
-    return `${project} ends on ${projectEnd}, so the tool is due back by then. Move the project's end date to lend it for longer.`;
+    return `${project} ends on ${dayText(projectEnd)}, so the tool is due back by then. Move the project's end date to lend it for longer.`;
   }
   const limit = addDays(outDay, terms.maxDays);
   if (!canExceedMax && dueOn > limit) {
-    return `A tool can be lent for at most ${terms.maxDays} days, so it is due back by ${limit}. Only an administrator can set a later date.`;
+    return `A tool can be lent for at most ${terms.maxDays} days, so it is due back by ${dayText(limit)}. Only an administrator can set a later date.`;
   }
   return null;
 }

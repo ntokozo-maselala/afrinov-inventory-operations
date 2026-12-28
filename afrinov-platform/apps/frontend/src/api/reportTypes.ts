@@ -155,14 +155,20 @@ export interface MonthEndItem {
   unitCost: number | null; value: number | null; percentOfRequired: number | null; reorderQuantity: number | null; status: StockStatus;
   /** Projects material: its project, null until assigned; null for Stores. */
   project?: string | null;
+  /** Its unit (F15-10); missing from a month closed before units were kept. */
+  unit?: string;
+  /** Tools out on loan at the end: in percentOfRequired, not in currentStock or value (F15-4). */
+  onLoan?: number;
 }
-/** Projects material per project at the end of the range. */
+/** Projects material per project at the end of the range. status: at the end of the period; statusNow: today's, when it differs (F15-11). */
 export interface MonthEndProject {
-  projectNumber: string | null; name: string | null; status: string | null; items: number; itemsInStock: number; value: number;
+  projectNumber: string | null; name: string | null; status: string | null; statusNow?: string | null; items: number; itemsInStock: number; value: number;
 }
 export interface MonthEndCategory {
   category: string; items: MonthEndItem[]; value: number; urgent: number; warning: number; itemsInStock: number;
-  used: Array<{ sku: string; name: string; location: string; used: number; value: number | null }>; usedValue: number;
+  used: Array<{ sku: string; name: string; location: string; used: number; value: number | null; unit?: string }>; usedValue: number;
+  /** Items in stock, and items used, without a price: not in value (F15-3). Tools on loan (F15-4). */
+  unpriced?: number; usedUnpriced?: number; onLoan?: number;
 }
 export interface MonthEndReport {
   /** YYYY-MM when the period is exactly one calendar month, otherwise null. */
@@ -170,7 +176,9 @@ export interface MonthEndReport {
   categories: MonthEndCategory[];
   /** Projects material per project, completed and cancelled projects included. */
   projects?: MonthEndProject[];
-  total: { items: number; itemsInStock: number; value: number; urgent: number; warning: number; usedValue: number };
+  total: { items: number; itemsInStock: number; value: number; urgent: number; warning: number; usedValue: number; unpriced?: number; usedUnpriced?: number; onLoan?: number };
+  /** Closed months inside a live period: its stock used in them is at their kept costs (F15-2). */
+  keptMonths?: string[];
   /** CLOSED: the figures kept when the month was closed; TODAY: at today's unit costs (system audit G1). */
   valuedAt?: 'CLOSED' | 'TODAY';
   closed?: { month: string; closedAt: string; closedBy: string } | null;
@@ -180,10 +188,13 @@ export interface MonthEndReport {
 export interface ConsumptionItem {
   materialId: string; sku: string; name: string; category: string; unitOfMeasure: string;
   issued: number; returned: number; used: number; unitCost: number | null; value: number | null;
+  /** When the movements were valued at more than one cost (a closed month kept another): unitCost is then null. */
+  unitCostMin?: number; unitCostMax?: number;
 }
 
 export interface ConsumptionLine {
-  id: string; postedAt: string; type: 'ISSUE' | 'RETURN'; sku: string; name: string; unitOfMeasure: string;
+  /** CORRECTION: a reversal posted after its movement's month was closed. */
+  id: string; postedAt: string; type: 'ISSUE' | 'RETURN' | 'CORRECTION'; sku: string; name: string; unitOfMeasure: string;
   /** Positive: issued; negative: returned. */
   quantity: number;
   projectNumber: string | null;
@@ -199,15 +210,17 @@ export interface ConsumptionReport {
   to: string;
   currency: string;
   items: ConsumptionItem[];
-  byProject: Array<{ projectNumber: string | null; projectName: string | null; value: number; items: number }>;
+  /** items: items with use above 0; unpriced: items used without a price, not in value. */
+  byProject: Array<{ projectNumber: string | null; projectName: string | null; value: number; items: number; unpriced?: number }>;
   /** usedUp, broken and stillOut: quantities of items that track use after issue, as of now. */
   byRecipient: Array<{
     recipientId: string | null; name: string | null; type: string | null; value: number; items: number; issues: number;
-    usedUp?: number; broken?: number; stillOut?: number;
+    usedUp?: number; broken?: number; stillOut?: number; unpriced?: number;
   }>;
   lines?: ConsumptionLine[];
-  byCategory: Array<{ category: string; value: number; items: number }>;
-  total: { value: number; items: number; unpriced: number };
+  byCategory: Array<{ category: string; value: number; items: number; unpriced?: number }>;
+  /** negative: items where more came back than went out in the period. */
+  total: { value: number; items: number; unpriced: number; negative?: number };
 }
 
 /** Whether anyone in the report was issued an item that tracks use, so its used up, broken and still out columns say something. */
@@ -263,5 +276,7 @@ export interface SavingsReport {
     procurement: string; order: string; discount: string;
     procurementVsOrder: string;
     lines: number;
+    /** The lines in the totals (F16-1). */
+    compared: number;
   };
 }

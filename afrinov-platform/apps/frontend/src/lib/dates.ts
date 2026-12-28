@@ -43,3 +43,10 @@ export function endOfWeek(day: string): string {
   d.setUTCDate(d.getUTCDate() + toSunday);
   return d.toISOString().slice(0, 10);
 }
+
+/**
+ * A time as a Date whose UTC fields read South African time (UTC+2 all year).
+ * ExcelJS writes a Date's UTC fields, so a cell given this shows the time a
+ * person saw on screen, not two hours early (F14-7, F17-4).
+ */
+export const saWallClock = (iso: string) => new Date(Date.parse(iso) + 2 * 3600e3);

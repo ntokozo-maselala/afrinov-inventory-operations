@@ -1336,6 +1336,11 @@
       "type": "General"
     },
     {
+      "id": "AFRI-OMS-GEN-014",
+      "path": "docs/proposals/2026-12-ops-01/plan.md",
+      "type": "General"
+    },
+    {
       "id": "AFRI-OMS-QA-001",
       "path": "docs/quality-assurance/DEFECT_REGISTER.md",
       "type": "Quality Assurance"

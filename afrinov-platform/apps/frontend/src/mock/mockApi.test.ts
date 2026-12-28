@@ -29,11 +29,15 @@ describe('mock API demo data flow', () => {
   interface StatusRow { materialId: string; sku: string; onHand: string; requiredStock: string; percentOfRequired: number | null; status: string; reorderQuantity: string; locations: Array<{ quantity: string }> }
 
   it('GET /reports/current-stock gives every row its item\'s status, from the total across locations', async () => {
-    const rows = await api.get<Array<{ materialId: string; materialSku: string; quantity: string; requiredStock: string; stockStatus: string; belowThreshold: boolean }>>('/reports/current-stock');
+    const rows = await api.get<Array<{ materialId: string; materialSku: string; quantity: string; requiredStock: string; stockStatus: string; belowThreshold: boolean; onLoan: string }>>('/reports/current-stock');
     expect(rows.length).toBeGreaterThan(0);
-    const status = new Map((await api.get<StatusRow[]>('/reports/stock-status')).map((r) => [r.materialId, r.status]));
+    const graded = await api.get<StatusRow[]>('/reports/stock-status');
+    const status = new Map(graded.map((r) => [r.materialId, r.status]));
+    // The loan the percentage counts, as the server sends it (cubic, PR #268).
+    const lent = new Map(graded.map((r) => [r.materialId, (r as StatusRow & { onLoan?: string }).onLoan ?? '0']));
     for (const r of rows) {
       expect(r.stockStatus).toBe(status.get(r.materialId));
+      expect(Number(r.onLoan)).toBe(Number(lent.get(r.materialId) ?? 0));
       expect(r.belowThreshold).toBe(r.stockStatus === 'URGENT' || r.stockStatus === 'WARNING');
     }
   });

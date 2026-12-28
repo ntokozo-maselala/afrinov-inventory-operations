@@ -7,6 +7,7 @@
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { ADMIN_EMAIL, client, ledgerAndBalance, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
+import { dayText } from '../src/shared/dates.js';
 
 interface OpenLoan {
   loanId: string; slipId: string | null; recipientName: string | null; projectNumber: string | null; quantity: string; out: string; daysOut: number; overdue: boolean;
@@ -50,7 +51,7 @@ describe('tool loans over real HTTP', () => {
 
   async function newTool(name: string, stock: number): Promise<string> {
     const m = await api<{ id: string }>('POST', '/materials', { sku: `IT-TL-${name.toUpperCase()}-${run}`, name: `${name} ${run}`, category: 'TOOLS', unitOfMeasure: 'each' });
-    expect(m.status).toBe(200);
+    expect(m.status).toBe(201);
     expect((await api('POST', '/inventory-adjustments', { materialId: m.body.id, locationId: rackId, quantity: stock, reasonCode: 'COUNT_VARIANCE' })).status).toBe(201);
     return m.body.id;
   }
@@ -269,7 +270,7 @@ describe('tool loans over real HTTP', () => {
 
     const same = await storeman<{ error: { message: string } }>('POST', `/tools/loans/${loanId}/due-date`, { dueOn: day(10), reason: 'Again' });
     expect(same.status).toBe(400);
-    expect(same.body.error.message).toBe(`The tool is already due back on ${day(10)}.`);
+    expect(same.body.error.message).toBe(`The tool is already due back on ${dayText(day(10))}.`);
     // Earlier is allowed, with a reason, and wins because it is the most recent.
     const earlier = await storeman('POST', `/tools/loans/${loanId}/due-date`, { dueOn: day(9), reason: 'Wrong day picked' });
     expect(earlier.status).toBe(201);

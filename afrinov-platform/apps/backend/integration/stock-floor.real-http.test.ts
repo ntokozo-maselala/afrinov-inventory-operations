@@ -40,7 +40,7 @@ describe('stock floor in the database (ADR-047)', () => {
     const material = await api<{ id: string }>('POST', '/materials', {
       sku: `FLOOR-${run}`, name: `Floor test ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', requiredStock: 0,
     });
-    expect(material.status).toBe(200);
+    expect(material.status).toBe(201);
     materialId = material.body.id;
     shelf = (await api<{ id: string }>('POST', '/locations', { name: `Floor shelf ${run}`, type: 'STOREROOM' })).body.id;
     bench = (await api<{ id: string }>('POST', '/locations', { name: `Floor bench ${run}`, type: 'STOREROOM' })).body.id;

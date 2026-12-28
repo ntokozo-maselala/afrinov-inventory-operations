@@ -4,6 +4,8 @@ import type { SavingsPrice, SavingsReport, SavingsRow } from '../api/reportTypes
 import type { MockPurchaseOrder, MockRfq } from './types';
 
 const CURRENCY = 'ZAR';
+/** An order in these is not placed yet, so its price is not compared (F16-5). */
+const NOT_PLACED: Record<string, string> = { DRAFT: 'is still a draft', PENDING_APPROVAL: 'is waiting for approval' };
 type Line = MockRfq['lines'][number];
 
 export interface SavingsData {
@@ -69,8 +71,11 @@ function figuresOf(rfq: MockRfq, data: SavingsData) {
         number: po.number, status: po.status, supplier: data.supplier(po.supplierId)?.name ?? po.supplierId, currency, quantity: qty(paired.orderedQty),
         unitPrice: hasPrice ? String(Number(paired.unitPrice)) : null, lineTotal: list, discountPercent: String(percent), discount,
       };
+      const notPlaced = NOT_PLACED[po.status];
+      if (notPlaced) notes.push(`Order ${po.number} ${notPlaced}, so it is not compared yet`);
       if (!list) notes.push(`Order ${po.number} has no price on this line`);
       else if (currency !== CURRENCY) notes.push(`Order ${po.number} is in ${currency}, so it is not compared`);
+      else if (notPlaced) { /* noted above */ }
       else if (Number(paired.orderedQty) !== Number(line.quantity)) notes.push(`Order ${po.number} is for ${qty(paired.orderedQty)}, the RFQ for ${qty(line.quantity)}, so they are not compared`);
       else comparable = list;
     }
@@ -91,10 +96,13 @@ export function computeProcurementSavings(q: { from: string; to: string; project
     const material = data.material(line.materialId);
     const low = own.procurement.lowest;
     const procurementVsOrder = low && own.comparable ? money(Number(low) - Number(own.comparable)) : null;
-    if (low) totals.procurement.push(low);
-    if (own.comparable) totals.order.push(own.comparable);
-    if (procurementVsOrder) totals.procurementVsOrder.push(procurementVsOrder);
-    if (own.order?.discount && own.comparable) totals.discount.push(own.order.discount);
+    // Every total over the compared lines, as the server (F16-1).
+    if (procurementVsOrder) {
+      totals.procurement.push(low!);
+      totals.order.push(own.comparable!);
+      totals.procurementVsOrder.push(procurementVsOrder);
+      if (own.order?.discount) totals.discount.push(own.order.discount);
+    }
     if (!rfq.purchaseOrderId) notes.push('Not awarded yet, so there is no order to compare');
     return {
       rfqId: rfq.id, rfqNumber: rfq.number, rfqStatus: rfq.status, projectNumber: rfq.projectNumber, projectName: rfq.projectNumber ? data.projectName(rfq.projectNumber) ?? null : null,
@@ -106,6 +114,6 @@ export function computeProcurementSavings(q: { from: string; to: string; project
   const sum = (values: string[]) => money(addUp(values));
   return {
     from: q.from, to: q.to, currency: CURRENCY, rows,
-    total: { procurement: sum(totals.procurement), order: sum(totals.order), discount: sum(totals.discount), procurementVsOrder: sum(totals.procurementVsOrder), lines: rows.length },
+    total: { procurement: sum(totals.procurement), order: sum(totals.order), discount: sum(totals.discount), procurementVsOrder: sum(totals.procurementVsOrder), lines: rows.length, compared: totals.procurementVsOrder.length },
   };
 }

@@ -9,6 +9,8 @@
 //                   function without a database).
 //   JWT_SECRET    – Secret used to sign JWT tokens. Must be non-empty. In
 //                   production a known-insecure default is rejected.
+import { AlertConfigError, alertSettingsFrom } from '../modules/alerts/alert-config.js';
+
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
   port: number;
@@ -78,6 +80,15 @@ export function loadConfig(): AppConfig {
       'CORS_ALLOW_ANY=true is not permitted in production. ' +
       'List the allowed origins in CORS_ORIGIN instead.',
     );
+  }
+
+  // Alerts by email need all their settings or none (ADR-088): some but not
+  // all would send nothing without saying so.
+  try {
+    alertSettingsFrom(process.env);
+  } catch (err) {
+    if (err instanceof AlertConfigError) throw new ConfigError(err.message);
+    throw err;
   }
 
   const port = Number(process.env.PORT ?? 4000);

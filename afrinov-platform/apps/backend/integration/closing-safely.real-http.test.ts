@@ -18,7 +18,7 @@ describe('closing things safely over real HTTP', () => {
 
   const material = async (sku: string, category = 'CONSUMABLES') => {
     const res = await api<{ id: string }>('POST', '/materials', { sku: `${sku}-${run}`, name: `${sku} ${run}`, category, unitOfMeasure: 'each', unitCost: 10 });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     return res.body.id;
   };
   const rack = async (name: string) => (await api<{ id: string }>('POST', '/locations', { name: `${name} ${run}`, type: 'RACK' })).body.id;
@@ -42,7 +42,7 @@ describe('closing things safely over real HTTP', () => {
 
     const refused = await api<Failure>('PATCH', `/locations/${r}/status`, { active: false });
     expect(refused.status).toBe(409);
-    expect(refused.body.error.details?.blockers).toEqual([{ kind: 'STOCK', text: `5 each of IT-CLOSE-BOLT-${run}` }]);
+    expect(refused.body.error.details?.blockers).toEqual([{ kind: 'STOCK', text: `5 each of IT-CLOSE-BOLT ${run} (IT-CLOSE-BOLT-${run})`, sku: `IT-CLOSE-BOLT-${run}`, materialId: bolt, storesStock: true }]);
     expect((await api<Failure>('PATCH', `/locations/${r}`, { active: false })).status).toBe(409);
     const check = await api<{ blockers: Array<{ kind: string }> }>('GET', `/locations/${r}/deactivation-check`);
     expect(check.body.blockers.map((b) => b.kind)).toEqual(['STOCK']);
@@ -65,7 +65,7 @@ describe('closing things safely over real HTTP', () => {
 
     const location = await api<Failure>('PATCH', `/locations/${r}/status`, { active: false });
     expect(location.status).toBe(409);
-    expect(location.body.error.details?.blockers).toEqual([{ kind: 'LOAN', text: `1 × IT-CLOSE-DRILL-${run} out on loan from here` }]);
+    expect(location.body.error.details?.blockers).toEqual([{ kind: 'LOAN', text: `1 × IT-CLOSE-DRILL ${run} (IT-CLOSE-DRILL-${run}) out on loan from here`, sku: `IT-CLOSE-DRILL-${run}`, materialId: drill }]);
 
     const closing = await api<{ blockers: Array<{ kind: string }> }>('GET', `/projects/${job}/closing-check?to=CANCELLED`);
     expect(closing.body.blockers.map((b) => b.kind)).toEqual(['LOAN']);

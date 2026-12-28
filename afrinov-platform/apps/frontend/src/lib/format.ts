@@ -11,6 +11,18 @@ export function formatNumber(n: number, opts?: { fixed?: boolean }): string {
   return (opts?.fixed ? qtyFixed : qty).format(n);
 }
 
+/**
+ * A quantity as the API sends it (a decimal string such as "12.5000"), formatted
+ * as formatNumber does but from the digits themselves, so a figure with more
+ * digits than a JavaScript number holds keeps them all. Anything that is not a
+ * plain decimal falls back to formatNumber.
+ */
+export function formatQuantityText(text: string): string {
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return formatNumber(Number(text));
+  // Intl formats a numeric string exactly (ES2023); the ES2022 types know only numbers.
+  return qty.format(text as unknown as number);
+}
+
 export function formatInt(n: number): string {
   if (Number.isNaN(n) || !Number.isFinite(n)) return '—';
   return intFmt.format(Math.round(n));
@@ -26,4 +38,24 @@ export function formatDateTime(iso: string): string {
 
 export function formatDate(iso: string): string {
   try { return date.format(new Date(iso)); } catch { return iso; }
+}
+
+const saDateTime = new Intl.DateTimeFormat('en-ZA', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Africa/Johannesburg' });
+const dayOnly = new Intl.DateTimeFormat('en-ZA', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** An instant in South African time, whatever the device's time zone: "25 Dec 2026, 13:27" (ADR-041). */
+export function formatSaDateTime(at: Date): string {
+  return saDateTime.format(at);
+}
+
+const saDayOnly = new Intl.DateTimeFormat('en-ZA', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' });
+
+/** The South African day of an instant, whatever the device's time zone: "01 Oct 2026" for 2026-09-30T23:30Z (ADR-041). */
+export function formatSaDay(iso: string): string {
+  try { return saDayOnly.format(new Date(iso)); } catch { return iso; }
+}
+
+/** A calendar day (YYYY-MM-DD) as written, never moved by the device's time zone: "08 Jan 2027". */
+export function formatDayOnly(day: string): string {
+  try { return dayOnly.format(new Date(`${day.slice(0, 10)}T00:00:00Z`)); } catch { return day; }
 }

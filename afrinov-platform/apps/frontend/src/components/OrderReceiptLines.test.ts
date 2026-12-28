@@ -28,9 +28,9 @@ describe('checkReceiptLines and counted items', () => {
     expect(checkReceiptLines([{ ...line, quantity: '2,5' }], true, counted)).toMatchObject({ lines: [{ quantity: '2,5' }] });
     expect(checkReceiptLines([{ ...line, quantity: '1,5' }], true, counted)).toMatchObject({ lines: [{ quantity: '1,5' }] });
     expect(checkReceiptLines([{ ...line, quantity: '2' }], true, counted)).toMatchObject({ lines: [{ quantity: '2' }] });
-    expect(checkReceiptLines([{ ...line, quantity: '1,25' }], true, counted)).toEqual({ problem: 'WSH-1 — Washer: Counted in whole each: enter 1, 2, 3 …' });
+    expect(checkReceiptLines([{ ...line, quantity: '1,25' }], true, counted)).toEqual({ problem: 'WSH-1 — Washer: Counted in whole numbers (each): enter 1, 2, 3 …' });
     // A whole amount owed takes no part-unit (Qodo, PR #153).
-    expect(checkReceiptLines([{ ...line, outstanding: 3, quantity: '2,5' }], true, counted)).toEqual({ problem: 'WSH-1 — Washer: Counted in whole each: enter 1, 2, 3 …' });
+    expect(checkReceiptLines([{ ...line, outstanding: 3, quantity: '2,5' }], true, counted)).toEqual({ problem: 'WSH-1 — Washer: Counted in whole numbers (each): enter 1, 2, 3 …' });
   });
 });
 
@@ -50,5 +50,25 @@ describe('over-delivery', () => {
   it('allows nothing over the order when the allowance is 0', () => {
     const [line] = receiptLinesFromOrder(order('100', '40'));
     expect(checkReceiptLines([{ ...line!, locationId: 'loc-1', quantity: '61' }], true)).toEqual({ problem: 'CBL-1 — Cable: only 60 m is still outstanding.' });
+  });
+});
+
+// F06-1: a counted item's allowance is whole units, so 10% of 4 bearings offers none.
+describe('the allowance of a counted item', () => {
+  const each = (orderedQty: string, receivedQty: string) => ({
+    ...order(orderedQty, receivedQty),
+    lines: [{ ...order(orderedQty, receivedQty).lines[0]!, material: { sku: 'BRG-1', name: 'Bearing', unitOfMeasure: 'each' } }],
+  });
+  const kindOf = (unit: string | undefined) => (unit === 'each' ? 'COUNTED' as const : 'MEASURED' as const);
+  it('offers whole extra units only', () => {
+    expect(receiptLinesFromOrder(each('4', '0'), 0.1, kindOf)[0]).toMatchObject({ outstanding: 4, upTo: 4 });
+    expect(receiptLinesFromOrder(each('100', '40'), 0.1, kindOf)[0]).toMatchObject({ outstanding: 60, upTo: 70 });
+    expect(receiptLinesFromOrder(each('15', '0'), 0.1, kindOf)[0]).toMatchObject({ upTo: 16 });
+  });
+  it('keeps the part-unit of an order raised before the rule', () => {
+    expect(receiptLinesFromOrder(each('2.5', '0'), 0.1, kindOf)[0]).toMatchObject({ outstanding: 2.5, upTo: 2.5 });
+  });
+  it('leaves a measured item its part of a unit', () => {
+    expect(receiptLinesFromOrder(order('4', '0'), 0.1, kindOf)[0]).toMatchObject({ upTo: 4.4 });
   });
 });

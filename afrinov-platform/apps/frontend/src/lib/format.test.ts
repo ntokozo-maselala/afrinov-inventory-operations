@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatNumber, formatInt, formatDateTime, formatDate } from '../lib/format';
+import { formatNumber, formatQuantityText, formatInt, formatDateTime, formatDate } from '../lib/format';
 
 const NBSP = '\u00a0';
 
@@ -18,6 +18,14 @@ describe('format.ts — pure number & date formatting', () => {
       expect(formatNumber(1.25)).toBe('1,25');
       expect(formatNumber(1.1234)).toBe('1,1234');
       expect(formatNumber(1.12345)).toBe('1,1235');
+    });
+
+    // cubic, PR #263: a stored quantity keeps every digit, near the 1e14 limit too.
+    it('formats a stored decimal string exactly', () => {
+      expect(formatQuantityText('12.5000')).toBe('12,5');
+      expect(formatQuantityText('-0.2500')).toBe('-0,25');
+      expect(formatQuantityText('99999999999999.9999')).toBe(`99${NBSP}999${NBSP}999${NBSP}999${NBSP}999,9999`);
+      expect(formatQuantityText('abc')).toBe('—');
     });
 
     it('formats negative numbers', () => {

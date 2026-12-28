@@ -11,7 +11,7 @@ vi.mock('../hooks/useAppShell', () => ({
   AppShellProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useAppShell: () => ({ sidebarMode: 'expanded', isDesktop: false, isTablet: false, prefersReducedMotion: true }),
 }));
-vi.mock('../hooks/useNavGroups', () => ({ useNavGroups: () => [] }));
+vi.mock('../hooks/useNavGroups', () => ({ useNavGroups: () => [], withBadge: <T,>(groups: T) => groups }));
 vi.mock('./Toast', () => ({ ToastProvider: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('./GlobalPreferencesApplier', () => ({ GlobalPreferencesApplier: () => null }));
 vi.mock('./ui/tooltip', () => ({ TooltipProvider: ({ children }: { children: React.ReactNode }) => <>{children}</> }));

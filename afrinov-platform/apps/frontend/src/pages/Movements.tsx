@@ -16,33 +16,38 @@ import { PageHeader } from '../components/PageHeader';
 import { FilterBar, SearchField, FILTER_WIDTH } from '../components/FilterBar';
 import { Field, Input, Select } from '../components/Field';
 import { Button } from '../components/Button';
-import { ErrorState } from '../components/EmptyState';
+import { EmptyState, ErrorState } from '../components/EmptyState';
+import { Alert } from '../components/Alert';
+import { NoAccess } from '../components/NoAccess';
+import { useAuth } from '../auth';
+import { reportsFallback } from '../lib/clientRole';
 import { Icon } from '../components/Icon';
 import { DownloadMenu, type DownloadFormat } from '../components/DownloadMenu';
 import { SearchSelect, type SearchOption } from '../components/SearchSelect';
 import { LedgerReport, type LedgerReportKind } from '../components/reports/LedgerReport';
 import { ReceivedStockReport } from '../components/reports/ReceivedStockReport';
 import { IssuedStockReport } from '../components/reports/IssuedStockReport';
+import { RECEIPT_FILTERS } from '../lib/receipts';
 import { StockCountsReport } from '../components/reports/StockCountsReport';
 import type { ReportView } from '../components/reports/ReportView';
 import { OtherActivity, ACTIVITY_TYPE_LABEL } from '../components/OtherActivity';
 import { downloadMovements, downloadMovementsPdf } from '../api/exportMovements';
 import {
-  downloadIssuedStock, downloadIssuedStockPdf, downloadReceivedStock, downloadReceivedStockPdf, downloadStockCounts, downloadStockCountsPdf,
+  downloadIssuedStock, downloadIssuedStockPdf, downloadOtherChanges, downloadOtherChangesPdf, downloadReceivedStock, downloadReceivedStockPdf, downloadStockCounts, downloadStockCountsPdf,
 } from '../api/exportReports';
 import type { Material } from '../api/types';
-import { useCanViewActivity } from '../hooks/usePermissions';
+import { useCanViewActivity, usePermissions } from '../hooks/usePermissions';
 import { notAfter, today } from '../lib/dates';
-import { formatDate } from '../lib/format';
+import { formatDayOnly } from '../lib/format';
 import { locationLabel } from '../lib/locations';
 
-type Filter = 'recipientId' | 'locationId' | 'actorId' | 'materialId' | 'supplierId' | 'entityType' | 'q';
+type Filter = 'recipientId' | 'locationId' | 'actorId' | 'materialId' | 'supplierId' | 'entityType' | 'q' | 'receipt';
 type ReportId = 'all' | 'received' | 'issued' | 'returned' | 'counts' | 'transfers' | 'writeoffs' | 'loans' | 'other';
 
 const REPORTS: Array<{ id: ReportId; label: string; filters: Filter[] }> = [
   { id: 'all', label: 'All movements', filters: ['locationId', 'actorId', 'materialId', 'q'] },
   { id: 'received', label: 'Received stock', filters: ['supplierId', 'locationId', 'q'] },
-  { id: 'issued', label: 'Issued stock', filters: ['recipientId', 'locationId', 'actorId', 'materialId', 'q'] },
+  { id: 'issued', label: 'Issued stock', filters: ['recipientId', 'locationId', 'actorId', 'materialId', 'q', 'receipt'] },
   // Dated when the stock came back, so a return shows in its own period even when the issue was earlier.
   { id: 'returned', label: 'Returned stock', filters: ['recipientId', 'locationId', 'materialId', 'q'] },
   { id: 'counts', label: 'Stock counts', filters: ['locationId'] },
@@ -61,11 +66,31 @@ const SEARCH_HINT: Partial<Record<ReportId, string>> = {
 
 interface Option { id: string; name: string }
 
+/** What a link names that this list doesn't have, for the message in place of the report (F17-8). */
+const UNKNOWN: Partial<Record<Filter, [title: string, what: string]>> = {
+  locationId: ['No such location', 'a location the system doesn\'t have'],
+  materialId: ['No such item', 'an item the system doesn\'t have'],
+  supplierId: ['No such supplier', 'a supplier the system doesn\'t have'],
+  recipientId: ['No such recipient', 'a recipient the system doesn\'t have'],
+  actorId: ['No such person', 'someone who has recorded nothing here'],
+};
+
 export function Movements() {
+  // Every report reads the reports permission: say so plainly, before asking the server for anything (F17-3).
+  const { hasPermission } = usePermissions();
+  const roles = useAuth().user?.roles;
+  if (!hasPermission('reports:view')) return <NoAccess title="Movements" action="see the movement reports" section={reportsFallback(roles)} />;
+  return <MovementsReports />;
+}
+
+function MovementsReports() {
   const [params, setParams] = useSearchParams();
   const canViewActivity = useCanViewActivity();
   const reports = REPORTS.filter((r) => r.id !== 'other' || canViewActivity);
-  const report = reports.find((r) => r.id === params.get('report')) ?? reports[0]!;
+  const asked = params.get('report');
+  const report = reports.find((r) => r.id === asked) ?? reports[0]!;
+  // A link naming a report that isn't there, or one this role can't see, says so rather than quietly showing All (F17-8).
+  const unknownReport = asked && asked !== report.id ? (REPORTS.find((r) => r.id === asked)?.label ?? asked) : null;
   const has = (f: Filter) => report.filters.includes(f);
 
   const day = useMemo(() => today(), []);
@@ -78,7 +103,8 @@ export function Movements() {
 
   // What every request of this report shares: the day or range, and its filters.
   const queryParams = new URLSearchParams({ from, to });
-  for (const f of report.filters) { const v = params.get(f); if (v) queryParams.set(f, v); }
+  // A receipt filter the page doesn't offer is left out, as the report's own buttons read it.
+  for (const f of report.filters) { const v = params.get(f); if (v && (f !== 'receipt' || RECEIPT_FILTERS.some(([r]) => r && r === v))) queryParams.set(f, v); }
   // A room "with the racks inside" covers the room and the locations inside it.
   if (report.filters.includes('locationId') && queryParams.has('locationId') && params.get('inside') === 'true') queryParams.set('inside', 'true');
   const query = queryParams.toString();
@@ -153,19 +179,28 @@ export function Movements() {
       else if (f === 'locationId') words.push(`Location: ${name(locations.data, v)}${inside ? ' and the locations inside it' : ''}`);
       else if (f === 'actorId') words.push(`Person: ${name(actors.data, v)}`);
       else if (f === 'materialId') words.push(`Item: ${itemOptions.find((o) => o.value === v)?.label ?? v}`);
+      else if (f === 'entityType') words.push(`Kind of change: ${ACTIVITY_TYPE_LABEL[v] ?? v}`);
+      else if (f === 'receipt') { const label = RECEIPT_FILTERS.find(([r]) => r && r === v)?.[1]; if (label) words.push(`Receipt: ${label}`); }
       else if (f === 'q') words.push(`Search: "${v}"`);
     }
     return words;
   }
 
   async function download(format: DownloadFormat) {
+    const period = from === to ? formatDayOnly(from) : `${formatDayOnly(from)} to ${formatDayOnly(to)}`;
+    if (report.id === 'other') {
+      const words = filterWords();
+      if (format === 'pdf') await downloadOtherChangesPdf(query, { title: `Other changes, ${period}`, lines: words.length ? [words.join('  ·  ')] : [] });
+      else await downloadOtherChanges(query);
+      return;
+    }
     if (format === 'pdf') {
       const words = filterWords();
-      const about = { title: `${report.label}, ${from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`}`, lines: words.length ? [words.join('  ·  ')] : [] };
+      const about = { title: `${report.label}, ${period}`, lines: words.length ? [words.join('  ·  ')] : [] };
       if (report.id === 'received') await downloadReceivedStockPdf(query, about);
       else if (report.id === 'issued') await downloadIssuedStockPdf(query, about);
       else if (report.id === 'counts') await downloadStockCountsPdf(query, about);
-      else if (report.id !== 'other') await downloadMovementsPdf(query, report.id, about);
+      else await downloadMovementsPdf(query, report.id, about);
       return;
     }
     if (report.id === 'received') await downloadReceivedStock(query);
@@ -176,6 +211,17 @@ export function Movements() {
 
   const filtersSet = report.filters.some((f) => params.get(f));
 
+  // A filter in the address naming a record its list doesn't have: a broken or old link, not a quiet day (F17-8).
+  const lists: Partial<Record<Filter, Array<{ id: string }> | null | undefined>> = {
+    locationId: locations.data, materialId: materials.data, supplierId: suppliers.data, recipientId: recipients.data, actorId: actors.data,
+  };
+  const unknownFilter = report.filters.find((f) => {
+    const v = params.get(f);
+    const list = lists[f];
+    return !!v && (f !== 'recipientId' || v !== '__none__') && !!list && !list.some((o) => o.id === v);
+  });
+  const unknownLink = unknownFilter ? UNKNOWN[unknownFilter] : undefined;
+
   return (
     <div>
       <PageHeader
@@ -183,7 +229,7 @@ export function Movements() {
         description="The shop's records by report: choose what to see and the day, then narrow it down."
         actions={(
           <div className="flex gap-2 no-print">
-            {report.id !== 'other' && <DownloadMenu onDownload={download} disabled={badRange} />}
+            <DownloadMenu onDownload={download} disabled={badRange || !!unknownLink} />
             <Button variant="primary" size="sm" leadingIcon={<Icon.Print size={14} />} onClick={() => window.print()}>Print</Button>
           </div>
         )}
@@ -275,8 +321,15 @@ export function Movements() {
         {has('q') && <SearchField id="mv-search" value={search} onChange={setSearch} placeholder={SEARCH_HINT[report.id] ?? ''} />}
       </FilterBar>
 
+      {unknownReport && (
+        <Alert tone="info" title={REPORTS.some((r) => r.id === asked) ? `${unknownReport} isn't open to your role` : `There is no report called “${unknownReport}”`} className="mb-4 no-print">
+          Showing {report.label} instead. Choose another from Report.
+        </Alert>
+      )}
       <h2 className="hidden print:block text-h2 mb-2">{report.label}, {from === to ? from : `${from} to ${to}`}</h2>
-      {badRange ? <ErrorState message="The start date is after the end date." /> : (
+      {badRange ? <ErrorState message="The start date is after the end date." /> : unknownLink ? (
+        <EmptyState title={unknownLink[0]} description={`This link names ${unknownLink[1]}. Choose from the filters above, or clear them.`} />
+      ) : (
         report.id === 'received' ? <ReceivedStockReport query={query} view={view} onView={showView} />
           : report.id === 'issued' ? <IssuedStockReport query={query} view={view} onView={showView} />
           : report.id === 'counts' ? <StockCountsReport query={query} view={view} onView={showView} />

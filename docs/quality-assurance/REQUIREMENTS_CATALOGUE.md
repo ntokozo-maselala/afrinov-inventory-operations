@@ -4,17 +4,17 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>20/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-20 by="Ntokozo Maselala" body=54a3f616de64 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=32c3cefa948d -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 193 functional and 53 non-functional.
+rules it enforces and where it lives. 200 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -283,10 +283,14 @@ What the store holds. Every item is in one of two sections: Stores (kept on the 
 
 An item has a SKU, name, description, category, unit of measure, Required Stock, unit cost, optional serial number, optional project, a Track use flag, an active flag, and for an item kept in l or kg and counted in packs, a pack size and name.
 
-- SKU is unique.
+- SKU is unique. A new item's SKU is refused if another item has it in any capitals (FS-0001 and fs-0001 are the same item), whether added on screen or by the import, and of two adds at once only one goes in; items from before the rule aren't checked again.
+- The SKU (up to 64 characters) and the name (up to 200) are trimmed and never blank.
+- Adding an item answers 201 Created.
 - The unit must be on the units list.
 
-**Where:** `prisma/schema.prisma: Material`, `modules/inventory/material.service.ts`
+**Where:** `prisma/schema.prisma: Material`, `modules/inventory/material.service.ts`, `modules/migration/opening-balance.service.ts`
+
+**Tested by** (traced by hand): `materials-rules.real-http.test.ts`, `opening-balances.real-http.test.ts`
 
 ### CAT-02: Five categories in two sections
 
@@ -332,7 +336,11 @@ Counted units (each, pair, box) take whole numbers; measured units (m, kg, l) ta
 
 The store controller creates and edits items. A buyer can create an item from an order or RFQ line, for its project, but not edit it afterwards. The unit cost is set only by Procurement and Admin (SOD-09).
 
-**Where:** `shared/permissions.ts`
+- Procurement, who can't edit the item, changes its price from the item's page with the cost and a reason alone.
+
+**Where:** `shared/permissions.ts`, `frontend components/PriceDialog.tsx`
+
+**Tested by** (traced by hand): `frontend src/pages/MaterialDetail.test.tsx`, `materials-rules.real-http.test.ts`
 
 ### CAT-08: Deactivate only when clear, with a reason
 
@@ -357,8 +365,13 @@ Every path that moves stock checks the item is active after taking its balance l
 Materials shows Stores, Projects and Tools tabs with filters for in stock, out of stock, never received, held for a project, no Required Stock, no unit price, active and inactive. The Projects tab shows which projects each item was ordered for, worked out from the orders.
 
 - Materials counts items, Stock counts lines (an item at a location), Tools counts active tools. The totals are never added together; one service defines all three.
+- A tool with every one out on loan is in stock (still owned) on Materials and on Stock status alike; Materials marks it "All on loan".
+- The search, category and filters are kept in the address, so a link opens the same view.
+- Materials, an item and the leftovers lists (a project's and those with no project) need view:reports; someone without it is told the page is not for their role, and nothing is read.
 
-**Where:** `modules/inventory/catalogue.service.ts`, `modules/procurement/ordered-for.ts`, `frontend pages/Materials.tsx`
+**Where:** `modules/inventory/catalogue.service.ts`, `modules/procurement/ordered-for.ts`, `modules/inventory/material.routes.ts`, `frontend pages/Materials.tsx`, `frontend pages/ProjectLeftovers.tsx`
+
+**Tested by** (traced by hand): `frontend src/pages/Materials.test.tsx`, `frontend src/pages/ProjectLeftovers.test.tsx`, `materials-rules.real-http.test.ts`
 
 ### CAT-11: Add the item, then receive it
 
@@ -386,11 +399,14 @@ Where stock is held: racks, storerooms, shop floor areas, containers and off-sit
 
 ### LOC-01: Location master record
 
-A location has a name, a code, a type (Rack, Storeroom, Shop floor area, Container, Off-site), and optional address, description, contact person, phone, email and notes.
+A location has a name, an optional code, a type (Rack, Storeroom, Shop floor area, Container, Off-site), and optional address, description, contact person, phone, email and notes.
 
-- Name and code are each unique.
+- Name and code are each unique in any capitals: "rack d-1" is refused beside "Rack D-1", and code "d-1" beside "D-1". Every writer holds the afrinov:location-tree lock, so of two saves at once only one goes in; locations from before the rule aren't checked again.
+- The form marks the code optional.
 
-**Where:** `modules/inventory/location.service.ts:79-86`
+**Where:** `modules/inventory/location.service.ts: assertNameUnique, assertCodeUnique`, `frontend pages/Locations.tsx`
+
+**Tested by** (traced by hand): `locations-findings.real-http.test.ts`
 
 ### LOC-02: One level of nesting
 
@@ -404,27 +420,40 @@ A location may stand inside a room or area, such as rack D-1 in the Main Storero
 
 ### LOC-03: Deactivate only when clear
 
-A location is deactivated rather than deleted once used, and only when it is clear: no stock, no tool out from it, no adjustment waiting, and not where project deliveries go. A check lists what stands in the way. An inactive location takes no movements.
+A location is deactivated rather than deleted once used, and only when it is clear: no stock, no tool out from it, no adjustment waiting, and not where project deliveries go. A check lists what stands in the way, each with a link to where it is dealt with, and advice only for what is there. An inactive location takes no movements.
 
 - A room with active locations inside can't be deactivated until they are moved or deactivated.
 - A location inside an inactive room can't be reactivated until the room is.
 - A movement onto a location holds its row FOR SHARE, so a deactivation can't slip past it.
+- Stock and tools out are named by item and SKU: 30 pair of Leather gloves (PPE-010).
+- Store stock links to the Stock list; stock held for a project, or of a Projects item, to the item's page. Following a link closes the check.
+- The advice is the server's, sent with the list.
 
-**Where:** `modules/inventory/location.service.ts`, `GET /locations/:id/deactivation-check`, `ADR-038`
+**Where:** `modules/inventory/location.service.ts: blockersOf, adviceFor`, `GET /locations/:id/deactivation-check`, `frontend lib/locationBlockers.ts`, `ADR-038`
+
+**Tested by** (traced by hand): `closing-safely.real-http.test.ts`, `locations-findings.real-http.test.ts`, `frontend src/pages/Locations.test.tsx`
 
 ### LOC-04: Delete only what was never used
 
-A location can be deleted only when nothing is inside it and no record refers to it. Otherwise the user is told to deactivate it.
+A location can be deleted only when nothing is inside it, no record refers to it (stock, movements, receipt lines, write-off or count requests, project issue request lines, tool repairs) and project deliveries are not booked to it. Otherwise the user is told what uses it and to deactivate it instead.
 
-**Where:** `modules/inventory/location.service.ts:330-340`
+- Deleting holds the location FOR UPDATE before reading the deliveries setting, and Settings holds it FOR SHARE while naming it, so the two never cross.
+- Settings shows a saved deliveries location that no longer exists as such, not as "Choose on each delivery".
+- A refused delete closes its dialog and says why.
+
+**Where:** `modules/inventory/location.service.ts: remove, dependencyCounts`, `modules/settings/settings.service.ts: resolveReference`, `frontend pages/SettingsSections.tsx`
+
+**Tested by** (traced by hand): `locations-findings.real-http.test.ts`, `frontend src/pages/SettingsInventory.test.tsx`
 
 ### LOC-05: Who manages locations
 
-The store controller and Admin create, edit, deactivate and delete locations. Everyone signed in can see them.
+The store controller and Admin create, edit, deactivate and delete locations. Everyone signed in can see the places; how much each holds, and its value, only those who see the stock reports (view:reports): the server sends no stock figures to anyone else, and the screen says why they are missing.
 
 - Every change is written to the audit log.
 
-**Where:** `modules/inventory/material.routes.ts`
+**Where:** `modules/inventory/material.routes.ts`, `frontend pages/Locations.tsx`
+
+**Tested by** (traced by hand): `locations-findings.real-http.test.ts`, `frontend src/pages/Locations.test.tsx`
 
 ### LOC-06: Workbook spellings of a place are kept
 
@@ -433,6 +462,22 @@ Each spelling of a place the workbook used is kept as an alias of the one locati
 - A spelling means one place; the import stops if it already means another.
 
 **Where:** `location_aliases`, `ADR-048`
+
+### LOC-07: A room shows what its racks hold
+
+A room with locations inside it counts the items on it and on them together, and its value adds theirs. Its details list each stock line on it and inside it, with a link to the room on Stock.
+
+**Where:** `modules/inventory/location.service.ts: stockedWithin, getById`, `frontend pages/Locations.tsx`
+
+**Tested by** (traced by hand): `locations-findings.real-http.test.ts`, `frontend src/pages/Locations.test.tsx`
+
+### LOC-08: The list keeps its filters and checks its query
+
+Search, Type, Status and Room are kept in the address, so a reload or a shared link shows the same list. Created and Updated are South African days. GET /locations refuses an active filter other than true or false, and a room (parentId) not written as a location id (400); a well-formed id that no location has lists nothing.
+
+**Where:** `frontend pages/Locations.tsx`, `modules/inventory/material.routes.ts`
+
+**Tested by** (traced by hand): `locations-findings.real-http.test.ts`, `frontend src/pages/Locations.test.tsx`
 
 ## RCV: Receiving stock
 
@@ -452,13 +497,18 @@ The store books a delivery with its supplier, the delivery note or invoice numbe
 
 With procurement switched on, a delivery is received against one of the orders: each line names the order line it fills.
 
-- The order must be Approved or Partly received.
+- The order must be Approved or Partly received, the store's own or a project's; a receipt with no order is refused, and the message says either kind of order is received.
 - The receipt's supplier must be the order's.
+- The delivery note or invoice number is required, 1 to 120 characters, by the server as by the screen.
 - A line can't receive more than is still outstanding, beyond the over-delivery allowance (purchaseOrders.overDeliveryPercent, 0 by default); within it, a reason is asked for.
+- A counted item's allowance is whole units only (10% of 4 is none, of 15 is one); the screen offers the same figure.
 - The delivery date can't be in the future.
 - Receipts are numbered GR-YYYY-NNNN, generated one at a time so two can't share a number.
+- On Movements, a receipt's Reference is its receipt and delivery note numbers.
 
 **Where:** `modules/procurement/goods-receipt.service.ts`, `modules/procurement/over-delivery.ts`, `ADR-040`
+
+**Tested by** (traced by hand): `stock-accuracy.real-http.test.ts`, `procurement.real-http.test.ts`, `frontend src/components/OrderReceiptLines.test.ts`, `frontend src/pages/PoReceiveDelivery.test.tsx`, `frontend src/pages/Movements.test.tsx`
 
 ### RCV-03: Receiving moves the order on
 
@@ -512,8 +562,9 @@ The store issues one or more lines (item, location, quantity) to one recipient, 
 - A recipient is required and must be active.
 - At least one line; quantities positive and in the item's unit.
 - Tools aren't issued: they are checked out on Tools.
+- At most 50 lines on one slip; the form stops at 50 and says to start another slip.
 
-**Where:** `modules/inventory/inventory.service.ts:1263-1340`
+**Where:** `modules/inventory/inventory.service.ts:1263-1340`, `frontend pages/IssueStock.tsx`
 
 ### ISS-02: Stock never goes below zero
 
@@ -536,7 +587,17 @@ An issue to a project takes only stock held for that project. Stores stock never
 
 At the counter, an issue with a project is sent for approval instead of posting. The Workshop Manager, or the Director standing in, approves it (each line's quantity can be lowered, 0 leaving it out) or rejects it with a reason; whoever asked may cancel their own. Approving posts the slip and is its confirmation, so a project slip asks no PIN.
 
-**Where:** `modules/inventory/issue-request.service.ts`, `frontend pages/IssueApprovals.tsx`, `ADR-043`
+- Stock already asked for and waiting can't be asked for again: the server refuses it, and Issue stock shows a project line with some of its stock waiting as held, free and waiting, flags more than is free before sending, and sends nothing for a project until it knows what waits.
+- The counter may add a note of up to 500 characters, shown with the request on Issues to approve.
+- The Workshop Manager and the Director see how many requests wait beside Issues to approve in the menu, asked again every minute, when the window comes back into view, and at once after a request is approved, rejected, cancelled or sent in that window; the asking never keeps a sign-in alive.
+- The approve dialog starts each line at what was asked, or at what is held for the project when that is less, written as the page writes numbers (12,5); it warns beside a line given more than is held. The server still checks every line again.
+- When the request was decided or cancelled elsewhere first, the refusal shows, the dialog closes and the list is asked again.
+- A request its asker cancelled shows under Cancelled, "by" whoever cancelled it and "Cancelled the same day", never as decided.
+- A quantity on Issues to approve and in the Movements reports (issued, received, stock counts with their older differences, and the ledger) keeps its unit in the ordinary font beside the figure, so 2 l is never read as 2 1.
+
+**Where:** `modules/inventory/issue-request.service.ts`, `frontend pages/IssueStock.tsx`, `frontend pages/IssueApprovals.tsx`, `frontend hooks/useIssuesWaiting.ts`, `frontend components/reports/IssuedStockReport.tsx`, `frontend components/reports/ReceivedStockReport.tsx`, `frontend components/reports/StockCountsReport.tsx`, `frontend components/reports/LedgerReport.tsx`, `frontend lib/errorPresentation.ts (decidedElsewhere)`, `ADR-043`
+
+**Tested by** (traced by hand): `project-issue-approval.real-http.test.ts`, `frontend src/pages/IssueStock.test.tsx`, `frontend src/components/IssuesWaitingBadge.test.tsx`, `frontend src/pages/IssueApprovals.test.tsx`, `frontend src/hooks/useIssuesWaiting.test.tsx`, `frontend src/lib/errorPresentation.test.ts`
 
 ### ISS-05: Take back unused stock
 
@@ -545,8 +606,12 @@ Stock coming back is returned against its issue, keeping the issue's recipient a
 - At most what is still out: issued less returned, used up and broken.
 - A reversed issue has nothing to return.
 - Each line must have something coming back.
+- The return screen reads each figure in the item's unit before it is sent: whole numbers for a counted item, except exactly the part-unit still out on a line issued that way; up to 4 decimals for a measured one.
+- The return screen's confirmation counts the items back on the shelf and used up or broken; it never adds quantities of different units together.
 
-**Where:** `modules/inventory/inventory.service.ts:255-300,1379-1410`
+**Where:** `modules/inventory/inventory.service.ts:255-300,1379-1410`, `frontend pages/ReturnStock.tsx`
+
+**Tested by** (traced by hand): `frontend src/pages/ReturnStock.test.tsx`
 
 ### ISS-06: Record use of tracked consumables
 
@@ -655,10 +720,12 @@ The store transfers a quantity of an item from one location to another, as a pai
 
 - The two locations must differ.
 - Stock held for a project stays held for it.
-- At most what is available at the source.
+- At most what is available at the source; the form says so before sending.
 - Store controller and Admin only.
 
 **Where:** `modules/inventory/inventory.service.ts:1500-1550`
+
+**Tested by** (traced by hand): `frontend src/components/StockActionForm.test.tsx`
 
 ### ADJ-02: Adjust stock with a reason
 
@@ -679,6 +746,8 @@ When write-off approval is on (default), an adjustment waits for approval when i
 - Applies to manual adjustments, stock count differences, tools lost or written off from repair, and reversals of adjustments.
 - Approving posts the adjustment booked to whoever asked, with the approver recorded. Rejecting posts nothing and needs a reason.
 - A tool lost on loan stays on loan while its write-off waits.
+- A unit cost of R 0 counts as none.
+- The form says which of these made it wait: its value, its value with the 7 days' write-offs, no unit cost or a unit cost of R 0, or a limit of 0.
 
 **Where:** `modules/inventory/write-off-limit.ts`, `modules/inventory/write-off-approval.service.ts`
 
@@ -696,12 +765,21 @@ The storeman counts one stock, Stores or a project's, at a location: FULL (every
 - A line whose stock moved since the sheet was opened is held back; the rest posts.
 - Counted quantities can't be negative; each item appears once.
 - Differences over the limit go through write-off approval.
+- A count figure the screen can't take names each item and what is wrong with it, beside its box too, and changing a count clears that refusal; when every line moved, the items are named and the refusal stays until the system figures are reloaded.
+- Changing the kind of count, or adding an item found, asks "Post this count?" again.
+- Figures show as the rest of the app shows them (12,5), and the printed sheet names the location, whose stock, the kind of count and whether it is blind.
 
-**Where:** `modules/inventory/stock-count.service.ts`, `GET /stock-counts/sheet`, `ADR-040`
+**Where:** `modules/inventory/stock-count.service.ts`, `GET /stock-counts/sheet`, `ADR-040`, `frontend pages/StockCount.tsx`
 
 ### ADJ-06: Write-offs to approve
 
 A page lists adjustments waiting for approval, and Movements reports write-offs by who was responsible.
+
+- A role that can neither adjust stock nor approve write-offs, reaching the page by a typed or old link, is told the page is not for their role, and nothing is read.
+- An adjustment from a stock count or a tool carries a badge saying so, and its note shows only what was added to it, so neither is said twice.
+- An approval, rejection or withdrawal refused because someone else already decided, sent back or withdrew the adjustment closes its dialog and refreshes the list; any other refusal leaves the dialog open.
+- One sent back for changes says when it was sent back, not how long it has waited.
+- When one sent back is sent again, each message shows under the box it is about.
 
 **Where:** `frontend pages/WriteOffApprovals.tsx`, `GET /inventory-transactions/writeoffs-by-responsible`
 
@@ -762,9 +840,19 @@ Every path that moves stock locks every balance it touches before reading any of
 Movements lists every movement with views for received, issued, returned, counts, transfers, write-offs and adjustments, tool check-in and out, and other changes, filtered by date, person, project and receipt status, and downloads to Excel.
 
 - Rows that move no stock (a due date change, a use mark, an item status change) have a blank quantity, so quantities can be summed.
-- "Other changes" shows catalogue, user and import activity in plain sentences, for the store controller and Admin.
+- "Other changes" shows catalogue, user and import activity in plain sentences, for the store controller and Admin, and downloads to Excel and PDF like every other report.
+- All movements, Transfers, Write-offs and adjustments, Tools check in/out and Returned stock mark a reversal and the line it reversed on screen, in Excel and in the PDF, and All movements shows the reversal's reason in all three; the ledger PDFs give South African times; the movement drawer shows its type in words, its times in South African time, and whether it is a reversal or was reversed.
+- The Reference column names the kind of record in words (Stock count, Tool loan, Return; a kind with no words of its own is spelt out, SupplierReturn as Supplier return), never its type name, and says the same on screen and in Excel.
+- Excel downloads show South African times, and each report downloads under its own name (movements, received-stock, issued-stock, stock-counts, transfers, write-offs, tool-loans, returned-stock, other-changes). Both downloads hold what the report shows under the filters chosen, Issued stock's receipt filter among them, and a PDF names its period and those filters, Other changes' kind of change too.
+- The Issued stock Excel has a Receipt column saying how each slip was confirmed.
+- A slip with every line reversed has nothing to confirm: it shows as Reversed, asks for no signature when printed, and isn't listed among the slips not confirmed.
+- A day the calendar hasn't got (30 February, as a day or at the start of a time) and a period that hasn't started are refused, not read as empty.
+- A link naming a report there is none of, or one the role can't see, says so above the report shown instead; one naming a location, item, supplier, recipient or person the system hasn't got says so in place of an empty report, and offers no download.
+- Someone without reports:view is told so instead of seeing the page, and nothing is read.
 
-**Where:** `frontend pages/Movements.tsx`, `modules/inventory/movements-export.ts`, `modules/audit/activity.service.ts`
+**Where:** `frontend pages/Movements.tsx`, `frontend lib/movementReference.ts`, `frontend lib/slips.ts`, `modules/inventory/movements-export.ts`, `modules/audit/activity.service.ts`, `shared/dates.ts (dayRange)`
+
+**Tested by** (traced by hand): `frontend src/pages/Movements.test.tsx`, `frontend src/lib/movementReference.test.ts`, `frontend src/components/TransactionDrawer.test.tsx`, `frontend src/api/exportMovements.test.ts`
 
 ### LED-07: Integrity can be checked
 
@@ -842,6 +930,20 @@ Tool check-out, check-in, and marking a held tool repaired or for write-off carr
 A tool checked in as damaged is held for repair and isn't lent until marked repaired, or written off through the write-off steps. A transfer moves the hold with it.
 
 **Where:** `modules/inventory/tool-repair.service.ts`, `tool_repairs`, `ADR-040`
+
+### TOOL-09: What the Tools screens say
+
+Each drawer's message answers the last press, and goes once anything changes (F12-1). Every figure shows its unit, in the table, the drawers, the count above the table and the messages, and figures in different units are never added together; every date reads as a day, the server's messages too.
+
+- A check-out names its tools, each once however many lines it took: "Checked out 2 each of Bearing puller set and 1 each of Spirit level"; past three tools, "4 kinds of tool (6 each · 3 m)" (F12-2).
+- A tool checked in damaged is said to be held for repair (F12-3).
+- Check in is offered only for what can come back: not for a lost tool whose write-off is waiting (F12-4).
+- The latest due date offered counts from the South African day the tool went out, as the server does (F12-5).
+- A due date in a refusal reads "24 Jan 2027", never 2027-01-24 (F12-6); quantities read "2 each", every digit the API sends kept (F12-7).
+
+**Where:** `frontend components/ToolLoanForms.tsx`, `frontend pages/Tools.tsx`, `frontend lib/toolLoans.ts`, `modules/inventory/tool-loan-terms.ts`, `shared/dates.ts`
+
+**Tested by** (traced by hand): `frontend src/pages/ToolsFindings.test.tsx`, `tool-loans.real-http.test.ts`
 
 ## REC: Recipients
 
@@ -1214,8 +1316,11 @@ An order downloads as a PDF in the template's layout, stamped with its status an
 Signers see the orders waiting for their signature, and the Dashboard shows how many, and how many more wait on prices or someone else.
 
 - The list of people who can sign the next step leaves out whoever raised the order and anyone who signed it.
+- An Admin without a signing role sees how many orders wait for their signers instead, never that they wait for the Admin.
 
-**Where:** `frontend pages/Dashboard.tsx:52-75`, `modules/procurement/po-approval.ts:165`
+**Where:** `frontend pages/Dashboard.tsx`, `modules/procurement/po-approval.ts:165`
+
+**Tested by** (traced by hand): `frontend src/pages/Dashboard.test.tsx`
 
 ### PO-12: Activity
 
@@ -1223,9 +1328,34 @@ Each order's changes, signatures, receipts and status changes are kept in its hi
 
 **Where:** `GET /purchase-orders/:id/history`
 
+### PO-13: An order filled in from what needs ordering
+
+Order these on Stock status, or Order on an item, opens a new order with a line per item: what is short of Required Stock, less what signed orders still owe and what drafts and orders waiting to be signed already hold, at the item's unit cost.
+
+- A line already on a draft or an order waiting to be signed says which, and how much, so the same stock isn't ordered twice (F11-6).
+- A line with nothing left to order is left blank.
+- The supplier is filled in only when every item was last bought from the same one.
+
+**Where:** `frontend pages/PurchaseOrderForm.tsx (openOrdersOf)`, `modules/reporting/reporting.service.ts (reorderQuantity)`
+
+**Tested by** (traced by hand): `frontend src/pages/PoFromNeed.test.tsx`, `frontend src/pages/OrderStockFindings.test.tsx`
+
+### PO-14: An order's page
+
+The bar shows each step with who did it or who it waits on; the Summary, the list and the approve box show the quantities unit by unit; a refused action says what could not be done.
+
+- The order's own steps (Draft, Pending approval, Closed) are the Buyer's on a project order and the Store Controller's on a Stores order (F11-2).
+- Quantities in different units are never added together: "35 l · 28 pair", the unit in the ordinary font (F11-3, F11-4).
+- A failure reads "Could not approve AFRI-0006" (F11-1); once the order was already decided or changed elsewhere closes the box and reads the order again (F11-5).
+- The PDF's failure never shows a raw exception.
+
+**Where:** `frontend pages/PurchaseOrderDetail.tsx`, `frontend lib/orderUnits.ts`, `frontend components/UnitTotals.tsx`
+
+**Tested by** (traced by hand): `frontend src/pages/OrderStockFindings.test.tsx`, `frontend src/lib/orderUnits.test.ts`
+
 ## RPT: Reports, Dashboard and exports
 
-Everyone with view:reports (every role) can read the stock reports. Exports come from the same data as the screens.
+Everyone with view:reports (every role except HR, Supervisor and a client's person) can read the stock reports, and only they are offered the Dashboard, Stock, Tools, the stock reports and Movements. Exports come from the same data as the screens.
 
 ### RPT-01: Stock status and re-order list
 
@@ -1239,12 +1369,21 @@ Each item's stock across all locations as a share of its Required Stock: Urgent 
 
 ### RPT-02: Stock used
 
-What the store used in a date range, by item, project, recipient and category, at the item's unit price, downloadable in the workbook's "Used Stock Inventory" layout plus a sheet by project.
+What the store used in a date range, by item, project, recipient and category, at the item's unit price (a closed month at the cost kept when it closed), downloadable in the workbook's "Used Stock Inventory" layout plus a sheet by project.
 
-- Used = issued less returned. A reversed issue or return is left out with its reversal, so a correction in a later month doesn't show as negative use.
+- Used = issued less returned. A reversed issue or return is left out with its reversal, so a correction in a later month doesn't show as negative use, unless the issue's month was closed before the reversal: then the closed month keeps it and the reversal counts as a correction in its own period, valued at the closed month's kept cost.
+- A value is used × unit cost excluding VAT, a closed month at the cost kept when it closed; an item valued at more than one cost shows the range.
+- An item with any movement in the range that has no cost (no price now and none kept for a closed month) adds nothing to a value, and each total says how many it leaves out.
+- Items used counts only items with use above zero; a negative Used means more came back than went out in the period, returned from issues before it.
+- Project, person and category are kept in the address with the dates.
+- An unknown project or person is refused as not found, not shown as no use.
+- A download is named by its period, project, person and category, and the workbook shows South African times and the category's name.
+- Someone without reports:view is told so instead of seeing the page.
 - Tracked consumables also show used up, broken and still out.
 
-**Where:** `modules/reporting/consumption.service.ts`, `modules/reporting/consumption-export.ts`
+**Where:** `modules/reporting/consumption.service.ts`, `modules/reporting/consumption-export.ts`, `modules/reporting/reporting.routes.ts`, `frontend pages/Consumption.tsx`
+
+**Tested by** (traced by hand): `frontend src/pages/ConsumptionFindings.test.tsx`, `consumption.real-http.test.ts`
 
 ### RPT-03: Stock report for management
 
@@ -1252,26 +1391,44 @@ For a month, week or any range of days: per category, stock on hand, value, shar
 
 - Days and months are South African (UTC+2 all year).
 - Stock is rebuilt from the ledger as it stood at the end of the range.
-- An Admin closes a month that is over: its report is kept with every unit cost then, and a closed month is valued at those costs. Reopening needs a reason.
+- An Admin closes a month that is over, after confirming: its report is kept with every unit cost then, and a closed month is valued at those costs. Reopening needs a reason. A month closed meanwhile by someone else reloads as closed instead of offering Close again.
+- A live range over closed months says its stock used in them is at their kept costs; the page lists every closed month, newest first, each opening its kept report, and says when that list fails to load.
+- An item without a price adds nothing to a value, and each category's and the total's values say how many they leave out, on the page and in both downloads; tools on loan count towards Required Stock but not in stock or value, and the report says so.
+- A past period shows each project's status at its end, and today's beside it when that has changed.
+- The PDF gives % In Stock as a percentage and says when its figures were kept; both downloads give each item's quantities in its unit (the on-loan count in the tools' unit when they share one), and both date a close by its South African day.
+- A month closed before units and these counts were reported keeps its report as it was, without them, until it is reopened and closed again.
+- Someone without reports:view is told so instead of seeing the page.
 - A range that hasn't started yet is refused.
 
-**Where:** `modules/reporting/month-end.service.ts`, `modules/reporting/month-close.service.ts`, `shared/dates.ts`, `ADR-041`
+**Where:** `modules/reporting/month-end.service.ts`, `modules/reporting/month-close.service.ts`, `modules/reporting/month-end-export.ts`, `shared/dates.ts`, `frontend pages/MonthEnd.tsx`, `ADR-041`
+
+**Tested by** (traced by hand): `frontend src/pages/MonthEnd.test.tsx`, `frontend src/api/exportMonthEnd.test.ts`, `frontend src/lib/saFormat.test.ts`, `month-end.real-http.test.ts`
 
 ### RPT-04: Procurement savings
 
 For each Procurement RFQ line sent in a period: every supplier's price, the order price before line discounts, the discount, and the difference from the lowest quote. Downloads as Excel and PDF.
 
-- Excluding VAT, in rand only. Figures that can't be compared are left blank with a note, not compared wrongly.
-- At most 2 000 lines at once.
-- Only for those who see Sales RFQs. Sales has no column: a Sales RFQ takes its material from the same quotes.
+- Excluding VAT. Only rand is compared and totalled: a quote or order in another currency is still shown, with its code, but left out of the comparison and the totals. A line whose quotes are all in another currency, or whose order is, says so in a note; one with rand quotes too is compared at its lowest rand quote.
+- An order not approved yet (a draft, or waiting for approval) is shown and marked, but not compared.
+- Every total adds up the compared lines only, and the total row says how many, so the lowest quotes less the orders is the difference.
+- At most 2 000 lines at once. A period that hasn't started, or a project that doesn't exist, is refused.
+- Only for those who see purchase orders, as the RFQs it links to; anyone else is told their role can't see it. Sales has no column and no access: a Sales RFQ takes its material from the same quotes.
+- Downloads write dates out and the PDF's time is South African; an order in another currency keeps its code in Excel, as on the page.
 
 **Where:** `modules/reporting/procurement-savings.service.ts`
+
+**Tested by** (traced by hand): `frontend src/pages/ProcurementSavings.test.tsx`, `frontend src/mock/mockRfq.test.ts`, `sales-rfqs.real-http.test.ts`
 
 ### RPT-05: Dashboard
 
 Stock health, stock value by category and by location, current exceptions and inventory items, plus cards shown to whom they concern: orders waiting for my signature, tools overdue or needing a decision, write-offs waiting and sent back, issues to approve, unconfirmed and disputed slips, slips issued to oneself, Data to check, Admins, Backups and Stock check.
 
+- Refresh reads every card again, the waiting ones included, and the receipt confirmation setting that decides whether slips are counted.
+- Someone without view:reports is told the page is not for their role, and nothing is read.
+
 **Where:** `frontend pages/Dashboard.tsx`
+
+**Tested by** (traced by hand): `frontend src/pages/Dashboard.test.tsx`
 
 ### RPT-06: Other report endpoints
 
@@ -1282,6 +1439,37 @@ Current stock, stock value, low stock, movement history, project consumption, an
 *Note:* The inventory report page now redirects to the Dashboard, and movement history and project consumption have no screen; the endpoints are live.
 
 **Where:** `modules/reporting/reporting.routes.ts`, `modules/reporting/report-export.ts`
+
+### RPT-07: The Stock page
+
+Stock lists the Stores stock line by line (an item at a location), with search, category, status and room filters, sorted by SKU or by name, location, on hand or status as picked, 100 lines at a time with a button for the rest.
+
+- The filters and the order are kept in the address, so a link opens the same view.
+- Required shows a dash where none is set.
+- With stock alerts off, the Status filter offers only what can match and says why.
+- Someone without view:reports is told the page is not for their role, and nothing is read.
+
+**Where:** `frontend pages/Stock.tsx`
+
+**Tested by** (traced by hand): `frontend src/pages/Stock.test.tsx`
+
+### RPT-08: Stock status reads as what it is
+
+Stock status writes every quantity with its unit and every percentage with a decimal comma, shows orders waiting for approval beside what is on order, and dates deliveries by the South African day.
+
+- Each quantity (on hand, on loan, where, on order, required, re-order) shows its unit, in the text font, apart from the figure, so a litre never reads as a 1 (F13-1, F13-2).
+- Percentages use the decimal comma, on the page and in the PDF (F13-3).
+- A Stores order waiting for approval is shown as waiting, with how much it holds; it is not taken off the re-order quantity (F13-4).
+- Order numbers, and links to them, go to whoever orders or signs Stores orders; others read An order (F13-5).
+- The status cards count what the category and search leave; Show picks among those (F13-6).
+- Search matches words: each word typed starts a word of the item, code or location, and a single letter or digit is a whole word (F13-7).
+- Someone without the reports permission is told so and nothing is read (F13-8).
+- The last delivery, the re-order list file name and its Generated time follow South African time (F13-9).
+- The badge names tools on loan, which its percentage counts (F13-10).
+
+**Where:** `frontend pages/StockStatus.tsx`, `frontend lib/wordSearch.ts`, `modules/reporting/reporting.service.ts (awaitingOrders)`, `modules/reporting/reporting.routes.ts (forViewer)`, `modules/reporting/reorder-export.ts`
+
+**Tested by** (traced by hand): `frontend src/pages/StockStatusFindings.test.tsx`, `stock-on-order.real-http.test.ts`
 
 ## PC: Project Control
 
@@ -1734,6 +1922,7 @@ The store controller works through the defaults the import took on the Data to c
 | NFR-REL-07 | Read-only checks confirm the data adds up: issued stock, units, catalogue, item status and receipts. | npm run check:* |
 | NFR-REL-08 | The database refuses a balance below zero (CHECK constraint), and the backend reconciles every balance against its ledger once a day. | migration 73, stock-reconciliation.ts (ADR-047) |
 | NFR-REL-09 | A backup service backs the database up every night, encrypted, to a backup disk and off site, and its runs are shown to Admins; CI runs a backup and restore test. Production backups wait on a production environment (OPS-01). | apps/backend/backup, backup_runs (ADR-037) |
+| NFR-REL-12 | Recovery objectives (owner, 22 December 2026): at most 24 hours of entries lost (RPO), back within one working day (RTO). Restoring a backup puts it in place of the live database through ops/restore.sh, checked against the backup's figures, keeping the database it replaces; going back after a release that changed the database is ops/rollback.sh, which also starts the earlier version from the images kept when it was replaced, so without the network; only when none were kept does it build them, which needs the network (ADR-088). A new server reaches the off-site copies once BACKUP_REMOTE and the off-site access are set again. Rehearsed on an isolated stack; not yet on the production server (OPS-01). (**partial**) | apps/backend/ops (restore.sh, rollback.sh, lib.sh), afrinov-docs 12-operations/disaster-recovery.md |
 | NFR-REL-10 | Creating a supplier, purchase order, RFQ, quality plan, record, index or pack is retry-safe like a stock form. | shared/idempotency.ts (ADR-042) |
 
 ### Error handling
@@ -1755,6 +1944,8 @@ The store controller works through the defaults the import took on the Data to c
 | NFR-OPS-02 | Each request is logged with a request id that also appears in any error body, tying a user's error to the log line. | server.ts:72, 194 |
 | NFR-OPS-03 | At start-up and each hour the server prunes expired idempotency keys, removes receipt images past their keep period and sign-in rows past 12 months. A failure is logged and never stops the server. | server.ts |
 | NFR-OPS-04 | The API is described in OpenAPI 3 at /api/docs. A test fails if any route lacks an entry. | openapi/document.ts |
+| NFR-OPS-06 | Every five minutes the API checks the database, server errors (five in five minutes), page reads against the QA-08 target, the stock floor, backups, restore tests and the daily stock check, and emails the addresses in ALERT_TO (both Admins, by the deployment guide) through Microsoft Graph when a condition opens, every 24 hours while it stays open, and once when it clears; a send that fails is tried again, one check runs at a time, and a condition it could not judge (the database down) is kept open rather than told cleared. Without the five email settings it logs the alert; some but not all of them, or an ALERT_TO with no address, stops the start. An Azure availability test watches /api/v1/health/ready through nginx from outside (ADR-088). Delivery on the production server, and the Azure test, wait on it (OPS-01). (**partial**) | modules/alerts, scripts/alerts.ts, integration/alerts.real-http.test.ts |
+| NFR-OPS-07 | A release is a tag or commit on main installed on the server by ops/deploy.sh. It refuses a checkout with files changed or added by hand, a version without the release scripts, a version missing database changes the installed one has, and a balance below zero; where a commit came from is the release process's rule, not checked. It takes a backup, lists the version's migrations, installs and builds, and only then starts the new version: a failure before that puts the checkout and images back by itself, with nothing to roll back. It then waits for readiness, smoke-tests the stack's own API (ops/smoke-test.sh) and publishes the screens, keeping the version it replaced; on a failure it says the way back. CI checks the scripts with ShellCheck and runs the smoke test against the built API (ADR-088). | apps/backend/ops, .github/workflows/backend-ci.yml |
 | NFR-OPS-05 | Procurement can be switched off (PROCUREMENT_ENABLED and VITE_PROCUREMENT_ENABLED). Its routes and menus then disappear. The two switches must be kept in step by hand. (**partial**) | shared/config.ts:89, frontend config/features.ts |
 
 ### Usability
@@ -1824,7 +2015,7 @@ The store controller works through the defaults the import took on the Data to c
 | Severity | Gap | What it means | Requirements |
 |---|---|---|---|
 | High | One store controller | Write-offs over R1 000, count differences over the limit, reversals, transfers and receiving fall to Admin when the store controller is away or asks for approval. Go-live gives a second person the role (ADR-042); no management role holds approve:write_off. | SOD-03 |
-| High | No production environment | Nothing runs in production yet, so production backups, restore tests and monitoring wait on it (OPS-01 in the risk register). | NFR-REL-09 |
+| High | No production environment | Nothing runs in production yet, so production backups, restore tests and alert delivery wait on it (OPS-01 in the risk register). The release, rollback, restore and alerting they need are built and rehearsed (ADR-088). | NFR-REL-09, NFR-REL-12, NFR-OPS-06 |
 | Medium | Quality not yet in use | Quality Control is built but its pilot on two live projects has not started, and open questions (who stands in for the Quality Engineer, when a Witness point is waived) are with the business. | QC-01 |
 | Medium | Job cards not yet in use | Built but switched off until Admin sets the start day. Still to settle with the business (RQ-1 to RQ-5 in the December verification): Friday's hours, whether overtime starts at 16:00 or 17:00, whether lunch is 30 minutes or an hour, who approves office staff's time, and whether unallocated time is paid. | JC-01, JC-07, JC-09 |
 | Low | Spend isn't the whole cost | Supplier invoices aren't recorded, so a job's other costs and delivery show at budget, and labour is at quotation rates rather than wages. | PC-04 |

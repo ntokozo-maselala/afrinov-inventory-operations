@@ -11,7 +11,7 @@
 // jsPDF loads only when a PDF is asked for.
 import { triggerDownload } from '../api/exportReport';
 import type { jsPDF } from 'jspdf';
-import { formatDateTime } from './format';
+import { formatSaDateTime } from './format';
 // Afrinov's official pictures, as its letterhead and quotation template carry
 // them, embedded so a PDF needs nothing from the network.
 import logoPng from '../assets/afrinov-logo.png?inline';
@@ -126,7 +126,8 @@ export async function buildPdf(report: PdfReport, generatedAt = new Date()): Pro
   }
   y += 3;
 
-  const footer = pdfText(`${report.title} · Generated ${formatDateTime(generatedAt.toISOString())}`);
+  // South African time, whatever the device's time zone (ADR-041).
+  const footer = pdfText(`${report.title} · Generated ${formatSaDateTime(generatedAt)}`);
   for (const section of report.sections) {
     // Keep a heading with at least the start of its table.
     if (y > pageHeight - 40 || (section.newPage && y > MARGIN)) { doc.addPage(); y = MARGIN; }

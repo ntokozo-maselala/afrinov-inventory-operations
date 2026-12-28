@@ -30,11 +30,11 @@ describe('units of measure over real HTTP', () => {
     server = await startServer();
     api = client(server.port, await login(server.port, ADMIN_EMAIL, requireAdminPassword()));
     const washer = await api<{ id: string; unitOfMeasure: string }>('POST', '/materials', { sku: `IT-UOM-WSH-${run}`, name: `M16 flat washer ${run}`, category: 'FASTENERS_SLUGS_INSULATION', unitOfMeasure: 'EA' });
-    expect(washer.status).toBe(200);
+    expect(washer.status).toBe(201);
     expect(washer.body.unitOfMeasure).toBe('each');
     washerId = washer.body.id;
     const cable = await api<{ id: string }>('POST', '/materials', { sku: `IT-UOM-CBL-${run}`, name: `Welding cable ${run}`, category: 'TOOLING_PPE_ELECTRICAL', unitOfMeasure: 'Metres' });
-    expect(cable.status).toBe(200);
+    expect(cable.status).toBe(201);
     cableId = cable.body.id;
     rackId = (await api<{ id: string }>('POST', '/locations', { name: `IT units rack ${run}`, type: 'RACK' })).body.id;
     otherRackId = (await api<{ id: string }>('POST', '/locations', { name: `IT units rack 2 ${run}`, type: 'RACK' })).body.id;

@@ -28,7 +28,7 @@ async function receiveRest(id: string): Promise<void> {
   const po = await api.get<{ supplierId: string; lines: Array<{ id: string; materialId: string; orderedQty: string; receivedQty: string }> }>(`/purchase-orders/${id}`);
   const lines = po.lines.filter((l) => Number(l.orderedQty) > Number(l.receivedQty))
     .map((l) => ({ materialId: l.materialId, locationId: 'loc-1', quantity: Number(l.orderedQty) - Number(l.receivedQty), purchaseOrderLineId: l.id }));
-  await api.post('/goods-receipts', { supplierId: po.supplierId, purchaseOrderId: id, post: true, lines });
+  await api.post('/goods-receipts', { supplierId: po.supplierId, purchaseOrderId: id, deliveryRef: 'DN-1', post: true, lines });
 }
 
 describe('mock: the delivery date of a receipt', () => {
@@ -66,7 +66,7 @@ describe('mock: delivery of a project order', () => {
     const po = await approvedProjectOrder();
     const before = await heldFor('AFRI-1325');
     await api.post('/goods-receipts', {
-      supplierId: 'sup-1', purchaseOrderId: po.id, post: true, lines: [{ materialId: 'mat-9', locationId: 'loc-1', quantity: 1, purchaseOrderLineId: po.lines[0]!.id }],
+      supplierId: 'sup-1', purchaseOrderId: po.id, deliveryRef: 'DN-1', post: true, lines: [{ materialId: 'mat-9', locationId: 'loc-1', quantity: 1, purchaseOrderLineId: po.lines[0]!.id }],
     });
     expect(await heldFor('AFRI-1325')).toBe(before + 1);
     expect(await messageOf(api.post(`/purchase-orders/${po.id}/receive`, { locationId: 'loc-1' }))).toMatch(/received on Receive stock/);

@@ -35,7 +35,7 @@ describe('receiving stock over real HTTP (procurement off)', () => {
     supplierId = supplier.body.id;
     for (const [sku, set] of [[`IT-DISC-${run}`, (id: string) => { discId = id; }], [`IT-GLOVE-${run}`, (id: string) => { glovesId = id; }]] as const) {
       const m = await api<{ id: string }>('POST', '/materials', { sku, name: `Item ${sku}`, category: 'CONSUMABLES', unitOfMeasure: 'each' });
-      expect(m.status).toBe(200);
+      expect(m.status).toBe(201);
       set(m.body.id);
     }
     const rack = await api<{ id: string }>('POST', '/locations', { name: `IT receive rack ${run}`, type: 'RACK' });
@@ -93,7 +93,7 @@ describe('receiving stock over real HTTP (procurement off)', () => {
   // Qodo, PR #131: a Projects item with no project isn't issued, so it isn't received either.
   it('refuses project material with no project, which could never be issued', async () => {
     const plain = await api<{ id: string }>('POST', '/materials', { sku: `IT-RCV-PLATE-${run}`, name: 'Plate', category: 'PROJECT_MATERIAL', unitOfMeasure: 'each' });
-    expect(plain.status).toBe(200);
+    expect(plain.status).toBe(201);
     const res = await api<{ error: { message: string } }>('POST', '/stock-receipts', {
       supplierId, deliveryRef: `INV-PLATE-${run}`, lines: [{ materialId: plain.body.id, locationId: rackId, quantity: 1 }],
     });

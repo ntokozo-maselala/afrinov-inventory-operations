@@ -10,6 +10,27 @@ import { checkQuantityForUnit, checkUnitOfMeasure } from '../../shared/units.js'
 import { onLoanByMaterial } from '../../shared/inventory/tool-loans.js';
 import { checkStatusReason, type MaterialStatusReasonCode } from './material-status.js';
 
+// What a person types: trimmed, never blank, and of a length a screen and a label can hold (F18-3).
+export const SKU_MAX = 64;
+export const NAME_MAX = 200;
+
+/**
+ * Holds every SKU while a new item's is checked and added. Two items whose codes
+ * differ only in capitals are one item twice, and the database's unique index is
+ * exact, so every writer that adds items takes this first (F18-3).
+ */
+export async function lockMaterialSkus(tx: Prisma.TransactionClient): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:material-sku'))`;
+}
+
+/** The trimmed name, refused when blank or past NAME_MAX. */
+function checkName(raw: string): string {
+  const name = raw.trim();
+  if (!name) throw Errors.validation('Give the item a name', { field: 'name' });
+  if (name.length > NAME_MAX) throw Errors.validation(`An item's name is at most ${NAME_MAX} characters`, { field: 'name' });
+  return name;
+}
+
 export interface CreateMaterialInput {
   sku: string;
   name: string;
@@ -136,6 +157,19 @@ function shape<M extends { category: string }>(m: M) {
   return { ...m, section: sectionOf(m.category) };
 }
 
+/**
+ * Refuses a SKU another item has, in any capitals: "fs-001" beside "FS-001" is
+ * the same item twice (F18-3). The case-sensitive unique index still holds the
+ * exact code; this also catches the look-alike.
+ */
+async function checkSkuFree(sku: string, db: Prisma.TransactionClient | typeof prisma) {
+  const holder = await db.material.findFirst({ where: { sku: { equals: sku, mode: 'insensitive' } }, select: { sku: true } });
+  if (!holder) return;
+  throw Errors.conflict(holder.sku === sku
+    ? `Material with SKU "${sku}" already exists`
+    : `${holder.sku} already exists: codes that differ only in capitals are the same item`);
+}
+
 /** Refuses a serial number on anything but a tool, or one another item already has. */
 async function checkSerial(serialNumber: string, category: string, exceptId?: string) {
   if (category !== 'TOOLS') throw Errors.validation('Only tools have a serial number');
@@ -197,21 +231,27 @@ export const MaterialService = {
   async create(input: CreateMaterialInput, actorId: string, rights: CostRights) {
     if (input.unitCost !== undefined && !rights.canSetCost) throw Errors.forbidden(COST_REFUSED);
     const sku = input.sku.trim();
-    const existing = await prisma.material.findUnique({ where: { sku } });
-    if (existing) throw Errors.conflict(`Material with SKU "${sku}" already exists`);
+    // Blank or past the limits is refused by the route; a direct caller is held to the same (F18-3).
+    if (!sku) throw Errors.validation('Give the item a SKU', { field: 'sku' });
+    if (sku.length > SKU_MAX) throw Errors.validation(`A SKU is at most ${SKU_MAX} characters`, { field: 'sku' });
+    const name = checkName(input.name);
+    await checkSkuFree(sku, prisma);
     const serialNumber = input.serialNumber?.trim() || null;
     if (serialNumber) await checkSerial(serialNumber, input.category);
     checkTrackUse(input.trackUse, input.category);
     const projectNumber = await projectForNewMaterial(input, prisma);
     const unit = await checkUnitOfMeasure(input.unitOfMeasure, prisma);
-    if (input.requiredStock !== undefined) checkQuantityForUnit(input.name, unit, input.requiredStock, 'requiredStock');
+    if (input.requiredStock !== undefined) checkQuantityForUnit(name, unit, input.requiredStock, 'requiredStock');
     const pack = checkPack(input.packSize, input.packLabel, unit.kind);
 
     const created = await prisma.$transaction(async (tx) => {
+      // Hold the codes while this one is checked and added, so two adds can't both pass (F18-3).
+      await lockMaterialSkus(tx);
+      await checkSkuFree(sku, tx);
       const material = await tx.material.create({
         data: {
           sku,
-          name: input.name,
+          name,
           category: input.category,
           unitOfMeasure: unit.code,
           requiredStock: input.requiredStock ?? 0,
@@ -252,7 +292,9 @@ export const MaterialService = {
     const projectNumber = await checkMaterialChange(before, input, prisma);
     const data: Prisma.MaterialUncheckedUpdateInput = {};
     if (projectNumber !== undefined) data.projectNumber = projectNumber;
-    if (input.name !== undefined) data.name = input.name;
+    if (input.name !== undefined) {
+      data.name = checkName(input.name);
+    }
     if (input.description !== undefined) data.description = input.description;
     // A unit sent unchanged is kept as it is, so an item still on a unit marked
     // for review can be edited without choosing a new one first.

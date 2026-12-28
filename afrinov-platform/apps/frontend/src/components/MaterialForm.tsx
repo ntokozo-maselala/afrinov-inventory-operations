@@ -29,6 +29,10 @@ import { PROJECTS_CATEGORY, STORES_CATEGORIES, sectionOf, type MaterialSection }
 import { openProjects, type ProjectChoice } from '../lib/projectItems';
 import type { Material } from '../api/types';
 
+// What the server takes (material.routes.ts SKU_MAX, NAME_MAX, F18-3).
+const SKU_MAX = 64;
+const NAME_MAX = 200;
+
 export interface CreatedMaterial { id: string; sku: string; name: string }
 
 const FALLBACK_UNIT = 'each';
@@ -210,7 +214,7 @@ export function MaterialForm({ initial, section: startSection = 'STORES', catego
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="SKU / item code" htmlFor="m-sku" required help={fixed}>
-          <Input id="m-sku" value={sku} onChange={(e) => setSku(e.target.value)} placeholder={projects ? 'e.g. PIPE-150NB' : 'e.g. M16-WSHR'} autoComplete="off" required invalid={missing(sku)} disabled={editing} />
+          <Input id="m-sku" value={sku} onChange={(e) => setSku(e.target.value)} placeholder={projects ? 'e.g. PIPE-150NB' : 'e.g. M16-WSHR'} maxLength={SKU_MAX} autoComplete="off" required invalid={missing(sku)} disabled={editing} />
         </Field>
         <Field
           label="Unit of measure"
@@ -232,7 +236,7 @@ export function MaterialForm({ initial, section: startSection = 'STORES', catego
         </Field>
       </div>
       <Field label="Item name" htmlFor="m-name" required>
-        <Input id="m-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. M16 flat washer" required invalid={missing(name)} />
+        <Input id="m-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. M16 flat washer" maxLength={NAME_MAX} required invalid={missing(name)} />
       </Field>
       {!projects && (
         <Field label="Category" htmlFor="m-cat" required help={fixed}>

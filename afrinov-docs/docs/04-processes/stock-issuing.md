@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-006</b></td>
 <td align="center"><b><i>Process: Stock Issuing (and Tool Check-Out)</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>23/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-006 updated=2026-11-26 by="Ntokozo Maselala" body=98c8e02e5035 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-006 updated=2026-12-23 by="Ntokozo Maselala" body=57c847b10352 -->
 
 # Process: Stock Issuing (and Tool Check-Out)
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the Return stock screen (step 1 under tracked use) against PR #262, 2026-12-23
 
 ## Inputs
 A request for material or a tool by a worker (or for a machine, site or
@@ -76,8 +76,12 @@ person. Stock is still counted as used at the issue; nothing here moves stock.
 1. When the person comes back to the counter: **Return stock**
    (`/stock/return`) → Returned by → their issues still out. On each line:
    **Back on the shelf**, and for an item that tracks use, **Used up** and
-   **Broken**. Still out after is shown as it is typed. One optional note is
-   kept with every line. **Book** books the whole visit.
+   **Broken**. Each figure is read in the item's unit as it is typed: a
+   counted item takes whole numbers (except exactly the part-unit still out
+   on a line issued that way), a measured one up to 4 decimals. Still out
+   after is shown as it is typed. One optional note is kept with every line.
+   **Book** books the whole visit; the confirmation counts the items back on
+   the shelf and used up or broken, since one visit mixes units.
 2. `POST /api/v1/inventory-returns` (`issue:inventory`), all lines or
    none: each line takes `quantity`, `usedUp` and `broken`, at least one.
    Used up and broken only against an unreversed ISSUE of an item that tracks

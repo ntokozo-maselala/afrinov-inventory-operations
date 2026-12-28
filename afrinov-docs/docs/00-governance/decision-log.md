@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>15/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=0d90b3509bac -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=99671f91f90d -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3865,3 +3865,42 @@ the test was run and passed, and to be signed by hand.
 new form and waits for its signed scan like any other before the next pack.
 A scan uploaded to a closed test can't be removed; a later one replaces it in
 the pack.
+
+### ADR-088 — Alerts by email, watched from outside, recovered within a working day
+**Date:** 2026-12-22 · **Status:** Accepted · Builds on ADR-037 and ADR-047
+
+**Context:** OPS-01 holds the release: nothing tells anyone when the system is
+down, backups fail or stock figures stop adding up, unless an Admin happens to
+look at the Dashboard; no recovery objectives were agreed; installing a version
+was a list of commands copied by hand. There is no production server yet.
+ADR-088 is the next free number: 075 to 087 are taken by the open quality
+control pull request.
+
+**Decision (owner, 22 Dec 2026):**
+- **Recovery objectives:** RPO 24 hours, RTO one working day. The nightly backup
+  gives the first; entries lost to a server loss are entered again from the
+  paper slips. A shorter RPO would need continuous log archiving, not asked for.
+- **The API sends its own alerts, by email.** Every five minutes it checks what
+  it can see: the database, server errors, slow pages against the read target of
+  QA-08, the stock floor refusing a movement, the backups and restore tests
+  (ADR-037) and the daily stock check (ADR-047). An alert is sent when a
+  condition opens, again every 24 hours while it stays open, and once when it
+  clears. Its state is kept in memory: after a restart an open condition is sent
+  again, which is wanted. Nothing is stored, so no migration.
+- **Email goes through Microsoft Graph**, from an app registration allowed to
+  send as one mailbox only, to both Admins. Not SMTP with a password: Microsoft
+  turns basic sign-in for SMTP off by default at the end of December 2026.
+  Without the settings an alert is logged only (event `alert`), as in
+  development, tests and CI. A test message proves delivery on demand.
+- **An Azure availability test watches from outside**, polling
+  `/api/v1/health/ready` through nginx and emailing the same people, for what the API can't report:
+  the server or the API itself being down.
+- **A release is installed with `ops/deploy.sh`**, run on the server by an
+  Admin: checks, a backup, the install, readiness and a smoke test, and on
+  failure the exact way back. No pipeline from GitHub to the server, which
+  would need the server open to GitHub and a deploy key held there.
+
+**Consequences:** The two Admins hear of a failure within about five minutes
+(the outside test, within ten). The alert settings are secrets in the server's
+`.env`, never in the repository. OPS-01 narrows to what only the server can
+show: the install, a restore there, and alerts delivered there.

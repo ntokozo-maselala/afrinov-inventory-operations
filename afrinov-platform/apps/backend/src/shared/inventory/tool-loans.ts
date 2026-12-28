@@ -28,7 +28,7 @@ export async function onLoanByMaterial(client: Client, materialIds?: string[], a
 }
 
 /** A tool still out on loans taken from one location or for one project. */
-export interface ToolOut { materialId: string; sku: string; out: Prisma.Decimal }
+export interface ToolOut { materialId: string; sku: string; name: string | null; out: Prisma.Decimal }
 
 /**
  * Tools still out on the loans matching `where`, per item: what was lent less
@@ -39,7 +39,7 @@ export interface ToolOut { materialId: string; sku: string; out: Prisma.Decimal 
 export async function toolsOutOn(client: Client, where: { locationId?: string; projectNumber?: string }): Promise<ToolOut[]> {
   const loans = await client.inventoryTransaction.findMany({
     where: { type: InventoryTransactionType.LOAN, reversesId: null, ...where },
-    select: { id: true, materialId: true, quantity: true, material: { select: { sku: true } } },
+    select: { id: true, materialId: true, quantity: true, material: { select: { sku: true, name: true } } },
   });
   if (loans.length === 0) return [];
   const back = await client.inventoryTransaction.groupBy({
@@ -54,7 +54,7 @@ export async function toolsOutOn(client: Client, where: { locationId?: string; p
     if (!out.gt(0)) continue;
     const t = byItem.get(l.materialId);
     if (t) t.out = t.out.plus(out);
-    else byItem.set(l.materialId, { materialId: l.materialId, sku: l.material.sku, out });
+    else byItem.set(l.materialId, { materialId: l.materialId, sku: l.material.sku, name: l.material.name, out });
   }
   return [...byItem.values()].sort((a, b) => a.sku.localeCompare(b.sku));
 }
