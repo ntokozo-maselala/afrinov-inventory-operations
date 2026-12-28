@@ -21,6 +21,7 @@ import { ReportBar, countWords, type ReportView } from './ReportView';
 import type { IssueSlip, MovementRow, ReceiptSummary } from '../../api/types';
 import { HandoverPanel, type HandoverSlip } from '../HandoverPanel';
 import { describeReceipt, isConfirmed, useReceiptMode } from '../../lib/receipts';
+import { allReversed } from '../../lib/slips';
 import { useReceiptImage } from '../../api/receiptImage';
 import { usePermissions } from '../../hooks/usePermissions';
 
@@ -75,7 +76,7 @@ function columns(open: (l: MovementRow) => void, tracked: boolean): DataTableCol
       { key: 'out', header: 'Still out', align: 'right' as const, className: 'text-num', render: ({ l }: Row) => stillOut(l), width: '6rem' },
     ] : []),
     { key: 'by', header: 'Issued by', render: ({ s }) => <span className="text-meta">{s.issuedByName}</span>, width: '9rem' },
-    { key: 'receipt', header: 'Receipt', render: ({ s }) => <ReceiptBadge r={s.receipt} recipientName={s.recipientName} />, width: '9rem' },
+    { key: 'receipt', header: 'Receipt', render: ({ s }) => <ReceiptBadge r={s.receipt} recipientName={s.recipientName} allReversed={allReversed(s)} />, width: '9rem' },
   ];
 }
 
@@ -168,15 +169,15 @@ function handoverSlip(s: IssueSlip): HandoverSlip {
   };
 }
 
-function ReceiptBadge({ r, recipientName }: { r: ReceiptSummary | null | undefined; recipientName: string | null }) {
-  const d = describeReceipt(r, recipientName);
+function ReceiptBadge({ r, recipientName, allReversed: reversed }: { r: ReceiptSummary | null | undefined; recipientName: string | null; allReversed: boolean }) {
+  const d = describeReceipt(r, recipientName, reversed);
   return <Badge tone={d.tone} title={d.text}>{d.badge}</Badge>;
 }
 
 /** Who confirmed the slip and how, or why not, with the signature and a way to confirm it now. */
 function SlipReceipt({ s, canConfirm, onConfirm }: { s: IssueSlip; canConfirm: boolean; onConfirm: (start?: 'PAPER') => void }) {
   const r = s.receipt;
-  const d = describeReceipt(r, s.recipientName);
+  const d = describeReceipt(r, s.recipientName, allReversed(s));
   const image = useReceiptImage(s.id, !!r?.hasImage);
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-surface-200 bg-surface-50 px-3 py-2">
@@ -186,7 +187,7 @@ function SlipReceipt({ s, canConfirm, onConfirm }: { s: IssueSlip; canConfirm: b
       </div>
       {image && <img src={image} alt={`${r?.method === 'PAPER' ? 'Signed slip' : 'Signature'} of ${r?.signerName ?? 'the person collecting'}`} className="h-14 max-w-[10rem] rounded border border-surface-200 bg-white object-contain" />}
       {/* Printed, a slip nobody confirmed on screen is signed on paper, then photographed onto it. */}
-      {!isConfirmed(r) && (
+      {!isConfirmed(r) && !allReversed(s) && (
         <div className="hidden print:grid grid-cols-[1fr_1fr_8rem] gap-6 w-full pt-8 text-xs text-surface-500">
           <div className="border-t border-surface-700 pt-1">Received by (name)</div>
           <div className="border-t border-surface-700 pt-1">Signature</div>

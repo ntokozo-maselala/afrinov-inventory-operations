@@ -8,8 +8,11 @@ import { movementProject } from '../lib/heldFor';
 import { downloadPdf, type PdfAbout, type PdfColumn } from '../lib/pdf';
 import { formatDateTime, formatNumber } from '../lib/format';
 import { movementReason, figureColumns } from '../lib/movementReason';
-import { STATUS_TYPES } from '../lib/itemStatus';
-import { today } from '../lib/dates';
+import { saWallClock, today } from '../lib/dates';
+import { referenceText } from '../lib/movementReference';
+
+/** Each report's name in a file name, so two reports never download under one name (F17-10). Kept in step with the backend's movements-export.ts. */
+export const REPORT_FILE_NAME: Record<string, string> = { all: 'movements', transfers: 'transfers', writeoffs: 'write-offs', loans: 'tool-loans', returned: 'returned-stock' };
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const LIMIT = 10_000;
@@ -46,7 +49,7 @@ export async function downloadMovements(query: string): Promise<void> {
   const params = new URLSearchParams(query);
   const from = params.get('from');
   const to = params.get('to');
-  const fallback = `afrinov-movements-${from || to ? `${from ?? 'start'}-to-${to ?? 'today'}` : today()}.xlsx`;
+  const fallback = `afrinov-${REPORT_FILE_NAME[params.get('report') ?? 'all'] ?? 'movements'}-${from || to ? `${from ?? 'start'}-to-${to ?? 'today'}` : today()}.xlsx`;
   if (FRONTEND_ONLY) {
     triggerDownload(new Blob([await buildInBrowser(query)], { type: XLSX }), fallback);
     return;
@@ -87,15 +90,16 @@ async function buildInBrowser(query: string): Promise<ArrayBuffer> {
   for (const m of rows) {
     const type = TYPE_LABEL[m.type] ?? m.type;
     ws.addRow([
-      new Date(m.postedAt),
+      saWallClock(m.postedAt),
       m.reversesId ? `${type} (reversal)` : m.reversedById ? `${type} (reversed)` : type,
       m.materialSku, m.materialName, m.locationName, m.quantity === null ? null : Number(m.quantity), m.unitOfMeasure ?? '',
       m.recipientName ?? notKnown(m), movementProject(m) ?? '', dueText(m), movementReason(m), noteText(m),
-      m.receiptNumber ? [m.receiptNumber, m.supplierName, m.deliveryRef].filter(Boolean).join(' · ') : m.referenceType === 'StockCount' ? 'Stock count' : STATUS_TYPES.has(m.type) ? '' : m.referenceType ?? '',
+      m.receiptNumber ? [m.receiptNumber, m.supplierName, m.deliveryRef].filter(Boolean).join(' · ') : referenceText(m),
       m.actorName,
       ...figureColumns(m),
     ]);
   }
+  ws.getColumn(1).numFmt = 'yyyy-mm-dd hh:mm';
   if (rows.length === 0) ws.addRow(['No movements match these filters.']);
   return wb.xlsx.writeBuffer();
 }
@@ -203,5 +207,5 @@ export async function downloadMovementsPdf(query: string, kind: 'all' | 'transfe
     ...about,
     lines: [...about.lines, `${rows.length} movement${rows.length === 1 ? '' : 's'}`],
     sections: [{ columns, rows: rows.map((m) => columns.map((c) => c.cell(m))), empty: 'No movements match these filters.' }],
-  }, `afrinov-${kind === 'all' ? 'movements' : kind}-${to && to !== from ? `${from}-to-${to}` : from}.pdf`);
+  }, `afrinov-${REPORT_FILE_NAME[kind] ?? kind}-${to && to !== from ? `${from}-to-${to}` : from}.pdf`);
 }

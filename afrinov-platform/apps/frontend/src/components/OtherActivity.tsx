@@ -29,7 +29,7 @@ export function OtherActivity({ query }: { query: string }) {
   return (
     <>
       {list.stale && <StaleDataNotice error={list.error} onRetry={list.reload} />}
-      <p className="text-meta mb-2">{list.loaded ? `${list.rows.length}${list.hasMore ? '+' : ''} entries` : ' '}</p>
+      <p className="text-meta mb-2">{list.loaded ? `${list.rows.length}${list.hasMore ? '+' : ''} ${list.rows.length === 1 && !list.hasMore ? 'entry' : 'entries'}` : ' '}</p>
       <DataTable
         ariaLabel="Other changes"
         isLoading={list.loading}

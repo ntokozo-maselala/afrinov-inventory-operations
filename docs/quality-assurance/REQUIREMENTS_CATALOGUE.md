@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=6840470c8a32 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=e88133d2787c -->
 
 # Requirements catalogue
 
@@ -795,9 +795,19 @@ Every path that moves stock locks every balance it touches before reading any of
 Movements lists every movement with views for received, issued, returned, counts, transfers, write-offs and adjustments, tool check-in and out, and other changes, filtered by date, person, project and receipt status, and downloads to Excel.
 
 - Rows that move no stock (a due date change, a use mark, an item status change) have a blank quantity, so quantities can be summed.
-- "Other changes" shows catalogue, user and import activity in plain sentences, for the store controller and Admin.
+- "Other changes" shows catalogue, user and import activity in plain sentences, for the store controller and Admin, and downloads to Excel and PDF like every other report.
+- A reversal and the line it reversed are marked as such in every report, with the reversal's reason; the movement drawer shows its type in words, South African dates, and whether it is a reversal or was reversed.
+- The Reference column names the kind of record in words (Stock count, Tool loan, Return), never its type name, on screen and in Excel.
+- Excel downloads show South African times, and each report downloads under its own name (movements, transfers, write-offs, tool-loans, returned-stock, other-changes).
+- The Issued stock Excel has a Receipt column saying how each slip was confirmed.
+- A slip with every line reversed has nothing to confirm: it shows as Reversed, asks for no signature when printed, and isn't listed among the slips not confirmed.
+- A day the calendar hasn't got (30 February) and a period that hasn't started are refused, not read as empty.
+- A link naming a report there is none of, or one the role can't see, says so above the report shown instead; one naming a location, item, supplier, recipient or person the system hasn't got says so in place of an empty report, and offers no download.
+- Someone without reports:view is told so instead of seeing the page, and nothing is read.
 
-**Where:** `frontend pages/Movements.tsx`, `modules/inventory/movements-export.ts`, `modules/audit/activity.service.ts`
+**Where:** `frontend pages/Movements.tsx`, `frontend lib/movementReference.ts`, `frontend lib/slips.ts`, `modules/inventory/movements-export.ts`, `modules/audit/activity.service.ts`, `shared/dates.ts (dayRange)`
+
+**Tested by** (traced by hand): `frontend src/pages/Movements.test.tsx`, `frontend src/lib/movementReference.test.ts`, `frontend src/components/TransactionDrawer.test.tsx`, `src/modules/inventory/movements-export.test.ts`, `src/modules/inventory/issue-slips.test.ts`, `src/shared/sa-dates.test.ts`
 
 ### LED-07: Integrity can be checked
 

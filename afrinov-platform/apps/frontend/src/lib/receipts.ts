@@ -42,10 +42,12 @@ export const reasonLabel = (r: ReceiptSkipReason | null): string => SKIP_REASONS
 
 export const isConfirmed = (r: ReceiptSummary | null | undefined): boolean => !!r && r.method !== 'NONE';
 
-export type ReceiptTone = 'success' | 'warning' | 'danger';
+export type ReceiptTone = 'success' | 'warning' | 'danger' | 'neutral';
 
 /** The badge and sentence a slip shows about its receipt. */
-export function describeReceipt(r: ReceiptSummary | null | undefined, recipientName: string | null): { badge: string; tone: ReceiptTone; text: string } {
+export function describeReceipt(r: ReceiptSummary | null | undefined, recipientName: string | null, allReversed = false): { badge: string; tone: ReceiptTone; text: string } {
+  // Every line reversed and never confirmed: nothing is waiting to be confirmed (F17-6).
+  if (allReversed && !isConfirmed(r)) return { badge: 'Reversed', tone: 'neutral', text: 'Every line on this slip was reversed, so there is nothing to confirm.' };
   if (!r) return { badge: 'Not confirmed', tone: 'warning', text: 'Nobody has confirmed this slip yet.' };
   if (r.method === 'NONE') {
     return {

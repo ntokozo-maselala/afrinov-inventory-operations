@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { buildMovementsXlsx, reasonText } from './movements-export.js';
+import { buildMovementsXlsx, movementsFilename, reasonText } from './movements-export.js';
 
 // The same rows, and the same text, the browser's download is tested against.
 const shared = JSON.parse(readFileSync(new URL('./movement-reason.cases.json', import.meta.url), 'utf8')) as {
@@ -47,7 +47,26 @@ async function sheetOf(rows: ExportRow[]) {
   return workbook.getWorksheet('Movements')!;
 }
 
+describe('movementsFilename (F17-10)', () => {
+  it('names each report, so two reports never download under one name, and dates it by the South African day', () => {
+    const late = new Date('2026-10-20T23:30:00.000Z'); // already 21 October in South Africa
+    expect(movementsFilename(undefined, undefined, late)).toBe('afrinov-movements-2026-10-21.xlsx');
+    expect(movementsFilename('2026-10-01', '2026-10-07', late, 'writeoffs')).toBe('afrinov-write-offs-2026-10-01-to-2026-10-07.xlsx');
+    expect(movementsFilename('2026-10-01', undefined, late, 'loans')).toBe('afrinov-tool-loans-2026-10-01-to-2026-10-21.xlsx');
+    expect(movementsFilename(undefined, undefined, late, 'unknown')).toBe('afrinov-movements-2026-10-21.xlsx');
+  });
+});
+
 describe('buildMovementsXlsx', () => {
+  it('shows South African times, says nothing of UTC, and names a reference in words (F17-2, F17-4)', async () => {
+    const sheet = await sheetOf([movement('ISSUE', { referenceType: 'StockCount' }), movement('ISSUE', { referenceType: 'Project' })]);
+    expect(String(sheet.getCell('A2').value)).not.toMatch(/UTC/);
+    // 08:00 UTC is 10:00 in South Africa; ExcelJS writes a date by its UTC fields.
+    expect((sheet.getCell('A5').value as Date).toISOString()).toBe('2026-10-20T10:00:00.000Z');
+    expect(sheet.getRow(5).getCell(13).value).toBe('Stock count');
+    expect(sheet.getRow(6).getCell(13).value || '').toBe('');
+  });
+
   it('uses the check-out and check-in labels for tool movements', async () => {
     const bytes = await buildMovementsXlsx([movement('LOAN'), movement('LOAN_RETURN')], {
       scope: 'All movements',

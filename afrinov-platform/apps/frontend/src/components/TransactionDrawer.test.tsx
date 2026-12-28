@@ -13,6 +13,7 @@ vi.mock('../hooks/usePermissions', () => ({
 }));
 
 const { TransactionDrawer } = await import('./TransactionDrawer');
+const { formatDateTime } = await import('../lib/format');
 
 const issue = {
   id: 'tx-1',
@@ -40,6 +41,13 @@ describe('TransactionDrawer', () => {
     mockPost.mockReset();
     mockGet.mockReset().mockResolvedValue([{ id: 'l-1', name: 'A-1', active: true }, { id: 'l-2', name: 'B-2', active: true }]);
     mockHasPermission.mockReset().mockReturnValue(true);
+  });
+
+  it('shows when in South African day order and the type in words, saying a reversed line is reversed (F17-5)', () => {
+    renderDrawer({ reversedById: 'tx-2', type: 'ADJUSTMENT', quantity: '-1' });
+    expect(screen.getByText(formatDateTime('2026-10-01T08:00:00Z'))).toBeInTheDocument();
+    expect(screen.queryByText(/ADJUSTMENT/)).not.toBeInTheDocument();
+    expect(screen.getByText('Adjustment (reversed)')).toBeInTheDocument();
   });
 
   // Qodo, PR #145: whose stock moved, apart from who it was used for.

@@ -85,6 +85,7 @@ describe('InventoryService.issueSlips and receipts (ADR-034)', () => {
   it('lists only the slips not confirmed, passing over the confirmed ones', async () => {
     findMany
       .mockResolvedValueOnce([{ issueId: 'iss-3', postedAt: at }, { issueId: 'iss-2', postedAt: at }, { issueId: 'iss-1', postedAt: at }])
+      .mockResolvedValueOnce([{ issueId: 'iss-3' }, { issueId: 'iss-1' }])
       .mockResolvedValueOnce([line('tx-3', 'iss-3', 'A'), line('tx-1', 'iss-1', 'A')]);
     receipts.mockResolvedValueOnce([{ slipId: 'iss-2' }]);
     const slips = await InventoryService.issueSlips({ receipt: 'unconfirmed' });
@@ -92,6 +93,17 @@ describe('InventoryService.issueSlips and receipts (ADR-034)', () => {
     // Read in batches of 200, whatever the page size, so a page fills past confirmed slips.
     expect(findMany.mock.calls[0]![0].take).toBe(200);
     expect(receipts.mock.calls[0]![0].where).toEqual({ slipId: { in: ['iss-3', 'iss-2', 'iss-1'] }, method: { not: 'NONE' } });
+    // Only the slips not confirmed are asked whether any line is still live.
+    expect(findMany.mock.calls[1]![0].where).toEqual({ issueId: { in: ['iss-3', 'iss-1'] }, reversesId: null, reversedBy: { is: null } });
+  });
+
+  it('passes over a slip with every line reversed: it has nothing to confirm (F17-6)', async () => {
+    findMany
+      .mockResolvedValueOnce([{ issueId: 'iss-2', postedAt: at }, { issueId: 'iss-1', postedAt: at }])
+      .mockResolvedValueOnce([{ issueId: 'iss-2' }])
+      .mockResolvedValueOnce([line('tx-2', 'iss-2', 'A')]);
+    const slips = await InventoryService.issueSlips({ receipt: 'unconfirmed' });
+    expect(slips.map((s) => s.id)).toEqual(['iss-2']);
   });
 
   it('reads on to the next batch until the page is full, starting after the last slip read', async () => {
@@ -99,6 +111,7 @@ describe('InventoryService.issueSlips and receipts (ADR-034)', () => {
     findMany
       .mockResolvedValueOnce(batch)
       .mockResolvedValueOnce([{ issueId: 'iss-0', postedAt: at }])
+      .mockResolvedValueOnce([{ issueId: 'iss-0' }])
       .mockResolvedValueOnce([line('tx-0', 'iss-0', 'A')]);
     receipts.mockResolvedValueOnce(batch.map((h) => ({ slipId: h.issueId }))).mockResolvedValueOnce([]);
     const slips = await InventoryService.issueSlips({ receipt: 'unconfirmed', limit: 5 });

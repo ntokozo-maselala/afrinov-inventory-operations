@@ -55,17 +55,29 @@ export function saMonthRange(month: string): { start: Date; end: Date; first: st
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** A day that is on the calendar: 2026-02-30 is not, though Date would roll it on to 2 March (F17-7). */
+const realDay = (day: string): boolean => {
+  const d = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day;
+};
+
 function parseTime(value: string, name: string): Date {
+  if (DAY.test(value) && !realDay(value)) throw Errors.validation(`Invalid ${name} date: there is no ${value}`);
   const d = DAY.test(value) ? saDayStart(value) : new Date(value);
   if (Number.isNaN(d.getTime())) throw Errors.validation(`Invalid ${name} date`);
   return d;
 }
 
-/** A Prisma DateTime filter for the range, or undefined when neither end is given. */
-export function dayRange(from: string | undefined, to: string | undefined): { gte?: Date; lt?: Date; lte?: Date } | undefined {
+/**
+ * A Prisma DateTime filter for the range, or undefined when neither end is
+ * given. Every caller reads what has happened, so a period that starts after
+ * today (South African) is refused rather than answered as empty (F17-7).
+ */
+export function dayRange(from: string | undefined, to: string | undefined, now: Date = new Date()): { gte?: Date; lt?: Date; lte?: Date } | undefined {
   const start = from ? parseTime(from, 'from') : undefined;
   const end = to ? parseTime(to, 'to') : undefined;
   if (start && end && start > end) throw Errors.validation('The start date is after the end date');
+  if (start && start.getTime() >= saDayStart(saToday(now)).getTime() + 86_400_000) throw Errors.validation('That period has not started yet');
   if (!start && !end) return undefined;
   const range: { gte?: Date; lt?: Date; lte?: Date } = {};
   if (start) range.gte = start;

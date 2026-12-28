@@ -21,6 +21,13 @@ describe('South African days', () => {
     expect(dayRange('2026-10-01', '2026-10-31')).toEqual({ gte: new Date('2026-10-01T00:00:00+02:00'), lt: new Date('2026-11-01T00:00:00+02:00') });
   });
 
+  it('refuse a day the calendar has not got, and a period not started yet (F17-7)', () => {
+    expect(() => dayRange('2026-02-30', undefined)).toThrow(/there is no 2026-02-30/);
+    const now = new Date('2026-10-20T23:30:00.000Z'); // 21 October in South Africa
+    expect(dayRange('2026-10-21', '2026-10-21', now)).toBeDefined();
+    expect(() => dayRange('2026-10-22', undefined, now)).toThrow('That period has not started yet');
+  });
+
   it('read a day as the app shows it, the same day wherever it is read (F12-6)', () => {
     expect(dayText('2027-01-24')).toBe('24 Jan 2027');
     expect(dayText('2026-12-01')).toBe('01 Dec 2026');

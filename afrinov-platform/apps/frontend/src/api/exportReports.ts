@@ -5,11 +5,13 @@
 // The PDF copies keep each delivery, issue slip or count together instead.
 import { api } from './client';
 import { triggerDownload } from './exportReport';
-import type { CountRecord, IssueSlip, ReceiptRecord } from './types';
+import type { ActivityRow, CountRecord, IssueSlip, ReceiptRecord } from './types';
 import { downloadPdf, type PdfAbout } from '../lib/pdf';
 import { formatDate, formatDateTime, formatNumber } from '../lib/format';
 import { issueStillOut, tracksUseOn } from '../lib/movementReason';
 import { describeReceipt, isConfirmed } from '../lib/receipts';
+import { saWallClock } from '../lib/dates';
+import { allReversed } from '../lib/slips';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 /** The most records one download fetches; the page asks for a shorter range beyond it. */
@@ -33,7 +35,8 @@ function fileRange(query: string): string {
   return to && to !== from ? `${from}-to-${to}` : from;
 }
 
-async function download(title: string, file: string, header: string[], rows: Array<Array<string | number | Date | null>>, empty: string) {
+/** Times as South African time (F17-4); the columns listed in days are dates only. */
+async function download(title: string, file: string, header: string[], rows: Array<Array<string | number | Date | null>>, empty: string, dayColumns: number[] = []) {
   const { default: ExcelJS } = await import('exceljs');
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(title, { views: [{ state: 'frozen', ySplit: 3 }] });
@@ -41,7 +44,10 @@ async function download(title: string, file: string, header: string[], rows: Arr
   ws.getCell('A1').font = { bold: true, size: 14 };
   ws.getRow(3).values = header;
   ws.getRow(3).font = { bold: true };
-  for (const r of rows) ws.addRow(r);
+  for (const r of rows) {
+    const row = ws.addRow(r);
+    r.forEach((v, i) => { if (v instanceof Date) row.getCell(i + 1).numFmt = dayColumns.includes(i) ? 'yyyy-mm-dd' : 'yyyy-mm-dd hh:mm'; });
+  }
   if (rows.length === 0) ws.addRow([empty]);
   ws.columns.forEach((c) => { c.width = 18; });
   triggerDownload(new Blob([await wb.xlsx.writeBuffer()], { type: XLSX }), file);
@@ -54,9 +60,10 @@ export async function downloadReceivedStock(query: string): Promise<void> {
     `afrinov-received-stock-${fileRange(query)}.xlsx`,
     ['Booked', 'Delivery note date', 'Supplier', 'Delivery note / invoice no.', 'Receipt no.', 'Received by', 'Code', 'Item', 'Into location', 'Quantity', 'Unit'],
     receipts.flatMap((r) => r.lines.map((l) => [
-      new Date(r.postedAt), new Date(r.receivedAt), r.supplierName, r.deliveryRef ?? '', r.number, r.receivedByName, l.sku, l.name, l.locationName, Number(l.quantity), l.unitOfMeasure,
+      saWallClock(r.postedAt), saWallClock(r.receivedAt), r.supplierName, r.deliveryRef ?? '', r.number, r.receivedByName, l.sku, l.name, l.locationName, Number(l.quantity), l.unitOfMeasure,
     ])),
     'No stock was received on these dates.',
+    [1],
   );
 }
 
@@ -68,12 +75,13 @@ export async function downloadIssuedStock(query: string): Promise<void> {
     'Issued stock',
     `afrinov-issued-stock-${fileRange(query)}.xlsx`,
     ['Issued', 'Issued to', 'Project', 'Issued by', 'Code', 'Item', 'From location', 'Issued qty', 'Returned',
-      ...(tracked ? ['Used up', 'Broken', 'Still out'] : []), 'Unit', 'Reversed'],
+      ...(tracked ? ['Used up', 'Broken', 'Still out'] : []), 'Unit', 'Reversed', 'Receipt'],
     slips.flatMap((s) => s.lines.map((l) => [
-      new Date(s.issuedAt), s.recipientName ?? 'Not recorded', s.projectNumber ?? '', s.issuedByName, l.materialSku, l.materialName, l.locationName,
+      saWallClock(s.issuedAt), s.recipientName ?? 'Not recorded', s.projectNumber ?? '', s.issuedByName, l.materialSku, l.materialName, l.locationName,
       Math.abs(Number(l.quantity)), Number(l.returnedQuantity ?? 0),
       ...(tracked ? [Number(l.usedUpQuantity ?? 0), Number(l.brokenQuantity ?? 0), issueStillOut(l)] : []),
-      l.unitOfMeasure ?? '', l.reversedById ? 'Yes' : '',
+      // Whether the person collecting confirmed the slip, as the page's Receipt column (F17-9).
+      l.unitOfMeasure ?? '', l.reversedById ? 'Yes' : '', describeReceipt(s.receipt, s.recipientName, allReversed(s)).badge,
     ])),
     'No stock was issued on these dates.',
   );
@@ -86,7 +94,7 @@ export async function downloadStockCounts(query: string): Promise<void> {
     `afrinov-stock-counts-${fileRange(query)}.xlsx`,
     ['Counted', 'Location', 'Counted by', 'Items counted', 'Differences', 'Note', 'Code', 'Item', 'System', 'Counted qty', 'Difference', 'Unit', 'Item note'],
     counts.flatMap((c) => {
-      const head = [new Date(c.at), c.locationName, c.countedByName, c.counted, c.adjusted, c.note ?? ''];
+      const head = [saWallClock(c.at), c.locationName, c.countedByName, c.counted, c.adjusted, c.note ?? ''];
       // A full sheet where one was kept; older counts give their differences only.
       if (c.lines.length > 0) {
         return c.lines.map((l) => [...head, l.sku, l.name, Number(l.expected), Number(l.counted), Math.round((Number(l.counted) - Number(l.expected)) * 10000) / 10000, l.unitOfMeasure, l.note ?? '']);
@@ -131,7 +139,7 @@ export async function downloadIssuedStockPdf(query: string, about: PdfAbout): Pr
       : slips.map((s) => ({
         heading: `${formatDateTime(s.issuedAt)}  ·  Issued to ${s.recipientName ?? 'not recorded'}${s.projectNumber ? `  ·  Project ${s.projectNumber}` : ''}`,
         // Who confirmed it and how, or a line to sign on paper (ADR-034).
-        note: `Issued by ${s.issuedByName}  ·  Receipt: ${isConfirmed(s.receipt) ? describeReceipt(s.receipt, s.recipientName).text : 'not confirmed. Received by ____________  Signature ____________  Date ________'}`,
+        note: `Issued by ${s.issuedByName}  ·  Receipt: ${isConfirmed(s.receipt) || allReversed(s) ? describeReceipt(s.receipt, s.recipientName, allReversed(s)).text : 'not confirmed. Received by ____________  Signature ____________  Date ________'}`,
         columns: [
           { header: 'Code' }, { header: 'Item', wrap: true }, { header: 'From location', wrap: true },
           { header: 'Issued', align: 'right' as const }, { header: 'Returned', align: 'right' as const },
@@ -174,4 +182,35 @@ export async function downloadStockCountsPdf(query: string, about: PdfAbout): Pr
         empty: 'No differences.',
       })),
   }, `afrinov-stock-counts-${fileRange(query)}.pdf`);
+}
+
+/** What kind of record a change was to, in the page's words. Kept here so the downloads don't load the page. */
+const CHANGE_KIND: Record<string, string> = {
+  Material: 'Item', Location: 'Location', Rack: 'Rack', Project: 'Project', Recipient: 'Recipient', Supplier: 'Supplier', User: 'User', WorkbookImport: 'Import',
+};
+
+/** Other changes (GET /activity) as Excel: one row per change, as the page lists them (F17-11). */
+export async function downloadOtherChanges(query: string): Promise<void> {
+  const rows = await fetchAll<ActivityRow>(`/activity?${query}`);
+  await download(
+    'Other changes',
+    `afrinov-other-changes-${fileRange(query)}.xlsx`,
+    ['When', 'Kind', 'What happened', 'By'],
+    rows.map((r) => [saWallClock(r.at), CHANGE_KIND[r.entityType] ?? r.entityType, r.summary, r.actorName]),
+    'Nothing was changed on these dates.',
+  );
+}
+
+/** Other changes as a PDF. */
+export async function downloadOtherChangesPdf(query: string, about: PdfAbout): Promise<void> {
+  const rows = await fetchAll<ActivityRow>(`/activity?${query}`);
+  await downloadPdf({
+    ...about,
+    lines: [...about.lines, plural(rows.length, 'change')],
+    sections: [{
+      columns: [{ header: 'When' }, { header: 'Kind' }, { header: 'What happened', wrap: true }, { header: 'By' }],
+      rows: rows.map((r) => [formatDateTime(r.at), CHANGE_KIND[r.entityType] ?? r.entityType, r.summary, r.actorName]),
+      empty: 'Nothing was changed on these dates.',
+    }],
+  }, `afrinov-other-changes-${fileRange(query)}.pdf`);
 }
