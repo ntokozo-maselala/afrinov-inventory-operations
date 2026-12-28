@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 
 const { mockGet, mockPatch, mockDel } = vi.hoisted(() => ({ mockGet: vi.fn(), mockPatch: vi.fn(), mockDel: vi.fn() }));
 vi.mock('../api/client', () => ({
@@ -246,8 +246,15 @@ describe('Locations page: the Feature 19 findings', () => {
       if (path.startsWith('/reports/inventory')) return { currency: 'ZAR', byLocation: [{ locationId: 'd1', inventoryValue: 720 }, { locationId: 'd2', inventoryValue: 1020 }] };
       return [];
     });
-    render(<MemoryRouter initialEntries={[entry]}><ToastProvider><Locations /></ToastProvider></MemoryRouter>);
+    mockPatch.mockReset().mockResolvedValue({});
+    render(<MemoryRouter initialEntries={[entry]}><ToastProvider><Locations /><Where /></ToastProvider></MemoryRouter>);
   };
+  /** The page's address, so a test can see a filter written into it. */
+  function Where() {
+    const at = useLocation();
+    return <output aria-label="address">{at.pathname + at.search}</output>;
+  }
+  const address = () => decodeURIComponent(screen.getByLabelText('address').textContent ?? '').replace(/\+/g, ' ');
   const rowOf = async (name: string) => (await screen.findByText(name, { selector: 'span.font-medium' })).closest('tr')!;
 
   it('shows a room with what its racks hold, and its value with theirs (F19-4)', async () => {
@@ -282,6 +289,41 @@ describe('Locations page: the Feature 19 findings', () => {
     expect(screen.getByText(/Optional\. A short, unique identifier/)).toBeInTheDocument();
   });
 
+  it('takes the code off when it is emptied on an edit (F19-5)', async () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    show();
+    fireEvent.click(within(await rowOf('Rack D-1')).getByRole('button', { name: 'Edit' }));
+    const code = await screen.findByLabelText(/Location code/);
+    expect(code).toHaveValue('D-1');
+    fireEvent.change(code, { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save location' }));
+    await waitFor(() => expect(mockPatch).toHaveBeenCalledWith('/locations/d1', expect.objectContaining({ code: null })));
+  });
+
+  it('writes Search, Status and Room into the link as they change (F19-6)', async () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    show();
+    await rowOf('Rack D-1');
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'D-2' } });
+    await waitFor(() => expect(address()).toContain('q=D-2'));
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'ACTIVE' } });
+    await waitFor(() => expect(address()).toContain('status=ACTIVE'));
+    fireEvent.change(screen.getByLabelText('Room'), { target: { value: 'ms' } });
+    await waitFor(() => expect(address()).toContain('room=ms'));
+    expect(address()).toMatch(/q=D-2.*status=ACTIVE|status=ACTIVE.*q=D-2/);
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: '' } });
+    await waitFor(() => expect(address()).not.toContain('status='));
+  });
+
+  it('counts a room stocked only through its racks as holding stock (F19-4)', async () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    show();
+    await rowOf('Main Storeroom');
+    // Main Storeroom (through its racks), Rack D-1 and Rack D-2.
+    const tile = screen.getByText('With inventory').closest('div.surface-card')!;
+    expect(within(tile as HTMLElement).getByText('3')).toBeInTheDocument();
+  });
+
   it('keeps Search, Status and Room in the link, so a reload keeps them (F19-6)', async () => {
     signedIn.roles = ['STORE_CONTROLLER'];
     show('/locations?q=D-2&status=ACTIVE&room=ms');
@@ -312,14 +354,29 @@ describe('Locations page: the Feature 19 findings', () => {
   it('links each thing in the way of a deactivation, and advises only on what is there (F19-9)', async () => {
     signedIn.roles = ['STORE_CONTROLLER'];
     show('/locations', (path) => path === '/locations/d2/deactivation-check' ? { blockers: [
-      { kind: 'STOCK', text: '12 pair of Gloves (PPE-010)', sku: 'PPE-010' },
+      { kind: 'STOCK', text: '12 pair of Gloves (PPE-010)', sku: 'PPE-010', materialId: 'm2', storesStock: true },
+      { kind: 'STOCK', text: '4 m of Pipe (PRJ-1), held for project P-100', sku: 'PRJ-1', materialId: 'm9', storesStock: false },
       { kind: 'APPROVAL', text: '1 adjustment here waiting for approval' },
-    ] } : undefined);
+    ], advice: 'Issue, move or write off the stock and have the adjustments approved or rejected' } : undefined);
     fireEvent.click(within(await rowOf('Rack D-2')).getByRole('button', { name: 'Deactivate' }));
     expect(await screen.findByText('12 pair of Gloves (PPE-010)')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See stock' })).toHaveAttribute('href', '/stock?room=d2&q=PPE-010');
     expect(screen.getByRole('link', { name: 'Decide' })).toHaveAttribute('href', '/stock/write-offs');
+    // Stock held for a project isn't on the Stock list: its link is the item's page.
+    expect(screen.getByRole('link', { name: 'See item' })).toHaveAttribute('href', '/materials/m9');
+    // The server's advice, as it says it.
     expect(screen.getByText('Issue, move or write off the stock and have the adjustments approved or rejected, then deactivate it.')).toBeInTheDocument();
+  });
+
+  it('closes the dialog when one of its links is followed, so the page it leads to can be used (F19-9)', async () => {
+    signedIn.roles = ['STORE_CONTROLLER'];
+    show('/locations', (path) => path === '/locations/ms/deactivation-check'
+      ? { blockers: [{ kind: 'LOCATIONS', text: '2 active locations inside it' }], advice: 'Move the locations inside it out or deactivate them' }
+      : undefined);
+    fireEvent.click(within(await rowOf('Main Storeroom')).getByRole('button', { name: 'Deactivate' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'See them' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(address()).toBe('/locations?room=ms');
   });
 
   it('closes the delete dialog when the delete is refused, leaving the reason (F19-3)', async () => {

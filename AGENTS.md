@@ -283,7 +283,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   location, or works for a project, uses them so a close can't slip past it.
   A project's status decides `active` (Completed and Cancelled are inactive),
   enforced by a database check: never set `active` on its own.
-  A location is deleted only when nothing uses it: `dependencyCounts` lists
+  A location is deleted only when no restricting record uses it (aliases go
+  with it, a data exception lets go): `dependencyCounts` lists
   every table with a restricting key to locations, so a new one goes there
   too, or its rows turn a refused delete into a database error. Deleting holds
   the row `FOR UPDATE` before reading the project-deliveries setting, which

@@ -20,6 +20,7 @@ import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
 import { toolsOutOn } from '../../shared/inventory/tool-loans.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { sectionOf } from './material-section.js';
 
 export interface CreateLocationInput {
   name: string;
@@ -137,6 +138,12 @@ export interface LocationBlocker {
   text: string;
   /** STOCK and LOAN: the item, so the screen can link to it (F19-9). */
   sku?: string;
+  materialId?: string;
+  /**
+   * STOCK: whether the line is the store's own, so the Stock list shows it.
+   * Stock held for a project, or of a Projects item, is found on the item's page.
+   */
+  storesStock?: boolean;
 }
 
 /** What to do about each kind of blocker, in the order the kinds are listed. */
@@ -168,19 +175,22 @@ async function blockersOf(db: Db, id: string): Promise<LocationBlocker[]> {
   const [balances, tools, waiting, receiving] = await Promise.all([
     db.inventoryBalance.findMany({
       where: { locationId: id, quantity: { not: 0 } },
-      select: { quantity: true, heldForProject: true, material: { select: { sku: true, name: true, unitOfMeasure: true } } },
+      select: { quantity: true, heldForProject: true, material: { select: { id: true, sku: true, name: true, unitOfMeasure: true, category: true } } },
       orderBy: { material: { sku: 'asc' } },
     }),
     toolsOutOn(db, { locationId: id }),
     db.adjustmentRequest.count({ where: { locationId: id, status: { in: ['PENDING', 'CHANGES_REQUESTED'] } } }),
     SettingsService.getValue<string>(PROJECT_RECEIVING_SETTING, db),
   ]);
+  const named = (m: { sku: string; name: string | null }) => (m.name ? `${m.name} (${m.sku})` : m.sku);
   const blockers: LocationBlocker[] = balances.map((b) => ({
     kind: 'STOCK',
-    text: `${b.quantity.toString()} ${b.material.unitOfMeasure} of ${b.material.name ? `${b.material.name} (${b.material.sku})` : b.material.sku}${b.heldForProject ? `, held for project ${b.heldForProject}` : ''}`,
+    text: `${b.quantity.toString()} ${b.material.unitOfMeasure} of ${named(b.material)}${b.heldForProject ? `, held for project ${b.heldForProject}` : ''}`,
     sku: b.material.sku,
+    materialId: b.material.id,
+    storesStock: !b.heldForProject && sectionOf(b.material.category) === 'STORES',
   }));
-  for (const t of tools) blockers.push({ kind: 'LOAN', text: `${t.out.toString()} × ${t.sku} out on loan from here`, sku: t.sku });
+  for (const t of tools) blockers.push({ kind: 'LOAN', text: `${t.out.toString()} × ${named(t)} out on loan from here`, sku: t.sku, materialId: t.materialId });
   if (waiting > 0) blockers.push({ kind: 'APPROVAL', text: `${waiting} adjustment${waiting === 1 ? '' : 's'} here waiting for approval` });
   if (receiving === id) blockers.push({ kind: 'SETTING', text: 'Project deliveries are booked here (Settings → Inventory)' });
   return blockers;
@@ -342,7 +352,12 @@ export const LocationService = {
     const loc = await prisma.location.findUnique({ where: { id }, include: { parent: PARENT } });
     if (!loc) throw Errors.notFound('Location');
     const counts = await dependencyCounts(prisma, id);
-    if (!reader.stock) return { ...loc, dependencyCounts: counts };
+    if (!reader.stock) {
+      // Stock lines are stock information too: the other records still say why it can't be deleted.
+      const others: Partial<DependencyCounts> = { ...counts };
+      delete others.inventoryBalances;
+      return { ...loc, dependencyCounts: others };
+    }
     const inside = await prisma.location.findMany({ where: { parentId: id }, select: { id: true } });
     const ids = [id, ...inside.map((l) => l.id)];
     const [stocked, lines] = await Promise.all([
@@ -506,13 +521,14 @@ export const LocationService = {
   },
 
   /** What must be dealt with before the location can be deactivated, for the screen to show first. */
-  async deactivationCheck(id: string): Promise<{ blockers: LocationBlocker[] }> {
+  async deactivationCheck(id: string): Promise<{ blockers: LocationBlocker[]; advice: string }> {
     const loc = await prisma.location.findUnique({ where: { id }, select: { id: true } });
     if (!loc) throw Errors.notFound('Location');
     const blockers = await blockersOf(prisma as unknown as Db, id);
     const inside = await prisma.location.count({ where: { parentId: id, active: true } });
     if (inside > 0) blockers.unshift({ kind: 'LOCATIONS', text: `${inside} active location${inside === 1 ? '' : 's'} inside it` });
-    return { blockers };
+    // The screen shows this advice as it is, so it can't drift from the server's.
+    return { blockers, advice: adviceFor(blockers) };
   },
 
   async remove(id: string, actorId: string) {

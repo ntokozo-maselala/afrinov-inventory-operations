@@ -1,13 +1,14 @@
 // Real-HTTP + real-database tests for the Feature 19 review of Locations
 // (F19-1 to F19-10): names and codes in any capitals, the project-deliveries
-// place, what keeps a location from being deleted, a room's stock, who sees
+// place, clearing a code, what keeps a location from being deleted, a room's stock, who sees
 // stock figures, the deactivation advice and the list's query checks.
 //
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
-type ErrorBody = { error: { code: string; message: string; details?: { blockers?: Array<{ kind: string; text: string; sku?: string }> } } };
+type Blocker = { kind: string; text: string; sku?: string; materialId?: string; storesStock?: boolean };
+type ErrorBody = { error: { code: string; message: string; details?: { blockers?: Blocker[] } } };
 type Place = { id: string; name: string; inventoryCount?: number; withinCount?: number; heldForProjectCount?: number };
 
 describe('Locations: the Feature 19 findings over real HTTP', () => {
@@ -54,6 +55,16 @@ describe('Locations: the Feature 19 findings over real HTTP', () => {
     const code = await api<ErrorBody>('POST', '/locations', { name: `IT Loc other ${run}`, type: 'RACK', code: `il-${run}` });
     expect(code.status).toBe(409);
     expect(code.body.error.message).toMatch(/already in use/);
+  });
+
+  it('clears a code on an edit, so another place may then take it (F19-5)', async () => {
+    const r = await place('IT Loc coded', { code: `CD-${run}` });
+    const cleared = await api<{ code: string | null }>('PATCH', `/locations/${r}`, { code: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.code).toBeNull();
+    expect((await prisma.location.findUnique({ where: { id: r } }))?.code).toBeNull();
+    expect((await api('PATCH', `/locations/${r}`, { code: '   ' })).status).toBe(200);
+    await place('IT Loc coded again', { code: `CD-${run}` });
   });
 
   it('will not delete the place project deliveries are booked to (F19-2)', async () => {
@@ -123,6 +134,9 @@ describe('Locations: the Feature 19 findings over real HTTP', () => {
     const details = await hr<Place>('GET', `/locations/${r}`);
     expect(details.body).not.toHaveProperty('stock');
     expect(details.body).not.toHaveProperty('inventoryCount');
+    // Nor how many stock lines keep it from being deleted; the other records still say why.
+    expect((details.body as { dependencyCounts?: object }).dependencyCounts).not.toHaveProperty('inventoryBalances');
+    expect((details.body as { dependencyCounts?: object }).dependencyCounts).toMatchObject({ inventoryTransactions: 1 });
   });
 
   it('names the item, and advises only on what is in the way (F19-9)', async () => {
@@ -131,7 +145,9 @@ describe('Locations: the Feature 19 findings over real HTTP', () => {
     const refused = await api<ErrorBody>('PATCH', `/locations/${r}/status`, { active: false });
     expect(refused.status).toBe(409);
     expect(refused.body.error.message).toBe(`IT Loc advice ${run} is not clear yet: 3 each of IT-LOC-GLOVE item ${run} (IT-LOC-GLOVE-${run}). Issue, move or write off the stock first.`);
-    expect(refused.body.error.details?.blockers?.[0]).toMatchObject({ kind: 'STOCK', sku: `IT-LOC-GLOVE-${run}` });
+    expect(refused.body.error.details?.blockers?.[0]).toMatchObject({ kind: 'STOCK', sku: `IT-LOC-GLOVE-${run}`, storesStock: true });
+    const check = await api<{ blockers: Blocker[]; advice: string }>('GET', `/locations/${r}/deactivation-check`);
+    expect(check.body.advice).toBe('Issue, move or write off the stock');
   });
 
   it('refuses an unknown active filter or a room that is no location id (F19-10)', async () => {

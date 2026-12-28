@@ -24,9 +24,9 @@ type Loc = {
 
 type Grl = { id: string; locationId: string };
 type InvTx = { id: string; locationId: string };
-type InvBal = { materialId: string; locationId: string; quantity: number; sku?: string; name?: string; heldForProject?: string };
+type InvBal = { materialId: string; locationId: string; quantity: number; sku?: string; name?: string; heldForProject?: string; category?: string };
 /** A tool lent from a location, and how many have come back. */
-type Loan = { id: string; materialId: string; sku: string; locationId: string; lent: number; back: number };
+type Loan = { id: string; materialId: string; sku: string; name?: string; locationId: string; lent: number; back: number };
 
 type AuditRow = { actorId: string; action: string; entityType: string; entityId: string };
 
@@ -126,15 +126,21 @@ function makePrisma(): unknown {
       // Loans from a location (toolsOutOn).
       findMany: async ({ where }: { where: { locationId?: string } }) => db.loans
         .filter((l) => l.locationId === where.locationId)
-        .map((l) => ({ id: l.id, materialId: l.materialId, quantity: new Prisma.Decimal(-l.lent), material: { sku: l.sku } })),
+        .map((l) => ({ id: l.id, materialId: l.materialId, quantity: new Prisma.Decimal(-l.lent), material: { sku: l.sku, name: l.name ?? null } })),
       groupBy: async ({ where }: { where: { referenceId: { in: string[] } } }) => db.loans
         .filter((l) => where.referenceId.in.includes(l.id))
         .map((l) => ({ referenceId: l.id, _sum: { quantity: new Prisma.Decimal(l.back) } })),
     },
     adjustmentRequest: {
-      // Waiting ones (the deactivation check) or any (what a delete counts).
-      count: async ({ where }: { where: { locationId: string; status?: unknown } }) =>
-        where.status ? db.waiting.get(where.locationId) ?? 0 : (db.waiting.get(where.locationId) ?? 0) + (db.decided.get(where.locationId) ?? 0),
+      // By the statuses asked for: waiting ones (the deactivation check), or any
+      // (what a delete counts). A decided one is counted only if its status is asked for.
+      count: async ({ where }: { where: { locationId: string; status?: { in: string[] } } }) => {
+        const asked = where.status?.in;
+        const open = ['PENDING', 'CHANGES_REQUESTED'];
+        const waiting = !asked || asked.some((s) => open.includes(s)) ? db.waiting.get(where.locationId) ?? 0 : 0;
+        const decided = !asked || asked.some((s) => !open.includes(s)) ? db.decided.get(where.locationId) ?? 0 : 0;
+        return waiting + decided;
+      },
     },
     issueRequestLine: {
       count: async ({ where }: { where: { locationId: string } }) => db.issueLines.get(where.locationId) ?? 0,
@@ -153,7 +159,7 @@ function makePrisma(): unknown {
           // What is on one location (the deactivation check): non-zero rows, with their item.
           return [...db.invBal.values()]
             .filter((b) => b.locationId === at && (where?.quantity === undefined || b.quantity !== 0))
-            .map((b) => ({ quantity: new Prisma.Decimal(b.quantity), heldForProject: b.heldForProject ?? '', material: { sku: b.sku ?? b.materialId, name: b.name, unitOfMeasure: 'each' } }));
+            .map((b) => ({ quantity: new Prisma.Decimal(b.quantity), heldForProject: b.heldForProject ?? '', material: { id: b.materialId, sku: b.sku ?? b.materialId, name: b.name ?? null, unitOfMeasure: 'each', category: b.category ?? 'CONSUMABLES' } }));
         }
         const rows = at?.in ? [...db.invBal.values()].filter((b) => at.in!.includes(b.locationId)) : [...db.invBal.values()];
         // A location's details: its lines and those inside it, with item and place.
@@ -405,7 +411,7 @@ describe('LocationService: deactivating only when clear', () => {
     db.waiting.set(r.id, 1);
     const { blockers } = await LocationService.deactivationCheck(r.id);
     expect(blockers).toEqual([
-      { kind: 'LOAN', text: '1 × DRILL-01 out on loan from here', sku: 'DRILL-01' },
+      { kind: 'LOAN', text: '1 × DRILL-01 out on loan from here', sku: 'DRILL-01', materialId: 't1' },
       { kind: 'APPROVAL', text: '1 adjustment here waiting for approval' },
     ]);
     // The same rule through PATCH /locations/:id.
@@ -504,10 +510,55 @@ describe('LocationService: the Feature 19 findings', () => {
     const { LocationService, adviceFor } = await import('./location.service.js');
     const r = await LocationService.create({ name: 'R-1', type: 'RACK' }, 'user-1');
     db.invBal.set('m1|' + r.id, { materialId: 'm1', sku: 'PPE-010', name: 'Leather gloves', locationId: r.id, quantity: 30 });
-    expect((await LocationService.deactivationCheck(r.id)).blockers).toEqual([{ kind: 'STOCK', text: '30 each of Leather gloves (PPE-010)', sku: 'PPE-010' }]);
+    expect(await LocationService.deactivationCheck(r.id)).toEqual({
+      blockers: [{ kind: 'STOCK', text: '30 each of Leather gloves (PPE-010)', sku: 'PPE-010', materialId: 'm1', storesStock: true }],
+      advice: 'Issue, move or write off the stock',
+    });
     await expect(LocationService.setStatus(r.id, false, 'user-1')).rejects.toThrow('R-1 is not clear yet: 30 each of Leather gloves (PPE-010). Issue, move or write off the stock first.');
     expect(adviceFor([{ kind: 'SETTING', text: '' }])).toBe('Choose another place for project deliveries on Settings → Inventory');
     expect(adviceFor([{ kind: 'APPROVAL', text: '' }, { kind: 'STOCK', text: '' }, { kind: 'LOAN', text: '' }]))
       .toBe('Issue, move or write off the stock, check the tools in and have the adjustments approved or rejected');
+  });
+
+  it('clears a code on an edit, given null or blanks (F19-5)', async () => {
+    const { LocationService } = await import('./location.service.js');
+    const r = await LocationService.create({ name: 'Rack D-1', code: 'D-1', type: 'RACK' }, 'user-1');
+    expect((await LocationService.update({ id: r.id, code: null }, 'user-1')).code).toBeNull();
+    await LocationService.update({ id: r.id, code: 'D-1' }, 'user-1');
+    expect((await LocationService.update({ id: r.id, code: '   ' }, 'user-1')).code).toBeNull();
+    // Two places without a code don't clash.
+    const other = await LocationService.create({ name: 'Rack D-2', type: 'RACK' }, 'user-1');
+    expect((await LocationService.update({ id: other.id, code: '' }, 'user-1')).code).toBeNull();
+  });
+
+  it('asks only for waiting adjustments when deactivating, and counts decided ones when deleting (F19-3)', async () => {
+    const { LocationService } = await import('./location.service.js');
+    const r = await LocationService.create({ name: 'R-1', type: 'RACK' }, 'user-1');
+    db.decided.set(r.id, 2);
+    expect((await LocationService.deactivationCheck(r.id)).blockers).toEqual([]);
+    await expect(LocationService.remove(r.id, 'user-1')).rejects.toThrow('(2 write-off or count requests)');
+  });
+
+  it('says which stock is on the Stock list, and names a tool out by name and SKU (F19-9)', async () => {
+    const { LocationService } = await import('./location.service.js');
+    const r = await LocationService.create({ name: 'R-1', type: 'RACK' }, 'user-1');
+    db.invBal.set('a|' + r.id, { materialId: 'a', sku: 'A-1', name: 'Bolts', locationId: r.id, quantity: 4 });
+    db.invBal.set('b|' + r.id, { materialId: 'b', sku: 'B-1', name: 'Plate', locationId: r.id, quantity: 2, heldForProject: 'P-100' });
+    db.invBal.set('c|' + r.id, { materialId: 'c', sku: 'C-1', name: 'Pipe', locationId: r.id, quantity: 1, category: 'PROJECT_MATERIAL' });
+    db.loans.push({ id: 'loan-9', materialId: 't9', sku: 'DRL-9', name: 'Cordless drill', locationId: r.id, lent: 1, back: 0 });
+    const { blockers } = await LocationService.deactivationCheck(r.id);
+    expect(blockers.filter((b) => b.kind === 'STOCK').map((b) => [b.sku, b.storesStock])).toEqual([['A-1', true], ['B-1', false], ['C-1', false]]);
+    expect(blockers.find((b) => b.kind === 'LOAN')).toEqual({ kind: 'LOAN', text: '1 × Cordless drill (DRL-9) out on loan from here', sku: 'DRL-9', materialId: 't9' });
+  });
+
+  it('keeps the count of stock lines from someone without the stock reports (F19-8)', async () => {
+    const { LocationService } = await import('./location.service.js');
+    const r = await LocationService.create({ name: 'R-1', type: 'RACK' }, 'user-1');
+    db.invBal.set('m1|' + r.id, { materialId: 'm1', sku: 'X-1', locationId: r.id, quantity: 3 });
+    db.invTxs.set('t-1', { id: 't-1', locationId: r.id });
+    const hidden = await LocationService.getById(r.id, { stock: false });
+    expect(hidden.dependencyCounts).not.toHaveProperty('inventoryBalances');
+    expect(hidden.dependencyCounts).toMatchObject({ inventoryTransactions: 1 });
+    expect((await LocationService.getById(r.id)).dependencyCounts).toMatchObject({ inventoryBalances: 1 });
   });
 });

@@ -306,7 +306,7 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/locations/:id', tag: 'Locations', summary: 'Get a location',
     description: 'With view:reports, also the stock on it and on the locations inside it (stock) and the counts; '
-      + 'dependencyCounts says which records keep it from being deleted.',
+      + 'dependencyCounts says which records keep it from being deleted (its stock lines, inventoryBalances, only with view:reports).',
     errors: [404],
   },
   {
@@ -326,7 +326,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/locations/:id/deactivation-check', tag: 'Locations', summary: 'What must be dealt with before deactivating',
-    description: 'The same list the deactivation would refuse with, for the screen to show first: `{ blockers: [{ kind, text, sku? }] }`.',
+    description: 'The same list the deactivation would refuse with, for the screen to show first: `{ blockers: [{ kind, text, sku?, materialId?, storesStock? }], advice }`: `storesStock` says whether a STOCK line is the store\'s own (on the Stock list) or held for a project or of a Projects item (on the item\'s page), and `advice` what to do about the list.',
     permissions: [P.ManageLocationStatus], errors: [404],
   },
   {

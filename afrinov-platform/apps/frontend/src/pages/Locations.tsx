@@ -68,7 +68,8 @@ interface LocationDetails extends Location {
     locations?: number;
     goodsReceiptLines: number;
     inventoryTransactions: number;
-    inventoryBalances: number;
+    /** Only for those who see the stock reports. */
+    inventoryBalances?: number;
     adjustmentRequests?: number;
     issueRequestLines?: number;
     toolRepairs?: number;
@@ -248,7 +249,7 @@ export function dependencyText(d: NonNullable<LocationDetails['dependencyCounts'
   const parts = ([
     [d.locations ?? 0, 'location inside it', 'locations inside it'],
     [d.inventoryTransactions, 'movement', 'movements'],
-    [d.inventoryBalances, 'stock line', 'stock lines'],
+    [d.inventoryBalances ?? 0, 'stock line', 'stock lines'],
     [d.goodsReceiptLines, 'receipt line', 'receipt lines'],
     [d.adjustmentRequests ?? 0, 'write-off or count request', 'write-off or count requests'],
     [d.issueRequestLines ?? 0, 'project issue request line', 'project issue request lines'],
@@ -441,7 +442,8 @@ export function Locations() {
     const total = data.length;
     const active = data.filter((l) => l.active).length;
     const inactive = total - active;
-    const withInventory = data.filter((l) => (l.inventoryCount ?? 0) > 0).length;
+    // A room counts with what is inside it, as its row shows.
+    const withInventory = data.filter((l) => (l.withinCount ?? l.inventoryCount ?? 0) > 0).length;
     return { total, active, inactive, withInventory };
   }, [locations.data]);
 

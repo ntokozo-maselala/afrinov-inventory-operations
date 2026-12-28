@@ -14,6 +14,15 @@ export interface Blocker {
   text: string;
   /** The item, where the blocker is one (stock, a tool out). */
   sku?: string;
+  materialId?: string;
+  /** Stock: whether it is the store's own, so the Stock list shows it. */
+  storesStock?: boolean;
+}
+
+/** The server's answer: what is in the way, and, where it says, what to do about it. */
+export interface ClearCheck {
+  blockers: Blocker[];
+  advice?: string;
 }
 
 interface ClearFirstDialogProps {
@@ -30,12 +39,12 @@ interface ClearFirstDialogProps {
   loading?: boolean;
   /** Where each blocker is dealt with, shown as a link beside it; none when it returns null. */
   actionFor?: (b: Blocker) => { to: string; label: string } | null;
-  /** What to do about these blockers, shown under the list. */
-  advice?: (blockers: Blocker[]) => string;
+  /** What to do about the list, shown under it, from the server's answer. */
+  advice?: (check: ClearCheck) => string;
 }
 
 export function ClearFirstDialog({ onClose, onConfirm, title, description, checkPath, blockedIntro, confirmLabel, loading, actionFor, advice }: ClearFirstDialogProps) {
-  const check = useApi<{ blockers: Blocker[] }>(checkPath);
+  const check = useApi<ClearCheck>(checkPath);
   const blockers = check.data?.blockers ?? null;
   const clear = blockers !== null && blockers.length === 0;
   return (
@@ -64,7 +73,8 @@ export function ClearFirstDialog({ onClose, onConfirm, title, description, check
                 return (
                   <li key={b.kind + b.text} className="flex items-center justify-between gap-3 rounded-md bg-danger-50 px-3 py-2 text-sm text-danger-700">
                     <span>{b.text}</span>
-                    {action && <Link to={action.to} className="btn-link whitespace-nowrap">{action.label}</Link>}
+                    {/* Close first: a link to this same page would otherwise leave the dialog over it. */}
+                    {action && <Link to={action.to} onClick={onClose} className="btn-link whitespace-nowrap">{action.label}</Link>}
                   </li>
                 );
               })}
@@ -74,7 +84,7 @@ export function ClearFirstDialog({ onClose, onConfirm, title, description, check
               {blockers.map((b) => <li key={b.kind + b.text}>{b.text}</li>)}
             </ul>
           )}
-          {advice && <p className="text-sm text-surface-700">{advice(blockers)}</p>}
+          {advice && check.data && advice(check.data) && <p className="text-sm text-surface-700">{advice(check.data)}</p>}
         </div>
       )}
     </Modal>

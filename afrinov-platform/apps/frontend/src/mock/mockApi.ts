@@ -1499,8 +1499,12 @@ function route(method: string, path: string, body?: unknown): unknown {
     const id = p.split('/')[2]!;
     if (!findLocation(id)) throw err('NOT_FOUND', 'Location not found');
     const blockers = computeBalances().filter((b) => b.locationId === id && Number(b.quantity) !== 0)
-      .map((b) => ({ kind: 'STOCK', text: `${b.quantity} of ${findMaterial(b.materialId)?.sku ?? b.materialId}` }));
-    return { blockers };
+      .map((b) => {
+        const m = findMaterial(b.materialId);
+        const sku = m?.sku ?? b.materialId;
+        return { kind: 'STOCK', text: `${b.quantity} of ${m?.name ? `${m.name} (${sku})` : sku}`, sku, materialId: b.materialId, storesStock: !b.heldForProject && m?.category !== 'PROJECT_MATERIAL' };
+      });
+    return { blockers, advice: blockers.length > 0 ? 'Issue, move or write off the stock' : '' };
   }
   if (method === 'GET' && p.startsWith('/locations/')) {
     const id = p.slice('/locations/'.length);
@@ -1571,11 +1575,13 @@ function route(method: string, path: string, body?: unknown): unknown {
       next.name = b.name.trim();
     }
     if (b.code !== undefined) {
-      if (b.code) {
-        if (state.locations.some((x) => x.id !== id && (x.code ?? '').toLowerCase() === b.code!.trim().toLowerCase())) {
-          throw err('CONFLICT', `Location code "${b.code}" is already in use.`);
+      // As the server: blanks clear the code, like null (F19-5).
+      const code = b.code?.trim() ?? '';
+      if (code) {
+        if (state.locations.some((x) => x.id !== id && (x.code ?? '').toLowerCase() === code.toLowerCase())) {
+          throw err('CONFLICT', `Location code "${code}" is already in use.`);
         }
-        next.code = b.code.trim();
+        next.code = code;
       } else {
         next.code = undefined;
       }
@@ -1618,9 +1624,10 @@ function route(method: string, path: string, body?: unknown): unknown {
     if (counts.locations > 0) {
       throw err('CONFLICT', `${l.name} has ${counts.locations} location${counts.locations === 1 ? '' : 's'} inside it. Move them out of it before deleting it.`, { dependencies: counts });
     }
-    const total = counts.goodsReceiptLines + counts.inventoryTransactions + counts.inventoryBalances;
-    if (total > 0) {
-      throw err('CONFLICT', 'This location cannot be deleted because other records use it. Deactivate the location instead.', { dependencies: counts });
+    // As the server: every record that keeps it, said in words (F19-3).
+    const uses = mockDependencyText(counts);
+    if (uses) {
+      throw err('CONFLICT', `This location cannot be deleted because other records use it (${uses}). Deactivate the location instead.`, { dependencies: counts });
     }
     state.locations = state.locations.filter((x) => x.id !== id);
     return { ok: true };
@@ -4252,14 +4259,36 @@ function mockAssertNoActiveChildren(l: MockLocation): void {
   if (inside > 0) throw err('CONFLICT', `${l.name} has ${inside} active location${inside === 1 ? '' : 's'} inside it. Move or deactivate them first.`, { locations: inside });
 }
 
-function mockLocationDependencyCounts(locationId: string): { locations: number; goodsReceiptLines: number; inventoryTransactions: number; inventoryBalances: number } {
+interface MockDependencyCounts {
+  locations: number; goodsReceiptLines: number; inventoryTransactions: number; inventoryBalances: number;
+  adjustmentRequests: number; issueRequestLines: number; toolRepairs: number;
+}
+
+/** As the server's dependencyCounts: every record that keeps a location from being deleted. */
+function mockLocationDependencyCounts(locationId: string): MockDependencyCounts {
   const balances = computeBalances();
   return {
     locations: state.locations.filter((l) => l.parentId === locationId).length,
     goodsReceiptLines: state.goodsReceipts.reduce((acc, g) => acc + g.lines.filter((l) => l.locationId === locationId).length, 0),
     inventoryTransactions: state.transactions.filter((t) => t.locationId === locationId).length,
     inventoryBalances: balances.filter((b) => b.locationId === locationId).length,
+    adjustmentRequests: state.adjustmentRequests.filter((r) => r.locationId === locationId).length,
+    issueRequestLines: state.issueRequests.reduce((acc, r) => acc + r.lines.filter((l) => l.locationId === locationId).length, 0),
+    toolRepairs: state.toolRepairs.filter((r) => r.locationId === locationId).length,
   };
+}
+
+/** "1 movement and 2 tool repairs", as the server says it. */
+function mockDependencyText(c: MockDependencyCounts): string {
+  const parts = ([
+    [c.inventoryTransactions, 'movement', 'movements'],
+    [c.inventoryBalances, 'stock line', 'stock lines'],
+    [c.goodsReceiptLines, 'receipt line', 'receipt lines'],
+    [c.adjustmentRequests, 'write-off or count request', 'write-off or count requests'],
+    [c.issueRequestLines, 'project issue request line', 'project issue request lines'],
+    [c.toolRepairs, 'tool repair', 'tool repairs'],
+  ] as const).filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? '';
 }
 
 // ── Mock users store (admin) ───────────────────────────────────────────

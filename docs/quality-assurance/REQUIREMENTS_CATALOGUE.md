@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=39efd3abb34d -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=32c3cefa948d -->
 
 # Requirements catalogue
 
@@ -406,7 +406,7 @@ A location has a name, an optional code, a type (Rack, Storeroom, Shop floor are
 
 **Where:** `modules/inventory/location.service.ts: assertNameUnique, assertCodeUnique`, `frontend pages/Locations.tsx`
 
-**Tested by** (traced by hand): `locations-findings.real-http.test.ts`, `backend src/modules/inventory/location.service.test.ts`
+**Tested by** (traced by hand): `locations-findings.real-http.test.ts`
 
 ### LOC-02: One level of nesting
 
@@ -425,7 +425,9 @@ A location is deactivated rather than deleted once used, and only when it is cle
 - A room with active locations inside can't be deactivated until they are moved or deactivated.
 - A location inside an inactive room can't be reactivated until the room is.
 - A movement onto a location holds its row FOR SHARE, so a deactivation can't slip past it.
-- Stock is named by item and SKU: 30 pair of Leather gloves (PPE-010).
+- Stock and tools out are named by item and SKU: 30 pair of Leather gloves (PPE-010).
+- Store stock links to the Stock list; stock held for a project, or of a Projects item, to the item's page. Following a link closes the check.
+- The advice is the server's, sent with the list.
 
 **Where:** `modules/inventory/location.service.ts: blockersOf, adviceFor`, `GET /locations/:id/deactivation-check`, `frontend lib/locationBlockers.ts`, `ADR-038`
 
@@ -471,7 +473,7 @@ A room with locations inside it counts the items on it and on them together, and
 
 ### LOC-08: The list keeps its filters and checks its query
 
-Search, Type, Status and Room are kept in the address, so a reload or a shared link shows the same list. Created and Updated are South African days. GET /locations refuses an active filter other than true or false, and a room that is no location id (400).
+Search, Type, Status and Room are kept in the address, so a reload or a shared link shows the same list. Created and Updated are South African days. GET /locations refuses an active filter other than true or false, and a room (parentId) not written as a location id (400); a well-formed id that no location has lists nothing.
 
 **Where:** `frontend pages/Locations.tsx`, `modules/inventory/material.routes.ts`
 
