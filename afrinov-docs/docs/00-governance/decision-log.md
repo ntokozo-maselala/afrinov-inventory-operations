@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-22 by="Ntokozo Maselala" body=16dd8bd005ca -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=e8f5b3046abc -->
 
 # Architecture & Product Decision Log
 
@@ -3419,3 +3419,53 @@ control pull request.
 (the outside test, within ten). The alert settings are secrets in the server's
 `.env`, never in the repository. OPS-01 narrows to what only the server can
 show: the install, a restore there, and alerts delivered there.
+
+### ADR-090 — Who stands in for whom is one list, and time decisions say when someone did
+**Date:** 2026-12-28 · **Status:** Accepted · Builds on ADR-039, ADR-043 and ADR-060
+
+**Context:** The owner went through every role (Role Access and Permissions,
+28 Dec 2026). The Director can stand in for every role; the Workshop Manager
+stands in for the Quality Engineer and an absent Project Manager. Before any of
+that is built, the stand-ins that already exist were each written their own
+way: project issues named two roles in `issue-request.service.ts`, order
+signing had its own table in `po-approval.ts`, and time approval a list in
+`timesheet.service.ts`. Project issues and order signatures kept whether a
+stand-in decided; a working day or job card approved by the Director did not.
+ADR-089 is left for the flow test of the open quality control pull request,
+which numbered it 088 before main took 088 for alerts.
+
+**Decision (owner, 28 Dec 2026):**
+- **One list of duties** (`src/shared/stand-ins.ts`, `DUTIES`): each names the
+  role that usually does it and the roles that stand in. `actingAs` says whether
+  someone may do it and whether they stand in; `mayDo` and `holdersOf` read the
+  same list. Project issues, order signing and time approval read it, with the
+  same people allowed as before:
+
+  | Duty | Usually | Stand-ins |
+  |---|---|---|
+  | Approve a project issue | Workshop Manager | Director |
+  | Approve, send back or reopen time | Workshop Manager | Director |
+  | Sign a project order | Procurement Manager | CEO, Workshop Manager |
+  | Countersign a project order | Director | CEO, Workshop Manager |
+  | Sign a Stores order | Procurement Manager | Workshop Manager |
+
+  A new stand-in is a line there, not a role check in a service.
+- **A time decision keeps whether it was a stand-in's** (migration 121):
+  `timesheets.decided_stand_in`, `job_cards.decided_stand_in` and
+  `timesheet_events.stand_in`, set on an approval, a return and a reopening.
+  Screens and the Excel name the decider "(standing in)". Null means not
+  known: decisions before the migration (who held which role then isn't kept,
+  so nothing is filled in), steps that are no decision, and a job card sent
+  back by the clock times.
+- **Nothing else changes.** There is no check that the usual person is away;
+  nobody approves their own work, two signatures still come from two people.
+- **The quality stand-ins wait for the quality branch.** Marking a plan's
+  approval as a stand-in's and keeping a person to one column of a step change
+  code that the open quality control pull request rewrites, so they follow it.
+
+**Consequences:** Who may stand in reads in one place, and a test holds it to
+the lists it replaced. Admin still does none of these duties without holding a
+role that does. Rolled back by `prisma/rollbacks/20260101000121_time_stand_ins.sql`.
+Migration 121 follows the quality branch's 110 to 120, so neither renumbers the
+other; `prisma migrate deploy` applies those when they arrive, though their
+numbers are lower.

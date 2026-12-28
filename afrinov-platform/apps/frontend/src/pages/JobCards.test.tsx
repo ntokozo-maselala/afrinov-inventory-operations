@@ -1,7 +1,7 @@
 // Job cards (ADR-073): what each person sees, filling one in, agreeing one,
 // and loading clock times. Figures come from the server.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const { get, post, put, auth } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), auth: { roles: ['VIEWER'] as string[] } }));
@@ -23,10 +23,10 @@ const card = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const none = { ordinary: '0', weekdayOvertime: '0', saturday: '0', sunday: '0', holiday: '0', overtime: '0' };
-const sheet = (id: string, name: string, status: string, over = {}) => ({ kind: 'CARD', id, workDate: '2026-12-07', recipient: { id: name, name, trade: null }, status, work: [], minutes: 0, unallocatedMinutes: 120, provisional: true, absence: null, clock: null, paidMinutes: null, overtimeMinutes: null, decidedBy: null, decidedOn: null, note: null, ...over });
+const sheet = (id: string, name: string, status: string, over = {}) => ({ kind: 'CARD', id, workDate: '2026-12-07', recipient: { id: name, name, trade: null }, status, work: [], minutes: 0, unallocatedMinutes: 120, provisional: true, absence: null, clock: null, paidMinutes: null, overtimeMinutes: null, decidedBy: null, decidedOn: null, decidedStandIn: null, note: null, ...over });
 const timesheets = [
-  sheet('c2', 'Lerato', 'APPROVED', { minutes: 540, clock: { in: '07:00', out: '18:00' }, paidMinutes: 600, overtimeMinutes: 60, decidedBy: 'Thabo', decidedOn: '2026-12-07' }),
-  sheet('c3', 'Anele', 'RETURNED', { note: 'Hours too high', decidedBy: 'Thabo' }),
+  sheet('c2', 'Lerato', 'APPROVED', { minutes: 540, clock: { in: '07:00', out: '18:00' }, paidMinutes: 600, overtimeMinutes: 60, decidedBy: 'Thabo', decidedOn: '2026-12-07', decidedStandIn: false }),
+  sheet('c3', 'Anele', 'RETURNED', { note: 'Hours too high', decidedBy: 'Mandla', decidedStandIn: true }),
   sheet('c1', 'Sipho', 'SUBMITTED'),
   { ...sheet('a1', 'Zola', ''), kind: 'ABSENCE', status: null, absence: 'SICK' },
 ];
@@ -401,6 +401,9 @@ describe('Job cards', () => {
     expect(get).toHaveBeenCalledWith('/job-cards/timesheets?from=2026-12-01&to=2026-12-31');
     expect(table).toHaveTextContent('Lerato');
     expect(table).toHaveTextContent('Hours too high');
+    // The Director sent Anele's back in the Workshop Manager's place; Thabo decided Lerato's as the Workshop Manager (ADR-090).
+    expect(within(table).getByRole('row', { name: /Anele/ })).toHaveTextContent('Mandla (standing in)');
+    expect(within(table).getByRole('row', { name: /Lerato/ })).not.toHaveTextContent('standing in');
     expect(table).toHaveTextContent('07:00–18:00');
     expect(table).toHaveTextContent('Sick');
     const pay = screen.getByRole('table', { name: 'Hours for pay' });

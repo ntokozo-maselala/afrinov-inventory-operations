@@ -31,7 +31,7 @@ interface Step { id: string; name: string; crew: Array<{ recipientId: string; na
 interface Schedule { id: string; status: string; steps: Step[]; atRisk: { reason: string } | null }
 interface Split { ordinary: number; weekdayOvertime: number; saturday: number; sunday: number; holiday: number }
 interface Day {
-  id: string; status: string; workDate: string; clockIn: string; clockOut: string | null; returnReason: string | null;
+  id: string; status: string; workDate: string; clockIn: string; clockOut: string | null; returnReason: string | null; decidedStandIn: boolean | null;
   entries: Array<{ start: string; end: string; minutes: number; split: Split; cost: string | null; offCrew: boolean; step: { id: string } | null; activity: { id: string } | null }>;
   totals: { attendanceMinutes: number | null; workedMinutes: number; projectMinutes: number; unbookedMinutes: number | null; overtimeMinutes: number; split: Split; projectCost: string | null };
   flags: { pastMidnight: boolean; noteNeeded: boolean; overDailyLimit: boolean; missingClockOut: boolean };
@@ -356,6 +356,8 @@ describe('Project Control over real HTTP', () => {
       const approved = await wm<Day>('POST', `/timesheets/${thaboTue.id}/approve`, undefined, { 'Idempotency-Key': `approve-${run}` });
       expect(approved.status, JSON.stringify(approved.body)).toBe(200);
       expect(approved.body.status).toBe('APPROVED');
+      // The Workshop Manager decides as themselves (ADR-090).
+      expect(approved.body.decidedStandIn).toBe(false);
       expect(approved.body.rules?.rates).toEqual({ weekdayOvertime: '1.5', saturday: '1.5', sunday: '2', holiday: '2' });
       // Cutting 5 h × R300 = 1 500; welding 4.5 h × R300 + 2 h × R300 × 1.5 = 2 250. Only management sees it.
       const seen = await (await director()).api<Day>('GET', `/timesheets/${thaboTue.id}`);
@@ -376,15 +378,20 @@ describe('Project Control over real HTTP', () => {
       expect(own.body.error.message).toMatch(/recorded or changed/);
       const d = (await director()).api;
       const back = await d<Day>('POST', `/timesheets/${made.body.id}/return`, { reason: 'Maintenance was on the press, say which' });
-      expect(back.body).toMatchObject({ status: 'RETURNED', returnReason: 'Maintenance was on the press, say which' });
+      // The Director stands in for the Workshop Manager, and the day says so (ADR-090).
+      expect(back.body).toMatchObject({ status: 'RETURNED', returnReason: 'Maintenance was on the press, say which', decidedStandIn: true });
       expect((await wm('POST', `/timesheets/${made.body.id}/submit`)).status).toBe(200);
       await clocked(thabo, '2026-11-25', '07:00', '16:00');
-      expect((await d('POST', `/timesheets/${made.body.id}/approve`)).status).toBe(200);
+      const approved = await d<Day>('POST', `/timesheets/${made.body.id}/approve`);
+      expect(approved.status).toBe(200);
+      expect(approved.body.decidedStandIn).toBe(true);
       const reopened = await d<Day>('POST', `/timesheets/${made.body.id}/reopen`, { reason: 'The welding was 3 hours' });
-      expect(reopened.body.status).toBe('RETURNED');
-      const history = await wm<Array<{ kind: string; toStatus: string; reason: string | null }>>('GET', `/timesheets/${made.body.id}/history`);
+      expect(reopened.body).toMatchObject({ status: 'RETURNED', decidedStandIn: true });
+      const history = await wm<Array<{ kind: string; toStatus: string; reason: string | null; standIn: boolean | null }>>('GET', `/timesheets/${made.body.id}/history`);
       expect(history.body.map((h) => h.kind)).toEqual(['RECORDED', 'SUBMITTED', 'RETURNED', 'SUBMITTED', 'APPROVED', 'REOPENED']);
       expect(history.body[5]!.reason).toBe('The welding was 3 hours');
+      // Only the decisions say who stood in; recording and sending say nothing.
+      expect(history.body.map((h) => h.standIn)).toEqual([null, null, true, null, true, true]);
     });
 
     it('approves Sipho\'s night, and lists the days not recorded', async () => {

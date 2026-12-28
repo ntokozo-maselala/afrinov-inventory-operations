@@ -14,8 +14,9 @@
 //
 // An order in another currency is converted at its locked exchange rate. Every
 // line must have a price first, or its value is not known.
-import { Prisma, type RoleName } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
+import { DUTIES, actingAs, holdersOf, mayDo, type Duty } from '../../shared/stand-ins.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { orderTotals } from './po-pricing.js';
 import { SUPPLIER_CURRENCIES } from './supplier-fields.js';
@@ -27,14 +28,10 @@ type Priceable = { orderedQty: Num; unitPrice?: Num | null; discountPercent?: Nu
 export type ApprovalStep = 'MANAGER' | 'DIRECTOR';
 export const STEP_LABEL: Record<ApprovalStep, string> = { MANAGER: 'Procurement Manager', DIRECTOR: 'Director' };
 
-const SIGNERS: Record<OrderKind, Partial<Record<ApprovalStep, { usual: RoleName; standIns: RoleName[] }>>> = {
-  projects: {
-    MANAGER: { usual: 'PROCUREMENT_MANAGER', standIns: ['CEO', 'WORKSHOP_MANAGER'] },
-    DIRECTOR: { usual: 'DIRECTOR', standIns: ['CEO', 'WORKSHOP_MANAGER'] },
-  },
-  stores: {
-    MANAGER: { usual: 'PROCUREMENT_MANAGER', standIns: ['WORKSHOP_MANAGER'] },
-  },
+/** Who signs each step, and who stands in: the duties in stand-ins.ts (ADR-090). */
+const SIGNERS: Record<OrderKind, Partial<Record<ApprovalStep, Duty>>> = {
+  projects: { MANAGER: DUTIES.signProjectOrder, DIRECTOR: DUTIES.countersignProjectOrder },
+  stores: { MANAGER: DUTIES.signStoresOrder },
 };
 
 export interface OrderForApproval {
@@ -136,18 +133,18 @@ export function approvalState(po: OrderForApproval, settings: ApprovalSettings):
 
 /** Whether someone with these roles signs any step of this kind of order. */
 export function signsOrdersOfKind(kind: OrderKind, roles: string[]): boolean {
-  return Object.values(SIGNERS[kind]).some((s) => roles.includes(s.usual) || s.standIns.some((r) => roles.includes(r)));
+  return Object.values(SIGNERS[kind]).some((s) => mayDo(s, roles));
 }
 
 function holdsStep(kind: OrderKind, step: ApprovalStep, roles: string[]): boolean {
   const signer = SIGNERS[kind][step];
-  return !!signer && (roles.includes(signer.usual) || signer.standIns.some((r) => roles.includes(r)));
+  return !!signer && mayDo(signer, roles);
 }
 
 /** Whether someone with these roles signs this step in place of its usual signer. */
 export function isStandIn(kind: OrderKind, step: ApprovalStep, roles: string[]): boolean {
-  const usual = SIGNERS[kind][step]?.usual;
-  return !usual || !roles.includes(usual);
+  const signer = SIGNERS[kind][step];
+  return !signer || (actingAs(signer, roles)?.standIn ?? true);
 }
 
 export const OWN_ORDER = 'You raised this order, so someone else must sign it.';
@@ -181,11 +178,11 @@ export async function listSigners(kind: OrderKind, step: ApprovalStep, po?: Pick
   if (!signer) return [];
   const excluded = [po?.createdById, ...(po?.signatures ?? []).map((s) => s.signedById)].filter((id): id is string => !!id);
   const users = await prisma.user.findMany({
-    where: { active: true, id: { notIn: excluded }, roles: { some: { role: { name: { in: [signer.usual, ...signer.standIns] } } } } },
+    where: { active: true, id: { notIn: excluded }, roles: { some: { role: { name: { in: holdersOf(signer) } } } } },
     select: { id: true, name: true, roles: { select: { role: { select: { name: true } } } } },
   });
   return users
-    .map((u) => ({ id: u.id, name: u.name, standIn: !u.roles.some((r) => r.role.name === signer.usual) }))
+    .map((u) => ({ id: u.id, name: u.name, standIn: actingAs(signer, u.roles.map((r) => r.role.name))?.standIn ?? true }))
     .sort((a, b) => Number(a.standIn) - Number(b.standIn) || a.name.localeCompare(b.name));
 }
 

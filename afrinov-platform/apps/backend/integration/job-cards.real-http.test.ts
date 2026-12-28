@@ -26,7 +26,7 @@ interface Step { id: string; name: string; progress: number; phase: string | nul
 interface Schedule { id: string; steps: Step[] }
 interface Card {
   id: string; status: string; workDate: string; recipient: { id: string }; plannedMinutes: number; overbookedMinutes: number; provisional: boolean; varianceMinutes: number | null; atWorkMinutes: number; bookedMinutes: number; unallocatedMinutes: number;
-  lines: Array<{ id: string; stepId: string; stepName: string; plannedMinutes: number; neededMinutes: number; workedBeforeMinutes: number; partDone: number | null }>; holdUp: string | null; canFill: boolean; canDecide: boolean; extra: boolean;
+  lines: Array<{ id: string; stepId: string; stepName: string; plannedMinutes: number; neededMinutes: number; workedBeforeMinutes: number; partDone: number | null }>; holdUp: string | null; canFill: boolean; canDecide: boolean; extra: boolean; decidedStandIn: boolean | null;
 }
 
 // Monday 2 to Friday 6 February 2026.
@@ -214,6 +214,8 @@ describe('Job cards over real HTTP', () => {
       expect((await admin('POST', `/job-cards/${card.id}/approve`)).status, 'Admin holds neither role').toBe(403);
       const both = await Promise.all([1, 2].map(() => wm<Card>('POST', `/job-cards/${card.id}/approve`)));
       expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+      // The Workshop Manager decides as themselves (ADR-090).
+      expect(both.find((r) => r.status === 200)!.body.decidedStandIn).toBe(false);
       // Agreed, it still shows what was needed before it: not the hour left after.
       expect((await cardOf(sipho.id, MON)).lines[0]).toMatchObject({ neededMinutes: card.lines[0]!.neededMinutes, workedBeforeMinutes: 0, partDone: 75 });
       expect(card.lines[0]!.neededMinutes).not.toBe(60);
@@ -223,7 +225,11 @@ describe('Job cards over real HTTP', () => {
       expect((await fill(leratoApi, other, [['Cut', 5, 'MORE_NEEDED', 5, 'Waited for the crane']])).status).toBe(200);
       await clock(MON, lerato, '07:00', '18:00');
       const director = (await user('director', 'DIRECTOR')).api;
-      expect((await director('POST', `/job-cards/${other.id}/approve`)).status).toBe(200);
+      const byDirector = await director<Card>('POST', `/job-cards/${other.id}/approve`);
+      expect(byDirector.status).toBe(200);
+      // The Director stands in, and the card and its day say so (ADR-090).
+      expect(byDirector.body.decidedStandIn).toBe(true);
+      expect(await prisma.timesheet.findFirstOrThrow({ where: { recipientId: lerato }, select: { decidedStandIn: true } })).toEqual({ decidedStandIn: true });
 
       await reload();
       // 8 h worked by the two of them, 1 h and 5 h still needed.
@@ -347,12 +353,12 @@ describe('Job cards over real HTTP', () => {
   });
 
   it('lists every timesheet with where it stands', async () => {
-    interface Row { kind: string; workDate: string; status: string; minutes: number; overtimeMinutes: number | null; decidedBy: string | null; note: string | null; recipient: { id: string } }
+    interface Row { kind: string; workDate: string; status: string; minutes: number; overtimeMinutes: number | null; decidedBy: string | null; decidedStandIn: boolean | null; note: string | null; recipient: { id: string } }
     // Asked for by person: the list comes 100 at a time, and other suites' cards share the database.
     const list = async (q: string, people = [sipho.id, lerato]) => (await Promise.all(people.map(async (id) => (await wm<{ rows: Row[] }>('GET', `/job-cards/timesheets?from=2026-02-01&to=2026-02-28&recipientId=${id}${q}`)).body.rows))).flat();
     const all = await list('');
     const mon = all.find((r) => r.recipient.id === sipho.id && r.workDate === MON);
-    expect(mon).toMatchObject({ kind: 'CARD', status: 'APPROVED', minutes: 180, unallocatedMinutes: 300, provisional: false, paidMinutes: 480, overtimeMinutes: 0, decidedBy: `workshop ${run}` });
+    expect(mon).toMatchObject({ kind: 'CARD', status: 'APPROVED', minutes: 180, unallocatedMinutes: 300, provisional: false, paidMinutes: 480, overtimeMinutes: 0, decidedBy: `workshop ${run}`, decidedStandIn: false });
     // A card and the day posted from it are one timesheet.
     expect(new Set(all.map((r) => `${r.recipient.id}${r.workDate}`)).size).toBe(all.length);
     const closed = await list('&status=CLOSED');
@@ -362,7 +368,7 @@ describe('Job cards over real HTTP', () => {
     // One sent back, with its reason, until it is sent again.
     const back = await prisma.jobCard.findFirstOrThrow({ where: { recipientId: lerato, status: 'CLOSED' } });
     expect((await wm('POST', `/job-cards/${back.id}/reopen`, { reason: 'Was at work' })).status).toBe(200);
-    expect(await list('&status=RETURNED')).toEqual(expect.arrayContaining([expect.objectContaining({ workDate: back.workDate.toISOString().slice(0, 10), note: 'Was at work', decidedBy: `workshop ${run}` })]));
+    expect(await list('&status=RETURNED')).toEqual(expect.arrayContaining([expect.objectContaining({ workDate: back.workDate.toISOString().slice(0, 10), note: 'Was at work', decidedBy: `workshop ${run}`, decidedStandIn: false })]));
     await prisma.jobCard.update({ where: { id: back.id }, data: { status: 'CLOSED' } });
     // In Excel, the second sheet is the hours for pay, from the clock times.
     const wb = new ExcelJS.Workbook();

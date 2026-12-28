@@ -25,6 +25,7 @@ import { prisma } from '../../shared/db.js';
 import { jobCardsFrom, jobCardsOn, settleSteps } from '../operations/schedule-plan.service.js';
 import { Errors } from '../../shared/errors.js';
 import { saToday } from '../../shared/dates.js';
+import { DUTIES, actingAs, holdersOf, mayDo } from '../../shared/stand-ins.js';
 import { isWorkingDay, parseClosedDays, parseDay, dayKey } from '../../shared/working-days.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { dayHoldUp } from './job-card.rules.js';
@@ -84,8 +85,8 @@ export interface TimeActor {
 /** People whose days are recorded: those who work with their hands, not machines or sites. */
 export const PEOPLE_TYPES = ['WORKER', 'CONTRACTOR'] as const;
 export const MAX_ENTRIES = 30;
-/** Who approves a day: the Workshop Manager, and the Director standing in (as for project issues, ADR-043). */
-export const TIME_APPROVER_ROLES = ['WORKSHOP_MANAGER', 'DIRECTOR'] as const;
+/** Who approves a day: the Workshop Manager, and the Director standing in (as for project issues, ADR-043; ADR-090). */
+export const TIME_APPROVER_ROLES = holdersOf(DUTIES.approveTime);
 /** The note of a day approved as running late, with nothing said about it. */
 const NO_LATE_REASON = 'Approved with no reason given for running late.';
 const CLOSED_PROJECT = ['COMPLETED', 'CANCELLED'];
@@ -248,6 +249,8 @@ async function dayView(db: Tx | typeof prisma, t: DayRow, rules: TimeRules, acto
     submittedAt: t.submittedAt?.toISOString() ?? null,
     decidedBy: t.decidedBy,
     decidedAt: t.decidedAt?.toISOString() ?? null,
+    /** The decider stood in for the Workshop Manager (ADR-090); null when not known. */
+    decidedStandIn: t.decidedStandIn,
     returnReason: t.returnReason,
     /** While it waits for approval: HR's clock times, kept as the day's once it is approved, and why it can't be yet. */
     hrClock: hr ? { in: localTimeText(hr.clockIn), out: hr.clockOut ? localTimeText(hr.clockOut) : null } : null,
@@ -296,12 +299,13 @@ function snapshotFor(raw: Prisma.JsonValue, seesMoney: boolean): Prisma.JsonValu
   return { ...s, entries: s.entries.map((e) => (e && typeof e === 'object' ? { ...(e as object), hourlyRate: null, cost: null } : e)) } as Prisma.JsonValue;
 }
 
-async function recordEvent(tx: Tx, timesheetId: string, kind: TimesheetEventKind, actorId: string, from: TimesheetStatus | null, reason: string | null): Promise<void> {
+/** `standIn` only on a decision (approved, returned, reopened): whether the actor stood in for the Workshop Manager (ADR-090). */
+async function recordEvent(tx: Tx, timesheetId: string, kind: TimesheetEventKind, actorId: string, from: TimesheetStatus | null, reason: string | null, standIn: boolean | null = null): Promise<void> {
   const row = await tx.timesheet.findUniqueOrThrow({ where: { id: timesheetId }, include: DAY_INCLUDE });
   const last = await tx.timesheetEvent.findFirst({ where: { timesheetId }, orderBy: { seq: 'desc' }, select: { seq: true } });
   await tx.timesheetEvent.create({
     data: {
-      timesheetId, seq: (last?.seq ?? 0) + 1, kind, actorId, fromStatus: from, toStatus: row.status, reason,
+      timesheetId, seq: (last?.seq ?? 0) + 1, kind, actorId, fromStatus: from, toStatus: row.status, reason, standIn,
       snapshot: snapshot(row) as unknown as Prisma.InputJsonValue,
     },
   });
@@ -474,16 +478,15 @@ export async function rolesOf(tx: Tx | typeof prisma, userId: string): Promise<s
 /**
  * Refused unless the actor may decide on this day: the Workshop Manager or the
  * Director, who neither recorded, changed nor submitted it, and isn't the
- * person whose day it is.
+ * person whose day it is. Says whether they stand in (ADR-090).
  */
-async function checkDecider(tx: Tx, t: DayRow, actorId: string): Promise<void> {
-  const roles = await rolesOf(tx, actorId);
-  if (!TIME_APPROVER_ROLES.some((r) => roles.includes(r))) {
-    throw Errors.forbidden('Only the Workshop Manager, or the Director standing in, approves a working day.');
-  }
+async function checkDecider(tx: Tx, t: DayRow, actorId: string): Promise<{ standIn: boolean }> {
+  const acting = actingAs(DUTIES.approveTime, await rolesOf(tx, actorId));
+  if (!acting) throw Errors.forbidden('Only the Workshop Manager, or the Director standing in, approves a working day.');
   if (t.recipient.userId === actorId) throw Errors.forbidden('This is your own working day, so someone else decides on it.');
   const hands = await tx.timesheetEvent.findFirst({ where: { timesheetId: t.id, actorId, kind: { in: ['RECORDED', 'CHANGED', 'SUBMITTED'] } }, select: { id: true } });
   if (hands) throw Errors.forbidden('You recorded or changed this day, so someone else decides on it.');
+  return acting;
 }
 
 /**
@@ -493,8 +496,7 @@ async function checkDecider(tx: Tx, t: DayRow, actorId: string): Promise<void> {
  */
 async function decidableIds(db: Tx | typeof prisma, days: ReadonlyArray<{ id: string; recipient: { userId: string | null } }>, actorId: string): Promise<Set<string>> {
   if (!days.length) return new Set();
-  const roles = await rolesOf(db, actorId);
-  if (!TIME_APPROVER_ROLES.some((r) => roles.includes(r))) return new Set();
+  if (!mayDo(DUTIES.approveTime, await rolesOf(db, actorId))) return new Set();
   const hands = new Set((await db.timesheetEvent.findMany({
     where: { timesheetId: { in: days.map((d) => d.id) }, actorId, kind: { in: ['RECORDED', 'CHANGED', 'SUBMITTED'] } },
     select: { timesheetId: true },
@@ -513,7 +515,7 @@ export const TimesheetService = {
   async history(id: string, actor: Pick<TimeActor, 'seesMoney'>) {
     if (!(await prisma.timesheet.findUnique({ where: { id }, select: { id: true } }))) throw Errors.notFound('Timesheet');
     const rows = await prisma.timesheetEvent.findMany({ where: { timesheetId: id }, orderBy: { seq: 'asc' }, include: { actor: { select: { id: true, name: true } } } });
-    return rows.map((r) => ({ seq: r.seq, kind: r.kind, at: r.at.toISOString(), actor: r.actor, fromStatus: r.fromStatus, toStatus: r.toStatus, reason: r.reason, snapshot: snapshotFor(r.snapshot, actor.seesMoney) }));
+    return rows.map((r) => ({ seq: r.seq, kind: r.kind, at: r.at.toISOString(), actor: r.actor, fromStatus: r.fromStatus, toStatus: r.toStatus, reason: r.reason, standIn: r.standIn, snapshot: snapshotFor(r.snapshot, actor.seesMoney) }));
   },
 
   /** Days in a range, filtered, newest first; at most 500. */
@@ -616,7 +618,7 @@ export const TimesheetService = {
    */
   async approve(id: string, actor: TimeActor, tx: Tx): Promise<DayView> {
     const t = await heldDay(tx, id, ['SUBMITTED'], 'approved');
-    await checkDecider(tx, t, actor.id);
+    const { standIn } = await checkDecider(tx, t, actor.id);
     await holdProjectsOf(tx, t);
     for (const e of t.entries) {
       if (e.step) {
@@ -643,10 +645,10 @@ export const TimesheetService = {
       where: { id },
       data: {
         status: 'APPROVED', clockIn: day.clockIn, clockOut: day.clockOut, note: t.note ?? (flags.noteNeeded ? NO_LATE_REASON : null),
-        decidedById: actor.id, decidedAt: new Date(), returnReason: null, rules: rulesRecord(rules) as unknown as Prisma.InputJsonValue,
+        decidedById: actor.id, decidedAt: new Date(), decidedStandIn: standIn, returnReason: null, rules: rulesRecord(rules) as unknown as Prisma.InputJsonValue,
       },
     });
-    await recordEvent(tx, id, 'APPROVED', actor.id, t.status, null);
+    await recordEvent(tx, id, 'APPROVED', actor.id, t.status, null, standIn);
     await settleSteps(tx, t.entries.flatMap((e) => e.stepId ?? []));
     return dayView(tx, await tx.timesheet.findUniqueOrThrow({ where: { id }, include: DAY_INCLUDE }), rules, actor);
   },
@@ -660,7 +662,7 @@ export const TimesheetService = {
     const why = cleanText(reason, 500, 'The reason');
     if (!why) throw Errors.validation(reopening ? 'Say what needs correcting.' : 'Say what to put right.');
     const t = await heldDay(tx, id, reopening ? ['APPROVED'] : ['SUBMITTED'], reopening ? 'reopened' : 'sent back');
-    await checkDecider(tx, t, actor.id);
+    const { standIn } = await checkDecider(tx, t, actor.id);
     await holdProjectsOf(tx, t);
     if (reopening) {
       for (const e of t.entries) {
@@ -669,8 +671,8 @@ export const TimesheetService = {
         if (CLOSED_PROJECT.includes(p.status)) throw Errors.invalidState(`Project ${e.step.schedule.projectNumber} is closed, so its approved time stays as it is.`);
       }
     }
-    await tx.timesheet.update({ where: { id }, data: { status: 'RETURNED', decidedById: actor.id, decidedAt: new Date(), returnReason: why, rules: Prisma.DbNull } });
-    await recordEvent(tx, id, reopening ? 'REOPENED' : 'RETURNED', actor.id, t.status, why);
+    await tx.timesheet.update({ where: { id }, data: { status: 'RETURNED', decidedById: actor.id, decidedAt: new Date(), decidedStandIn: standIn, returnReason: why, rules: Prisma.DbNull } });
+    await recordEvent(tx, id, reopening ? 'REOPENED' : 'RETURNED', actor.id, t.status, why, standIn);
     if (reopening) await settleSteps(tx, t.entries.flatMap((e) => e.stepId ?? []));
     return dayView(tx, await tx.timesheet.findUniqueOrThrow({ where: { id }, include: DAY_INCLUDE }), await timeRules(tx), actor);
   },
@@ -855,6 +857,8 @@ export async function postJobCardDay(tx: Tx, card: {
   lateReason: string | null;
   /** The reasons on its jobs. With no late reason they are added to the note that says so: before migration 106 a late day's reason was given there. */
   reasons: string[]; filledById: string; deciderId: string;
+  /** The approver stood in for the Workshop Manager (ADR-090). */
+  standIn: boolean;
 }): Promise<string> {
   const person = await personFor(tx, card.recipientId);
   const rules = await timeRules(tx);
@@ -872,14 +876,14 @@ export async function postJobCardDay(tx: Tx, card: {
   await writeEntries(tx, id, day.entries, person, rules);
   await tx.timesheet.update({
     where: { id },
-    data: { ...data, status: 'APPROVED', decidedById: card.deciderId, decidedAt: new Date(), returnReason: null, rules: rulesRecord(rules) as unknown as Prisma.InputJsonValue },
+    data: { ...data, status: 'APPROVED', decidedById: card.deciderId, decidedAt: new Date(), decidedStandIn: card.standIn, returnReason: null, rules: rulesRecord(rules) as unknown as Prisma.InputJsonValue },
   });
-  await recordEvent(tx, id, 'APPROVED', card.deciderId, from, null);
+  await recordEvent(tx, id, 'APPROVED', card.deciderId, from, null, card.standIn);
   return id;
 }
 
 /** Takes an approved job card's day back, so it counts nowhere until it is approved again. */
-export async function reopenJobCardDay(tx: Tx, timesheetId: string, reason: string, actorId: string): Promise<void> {
+export async function reopenJobCardDay(tx: Tx, timesheetId: string, reason: string, actorId: string, standIn: boolean): Promise<void> {
   const t = await tx.timesheet.findUniqueOrThrow({ where: { id: timesheetId }, include: DAY_INCLUDE });
   await holdProjectsOf(tx, t);
   for (const e of t.entries) {
@@ -887,8 +891,8 @@ export async function reopenJobCardDay(tx: Tx, timesheetId: string, reason: stri
     const p = await tx.project.findUniqueOrThrow({ where: { projectNumber: e.step.schedule.projectNumber }, select: { status: true } });
     if (CLOSED_PROJECT.includes(p.status)) throw Errors.invalidState(`Project ${e.step.schedule.projectNumber} is closed, so its approved time stays as it is.`);
   }
-  await tx.timesheet.update({ where: { id: timesheetId }, data: { status: 'RETURNED', decidedById: actorId, decidedAt: new Date(), returnReason: reason, rules: Prisma.DbNull } });
-  await recordEvent(tx, timesheetId, 'REOPENED', actorId, t.status, reason);
+  await tx.timesheet.update({ where: { id: timesheetId }, data: { status: 'RETURNED', decidedById: actorId, decidedAt: new Date(), decidedStandIn: standIn, returnReason: reason, rules: Prisma.DbNull } });
+  await recordEvent(tx, timesheetId, 'REOPENED', actorId, t.status, reason, standIn);
 }
 
 /** Minutes recorded so far (any status but sent back) per step and person, keyed "stepId:recipientId". */

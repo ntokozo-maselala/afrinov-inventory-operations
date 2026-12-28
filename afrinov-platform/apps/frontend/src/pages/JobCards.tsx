@@ -374,7 +374,7 @@ function TimesheetsTab({ opens }: { opens: boolean }) {
                           <td className="py-2 px-2 whitespace-nowrap text-num">{r.clock ? `${r.clock.in}–${r.clock.out ?? 'no out'}` : '—'}</td>
                           <td className="py-2 px-2 text-right text-num">{r.paidMinutes === null ? '—' : hours(r.paidMinutes)}</td>
                           <td className="py-2 px-2 text-right text-num">{r.overtimeMinutes === null ? '—' : hours(r.overtimeMinutes)}</td>
-                          <td className="py-2 px-2">{r.decidedBy ?? '—'}{r.decidedOn && <span className="text-xs text-surface-500"> {formatDay(r.decidedOn)}</span>}</td>
+                          <td className="py-2 px-2">{r.decidedBy ?? '—'}{r.decidedBy && r.decidedStandIn ? ' (standing in)' : ''}{r.decidedOn && <span className="text-xs text-surface-500"> {formatDay(r.decidedOn)}</span>}</td>
                           <td className="py-2 px-3 text-right">{r.kind === 'CARD'
                             ? <Button size="sm" variant="secondary" onClick={() => setOpenId(r.id)} aria-label={`Open ${r.recipient.name}'s timesheet of ${formatDay(r.workDate)}`}>Open</Button>
                             : null}</td>

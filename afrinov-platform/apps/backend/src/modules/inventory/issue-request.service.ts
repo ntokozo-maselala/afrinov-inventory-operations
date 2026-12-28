@@ -22,10 +22,10 @@ import {
   InventoryService, checkLocationActive, checkMaterialActive, checkProjectTakesIssues, checkRecipientActive,
 } from './inventory.service.js';
 import { loadSlip, slipFingerprint } from './receipt-confirmation.service.js';
+import { DUTIES, actingAs } from '../../shared/stand-ins.js';
 
 type Decimal = Prisma.Decimal;
 
-/** Who approves a project issue, and who stands in (owner's answer, 16 Nov 2026). */
 /** GET /issue-requests/summary. */
 export interface IssueRequestSummary {
   waiting: number;
@@ -34,9 +34,6 @@ export interface IssueRequestSummary {
   /** Asked for by the waiting requests, per project, item and location. */
   stock: Array<{ projectNumber: string; materialId: string; locationId: string; quantity: string }>;
 }
-
-export const ISSUE_APPROVER_ROLE = 'WORKSHOP_MANAGER';
-export const ISSUE_STAND_IN_ROLE = 'DIRECTOR';
 
 /** Whole South African days from one moment to another: 0 on the same day. */
 const daysBetweenDays = (from: Date, to: Date) => Math.max(0, Math.round((Date.parse(`${saDayOf(to)}T00:00:00Z`) - Date.parse(`${saDayOf(from)}T00:00:00Z`)) / 86_400_000));
@@ -89,11 +86,11 @@ async function approverRoles(actorId: string, db: Prisma.TransactionClient): Pro
   return (user?.roles ?? []).map((r) => r.role.name);
 }
 
-/** Refuses anyone but the Workshop Manager or the Director; returns whether they stood in. */
+/** Refuses anyone but the Workshop Manager or whoever stands in; returns whether they stood in. */
 function checkApprover(roles: string[]): { standIn: boolean } {
-  if (roles.includes(ISSUE_APPROVER_ROLE)) return { standIn: false };
-  if (roles.includes(ISSUE_STAND_IN_ROLE)) return { standIn: true };
-  throw Errors.forbidden('Project issues are approved by the Workshop Manager, or the Director standing in.');
+  const acting = actingAs(DUTIES.approveProjectIssue, roles);
+  if (!acting) throw Errors.forbidden('Project issues are approved by the Workshop Manager, or the Director standing in.');
+  return acting;
 }
 
 /**

@@ -156,7 +156,7 @@ function DayDialog({ workDate, person, day, suggestions, ordinaryStart, canRecor
   const editable = canRecord && (!day || day.status === 'DRAFT' || day.status === 'RETURNED');
   const steps = useApi<BookableStep[]>(editable ? '/timesheets/bookable-steps' : null);
   const activities = useApi<Activity[]>(editable ? '/work-activities' : null);
-  const history = useApi<Array<{ seq: number; kind: string; at: string; actor: { name: string }; reason: string | null }>>(day ? `/timesheets/${day.id}/history` : null);
+  const history = useApi<Array<{ seq: number; kind: string; at: string; actor: { name: string }; reason: string | null; standIn: boolean | null }>>(day ? `/timesheets/${day.id}/history` : null);
   const [current, setCurrent] = useState<Day | null>(day);
   const [clockIn, setClockIn] = useState(day ? day.clockIn.slice(11) : ordinaryStart);
   const [clockOut, setClockOut] = useState(day?.clockOut ? day.clockOut.slice(11) : '');
@@ -375,7 +375,7 @@ function DayDialog({ workDate, person, day, suggestions, ordinaryStart, canRecor
           <details className="text-xs text-surface-600">
             <summary className="cursor-pointer">History ({history.data.length})</summary>
             <ul className="mt-1 space-y-0.5">
-              {history.data.map((h) => <li key={h.seq}>{new Date(h.at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })}: {h.kind.toLowerCase()} by {h.actor.name}{h.reason ? `: ${h.reason}` : ''}</li>)}
+              {history.data.map((h) => <li key={h.seq}>{new Date(h.at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })}: {h.kind.toLowerCase()} by {h.actor.name}{h.standIn ? ' (standing in)' : ''}{h.reason ? `: ${h.reason}` : ''}</li>)}
             </ul>
           </details>
         )}

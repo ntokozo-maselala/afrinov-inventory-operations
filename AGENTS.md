@@ -331,6 +331,15 @@ Use these forms; the older spellings still work but are deprecated or removed.
   stock is a leftover, moved to Stores before it is issued
   (`refuseProjectsItemFromStores`). In integration tests issue to a project
   with `issueToProject` and `workshopManager` (`integration/helpers.ts`).
+- **Who stands in for whom is one list (ADR-090).** `DUTIES`
+  (`src/shared/stand-ins.ts`) names, for each duty, the role that usually does
+  it and the roles that stand in: project issues, time approval and order
+  signing read it through `actingAs`, `mayDo` and `holdersOf`. A new stand-in is
+  a line there, never a `roles.includes` in a service. A decision a stand-in
+  can make keeps whether they did (`issue_requests.stand_in`,
+  `purchase_order_signatures.stand_in`, and for time `decided_stand_in` and
+  `timesheet_events.stand_in`, migration 121; null there means not known), and
+  screens name them "(standing in)". No stand-in approves their own work.
 - **A quality plan changes only as a draft (ADR-049).** A project's Quality
   Control Plan is drafted from `quality/qcp-template.ts`, edited while a
   draft by the Quality Engineer or the Workshop Manager (or anyone holding
@@ -394,7 +403,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 109, 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 121 (stand-ins on time, ADR-090), 109, 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
   82, 81, 80, 77; 107, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
   `QualityRecordKind` type, so after 80 is put back run 83, 93 and 96 again for its later values.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`

@@ -170,6 +170,8 @@ export interface TimesheetRow {
   overtimeMinutes: number | null;
   decidedBy: string | null;
   decidedOn: string | null;
+  /** They stood in for the Workshop Manager (ADR-090); null when not known. */
+  decidedStandIn: boolean | null;
   note: string | null;
 }
 
