@@ -27,6 +27,7 @@ import { SearchSelect, type SearchOption } from '../components/SearchSelect';
 import { LedgerReport, type LedgerReportKind } from '../components/reports/LedgerReport';
 import { ReceivedStockReport } from '../components/reports/ReceivedStockReport';
 import { IssuedStockReport } from '../components/reports/IssuedStockReport';
+import { RECEIPT_FILTERS } from '../lib/receipts';
 import { StockCountsReport } from '../components/reports/StockCountsReport';
 import type { ReportView } from '../components/reports/ReportView';
 import { OtherActivity, ACTIVITY_TYPE_LABEL } from '../components/OtherActivity';
@@ -40,13 +41,13 @@ import { notAfter, today } from '../lib/dates';
 import { formatDayOnly } from '../lib/format';
 import { locationLabel } from '../lib/locations';
 
-type Filter = 'recipientId' | 'locationId' | 'actorId' | 'materialId' | 'supplierId' | 'entityType' | 'q';
+type Filter = 'recipientId' | 'locationId' | 'actorId' | 'materialId' | 'supplierId' | 'entityType' | 'q' | 'receipt';
 type ReportId = 'all' | 'received' | 'issued' | 'returned' | 'counts' | 'transfers' | 'writeoffs' | 'loans' | 'other';
 
 const REPORTS: Array<{ id: ReportId; label: string; filters: Filter[] }> = [
   { id: 'all', label: 'All movements', filters: ['locationId', 'actorId', 'materialId', 'q'] },
   { id: 'received', label: 'Received stock', filters: ['supplierId', 'locationId', 'q'] },
-  { id: 'issued', label: 'Issued stock', filters: ['recipientId', 'locationId', 'actorId', 'materialId', 'q'] },
+  { id: 'issued', label: 'Issued stock', filters: ['recipientId', 'locationId', 'actorId', 'materialId', 'q', 'receipt'] },
   // Dated when the stock came back, so a return shows in its own period even when the issue was earlier.
   { id: 'returned', label: 'Returned stock', filters: ['recipientId', 'locationId', 'materialId', 'q'] },
   { id: 'counts', label: 'Stock counts', filters: ['locationId'] },
@@ -102,7 +103,8 @@ function MovementsReports() {
 
   // What every request of this report shares: the day or range, and its filters.
   const queryParams = new URLSearchParams({ from, to });
-  for (const f of report.filters) { const v = params.get(f); if (v) queryParams.set(f, v); }
+  // A receipt filter the page doesn't offer is left out, as the report's own buttons read it.
+  for (const f of report.filters) { const v = params.get(f); if (v && (f !== 'receipt' || RECEIPT_FILTERS.some(([r]) => r && r === v))) queryParams.set(f, v); }
   // A room "with the racks inside" covers the room and the locations inside it.
   if (report.filters.includes('locationId') && queryParams.has('locationId') && params.get('inside') === 'true') queryParams.set('inside', 'true');
   const query = queryParams.toString();
@@ -178,6 +180,7 @@ function MovementsReports() {
       else if (f === 'actorId') words.push(`Person: ${name(actors.data, v)}`);
       else if (f === 'materialId') words.push(`Item: ${itemOptions.find((o) => o.value === v)?.label ?? v}`);
       else if (f === 'entityType') words.push(`Kind of change: ${ACTIVITY_TYPE_LABEL[v] ?? v}`);
+      else if (f === 'receipt') words.push(`Receipt: ${RECEIPT_FILTERS.find(([r]) => r === v)?.[1] ?? v}`);
       else if (f === 'q') words.push(`Search: "${v}"`);
     }
     return words;

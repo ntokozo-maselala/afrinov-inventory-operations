@@ -20,7 +20,7 @@ import { today } from '../../lib/dates';
 import { ReportBar, countWords, type ReportView } from './ReportView';
 import type { IssueSlip, MovementRow, ReceiptSummary } from '../../api/types';
 import { HandoverPanel, type HandoverSlip } from '../HandoverPanel';
-import { describeReceipt, isConfirmed, useReceiptMode } from '../../lib/receipts';
+import { RECEIPT_FILTERS, describeReceipt, isConfirmed, useReceiptMode, type ReceiptFilter } from '../../lib/receipts';
 import { allReversed } from '../../lib/slips';
 import { useReceiptImage } from '../../api/receiptImage';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -80,16 +80,17 @@ function columns(open: (l: MovementRow) => void, tracked: boolean): DataTableCol
   ];
 }
 
-/** Whether the person collecting confirmed the slip (ADR-034). */
-type ReceiptFilter = '' | 'unconfirmed' | 'disputed' | 'confirmed';
-// Disputed: said to be wrong by the person collecting, not confirmed since (edge case E2).
-const RECEIPT_FILTERS: Array<[ReceiptFilter, string]> = [['', 'All slips'], ['unconfirmed', 'Not confirmed'], ['disputed', 'Disputed'], ['confirmed', 'Confirmed']];
-
 export function IssuedStockReport({ query, view, onView }: { query: string; view: ReportView; onView: (v: ReportView) => void }) {
-  // The Dashboard links here with ?receipt=unconfirmed.
-  const [params] = useSearchParams();
-  const [receipt, setReceipt] = useState<ReceiptFilter>(() => RECEIPT_FILTERS.find(([v]) => v && v === params.get('receipt'))?.[0] ?? '');
-  const list = usePagedList<IssueSlip>(`/inventory-issues?${query}${receipt ? `${query ? '&' : ''}receipt=${receipt}` : ''}`, 50);
+  // The receipt filter lives in the address (the Dashboard links here with
+  // ?receipt=unconfirmed), so the page's query, and with it both downloads, carry it.
+  const [params, setParams] = useSearchParams();
+  const receipt: ReceiptFilter = RECEIPT_FILTERS.find(([v]) => v && v === params.get('receipt'))?.[0] ?? '';
+  const setReceipt = (value: ReceiptFilter) => setParams((p) => {
+    const next = new URLSearchParams(p);
+    if (value) next.set('receipt', value); else next.delete('receipt');
+    return next;
+  }, { replace: true });
+  const list = usePagedList<IssueSlip>(`/inventory-issues?${query}`, 50);
   const [selected, setSelected] = useState<MovementRow | null>(null);
   const [handover, setHandover] = useState<{ slip: HandoverSlip; start?: 'PAPER' } | null>(null);
   const receiptMode = useReceiptMode();

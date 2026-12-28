@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=2ec5dadaa8d6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=02f193edaed7 -->
 
 # Requirements catalogue
 
@@ -798,7 +798,7 @@ Movements lists every movement with views for received, issued, returned, counts
 - "Other changes" shows catalogue, user and import activity in plain sentences, for the store controller and Admin, and downloads to Excel and PDF like every other report.
 - On screen, All movements, Transfers, Write-offs and adjustments, Tools check in/out and Returned stock mark a reversal and the line it reversed, and All movements shows the reversal's reason; the movement drawer shows its type in words, its times in South African time, and whether it is a reversal or was reversed.
 - The Reference column names the kind of record in words (Stock count, Tool loan, Return; a kind with no words of its own is spelt out, SupplierReturn as Supplier return), never its type name, and says the same on screen and in Excel.
-- Excel downloads show South African times, and each report downloads under its own name (movements, issued-stock, transfers, write-offs, tool-loans, returned-stock, other-changes); a PDF names its period and the filters chosen, Other changes' kind of change among them.
+- Excel downloads show South African times, and each report downloads under its own name (movements, received-stock, issued-stock, stock-counts, transfers, write-offs, tool-loans, returned-stock, other-changes). Both downloads hold what the report shows under the filters chosen, Issued stock's receipt filter among them, and a PDF names its period and those filters, Other changes' kind of change too.
 - The Issued stock Excel has a Receipt column saying how each slip was confirmed.
 - A slip with every line reversed has nothing to confirm: it shows as Reversed, asks for no signature when printed, and isn't listed among the slips not confirmed.
 - A day the calendar hasn't got (30 February, as a day or at the start of a time) and a period that hasn't started are refused, not read as empty.

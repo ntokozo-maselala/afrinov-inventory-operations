@@ -95,3 +95,8 @@ export function imageHandle(base64: string): string {
   }
   return `${base64.length}:${h.toString(16)}`;
 }
+
+/** Whether the person collecting confirmed the slip (ADR-034). */
+export type ReceiptFilter = '' | 'unconfirmed' | 'disputed' | 'confirmed';
+/** The Issued stock report's receipt filter, in the address as ?receipt=. Disputed: said to be wrong by the person collecting, not confirmed since (edge case E2). */
+export const RECEIPT_FILTERS: Array<[ReceiptFilter, string]> = [['', 'All slips'], ['unconfirmed', 'Not confirmed'], ['disputed', 'Disputed'], ['confirmed', 'Confirmed']];

@@ -301,6 +301,25 @@ describe('Movements page', () => {
     await waitFor(() => expect(calls('/inventory-issues').at(-1)).toMatch(/receipt=unconfirmed/));
   });
 
+  it('downloads only the slips the receipt filter shows, and the PDF says which', async () => {
+    for (const f of Object.values(exports)) f.mockReset().mockResolvedValue(undefined);
+    renderAt('/movements?report=issued&from=2026-09-25&receipt=disputed');
+    await screen.findByRole('table', { name: 'Issued stock' });
+    expect(calls('/inventory-issues').at(-1)).toBe('/inventory-issues?from=2026-09-25&to=2026-09-25&receipt=disputed&limit=50');
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
+    await waitFor(() => expect(exports.excel).toHaveBeenCalledWith('from=2026-09-25&to=2026-09-25&receipt=disputed'));
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'PDF (.pdf)' }));
+    await waitFor(() => expect(exports.issued).toHaveBeenCalledWith('from=2026-09-25&to=2026-09-25&receipt=disputed', expect.objectContaining({ lines: ['Receipt: Disputed'] })));
+  });
+
+  it('leaves out a receipt filter the report does not offer', async () => {
+    renderAt('/movements?report=issued&from=2026-09-25&receipt=nonsense');
+    await screen.findByRole('table', { name: 'Issued stock' });
+    expect(calls('/inventory-issues').at(-1)).toBe('/inventory-issues?from=2026-09-25&to=2026-09-25&limit=50');
+  });
+
   it('shows what each person still has for items that track use, in the table and on the slip cards', async () => {
     issueSlips = [{
       ...SLIP,
