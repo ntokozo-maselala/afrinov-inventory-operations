@@ -116,6 +116,13 @@ describe('MaterialService SKU and name (F18-3)', () => {
     const m = await item('FS-003');
     await expect(MaterialService.update({ id: m.id, name: '  ' }, 'admin', PRICES)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
+
+  it('holds a direct caller to the same lengths as the route: 64 for a SKU, 200 for a name', async () => {
+    await expect(item('S'.repeat(65))).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: 'A SKU is at most 64 characters' });
+    await expect(item('FS-004', 'N'.repeat(201))).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: "An item's name is at most 200 characters" });
+    const m = await item('S'.repeat(64), 'N'.repeat(200));
+    await expect(MaterialService.update({ id: m.id, name: 'N'.repeat(201) }, 'admin', PRICES)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
 });
 
 describe('MaterialService serial numbers', () => {

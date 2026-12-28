@@ -62,7 +62,7 @@ describe('Materials rules over real HTTP', () => {
   it('keeps the catalogue, an item and the leftovers to whoever sees stock (F18-2, F18-10)', async () => {
     const id = (await add(`IT-MR-HR-${run}`)).body.id;
     const hr = await asRole('HR');
-    for (const path of ['/materials', `/materials/${id}`, '/materials/no-project/leftovers']) {
+    for (const path of ['/materials', `/materials/${id}`, '/materials/no-project/leftovers', `/projects/IT-NONE-${run}/leftovers`]) {
       const res = await hr<ErrorBody>('GET', path);
       expect(res.status, path).toBe(403);
     }

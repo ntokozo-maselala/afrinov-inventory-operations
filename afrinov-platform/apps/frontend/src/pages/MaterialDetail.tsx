@@ -118,10 +118,13 @@ function Item() {
   const receiveLink = id ? `/stock/receive?materialId=${encodeURIComponent(id)}` : '/stock/receive';
   const historyLink = id ? `/movements?report=all&materialId=${encodeURIComponent(id)}&from=${daysAgo(365)}&to=${today()}` : '/movements';
 
+  // A saved price adds a row to the cost history, which then loads again.
+  const [costSaves, setCostSaves] = useState(0);
   // The required stock drives the item's status, so the stock rows reload too.
   function reloadItem() {
     material.reload();
     stock.reload();
+    setCostSaves((n) => n + 1);
   }
 
   return (
@@ -181,7 +184,7 @@ function Item() {
                 {material.data.description && (<><dt className="text-surface-500">Description</dt><dd className="col-span-2">{material.data.description}</dd></>)}
               </dl>
             </section>
-            <CostHistory materialId={material.data.id} />
+            <CostHistory key={costSaves} materialId={material.data.id} />
             {!storesItem ? (
               // Project material comes through the store, held for the project its
               // order is for, and has no stock status. The item is added for one
@@ -342,7 +345,7 @@ function Item() {
         <PriceDialog
           material={material.data}
           onClose={() => setPricing(false)}
-          onSaved={() => { setPricing(false); material.reload(); toast.success(`${material.data!.sku} priced`); }}
+          onSaved={() => { setPricing(false); reloadItem(); toast.success(`${material.data!.sku} priced`); }}
         />
       )}
 

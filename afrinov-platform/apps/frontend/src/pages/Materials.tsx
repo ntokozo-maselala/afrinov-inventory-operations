@@ -164,9 +164,9 @@ function Catalogue() {
   const views = VIEWS.filter((v) => tab !== 'PROJECTS' || !v.stores);
   const view = views.find((v) => v.value === (params.get('view') ?? '')) ?? views[0]!;
   const categories = tab === 'ALL' ? CATEGORIES : STORES_CATEGORIES.filter((c) => c.value !== TOOLS_CATEGORY);
-  // A category this tab doesn't offer (an old link) is no filter at all.
-  const category = categories.some((c) => c.value === params.get('category')) ? params.get('category')! : '';
   const showCategories = tab === 'ALL' || tab === 'STORES';
+  // A category this tab doesn't offer (an old link, or any on a tab without the filter) is no filter at all.
+  const category = showCategories && categories.some((c) => c.value === params.get('category')) ? params.get('category')! : '';
   const showStock = tab !== 'PROJECTS' && !!status.data;
   const stockView = STOCK_VIEWS.find((v) => v.value === (params.get('stock') ?? '')) ?? STOCK_VIEWS[0]!;
   /** Replace a query parameter without adding browser history; an empty value removes it. */

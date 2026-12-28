@@ -31,10 +31,13 @@ let blockers: unknown[] = [];
 let projects: unknown[] = [{ projectNumber: 'AFRI-1325', status: 'ACTIVE' }];
 /** The item's last movements. */
 let moves: unknown[] = [];
+/** The item's cost history. */
+let costRows: unknown[] = [];
 
 function renderPage() {
   mockGet.mockImplementation(async (path: string) => {
     if (path.endsWith('/deactivation-check')) return { blockers };
+    if (path.endsWith('/cost-history')) return costRows;
     if (path.startsWith('/materials/')) return material;
     if (path.startsWith('/reports/current-stock')) return stock;
     if (path.startsWith('/projects')) return projects;
@@ -372,6 +375,28 @@ describe('MaterialDetail, F18 fixes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save price' }));
     await waitFor(() => expect(mockPatch).toHaveBeenCalledWith('/materials/m-1', { unitCost: 14.5, unitCostReason: 'Supplier quote' }));
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it('refuses a price past 4 decimal places, and shows the change in the cost history once saved', async () => {
+    perms.manage = false;
+    costRows = [];
+    onTestFinished(() => { perms.manage = true; costRows = []; });
+    material = { ...DISC, unitCost: null };
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Set price' }));
+    fireEvent.change(screen.getByLabelText('Unit cost'), { target: { value: '14,123456' } });
+    fireEvent.change(screen.getByLabelText(/Why the unit cost changed/), { target: { value: 'Supplier quote' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save price' }));
+    expect(await screen.findByText('Unit cost takes up to 4 decimal places.')).toBeInTheDocument();
+    expect(mockPatch).not.toHaveBeenCalled();
+    expect(screen.queryByRole('region', { name: 'Unit cost history' })).not.toBeInTheDocument();
+
+    costRows = [{ before: null, after: '14.1235', reason: 'Supplier quote', by: 'Buyer', at: '2026-12-16T05:55:00.000Z' }];
+    fireEvent.change(screen.getByLabelText('Unit cost'), { target: { value: '14,1235' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save price' }));
+    await waitFor(() => expect(mockPatch).toHaveBeenCalledWith('/materials/m-1', { unitCost: 14.1235, unitCostReason: 'Supplier quote' }));
+    const history = await screen.findByRole('region', { name: 'Unit cost history' });
+    expect(within(history).getByText(/Supplier quote · Buyer/)).toBeInTheDocument();
   });
 
   it('tells a role that does not see stock so, and asks the server for nothing (F18-2)', async () => {

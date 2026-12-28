@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { LocationType } from '@prisma/client';
-import { MaterialService } from './material.service.js';
+import { MaterialService, NAME_MAX, SKU_MAX } from './material.service.js';
 import { STATUS_REASONS, type MaterialStatusReasonCode } from './material-status.js';
 import { CatalogueService } from './catalogue.service.js';
 import { LocationService } from './location.service.js';
@@ -13,10 +13,6 @@ import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
 import { enumFilter } from '../../shared/query-filters.js';
 import { listUnits } from '../../shared/units.js';
-
-// What a person types: trimmed, never blank, and of a length a screen and a label can hold (F18-3).
-export const SKU_MAX = 64;
-export const NAME_MAX = 200;
 
 export const createMaterialSchema = z.object({
   sku: z.string().trim().min(1).max(SKU_MAX),
@@ -208,6 +204,8 @@ export async function materialRoutes(app: FastifyInstance): Promise<void> {
 
   // A project's material still in stock: once it is closed, its leftovers to move to Stores.
   app.get('/projects/:projectNumber/leftovers', { preHandler: [app.authenticate] }, async (req) => {
+    // Stock, places and values: for whoever sees stock, as the catalogue is (F18-2).
+    await requirePermission(req, PermissionCode.ViewReports);
     const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     return ProjectLeftoversService.list(projectNumber);
   });

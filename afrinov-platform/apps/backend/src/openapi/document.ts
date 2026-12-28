@@ -1042,7 +1042,8 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/projects/:projectNumber/leftovers', tag: 'Projects', summary: 'List the project material still in stock',
     description: 'Its leftovers (Stores stock of its own items) and any item with stock held for it, each with `held`, how much is held for the project, and `itemProject`, the item\'s own. '
-      + 'Once the project is completed or cancelled (closed: true), these move to Stores.',
+      + 'Once the project is completed or cancelled (closed: true), these move to Stores. Needs view:reports, as the catalogue does (F18-2).',
+    permissions: [P.ViewReports],
     errors: [404],
   },
   {

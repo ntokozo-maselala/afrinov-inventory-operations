@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=6a5ed6fae969 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=26032fbba738 -->
 
 # Requirements catalogue
 
@@ -283,7 +283,7 @@ What the store holds. Every item is in one of two sections: Stores (kept on the 
 
 An item has a SKU, name, description, category, unit of measure, Required Stock, unit cost, optional serial number, optional project, a Track use flag, an active flag, and for an item kept in l or kg and counted in packs, a pack size and name.
 
-- SKU is unique in any capitals: FS-0001 and fs-0001 are the same item, and of two adds at once only one goes in.
+- SKU is unique. A new item's SKU is refused if another item has it in any capitals (FS-0001 and fs-0001 are the same item), whether added on screen or by the import, and of two adds at once only one goes in; items from before the rule aren't checked again.
 - The SKU (up to 64 characters) and the name (up to 200) are trimmed and never blank.
 - Adding an item answers 201 Created.
 - The unit must be on the units list.
@@ -365,9 +365,9 @@ Every path that moves stock checks the item is active after taking its balance l
 Materials shows Stores, Projects and Tools tabs with filters for in stock, out of stock, never received, held for a project, no Required Stock, no unit price, active and inactive. The Projects tab shows which projects each item was ordered for, worked out from the orders.
 
 - Materials counts items, Stock counts lines (an item at a location), Tools counts active tools. The totals are never added together; one service defines all three.
-- A tool with every one out on loan is in stock (still owned), shown as "All on loan", on Materials and on Stock status alike.
+- A tool with every one out on loan is in stock (still owned) on Materials and on Stock status alike; Materials marks it "All on loan".
 - The search, category and filters are kept in the address, so a link opens the same view.
-- Materials, an item and the leftovers list need view:reports; someone without it is told the page is not for their role, and nothing is read.
+- Materials, an item and the leftovers lists (a project's and those with no project) need view:reports; someone without it is told the page is not for their role, and nothing is read.
 
 **Where:** `modules/inventory/catalogue.service.ts`, `modules/procurement/ordered-for.ts`, `frontend pages/Materials.tsx`
 

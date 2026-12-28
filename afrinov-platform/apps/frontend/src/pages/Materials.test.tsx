@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 const { mockGet, perms } = vi.hoisted(() => ({ mockGet: vi.fn(), perms: { reports: true } }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: ['HR'] } }) }));
@@ -83,6 +83,40 @@ describe('Materials page', () => {
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'old' } });
     expect(screen.getByTestId('search')).toHaveTextContent('q=old');
     expect(screen.getByTestId('search')).toHaveTextContent('category=CONSUMABLES');
+  });
+
+  it('brings the search and the category back on Back from another page (F18-5)', async () => {
+    function Away() {
+      const navigate = useNavigate();
+      return <button type="button" onClick={() => void navigate(-1)}>Back</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/materials']}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/materials" element={<><Materials /><Link to="/away">Away</Link></>} />
+            <Route path="/away" element={<Away />} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Item PRICED');
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'noprice' } });
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'CONSUMABLES' } });
+    fireEvent.click(screen.getByText('Away'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+    expect(await screen.findByText('Item NOPRICE')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search')).toHaveValue('noprice');
+    expect(screen.getByLabelText('Category')).toHaveValue('CONSUMABLES');
+    expect(screen.queryByText('Item PRICED')).not.toBeInTheDocument();
+  });
+
+  it('takes no category from the address on the Projects tab, which has no such filter', async () => {
+    renderAt('/materials?section=PROJECTS&category=CONSUMABLES');
+    await screen.findByRole('tab', { name: /Projects/ });
+    expect(screen.queryByLabelText('Category')).not.toBeInTheDocument();
+    // Nothing is filtered, so there is nothing to clear.
+    expect(screen.queryByRole('button', { name: /clear/i })).not.toBeInTheDocument();
   });
 
   it('tells a role that does not see stock so, and asks the server for nothing (F18-2)', async () => {

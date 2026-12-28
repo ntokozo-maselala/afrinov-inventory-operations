@@ -21,7 +21,7 @@ test('a store controller issues stock and the worker confirms it with their PIN'
   try {
     // Set-up: an item with 50 in Stores, a worker with a PIN, and a store controller.
     const locationId = ok(await admin<{ id: string }>('POST', '/locations', { name: `E2E rack ${run}`, type: 'RACK' }), 201, 'location').id;
-    const materialId = ok(await admin<{ id: string }>('POST', '/materials', { sku, name: `E2E disc ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', unitCost: 5 }), 200, 'material').id;
+    const materialId = ok(await admin<{ id: string }>('POST', '/materials', { sku, name: `E2E disc ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each', unitCost: 5 }), 201, 'material').id;
     ok(await admin('POST', '/inventory-adjustments', { materialId, locationId, quantity: 50, reasonCode: 'FOUND', reasonNote: 'Opening stock' }), 201, 'opening stock');
     expect(await onHand(admin, materialId, locationId)).toBe(50);
     const recipientId = ok(await admin<{ id: string }>('POST', '/recipients', { name: worker, type: 'WORKER' }), 201, 'worker').id;

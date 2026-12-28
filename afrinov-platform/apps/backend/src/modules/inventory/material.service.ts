@@ -10,6 +10,27 @@ import { checkQuantityForUnit, checkUnitOfMeasure } from '../../shared/units.js'
 import { onLoanByMaterial } from '../../shared/inventory/tool-loans.js';
 import { checkStatusReason, type MaterialStatusReasonCode } from './material-status.js';
 
+// What a person types: trimmed, never blank, and of a length a screen and a label can hold (F18-3).
+export const SKU_MAX = 64;
+export const NAME_MAX = 200;
+
+/**
+ * Holds every SKU while a new item's is checked and added. Two items whose codes
+ * differ only in capitals are one item twice, and the database's unique index is
+ * exact, so every writer that adds items takes this first (F18-3).
+ */
+export async function lockMaterialSkus(tx: Prisma.TransactionClient): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:material-sku'))`;
+}
+
+/** The trimmed name, refused when blank or past NAME_MAX. */
+function checkName(raw: string): string {
+  const name = raw.trim();
+  if (!name) throw Errors.validation('Give the item a name', { field: 'name' });
+  if (name.length > NAME_MAX) throw Errors.validation(`An item's name is at most ${NAME_MAX} characters`, { field: 'name' });
+  return name;
+}
+
 export interface CreateMaterialInput {
   sku: string;
   name: string;
@@ -210,9 +231,10 @@ export const MaterialService = {
   async create(input: CreateMaterialInput, actorId: string, rights: CostRights) {
     if (input.unitCost !== undefined && !rights.canSetCost) throw Errors.forbidden(COST_REFUSED);
     const sku = input.sku.trim();
-    const name = input.name.trim();
     // Blank or past the limits is refused by the route; a direct caller is held to the same (F18-3).
-    if (!sku || !name) throw Errors.validation('Give the item a SKU and a name', { field: !sku ? 'sku' : 'name' });
+    if (!sku) throw Errors.validation('Give the item a SKU', { field: 'sku' });
+    if (sku.length > SKU_MAX) throw Errors.validation(`A SKU is at most ${SKU_MAX} characters`, { field: 'sku' });
+    const name = checkName(input.name);
     await checkSkuFree(sku, prisma);
     const serialNumber = input.serialNumber?.trim() || null;
     if (serialNumber) await checkSerial(serialNumber, input.category);
@@ -223,9 +245,8 @@ export const MaterialService = {
     const pack = checkPack(input.packSize, input.packLabel, unit.kind);
 
     const created = await prisma.$transaction(async (tx) => {
-      // Two items whose codes differ only in capitals are one item twice: hold the
-      // codes while this one is checked and added, so two adds can't both pass (F18-3).
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:material-sku'))`;
+      // Hold the codes while this one is checked and added, so two adds can't both pass (F18-3).
+      await lockMaterialSkus(tx);
       await checkSkuFree(sku, tx);
       const material = await tx.material.create({
         data: {
@@ -272,9 +293,7 @@ export const MaterialService = {
     const data: Prisma.MaterialUncheckedUpdateInput = {};
     if (projectNumber !== undefined) data.projectNumber = projectNumber;
     if (input.name !== undefined) {
-      const name = input.name.trim();
-      if (!name) throw Errors.validation('Give the item a name', { field: 'name' });
-      data.name = name;
+      data.name = checkName(input.name);
     }
     if (input.description !== undefined) data.description = input.description;
     // A unit sent unchanged is kept as it is, so an item still on a unit marked

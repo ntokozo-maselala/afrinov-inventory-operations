@@ -31,6 +31,8 @@ export function PriceDialog({ material, onClose, onSaved }: PriceDialogProps) {
     const text = cost.trim().replace(',', '.');
     const value = text === '' ? null : Number(text);
     if (value !== null && !(Number.isFinite(value) && value >= 0)) return setProblem({ field: 'cost', text: 'Unit cost must be 0 or more, in rand.' });
+    // The price is kept to 4 decimal places, so one with more would be saved as something else.
+    if (value !== null && !/^\d*(\.\d{0,4})?$/.test(text)) return setProblem({ field: 'cost', text: 'Unit cost takes up to 4 decimal places.' });
     const before = hasPrice(material.unitCost) ? Number(material.unitCost) : null;
     if (value === before) return setProblem({ field: 'cost', text: 'That is the price already.' });
     if (!reason.trim()) return setProblem({ field: 'reason', text: 'Say why the unit cost changed.' });

@@ -5,7 +5,7 @@ import { useAuth } from '../auth';
 import { NoAccess } from './NoAccess';
 import { reportsFallback } from '../lib/clientRole';
 
-export function NoCatalogueAccess({ title }: { title: string }) {
+export function NoCatalogueAccess({ title, action = 'see the materials catalogue' }: { title: string; action?: string }) {
   const roles = useAuth().user?.roles;
-  return <NoAccess title={title} action="see the materials catalogue" section={reportsFallback(roles)} />;
+  return <NoAccess title={title} action={action} section={reportsFallback(roles)} />;
 }

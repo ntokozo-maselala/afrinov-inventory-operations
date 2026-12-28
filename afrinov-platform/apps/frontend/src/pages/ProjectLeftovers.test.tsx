@@ -38,6 +38,13 @@ beforeEach(() => {
 });
 
 describe('ProjectLeftovers page', () => {
+  it('tells a role that does not see stock so, and asks the server for nothing (F18-2)', async () => {
+    auth.roles = ['HR'];
+    renderPage();
+    expect(await screen.findByText('Your role cannot see the stock left over from projects')).toBeInTheDocument();
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
   it('lists what is left, with where it is and its value', async () => {
     renderPage();
     expect(await screen.findByText('Pipe 150NB')).toBeInTheDocument();
