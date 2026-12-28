@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=08be0b834e69 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=1774abbf7ade -->
 
 # Documentation Change Log
 
@@ -15,6 +15,7 @@
 
 | Date | Document(s) | Change | Author |
 |---|---|---|---|
+| 2026-12-28 | `00-governance/decision-log.md`, `04-processes/purchase-order-lifecycle.md`, `08-api/authorization.md`, `AGENTS.md` | ADR-092: the Director stands in for every role (migration 123): every permission but managing users, settings and the audit log, and, until the quality branch is in, Quality's work; and a stand-in on the Procurement Manager's signature, never giving both signatures of one order. | Engineering |
 | 2026-12-28 | `00-governance/decision-log.md`, `04-processes/purchase-order-lifecycle.md`, `08-api/authorization.md`, `09-frontend/page-inventory.md`, `AGENTS.md` | ADR-091: the Procurement Manager does all of Procurement (migration 122): the buyer's permissions, Stores orders and sight of deliveries, but not booking stock in. Nobody signs an order they raised, so one the Procurement Manager raises is signed by the CEO or the Workshop Manager standing in. | Engineering |
 | 2026-12-28 | `00-governance/decision-log.md`, `07-data/database-schema.md`, `AGENTS.md` | ADR-090: who stands in for whom is one list (`src/shared/stand-ins.ts`), read by project issue approval, order signing and time approval, with the same people as before; an approval, return or reopening of a working day or job card keeps whether the decider stood in (migration 121), shown as "(standing in)" on Timesheets, Job cards and the Excel. ADR-089 is left for the quality branch's flow test. | Engineering |
 | 2026-12-22 | `00-governance/` (decision log, assumptions register, this log), `06-system-architecture/` (overview, modules, deployment, integration, observability, system context), `10-security/secrets-management.md`, `12-operations/` (alerting, backup and recovery, CI/CD, deployment, disaster recovery, environments, monitoring, reverse proxy), `13-project-management/release-process.md` | ADR-088 (OPS-01), merged as PR #256: the API can email its own alerts through Microsoft Graph (with all five email settings; with none it logs them; some but not all stops it at start), an Azure availability test is to watch `/api/v1/health/ready` from outside once a server exists, and releases, rollback and restore go through `apps/backend/ops/`. RPO 24 hours and RTO one working day agreed (A-15 confirmed). The architecture pages now name the backup service, the production Compose file, nginx, the recommended Azure server (not yet made) and the three operational connections (Microsoft Graph, Azure Blob storage, the Azure availability test); reverse-proxy.md's example set nginx's root to `/srv/afrinov/frontend/dist`, but the build is copied into `/srv/afrinov/frontend` itself (the guide and `deploy.sh`), so the root is now `/srv/afrinov/frontend`. The Docker build context now leaves out `apps/backend/secrets/` and backup copies, which it had been copying into the backend image (`secrets-management.md`). | Engineering |

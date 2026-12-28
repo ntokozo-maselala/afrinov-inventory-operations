@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=efffe50a2dce -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=00ee072bb302 -->
 
 # Process: Purchase Order Lifecycle
 
@@ -114,7 +114,9 @@ An order is signed by role, according to its value in rand excluding VAT
 | Stores order, at any value | Procurement Manager |
 
 - The CEO or Workshop Manager may sign either step of a project order in place
-  of its usual signer, and the Workshop Manager a Stores order. Stand-ins may
+  of its usual signer, and the Workshop Manager a Stores order. The Director may
+  sign the Procurement Manager's step of either kind in their place (ADR-092),
+  and then not the Director's step too. Stand-ins may
   sign at any time; the signature and the Activity record that one did.
 - Nobody signs an order they raised, and nobody signs one twice; the Director's step waits for the Manager's. The Procurement Manager raises orders of both kinds too (ADR-091): one they raise is signed by the CEO or the Workshop Manager standing in, a Stores order by the Workshop Manager.
   Admin signs only by holding one of these roles.

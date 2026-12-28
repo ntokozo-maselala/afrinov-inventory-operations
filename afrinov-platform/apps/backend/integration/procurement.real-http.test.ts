@@ -486,13 +486,11 @@ describe('receiving stock over real HTTP', () => {
       const signed = await manager<{ status: string }>('POST', `/purchase-orders/${small}/approve`);
       expect([signed.status, signed.body.status]).toEqual([200, 'APPROVED']);
 
-      // The Director waits for the Manager, and only then sees the order.
+      // The Director may stand in for the Manager (ADR-092): offered the first step, which they leave to the Manager here.
       const waiting = async (who: typeof api) => (await who<Array<{ id: string }>>('GET', '/purchase-orders?awaitingMyApproval=true')).body.map((p) => p.id);
-      expect(await waiting(director)).not.toContain(large);
+      expect(await waiting(director)).toContain(large);
       expect(await waiting(manager)).toContain(large);
-      const early = await director<{ error: { message: string } }>('POST', `/purchase-orders/${large}/approve`);
-      expect(early.status).toBe(403);
-      expect(early.body.error.message).toMatch(/^The Procurement Manager signs this order first/);
+      expect((await director<{ canApprove: boolean; next: { step: string } }>('GET', `/purchase-orders/${large}/approval`)).body).toMatchObject({ canApprove: true, next: { step: 'MANAGER' } });
 
       const first = await manager<{ status: string }>('POST', `/purchase-orders/${large}/approve`);
       expect([first.status, first.body.status]).toEqual([200, 'PENDING_APPROVAL']);
@@ -877,13 +875,13 @@ describe('receiving stock over real HTTP', () => {
 
     // Phase 4: every role end to end.
     // Who signs which kind of order (po-approval.ts).
-    it('has the Procurement Manager sign both kinds, the Director only project orders, and the store neither', async () => {
+    it('has the Procurement Manager sign both kinds, the CEO only project orders, and the store neither', async () => {
       const approvalKey = '/settings/purchaseOrders.requireApprovalBeforeProcessing';
       const approvalWas = (await api<{ value: boolean }>('GET', approvalKey)).body.value;
       expect((await api('PUT', approvalKey, { value: true })).status).toBe(200);
       try {
         const manager = await as('PROCUREMENT_MANAGER');
-        const director = await as('DIRECTOR');
+        const ceo = await as('CEO');
         const workshop = await as('WORKSHOP_MANAGER');
         const raiseStores = async () => {
           const made = await storeman<{ id: string }>('POST', '/purchase-orders', storesOrder());
@@ -897,12 +895,12 @@ describe('receiving stock over real HTTP', () => {
         const waiting = async (who: typeof api) => (await who<Array<{ id: string }>>('GET', '/purchase-orders?awaitingMyApproval=true')).body.map((o) => o.id);
         expect(await waiting(manager)).toEqual(expect.arrayContaining([store, project.body.id]));
         expect(await waiting(storeman)).not.toContain(store);
-        expect(await waiting(director)).not.toContain(store);
+        expect(await waiting(ceo)).not.toContain(store);
 
-        // The store raises its orders and doesn't sign them; the Director doesn't even find one.
+        // The store raises its orders and doesn't sign them; the CEO doesn't even find one.
         expect((await storeman('POST', `/purchase-orders/${store}/approve`)).status).toBe(403);
         expect((await storeman('POST', `/purchase-orders/${project.body.id}/approve`)).status).toBe(403);
-        expect((await director('POST', `/purchase-orders/${store}/approve`)).status).toBe(404);
+        expect((await ceo('POST', `/purchase-orders/${store}/approve`)).status).toBe(404);
         // Those who only sign Stores orders can't change them.
         expect((await workshop('PATCH', `/purchase-orders/${store}`, { notes: 'x' })).status).toBe(403);
 

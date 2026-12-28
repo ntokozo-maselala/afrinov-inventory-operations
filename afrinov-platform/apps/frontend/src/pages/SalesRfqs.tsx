@@ -57,6 +57,7 @@ export function SalesRfqStatusBadge({ status }: { status: SalesRfqStatus }) {
 }
 
 export function SalesRfqs() {
+  const { user } = useAuth();
   const { hasPermission } = usePermissions();
   const canManage = hasPermission('sales:manage');
   const canApprove = hasPermission('sales:approve');
@@ -65,7 +66,9 @@ export function SalesRfqs() {
   const [params, setParams] = useSearchParams();
   const rawStatus = params.get('status');
   // The Director lands on what waits for them; Sales on what it still has in hand.
-  const defaultStatus = canApprove && !canManage ? 'PENDING_APPROVAL' : IN_HAND;
+  // The Director, who may raise one too in Sales's place (ADR-092), still lands there.
+  const director = (user?.roles ?? []).some((r) => r.toUpperCase() === 'DIRECTOR');
+  const defaultStatus = canApprove && (!canManage || director) ? 'PENDING_APPROVAL' : IN_HAND;
   const status = rawStatus === null ? defaultStatus : rawStatus === 'all' ? '' : rawStatus;
   const statuses = status ? status.split(',') : [];
   const setStatus = (v: string) => setParams((p) => { if (v === defaultStatus) p.delete('status'); else p.set('status', v || 'all'); return p; }, { replace: true });

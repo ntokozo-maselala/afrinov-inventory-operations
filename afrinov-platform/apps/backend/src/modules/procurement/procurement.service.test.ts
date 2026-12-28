@@ -898,9 +898,6 @@ describe('PurchaseOrderService signing an order', () => {
   it('needs the Manager, then the Director, from exactly R200 000', async () => {
     const { PurchaseOrderService } = await import('./procurement.service.js');
     const id = await submitted(200000);
-    await expect(PurchaseOrderService.approve(id, 'u-sb')).rejects.toMatchObject({
-      statusCode: 403, message: 'The Procurement Manager signs this order first. Ask Ona Moloane, Second Manager, Chief Executive or Workshop Boss to sign it.',
-    });
     expect(await PurchaseOrderService.approve(id, 'u-ona')).toMatchObject({ status: 'PENDING_APPROVAL' });
     expect(db.audit.filter((a) => a.action === 'PO_SIGN')).toMatchObject([{ actorId: 'u-ona', after: { status: 'PENDING_APPROVAL', step: 'MANAGER', standIn: false } }]);
     // Only now does it take the small print, once the last signature is in.
@@ -939,7 +936,7 @@ describe('PurchaseOrderService signing an order', () => {
   it('signs a Stores order with the Procurement Manager or Workshop Manager alone, at any value', async () => {
     const { PurchaseOrderService } = await import('./procurement.service.js');
     const big = await submitted(5000000, { stores: true });
-    await expect(PurchaseOrderService.approve(big, 'u-ceo')).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/Ask Ona Moloane, Second Manager or Workshop Boss to sign it\.$/) });
+    await expect(PurchaseOrderService.approve(big, 'u-ceo')).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/Ask Ona Moloane, Second Manager, Simbongile Bantubani or Workshop Boss to sign it\.$/) });
     expect(await PurchaseOrderService.approve(big, 'u-ona')).toMatchObject({ status: 'APPROVED' });
     const other = await submitted(1000, { stores: true });
     expect(await PurchaseOrderService.approve(other, 'u-ws')).toMatchObject({ status: 'APPROVED' });
@@ -1021,9 +1018,10 @@ describe('PurchaseOrderService signing an order', () => {
       canApprove: true, reason: null, randValue: '300000.00', net: '345000.00',
       steps: [{ step: 'MANAGER', signature: null }, { step: 'DIRECTOR', signature: null }],
       next: { step: 'MANAGER', label: 'Procurement Manager' },
-      approvers: [{ name: 'Ona Moloane', standIn: false }, { name: 'Second Manager', standIn: false }, { name: 'Chief Executive', standIn: true }, { name: 'Workshop Boss', standIn: true }],
+      approvers: [{ name: 'Ona Moloane', standIn: false }, { name: 'Second Manager', standIn: false }, { name: 'Chief Executive', standIn: true }, { name: 'Simbongile Bantubani', standIn: true }, { name: 'Workshop Boss', standIn: true }],
     });
-    expect(await PurchaseOrderService.approval(id, 'u-sb')).toMatchObject({ canApprove: false, reason: 'The Procurement Manager signs this order first.' });
+    // The Director may stand in for the Manager (ADR-092).
+    expect(await PurchaseOrderService.approval(id, 'u-sb')).toMatchObject({ canApprove: true, reason: null, next: { step: 'MANAGER' } });
     expect(await PurchaseOrderService.approval(id, 'user-1')).toMatchObject({ canApprove: false, reason: null });
     await PurchaseOrderService.approve(id, 'u-ona');
     expect(await PurchaseOrderService.approval(id, 'u-ona')).toMatchObject({ canApprove: false, reason: expect.stringMatching(/^You have already signed/) });
@@ -1032,7 +1030,7 @@ describe('PurchaseOrderService signing an order', () => {
     expect(asDirector.approvers.map((a) => a.name)).toEqual(['Simbongile Bantubani', 'Chief Executive', 'Workshop Boss']);
   });
 
-  it('lists only what is waiting on this person: the Director sees an order once the Manager has signed', async () => {
+  it('lists only what is waiting on this person: the Director standing in for the Manager, then for their own step once the Manager has signed', async () => {
     const { PurchaseOrderService } = await import('./procurement.service.js');
     const newer = await submitted(1000);
     const older = await submitted(2000);
@@ -1044,11 +1042,12 @@ describe('PurchaseOrderService signing an order', () => {
     await PurchaseOrderService.submit(unpriced.id, 'user-1');
 
     expect((await PurchaseOrderService.awaitingApproval('u-ona')).map((p) => p.id)).toEqual([older, newer, big]);
-    expect(await PurchaseOrderService.awaitingApproval('u-sb')).toEqual([]);
+    expect((await PurchaseOrderService.awaitingApproval('u-sb')).map((p) => p.id)).toEqual([older, newer, big]);
+    expect(await PurchaseOrderService.awaitingApproval('u-ceo', 'stores')).toEqual([]);
     expect(await PurchaseOrderService.awaitingApproval('user-1')).toEqual([]);
     await PurchaseOrderService.approve(big, 'u-ona');
     expect((await PurchaseOrderService.awaitingApproval('u-ona')).map((p) => p.id)).toEqual([older, newer]);
-    expect((await PurchaseOrderService.awaitingApproval('u-sb')).map((p) => p.id)).toEqual([big]);
+    expect((await PurchaseOrderService.awaitingApproval('u-sb')).map((p) => p.id)).toEqual([older, newer, big]);
   });
 
   it("gives each signer only their own kind's orders", async () => {
@@ -1058,7 +1057,7 @@ describe('PurchaseOrderService signing an order', () => {
     expect((await PurchaseOrderService.awaitingApproval('u-ws')).map((p) => p.id)).toEqual([stores]);
     expect(await PurchaseOrderService.awaitingApproval('u-ws', 'projects')).toEqual([]);
     const panel = await PurchaseOrderService.approval(stores, 'u-ona');
-    expect(panel.approvers.map((a) => a.id)).toEqual(['u-ona', 'user-2', 'u-ws']);
+    expect(panel.approvers.map((a) => a.id)).toEqual(['u-ona', 'user-2', 'u-sb', 'u-ws']);
   });
 
   it('starts the signing again when the money changes on an order part-signed', async () => {
@@ -1071,7 +1070,7 @@ describe('PurchaseOrderService signing an order', () => {
     await PurchaseOrderService.update({ id, linePrices: [{ lineId, unitPrice: 310000 }] }, 'user-1');
     expect(db.signatures).toEqual([]);
     expect(db.audit.at(-1)).toMatchObject({ action: 'UPDATE', after: { signaturesCleared: true } });
-    expect(await PurchaseOrderService.approval(id, 'u-sb')).toMatchObject({ canApprove: false, next: { step: 'MANAGER' } });
+    expect(await PurchaseOrderService.approval(id, 'u-sb')).toMatchObject({ canApprove: true, next: { step: 'MANAGER' }, steps: [{ step: 'MANAGER', signature: null }, { step: 'DIRECTOR', signature: null }] });
   });
 
   it('sends an approved order back for both signatures when an edit takes it to R200 000', async () => {
@@ -1266,7 +1265,7 @@ describe('PurchaseOrderService and signing your own order', () => {
     const { PurchaseOrderService } = await import('./procurement.service.js');
     const id = await raisedBy('u-ona');
     await expect(PurchaseOrderService.approve(id, 'u-ona')).rejects.toMatchObject({
-      statusCode: 403, message: 'You raised this order, so someone else must sign it. Ask Second Manager or Workshop Boss to sign it.',
+      statusCode: 403, message: 'You raised this order, so someone else must sign it. Ask Second Manager, Simbongile Bantubani or Workshop Boss to sign it.',
     });
     expect(db.pos.get(id)!.status).toBe('PENDING_APPROVAL');
     expect(db.signatures).toEqual([]);
@@ -1277,6 +1276,7 @@ describe('PurchaseOrderService and signing your own order', () => {
     const { PurchaseOrderService } = await import('./procurement.service.js');
     db.users.delete('user-2');
     db.users.delete('u-ws');
+    db.users.delete('u-sb');
     const id = await raisedBy('u-ona');
     await expect(PurchaseOrderService.approve(id, 'u-ona')).rejects.toMatchObject({
       statusCode: 403, message: 'You raised this order, so someone else must sign it. Nobody else holds that role yet: an admin can assign it to another user under Settings → Users.',
@@ -1289,7 +1289,7 @@ describe('PurchaseOrderService and signing your own order', () => {
     const other = await raisedBy('user-1');
     const panel = await PurchaseOrderService.approval(own, 'u-ona');
     expect(panel).toMatchObject({ canApprove: false, reason: 'You raised this order, so someone else must sign it.' });
-    expect(panel.approvers.map((a) => a.id)).toEqual(['user-2', 'u-ws']);
+    expect(panel.approvers.map((a) => a.id)).toEqual(['user-2', 'u-sb', 'u-ws']);
     expect((await PurchaseOrderService.awaitingApproval('u-ona')).map((x) => x.id)).toEqual([other]);
   });
 });

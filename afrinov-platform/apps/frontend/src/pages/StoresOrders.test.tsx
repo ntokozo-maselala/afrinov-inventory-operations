@@ -98,7 +98,7 @@ describe('Order stock', () => {
     expect(await screen.findByRole('link', { name: /New order/ })).toBeInTheDocument();
   });
 
-  it.each(['PROCUREMENT', 'APPROVER', 'DIRECTOR', 'CEO'])("keeps the store's orders from a %s", async (role) => {
+  it.each(['PROCUREMENT', 'APPROVER', 'CEO'])("keeps the store's orders from a %s", async (role) => {
     auth.roles = [role];
     page();
     expect(await screen.findByText(/Your role cannot see the store's orders/)).toBeInTheDocument();

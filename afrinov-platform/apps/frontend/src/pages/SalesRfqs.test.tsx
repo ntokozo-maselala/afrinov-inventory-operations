@@ -129,14 +129,14 @@ describe('Sales RFQ list', () => {
     expect(screen.getByRole('link', { name: /New Sales RFQ/ })).toBeInTheDocument();
   });
 
-  it('lands the Director on what waits for their approval, with no way to raise one', async () => {
+  it('lands the Director on what waits for their approval, raising one only standing in for Sales (ADR-092)', async () => {
     auth.roles = ['DIRECTOR'];
     renderAt('/sales-rfqs');
     const table = await screen.findByRole('table', { name: 'Sales RFQs' });
     expect(within(table).queryByRole('link', { name: 'AFRI-02A-1469-02-01' })).not.toBeInTheDocument();
     expect(within(table).getByRole('link', { name: 'AFRI-02A-1469-02-02' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Waiting for my approval' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /New Sales RFQ/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /New Sales RFQ/ })).toBeInTheDocument();
   });
 });
 
@@ -460,7 +460,7 @@ describe('Sales RFQ form', () => {
   });
 
   it('is not for a senior manager', async () => {
-    auth.roles = ['DIRECTOR'];
+    auth.roles = ['CEO'];
     renderAt('/sales-rfqs/new');
     expect(await screen.findByText(/cannot raise Sales RFQs/i)).toBeInTheDocument();
   });

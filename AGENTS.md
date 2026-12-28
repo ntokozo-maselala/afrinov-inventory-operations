@@ -342,7 +342,11 @@ Use these forms; the older spellings still work but are deprecated or removed.
   screens name them "(standing in)". No stand-in approves their own work. The
   Procurement Manager does all of Procurement, the buyer's work and Stores
   orders included, and sees deliveries but books none in (ADR-091, migration
-  122): an order they raise is signed by a stand-in.
+  122): an order they raise is signed by a stand-in. The Director stands in
+  for every role (ADR-092, migration 123): every permission but Admin's own
+  (`DIRECTOR_LEAVES`, which also holds Quality's work until the quality
+  branch is in), and a stand-in in every duty but the countersignature, which
+  is theirs.
 - **A quality plan changes only as a draft (ADR-049).** A project's Quality
   Control Plan is drafted from `quality/qcp-template.ts`, edited while a
   draft by the Quality Engineer or the Workshop Manager (or anyone holding
@@ -406,7 +410,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 122 (the Procurement Manager buys, ADR-091), 121 (stand-ins on time, ADR-090), 109, 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 123 (the Director stands in, ADR-092), 122 (the Procurement Manager buys, ADR-091), 121 (stand-ins on time, ADR-090), 109, 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
   82, 81, 80, 77; 107, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
   `QualityRecordKind` type, so after 80 is put back run 83, 93 and 96 again for its later values.
 - **The data pack is generated, never uploaded (ADR-052).** `DataPackService`

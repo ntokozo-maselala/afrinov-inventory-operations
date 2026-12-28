@@ -24,12 +24,12 @@ export const DUTIES = {
   approveProjectIssue: { usual: 'WORKSHOP_MANAGER', standIns: ['DIRECTOR'] },
   /** Approving a working day or a job card, or sending one back (ADR-060, ADR-073). */
   approveTime: { usual: 'WORKSHOP_MANAGER', standIns: ['DIRECTOR'] },
-  /** A project order's first signature. */
-  signProjectOrder: { usual: 'PROCUREMENT_MANAGER', standIns: ['CEO', 'WORKSHOP_MANAGER'] },
+  /** A project order's first signature. The Director may stand in (ADR-092), never also giving the second. */
+  signProjectOrder: { usual: 'PROCUREMENT_MANAGER', standIns: ['CEO', 'WORKSHOP_MANAGER', 'DIRECTOR'] },
   /** A project order's second signature, from the Director's threshold up. */
   countersignProjectOrder: { usual: 'DIRECTOR', standIns: ['CEO', 'WORKSHOP_MANAGER'] },
-  /** A Stores order's one signature. */
-  signStoresOrder: { usual: 'PROCUREMENT_MANAGER', standIns: ['WORKSHOP_MANAGER'] },
+  /** A Stores order's one signature; the Director may stand in (ADR-092). */
+  signStoresOrder: { usual: 'PROCUREMENT_MANAGER', standIns: ['WORKSHOP_MANAGER', 'DIRECTOR'] },
 } as const satisfies Record<string, Duty>;
 
 export interface Acting {

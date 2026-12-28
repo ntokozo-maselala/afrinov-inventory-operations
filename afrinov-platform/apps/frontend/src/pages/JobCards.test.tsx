@@ -530,7 +530,8 @@ describe('Job cards', () => {
   it('shows the Director who is busy, with overtime beside unallocated hours', async () => {
     auth.roles = ['DIRECTOR'];
     show();
-    expect(screen.queryByRole('tab', { name: 'Clock times' })).not.toBeInTheDocument();
+    // The Director stands in for HR too (ADR-092).
+    expect(await screen.findByRole('tab', { name: 'Clock times' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Day' }));
     expect(await screen.findByText('Overtime on a day with unallocated hours')).toBeInTheDocument();
     expect(screen.getByText('7 days unallocated')).toBeInTheDocument();

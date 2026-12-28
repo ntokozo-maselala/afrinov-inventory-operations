@@ -131,21 +131,23 @@ function statusLabel(s: POStatus): string {
 // order and the store controller's on a Stores order (F11-2).
 const STEP_HOLDERS: Partial<Record<POStatus, string[]>> = {
   APPROVED: ['PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER'],
-  PARTIALLY_RECEIVED: ['STORE_CONTROLLER'],
-  RECEIVED: ['STORE_CONTROLLER'],
+  PARTIALLY_RECEIVED: ['STORE_CONTROLLER', 'DIRECTOR'],
+  RECEIVED: ['STORE_CONTROLLER', 'DIRECTOR'],
 };
 const OWN_STEPS: POStatus[] = ['DRAFT', 'PENDING_APPROVAL', 'CLOSED'];
-// The Procurement Manager does all of Procurement, the buyer's steps and Stores orders included (migration 122).
+// The Procurement Manager does all of Procurement, the buyer's steps and Stores orders included (migration 122);
+// the Director stands in for each (ADR-092).
 const OWNER: Record<OrderKind, { roles: string[]; label: string }> = {
-  projects: { roles: ['PROCUREMENT', 'PROCUREMENT_MANAGER'], label: 'Buyer' },
-  stores: { roles: ['STORE_CONTROLLER', 'PROCUREMENT_MANAGER'], label: 'Store Controller' },
+  projects: { roles: ['PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR'], label: 'Buyer' },
+  stores: { roles: ['STORE_CONTROLLER', 'PROCUREMENT_MANAGER', 'DIRECTOR'], label: 'Store Controller' },
 };
 function stepHolders(step: POStatus, kind: OrderKind): string[] {
   return OWN_STEPS.includes(step) ? OWNER[kind].roles : STEP_HOLDERS[step] ?? [];
 }
 const SIGNATURE_LABEL: Record<string, string> = { MANAGER: 'Procurement Manager', DIRECTOR: 'Director' };
 const SIGNATURE_ROLE: Record<string, string> = { MANAGER: 'PROCUREMENT_MANAGER', DIRECTOR: 'DIRECTOR' };
-const STAND_IN_ROLES = ['CEO', 'WORKSHOP_MANAGER'];
+// The Director stands in on the Procurement Manager's step too (ADR-092).
+const STAND_IN_ROLES = ['CEO', 'WORKSHOP_MANAGER', 'DIRECTOR'];
 
 /** Whether someone with these roles holds the step's role. */
 export function holdsStep(step: POStatus, roles: string[] | undefined, kind: OrderKind = 'projects'): boolean {

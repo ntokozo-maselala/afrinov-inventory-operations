@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=61cb3f159951 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=84d48a84610e -->
 
 # Architecture & Product Decision Log
 
@@ -3495,3 +3495,37 @@ small team needed two people for every order even when the manager was there.
 **Consequences:** Orders the Procurement Manager raises wait for the CEO or the
 Workshop Manager, so each needs to be on hand. Nobody else's access changes.
 Rolled back by `prisma/rollbacks/20260101000122_procurement_manager_buys.sql`.
+
+### ADR-092 — The Director stands in for every role
+**Date:** 2026-12-28 · **Status:** Accepted · Builds on ADR-030, ADR-043, ADR-060, ADR-090 and ADR-091
+
+**Context:** The owner wants the Director able to do any role's work when it
+needs doing, not only their own (Role Access and Permissions, 28 Dec 2026).
+The Director held twelve permissions and stood in for the Workshop Manager on
+project issues and time only.
+
+**Decision (owner, 28 Dec 2026):**
+- **Every permission but Admin's own** (migration 123): managing users,
+  settings and the audit log stay with Admin, kept apart by the owner. The
+  Director raises and receives orders, issues and counts stock, keeps suppliers,
+  locations and recipients, raises Sales RFQs, records time and loads clock
+  times, as the roles that usually do.
+- **A stand-in on the Procurement Manager's signature** (`DUTIES` in
+  `stand-ins.ts`): on project and Stores orders, marked as standing in. On an
+  order over the threshold, the Director who signs the Manager's step can't
+  also give the Director's: the CEO or the Workshop Manager countersigns.
+- **The safeguards bind the Director as the role they stand in for:** nobody
+  approves their own work or signs an order they raised, two signatures come
+  from two people, column C of a quality plan stays with the client, and
+  someone always holds Admin. No check that the usual person is away.
+- **Quality waits for the quality branch.** `manage:quality` and
+  `contribute:quality`, and the Director in Quality's role checks
+  (raising and approving records, the data pack index), change code the open
+  quality control pull request rewrites, so they follow it. The Director keeps
+  `view:quality` and approving plans by role (ADR-055).
+
+**Consequences:** The Director's lists grow: orders waiting on the Procurement
+Manager now wait on them too, and Sales RFQs and the store's pages open for
+them. A Director who loads a day's clock times may still approve it; nothing
+relates the two, as nothing did for HR. Rolled back by
+`prisma/rollbacks/20260101000123_director_stands_in.sql`, with the code.

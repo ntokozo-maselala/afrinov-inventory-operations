@@ -103,6 +103,16 @@ export type PermissionCodeValue = (typeof PermissionCode)[keyof typeof Permissio
 
 export const ALL_PERMISSION_CODES: PermissionCodeValue[] = Object.values(PermissionCode);
 
+/**
+ * What the Director doesn't hold (ADR-092). Admin's own, kept apart by the
+ * owner: users, settings and the audit log. And Quality's work, which waits
+ * for the quality branch, where the services' role checks are rewritten.
+ */
+export const DIRECTOR_LEAVES: readonly PermissionCodeValue[] = [
+  PermissionCode.ManageUsers, PermissionCode.ManageSettings, PermissionCode.ViewAuditLog,
+  PermissionCode.ManageQuality, PermissionCode.ContributeQuality,
+];
+
 export const RolePermissions: Record<string, PermissionCodeValue[]> = {
   ADMIN: [
     ...ALL_PERMISSION_CODES,
@@ -172,9 +182,9 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
     PermissionCode.OrderStoresStock,
     // Sees deliveries; booking stock in (receive:inventory) stays with the store.
     PermissionCode.ViewGoodsReceipt],
-  DIRECTOR: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ApproveSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports,
-    // Project Control (ADR-060): budgets and spend, accepting a budget, and standing in to approve a day.
-    PermissionCode.ViewProjectBudget, PermissionCode.AcceptProjectBudget, PermissionCode.ApproveTime, PermissionCode.ViewTime, PermissionCode.ViewWorkload],
+  // The Director stands in for every role (ADR-092, migration 123): every permission but Admin's own and,
+  // until the quality branch is in, Quality's work. Duties kept to a role read stand-ins.ts as well.
+  DIRECTOR: ALL_PERMISSION_CODES.filter((c) => !DIRECTOR_LEAVES.includes(c)),
   CEO: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports,
     PermissionCode.ViewProjectBudget, PermissionCode.ViewTime, PermissionCode.ViewWorkload],
   WORKSHOP_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ManageLabourRates, PermissionCode.ViewQuality, PermissionCode.ContributeQuality, PermissionCode.ViewReports,

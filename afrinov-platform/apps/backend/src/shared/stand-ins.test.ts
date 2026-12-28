@@ -28,11 +28,19 @@ describe('stand-ins (ADR-090)', () => {
     expect(holdersOf(duty)).toEqual(['WORKSHOP_MANAGER', 'DIRECTOR', 'CEO']);
   });
 
-  it('keeps who covers whom as it was before the rule was shared', () => {
+  it('lists who covers whom: as before the rule was shared, and the Director for the Procurement Manager (ADR-092)', () => {
     expect(holdersOf(DUTIES.approveProjectIssue)).toEqual(['WORKSHOP_MANAGER', 'DIRECTOR']);
     expect(holdersOf(DUTIES.approveTime)).toEqual(['WORKSHOP_MANAGER', 'DIRECTOR']);
-    expect(holdersOf(DUTIES.signProjectOrder)).toEqual(['PROCUREMENT_MANAGER', 'CEO', 'WORKSHOP_MANAGER']);
+    expect(holdersOf(DUTIES.signProjectOrder)).toEqual(['PROCUREMENT_MANAGER', 'CEO', 'WORKSHOP_MANAGER', 'DIRECTOR']);
     expect(holdersOf(DUTIES.countersignProjectOrder)).toEqual(['DIRECTOR', 'CEO', 'WORKSHOP_MANAGER']);
-    expect(holdersOf(DUTIES.signStoresOrder)).toEqual(['PROCUREMENT_MANAGER', 'WORKSHOP_MANAGER']);
+    expect(holdersOf(DUTIES.signStoresOrder)).toEqual(['PROCUREMENT_MANAGER', 'WORKSHOP_MANAGER', 'DIRECTOR']);
+  });
+});
+
+describe('The Director stands in for every role (ADR-092)', () => {
+  it('may do every duty, as themselves only on the countersignature', () => {
+    for (const [name, duty] of Object.entries(DUTIES)) {
+      expect(actingAs(duty, ['DIRECTOR']), name).toEqual({ standIn: name !== 'countersignProjectOrder' });
+    }
   });
 });
