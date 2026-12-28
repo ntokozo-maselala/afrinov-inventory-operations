@@ -28,11 +28,15 @@ const RULES: Rule[] = [
   { method: 'GET', path: new RegExp(`^${P}/quality-plans$`) },
   { method: 'GET', path: new RegExp(`^${P}/quality-plans/(?!waiting$|template$)[^/]+(/print)?$`) },
   { method: 'GET', path: new RegExp(`^${P}/projects/([^/]+)/quality-plans$`) },
+  // ADR-085: the hand-signed scan of a plan they see; the route checks the project.
+  { method: 'GET', path: new RegExp(`^${P}/quality-plan-signed-copies/[^/]+$`) },
   // The project's name and client, for the plan's page: only a project they were given.
   // The fence reads the raw path, so it decodes once, as the router does for the route (QA-02).
   { method: 'GET', path: new RegExp(`^${P}/projects/([^/]+)$`), project: (m) => decodedOnce(m[1]!) },
-  // Signing column C, and taking back their own clearance.
+  // Signing column C, step by step or several at once (ADR-076, the project checked as they sign), and taking back
+  // their own clearance.
   { method: 'POST', path: new RegExp(`^${P}/quality-plan-steps/[^/]+/sign-offs$`) },
+  { method: 'POST', path: new RegExp(`^${P}/quality-plans/[^/]+/sign-offs$`) },
   { method: 'DELETE', path: new RegExp(`^${P}/quality-plan-steps/[^/]+/sign-offs/[ABC]$`) },
 ];
 

@@ -14,6 +14,8 @@ interface Plan { id: string; status: string; revision: number; stages: Array<{ s
 interface ProjectPlans { approved: Plan | null; draft: Plan | null }
 
 const STEP = 'Dye Pen Test';
+/** A file the server takes as a PDF: it is typed from its first bytes. */
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 
 test('a quality plan is approved and signed in all three columns, each by its own party', async ({ browser }) => {
   test.setTimeout(150_000);
@@ -48,6 +50,16 @@ test('a quality plan is approved and signed in all three columns, each by its ow
     const inForce = ok(await plans(), 200, 'plans after approval');
     expect(inForce.draft).toBeNull();
     expect(inForce.approved).toMatchObject({ id: draft.id, status: 'APPROVED', revision: 0 });
+
+    // The step names its verification document, so it is signed once a record of it is on the step (ADR-075):
+    // the Workshop Manager files the NDE report, with its file, through the API (filing isn't what is under test).
+    await expect(wm.page.getByRole('button', { name: 'Sign-off 1.1 column A' })).toBeDisabled();
+    const workshop = await apiAs(manager.email, manager.password);
+    closers.push(workshop.dispose);
+    const stepId = inForce.approved!.stages[0]!.steps[0]!.id;
+    const nde = ok(await workshop.api<{ id: string }>('POST', `/projects/${projectNumber}/quality-records`, { kind: 'DOCUMENT', section: 'OTHER', title: 'NDE report for step 1.1', stepId }), 201, 'NDE report');
+    ok(await workshop.api('POST', `/quality-records/${nde.id}/files`, PDF, { 'content-type': 'application/octet-stream', 'x-file-name': 'nde-report.pdf' }), 201, 'NDE report file');
+    await wm.page.reload();
 
     // Column A, by the Workshop Manager, with a remark of their own.
     await signColumn(wm.page, 'A', 'Weld prep checked on the floor');

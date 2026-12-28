@@ -6,9 +6,10 @@
 // - Single acting cylinder test and double acting cylinder test, on the
 //   Hydraulic Cylinder Test Report Sheet: the stroke test and the static
 //   pressure test. A cylinder passes only when every stroke cycle reaches the
-//   full stroke with no leakage (and, double acting, retracts as it should);
-//   the static pressure test holds with no pressure drop at all, no leakage and
-//   smooth rod movement; and every final check is YES.
+//   full stroke with no leakage; the static pressure test holds with no
+//   pressure drop at all, no leakage and smooth rod movement; and every final
+//   check is YES. A leakage or pressure drop written N/A on the sheet is
+//   entered N/A: it was not measured, and fails nothing (ADR-084).
 // - Mechanical seal test, on the Mechanical Seal Test Report Sheet: a low
 //   pressure water leak test. A seal passes only when it doesn't leak and every
 //   final check is YES.
@@ -20,8 +21,15 @@
 // A failed item is tested again until it passes (ADR-072). Each submission is an
 // attempt, kept as entered: its date, technician, Quality's verification and the
 // sheets tested in it. A retest takes only the items that failed; an item that
-// passed keeps its result and its date. The test is released once, after every
-// item has passed, and its print shows every attempt, the failed ones included.
+// passed keeps its result and its date.
+//
+// ADR-084: the test is run on the floor on a printed blank sheet, written up by
+// hand; the handwritten sheet of each attempt is uploaded and its figures
+// entered as written, N/A included where the sheet says N/A for a leakage or a
+// pressure drop. Once every item has passed, the Quality Engineer (the Workshop
+// Manager standing in) issues the Pressure Test Certificate, numbered
+// AFRI-PTC-<job>-001 on, which mirrors the handwritten sheet. The stroke test
+// keeps no Retracted column.
 
 export type TestType = 'SINGLE_ACTING' | 'DOUBLE_ACTING' | 'MECHANICAL_SEAL';
 export const TEST_TYPES: TestType[] = ['SINGLE_ACTING', 'DOUBLE_ACTING', 'MECHANICAL_SEAL'];
@@ -58,8 +66,13 @@ export const checksOf = (type: TestType): ReadonlyArray<readonly [FinalCheck, st
 /** The stroke test takes up to five cycles, as the sheet's rows. */
 export const MAX_CYCLES = 5;
 
-export interface StrokeCycle { extendPressure: string; strokeAchieved: string; leakage: boolean | null; retracted?: boolean | null; remarks: string }
-export interface StaticTest { testPressure: string; holdTime: string; pressureDrop: string; leakage: boolean | null; rodMovement: 'SMOOTH' | 'NOT_SMOOTH' | null }
+/** A cylinder's leakage as written on the sheet: Yes, No, or N/A (ADR-084); null until entered. */
+export type Leakage = boolean | 'NA' | null;
+/** What a pressure drop written N/A is kept as (ADR-084). */
+export const NOT_APPLICABLE = 'N/A';
+/** A cycle; `retracted` is kept only on a sheet entered before ADR-084, and judges nothing. */
+export interface StrokeCycle { extendPressure: string; strokeAchieved: string; leakage: Leakage; retracted?: boolean | null; remarks: string }
+export interface StaticTest { testPressure: string; holdTime: string; pressureDrop: string; leakage: Leakage; rodMovement: 'SMOOTH' | 'NOT_SMOOTH' | null }
 /** The mechanical seal's water pressure test (ADR-067): the hold time in minutes. */
 export interface WaterTest { testPressure: string; holdTime: string; leakage: boolean | null; remarks: string }
 
@@ -103,8 +116,14 @@ export function amountOf(value: unknown): number | null {
   return n !== null && n >= 0 ? n : null;
 }
 
-/** A cycle with anything entered in it, a retraction included. */
-export const usedCycle = (c: StrokeCycle | undefined) => !!c && !!(c.extendPressure || c.strokeAchieved || (c.leakage !== null && c.leakage !== undefined) || (c.retracted !== null && c.retracted !== undefined) || c.remarks);
+/** A cycle with anything entered in it. */
+export const usedCycle = (c: StrokeCycle | undefined) => !!c && !!(c.extendPressure || c.strokeAchieved || (c.leakage !== null && c.leakage !== undefined) || c.remarks);
+
+/** A pressure drop written N/A (ADR-084). */
+export const dropNotApplicable = (v: unknown) => typeof v === 'string' && v.trim().toUpperCase() === NOT_APPLICABLE;
+
+/** A leakage as the sheet writes it: Yes, No or N/A; blank until entered. */
+export const leakageText = (v: Leakage | undefined) => (v === true ? 'Yes' : v === false ? 'No' : v === 'NA' ? NOT_APPLICABLE : '');
 
 function judgeChecks(sheet: TestSheet, missing: string[], failures: string[]) {
   for (const [key, label] of checksOf(testTypeOf(sheet))) {
@@ -154,16 +173,14 @@ export function judge(sheet: TestSheet): { missing: string[]; failures: string[]
     if (c.leakage === null || c.leakage === undefined) missing.push(`${name}: whether cycle ${n} leaked`);
     if (stroke !== null && achieved !== null && achieved < stroke) failures.push(`cycle ${n} reached ${achieved} mm of the ${stroke} mm stroke`);
     if (c.leakage === true) failures.push(`cycle ${n} leaked`);
-    if (type === 'DOUBLE_ACTING') {
-      if (c.retracted === null || c.retracted === undefined) missing.push(`${name}: whether cycle ${n} retracted`);
-      if (c.retracted === false) failures.push(`cycle ${n} did not retract as it should`);
-    }
   });
   const s = sheet.staticTest ?? { testPressure: '', holdTime: '', pressureDrop: '', leakage: null, rodMovement: null };
   if (amountOf(s.testPressure) === null) missing.push(`${name}: the static test pressure`);
   if (!s.holdTime?.trim()) missing.push(`${name}: the hold time`);
-  const drop = amountOf(s.pressureDrop);
-  if (drop === null) missing.push(`${name}: the pressure drop (0 if none)`);
+  // ADR-084: a drop written N/A on the sheet was not measured, and fails nothing.
+  const dropNa = dropNotApplicable(s.pressureDrop);
+  const drop = dropNa ? null : amountOf(s.pressureDrop);
+  if (drop === null && !dropNa) missing.push(`${name}: the pressure drop (0 if none, or N/A)`);
   if (s.leakage === null || s.leakage === undefined) missing.push(`${name}: whether the static test leaked`);
   if (!s.rodMovement) missing.push(`${name}: the rod movement`);
   // ADR-065: the pressure must not drop at all.
@@ -177,8 +194,44 @@ export function judge(sheet: TestSheet): { missing: string[]; failures: string[]
 /** The signatures of the test (ADR-065): the technician's name as typed, Quality's on screen; the release is signed on paper. */
 export interface CylinderSignatures { technician?: { name: string; on: string }; verified?: { byId: string; by: string; at: string } }
 
-/** One attempt at the test (ADR-072): the sheets tested in it as submitted, who tested them and when, and Quality's verification. */
-export interface TestAttempt { number: number; technician: string; testDate: string; verified: { byId: string; by: string; at: string }; sheets: TestSheet[] }
+/**
+ * One attempt at the test (ADR-072): the sheets tested in it as submitted, who tested them and when, and Quality's
+ * verification; and the files of its handwritten sheet (ADR-084), none on an attempt submitted before.
+ */
+export interface TestAttempt { number: number; technician: string; testDate: string; verified: { byId: string; by: string; at: string }; sheets: TestSheet[]; sheetFiles?: string[] }
+
+/** Who may issue the certificate (ADR-084): the Quality Engineer, the Workshop Manager standing in. */
+export type CertifiedAs = 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER';
+/** The Pressure Test Certificate (ADR-084), issued once every item has passed. */
+/**
+ * A test's certificate (ADR-084). The order, item and drawing are kept as they stood when it was issued, so a later
+ * revision of the plan never changes an issued certificate; one issued before they were kept has none and reads the plan.
+ */
+export interface TestCertificate {
+  number: string; issuedAt: string; byId: string; by: string; as: CertifiedAs;
+  orderNumber?: string | null; item?: string | null; drawingNumber?: string | null;
+}
+
+/** The certificate of a test, if issued; a test closed before ADR-084 by its signed release has none. */
+export function certificateOf(fields: Record<string, unknown>): TestCertificate | null {
+  const c = fields.certificate as TestCertificate | undefined;
+  return c && typeof c === 'object' && typeof c.number === 'string' ? c : null;
+}
+
+/**
+ * The signed scans of a test's certificate: the signed copies uploaded once it is issued, which are not any attempt's
+ * handwritten sheet. The certificate is signed by hand (the Workshop Manager approves for release, the Quality Engineer
+ * certifies), and the latest scan goes in the data pack; until one is uploaded the test is a gap. A test with no
+ * certificate has none.
+ */
+export function certificateScans<F extends { id: string; signedCopy: boolean }>(fields: Record<string, unknown>, files: F[]): F[] {
+  if (!certificateOf(fields)) return [];
+  const sheets = new Set(attemptsOf(fields).flatMap((a) => a.sheetFiles ?? []));
+  return files.filter((f) => f.signedCopy && !sheets.has(f.id));
+}
+
+/** The certificate's number: AFRI-PTC-<job>-001, counted per project from 001 (ADR-084). */
+export const certificateNumber = (projectNumber: string, n: number) => `AFRI-PTC-${projectNumber.replace(/^AFRI-/i, '')}-${String(n).padStart(3, '0')}`;
 
 /**
  * A test's attempts. A test submitted before ADR-072 kept no attempts: once submitted, it is its one attempt; never

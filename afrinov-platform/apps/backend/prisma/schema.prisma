@@ -123,7 +123,13 @@ model User {
   createdQualityPlans     QualityPlan[]               @relation("QualityPlanCreatedBy")
   approvedQualityPlans    QualityPlan[]               @relation("QualityPlanApprovedBy")
   sentBackQualityPlans    QualityPlan[]               @relation("QualityPlanSentBackBy")
+  qualityPlanSignedCopies QualityPlanHandCopy[]
+  clientInvitesSent       QualityPlanClientInvite[]   @relation("ClientInviteSentBy")
+  clientInvitesAccepted   QualityPlanClientInvite[]   @relation("ClientInviteAcceptedBy")
+  clientInvitesRevoked    QualityPlanClientInvite[]   @relation("ClientInviteRevokedBy")
   qualitySignOffs         QualityPlanSignOff[]        @relation("QualitySignOffBy")
+  qualityStepSendBacks    QualityStepSendBack[]       @relation("QualityStepSentBackBy")
+  qualityStepsReturned    QualityStepSendBack[]       @relation("QualityStepReturnedTo")
   clientProjects          ClientProjectAccess[]       @relation("ClientProjectUser")
   clientProjectsGranted   ClientProjectAccess[]       @relation("ClientProjectGrantedBy")
   createdQualityRecords   QualityRecord[]             @relation("QualityRecordCreatedBy")
@@ -905,39 +911,113 @@ enum QualityCheck {
 }
 
 model QualityPlan {
-  id                String            @id @default(uuid())
-  projectNumber     String            @map("project_number")
+  id                String             @id @default(uuid())
+  projectNumber     String             @map("project_number")
   // 0 for the first; each revision adds one.
   revision          Int
-  status            QualityPlanStatus @default(DRAFT)
-  clientOrderNumber String?           @map("client_order_number")
+  status            QualityPlanStatus  @default(DRAFT)
+  clientOrderNumber String?            @map("client_order_number")
   item              String
   // As written on the plan ("90", "1 set").
   quantity          String?
-  drawingNumber     String?           @map("drawing_number")
-  drawingRevision   String?           @map("drawing_revision")
+  drawingNumber     String?            @map("drawing_number")
+  drawingRevision   String?            @map("drawing_revision")
   // Why this revision was made; null on revision 0.
-  revisionNote      String?           @map("revision_note")
-  createdById       String            @map("created_by_id")
-  createdAt         DateTime          @default(now()) @map("created_at")
-  updatedAt         DateTime          @updatedAt @map("updated_at")
-  approvedById      String?           @map("approved_by_id")
-  approvedAt        DateTime?         @map("approved_at")
+  revisionNote      String?            @map("revision_note")
+  createdById       String             @map("created_by_id")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  approvedById      String?            @map("approved_by_id")
+  approvedAt        DateTime?          @map("approved_at")
   // The latest send-back by the approver, with what to change (ADR-055).
-  sentBackNote      String?           @map("sent_back_note")
-  sentBackById      String?           @map("sent_back_by_id")
-  sentBackAt        DateTime?         @map("sent_back_at")
+  sentBackNote      String?            @map("sent_back_note")
+  sentBackById      String?            @map("sent_back_by_id")
+  sentBackAt        DateTime?          @map("sent_back_at")
+  // Signed in the system column by column (ADR-061), or by hand with its scan uploaded (ADR-085).
+  signing           QualityPlanSigning @default(SYSTEM)
 
-  project    Project           @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
-  createdBy  User              @relation("QualityPlanCreatedBy", fields: [createdById], references: [id])
-  approvedBy User?             @relation("QualityPlanApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
-  sentBackBy User?             @relation("QualityPlanSentBackBy", fields: [sentBackById], references: [id])
-  steps      QualityPlanStep[]
-  dataPacks  DataPack[]
+  project       Project                   @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  createdBy     User                      @relation("QualityPlanCreatedBy", fields: [createdById], references: [id])
+  approvedBy    User?                     @relation("QualityPlanApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  sentBackBy    User?                     @relation("QualityPlanSentBackBy", fields: [sentBackById], references: [id])
+  steps         QualityPlanStep[]
+  dataPacks     DataPack[]
+  handCopies    QualityPlanHandCopy[]
+  clientInvites QualityPlanClientInvite[]
 
   @@unique([projectNumber, revision])
   @@index([status])
   @@map("quality_plans")
+}
+
+// How a plan is signed (ADR-085): in the system, column by column (ADR-061), or by
+// hand on the printed plan, its scan uploaded. The system's plan stays either way.
+enum QualityPlanSigning {
+  SYSTEM
+  HAND
+}
+
+// The scans of a plan signed by hand (ADR-085): only added; the latest is the plan as
+// signed, and clears it the moment it is uploaded. PDF, JPEG or PNG up to 10 MB.
+model QualityPlanHandCopy {
+  id           String   @id @default(uuid())
+  planId       String   @map("plan_id")
+  fileName     String   @map("file_name")
+  contentType  String   @map("content_type")
+  size         Int
+  data         Bytes
+  uploadedById String   @map("uploaded_by_id")
+  uploadedAt   DateTime @default(now()) @map("uploaded_at")
+
+  plan       QualityPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  uploadedBy User        @relation(fields: [uploadedById], references: [id])
+
+  @@index([planId, uploadedAt])
+  @@map("quality_plan_hand_copies")
+}
+
+// An invite to a client's person to sign chosen steps of the plan in force in
+// column C (ADR-086). Its link carries a token whose SHA-256 alone is kept; the
+// person accepting it sets their password (or gives it, with a client account
+// already), is given the project, and signs only the steps of their invites on
+// the plan in force. Expires after 7 days unless accepted; sent again with a new
+// token; revoked. One waiting invite per address per plan (partial unique index).
+model QualityPlanClientInvite {
+  id           String    @id @default(uuid())
+  planId       String    @map("plan_id")
+  email        String
+  tokenHash    String    @unique @map("token_hash")
+  invitedById  String    @map("invited_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  sentAt       DateTime  @default(now()) @map("sent_at")
+  expiresAt    DateTime  @map("expires_at")
+  acceptedAt   DateTime? @map("accepted_at")
+  acceptedById String?   @map("accepted_by_id")
+  revokedAt    DateTime? @map("revoked_at")
+  revokedById  String?   @map("revoked_by_id")
+
+  plan       QualityPlan                   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  invitedBy  User                          @relation("ClientInviteSentBy", fields: [invitedById], references: [id])
+  acceptedBy User?                         @relation("ClientInviteAcceptedBy", fields: [acceptedById], references: [id])
+  revokedBy  User?                         @relation("ClientInviteRevokedBy", fields: [revokedById], references: [id])
+  steps      QualityPlanClientInviteStep[]
+
+  @@index([planId])
+  @@index([acceptedById])
+  @@map("quality_plan_client_invites")
+}
+
+/// A step of the plan an invite asks the client's person to sign (ADR-086).
+model QualityPlanClientInviteStep {
+  inviteId String @map("invite_id")
+  stepId   String @map("step_id")
+
+  invite QualityPlanClientInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  step   QualityPlanStep         @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@id([inviteId, stepId])
+  @@index([stepId])
+  @@map("quality_plan_client_invite_steps")
 }
 
 // Who cleared a step of the plan in force, and when (ADR-061): column A by the
@@ -965,6 +1045,29 @@ model QualityPlanSignOff {
   @@unique([stepId, party])
   @@index([signedById])
   @@map("quality_plan_sign_offs")
+}
+
+// A step sent back to the Afrinov Workshop by the Quality Engineer (ADR-075): column A's clearance is taken back with
+// a note of what to put right, and kept here as it stood. Rows are only added; the step shows the latest until A signs again.
+model QualityStepSendBack {
+  id           String   @id @default(uuid())
+  stepId       String   @map("step_id")
+  note         String
+  sentById     String   @map("sent_by_id")
+  sentAt       DateTime @default(now()) @map("sent_at")
+  // Column A's clearance taken back: who gave it, when, and their remark.
+  signedById   String   @map("signed_by_id")
+  signedAt     DateTime @map("signed_at")
+  signedRemark String?  @map("signed_remark")
+
+  step     QualityPlanStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  sentBy   User            @relation("QualityStepSentBackBy", fields: [sentById], references: [id], onDelete: Restrict)
+  signedBy User            @relation("QualityStepReturnedTo", fields: [signedById], references: [id], onDelete: Restrict)
+
+  @@index([stepId, sentAt])
+  @@index([sentById])
+  @@index([signedById])
+  @@map("quality_step_send_backs")
 }
 
 // The projects a client's person may see and sign for (ADR-061), given by an Admin.
@@ -1001,9 +1104,11 @@ model QualityPlanStep {
   clientCheck          QualityCheck? @map("client_check")
   remarks              String?
 
-  plan     QualityPlan          @relation(fields: [planId], references: [id], onDelete: Cascade)
-  records  QualityRecord[]
-  signOffs QualityPlanSignOff[]
+  plan          QualityPlan                   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  records       QualityRecord[]
+  signOffs      QualityPlanSignOff[]
+  sendBacks     QualityStepSendBack[]
+  clientInvites QualityPlanClientInviteStep[]
 
   @@unique([planId, stageNo, position])
   @@map("quality_plan_steps")
@@ -2490,48 +2595,54 @@ enum QualityRecordStatus {
 }
 
 // The data pack section a document goes in, as the Index lists them.
-enum QualityDocumentSection {
-  DRAWING
-  MATERIAL_CERTIFICATE
-  WELDING
-  NDE
-  INSPECTION
-  STRESS_RELIEF
-  TEST
-  CLIENT_SIGNED
-  PICTURE
-  OTHER
+// The data pack's document sections (ADR-080): one list for every project, the
+// eleven it started with and any added since, by Quality or the workshop while
+// filing. Retired, never deleted: a record or an index item may still name one.
+// Labels are unique whatever their case (quality_document_sections_label_ci_key).
+model QualityDocumentSection {
+  code      String    @id
+  label     String
+  position  Int
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at")
+  retiredAt DateTime? @map("retired_at")
+
+  records       QualityRecord[]
+  templateItems DataPackIndexTemplateItem[]
+
+  @@map("quality_document_sections")
 }
 
 model QualityRecord {
-  id                  String                  @id @default(uuid())
-  projectNumber       String                  @map("project_number")
+  id                  String              @id @default(uuid())
+  projectNumber       String              @map("project_number")
   kind                QualityRecordKind
   // NCR-1404-001, CR-1404-001, TQ-1404-001, AFRI-COC-1404, DOC-1404-001.
-  number              String                  @unique
+  number              String              @unique
   status              QualityRecordStatus
   title               String
   // The step of the plan it belongs to, if any; moved to the same step of a revision.
-  stepId              String?                 @map("step_id")
-  section             QualityDocumentSection?
-  documentRevision    String?                 @map("document_revision")
+  stepId              String?             @map("step_id")
+  section             String?
+  documentRevision    String?             @map("document_revision")
   // The data pack index item it is filed under (ADR-053), by its key; null: by its section or kind.
-  indexItemKey        String?                 @map("index_item_key")
+  indexItemKey        String?             @map("index_item_key")
   // An inspection report: the Request for Inspection it was prepared from (ADR-063), its parts the request's items.
-  inspectionRequestId String?                 @map("inspection_request_id")
+  inspectionRequestId String?             @map("inspection_request_id")
   // The form's fields, by kind (quality-record.service.ts).
-  fields              Json                    @default("{}")
-  createdById         String                  @map("created_by_id")
-  createdAt           DateTime                @default(now()) @map("created_at")
-  updatedAt           DateTime                @updatedAt @map("updated_at")
+  fields              Json                @default("{}")
+  createdById         String              @map("created_by_id")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
 
-  project           Project              @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
-  step              QualityPlanStep?     @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  createdBy         User                 @relation("QualityRecordCreatedBy", fields: [createdById], references: [id])
+  project           Project                 @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  documentSection   QualityDocumentSection? @relation(fields: [section], references: [code], onDelete: Restrict, onUpdate: Cascade)
+  step              QualityPlanStep?        @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  createdBy         User                    @relation("QualityRecordCreatedBy", fields: [createdById], references: [id])
   events            QualityRecordEvent[]
   files             QualityFile[]
-  inspectionRequest QualityRecord?       @relation("InspectionReportRequest", fields: [inspectionRequestId], references: [id], onDelete: Restrict)
-  inspectionReports QualityRecord[]      @relation("InspectionReportRequest")
+  inspectionRequest QualityRecord?          @relation("InspectionReportRequest", fields: [inspectionRequestId], references: [id], onDelete: Restrict)
+  inspectionReports QualityRecord[]         @relation("InspectionReportRequest")
 
   @@index([projectNumber, kind])
   @@index([inspectionRequestId])
@@ -2622,19 +2733,20 @@ model DataPack {
 // The default data pack index (ADR-053): the items each project's index starts
 // from, in order. The Quality Engineer keeps it.
 model DataPackIndexTemplateItem {
-  id             String                  @id @default(uuid())
-  position       Int                     @unique
+  id             String   @id @default(uuid())
+  position       Int      @unique
   name           String
   // INDEX or QCP: always in the pack, drawn by the system. Null: an item records are filed under.
   fixed          String?
   // Documents of this section are filed under the item unless filed elsewhere.
-  defaultSection QualityDocumentSection? @map("default_section")
+  defaultSection String?  @map("default_section")
   // So are forms of these kinds (NCR, CONCESSION, TECHNICAL_QUERY, COC).
-  defaultKinds   String[]                @default([]) @map("default_kinds")
-  updatedById    String?                 @map("updated_by_id")
-  updatedAt      DateTime                @updatedAt @map("updated_at")
+  defaultKinds   String[] @default([]) @map("default_kinds")
+  updatedById    String?  @map("updated_by_id")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
-  updatedBy User? @relation(fields: [updatedById], references: [id])
+  updatedBy User?                   @relation(fields: [updatedById], references: [id])
+  section   QualityDocumentSection? @relation(fields: [defaultSection], references: [code], onDelete: Restrict, onUpdate: Cascade)
 
   @@map("data_pack_index_template_items")
 }
