@@ -73,6 +73,9 @@ describe('a flow test on screen', () => {
     s.readings[3] = { ...s.readings[3]!, measuredFlow: '117' };
     expect(pointResult(s, 3)).toBe('FAIL');
     expect(pointResult(s, 2)).toBe('PASS');
+    // Until point 3's flow is in, point 4 has nothing to be told against.
+    s.readings[2] = { ...s.readings[2]!, measuredFlow: '' };
+    expect(pointResult(s, 3)).toBeNull();
   });
 
   it('makes a stored sheet whole for the screen', () => {

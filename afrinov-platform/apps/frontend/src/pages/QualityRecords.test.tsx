@@ -510,7 +510,7 @@ describe("A project's records", () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-records/r-1/actions', { action: 'SUBMIT', data: expect.objectContaining({ technician: 'S. Phiri', testDate: '2026-12-14', sheets: [expect.objectContaining({ readings: expect.arrayContaining([expect.objectContaining({ outletPressure: '2.5' })]) })] }) }));
     cleanup();
     // Back open for the retest of what failed, from its own handwritten sheet: attempt 2.
-    const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-12-14', verified: { by: 'M. Khoza', at: '2026-12-14T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1483 i', description: 'Motor cooling jacket', result: 'FAIL', failures: ['test point 3: the pressure drop of 0.7 bar is over the 0.5 bar allowed'], ncrRef: 'NCR-1483-001' }] }];
+    const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-12-14', verified: { by: 'M. Khoza', at: '2026-12-14T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1483 i', description: 'Motor cooling jacket', result: 'FAIL', failures: ['test point 3: the pressure drop of 0.7 bar is over the 0.5 bar allowed', 'test point 4: the pressure drop of 0.7 bar is over the 0.5 bar allowed'], ncrRef: 'NCR-1483-001' }] }];
     current = record({ kind: 'FLOW_TEST', number: 'WFT-1483-001', status: 'OPEN', title: 'Flow test, AFRI-1483 i', fields: { sheets: [{ ...complete('2.8'), ncrRef: 'NCR-1483-001' }], attempts, technician: 'S. Phiri', testDate: null }, files: [handwritten('f-h1', 'sheet-1.pdf')] });
     renderDialog();
     dialog = await screen.findByRole('dialog', { name: /WFT-1483-001/ });

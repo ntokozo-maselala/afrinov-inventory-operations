@@ -146,6 +146,8 @@ export function pointResult(sheet: FlowSheet, point: number): 'PASS' | 'FAIL' | 
   // Told only once the row is read in full: a row with a blank pressure or temperature is never shown passed.
   if (amountOf(r?.inletPressure) === null || amountOf(r?.outletPressure) === null || numberOf(r?.waterTemp) === null) return null;
   if (deviationOf(sheet, point) === null || amountOf(sheet.flowTolerance) === null) return null;
+  // The repeat is told against point 3: until point 3's flow is in, point 4 waits too.
+  if (point === 3 && amountOf(sheet.readings[2]?.measuredFlow) === null) return null;
   // The repeat (point 4) fails as its row too when it is too far from point 3.
   return pointFailures(sheet, point).length > 0 || (point === 3 && repeatFailure(sheet) !== null) ? 'FAIL' : 'PASS';
 }

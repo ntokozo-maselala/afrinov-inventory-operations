@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=9d8bdbc00ea6 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=c66610b5834b -->
 
 # Document Register
 
@@ -257,7 +257,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-QA-001 | [Defect register](../quality-assurance/DEFECT_REGISTER.md) | Quality Assurance | 28/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-QA-002 | [Quality assurance](../quality-assurance/README.md) | Index | 29/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-QA-003 | [System verification and release assessment](../quality-assurance/RELEASE_ASSESSMENT.md) | Quality Assurance | 28/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-004 | [Requirements traceability](../quality-assurance/REQUIREMENTS_TRACEABILITY.md) | Quality Assurance | 28/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-QA-004 | [Requirements traceability](../quality-assurance/REQUIREMENTS_TRACEABILITY.md) | Quality Assurance | 29/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-QA-005 | [System inventory](../quality-assurance/SYSTEM_INVENTORY.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-006 | [Test execution report](../quality-assurance/TEST_EXECUTION_REPORT.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-007 | [Master test plan](../quality-assurance/TEST_PLAN.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |

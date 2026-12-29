@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=4556a7a71ec5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=fadf7c16d2ee -->
 
 # Requirements catalogue
 
@@ -1774,9 +1774,9 @@ A request that ticks Pressure test takes a test sheet per item: a single or doub
 
 ### QC-14: Flow tests
 
-A request that ticks Flow test takes a Water Flow Test Report Sheet per item of water-cooled equipment: its datasheet figures, the instruments and their calibration, the inlet and outlet pressure, measured flow and water temperature at 50, 75 and 100 % of rated flow and at 100 % again after the hold, the hold and the final checks. An item fails on a flow out of tolerance at any point or below its minimum at rated flow, a pressure drop (inlet less outlet) at rated flow over its maximum, an inlet pressure over the maximum working pressure, a repeat more than 2 % off, a hold under 15 minutes, a measuring instrument past its calibration on the day of the test, or a NO, and raises an NCR.
+A request that ticks Flow test takes a Water Flow Test Report Sheet per item of water-cooled equipment: its datasheet figures, the instruments and their calibration, the inlet and outlet pressure, measured flow and water temperature at 50, 75 and 100 % of rated flow and at 100 % again after the hold, the hold and the final checks. An item fails on a flow out of tolerance at any point or below its minimum at rated flow, a pressure drop (inlet less outlet) at rated flow over its maximum, an inlet pressure over the maximum working pressure, a repeat more than 2 % off (or no flow at all at the first reading at rated flow, which it can't be compared with), a hold under 15 minutes, a measuring instrument past its calibration on the day of the test, or a NO, and raises an NCR.
 
-- Submitted only complete: every reading, every measuring instrument's calibration, and the hold's minutes, start and end time.
+- Submitted only complete: the tester's name, every reading, every measuring instrument's calibration, and the hold's minutes, start and end time.
 - Run as the pressure test: printed blank for the floor, each attempt entered from its uploaded handwritten sheet, a failed item tested again alone.
 - Once every item has passed, the Quality Engineer (or the Workshop Manager standing in) issues the Water Flow Test Certificate (`AFRI-FTC-<job>-NNN`), which closes it; it is signed by hand by the tester, a witness and QA/QC, and its scan goes in the data pack before the sheets.
 

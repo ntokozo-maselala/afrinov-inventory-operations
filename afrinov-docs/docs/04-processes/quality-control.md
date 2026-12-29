@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=e869ccf1e859 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=694e3e79e3ef -->
 
 # Process: Quality Control of a Project
 
@@ -366,6 +366,6 @@ log. No movement in the ledger.
 - `afrinov-platform/apps/backend/src/modules/quality/quality-plan.service.ts`, `qcp-template.ts`, `qcp-pdf.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/quality-record.service.ts`, `forms-pdf.ts`, `concession-approvals.ts`, `inspection-readings.ts`, `cylinder-test.ts`, `flow-test.ts`, `flow-test-pdf.ts`, `quality-sign-offs.ts`, `step-evidence.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/data-pack-index.service.ts`, `data-pack.service.ts`, `data-pack-pdf.ts`
-- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000099_index_sign_offs/` (no 78 or 79), and `20260101000110_pickling_section/` to `20260101000115_document_sections/` (100 to 104 belong to job cards)
-- `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `QualityRecords.tsx`, `DataPack.tsx`, `DataPackIndex.tsx`
-- `afrinov-platform/apps/backend/integration/quality-plans.real-http.test.ts`, `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`, `inspection-requests.real-http.test.ts`, `inspection-readings.real-http.test.ts`, `cylinder-tests.real-http.test.ts`, `data-pack-index.real-http.test.ts`, `data-packs.real-http.test.ts`
+- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000099_index_sign_offs/` (no 78 or 79), `20260101000110_pickling_section/` to `20260101000115_document_sections/` (100 to 104 belong to job cards), and the flow test's `20260101000119_flow_test_kind/` and `20260101000120_flow_tests/` with its rollback
+- `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `QualityRecords.tsx`, `DataPack.tsx`, `DataPackIndex.tsx`, `CylinderTest.tsx`, `FlowTest.tsx`, and `src/lib/cylinderTest.ts` and `flowTest.ts`, which judge a test on screen as the server does
+- `afrinov-platform/apps/backend/integration/quality-plans.real-http.test.ts`, `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`, `inspection-requests.real-http.test.ts`, `inspection-readings.real-http.test.ts`, `cylinder-tests.real-http.test.ts`, `flow-tests.real-http.test.ts`, `data-pack-index.real-http.test.ts`, `data-packs.real-http.test.ts`

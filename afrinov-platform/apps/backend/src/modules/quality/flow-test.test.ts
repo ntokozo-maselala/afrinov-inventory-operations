@@ -87,6 +87,9 @@ describe('a flow test of water-cooled equipment (ADR-089)', () => {
     const farRepeat = sheet().readings.map((r, i) => (i === 3 ? { ...r, measuredFlow: '117' } : r));
     expect(pointResult(sheet({ readings: farRepeat }), 3)).toBe('FAIL');
     expect(pointResult(sheet({ readings: farRepeat }), 2)).toBe('PASS');
+    // Until point 3's flow is in, point 4 has nothing to be told against.
+    const noFirst = sheet().readings.map((r, i) => (i === 2 ? { ...r, measuredFlow: '' } : r));
+    expect(pointResult(sheet({ readings: noFirst }), 3)).toBeNull();
   });
 
   it('fails a first reading of no flow at rated flow, which the repeat cannot be compared with', () => {
