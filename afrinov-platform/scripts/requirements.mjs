@@ -173,6 +173,13 @@ export function trace(c) {
   const routes = routesOf(src);
   const callRe = /['"`](GET|POST|PUT|PATCH|DELETE)['"`]\s*,\s*(?:'(\/[^']*)'|"(\/[^"]*)"|`(\/(?:[^`$]|\$\{[^}]*\}|\$(?!\{))*)`)/g;
   const itText = new Map(itFiles.map((f) => [basename(f), readFileSync(f, 'utf8')]));
+  // What a suite says it tests: its header (the comment above its imports) and its describe and it titles. An ADR
+  // a suite only mentions in passing (a rollback re-run, a comment beside one check) is no test of that ADR.
+  const itClaims = new Map([...itText].map(([n, t]) => {
+    const header = t.slice(0, Math.max(0, t.search(/^import /m)));
+    const titles = [...t.matchAll(/\b(?:describe|it)(?:\.each\([^)]*\))?\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2]);
+    return [n, [header, ...titles].join('\n')];
+  }));
   // A suite's own `fetch` to a literal /api/v1 path (uploads, downloads, the sign-in
   // tests); its method is the `method:` in the same call's options, else GET.
   const fetchRe = /fetch\(\s*(?:url\(\w+,\s*'\/api\/v1(\/[^']*)'\)|`http:\/\/127\.0\.0\.1:\$\{[^}]*\}\/api\/v1(\/(?:[^`$]|\$\{[^}]*\}|\$(?!\{))*)`)/g;
@@ -230,7 +237,7 @@ export function trace(c) {
       const route = s.match(/^(GET|POST|PUT|PATCH|DELETE) (\/\S+)/);
       if (route) for (const r of routes) if (r.method === route[1] && r.rx.test(route[2].replace(/:[A-Za-z]+/g, 'X'))) r.tests.forEach((t) => it.add(t));
       const adr = s.match(/ADR-\d{3}/);
-      if (adr) for (const [n, t] of itText) if (t.includes(adr[0])) it.add(n);
+      if (adr) for (const [n, t] of itClaims) if (new RegExp(`\\b${adr[0]}\\b`).test(t)) it.add(n);
       const sym = s.match(/\(([A-Za-z]\w+)/) ?? s.match(/([a-z]+(?:-[a-z]+)+)\.ts/);
       if (sym) for (const [n, t] of itText) if (t.includes(sym[1])) it.add(n);
     }

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=08361a5052ec -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=ebbaf16d2705 -->
 
 # Process: Quality Control of a Project
 
@@ -323,10 +323,11 @@ log. No movement in the ledger.
   doesn't review it.
 - A stand-in is recorded. A plan the Director approves without the Workshop
   Manager's role is `approved_standing_in` (one who holds the role approves
-  in it, unmarked). Their column A or B, index sign-off, concession decision,
-  report review or approval and section change, taken without the usual role,
-  are marked `standingIn`; a pressure test's certificate prints a stand-in's
-  role.
+  in it, unmarked). Their column A or B, index sign-off, a concession's
+  Quality, Engineering or release row, report review or approval and section
+  change, taken without the usual role, are marked `standingIn`. The
+  requester's row of a concession is never marked: whoever raised it gives it
+  as themselves. A pressure test's certificate prints a stand-in's role.
 - One DRAFT and one APPROVED plan per project (partial unique indexes). Every
   change to a plan takes the project's row `FOR UPDATE` first.
 - A record's step, and a pack's plan and index, belong to its own project,

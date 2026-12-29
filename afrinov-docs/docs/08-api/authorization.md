@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=f1e0279ef784 -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=67983880fe1b -->
 
 # Authorization
 
@@ -83,9 +83,10 @@ Notes on the table, against the original proposal:
   columns of one step of a plan. A plan approved by the Director without the
   Workshop Manager's role is `approved_standing_in`; a Director who holds the
   Workshop Manager's role approves in it, and the flag stays false. The
-  Director's concession decisions, report reviews and approvals, index
-  sign-offs and section changes without the role are marked `standingIn` in
-  the audit log.
+  Director's decisions on a concession's Quality, Engineering or release row
+  (never the requester's, given as themselves), report reviews and approvals,
+  index sign-offs and section changes without the role are marked
+  `standingIn` in the audit log.
 - `POST /stock-items` and `POST /purchase-orders/:id/receive` are retired and
   refuse every request (system audit D3).
 - A tool held for repair is marked repaired or written off with

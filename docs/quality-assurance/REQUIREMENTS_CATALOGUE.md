@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=88278477f852 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=8857ba0422d8 -->
 
 # Requirements catalogue
 
@@ -1789,7 +1789,7 @@ A request that ticks Pressure test takes a test sheet per item: a single or doub
 
 The Director acts as the Quality Engineer and the Workshop Manager in Quality, never as the client. The Workshop Manager raises a COC, concession, inspection report or pressure test, and enters and submits a report or test, recorded and printed as "Workshop Manager, for Quality". Whoever raised a concession doesn't release it, though they give its requester's approval, and whoever prepared or reviewed a report doesn't approve it: another eligible Workshop Manager or the Director does. A person signs one column of a step.
 
-- A plan the Director approves without the Workshop Manager's role is recorded as approved standing in; their column A or B, index sign-off, concession decisions, report reviews and approvals and section changes are marked standingIn in the audit log.
+- A plan the Director approves without the Workshop Manager's role is recorded as approved standing in; their column A or B, index sign-off, decisions on a concession's Quality, Engineering or release row (never the requester's), report reviews and approvals and section changes are marked standingIn in the audit log.
 - The certificate of a pressure test stays signed by hand by two people and names a stand-in's role: certified by whoever issued it ("Workshop Manager, for Quality" or "Director, for Quality" standing in), released by the Workshop Manager, or by the Director when the Workshop Manager certified it.
 - Putting migration 126 back after its rollback marks the Director's plan approvals again, from the audit log.
 
