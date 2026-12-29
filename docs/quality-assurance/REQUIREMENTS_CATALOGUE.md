@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=32c3cefa948d -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=6b7b027c39ae -->
 
 # Requirements catalogue
 
@@ -42,16 +42,17 @@ business confirms the rest ([traceability](REQUIREMENTS_TRACEABILITY.md#1-where-
 | `ADMIN` | Administrator | Everything, including users and settings. Signs an order only when also holding a signing role. |
 | `STORE_CONTROLLER` | Store controller | Runs the store: catalogue, locations, receiving, issuing, returns, transfers, adjustments, counts, reversals, tools, recipients and counter PINs, and Stores orders. Approves other people's write-offs. Works through Data to check. |
 | `PROCUREMENT` | Buyer | Requests for quotation, project purchase orders and suppliers. Sets items' unit costs (with Admin). Can add an item for a project from an order line, and receive inventory. |
-| `PROCUREMENT_MANAGER` | Procurement Manager | Signs project orders and Stores orders. Sees what Sales was quoted. |
-| `DIRECTOR` | Director | Signs project orders worth R200 000 or more, after the Procurement Manager. Approves Sales RFQs (the price a client is quoted). Stands in for the Workshop Manager on project issues, quality plans and the data pack index. Sees each job's budget, spend and margin, may accept a budget, and approves timesheets. Sees quality. |
+| `PROCUREMENT_MANAGER` | Procurement Manager | Signs project orders and Stores orders, never one they raised. Does all of the buyer's work besides, raises Stores orders and sees deliveries, but doesn't book stock in (ADR-091). Sees what Sales was quoted. |
+| `DIRECTOR` | Director | Stands in for every role (ADR-092): holds every permission but managing users, settings and the audit log, and Quality's own work. Signs project orders worth R200 000 or more, and may sign the Procurement Manager's step instead, never both signatures of one order. Approves Sales RFQs (the price a client is quoted). Stands in for the Workshop Manager on project issues, quality plans and the data pack index. Sees each job's budget, spend and margin, may accept a budget, and approves timesheets. Sees quality. |
 | `CEO` | CEO | Can sign either step of a project order in place of the usual signer. Sees Sales RFQs, quality, timesheets, and each job's budget, spend and margin. |
-| `WORKSHOP_MANAGER` | Workshop Manager | Approves project material leaving the store, and each project's quality plan; signs column A of the plan, releases concessions and approves inspection reports; approves timesheets (never their own, or one they filled in); keeps the labour rates. Can sign either step of a project order, and a Stores order, in place of the usual signer. |
+| `WORKSHOP_MANAGER` | Workshop Manager | Approves project material leaving the store, and each project's quality plan; signs column A of the plan, releases concessions and approves inspection reports; approves timesheets (never their own, or one they filled in); keeps the labour rates. Can sign either step of a project order, and a Stores order, in place of the usual signer. Stands in for an absent Project Manager on any project's schedule and work, but neither closes it nor sees its money (ADR-093). |
 | `QUALITY_ENGINEER` | Quality Engineer | Owns each project's quality file: drafts plans and signs column B, raises and closes records, measures and signs inspection reports and pressure tests, issues the Certificate of Conformance, and builds and approves the data pack. |
 | `SALES` | Sales | Prices jobs for clients (Sales RFQs) from Procurement's quotes and the labour rates, opens projects, and accepts the quotation the client ordered as the job's budget. |
 | `TIMEKEEPER` | Timekeeper | Records each person's working day until job cards start; sees timesheets and reports. |
 | `HR` | HR | Loads the clock times job cards are measured against, marks who is on leave, sick or absent, and sees timesheets and the hours for pay. |
 | `CLIENT` | Client's person | Signs in to see only the quality plans of the projects an Admin gives them, and signs column C. Holds no permissions, and no other role. |
 | `APPROVER` | Approver (view only) | Sees project orders and reports. Signs nothing. The owner kept this role and its name on 9 November 2026. |
+| `PROJECT_MANAGER` | Project Manager | Runs the projects they are named on: budget and spend, schedule, crews, work given out, closing. Across every project sets projects up, sees who is busy, every order with its prices, quality and reports. Approves nothing (ADR-093). |
 | `SUPERVISOR` | Supervisor | Reads who is busy, everyone's days and timesheets. Approves, records and gives out nothing (ADR-074). |
 | `TECHNICIAN` | Technician | Issues stock, takes returns, checks tools out and in (but not as lost). |
 | `VIEWER` | Viewer | Reports only. |
@@ -980,9 +981,16 @@ A project has a project number (its key), name, code, status, manager (a user), 
 
 ### PRJ-02: Who manages projects
 
-Store controller, buyer, Sales and Admin.
+Store controller, buyer, Procurement Manager, Sales, Project Manager, Director and Admin.
 
-**Where:** `shared/permissions.ts`
+- A project's manager is named only from the Project Manager, Director and Admin roles (400 otherwise), checked with the project's row held (ADR-093).
+- Someone managing an open project keeps one of those roles until it is handed on (409 otherwise).
+- Managers named before the rule keep their projects; check:project-managers lists them, read-only.
+- The project form offers only those who may be named, and keeps the manager as it stands.
+
+**Where:** `shared/permissions.ts`, `shared/project-managers.ts`, `ADR-093`
+
+**Tested by** (traced by hand): `project-manager-role.real-http.test.ts`, `frontend src/pages/ProjectsManagerField.test.tsx`
 
 ### PRJ-03: Closing a project only when clear
 
@@ -1099,9 +1107,11 @@ Each step lists the workers and contractors who will do it, each with planned ho
 
 ### SCH-09: Who changes schedules
 
-Only the project's manager, or a holder of manage:project_schedule (Admin), changes a project's schedules. Everyone signed in can see them. Each change is audited with the schedule locked.
+Only the project's manager, or a holder of manage:project_schedule (Admin, and the Director and the Workshop Manager standing in, ADR-093), changes a project's schedules. Everyone signed in can see them. Each change is audited with the schedule locked, and a change by anyone but the manager is marked as standing in.
 
-**Where:** `modules/operations/project-schedule.service.ts:311-313`
+**Where:** `modules/operations/project-schedule.service.ts (projectFor, audit)`, `ADR-093`
+
+**Tested by** (traced by hand): `project-manager-role.real-http.test.ts`
 
 ## SUP: Suppliers
 
@@ -1275,7 +1285,8 @@ Draft, Pending approval, Approved, Partly received, Received, Closed; or Cancell
 
 By value in rand excluding VAT: a project order under R200 000 needs the Procurement Manager; at or above it, the Procurement Manager then the Director. A Stores order of any value needs the Procurement Manager.
 
-- The CEO or Workshop Manager may sign either step of a project order in place of the usual signer; the Workshop Manager may sign a Stores order. The signature records a stand-in.
+- The CEO or Workshop Manager may sign either step of a project order in place of the usual signer; the Workshop Manager may sign a Stores order. The Director may sign the Procurement Manager's step of either kind, never both signatures of one order (ADR-092). The signature records a stand-in.
+- Nobody signs an order they raised: one the Procurement Manager raises is signed by a stand-in (ADR-091).
 - Every line must be priced first.
 - An order in another currency is converted at the rate locked when it was submitted; rates are dated, and one older than 30 days is called out. With no rate set, it can't be signed.
 - Admin signs only by holding a signing role.
@@ -1554,7 +1565,7 @@ When the ordinary day starts, every active worker and contractor with a trade ge
 
 The worker signs in, on a phone or otherwise, and enters hours on each job and whether it is finished. They send it, and can take it back until it is decided.
 
-- Only a project's manager or an Admin gives out work; a worker can't add or remove work on their own card (PR #244, ADR-074).
+- Only a project's manager or an Admin gives out work, or the Director or the Workshop Manager standing in (ADR-093); a worker can't add or remove work on their own card (PR #244, ADR-074).
 - A card with nothing on it can be sent; its hours are unallocated.
 - A job needs a reason only if it took longer than planned, from the first minute over; a day that runs past midnight or the overtime hours needs one reason of its own, why the day ran late (PR #246).
 - From the day job cards start, no hours are recorded without a card (409).
@@ -1566,7 +1577,7 @@ The worker signs in, on a phone or otherwise, and enters hours on each job and w
 
 ### JC-03: Weekends and closed days
 
-There is no card in the morning on a weekend or closed day. The project's manager gives out weekend or holiday work on the project page: a day and the hours of people on a step's crew. Their cards go out when that day begins, and are approved like any other.
+There is no card in the morning on a weekend or closed day. The project's manager, or the Director or Workshop Manager standing in, gives out weekend or holiday work on the project page: a day and the hours of people on a step's crew. Their cards go out when that day begins, and are approved like any other.
 
 **Where:** `modules/project-control/job-card.service.ts (setDayOffWork, giveOutDayOffWork)`, `PUT /project-steps/:id/day-off-work`, `day_off_work`, `ADR-074`
 
@@ -1632,7 +1643,7 @@ A day recorded without a job card is approved only once HR's clock times are in 
 
 ### JC-11: The server decides whose work a person sees
 
-Who is busy, everyone's days and timesheets go to those who see the workload (Supervisor, Workshop Manager, Director, CEO, Timekeeper, Admin). A project's manager, while one of theirs is open, sees who is busy without clock times or overtime. Anyone else with a job card sees only their own week, whoever they ask for; a client's person is refused.
+Who is busy, everyone's days and timesheets go to those who see the workload (Supervisor, Workshop Manager, Director, CEO, Timekeeper, Admin); the Project Manager sees who is busy without clock times, overtime or timesheets (ADR-093). A project's manager, while one of theirs is open, sees who is busy without clock times or overtime. Anyone else with a job card sees only their own week, whoever they ask for; a client's person is refused.
 
 - One answer, workloadScope, used by every route that returns people's work.
 - A crew's names and hours go only to those who see who is busy, whoever plans the project, and the person themselves; others see how many people and the total.
