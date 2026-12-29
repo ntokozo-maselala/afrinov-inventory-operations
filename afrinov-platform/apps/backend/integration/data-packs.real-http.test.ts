@@ -123,7 +123,7 @@ describe('Data packs over real HTTP', () => {
     expect(res.body.index).toMatchObject({ revision: 0, status: 'DRAFT' });
     expect(res.body.items.filter((i) => i.applicable).map((i) => i.name)).toEqual(['Index', 'QCP – Quality Control Plan', 'Drawings']);
     // ADR-082: with only the drawings applicable, no item takes any form: each kind would be left out.
-    expect(res.body.unplaced).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST']);
+    expect(res.body.unplaced).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST', 'FLOW_TEST']);
     expect(res.body.gaps).toEqual([
       'Index Rev 0 is not signed off yet: the Quality Engineer signs it off as Afrinov Quality.',
       'Quality plan Rev 0: 6 of 6 clearances still to sign.',

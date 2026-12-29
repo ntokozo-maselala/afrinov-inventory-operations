@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-22 by="Ntokozo Maselala" body=0271883df09b -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=694e3e79e3ef -->
 
 # Process: Quality Control of a Project
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-087 (the pressure test certificate signed by hand) against PR #237, 2026-12-15; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-087 (the pressure test certificate signed by hand) against PR #237, 2026-12-15; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03; the flow test (ADR-089, migrations 119 and 120) against PR #276, 2026-12-29
 
 Each project's quality file, kept in the platform instead of OneDrive's
 `05 - Quality` folders: the Quality Control Plan (QCP) that says what is
@@ -20,9 +20,9 @@ data pack the client receives at the end. The plan, the concession, the
 request for inspection and the inspection report are signed in the system
 (ADR-061 to ADR-064), and so is the data pack index, by the Quality Engineer alone (ADR-071, ADR-077); the COC is printed, signed and stamped on paper, and its scan uploaded; a pressure test is written up by hand on the
 floor, its sheet uploaded, and certified by a certificate signed by hand,
-its scan uploaded (ADR-084, ADR-087); a plan may
+its scan uploaded (ADR-084, ADR-087), and a flow test likewise (ADR-089); a plan may
 instead be signed by hand, its scan uploaded (ADR-085). Nothing here moves stock.
-Decisions: ADR-049 to ADR-059 and ADR-061 to ADR-087; the plan
+Decisions: ADR-049 to ADR-059 and ADR-061 to ADR-089; the plan
 and its status: the
 [Quality Control Roadmap](../13-project-management/roadmaps/quality-control-roadmap.md).
 
@@ -74,15 +74,16 @@ drawing. A COC needs an approved plan.
    inspection of it is open (ADR-063).
    - **Evidence first (ADR-075).** A step that names its verification document
      is signed only once a record of it is on the step: a document with a
-     file, a COC, an inspection report or a pressure test, not withdrawn or
-     rejected. The records on a step are listed under its verification
+     file, a COC, an inspection report, a pressure test or a flow test, not
+     withdrawn or rejected. The records on a step are listed under its verification
      document, as links. A record is added on the Records tab (**New record**,
      choosing the step), not from the plan, whose steps differ from job to job;
      a step still waiting for one says so. An NCR is never evidence.
    - **A, then B and C.** Where the step asks column A for anything, B and C
      are signed only after A; A isn't taken back while B or C stands.
    - **NCRs on the step.** **Raise NCR** on the step raises one against it (an
-     NCR from an inspection report or pressure test takes the report's step).
+     NCR from an inspection report, pressure test or flow test takes the
+     report's step).
      An open NCR shows in red and holds column B until it is closed; a closed
      one shows in grey.
    - **Send back** (`POST /quality-plan-steps/:id/send-back`, with a note): the
@@ -217,11 +218,35 @@ drawing. A COC needs an approved plan.
      certified by the Quality Engineer, and its scan uploaded as the test's
      signed copy; the data pack waits for it. A request asking
      for both reports closes once both are closed.
+   - **Flow test** (ADR-089): water-cooled equipment, to Afrinov's Water Flow
+     Test Procedure (AFRI-02A-1483-07-001). Prepared by the Quality Engineer
+     from an open request that ticks Flow test, one Water Flow Test Report
+     Sheet per item, and run as the pressure test is: the blank sheet printed
+     for the floor, written up and signed by hand, its scan uploaded, its
+     figures entered as written. Each sheet holds the datasheet's figures
+     (rated flow and its tolerance, ± 5 % unless given, minimum flow, testing,
+     operating and maximum working pressure, the maximum pressure drop), the
+     instruments with their calibration, the inlet and outlet pressure,
+     measured flow and water temperature at 50, 75 and 100 % of rated flow
+     and at 100 % again after the hold, the hold and eleven final checks. The screen works out each
+     point's target flow, deviation and pressure drop. An item fails on a flow
+     out of its tolerance or below its minimum, a pressure drop at rated flow
+     over its maximum, an inlet pressure over the maximum working pressure, a
+     repeat at 100 % more than 2 % from the first, a hold under 15 minutes, a
+     gauge or meter past its calibration on the day of the test, or a NO; an
+     NCR is raised and it is retested alone. Once every item has passed, the
+     Water Flow Test Certificate (`AFRI-FTC-<job>-NNN`) is issued, which
+     closes it: one for the whole test, each item's flow, deviation, pressure
+     drop and highest pressure against what was specified, signed by hand by
+     whoever tested it, a witness for the client or a third party, and
+     Quality (QA/QC), and its scan uploaded. A request may ask for a
+     dimensional report, a pressure test and a flow test; it closes once each
+     is closed.
    - Any record may be **withdrawn** with a reason: by whoever raised it while
      it is open, by the Quality Engineer at any time.
 3. **Files** (`POST /quality-records/:id/files`, `/signed-copy`): PDF, JPEG or
    PNG up to 10 MB, recognised by their first bytes; a record's files are
-   kept once it is closed. The COC's signed copy is uploaded, and a pressure test's handwritten sheets while it is open; a concession and
+   kept once it is closed. The COC's signed copy is uploaded, and a pressure or flow test's handwritten sheets while it is open; a concession and
    an inspection report take none.
 
 Records waiting on someone are on **Quality → Approvals**: concessions to
@@ -241,7 +266,8 @@ approve, queries and NCRs.
    by number and title ("Nothing filed yet" if none), worked out as the items
    are edited (ADR-082). A record clicked there opens, in a new tab so the
    edits are kept; on the Data pack tab it opens on the Records tab. If a kind of form (NCR, concession, technical query, COC,
-   inspection report, pressure test) has no applicable item to go under, the
+   inspection report, pressure test, flow test) has no applicable item to go
+   under, the
    editor and the Data pack tab warn that a record of it would be left out of
    the pack unless filed under an item by hand, from the record.
 
@@ -290,8 +316,8 @@ approve, queries and NCRs.
    scan (ADR-085), a divider per item and
    its records (drawn pages, a form signed on paper as its latest signed copy
    alone and one signed on screen as printed with its signatures, a form not
-   signed yet left out as a gap (ADR-079), a pressure test as its signed
-   certificate then its handwritten sheets (ADR-084, ADR-087), filed PDFs
+   signed yet left out as a gap (ADR-079), a pressure or flow test as its signed
+   certificate then its handwritten sheets (ADR-084, ADR-087, ADR-089), filed PDFs
    and images merged), every page numbered. Generated only once nothing is
    missing (ADR-083): while anything is, the Data pack tab lists it and the
    button waits. The version is a draft for the Quality Engineer to download
@@ -338,8 +364,8 @@ log. No movement in the ledger.
 ## Evidence
 - `afrinov-platform/apps/backend/src/modules/quality/quality.routes.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/quality-plan.service.ts`, `qcp-template.ts`, `qcp-pdf.ts`
-- `afrinov-platform/apps/backend/src/modules/quality/quality-record.service.ts`, `forms-pdf.ts`, `concession-approvals.ts`, `inspection-readings.ts`, `cylinder-test.ts`, `quality-sign-offs.ts`, `step-evidence.ts`
+- `afrinov-platform/apps/backend/src/modules/quality/quality-record.service.ts`, `forms-pdf.ts`, `concession-approvals.ts`, `inspection-readings.ts`, `cylinder-test.ts`, `flow-test.ts`, `flow-test-pdf.ts`, `quality-sign-offs.ts`, `step-evidence.ts`
 - `afrinov-platform/apps/backend/src/modules/quality/data-pack-index.service.ts`, `data-pack.service.ts`, `data-pack-pdf.ts`
-- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000099_index_sign_offs/` (no 78 or 79), and `20260101000110_pickling_section/` to `20260101000115_document_sections/` (100 to 104 belong to job cards)
-- `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `QualityRecords.tsx`, `DataPack.tsx`, `DataPackIndex.tsx`
-- `afrinov-platform/apps/backend/integration/quality-plans.real-http.test.ts`, `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`, `inspection-requests.real-http.test.ts`, `inspection-readings.real-http.test.ts`, `cylinder-tests.real-http.test.ts`, `data-pack-index.real-http.test.ts`, `data-packs.real-http.test.ts`
+- `afrinov-platform/apps/backend/prisma/migrations/20260101000076_quality_engineer_role/` to `20260101000099_index_sign_offs/` (no 78 or 79), `20260101000110_pickling_section/` to `20260101000115_document_sections/` (100 to 104 belong to job cards), and the flow test's `20260101000119_flow_test_kind/` and `20260101000120_flow_tests/` with its rollback
+- `afrinov-platform/apps/frontend/src/pages/Quality.tsx`, `QualityRecords.tsx`, `DataPack.tsx`, `DataPackIndex.tsx`, `CylinderTest.tsx`, `FlowTest.tsx`, and `src/lib/cylinderTest.ts` and `flowTest.ts`, which judge a test on screen as the server does
+- `afrinov-platform/apps/backend/integration/quality-plans.real-http.test.ts`, `quality-records.real-http.test.ts`, `quality-forms.real-http.test.ts`, `inspection-requests.real-http.test.ts`, `inspection-readings.real-http.test.ts`, `cylinder-tests.real-http.test.ts`, `flow-tests.real-http.test.ts`, `data-pack-index.real-http.test.ts`, `data-packs.real-http.test.ts`

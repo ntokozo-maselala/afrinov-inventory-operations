@@ -12,16 +12,16 @@ import { MAX_CYCLES, NOT_APPLICABLE, checksOf, dropNotApplicable, leakageText, t
 const dropText = (v: string | undefined) => (!v ? '' : dropNotApplicable(v) ? NOT_APPLICABLE : `${v} Bar`);
 
 /** A time as the paper writes the day, 02/12/2026, in South African time. */
-const dayOf = (iso: string) => { const d = saDayOf(new Date(iso)); return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`; };
+export const dayOf = (iso: string) => { const d = saDayOf(new Date(iso)); return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`; };
 
-const W = 595.28;
-const H = 841.89;
-const M = 48;
-const INK = '#0f172a';
-const LINE = '#94a3b8';
-const FULL = W - 2 * M;
+export const W = 595.28;
+export const H = 841.89;
+export const M = 48;
+export const INK = '#0f172a';
+export const LINE = '#94a3b8';
+export const FULL = W - 2 * M;
 
-function draw(body: (doc: PDFKit.PDFDocument) => void, title: string): Promise<Buffer> {
+export function draw(body: (doc: PDFKit.PDFDocument) => void, title: string): Promise<Buffer> {
   return new Promise<Buffer>((resolve, reject) => {
     try {
       // Pages are kept until the end, so a footer can say "Page 1 of 2".
@@ -84,9 +84,9 @@ export interface CocForm {
 }
 
 /** Afrinov's colours, as the logo has them, and the navy of the pack's rules. */
-const GREEN = '#21BB00';
+export const GREEN = '#21BB00';
 const CRIMSON = '#B60012';
-const NAVY = '#1e3a8a';
+export const NAVY = '#1e3a8a';
 
 /**
  * Where the COC's signature block starts, from the top of the page (ADR-054). Fixed, so the representative signs,
@@ -95,14 +95,14 @@ const NAVY = '#1e3a8a';
 export const COC_SIGN_Y = 600;
 
 /** A certificate's text block: inside the frame, a little in from the margin. */
-const CX = M + 12;
-const CWIDTH = FULL - 24;
+export const CX = M + 12;
+export const CWIDTH = FULL - 24;
 
 /**
  * A certificate's page, as the COC set it: a navy frame with the corners in the logo's colours and the mark faint
  * behind, on every page it reaches. Returns what stops it framing the pages added after.
  */
-function certificateFrame(doc: PDFKit.PDFDocument): () => void {
+export function certificateFrame(doc: PDFKit.PDFDocument): () => void {
   const frame = () => {
     doc.lineWidth(1.4).rect(24, 24, W - 48, H - 48).stroke(NAVY);
     doc.lineWidth(0.5).rect(29, 29, W - 58, H - 58).stroke('#cbd5e1');
@@ -119,7 +119,7 @@ function certificateFrame(doc: PDFKit.PDFDocument): () => void {
 }
 
 /** A certificate's head: the logo, what it is and its number, the date it was issued, and the title over the logo's colours. */
-function certificateHead(doc: PDFKit.PDFDocument, number: string, issued: string | null, title: string) {
+export function certificateHead(doc: PDFKit.PDFDocument, number: string, issued: string | null, title: string) {
   logo(doc, CX, 50, 62);
   doc.font('Helvetica').fontSize(8).fillColor('#64748b').text('QUALITY MANAGEMENT SYSTEM', CX, 60, { width: CWIDTH, align: 'right', characterSpacing: 1.2 });
   doc.font('Helvetica-Bold').fontSize(12).fillColor(INK).text(number, CX, 74, { width: CWIDTH, align: 'right' });
@@ -131,7 +131,7 @@ function certificateHead(doc: PDFKit.PDFDocument, number: string, issued: string
 }
 
 /** The statement, in a panel with a green bar; on a new page if it doesn't fit. Returns the y below it. */
-function certificateStatement(doc: PDFKit.PDFDocument, statement: string, y: number): number {
+export function certificateStatement(doc: PDFKit.PDFDocument, statement: string, y: number): number {
   doc.font('Helvetica').fontSize(11);
   const sh = doc.heightOfString(statement || ' ', { width: CWIDTH - 40, lineGap: 2 }) + 24;
   let top = y;
@@ -143,7 +143,7 @@ function certificateStatement(doc: PDFKit.PDFDocument, statement: string, y: num
 }
 
 /** A certificate's foot on every page: Afrinov's address, and the number with the page or what it is. */
-function certificateFeet(doc: PDFKit.PDFDocument, number: string, what: string) {
+export function certificateFeet(doc: PDFKit.PDFDocument, number: string, what: string) {
   const pages = doc.bufferedPageRange();
   for (let i = 0; i < pages.count; i++) {
     doc.switchToPage(pages.start + i);
@@ -247,7 +247,7 @@ export interface InspectionForm {
 
 const letter = (n: number) => String.fromCharCode(65 + n);
 /** 2026-09-29 as the paper writes it, 29/09/2026. */
-const paperDate = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
+export const paperDate = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
 
 /**
  * The Dimensional Inspection Report sheet, as the paper: what to measure on each part, and (ADR-064) the readings
@@ -598,9 +598,9 @@ export function printInspectionRequest(q: InspectionRequestForm): Promise<Buffer
     label('Item(s) description', X + iw + 5, y + 8, Wd - iw - 10, true);
     y += RH + 4;
     const rows = Math.max(4, q.items.length);
-    // What follows the items: the types, parties, dates, contact, signature and notes (10 rows and the notes), kept clear
+    // What follows the items: the types, parties, dates, contact, signature and notes (11 rows and the notes), kept clear
     // of the footer's addresses.
-    const REST = RH * 10 + 6 + 54;
+    const REST = RH * 11 + 6 + 54;
     const limit = H - M - 46;
     for (let i = 0; i < rows; i++) {
       if (y + RH > limit - REST && i < rows - 1 && i >= 4) { doc.addPage(); y = M; }
@@ -613,15 +613,18 @@ export function printInspectionRequest(q: InspectionRequestForm): Promise<Buffer
     cell(X, y, Wd, RH); label('Type of inspection: (tick where applicable)', X + 5, y + 7, Wd - 10, true); y += RH;
     const types: Array<[string, string]> = [
       ['MATERIAL_IDENTIFICATION', 'Material identification'], ['VISUAL', 'Visual inspection'], ['DIMENSIONAL', 'Dimensional inspection'],
-      ['PRESSURE_TEST', 'Pressure test'], ['CORROSION_PROTECTION', 'Corrosion Protection Inspection'], ['DATA_PACKAGE_REVIEW', 'Review of data package'],
+      ['PRESSURE_TEST', 'Pressure test'], ['FLOW_TEST', 'Flow test'], ['CORROSION_PROTECTION', 'Corrosion Protection Inspection'], ['DATA_PACKAGE_REVIEW', 'Review of data package'],
       ['FINAL_RELEASE', 'Final release'], ['PARTIAL_RELEASE', 'Partial Release'], ['OTHER', q.otherType ? `Other: ${q.otherType}` : 'Other (specify)'],
     ];
     const tw = Wd / 3;
     const box = 24;
-    for (let r0 = 0; r0 < 3; r0++) {
+    // Three a row; a row short of three keeps its empty cells (ADR-089 added the flow test).
+    for (let r0 = 0; r0 < Math.ceil(types.length / 3); r0++) {
       for (let c = 0; c < 3; c++) {
-        const [key, text] = types[r0 * 3 + c]!;
         const x = X + c * tw;
+        const type = types[r0 * 3 + c];
+        if (!type) { cell(x, y, tw, RH); continue; }
+        const [key, text] = type;
         cell(x, y, tw - box, RH); cell(x + tw - box, y, box, RH);
         label(text, x + 5, y + 7, tw - box - 10);
         if (q.inspectionTypes.includes(key)) tick(x + tw - box / 2, y + RH / 2, 10);
@@ -951,7 +954,7 @@ function sheetHeading(doc: PDFKit.PDFDocument, type: TestType, right: string | n
 }
 
 /** A rule at the foot of every page, the reference on the left and "Page 1 of 2" on the right. */
-function footers(doc: PDFKit.PDFDocument, refOf: (page: number) => string) {
+export function footers(doc: PDFKit.PDFDocument, refOf: (page: number) => string) {
   const pages = doc.bufferedPageRange();
   for (let i = 0; i < pages.count; i++) {
     doc.switchToPage(pages.start + i);

@@ -9,7 +9,7 @@
 import type { Prisma, QualityCheck, QualityParty, QualityRecordKind, QualityRecordStatus } from '@prisma/client';
 
 /** The kinds that show a step was done, with the document a DOCUMENT needs (a file). */
-export const EVIDENCE_KINDS: readonly QualityRecordKind[] = ['DOCUMENT', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST'];
+export const EVIDENCE_KINDS: readonly QualityRecordKind[] = ['DOCUMENT', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST', 'FLOW_TEST'];
 const VOID: readonly QualityRecordStatus[] = ['WITHDRAWN', 'REJECTED'];
 const NCR_OPEN: readonly QualityRecordStatus[] = ['OPEN', 'CORRECTED'];
 

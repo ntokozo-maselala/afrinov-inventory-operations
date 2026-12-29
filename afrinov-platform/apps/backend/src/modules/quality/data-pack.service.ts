@@ -25,11 +25,13 @@ import { qcpPrintFor } from './quality-plan.service.js';
 import { progressOf } from './quality-sign-offs.js';
 import { buildDataPackPdf, type PackFile, type PackRecord } from './data-pack-pdf.js';
 import { indexNumber, inPack, initialAndSurname, itemOf, paperDate, unplacedKinds, type IndexItem } from './data-pack-index.service.js';
-import { FORM_PAGES, SIGNED_FORMS } from './quality-record.service.js';
+import { FORM_PAGES, SIGNED_FORMS, isTest } from './quality-record.service.js';
 import { signaturesOf } from './inspection-readings.js';
 import { approvalsOf, rejectionOf } from './concession-approvals.js';
 import { printCoc, printConcession, printCylinderTest, printInspectionReport, type InspectionPart } from './forms-pdf.js';
 import { attemptsOf, certificateOf, certificateScans, cylinderPages } from './cylinder-test.js';
+import { flowPages } from './flow-test.js';
+import { printFlowTest } from './flow-test-pdf.js';
 
 /** The pack's number: AFRI-02A-<job>-06-05-14, the folder of the paper pack. */
 export const packNumber = (projectNumber: string) => qcpNumber(projectNumber).replace(/-02$/, '-14');
@@ -94,14 +96,14 @@ function itemsOf(g: Gathered) {
 
 /**
  * A form not signed yet stays out of the pack and is a gap (ADR-079): a COC until its signed copy is uploaded, an
- * inspection report until its readings are submitted and signed, a pressure test until its certificate is issued and
- * its signed scan uploaded (ADR-084; one closed before by its signed release is in).
+ * inspection report until its readings are submitted and signed, a pressure or flow test until its certificate is issued
+ * and its signed scan uploaded (ADR-084, ADR-089; a pressure test closed before by its signed release is in).
  */
 export const notSignedYet = (r: { kind: string; status: string; fields: unknown; files: Array<{ id: string; signedCopy: boolean }> }) =>
   (SIGNED_FORMS.includes(r.kind as (typeof SIGNED_FORMS)[number]) && !r.files.some((f) => f.signedCopy)) || (r.kind === 'INSPECTION_REPORT' && r.status === 'OPEN')
-  || (r.kind === 'CYLINDER_TEST' && (r.status !== 'CLOSED' || unsignedCertificate(r)));
+  || (isTest(r.kind) && (r.status !== 'CLOSED' || unsignedCertificate(r)));
 
-/** A pressure test whose certificate is issued but whose signed scan isn't uploaded yet (ADR-084). */
+/** A pressure or flow test whose certificate is issued but whose signed scan isn't uploaded yet (ADR-084). */
 const unsignedCertificate = (r: { fields: unknown; files: Array<{ id: string; signedCopy: boolean }> }) => {
   const f = (r.fields ?? {}) as Record<string, unknown>;
   return !!certificateOf(f) && certificateScans(f, r.files).length === 0;
@@ -133,11 +135,11 @@ function gapsOf(g: Gathered, { items, outside }: ReturnType<typeof itemsOf>): st
       if (r.kind === 'INSPECTION_REPORT' && r.status === 'PENDING') gaps.push(`${r.number}: waiting for review and approval`);
       // ADR-084: entered from its handwritten sheets, then certified.
       // Open again after a failed attempt, it waits for the failed items' retest (ADR-072).
-      if (r.kind === 'CYLINDER_TEST' && r.status === 'OPEN') {
+      if (isTest(r.kind) && r.status === 'OPEN') {
         gaps.push(attemptsOf(r.fields as Record<string, unknown>).length > 0 ? `${r.number}: retest not submitted` : `${r.number}: results not submitted`);
       }
-      if (r.kind === 'CYLINDER_TEST' && r.status === 'PENDING') gaps.push(`${r.number}: certificate not issued`);
-      if (r.kind === 'CYLINDER_TEST' && r.status === 'CLOSED' && unsignedCertificate(r)) {
+      if (isTest(r.kind) && r.status === 'PENDING') gaps.push(`${r.number}: certificate not issued`);
+      if (isTest(r.kind) && r.status === 'CLOSED' && unsignedCertificate(r)) {
         gaps.push(`${r.number}: certificate ${certificateOf(r.fields as Record<string, unknown>)!.number} not signed yet: upload its signed copy`);
       }
     }
@@ -237,6 +239,8 @@ export const DataPackService = {
         const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
         const data = r.kind === 'CYLINDER_TEST'
           ? await printCylinderTest({ number: r.number, pages: cylinderPages(f, r.status === 'OPEN') })
+          : r.kind === 'FLOW_TEST'
+          ? await printFlowTest({ number: r.number, projectNumber, blank: false, pages: flowPages(f, r.status === 'OPEN') })
           : r.kind === 'CONCESSION'
           ? await printConcession({ number: r.number, customer: g.project.client ?? '', supplier: s(f.supplier) ?? 'Afrinov (Pty) Ltd', orderNumber: s(f.orderNumber), drawingNumber: s(f.drawingNumber), description: s(f.description) ?? '', changes: list(f.changes), deviation: s(f.deviation) ?? '', reason: s(f.reason) ?? '', effect: s(f.effect) ?? 'None', affects: list(f.affects), requester: r.createdBy.name, approvals: approvalsOf(f), rejection: rejectionOf(f), status: r.status })
           : r.kind === 'COC'
@@ -248,10 +252,10 @@ export const DataPackService = {
         const all = r.files.map((f) => ({ fileName: f.fileName, contentType: f.contentType, data: fileData.get(f.id) ?? Buffer.alloc(0), signedCopy: f.signedCopy }));
         // A concession approved on screen (ADR-062) prints with its approvals; one signed on paper before keeps its scan.
         if (!FORM_PAGES.includes(r.kind)) return all;
-        // ADR-084: a pressure test's certificate as signed by hand (its latest scan) first, then the handwritten sheet of
+        // ADR-084, ADR-089: a pressure or flow test's certificate as signed by hand (its latest scan) first, then the handwritten sheet of
         // every attempt, in order, then the rest. Without a signed scan it stays out of the pack (a gap).
         const f = r.fields as Record<string, unknown>;
-        if (r.kind === 'CYLINDER_TEST' && certificateOf(f)) {
+        if (isTest(r.kind) && certificateOf(f)) {
           const order = attemptsOf(f).flatMap((a) => a.sheetFiles ?? []);
           const byId = new Map<string, PackFile>(r.files.map((x, i) => [x.id, all[i]!]));
           const sheets = order.flatMap((id) => byId.get(id) ?? []);

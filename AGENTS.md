@@ -421,15 +421,20 @@ Use these forms; the older spellings still work but are deprecated or removed.
   (Workshop Manager for release, Quality Engineer to certify); its scan is
   uploaded as a signed copy of the closed test (`certificateScans`: a signed
   copy that is no attempt's sheet), and in the pack the latest scan goes in,
-  then the sheets; without one the test is a gap. A test closed before ADR-084 by an uploaded release keeps that; a
+  then the sheets; without one the test is a gap. A test closed before ADR-084 by an uploaded release keeps that. A
+  flow test of water-cooled equipment (ADR-089, `FLOW_TEST`, `WFT-`) runs the same way through `testAction`, from a
+  request ticking Flow test (`TEST_KINDS`, `isTest`, `TEST_SPECS`): a Water Flow Test Report Sheet per item, judged by
+  `judgeFlow` (`flow-test.ts`, mirrored in `lib/flowTest.ts`; the pressure drop is inlet less outlet, against
+  `maxPressureDrop`), its certificate `AFRI-FTC-<job>-NNN` (`flow-test-pdf.ts`) signed by hand by the tester, a witness
+  and QA/QC; a new path that handles a test reads `isTest`, never `CYLINDER_TEST` alone. A
   request closes once every report it asks for (`reportsAskedFor`) is closed. Requests stay
   out of the data pack (`NOT_IN_PACK`). A project is completed only with no NCR open. Files are PDF, JPEG or PNG up to
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 118, 117, 116, 115, 114, 113, 112, 111, 109, 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
-  82, 81, 80, 77; 110, 107, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
-  `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 110 again for their later values, then 115, 116, 117 and 118.
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 120, 118, 117, 116, 115, 114, 113, 112, 111, 109, 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  82, 81, 80, 77; 119, 110, 107, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
+  `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96, 110 and 119 again for their later values, then 115, 116, 117, 118 and 120.
   A document's section is a row of `quality_document_sections` (ADR-080,
   migration 115), one list for every project: added while filing, kept by
   the Quality Engineer (`DocumentSectionService`), retired and never

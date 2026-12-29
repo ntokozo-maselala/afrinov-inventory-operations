@@ -163,7 +163,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     const ncrId = ncrs[0]!.id;
     const notIssued = await act(quality, ncrId, { action: 'ISSUE' });
     expect(notIssued.status).toBe(400);
-    expect(notIssued.body.error.message).toBe('Only a pressure test has a certificate to issue');
+    expect(notIssued.body.error.message).toBe('Only a pressure test or a flow test has a certificate to issue');
     expect(await prisma.qualityRecordEvent.count({ where: { recordId: ncrId, action: 'ISSUE' } })).toBe(0);
     // Not certified while a cylinder has failed.
     expect((await act(quality, testRec.id, { action: 'ISSUE' })).body.error.message).toContain('Submit');
