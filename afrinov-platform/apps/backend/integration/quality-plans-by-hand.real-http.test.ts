@@ -28,7 +28,6 @@ describe('A quality plan signed by hand over real HTTP (ADR-085)', () => {
   let qualityToken: string;
   let workshop: ReturnType<typeof client>;
   let workshopId: string;
-  let director: ReturnType<typeof client>;
   let storeman: ReturnType<typeof client>;
 
   async function user(label: string, roles: string[]): Promise<{ api: ReturnType<typeof client>; id: string; token: string }> {
@@ -47,7 +46,6 @@ describe('A quality plan signed by hand over real HTTP (ADR-085)', () => {
     admin = client(server.port, await login(server.port, ADMIN_EMAIL, requireAdminPassword()));
     ({ api: quality, token: qualityToken } = await user('quality', ['QUALITY_ENGINEER']));
     ({ api: workshop, id: workshopId } = await user('workshop', ['WORKSHOP_MANAGER']));
-    ({ api: director } = await user('director', ['DIRECTOR']));
     ({ api: storeman } = await user('storeman', ['STORE_CONTROLLER']));
     for (const [n, name] of [[projectNumber, 'Hydraulic cylinder'], [otherProject, 'Other job']] as const) {
       expect((await admin('POST', '/projects', { projectNumber: n, name: `${name} ${run}`, client: 'Northam Platinum', status: 'ACTIVE' })).status).toBe(201);
@@ -62,13 +60,13 @@ describe('A quality plan signed by hand over real HTTP (ADR-085)', () => {
 
   let plan: Plan;
 
-  it('lets only the Quality Engineer or the Workshop Manager choose to sign by hand, on a draft', async () => {
+  it('lets only the Quality Engineer or the Workshop Manager (the Director standing in) choose to sign by hand, on a draft', async () => {
     const draft = await quality<Plan>('POST', `/projects/${projectNumber}/quality-plans`, { item: 'Hydraulic cylinder', quantity: '2' }, { 'Idempotency-Key': `qcph-${run}` });
     expect(draft.status).toBe(201);
     expect(draft.body).toMatchObject({ signing: 'SYSTEM', signedByHand: false, signedCopies: [] });
     const choose = (who: ReturnType<typeof client>, signing: string) => who<Plan & ApiErrorBody>('PUT', `/quality-plans/${draft.body.id}/signing`, { signing });
     expect((await choose(storeman, 'HAND')).status).toBe(403);
-    expect((await choose(director, 'HAND')).status).toBe(403);
+    expect((await choose(admin, 'HAND')).status).toBe(403);
     expect((await choose(quality, 'PAPER')).status).toBe(400);
     const chosen = await choose(quality, 'HAND');
     expect(chosen.status).toBe(200);
@@ -118,7 +116,7 @@ describe('A quality plan signed by hand over real HTTP (ADR-085)', () => {
     const upload = (who: ReturnType<typeof client>, bytes: Uint8Array, name = 'signed plan.pdf') =>
       who<Plan & ApiErrorBody>('POST', `/quality-plans/${plan.id}/signed-copy`, bytes, { 'x-file-name': encodeURIComponent(name) });
     expect((await upload(storeman, await tinyPdf())).status).toBe(403);
-    expect((await upload(director, await tinyPdf())).status).toBe(403);
+    expect((await upload(admin, await tinyPdf())).status).toBe(403);
     expect((await upload(workshop, new TextEncoder().encode('not a scan'))).status).toBe(400);
     // Signed in the system, there is no scan to take.
     expect((await quality('PUT', `/quality-plans/${plan.id}/signing`, { signing: 'SYSTEM' })).status).toBe(200);

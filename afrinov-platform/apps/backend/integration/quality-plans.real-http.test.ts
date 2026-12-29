@@ -173,10 +173,11 @@ describe('Quality Control Plans over real HTTP', () => {
     expect((await quality('POST', '/projects/AFRI-NOPE-1/quality-plans', { item: 'x' })).status).toBe(404);
   });
 
-  it('lets the Workshop Manager draft as the Quality Engineer did, not the Director; management and the project manager see it', async () => {
+  it('lets the Workshop Manager draft as the Quality Engineer did, and the Director (ADR-094), not the storeman; management and the project manager see it', async () => {
     // Past the permission check: the project has its plan already (ADR-055).
     expect((await workshop('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(409);
-    expect((await director('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(403);
+    expect((await director('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(409);
+    expect((await storeman('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(403);
     expect((await workshop('GET', `/projects/${projectNumber}/quality-plans`)).status).toBe(200);
     expect((await manager<ProjectPlans>('GET', `/projects/${projectNumber}/quality-plans`)).body.draft?.id).toBe(rev0.id);
     expect((await manager('GET', `/quality-plans/${rev0.id}`)).status).toBe(200);
@@ -249,7 +250,7 @@ describe('Quality Control Plans over real HTTP', () => {
   it('lets the Workshop Manager draft too: the template and the draft open to them, not to others', async () => {
     expect((await workshop('GET', '/quality-plans/template')).status).toBe(200);
     expect((await storeman('GET', '/quality-plans/template')).status).toBe(403);
-    expect((await director('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' })).status).toBe(403);
+    expect((await storeman('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' })).status).toBe(403);
     const edited = await workshop<Plan>('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' });
     expect(edited.status).toBe(200);
     rev0 = edited.body;

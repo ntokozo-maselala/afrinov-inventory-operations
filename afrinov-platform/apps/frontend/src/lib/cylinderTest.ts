@@ -74,7 +74,7 @@ export interface CylinderSignatures { technician?: { name: string; on: string };
  * The Pressure Test Certificate (ADR-084): issued once every item has passed, by the Quality Engineer or the Workshop
  * Manager standing in, which numbers it and closes the test; then printed and signed by hand by both.
  */
-export interface TestCertificate { number: string; issuedAt: string; by: string; as: 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER' }
+export interface TestCertificate { number: string; issuedAt: string; by: string; as: 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER' | 'DIRECTOR' }
 
 /**
  * The signed scans of a test's certificate: signed copies that are not an attempt's handwritten sheet, uploaded once it

@@ -81,6 +81,8 @@ export interface QualityPlan {
   updatedAt: string;
   approvedBy: { id: string; name: string } | null;
   approvedAt: string | null;
+  /** Approved by the Director standing in for the Workshop Manager (ADR-094). */
+  approvedStandingIn?: boolean;
   /** The latest send-back of a draft by its approver, and whether it has changed since (ADR-055). */
   sentBack?: { note: string; by: { id: string; name: string } | null; at: string; changedSince: boolean } | null;
   stages: QualityStage[];
@@ -134,7 +136,7 @@ export interface ProjectQualityPlans {
   draft: QualityPlan | null;
   revisions: Array<{
     id: string; revision: number; status: QualityPlanStatus; revisionNote: string | null;
-    approvedBy: { id: string; name: string } | null; approvedAt: string | null; createdAt: string;
+    approvedBy: { id: string; name: string } | null; approvedAt: string | null; approvedStandingIn?: boolean; createdAt: string;
   }>;
 }
 
@@ -190,7 +192,21 @@ export function revisionLabel(plan: { revision: number; status: QualityPlanStatu
 
 type User = { id?: string; roles?: string[]; permissions?: string[] } | null | undefined;
 
-const rolesOf = (user: User) => (user?.roles ?? []).map((r) => r.toUpperCase());
+/**
+ * The roles a person acts in for Quality's checks, as the server's quality-roles.ts: their own, and the Quality
+ * Engineer's and the Workshop Manager's for the Director standing in (ADR-094). Never the client's.
+ */
+export function qualityRoles(roles: readonly string[] | undefined): string[] {
+  const own = (roles ?? []).map((r) => r.toUpperCase());
+  return own.includes('DIRECTOR') ? [...new Set([...own, 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER'])] : own;
+}
+
+/** "Workshop Manager, for Quality" (or the Director's) for a record raised or prepared standing in; null for the Quality Engineer's. */
+export function forQualityLabel(as: unknown): string | null {
+  return as === 'WORKSHOP_MANAGER' ? 'Workshop Manager, for Quality' : as === 'DIRECTOR' ? 'Director, for Quality' : null;
+}
+
+const rolesOf = (user: User) => qualityRoles(user?.roles);
 
 /** view:quality (a client's person holds it for the projects they were given, ADR-061), or the project's own manager, as the server allows. */
 export function canSeeQualityPlan(user: User, managerId: string | null | undefined, hasViewPermission: boolean): boolean {
@@ -203,10 +219,16 @@ export const PARTY_ROLE: Record<QualityParty, string> = { A: 'WORKSHOP_MANAGER',
 export const PARTY_COLUMN = { A: 'workshopCheck', B: 'qualityCheck', C: 'clientCheck' } as const satisfies Record<QualityParty, keyof QualityStep>;
 export const PARTY_LABEL: Record<QualityParty, string> = { A: 'Afrinov Workshop', B: 'Afrinov Quality Engineer', C: 'Client' };
 
-/** The columns this person clears, by role. The server also checks a client's person was given the project. */
+/** The columns this person clears, by role (the Director A and B, standing in, ADR-094). The server also checks a client's person was given the project, and that nobody signs two columns of a step. */
 export function partiesSignedBy(user: User): QualityParty[] {
   const roles = rolesOf(user);
   return (['A', 'B', 'C'] as const).filter((p) => roles.includes(PARTY_ROLE[p]));
+}
+
+/** The other column of this step the person signed, or null: a person signs one column of a step (ADR-094). */
+export function signedAnotherColumn(step: { signOffs?: Partial<Record<QualityParty, SignOff>> }, userId: string | undefined, party: QualityParty): QualityParty | null {
+  if (!userId) return null;
+  return (['A', 'B', 'C'] as const).find((p) => p !== party && step.signOffs?.[p]?.by.id === userId) ?? null;
 }
 
 /** "18 of 40 signed", or the plan fully signed. */
@@ -221,7 +243,7 @@ export function canApproveQualityPlan(user: User): boolean {
   return roles.includes('WORKSHOP_MANAGER') || roles.includes('DIRECTOR');
 }
 
-/** Choosing how a plan is signed, uploading its hand-signed scan, or sending a step back: the Quality Engineer or the Workshop Manager (ADR-085). */
+/** Choosing how a plan is signed, uploading its hand-signed scan, or sending a step back: the Quality Engineer or the Workshop Manager (ADR-085), or the Director standing in (ADR-094). */
 export function canSignByHand(user: User): boolean {
   const roles = rolesOf(user);
   return roles.includes('QUALITY_ENGINEER') || roles.includes('WORKSHOP_MANAGER');

@@ -25,6 +25,7 @@ import { resumePath } from '../lib/recordDraft';
 import { fetchQualityFile } from '../api/qualityFile';
 import { FilePreview } from '../components/FilePreview';
 import type { DocumentSection } from '../lib/qualityRecords';
+import { qualityRoles } from '../lib/quality';
 import { useDocumentSections } from '../hooks/useDocumentSections';
 import { FORM_KINDS, itemOf, kindsInWords, placeRecords, unplacedKinds, type PlacingItem, type PlacingRecord } from '../lib/dataPackIndex';
 
@@ -222,7 +223,8 @@ export function EditDataPackIndex() {
   const indexes = useApi<ProjectIndexes>(`/projects/${enc}/data-pack-index`);
   const records = useApi<PlacingRecord[]>(`/projects/${enc}/quality-records`);
   const [saving, setSaving] = useState(false);
-  const isQe = (user?.roles ?? []).some((r) => r.toUpperCase() === 'QUALITY_ENGINEER');
+  // ADR-094: the Director stands in for the Quality Engineer.
+  const isQe = qualityRoles(user?.roles).includes('QUALITY_ENGINEER');
 
   if (!isQe || !hasPermission('quality:manage')) {
     return <NoAccess title="Edit index" action="edit the data pack index" section={{ label: projectNumber, to: back }} />;

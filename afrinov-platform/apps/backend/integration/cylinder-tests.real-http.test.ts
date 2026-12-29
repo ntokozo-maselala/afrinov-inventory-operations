@@ -105,7 +105,8 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     expect((await record(quality, { kind: 'INSPECTION_REPORT', inspectionRequestId: onlyPressure.id })).body.error.message).toContain('asks only for a pressure test');
     both = (await request(['DIMENSIONAL', 'PRESSURE_TEST'])).body;
     expect((await get(both.id)) as unknown as { reportsAsked: string[] }).toMatchObject({ reportsAsked: ['INSPECTION_REPORT', 'CYLINDER_TEST'] });
-    expect((await record(workshop, { kind: 'CYLINDER_TEST', inspectionRequestId: both.id })).status).toBe(403);
+    // ADR-094: the Workshop Manager may prepare one for Quality (director-in-quality); someone in no Quality role may not.
+    expect((await record(admin, { kind: 'CYLINDER_TEST', inspectionRequestId: both.id })).status).toBe(403);
     const res = await record(quality, { kind: 'CYLINDER_TEST', inspectionRequestId: both.id, fields: { sheets: [{ ...tested('0'), serialNo: 'CHANGED' }] } });
     expect(res.status).toBe(201);
     testRec = res.body;
@@ -125,7 +126,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     const blank = await printed(testRec.id);
     expect(blank.headers.get('content-disposition')).toContain(`${testRec.number} Pressure Test Sheet.pdf`);
     expect((await PDFDocument.load(await blank.arrayBuffer())).getPageCount()).toBe(2);
-    expect((await act(workshop, testRec.id, { action: 'MEASURE', data: { sheets: [tested('0'), tested('0')] } })).status).toBe(403);
+    expect((await act(admin, testRec.id, { action: 'MEASURE', data: { sheets: [tested('0'), tested('0')] } })).status).toBe(403);
     expect((await act(quality, testRec.id, { action: 'MEASURE', data: { sheets: [tested('0'), tested('0.5')] } })).status).toBe(200);
     expect((await act(quality, testRec.id, { action: 'SUBMIT' })).body.error.message).toContain('name of the technician');
     // Entered from the handwritten sheet, uploaded first.

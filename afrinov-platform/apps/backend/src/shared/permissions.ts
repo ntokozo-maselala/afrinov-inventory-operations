@@ -105,13 +105,12 @@ export type PermissionCodeValue = (typeof PermissionCode)[keyof typeof Permissio
 export const ALL_PERMISSION_CODES: PermissionCodeValue[] = Object.values(PermissionCode);
 
 /**
- * What the Director doesn't hold (ADR-092). Admin's own, kept apart by the
- * owner: users, settings and the audit log. And Quality's work, which waits
- * for the quality branch, where the services' role checks are rewritten.
+ * What the Director doesn't hold (ADR-092): Admin's own, kept apart by the
+ * owner: users, settings and the audit log. Quality's work came to them with
+ * its role checks (ADR-094, migration 126).
  */
 export const DIRECTOR_LEAVES: readonly PermissionCodeValue[] = [
   PermissionCode.ManageUsers, PermissionCode.ManageSettings, PermissionCode.ViewAuditLog,
-  PermissionCode.ManageQuality, PermissionCode.ContributeQuality,
 ];
 
 export const RolePermissions: Record<string, PermissionCodeValue[]> = {

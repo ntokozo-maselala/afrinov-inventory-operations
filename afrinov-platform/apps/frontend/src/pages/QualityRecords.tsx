@@ -36,6 +36,7 @@ import {
   INSPECTION_NOTICE_DAYS, INSPECTION_POINTS, INSPECTION_TYPES, SIGNED_FORMS, eventLabel, kindsRaisedBy, recordActions, word, PREPARE_LABEL, REPORT_KINDS,
   type DocumentSection, type QualityRecord, type RecordKind, type RecordRow, type RequestItem, type WaitingRecord,
 } from '../lib/qualityRecords';
+import { forQualityLabel, qualityRoles } from '../lib/quality';
 import { today } from '../lib/dates';
 import { addItemPath, holdRecordDraft, takeRecordDraft, type RecordDraft } from '../lib/recordDraft';
 import type { ReadingPart } from '../lib/inspection';
@@ -356,7 +357,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
   const { user } = useAuth();
   const { hasPermission } = usePermissions();
   // Who edits the index (EditDataPackIndex) may add an item to it from here.
-  const addsIndexItems = (user?.roles ?? []).some((r) => r.toUpperCase() === 'QUALITY_ENGINEER') && hasPermission('quality:manage');
+  const addsIndexItems = qualityRoles(user?.roles).includes('QUALITY_ENGINEER') && hasPermission('quality:manage');
   const toast = useToast();
   // A certificate is issued against the approved plan: not offered before it, unless asked for by the address.
   const issuesCoc = kindsRaisedBy(user).includes('COC');
@@ -779,7 +780,7 @@ function FieldList({ record }: { record: QualityRecord }) {
           ? (f.inspectionTypes as string[]).map((t) => (t === 'OTHER' && f.otherType ? `Other: ${String(f.otherType)}` : INSPECTION_TYPES.find((x) => x.value === t)?.label ?? word(t))).join(', ')
           : null;
         return [
-          ['Requested by', `${record.createdBy.name}, ${f.requestedAs === 'QUALITY_ENGINEER' ? 'Quality Engineer' : 'Workshop Manager'}`],
+          ['Requested by', `${record.createdBy.name}, ${f.requestedAs === 'QUALITY_ENGINEER' ? 'Quality Engineer' : f.requestedAs === 'DIRECTOR' ? 'Director' : 'Workshop Manager'}`],
           ['Operation (as per QCP)', f.operation ? `${String(f.operation)}${point(f.point)}` : null], ['Proposed date', f.proposedDate],
           ['To', f.to], ['Attention', f.attention], ['Company', f.company], ['PO number', f.poNumber],
           ['Items', Array.isArray(f.items) ? (f.items as RequestItem[]).map((x) => `${x.itemNo}  ${x.description}`).join('\n') : null],
@@ -850,7 +851,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
   const r = rec.data;
   const can = r ? recordActions(r, user) : null;
   const indexItems = useIndexItems(r?.projectNumber ?? '');
-  const files = (user?.roles ?? []).some((x) => ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'].includes(x.toUpperCase()));
+  const files = qualityRoles(user?.roles).some((x) => ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER'].includes(x));
 
   async function fileUnder(key: string) {
     setError(null);
@@ -978,7 +979,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
   return (
     <Modal
       open onClose={onClose} size={r && REPORT_KINDS.includes(r.kind) ? 'xl' : 'lg'} title={r ? `${r.number} · ${r.title}` : 'Record'}
-      description={r ? `${KIND_LABEL[r.kind]}${r.step ? ` on step ${r.step.number} ${r.step.description}` : ''} · raised by ${r.createdBy.name}, ${formatDateTime(r.createdAt)}` : undefined}
+      description={r ? `${KIND_LABEL[r.kind]}${r.step ? ` on step ${r.step.number} ${r.step.description}` : ''} · raised by ${r.createdBy.name}${forQualityLabel(r.fields.raisedAs) ? ` (${forQualityLabel(r.fields.raisedAs)})` : ''}, ${formatDateTime(r.createdAt)}` : undefined}
       footer={<Button variant="ghost" onClick={onClose} disabled={busy}>Close</Button>}
     >
       {rec.error && <ErrorState error={rec.error} onRetry={rec.reload} />}

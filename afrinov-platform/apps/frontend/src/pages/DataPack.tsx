@@ -28,6 +28,7 @@ import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDateTime } from '../lib/format';
 import { formatSize } from '../lib/backups';
 import { kindsInWords } from '../lib/dataPackIndex';
+import { qualityRoles } from '../lib/quality';
 import type { DataPackIndex } from './DataPackIndex';
 
 export interface PackVersion {
@@ -79,7 +80,8 @@ export function DataPackPanel({ projectNumber, closed, onOpenRecord, refresh = 0
   const overview = useApi<PackOverview>(`/projects/${enc}/data-pack`);
   const indexes = useApi<ProjectIndexes>(`/projects/${enc}/data-pack-index`);
   // Drafting, signing, generating and approving: the Quality Engineer's role, as the server asks.
-  const isQe = (user?.roles ?? []).some((r) => r.toUpperCase() === 'QUALITY_ENGINEER');
+  // ADR-094: the Director stands in for the Quality Engineer.
+  const isQe = qualityRoles(user?.roles).includes('QUALITY_ENGINEER');
   const canManage = isQe && hasPermission('quality:manage') && !closed;
   // ADR-077: the Quality Engineer alone signs the index off, as Afrinov Quality.
   const [signing, setSigning] = useState(false);

@@ -30,6 +30,12 @@ export const DUTIES = {
   countersignProjectOrder: { usual: 'DIRECTOR', standIns: ['CEO', 'WORKSHOP_MANAGER'] },
   /** A Stores order's one signature; the Director may stand in (ADR-092). */
   signStoresOrder: { usual: 'PROCUREMENT_MANAGER', standIns: ['WORKSHOP_MANAGER', 'DIRECTOR'] },
+  /** Quality's work: the Quality Engineer's role checks in Quality, the Director standing in (ADR-094). */
+  qualityEngineer: { usual: 'QUALITY_ENGINEER', standIns: ['DIRECTOR'] },
+  /** The Workshop Manager's role checks in Quality (approving a plan, column A, a report's approval, a concession's release), the Director standing in (ADR-094). */
+  workshopForQuality: { usual: 'WORKSHOP_MANAGER', standIns: ['DIRECTOR'] },
+  /** Raising a record of Quality's (a COC, a concession, an inspection report or a test) and entering it: the Workshop Manager or the Director standing in, "for Quality" (ADR-094). */
+  raiseQualityRecord: { usual: 'QUALITY_ENGINEER', standIns: ['WORKSHOP_MANAGER', 'DIRECTOR'] },
 } as const satisfies Record<string, Duty>;
 
 export interface Acting {

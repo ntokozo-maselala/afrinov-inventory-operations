@@ -22,6 +22,8 @@ export interface StepForSigning {
   clientCheck: QualityCheck | null;
   records: StepRecord[];
   signed: QualityParty[];
+  /** Who signed each column signed, by id: a person signs one column of a step (ADR-094). */
+  signers?: Partial<Record<QualityParty, string>>;
 }
 
 /** The step names a verification document, so it is signed only with a record of it. */
@@ -40,12 +42,16 @@ export function isOpenNcr(r: Pick<StepRecord, 'kind' | 'status'>): boolean {
 }
 
 const COLUMN = { A: 'workshopCheck', B: 'qualityCheck', C: 'clientCheck' } as const;
+const PARTY_ORDER: readonly QualityParty[] = ['A', 'B', 'C'];
 
 /**
  * Why the party may not sign the step's column yet, or null. The column's check, the role and an earlier signature of
  * the same column are checked by the caller.
  */
-export function signRefusal(step: StepForSigning, party: QualityParty): string | null {
+export function signRefusal(step: StepForSigning, party: QualityParty, actorId?: string): string | null {
+  // ADR-094: one column of a step a person, so the Director standing in for two parties never clears a step alone.
+  const other = actorId ? PARTY_ORDER.find((p) => p !== party && step.signers?.[p] === actorId) : undefined;
+  if (other) return `You signed step ${step.number} in column ${other}: column ${party} is signed by someone else.`;
   if (needsEvidence(step) && !step.records.some(isEvidence)) {
     return `Step ${step.number} names its verification document (${step.verificationDocument!.trim()}): it is signed once a record of it is on the step (a document, with its file; a COC; an inspection report or a pressure test).`;
   }
@@ -89,7 +95,7 @@ export function evidenceHoldRefusal(record: Pick<StepRecord, 'id' | 'number'>, s
 const FOR_SIGNING = {
   id: true, stageNo: true, position: true, verificationDocument: true, workshopCheck: true, qualityCheck: true, clientCheck: true,
   records: { select: { id: true, kind: true, status: true, number: true, _count: { select: { files: true } } }, orderBy: { createdAt: 'asc' } },
-  signOffs: { select: { party: true, signedBy: { select: { name: true } } } },
+  signOffs: { select: { party: true, signedById: true, signedBy: { select: { name: true } } } },
 } satisfies Prisma.QualityPlanStepSelect;
 type StepRow = Prisma.QualityPlanStepGetPayload<{ select: typeof FOR_SIGNING }>;
 
@@ -99,6 +105,7 @@ function forSigning(s: StepRow): StepForSigning {
     verificationDocument: s.verificationDocument, workshopCheck: s.workshopCheck, qualityCheck: s.qualityCheck, clientCheck: s.clientCheck,
     records: s.records.map((r) => ({ id: r.id, kind: r.kind, status: r.status, number: r.number, files: r._count.files })),
     signed: s.signOffs.map((o) => o.party).sort(),
+    signers: Object.fromEntries(s.signOffs.map((o) => [o.party, o.signedById])) as Partial<Record<QualityParty, string>>,
   };
 }
 

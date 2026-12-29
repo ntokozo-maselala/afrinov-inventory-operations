@@ -174,12 +174,19 @@ describe("A project's quality plan", () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-plans/qp-0/approve', {}));
   });
 
-  it('lets the Director standing in approve or send back, but not edit', async () => {
+  it('lets the Director standing in approve, send back and edit (ADR-094)', async () => {
     auth.roles = ['DIRECTOR'];
     renderProject();
     expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send back' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  });
+
+  it('lets the CEO, who holds no Quality role, neither approve nor edit', async () => {
+    auth.roles = ['CEO'];
+    renderProject();
+    await screen.findByRole('table', { name: 'Quality Control Plan steps' });
+    for (const name of ['Approve', 'Send back', 'Edit']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   });
 
   it('sends the draft back only with what should change', async () => {
@@ -501,10 +508,12 @@ describe('The plan in force, signed in the system', () => {
       expect(screen.queryByRole('button', { name: /Ready to sign/ })).not.toBeInTheDocument();
     });
 
-    it('moves Ready to sign on to the next column once the one shown is all signed', async () => {
+    it('moves Ready to sign on to the next column once the one shown is all signed, never a second column of a step they signed (ADR-094)', async () => {
+      auth.id = 'u-both';
       auth.roles = ['WORKSHOP_MANAGER', 'QUALITY_ENGINEER'];
+      const mineA = { A: { ...signedA.A, by: { id: 'u-both', name: 'B. Both' } } };
       const plan = (aSigned: boolean) => approved({ stages: [{ stageNo: 1, name: 'Document Review', steps: [
-        step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', aSigned ? { signOffs: signedA } : {}),
+        step('s-1', '1.1', 'Acknowledgement of Order', 'S', 'R', aSigned ? { signOffs: mineA } : {}),
         step('s-2', '1.2', 'Approval of Drawings', 'S', 'R', { signOffs: signedA }),
       ] }] });
       plans = { approved: plan(false), draft: null, revisions: [] };
@@ -517,7 +526,9 @@ describe('The plan in force, signed in the system', () => {
       plans = { approved: plan(true), draft: null, revisions: [] };
       fireEvent.click(within(drawer).getByRole('button', { name: 'Sign selected (1)' }));
       expect(await within(drawer).findByText(/column B \(Afrinov Quality Engineer\)/)).toBeInTheDocument();
-      expect(within(drawer).getByLabelText('Select all (2)')).toBeInTheDocument();
+      // Column B of 1.1 is someone else's: they signed its column A.
+      expect(within(drawer).getByLabelText('Select all (1)')).toBeInTheDocument();
+      expect(within(drawer).queryByLabelText('Sign 1.1 Acknowledgement of Order')).not.toBeInTheDocument();
     });
 
     it('signs a step after a hold point not yet released, with no warning of it (ADR-081)', async () => {
@@ -704,7 +715,12 @@ describe('The plan in force, signed in the system', () => {
       renderProject();
       expect(await screen.findByRole('button', { name: 'Invite client' })).toBeInTheDocument();
       cleanup();
+      // ADR-094: the Director, standing in.
       auth.roles = ['DIRECTOR'];
+      renderProject();
+      expect(await screen.findByRole('button', { name: 'Invite client' })).toBeInTheDocument();
+      cleanup();
+      auth.roles = ['CEO'];
       renderProject();
       await screen.findByRole('table', { name: 'Quality Control Plan steps' });
       expect(screen.queryByRole('button', { name: 'Invite client' })).not.toBeInTheDocument();
@@ -732,7 +748,7 @@ describe('The plan in force, signed in the system', () => {
     it("doesn't ask for the invites for someone who sends none: the addresses are the client's people's", async () => {
       clientInvites = [sent];
       auth.id = 'u-d';
-      auth.roles = ['DIRECTOR'];
+      auth.roles = ['CEO'];
       renderProject();
       await screen.findByRole('table', { name: 'Quality Control Plan steps' });
       expect(screen.queryByRole('region', { name: 'Client invites' })).not.toBeInTheDocument();

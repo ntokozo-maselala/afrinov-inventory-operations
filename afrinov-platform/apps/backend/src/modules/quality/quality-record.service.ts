@@ -36,6 +36,7 @@ import { prisma } from '../../shared/db.js';
 import { DocumentSectionService } from './document-sections.service.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
+import { ownRolesOf, printedAs, qualityRoles, qualityRolesOf, raisedAs, raisedAsOf, standsInForWorkshop } from './quality-roles.js';
 import { stepNumber } from './quality-steps.js';
 import { evidenceHoldRefusal, loadStepForSigning } from './step-evidence.js';
 import {
@@ -301,9 +302,9 @@ function checkedSheet(value: unknown, item: RequestItem): TestSheet {
 }
 
 /** The role a request for inspection was raised in (ADR-070); one raised before was the Workshop Manager's, the only one who could. */
-type RequestRole = 'WORKSHOP_MANAGER' | 'QUALITY_ENGINEER';
-const REQUEST_ROLE_LABEL: Record<RequestRole, string> = { WORKSHOP_MANAGER: 'Workshop Manager', QUALITY_ENGINEER: 'Quality Engineer' };
-const requestRoleOf = (f: Record<string, unknown>): RequestRole => (f.requestedAs === 'QUALITY_ENGINEER' ? 'QUALITY_ENGINEER' : 'WORKSHOP_MANAGER');
+type RequestRole = 'WORKSHOP_MANAGER' | 'QUALITY_ENGINEER' | 'DIRECTOR';
+const REQUEST_ROLE_LABEL: Record<RequestRole, string> = { WORKSHOP_MANAGER: 'Workshop Manager', QUALITY_ENGINEER: 'Quality Engineer', DIRECTOR: 'Director' };
+const requestRoleOf = (f: Record<string, unknown>): RequestRole => (f.requestedAs === 'QUALITY_ENGINEER' || f.requestedAs === 'DIRECTOR' ? f.requestedAs : 'WORKSHOP_MANAGER');
 
 /** The form's fields as kept, and its title, checked by kind. */
 function checkedFields(kind: QualityRecordKind, input: CreateRecordInput, defaults: {
@@ -456,12 +457,22 @@ function checkedFields(kind: QualityRecordKind, input: CreateRecordInput, defaul
   }
 }
 
+/** The roles the person acts in for Quality, the Director standing in (ADR-094). */
 async function rolesOf(actorId: string, db: Prisma.TransactionClient): Promise<string[]> {
-  const user = await db.user.findUnique({ where: { id: actorId }, select: { roles: { select: { role: { select: { name: true } } } } } });
-  return (user?.roles ?? []).map((r) => r.role.name);
+  return qualityRolesOf(actorId, db);
 }
 
 const has = (roles: string[], ...wanted: string[]) => wanted.some((w) => roles.includes(w));
+
+/** The fields as edited, with the roles it was raised and prepared in as they were (ADR-094): never set by an edit. */
+function keptRoles(fields: unknown, old: Record<string, unknown>): Record<string, unknown> {
+  const kept = { ...(fields as Record<string, unknown>) };
+  for (const key of ['raisedAs', 'preparedAs'] as const) {
+    if (old[key] === undefined) delete kept[key];
+    else kept[key] = old[key];
+  }
+  return kept;
+}
 
 async function lockProject(projectNumber: string, tx: Prisma.TransactionClient) {
   await tx.$executeRaw`SELECT project_number FROM projects WHERE project_number = ${projectNumber} FOR UPDATE`;
@@ -553,12 +564,13 @@ async function raiseNcr(tx: Prisma.TransactionClient, r: { id: string; number: s
  * failed item stays open for that item's retest, the items that passed keeping their result; one where everything has
  * passed waits for the release, signed on paper, whose upload closes the test.
  */
-async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input: ActionInput, actorId: string, roles: string[]) {
+async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input: ActionInput, actorId: string, own: string[]) {
   const fields = r.fields as Record<string, unknown>;
   const note = text(input.note, 2000, 'The note');
   const d = input.data ?? {};
-  // ADR-084: the certificate is the Quality Engineer's to issue, the Workshop Manager standing in; the rest is Quality's alone.
-  if (input.action !== 'ISSUE' && !has(roles, 'QUALITY_ENGINEER')) throw Errors.forbidden('A pressure test is entered and submitted by the Quality Engineer.');
+  // ADR-084, ADR-094: the Quality Engineer's to enter and certify, the Workshop Manager or the Director standing in, for Quality.
+  const as = raisedAs(own);
+  if (!as) throw Errors.forbidden(input.action === 'ISSUE' ? 'The certificate is issued by the Quality Engineer, or the Workshop Manager for Quality.' : 'A pressure test is entered and submitted by the Quality Engineer, or the Workshop Manager for Quality.');
   const refuse = (what: string) => { throw Errors.invalidState(`${r.number} is ${r.status === 'PENDING' ? 'submitted' : r.status.toLowerCase()}: it can't be ${what}.`, { status: r.status }); };
   const items = async () => {
     const q = await tx.qualityRecord.findUniqueOrThrow({ where: { id: r.inspectionRequestId! }, select: { fields: true } });
@@ -662,8 +674,6 @@ async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input:
       // printed and signed by hand, its signed scan uploaded for the data pack.
       if (r.status === 'OPEN') throw Errors.invalidState(`Submit ${r.number}'s results first: the certificate is issued once every item has passed.`, { status: r.status });
       if (r.status !== 'PENDING') refuse('certified');
-      const as: CertifiedAs | null = has(roles, 'QUALITY_ENGINEER') ? 'QUALITY_ENGINEER' : has(roles, 'WORKSHOP_MANAGER') ? 'WORKSHOP_MANAGER' : null;
-      if (!as) throw Errors.forbidden('The certificate is issued by the Quality Engineer, or the Workshop Manager standing in for Quality.');
       // A test submitted before ADR-084 has no handwritten sheet on its last attempt: it is entered again with one.
       if (!attemptsOf(fields).at(-1)?.sheetFiles?.length) throw Errors.invalidState(`${r.number}'s last attempt has no handwritten sheet: send it back, upload the sheet and submit it again.`);
       // Numbered in the project from 001, a withdrawn test's number never given again; the project's row is held.
@@ -673,7 +683,7 @@ async function cylinderAction(tx: Prisma.TransactionClient, r: ReportRow, input:
       // What the certificate prints of the job, as the plan in force has it now: kept, so a revision can't change it.
       const plan = await tx.qualityPlan.findFirst({ where: { projectNumber: r.projectNumber, status: QualityPlanStatus.APPROVED }, select: { clientOrderNumber: true, item: true, drawingNumber: true } });
       const certificate: TestCertificate = {
-        number, issuedAt: new Date().toISOString(), byId: actorId, by: actor.name, as,
+        number, issuedAt: new Date().toISOString(), byId: actorId, by: actor.name, as: as satisfies CertifiedAs,
         orderNumber: plan?.clientOrderNumber ?? null, item: plan?.item ?? null, drawingNumber: plan?.drawingNumber ?? null,
       };
       await tx.qualityRecord.update({ where: { id: r.id }, data: { status: 'CLOSED', fields: { ...fields, certificate, closedOn: saToday() } as unknown as Prisma.InputJsonValue } });
@@ -747,9 +757,11 @@ function readingsFrom(r: ReportRow, given: unknown): InspectionPart[] {
 }
 
 /** Measures, submits, reviews, approves or sends back an inspection report (ADR-064). */
-async function reportAction(tx: Prisma.TransactionClient, r: ReportRow, input: ActionInput, actorId: string, roles: string[]) {
+async function reportAction(tx: Prisma.TransactionClient, r: ReportRow, input: ActionInput, actorId: string, roles: string[], own: string[]) {
   const fields = r.fields as Record<string, unknown>;
   const qe = has(roles, 'QUALITY_ENGINEER');
+  // ADR-094: measured and submitted by the Quality Engineer, or the Workshop Manager or the Director for Quality.
+  const prepares = raisedAs(own);
   const internal = fields.variant !== 'EXTERNAL';
   const note = text(input.note, 2000, 'The note');
   const d = input.data ?? {};
@@ -765,13 +777,13 @@ async function reportAction(tx: Prisma.TransactionClient, r: ReportRow, input: A
   switch (input.action) {
     case 'MEASURE': {
       if (r.status !== 'OPEN') refuse('measured');
-      if (!qe) throw Errors.forbidden('The readings are entered by the Quality Engineer.');
+      if (!prepares) throw Errors.forbidden('The readings are entered by the Quality Engineer, or the Workshop Manager for Quality.');
       await save({ fields: { ...fields, parts: readingsFrom(r, d.parts) } as unknown as Prisma.InputJsonValue }, 'MEASURE');
       return;
     }
     case 'SUBMIT': {
       if (r.status !== 'OPEN') refuse('submitted');
-      if (!qe) throw Errors.forbidden('A report is submitted by the Quality Engineer who measured it.');
+      if (!prepares) throw Errors.forbidden('A report is submitted by the Quality Engineer who measured it, or the Workshop Manager for Quality.');
       // Rows left blank are dropped; every row kept has its feature and reading, and a result.
       const parts = readingsFrom(r, d.parts).map((p) => {
         const rows = p.features.filter((f) => f.feature || f.measured);
@@ -805,7 +817,7 @@ async function reportAction(tx: Prisma.TransactionClient, r: ReportRow, input: A
       }
       const rejected = parts.some((p) => p.disposition === 'REJECTED');
       const signed: Signatures = { CREATED: { byId: actorId, by: actor.name, at } };
-      const decided = { ...fields, parts, disposition: rejected ? 'REJECTED' : 'ACCEPTED', qualityEngineer: actor.name, inspectionDate: (fields.inspectionDate as string | null) ?? saToday(), signatures: signed };
+      const decided = { ...fields, parts, disposition: rejected ? 'REJECTED' : 'ACCEPTED', qualityEngineer: actor.name, preparedAs: prepares, inspectionDate: (fields.inspectionDate as string | null) ?? saToday(), signatures: signed };
       // An external sheet carries the Quality Engineer's signature only: submitted, it is done.
       await save({ status: internal ? 'PENDING' : 'CLOSED', fields: { ...decided, ...(internal ? {} : { closedOn: saToday() }) } as unknown as Prisma.InputJsonValue }, 'SUBMIT');
       if (!internal) await closeRequestOf(tx, r, actorId);
@@ -815,13 +827,18 @@ async function reportAction(tx: Prisma.TransactionClient, r: ReportRow, input: A
       if (!internal) throw Errors.validation('An external report has the Quality Engineer\'s signature only: it is done once submitted');
       if (r.status !== 'PENDING' || signatures.REVIEWED) refuse('reviewed');
       if (!qe) throw Errors.forbidden('A report is reviewed by a Quality Engineer.');
+      // ADR-094: one who prepared it standing in for Quality doesn't review it too.
+      if (signatures.CREATED?.byId === actorId && raisedAsOf(fields.preparedAs) !== 'QUALITY_ENGINEER') throw Errors.forbidden(`You prepared ${r.number} for Quality: it is reviewed by a Quality Engineer.`);
       await save({ fields: { ...fields, signatures: { ...signatures, REVIEWED: { byId: actorId, by: actor.name, at } } } as unknown as Prisma.InputJsonValue }, 'REVIEW');
       return;
     }
     case 'APPROVE': {
       if (!internal) throw Errors.validation('An external report has the Quality Engineer\'s signature only: it is done once submitted');
       if (r.status !== 'PENDING') refuse('approved');
-      if (!has(roles, 'WORKSHOP_MANAGER')) throw Errors.forbidden('A report is approved by the Workshop Manager.');
+      if (!has(roles, 'WORKSHOP_MANAGER')) throw Errors.forbidden('A report is approved by the Workshop Manager, or the Director standing in.');
+      // ADR-094: whoever prepared or reviewed it doesn't approve it; one the Workshop Manager prepared is approved by the Director.
+      if (signatures.CREATED?.byId === actorId) throw Errors.forbidden(`You prepared ${r.number}: it is approved by someone else (the Director, when the Workshop Manager prepared it).`);
+      if (signatures.REVIEWED?.byId === actorId) throw Errors.forbidden(`You reviewed ${r.number}: it is approved by someone else.`);
       if (!signatures.REVIEWED) throw Errors.invalidState(`${r.number} is approved once a Quality Engineer has reviewed it.`);
       await save({ status: 'CLOSED', fields: { ...fields, closedOn: saToday(), signatures: { ...signatures, APPROVED: { byId: actorId, by: actor.name, at } } } as unknown as Prisma.InputJsonValue }, 'APPROVE');
       await closeRequestOf(tx, r, actorId);
@@ -892,12 +909,15 @@ export const QualityRecordService = {
    */
   async create(projectNumber: string, input: CreateRecordInput, actorId: string, within?: Prisma.TransactionClient) {
     return inTx(within, async (tx) => {
-      const roles = await rolesOf(actorId, tx);
+      const own = await ownRolesOf(actorId, tx);
+      const roles = qualityRoles(own);
       const byQe = input.kind === 'COC' || input.kind === 'INSPECTION_REPORT' || input.kind === 'CYLINDER_TEST' || input.kind === 'CONCESSION';
-      if (byQe ? !has(roles, 'QUALITY_ENGINEER') : !has(roles, 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER')) {
-        throw Errors.forbidden(input.kind === 'COC' ? 'A Certificate of Conformance is issued by the Quality Engineer.'
-          : input.kind === 'CONCESSION' ? 'A concession request is raised by the Quality Engineer.'
-          : input.kind === 'INSPECTION_REPORT' || input.kind === 'CYLINDER_TEST' ? `A ${REPORT_NAME[input.kind]} is prepared by the Quality Engineer, from a request for inspection.`
+      // ADR-094: Quality's own records are also raised by the Workshop Manager, or the Director, standing in "for Quality".
+      const as = byQe ? raisedAs(own) : null;
+      if (byQe ? !as : !has(roles, 'QUALITY_ENGINEER', 'WORKSHOP_MANAGER')) {
+        throw Errors.forbidden(input.kind === 'COC' ? 'A Certificate of Conformance is issued by the Quality Engineer, or the Workshop Manager for Quality.'
+          : input.kind === 'CONCESSION' ? 'A concession request is raised by the Quality Engineer, or the Workshop Manager for Quality.'
+          : input.kind === 'INSPECTION_REPORT' || input.kind === 'CYLINDER_TEST' ? `A ${REPORT_NAME[input.kind]} is prepared by the Quality Engineer, or the Workshop Manager for Quality, from a request for inspection.`
             : 'Quality records are raised by the Quality Engineer or the Workshop Manager.');
       }
       const project = await lockProject(projectNumber, tx);
@@ -944,8 +964,8 @@ export const QualityRecordService = {
       const checked = checkedFields(input.kind, input, {
         orderNumber: plan?.clientOrderNumber ?? null, item: plan?.item ?? '', drawingNumber: plan?.drawingNumber ?? null, quantity: plan?.quantity ?? null, client: project.client,
         actorName: actor?.name ?? null, phone: actor?.phone ?? null, operation, point, requestItems: request?.items ?? null,
-        // ADR-070: a request is the Workshop Manager's when they hold the role, else the Quality Engineer's.
-        requestedAs: has(roles, 'WORKSHOP_MANAGER') ? 'WORKSHOP_MANAGER' : 'QUALITY_ENGINEER',
+        // ADR-070: a request is the Workshop Manager's when they hold the role, else the Quality Engineer's; else the Director's (ADR-094).
+        requestedAs: own.includes('WORKSHOP_MANAGER') ? 'WORKSHOP_MANAGER' : own.includes('QUALITY_ENGINEER') ? 'QUALITY_ENGINEER' : 'DIRECTOR',
       });
       const created = await tx.qualityRecord.create({
         data: {
@@ -954,7 +974,8 @@ export const QualityRecordService = {
           title: checked.title, stepId: request ? request.stepId : step?.id ?? null,
           section: input.kind === 'DOCUMENT' ? input.section ?? null : null,
           documentRevision: input.kind === 'DOCUMENT' ? text(input.documentRevision, 20, 'The revision') : null,
-          fields: checked.fields as Prisma.InputJsonValue, createdById: actorId,
+          // ADR-094: the role it was raised in, printed beside the name when someone stood in for Quality.
+          fields: (as ? { ...(checked.fields as Record<string, unknown>), raisedAs: as } : checked.fields) as Prisma.InputJsonValue, createdById: actorId,
           indexItemKey: input.indexItemKey ?? null,
           inspectionRequestId: request?.id ?? null,
         },
@@ -1005,7 +1026,7 @@ export const QualityRecordService = {
         orderNumber: plan?.clientOrderNumber ?? null, item: plan?.item ?? '', drawingNumber: plan?.drawingNumber ?? null, quantity: plan?.quantity ?? null, client: null,
         operation: typeof old.operation === 'string' ? old.operation : null, point: typeof old.point === 'string' ? old.point : null, requestItems,
         // A request keeps the role it was raised in (ADR-070).
-        requestedAs: old.requestedAs === 'QUALITY_ENGINEER' ? 'QUALITY_ENGINEER' : 'WORKSHOP_MANAGER',
+        requestedAs: requestRoleOf(old),
       });
       // A report's parts keep the NCRs already raised for them (ADR-064), and only those: a reference sent in is
       // never taken, or a rejected part could skip raising its NCR.
@@ -1022,7 +1043,7 @@ export const QualityRecordService = {
       }
       await tx.qualityRecord.update({
         where: { id },
-        data: { title: checked.title, fields: checked.fields as Prisma.InputJsonValue, ...(r.kind === 'DOCUMENT' && input.documentRevision !== undefined ? { documentRevision: text(input.documentRevision, 20, 'The revision') } : {}) },
+        data: { title: checked.title, fields: keptRoles(checked.fields, old) as Prisma.InputJsonValue, ...(r.kind === 'DOCUMENT' && input.documentRevision !== undefined ? { documentRevision: text(input.documentRevision, 20, 'The revision') } : {}) },
       });
       await event(tx, id, actorId, 'EDIT', null, { before: { title: r.title, fields: r.fields } as Record<string, unknown> });
       return shape(await load(id, tx));
@@ -1051,7 +1072,8 @@ export const QualityRecordService = {
       if (!found) throw Errors.notFound('Quality record');
       await lockProject(found.projectNumber, tx);
       const r = await tx.qualityRecord.findUniqueOrThrow({ where: { id } });
-      const roles = await rolesOf(actorId, tx);
+      const own = await ownRolesOf(actorId, tx);
+      const roles = qualityRoles(own);
       const qe = has(roles, 'QUALITY_ENGINEER');
       const note = text(input.note, 2000, 'The note');
       const d = input.data ?? {};
@@ -1062,7 +1084,7 @@ export const QualityRecordService = {
       // ADR-064: an inspection report is measured, submitted, reviewed and approved on screen.
       // ADR-065: a cylinder test is entered, submitted and sent back on screen; ADR-084: and its certificate issued.
       if (r.kind === 'CYLINDER_TEST' && (['MEASURE', 'SUBMIT', 'SEND_BACK', 'ISSUE'] as RecordAction[]).includes(input.action)) {
-        await cylinderAction(tx, r, input, actorId, roles);
+        await cylinderAction(tx, r, input, actorId, own);
         return shape(await load(id, tx));
       }
       const onScreen: RecordAction[] = ['MEASURE', 'SUBMIT', 'REVIEW', 'SEND_BACK'];
@@ -1070,7 +1092,7 @@ export const QualityRecordService = {
       if (input.action === 'ISSUE') throw Errors.validation('Only a pressure test has a certificate to issue');
       if (onScreen.includes(input.action) || (input.action === 'APPROVE' && r.kind === 'INSPECTION_REPORT')) {
         if (r.kind !== 'INSPECTION_REPORT') throw Errors.validation('Only an inspection report is measured, submitted, reviewed or sent back');
-        await reportAction(tx, r, input, actorId, roles);
+        await reportAction(tx, r, input, actorId, roles, own);
         return shape(await load(id, tx));
       }
 
@@ -1169,7 +1191,7 @@ export const QualityRecordService = {
             const approvals: Approvals = { ...approvalsOf(fields), [row]: { byId: actorId, by: actor.name, at } };
             data = { status: row === 'RELEASE' ? 'APPROVED' : 'PENDING', fields: { ...fields, approvals } as unknown as Prisma.InputJsonValue };
           } else {
-            const why = whyNotReject(row, r, roles);
+            const why = whyNotReject(row, r, actorId, roles);
             if (why) throw r.status !== 'PENDING' || why.includes('already') || why.includes('withdraws') ? Errors.invalidState(`${r.number}: ${why}`) : Errors.forbidden(why);
             if (!note) throw Errors.validation('Give the reasons for rejecting it');
             data = { status: 'REJECTED', fields: { ...fields, rejection: { as: row, byId: actorId, by: actor.name, at, reasons: note } } as unknown as Prisma.InputJsonValue };
@@ -1236,7 +1258,7 @@ export const QualityRecordService = {
     if (r.kind === 'COC') {
       const pdf = await printCoc({
         certificateNumber: r.number, orderNumber: s(f.orderNumber), itemDescription: s(f.itemDescription), deliveryAddress: s(f.deliveryAddress),
-        drawingNumber: s(f.drawingNumber), quantity: s(f.quantity), qualityRepresentative: r.createdBy.name, statement: s(f.statement) ?? '',
+        drawingNumber: s(f.drawingNumber), quantity: s(f.quantity), qualityRepresentative: printedAs(r.createdBy.name, f.raisedAs), statement: s(f.statement) ?? '',
         issueDate: s(f.issueDate), partNumber: s(f.partNumber), remarks: s(f.remarks),
       });
       return { pdf, fileName: `${r.number} Certificate of Conformance.pdf`, projectNumber: r.projectNumber };
@@ -1245,7 +1267,7 @@ export const QualityRecordService = {
       const pdf = await printInspectionReport({
         documentNumber: r.number, revision: r.documentRevision ?? '0', projectNumber: r.projectNumber,
         date: s(f.inspectionDate) ?? '', variant: f.variant === 'EXTERNAL' ? 'EXTERNAL' : 'INTERNAL',
-        drawingNumber: s(f.drawingNumber) ?? '', description: s(f.description) ?? '', qualityEngineer: s(f.qualityEngineer) ?? '',
+        drawingNumber: s(f.drawingNumber) ?? '', description: s(f.description) ?? '', qualityEngineer: s(f.qualityEngineer) ? printedAs(s(f.qualityEngineer)!, f.preparedAs) : '',
         parts: (f.parts as InspectionPart[] | undefined) ?? [], signatures: signaturesOf(f), closedOn: r.status === 'CLOSED' ? s(f.closedOn) : null,
       });
       return { pdf, fileName: `${r.number} Dimensional Inspection Report.pdf`, projectNumber: r.projectNumber };
@@ -1255,7 +1277,7 @@ export const QualityRecordService = {
       const pdf = await printConcession({
         number: r.number, customer: r.project.client ?? '', supplier: s(f.supplier) ?? 'Afrinov (Pty) Ltd', orderNumber: s(f.orderNumber),
         drawingNumber: s(f.drawingNumber), description: s(f.description) ?? '', changes: list(f.changes), deviation: s(f.deviation) ?? '',
-        reason: s(f.reason) ?? '', effect: s(f.effect) ?? 'None', affects: list(f.affects), requester: r.createdBy.name,
+        reason: s(f.reason) ?? '', effect: s(f.effect) ?? 'None', affects: list(f.affects), requester: printedAs(r.createdBy.name, f.raisedAs),
         approvals: approvalsOf(f), rejection: rejectionOf(f), status: r.status,
       });
       return { pdf, fileName: `${r.number} Concession Request.pdf`, projectNumber: r.projectNumber };
@@ -1333,8 +1355,13 @@ export const QualityRecordService = {
    * waiting for a row of the form they may give (ADR-062): Quality or Engineering, the requester's, the release.
    */
   async waitingFor(actorId: string) {
-    const roles = await rolesOf(actorId, prisma as unknown as Prisma.TransactionClient);
-    const qe = has(roles, 'QUALITY_ENGINEER');
+    // ADR-094: what waits on someone is what waits on their own roles. The Director, standing in, is waited on only
+    // for what the Workshop Manager can't do on what they raised or prepared: its release or its approval.
+    const own = await ownRolesOf(actorId, prisma);
+    const roles = qualityRoles(own);
+    const qe = has(own, 'QUALITY_ENGINEER');
+    const wm = has(own, 'WORKSHOP_MANAGER');
+    const director = standsInForWorkshop(own);
     const rows = await prisma.qualityRecord.findMany({
       where: {
         OR: [
@@ -1348,7 +1375,7 @@ export const QualityRecordService = {
             // ADR-064: a report to measure, or one submitted to review.
             { kind: 'INSPECTION_REPORT' as const, status: { in: ['OPEN' as const, 'PENDING' as const] } },
           ] : []),
-          ...(has(roles, 'WORKSHOP_MANAGER') ? [{ kind: 'INSPECTION_REPORT' as const, status: 'PENDING' as const }] : []),
+          ...(wm || director ? [{ kind: 'INSPECTION_REPORT' as const, status: 'PENDING' as const }] : []),
         ],
         project: { active: true },
       },
@@ -1358,7 +1385,9 @@ export const QualityRecordService = {
     return rows.flatMap((r) => {
       let waitingFor: string;
       if (r.kind === 'CONCESSION') {
-        const mine = (['QUALITY', 'ENGINEERING', 'REQUESTER', 'RELEASE'] as const).filter((row) => whyNot(row, r, actorId, roles) === null);
+        const forWorkshop = raisedAsOf((r.fields as Record<string, unknown>).raisedAs) === 'WORKSHOP_MANAGER';
+        const mine = (['QUALITY', 'ENGINEERING', 'REQUESTER', 'RELEASE'] as const).filter((row) => whyNot(row, r, actorId, roles) === null
+          && (row === 'REQUESTER' || (row === 'RELEASE' ? wm || forWorkshop : qe)));
         if (mine.length === 0) return [];
         waitingFor = `Approval by ${mine.map((row) => ROW_LABEL[row]).join(' or ')}`;
       } else if (r.kind === 'INSPECTION_REQUEST') {
@@ -1377,7 +1406,11 @@ export const QualityRecordService = {
         const sig = signaturesOf(r.fields);
         if (r.status === 'OPEN') { if (!qe) return []; waitingFor = 'Readings'; }
         else if (!sig.REVIEWED) { if (!qe) return []; waitingFor = 'Review by a Quality Engineer'; }
-        else { if (!has(roles, 'WORKSHOP_MANAGER')) return []; waitingFor = 'Approval by the Workshop Manager'; }
+        else {
+          const mineToApprove = wm || (director && raisedAsOf((r.fields as Record<string, unknown>).preparedAs) === 'WORKSHOP_MANAGER');
+          if (!mineToApprove || sig.CREATED?.byId === actorId || sig.REVIEWED?.byId === actorId) return [];
+          waitingFor = wm ? 'Approval by the Workshop Manager' : 'Approval by the Director, as the Workshop Manager prepared it';
+        }
       } else {
         waitingFor = r.kind === 'NCR' ? 'Closing' : r.status === 'OPEN' ? 'An answer' : 'Closing';
       }

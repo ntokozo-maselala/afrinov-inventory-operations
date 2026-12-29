@@ -84,10 +84,10 @@ describe('RolePermissions', () => {
     for (const code of [PermissionCode.ReceiveInventory, PermissionCode.ReceivePurchaseOrder, PermissionCode.EditMaterial, PermissionCode.ManageSalesRfq]) expect(pm).not.toContain(code);
   });
 
-  it("gives the Director every permission but Admin's own, and Quality's work until the quality branch is in (ADR-092)", () => {
+  it("gives the Director every permission but Admin's own (ADR-092), Quality's work included (ADR-094)", () => {
     const missing = ALL_PERMISSION_CODES.filter((c) => !RolePermissions.DIRECTOR!.includes(c)).sort();
     expect(missing).toEqual([...DIRECTOR_LEAVES].sort());
-    expect(missing).toEqual(['contribute:quality', 'manage:quality', 'manage:settings', 'manage:users', 'view:audit_log']);
+    expect(missing).toEqual(['manage:settings', 'manage:users', 'view:audit_log']);
     // Every code the Director held before stays.
     for (const code of [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveSalesRfq, PermissionCode.ApproveTime, PermissionCode.ViewQuality, PermissionCode.AcceptProjectBudget]) {
       expect(RolePermissions.DIRECTOR).toContain(code);

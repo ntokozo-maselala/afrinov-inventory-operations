@@ -45,7 +45,7 @@ import { useIdempotencyKey } from '../lib/idempotency';
 import { formatDateTime } from '../lib/format';
 import {
   CHECKS, CHECK_LABEL, PARTIES, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, canApproveQualityPlan, canSeeQualityPlan, canSignByHand,
-  handSigningChecks, partiesSignedBy, progressLabel, revisionLabel, silentSteps, stagesInput,
+  handSigningChecks, partiesSignedBy, signedAnotherColumn, progressLabel, revisionLabel, silentSteps, stagesInput,
   INVITE_STATE_LABEL, INVITE_STATE_TONE, inviteLink, inviteMessage,
   type ClientInvite, type PlanProgress, type PlanSignedCopy, type QualityPlanSigning, type ProjectQualityPlans, type QualityCheck, type QualityParty, type QualityPlan, type QualityPlanListRow, type QualityPlanStatus, type QualityStep, type StepRecord, type WaitingPlan,
 } from '../lib/quality';
@@ -472,7 +472,7 @@ export function ProjectQuality() {
               <li key={r.id} className="p-3 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="font-medium">Rev {r.revision}</span>
                 <Badge tone={PLAN_STATUS_TONE[r.status]}>{PLAN_STATUS_LABEL[r.status]}</Badge>
-                <span className="text-surface-500">{r.approvedAt ? `Approved ${formatDateTime(r.approvedAt)}${r.approvedBy ? ` by ${r.approvedBy.name}` : ''}` : `Started ${formatDateTime(r.createdAt)}`}</span>
+                <span className="text-surface-500">{r.approvedAt ? `Approved ${formatDateTime(r.approvedAt)}${r.approvedBy ? ` by ${r.approvedBy.name}${r.approvedStandingIn ? ' (standing in)' : ''}` : ''}` : `Started ${formatDateTime(r.createdAt)}`}</span>
                 {r.revisionNote && <span className="text-surface-700 w-full sm:w-auto">{r.revisionNote}</span>}
               </li>
             ))}
@@ -620,30 +620,33 @@ interface Signing {
   invitedSteps?: string[] | null;
 }
 
-/** This person clears this column of the step: their column, and in column C one of their invited steps (ADR-086). */
-function signsStep(signing: Signing | undefined, stepId: string, col: QualityParty): boolean {
+/** This person clears this column of the step: their column, not after signing another of the step (ADR-094), and in column C one of their invited steps (ADR-086). */
+function signsStep(signing: Signing | undefined, step: QualityStep, col: QualityParty): boolean {
   if (!signing?.parties.includes(col)) return false;
-  return col !== 'C' || !signing.invitedSteps || signing.invitedSteps.includes(stepId);
+  if (signedAnotherColumn(step, signing.userId, col)) return false;
+  return col !== 'C' || !signing.invitedSteps || signing.invitedSteps.includes(step.id);
 }
 
 const COLUMN_OF: Record<QualityParty, 'workshopCheck' | 'qualityCheck' | 'clientCheck'> = { A: 'workshopCheck', B: 'qualityCheck', C: 'clientCheck' };
 
 /** The steps a party may sign now: asked of them, not signed, nothing holding it (ADR-076). */
-function readyFor(plan: QualityPlan, party: QualityParty): QualityStep[] {
+function readyFor(plan: QualityPlan, party: QualityParty, userId?: string): QualityStep[] {
   return plan.stages.flatMap((st) => st.steps).filter((s) => s[COLUMN_OF[party]] !== null && !s.signOffs?.[party] && !s.waiting?.[party]
+    // ADR-094: not a second column of a step this person signed.
+    && !signedAnotherColumn(s, userId, party)
     // ADR-086: an invited client's person, only the steps of their invites.
     && (party !== 'C' || !plan.invitedSteps || plan.invitedSteps.includes(s.id)));
 }
 
 /** Ready to sign (ADR-076): the steps this person may sign now, ticked and signed together, any kind of check. */
 function ReadyToSign({ plan, signing, onClose }: { plan: QualityPlan; signing: Signing; onClose: () => void }) {
-  const parties = signing.parties.filter((p) => readyFor(plan, p).length > 0);
+  const parties = signing.parties.filter((p) => readyFor(plan, p, signing.userId).length > 0);
   const [chosenParty, setParty] = useState<QualityParty | undefined>(parties[0]);
   // Worked out on each render: once a column's last step is signed it leaves `parties`, and the next one shows.
   const party = chosenParty && parties.includes(chosenParty) ? chosenParty : parties[0];
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [remark, setRemark] = useState('');
-  const steps = party ? readyFor(plan, party) : [];
+  const steps = party ? readyFor(plan, party, signing.userId) : [];
   const toggle = (id: string) => setPicked((was) => { const next = new Set(was); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const all = steps.length > 0 && steps.every((s) => picked.has(s.id));
   const chosen = steps.filter((s) => picked.has(s.id));
@@ -721,7 +724,7 @@ function StepPanel({ step, signing, onOpenRecord, onClose }: { step: QualityStep
           {PARTIES.filter((p) => step[p.key] !== null).map((p) => {
             const col = p.column as QualityParty;
             const off = step.signOffs?.[col];
-            const mine = signsStep(signing, step.id, col);
+            const mine = signsStep(signing, step, col);
             const waiting = step.waiting?.[col];
             const check = step[p.key]!;
             return (
@@ -1069,7 +1072,7 @@ function ProgressFigure({ progress, compact = false }: { progress: PlanProgress 
 function PlanView({ plan, signing, onOpenRecord }: { plan: QualityPlan; signing?: Signing; onOpenRecord?: (id: string) => void }) {
   const [readyOpen, setReadyOpen] = useState(false);
   const [panelStep, setPanelStep] = useState<string | null>(null);
-  const ready = signing ? signing.parties.reduce((n, p) => n + readyFor(plan, p).length, 0) : 0;
+  const ready = signing ? signing.parties.reduce((n, p) => n + readyFor(plan, p, signing.userId).length, 0) : 0;
   const opened = panelStep ? plan.stages.flatMap((st) => st.steps).find((s) => s.id === panelStep) : undefined;
   return (
     <>
@@ -1084,7 +1087,7 @@ function PlanView({ plan, signing, onOpenRecord }: { plan: QualityPlan; signing?
           <div><dt className="text-surface-500">Quantity</dt><dd>{plan.quantity ?? '—'}</dd></div>
           <div><dt className="text-surface-500">Client order</dt><dd>{plan.clientOrderNumber ?? '—'}</dd></div>
           <div><dt className="text-surface-500">Drawing</dt><dd>{plan.drawingNumber ? `${plan.drawingNumber}${plan.drawingRevision ? ` Rev ${plan.drawingRevision}` : ''}` : '—'}</dd></div>
-          <div><dt className="text-surface-500">{plan.approvedAt ? 'Approved' : 'Drafted by'}</dt><dd>{plan.approvedAt ? `${formatDateTime(plan.approvedAt)}, ${plan.approvedBy?.name ?? ''}` : plan.createdBy.name}</dd></div>
+          <div><dt className="text-surface-500">{plan.approvedAt ? 'Approved' : 'Drafted by'}</dt><dd>{plan.approvedAt ? `${formatDateTime(plan.approvedAt)}, ${plan.approvedBy?.name ?? ''}${plan.approvedStandingIn ? ' (standing in)' : ''}` : plan.createdBy.name}</dd></div>
           {plan.status === 'APPROVED' && (
             <div className="col-span-2">
               <dt className="text-surface-500">Signed</dt>
@@ -1197,7 +1200,7 @@ function StageRows({ stage, signed, signing, onOpenRecord, onOpenStep }: { stage
             const col = party.column as QualityParty;
             const off = s.signOffs?.[col];
             const asked = s[party.key] !== null;
-            const mine = signsStep(signing, s.id, col);
+            const mine = signsStep(signing, s, col);
             // ADR-075: why it can't be signed yet, as the server words it.
             const waiting = s.waiting?.[col];
             // Column A is taken back only while nothing stands on it.
@@ -1466,7 +1469,8 @@ export function QualityWaiting() {
   const roles = (user?.roles ?? []).map((r) => r.toUpperCase());
   // Concessions, queries and NCRs wait on the Quality Engineer, not on the workshop.
   // Records waiting: the Quality Engineer's, and concessions waiting for the Workshop Manager, as requester or at release (ADR-062).
-  const seesRecords = roles.includes('QUALITY_ENGINEER') || roles.includes('WORKSHOP_MANAGER');
+  // ADR-094: and the Director's, standing in: a release or an approval the Workshop Manager can't give.
+  const seesRecords = roles.includes('QUALITY_ENGINEER') || roles.includes('WORKSHOP_MANAGER') || roles.includes('DIRECTOR');
   const plansWaiting = useApi<WaitingPlan[]>(canWait ? '/quality-plans/waiting' : null);
   const approves = canApproveQualityPlan(user);
   const toApprove = (plansWaiting.data ?? []).filter((p) => p.waitingFor === 'APPROVAL');

@@ -95,34 +95,42 @@ describe('who may do what with a record', () => {
     const at = '2026-12-02T08:00:00.000Z';
     // A Quality Engineer gives Quality or Engineering; the raiser (the Workshop Manager here) the requester row.
     expect(recordActions(r, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ print: true, uploadSigned: false, approveRows: ['QUALITY', 'ENGINEERING'], rejectAs: 'QUALITY' });
-    expect(recordActions(r, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ approveRows: ['REQUESTER'], rejectAs: 'RELEASE' });
+    // ADR-094: whoever raised it doesn't release or reject it at release; the Director does.
+    expect(recordActions(r, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ approveRows: ['REQUESTER'], rejectAs: null });
+    expect(recordActions(r, { id: 'u-d', roles: ['DIRECTOR'] })).toMatchObject({ rejectAs: 'QUALITY' });
     expect(recordActions(r, { id: 'u-x', roles: ['ADMIN'] })).toMatchObject({ approveRows: [], rejectAs: null });
     // Engineering is a second Quality Engineer; the release waits for the other three.
     const quality = record({ fields: { approvals: { QUALITY: { byId: 'u-qe', by: 'Q. Engineer', at } } } }) as never;
     expect(recordActions(quality, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] }).approveRows).toEqual([]);
     expect(recordActions(quality, { id: 'u-qe2', roles: ['QUALITY_ENGINEER'] }).approveRows).toEqual(['ENGINEERING']);
     const three = record({ fields: { approvals: { QUALITY: { byId: 'a', by: 'A', at }, ENGINEERING: { byId: 'b', by: 'B', at }, REQUESTER: { byId: 'u-wm', by: 'D. Mokoena', at } } } }) as never;
-    expect(recordActions(three, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] }).approveRows).toEqual(['RELEASE']);
-    expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).not.toContain('COC');
+    // ADR-094: the Workshop Manager raised this one, so the Director releases it; another Workshop Manager could.
+    expect(recordActions(three, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] }).approveRows).toEqual([]);
+    expect(recordActions(three, { id: 'u-d', roles: ['DIRECTOR'] }).approveRows).toEqual(['RELEASE']);
+    expect(recordActions(three, { id: 'u-wm2', roles: ['WORKSHOP_MANAGER'] }).approveRows).toEqual(['RELEASE']);
+    expect(recordActions(three, { id: 'a', roles: ['DIRECTOR'] }).approveRows).toEqual([]);
+    expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).toContain('COC');
     expect(kindsRaisedBy({ roles: ['QUALITY_ENGINEER'] })).toContain('COC');
-    // ADR-069: a concession request is raised by the Quality Engineer, not the Workshop Manager.
-    expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).not.toContain('CONCESSION');
+    // ADR-069: a concession request is raised by the Quality Engineer; ADR-094: or the Workshop Manager, for Quality.
+    expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).toContain('CONCESSION');
     expect(kindsRaisedBy({ roles: ['QUALITY_ENGINEER'] })).toContain('CONCESSION');
     // ADR-070: either requests an inspection.
     expect(kindsRaisedBy({ roles: ['QUALITY_ENGINEER'] })).toContain('INSPECTION_REQUEST');
     expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).toContain('INSPECTION_REQUEST');
-    expect(kindsRaisedBy({ roles: ['DIRECTOR'] })).toEqual([]);
+    expect(kindsRaisedBy({ roles: ['DIRECTOR'] })).toContain('COC');
   });
 
   it('measures an inspection report on screen, and closes one signed on paper before only from its scan (ADR-064)', () => {
     const report = record({ kind: 'INSPECTION_REPORT', status: 'OPEN', fields: {} }) as never;
     const signed = record({ kind: 'INSPECTION_REPORT', status: 'OPEN', fields: {}, files: [{ id: 'f-9', signedCopy: true }] }) as never;
-    // ADR-063: the Workshop Manager requests the inspection, the Quality Engineer prepares the report.
+    // ADR-063: the Workshop Manager requests the inspection; ADR-094: and prepares the report too, for Quality.
     expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).toContain('INSPECTION_REQUEST');
-    expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).not.toContain('INSPECTION_REPORT');
+    expect(kindsRaisedBy({ roles: ['WORKSHOP_MANAGER'] })).toContain('INSPECTION_REPORT');
+    expect(kindsRaisedBy({ roles: ['CEO'] })).toEqual([]);
     expect(kindsRaisedBy({ roles: ['QUALITY_ENGINEER'] })).toContain('INSPECTION_REPORT');
     expect(recordActions(report, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ print: true, uploadSigned: false, measure: true, closeReport: false });
-    expect(recordActions(report, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ measure: false });
+    expect(recordActions(report, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ measure: true });
+    expect(recordActions(report, { id: 'u-c', roles: ['CEO'] })).toMatchObject({ measure: false });
     expect(recordActions(signed, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ closeReport: true, measure: false });
     // Submitted: a Quality Engineer reviews, then the Workshop Manager approves; whoever signs next may send it back.
     const at = '2026-11-28T08:00:00.000Z';
@@ -141,7 +149,8 @@ describe('who may do what with a record', () => {
     const prepared = record({ kind: 'INSPECTION_REQUEST', status: 'OPEN', fields: {}, inspectionReports: [{ id: 'r-9', number: 'AFRI-02A-1404-06-05-07-01', status: 'OPEN' }] }) as never;
     const withdrawn = record({ kind: 'INSPECTION_REQUEST', status: 'OPEN', fields: {}, inspectionReports: [{ id: 'r-9', number: 'AFRI-02A-1404-06-05-07-01', status: 'WITHDRAWN' }] }) as never;
     expect(recordActions(request, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ prepareReport: true, print: true, uploadSigned: false });
-    expect(recordActions(request, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ prepareReport: false, withdraw: true });
+    expect(recordActions(request, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ prepareReport: true, withdraw: true });
+    expect(recordActions(request, { id: 'u-c', roles: ['CEO'] })).toMatchObject({ prepareReport: false });
     expect(recordActions(prepared, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ prepareReport: false, withdraw: false });
     expect(recordActions(withdrawn, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ prepareReport: true });
   });
@@ -462,7 +471,7 @@ describe("A project's records", () => {
     const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-10-28', verified: { by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1420 i', description: 'Cylinder', result: 'PASS', failures: [] }] }];
     const submitted = { kind: 'CYLINDER_TEST', number: 'HCT-1404-001', status: 'PENDING', title: 'Hydraulic cylinder test, AFRI-1420 i', files: [handwritten('f-h1', 'sheet-1.pdf')],
       fields: { sheets: [], attempts, technician: 'S. Phiri', testDate: '2026-10-28', signatures: { technician: { name: 'S. Phiri', on: '2026-10-28' }, verified: { byId: 'u-qe', by: 'M. Khoza', at: '2026-10-28T08:00:00.000Z' } } } };
-    expect(recordActions(record(submitted) as never, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ issueCertificate: true, sendBackCylinder: false, uploadSigned: false });
+    expect(recordActions(record(submitted) as never, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ issueCertificate: true, sendBackCylinder: true, uploadSigned: false });
     expect(recordActions(record(submitted) as never, { id: 'u-x', roles: ['ADMIN'] })).toMatchObject({ issueCertificate: false });
     expect(recordActions(record({ ...submitted, status: 'OPEN' }) as never, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ issueCertificate: false, uploadSheet: true });
     current = record(submitted);
@@ -493,7 +502,7 @@ describe("A project's records", () => {
     renderDialog();
     const dialog = await screen.findByRole('dialog', { name: /HCT-1404-001/ });
     expect(within(dialog).getByText('AFRI-PTC-1404-001')).toBeInTheDocument();
-    expect(within(dialog).getByText(/issued by D\. Mokoena, Workshop Manager for Quality/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/issued by D\. Mokoena, Workshop Manager, for Quality/)).toBeInTheDocument();
     // The attempt's handwritten sheet is not the certificate's scan.
     expect(within(dialog).getByText('to be signed by hand, then its scan uploaded')).toBeInTheDocument();
     expect(within(dialog).getByText(/Certificate not signed yet/)).toBeInTheDocument();
@@ -523,7 +532,21 @@ describe("A project's records", () => {
   it('offers each report a request asks for that is not prepared yet (ADR-065)', () => {
     const both = record({ kind: 'INSPECTION_REQUEST', status: 'OPEN', fields: {}, reportsAsked: ['INSPECTION_REPORT', 'CYLINDER_TEST'], inspectionReports: [{ id: 'r-9', number: 'AFRI-02A-1404-06-05-07-01', status: 'OPEN', kind: 'INSPECTION_REPORT' }] }) as never;
     expect(recordActions(both, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] }).prepareKinds).toEqual(['CYLINDER_TEST']);
-    expect(recordActions(both, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] }).prepareKinds).toEqual([]);
+    expect(recordActions(both, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] }).prepareKinds).toEqual(['CYLINDER_TEST']);
+    expect(recordActions(both, { id: 'u-c', roles: ['CEO'] }).prepareKinds).toEqual([]);
+  });
+
+  it('keeps a report from whoever prepared or reviewed it, and sends one the Workshop Manager prepared to the Director (ADR-094)', () => {
+    const at = '2026-12-02T08:00:00.000Z';
+    const byWorkshop = record({ kind: 'INSPECTION_REPORT', status: 'PENDING', fields: { preparedAs: 'WORKSHOP_MANAGER', signatures: { CREATED: { byId: 'u-wm', by: 'D. Mokoena', at } } } }) as never;
+    expect(recordActions(byWorkshop, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ review: false, approveReport: false });
+    expect(recordActions(byWorkshop, { id: 'u-qe', roles: ['QUALITY_ENGINEER'] })).toMatchObject({ review: true });
+    const reviewed = record({ kind: 'INSPECTION_REPORT', status: 'PENDING', fields: { preparedAs: 'WORKSHOP_MANAGER', signatures: { CREATED: { byId: 'u-wm', by: 'D. Mokoena', at }, REVIEWED: { byId: 'u-qe', by: 'M. Khoza', at } } } }) as never;
+    expect(recordActions(reviewed, { id: 'u-wm', roles: ['WORKSHOP_MANAGER'] })).toMatchObject({ approveReport: false });
+    expect(recordActions(reviewed, { id: 'u-d', roles: ['DIRECTOR'] })).toMatchObject({ approveReport: true });
+    // The Director who prepared one doesn't review it, standing in.
+    const byDirector = record({ kind: 'INSPECTION_REPORT', status: 'PENDING', fields: { preparedAs: 'DIRECTOR', signatures: { CREATED: { byId: 'u-d', by: 'S. Dube', at } } } }) as never;
+    expect(recordActions(byDirector, { id: 'u-d', roles: ['DIRECTOR'] })).toMatchObject({ review: false });
   });
 
   it('starts an NCR on the step the address names, and opens it on the Records tab', async () => {
@@ -615,7 +638,7 @@ describe("A project's records", () => {
   });
 
   it('offers no new record to a role that raises none', async () => {
-    auth.roles = ['DIRECTOR'];
+    auth.roles = ['CEO'];
     render(<MemoryRouter><ToastProvider><RecordsPanel projectNumber="AFRI-1404" closed={false} /></ToastProvider></MemoryRouter>);
     expect(await screen.findByText('NCR-1404-001')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New record' })).not.toBeInTheDocument();

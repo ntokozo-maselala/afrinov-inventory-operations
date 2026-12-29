@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
+import { qualityRolesOf } from './quality-roles.js';
 
 export interface DocumentSection { code: string; label: string; position: number; active: boolean }
 
@@ -32,9 +33,9 @@ function checkedLabel(label: unknown): string {
   return l;
 }
 
+/** The roles the person acts in for Quality, the Director standing in (ADR-094). */
 async function rolesOf(actorId: string, db: Prisma.TransactionClient): Promise<string[]> {
-  const user = await db.user.findUnique({ where: { id: actorId }, select: { roles: { select: { role: { select: { name: true } } } } } });
-  return (user?.roles ?? []).map((r) => r.role.name);
+  return qualityRolesOf(actorId, db);
 }
 
 /** Refuses a name another section has (the one being renamed apart). */

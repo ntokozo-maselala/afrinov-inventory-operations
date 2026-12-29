@@ -123,8 +123,8 @@ describe('Quality records over real HTTP', () => {
     expect((await quality('DELETE', `/quality-files/${cert.files[1]!.id}`)).status).toBe(200);
   });
 
-  it('issues a Certificate of Conformance only by the Quality Engineer', async () => {
-    expect((await record(workshop, { kind: 'COC' })).status).toBe(403);
+  it('issues a Certificate of Conformance only by the Quality Engineer, or the Workshop Manager for Quality (ADR-094)', async () => {
+    expect((await record(storeman, { kind: 'COC' })).status).toBe(403);
   });
 
   let ncr: Rec;
@@ -158,8 +158,8 @@ describe('Quality records over real HTTP', () => {
   });
 
   it('approves a concession on screen, row by row: Quality, a second Quality Engineer, the requester, then the release (ADR-062)', async () => {
-    // ADR-069: raised by the Quality Engineer, never the Workshop Manager.
-    const byWorkshop = await record(workshop, { kind: 'CONCESSION', fields: { deviation: 'x', reason: 'y' } });
+    // ADR-069: raised by the Quality Engineer; ADR-094: or the Workshop Manager for Quality (director-in-quality), never someone in no Quality role.
+    const byWorkshop = await record(admin, { kind: 'CONCESSION', fields: { deviation: 'x', reason: 'y' } });
     expect(byWorkshop.status).toBe(403);
     expect(byWorkshop.body.error.message).toContain('raised by the Quality Engineer');
     const res = await record(quality, { kind: 'CONCESSION', fields: { changes: ['DESIGN', 'MANUFACTURING_PROCESS'], deviation: 'Hole distance from top changed from 8 mm to 7 mm', reason: 'To align the manifold and nozzles' } });

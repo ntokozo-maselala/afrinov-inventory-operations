@@ -7,14 +7,14 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=6b7b027c39ae -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=2fa42fd6ad41 -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 200 functional and 56 non-functional.
+rules it enforces and where it lives. 201 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -43,9 +43,9 @@ business confirms the rest ([traceability](REQUIREMENTS_TRACEABILITY.md#1-where-
 | `STORE_CONTROLLER` | Store controller | Runs the store: catalogue, locations, receiving, issuing, returns, transfers, adjustments, counts, reversals, tools, recipients and counter PINs, and Stores orders. Approves other people's write-offs. Works through Data to check. |
 | `PROCUREMENT` | Buyer | Requests for quotation, project purchase orders and suppliers. Sets items' unit costs (with Admin). Can add an item for a project from an order line, and receive inventory. |
 | `PROCUREMENT_MANAGER` | Procurement Manager | Signs project orders and Stores orders, never one they raised. Does all of the buyer's work besides, raises Stores orders and sees deliveries, but doesn't book stock in (ADR-091). Sees what Sales was quoted. |
-| `DIRECTOR` | Director | Stands in for every role (ADR-092): holds every permission but managing users, settings and the audit log, and Quality's own work. Signs project orders worth R200 000 or more, and may sign the Procurement Manager's step instead, never both signatures of one order. Approves Sales RFQs (the price a client is quoted). Stands in for the Workshop Manager on project issues, quality plans and the data pack index. Sees each job's budget, spend and margin, may accept a budget, and approves timesheets. Sees quality. |
+| `DIRECTOR` | Director | Stands in for every role (ADR-092): holds every permission but managing users, settings and the audit log, Quality's work included (ADR-094). Signs project orders worth R200 000 or more, and may sign the Procurement Manager's step instead, never both signatures of one order. Approves Sales RFQs (the price a client is quoted). Stands in for the Workshop Manager on project issues and quality plans, and in Quality for the Quality Engineer too, never the client: signs column A or B of a step, never both, and releases or approves what the Workshop Manager raised or prepared. Sees each job's budget, spend and margin, may accept a budget, and approves timesheets. Sees quality. |
 | `CEO` | CEO | Can sign either step of a project order in place of the usual signer. Sees Sales RFQs, quality, timesheets, and each job's budget, spend and margin. |
-| `WORKSHOP_MANAGER` | Workshop Manager | Approves project material leaving the store, and each project's quality plan; signs column A of the plan, releases concessions and approves inspection reports; approves timesheets (never their own, or one they filled in); keeps the labour rates. Can sign either step of a project order, and a Stores order, in place of the usual signer. Stands in for an absent Project Manager on any project's schedule and work, but neither closes it nor sees its money (ADR-093). |
+| `WORKSHOP_MANAGER` | Workshop Manager | Approves project material leaving the store, and each project's quality plan; signs column A of the plan, releases concessions and approves inspection reports, never ones they raised or prepared; raises a COC, concession, inspection report or pressure test for Quality; approves timesheets (never their own, or one they filled in); keeps the labour rates. Can sign either step of a project order, and a Stores order, in place of the usual signer. Stands in for an absent Project Manager on any project's schedule and work, but neither closes it nor sees its money (ADR-093). |
 | `QUALITY_ENGINEER` | Quality Engineer | Owns each project's quality file: drafts plans and signs column B, raises and closes records, measures and signs inspection reports and pressure tests, issues the Certificate of Conformance, and builds and approves the data pack. |
 | `SALES` | Sales | Prices jobs for clients (Sales RFQs) from Procurement's quotes and the labour rates, opens projects, and accepts the quotation the client ordered as the job's budget. |
 | `TIMEKEEPER` | Timekeeper | Records each person's working day until job cards start; sees timesheets and reports. |
@@ -266,7 +266,7 @@ A working day or job card is approved, sent back or reopened only by the Worksho
 
 ### SOD-14: Two people sign a concession and an index
 
-A concession's Quality and Engineering rows are approved by two different Quality Engineers, then the requester, before the Workshop Manager releases it. A data pack index is signed off by Quality, then by a different person for the Workshop.
+A concession's Quality and Engineering rows are approved by two different Quality Engineers, then the requester, before the Workshop Manager releases it, never whoever raised it or approved it for Quality or Engineering (ADR-094). A data pack index is signed off by Quality, then by a different person for the Workshop.
 
 **Where:** `modules/quality/concession-approvals.ts`, `modules/quality/data-pack-index.service.ts`, `ADR-062`, `ADR-071`
 
@@ -1746,7 +1746,7 @@ The Quality Engineer generates each version as one PDF from the signed index, th
 
 ### QC-09: Who sees and does what
 
-view:quality: Quality Engineer, Workshop Manager, Director, CEO and Admin; a project's own manager sees its plan without it, and a client's person sees the plans they were given. manage:quality (Quality Engineer) drafts, revises, records, indexes, generates and approves packs; contribute:quality (Workshop Manager) drafts plans and raises records.
+view:quality: Quality Engineer, Workshop Manager, Director, CEO and Admin; a project's own manager sees its plan without it, and a client's person sees the plans they were given. manage:quality (Quality Engineer, Director) drafts, revises, records, indexes, generates and approves packs; contribute:quality (Workshop Manager, Director) drafts plans and raises records.
 
 - The service also checks the role for each sign-off and record action.
 
@@ -1771,6 +1771,7 @@ The Workshop Manager or a Quality Engineer asks for an inspection of a step: the
 The Quality Engineer prepares a Dimensional Inspection Report from a request and enters readings, each In or Out against its tolerance, else Pass or Fail. Submitting rejects a part with any row out and raises its NCR.
 
 - An internal report is reviewed by a Quality Engineer and approved by the Workshop Manager; an external one is done on submission.
+- Never approved by whoever prepared or reviewed it (ADR-094).
 
 **Where:** `modules/quality/inspection-readings.ts`, `ADR-064`
 
@@ -1782,6 +1783,17 @@ A request that ticks Pressure test takes a test sheet per item: a single or doub
 - It closes when the Workshop supervisor's signed release is uploaded, once every item has passed.
 
 **Where:** `modules/quality/cylinder-test.ts`, `ADR-065`, `ADR-067`, `ADR-072`
+
+### QC-14: Stand-ins in Quality
+
+The Director acts as the Quality Engineer and the Workshop Manager in Quality, never as the client. The Workshop Manager raises a COC, concession, inspection report or pressure test, and enters and submits a report or test, recorded and printed as "Workshop Manager, for Quality". Whoever raised a concession doesn't release it and whoever prepared or reviewed a report doesn't approve it, so the Director does; a person signs one column of a step.
+
+- A plan the Director approves without the Workshop Manager's role is recorded as approved standing in; their column A or B and their index sign-off are marked standingIn in the audit log.
+- The certificate of a pressure test stays signed by hand by two people: the Workshop Manager for release, the Quality Engineer to certify.
+
+**Where:** `modules/quality/quality-roles.ts`, `modules/quality/step-evidence.ts`, `modules/quality/concession-approvals.ts`, `ADR-094`
+
+**Tested by** (traced by hand): `director-in-quality.real-http.test.ts`, `frontend src/pages/QualityRecords.test.tsx`
 
 ## SET: Settings
 

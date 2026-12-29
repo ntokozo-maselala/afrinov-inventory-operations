@@ -206,12 +206,12 @@ describe('usePermissions — the role check sheet', () => {
     // All of Procurement besides (ADR-091): the buyer's work and Stores orders, and deliveries seen but never booked in.
     PROCUREMENT_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'sales:view', 'labourRates:view', 'reports:view',
       'materials:create', 'materials:cost', 'projects:manage', 'suppliers:manage', 'procurement:manage', 'stores:order', 'receipts:view'],
-    // The Director stands in for every role (ADR-092): everything but users, the audit log and Quality's work.
+    // The Director stands in for every role (ADR-092): everything but users, settings and the audit log; Quality's work too (ADR-094).
     DIRECTOR: ['materials:manage', 'materials:create', 'materials:cost', 'inventory:receive', 'inventory:issue', 'inventory:return', 'inventory:transfer', 'inventory:adjust', 'inventory:count',
       'reports:view', 'writeoffs:approve', 'writeoffs:view', 'issues:approve', 'issues:view', 'inventory:reverse', 'tools:lend', 'tools:extend', 'locations:manage', 'projects:manage', 'projects:close',
       'recipients:manage', 'suppliers:manage', 'procurement:manage', 'stores:order', 'stores:approve', 'stores:view', 'orders:approve', 'orders:view', 'orders:receive', 'receipts:view',
       'sales:view', 'sales:manage', 'sales:approve', 'labourRates:manage', 'labourRates:view', 'quality:view', 'quality:waiting', 'dataChecks:manage', 'budget:view', 'budget:accept',
-      'time:record', 'time:approve', 'time:view', 'workload:view', 'clock:load', 'capacity:view', 'trade:set'],
+      'time:record', 'time:approve', 'time:view', 'workload:view', 'clock:load', 'capacity:view', 'trade:set', 'quality:manage', 'quality:draft'],
     CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view', 'quality:view', 'budget:view', 'time:view', 'workload:view', 'capacity:view', 'reports:view'],
     // The Workshop Manager keeps the labour rates.
     WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:draft', 'quality:waiting',

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=5473f79b7ba3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=403f156a78a2 -->
 
 # Architecture & Product Decision Log
 
@@ -4054,3 +4054,59 @@ timesheets or a day's job cards, which need `view:time`. Capacity also opens to
 by `prisma/rollbacks/20260101000125_project_manager_permissions.sql`, with the
 code (the enum value of migration 124 stays); after migration 108 is put back,
 run 125 again.
+
+### ADR-094 — Stand-ins in Quality
+**Date:** 2026-12-29 · **Status:** Accepted · Builds on ADR-049, ADR-061, ADR-062, ADR-064, ADR-069, ADR-077, ADR-084, ADR-090 and ADR-092
+
+**Context:** The Director stands in for every role (ADR-092), and the Workshop
+Manager stands in for the Quality Engineer, but each of Quality's role checks
+named one role, and the Director held neither `manage:quality` nor
+`contribute:quality`, which waited for the quality branch (Role Access and
+Permissions, Phase 5; owner, 28 Dec 2026).
+
+**Decision (owner, 28 Dec 2026):**
+- **The Director acts as the Quality Engineer and the Workshop Manager, never
+  the client** (`quality/quality-roles.ts`, from the duties in
+  `shared/stand-ins.ts`), and holds Quality's work (migration 126). Each check
+  still names its usual role; `qualityRolesOf` adds the Director's. Column C,
+  and a client's projects, stay with the client.
+- **The Workshop Manager raises Quality's records "for Quality":** a COC, a
+  concession, an inspection report and a pressure test. They also enter and
+  submit a report or a test. The record keeps `raisedAs` (and a report
+  `preparedAs`), which an edit never sets. Forms print the name with
+  "Workshop Manager, for Quality", or "Director, for Quality".
+- **Whoever raised it doesn't approve it.**
+  - A concession is never released by whoever raised it, nor by whoever gave
+    its Quality or Engineering approval. So one the Workshop Manager raised is
+    released by the Director. Whoever raised it withdraws it rather than
+    rejecting it at release.
+  - An inspection report is never approved by whoever prepared it, nor by
+    whoever reviewed it. So one the Workshop Manager prepared is approved by
+    the Director after a Quality Engineer's review. One prepared standing in
+    isn't reviewed by its preparer.
+- **One column of a step a person** (`signRefusal`), so the Director, who can
+  stand in for columns A and B, never clears a step alone.
+- **Stand-ins are recorded.**
+  - A plan the Director approves without the Workshop Manager's role is
+    marked `approved_standing_in` (migration 126) and shown as
+    "(standing in)".
+  - Columns A and B signed by the Director, and an index the Director signs
+    off, are marked `standingIn` in the audit log.
+  - The index's sign-off keeps the role DIRECTOR; migration 126 widens its
+    check to allow it.
+- **The certificate's two signatures stay apart.** A pressure test's
+  certificate is issued in the system by the Quality Engineer, or by the
+  Workshop Manager or the Director for Quality. It is still signed by hand:
+  approved for release by the Workshop Manager, certified by the Quality
+  Engineer.
+- **What waits on someone is what waits on their own roles.** The Director's
+  list holds only what the Workshop Manager can't do on a record they raised
+  or prepared: its release, or its approval.
+
+**Consequences:** When no Quality Engineer is free, the Workshop Manager can
+raise and enter the whole of a job's quality record, and a second person
+still decides each one. Rolled back by
+`prisma/rollbacks/20260101000126_director_in_quality.sql`, together with the
+code. The rollback takes the permissions back and drops the column; the
+audit log keeps who stood in. It puts the index check back NOT VALID, so
+sign-offs the Director gave stay.

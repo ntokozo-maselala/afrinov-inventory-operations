@@ -231,9 +231,10 @@ describe('Data pack index over real HTTP', () => {
     expect(rev).toMatchObject({ revision: 2, status: 'DRAFT', signOffs: {}, signedIn: null });
     const sign = (api: ReturnType<typeof client>, body: Record<string, unknown>) => api<Index & ApiErrorBody>('POST', `/data-pack-indexes/${rev.id}/sign-offs`, body);
 
-    // Not the Workshop Manager, the Director or anyone else; and there is no Afrinov Workshop row to sign any more.
-    for (const api of [workshop, director, storeman]) expect((await sign(api, { party: 'QUALITY' })).status).toBe(403);
+    // Not the Workshop Manager or anyone else (the Director only standing in, ADR-094); and there is no Afrinov Workshop row to sign any more.
+    for (const api of [workshop, storeman]) expect((await sign(api, { party: 'QUALITY' })).status).toBe(403);
     expect((await sign(quality, { party: 'WORKSHOP' })).status).toBe(400);
+    expect((await sign(director, { party: 'WORKSHOP' })).status).toBe(400);
     // No send-back, take-back or waiting list any more.
     expect((await workshop('POST', `/data-pack-indexes/${rev.id}/send-back`, { note: 'x' })).status).toBe(404);
     expect((await quality('DELETE', `/data-pack-indexes/${rev.id}/sign-offs/QUALITY`)).status).toBe(404);
@@ -369,7 +370,7 @@ describe('Data pack index over real HTTP', () => {
     expect(again.status).toBe(409);
     expect(again.body.error.details.code).toBe(added.code);
     expect((await storeman('POST', '/quality-document-sections', { label: 'Mine' })).status).toBe(403);
-    expect((await director('POST', '/quality-document-sections', { label: `Director ${run}` })).status).toBe(403);
+    expect((await admin('POST', '/quality-document-sections', { label: `Admin ${run}` })).status).toBe(403);
     // Kept by the Quality Engineer: renamed, moved, retired and restored; Other always stays.
     expect((await workshop('PATCH', `/quality-document-sections/${added.code}`, { active: false })).status).toBe(403);
     expect((await quality('PATCH', '/quality-document-sections/OTHER', { active: false })).status).toBe(409);

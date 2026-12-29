@@ -374,7 +374,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
 - **A plan is signed in the system, column by column (ADR-061).** Each step
   of the plan in force is cleared in `quality_plan_sign_offs`: A by the
   `WORKSHOP_MANAGER` role, B by `QUALITY_ENGINEER`, C by a `CLIENT` given the
-  project, each only where the column has a check (`quality/quality-sign-offs.ts`:
+  project, a person one column of a step (`signRefusal`, ADR-094), each only where the column has a check (`quality/quality-sign-offs.ts`:
   `partiesOf`, `progressOf`); taken back only by whoever gave it. A signer may
   add an optional remark of their own (ADR-066, `remark`, migration 98), shown
   and printed under the step's remarks as "A (PM): …"; the step's own remarks
@@ -400,14 +400,24 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `signWholePlan` files the evidence it needs (`fileEvidence`). On a revision's approval the step's records
   follow it (`pairSteps`: same stage and description, in order). There is
   no migration 78; the workshop's permission is `contribute:quality`.
+- **Stand-ins in Quality (ADR-094).** A Quality role check reads roles from
+  `qualityRolesOf` (`quality/quality-roles.ts`): the Director acts as the
+  Quality Engineer and the Workshop Manager, never `CLIENT`; who stood in is
+  read from `ownRolesOf`. The Workshop Manager raises a COC, concession,
+  inspection report or test for Quality (`raisedAs`, a report's `preparedAs`,
+  kept through edits by `keptRoles`, printed by `printedAs`). Whoever prepared
+  or reviewed a report doesn't approve it, and a plan the Director approves is
+  `approved_standing_in`. A new Quality role check reads `qualityRolesOf`, and
+  the frontend's `qualityRoles` (`lib/quality.ts`) mirrors it.
 - **Quality records go through `QualityRecordService` (ADR-051).** Each kind
   (NCR, concession, technical query, COC, document, inspection report, request for inspection) has its own statuses,
   held by a CHECK; its form's fields are JSON checked by kind in the service.
   A concession is approved on screen row by row (ADR-062,
   `concession-approvals.ts`): Quality and Engineering by two different Quality
-  Engineers, the requester (whoever raised it: only a Quality Engineer raises a
-  concession, ADR-069), then released by the Workshop
-  Manager; Quality, Engineering or the release may reject it with reasons. It
+  Engineers, the requester (whoever raised it: a Quality Engineer, ADR-069, or
+  the Workshop Manager for Quality, ADR-094), then released by the Workshop
+  Manager, never by whoever raised it or gave Quality or Engineering (so the
+  Director releases one the Workshop Manager raised); Quality, Engineering or the release may reject it with reasons. It
   takes no signed copy and isn't edited once anyone approves it. There is no
   Engineer role (no migration 79). An NCR closes only when the action is
   effective and the originator satisfied. An inspection report is measured and
@@ -446,7 +456,7 @@ Use these forms; the older spellings still work but are deprecated or removed.
   10 MB, typed from their first bytes, uploaded as `application/octet-stream`
   (the RFQ module owns the `application/pdf` parser). A record's step, and a
   pack's plan and index, belong to its own project, held by constraint
-  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 125 (the Project Manager's role, ADR-093; 124 has none), 123 (the Director stands in, ADR-092), 122 (the Procurement Manager buys, ADR-091), 121 (stand-ins on time, ADR-090), 118, 117, 116, 115, 114, 113, 112, 111, 109, 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
+  triggers (migration 87; a report's request, migration 94). Rollbacks run newest first: 126 (the Director in Quality, ADR-094), 125 (the Project Manager's role, ADR-093; 124 has none), 123 (the Director stands in, ADR-092), 122 (the Procurement Manager buys, ADR-091), 121 (stand-ins on time, ADR-090), 118, 117, 116, 115, 114, 113, 112, 111, 109, 108, 106, 105, 104, 103, 102, 101, 99, 98, 97, 95, 94, 92, then Project Control's 90 and 89, 87, 86, 85, 84,
   82, 81, 80, 77; 110, 107, 100, 96, 93, 91, 88 and 83 have none (enum values). 80's rollback drops the
   `QualityRecordKind` and `QualityDocumentSection` types, so after 80 is put back run 83, 93, 96 and 110 again for their later values, then 115, 116, 117 and 118.
   A document's section is a row of `quality_document_sections` (ADR-080,

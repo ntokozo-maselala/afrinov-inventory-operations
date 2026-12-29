@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-22 by="Ntokozo Maselala" body=0271883df09b -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=11716810d0f2 -->
 
 # Process: Quality Control of a Project
 
@@ -31,8 +31,8 @@ and its status: the
 | Role | What they do |
 |---|---|
 | Quality Engineer (`QUALITY_ENGINEER`: `view:quality`, `manage:quality`) | Drafts and revises plans; inspects the records on each step and signs column B of the plan in force, or sends the step back to the workshop (ADR-075); chooses whether a plan is signed by hand and uploads its scan (ADR-085); invites the client's person to sign chosen steps (ADR-086); raises records, raises concession requests (ADR-069) and requests inspections (ADR-070), and issues the COC; prepares inspection reports from requests, enters their readings, submits and reviews them; approves a concession's Quality or Engineering row; closes NCRs and technical queries; drafts the data pack index and alone signs it off, as Afrinov Quality (ADR-071, ADR-077); generates and approves the data pack |
-| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; files or checks the record of each step and signs column A (ADR-075); like the Quality Engineer, sends a step back, chooses whether a plan is signed by hand and uploads its scan (ADR-085), and invites the client's person (ADR-086); raises records (not a concession request, the COC or an inspection report) and requests inspections; records an NCR's corrective action; releases a concession; approves an internal inspection report. Doesn't sign the data pack index (ADR-077) |
-| Director | Sees quality (`view:quality`); approves or sends back a plan, standing in for the Workshop Manager; has no part in the data pack index, which the Quality Engineer alone signs off (ADR-077) |
+| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; files or checks the record of each step and signs column A (ADR-075); like the Quality Engineer, sends a step back, chooses whether a plan is signed by hand and uploads its scan (ADR-085), and invites the client's person (ADR-086); raises records and requests inspections; standing in for the Quality Engineer, raises a concession request, the COC, an inspection report or a pressure test and enters and submits a report or test, recorded and printed as "Workshop Manager, for Quality" (ADR-094); records an NCR's corrective action; releases a concession, never one they raised or approved; approves an internal inspection report, never one they prepared or reviewed. Doesn't sign the data pack index (ADR-077) |
+| Director (`view:quality`, `manage:quality`, `contribute:quality`) | Stands in for the Quality Engineer and the Workshop Manager, never the client (ADR-094): approves or sends back a plan, recorded as standing in; signs column A or B of a step, never both; releases a concession the Workshop Manager raised and approves an inspection report they prepared; raises and prepares records "for Quality"; signs off the data pack index as Afrinov Quality, keeping the role Director |
 | CEO | Sees quality (`view:quality`) |
 | The project's manager | Sees the project's plan, records and pack from the project page, without `view:quality` |
 | Admin | Holds `manage:quality` and `contribute:quality`; approves a plan only by also holding the Workshop Manager or Director role (ADR-055) |
@@ -316,6 +316,9 @@ log. No movement in the ledger.
 ## Controls
 - A plan is approved only by the Workshop Manager or the Director, and an
   approved plan never changes except by an approved revision.
+- A person signs one column of a step (ADR-094); whoever raised a concession
+  or prepared an inspection report doesn't release or approve it, nor
+  reviews a report they prepared standing in.
 - One DRAFT and one APPROVED plan per project (partial unique indexes). Every
   change to a plan takes the project's row `FOR UPDATE` first.
 - A record's step, and a pack's plan and index, belong to its own project,

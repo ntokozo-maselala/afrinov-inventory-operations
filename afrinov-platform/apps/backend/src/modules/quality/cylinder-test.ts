@@ -200,8 +200,8 @@ export interface CylinderSignatures { technician?: { name: string; on: string };
  */
 export interface TestAttempt { number: number; technician: string; testDate: string; verified: { byId: string; by: string; at: string }; sheets: TestSheet[]; sheetFiles?: string[] }
 
-/** Who may issue the certificate (ADR-084): the Quality Engineer, the Workshop Manager standing in. */
-export type CertifiedAs = 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER';
+/** Who may issue the certificate (ADR-084): the Quality Engineer, the Workshop Manager or the Director standing in (ADR-094). */
+export type CertifiedAs = 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER' | 'DIRECTOR';
 /** The Pressure Test Certificate (ADR-084), issued once every item has passed. */
 /**
  * A test's certificate (ADR-084). The order, item and drawing are kept as they stood when it was issued, so a later

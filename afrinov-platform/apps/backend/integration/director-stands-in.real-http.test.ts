@@ -11,6 +11,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DIRECTOR_LEAVES, RolePermissions } from '../src/shared/permissions.js';
+
+const QUALITY_WORK: string[] = ['manage:quality', 'contribute:quality'];
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
 class LookedOnly extends Error {}
@@ -120,6 +122,9 @@ describe('The Director stands in for every role', () => {
       for (let twice = 0; twice < 2; twice++) for (const s of sql('prisma/rollbacks/20260101000123_director_stands_in.sql')) await tx.$executeRawUnsafe(s);
       expect(await held()).toEqual(BEFORE);
       for (let twice = 0; twice < 2; twice++) for (const s of sql('prisma/migrations/20260101000123_director_stands_in/migration.sql')) await tx.$executeRawUnsafe(s);
+      // Quality's work came with migration 126 (ADR-094).
+      expect(await held()).toEqual([...RolePermissions.DIRECTOR!].filter((c) => !QUALITY_WORK.includes(c)).sort());
+      for (const s of sql('prisma/migrations/20260101000126_director_in_quality/migration.sql')) await tx.$executeRawUnsafe(s);
       expect(await held()).toEqual([...RolePermissions.DIRECTOR!].sort());
       throw new LookedOnly();
     }, { timeout: 30_000 })).rejects.toBeInstanceOf(LookedOnly);

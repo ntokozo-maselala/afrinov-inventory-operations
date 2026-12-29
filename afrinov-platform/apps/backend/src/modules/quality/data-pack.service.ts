@@ -18,6 +18,7 @@ import { Prisma, QualityPlanSigning, QualityPlanStatus } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
+import { qualityRolesOf } from './quality-roles.js';
 import { qcpNumber } from './qcp-template.js';
 import { stepNumber } from './quality-steps.js';
 import { printQcp } from './qcp-pdf.js';
@@ -44,9 +45,9 @@ const recordInclude = {
 type RecordRow = Prisma.QualityRecordGetPayload<{ include: typeof recordInclude }>;
 
 
+/** The roles the person acts in for Quality, the Director standing in (ADR-094). */
 async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
-  const user = await db.user.findUnique({ where: { id: actorId }, select: { roles: { select: { role: { select: { name: true } } } } } });
-  return (user?.roles ?? []).map((r) => r.role.name);
+  return qualityRolesOf(actorId, db);
 }
 
 /** The plan in force, the index in use (its draft when one is being made, else the signed one), and the records. */
