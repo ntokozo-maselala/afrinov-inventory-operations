@@ -375,12 +375,12 @@ async function load(id: string, db: Prisma.TransactionClient | typeof prisma = p
 }
 
 /**
- * Refuses anyone but the Quality Engineer or the Workshop Manager before a signed plan's file is read (ADR-085); the
+ * Refuses anyone but the Quality Engineer or the Workshop Manager (the Director standing in, ADR-094) before a signed plan's file is read (ADR-085); the
  * upload checks it again inside its transaction.
  * @throws {ApiError} FORBIDDEN for anyone else
  */
 export async function refuseUnlessHandSigner(actorId: string): Promise<void> {
-  if (!holdsAny(await rolesOf(actorId, prisma), HAND_SIGNING_ROLES)) throw Errors.forbidden('The signed plan is uploaded by the Quality Engineer or the Workshop Manager.');
+  if (!holdsAny(await rolesOf(actorId, prisma), HAND_SIGNING_ROLES)) throw Errors.forbidden('The signed plan is uploaded by the Quality Engineer or the Workshop Manager, or the Director standing in.');
 }
 
 export /** The roles the person acts in for Quality, the Director standing in (ADR-094). */
@@ -822,10 +822,10 @@ export const QualityPlanService = {
   },
 
   /**
-   * Sends a step back to the Afrinov Workshop (ADR-075): the Quality Engineer or the Workshop Manager (ADR-085), not satisfied with what column A cleared,
+   * Sends a step back to the Afrinov Workshop (ADR-075): the Quality Engineer or the Workshop Manager (ADR-085), or the Director standing in (ADR-094), not satisfied with what column A cleared,
    * takes A's clearance back with a note of what to put right. Only while B is unsigned (and C, which follows A). Kept in
    * quality_step_send_backs with the clearance it took back, and audited on the plan.
-   * @throws {ApiError} FORBIDDEN unless the Quality Engineer or the Workshop Manager; VALIDATION_ERROR without a note; INVALID_STATE unless the
+   * @throws {ApiError} FORBIDDEN unless the Quality Engineer or the Workshop Manager (or the Director standing in); VALIDATION_ERROR without a note; INVALID_STATE unless the
    * plan in force of an open project, with A signed and B and C not.
    */
   async sendBackStep(stepId: string, note: string, actorId: string) {
@@ -833,7 +833,7 @@ export const QualityPlanService = {
       const found = await tx.qualityPlanStep.findUnique({ where: { id: stepId }, select: { planId: true } });
       if (!found) throw Errors.notFound('Plan step');
       const { plan, project } = await lockPlan(found.planId, tx);
-      if (!holdsAny(await rolesOf(actorId, tx), STEP_SEND_BACK_ROLES)) throw Errors.forbidden('A step is sent back to the workshop by the Quality Engineer or the Workshop Manager.');
+      if (!holdsAny(await rolesOf(actorId, tx), STEP_SEND_BACK_ROLES)) throw Errors.forbidden('A step is sent back to the workshop by the Quality Engineer or the Workshop Manager, or the Director standing in.');
       refuseUnlessInForce(plan, project);
       const step = plan.steps.find((s) => s.id === stepId)!;
       const said = text(note, 1000, 'The note');
@@ -881,7 +881,7 @@ export const QualityPlanService = {
    */
   async setSigning(id: string, signing: QualityPlanSigning, actorId: string) {
     return prisma.$transaction(async (tx) => {
-      if (!holdsAny(await rolesOf(actorId, tx), HAND_SIGNING_ROLES)) throw Errors.forbidden('How a plan is signed is chosen by the Quality Engineer or the Workshop Manager.');
+      if (!holdsAny(await rolesOf(actorId, tx), HAND_SIGNING_ROLES)) throw Errors.forbidden('How a plan is signed is chosen by the Quality Engineer or the Workshop Manager, or the Director standing in.');
       const { plan, project } = await lockPlan(id, tx);
       refuseClosedProject(project);
       if (plan.status === QualityPlanStatus.SUPERSEDED) throw Errors.invalidState(`Rev ${plan.revision} has been superseded: change the plan in force.`, { status: plan.status });
@@ -908,7 +908,7 @@ export const QualityPlanService = {
     if (!contentType) throw Errors.validation('Attach the signed plan as a PDF, JPEG or PNG');
     const fileName = file.fileName.trim().slice(0, 200) || 'signed plan';
     return prisma.$transaction(async (tx) => {
-      if (!holdsAny(await rolesOf(actorId, tx), HAND_SIGNING_ROLES)) throw Errors.forbidden('The signed plan is uploaded by the Quality Engineer or the Workshop Manager.');
+      if (!holdsAny(await rolesOf(actorId, tx), HAND_SIGNING_ROLES)) throw Errors.forbidden('The signed plan is uploaded by the Quality Engineer or the Workshop Manager, or the Director standing in.');
       const { plan, project } = await lockPlan(id, tx);
       refuseUnlessInForce(plan, project);
       if (plan.signing !== QualityPlanSigning.HAND) throw Errors.invalidState(`Rev ${plan.revision} is signed in the system: choose "Signed by hand" first.`);

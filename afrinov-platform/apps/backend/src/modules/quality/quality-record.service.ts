@@ -36,7 +36,7 @@ import { prisma } from '../../shared/db.js';
 import { DocumentSectionService } from './document-sections.service.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
-import { ownRolesOf, printedAs, qualityRoles, qualityRolesOf, raisedAs, raisedAsOf, standsInForWorkshop } from './quality-roles.js';
+import { ownRolesOf, printedAs, qualityRoles, qualityRolesOf, raisedAs, raisedAsOf, standsInForQuality, standsInForWorkshop } from './quality-roles.js';
 import { stepNumber } from './quality-steps.js';
 import { evidenceHoldRefusal, loadStepForSigning } from './step-evidence.js';
 import {
@@ -520,6 +520,16 @@ async function event(tx: Prisma.TransactionClient, recordId: string, actorId: st
   await tx.auditLogEntry.create({ data: { actorId, action, entityType: 'QualityRecord', entityId: recordId, after: { note, ...(data ?? {}) } as Prisma.InputJsonValue } });
 }
 
+/**
+ * Whether a concession's row is decided standing in (ADR-094): the Director without the Quality Engineer's role on the
+ * Quality or Engineering row, or without the Workshop Manager's on the release. The requester's row is never a stand-in.
+ */
+function concessionStandIn(row: unknown, own: readonly string[]): boolean {
+  if (row === 'QUALITY' || row === 'ENGINEERING') return standsInForQuality(own);
+  if (row === 'RELEASE') return standsInForWorkshop(own);
+  return false;
+}
+
 /** The next number of a kind in a project, under the project's lock. */
 async function nextNumber(projectNumber: string, kind: QualityRecordKind, tx: Prisma.TransactionClient): Promise<string> {
   const job = projectNumber.replace(/^AFRI-/i, '');
@@ -723,7 +733,7 @@ export async function pressureCertificateOf(id: string, db: Prisma.TransactionCl
     orderNumber: kept ? certificate.orderNumber ?? null : plan?.clientOrderNumber ?? null,
     item: kept ? certificate.item ?? null : plan?.item ?? null,
     drawingNumber: kept ? certificate.drawingNumber ?? null : plan?.drawingNumber ?? null,
-    items, attempts: attempts.length,
+    items, attempts: attempts.length, certifiedAs: certificate.as,
   };
 }
 
@@ -829,7 +839,9 @@ async function reportAction(tx: Prisma.TransactionClient, r: ReportRow, input: A
       if (!qe) throw Errors.forbidden('A report is reviewed by a Quality Engineer.');
       // ADR-094: one who prepared it standing in for Quality doesn't review it too.
       if (signatures.CREATED?.byId === actorId && raisedAsOf(fields.preparedAs) !== 'QUALITY_ENGINEER') throw Errors.forbidden(`You prepared ${r.number} for Quality: it is reviewed by a Quality Engineer.`);
-      await save({ fields: { ...fields, signatures: { ...signatures, REVIEWED: { byId: actorId, by: actor.name, at } } } as unknown as Prisma.InputJsonValue }, 'REVIEW');
+      // ADR-094: the record of a Director reviewing without the role says so.
+      const reviewIn = standsInForQuality(own);
+      await save({ fields: { ...fields, signatures: { ...signatures, REVIEWED: { byId: actorId, by: actor.name, at, ...(reviewIn ? { standingIn: true } : {}) } } } as unknown as Prisma.InputJsonValue }, 'REVIEW', reviewIn ? { standingIn: true } : undefined);
       return;
     }
     case 'APPROVE': {
@@ -840,7 +852,8 @@ async function reportAction(tx: Prisma.TransactionClient, r: ReportRow, input: A
       if (signatures.CREATED?.byId === actorId) throw Errors.forbidden(`You prepared ${r.number}: it is approved by someone else (the Director, when the Workshop Manager prepared it).`);
       if (signatures.REVIEWED?.byId === actorId) throw Errors.forbidden(`You reviewed ${r.number}: it is approved by someone else.`);
       if (!signatures.REVIEWED) throw Errors.invalidState(`${r.number} is approved once a Quality Engineer has reviewed it.`);
-      await save({ status: 'CLOSED', fields: { ...fields, closedOn: saToday(), signatures: { ...signatures, APPROVED: { byId: actorId, by: actor.name, at } } } as unknown as Prisma.InputJsonValue }, 'APPROVE');
+      const approveIn = standsInForWorkshop(own);
+      await save({ status: 'CLOSED', fields: { ...fields, closedOn: saToday(), signatures: { ...signatures, APPROVED: { byId: actorId, by: actor.name, at, ...(approveIn ? { standingIn: true } : {}) } } } as unknown as Prisma.InputJsonValue }, 'APPROVE', approveIn ? { standingIn: true } : undefined);
       await closeRequestOf(tx, r, actorId);
       return;
     }
@@ -1205,7 +1218,7 @@ export const QualityRecordService = {
       const reopened = input.action === 'CLOSE' && r.kind === 'NCR' ? (d.effective === false ? 'NOT_EFFECTIVE' : d.satisfied === false ? 'NOT_SATISFIED' : null) : null;
       await event(tx, id, actorId, reopened ?? input.action, note,
         input.action === 'CLOSE' && r.kind === 'NCR' ? { effective: d.effective, satisfied: d.satisfied }
-          : input.action === 'APPROVE' || input.action === 'REJECT' ? { as: d.as } : undefined);
+          : input.action === 'APPROVE' || input.action === 'REJECT' ? { as: d.as, ...(concessionStandIn(d.as, own) ? { standingIn: true } : {}) } : undefined);
       return shape(await load(id, tx));
     });
   },

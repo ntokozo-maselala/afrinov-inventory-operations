@@ -159,9 +159,9 @@ describe('Quality records over real HTTP', () => {
 
   it('approves a concession on screen, row by row: Quality, a second Quality Engineer, the requester, then the release (ADR-062)', async () => {
     // ADR-069: raised by the Quality Engineer; ADR-094: or the Workshop Manager for Quality (director-in-quality), never someone in no Quality role.
-    const byWorkshop = await record(admin, { kind: 'CONCESSION', fields: { deviation: 'x', reason: 'y' } });
-    expect(byWorkshop.status).toBe(403);
-    expect(byWorkshop.body.error.message).toContain('raised by the Quality Engineer');
+    const byAdmin = await record(admin, { kind: 'CONCESSION', fields: { deviation: 'x', reason: 'y' } });
+    expect(byAdmin.status).toBe(403);
+    expect(byAdmin.body.error.message).toContain('raised by the Quality Engineer');
     const res = await record(quality, { kind: 'CONCESSION', fields: { changes: ['DESIGN', 'MANUFACTURING_PROCESS'], deviation: 'Hole distance from top changed from 8 mm to 7 mm', reason: 'To align the manifold and nozzles' } });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ number: `CR-${job}-001`, status: 'PENDING' });

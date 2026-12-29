@@ -36,7 +36,7 @@ import {
   INSPECTION_NOTICE_DAYS, INSPECTION_POINTS, INSPECTION_TYPES, SIGNED_FORMS, eventLabel, kindsRaisedBy, recordActions, word, PREPARE_LABEL, REPORT_KINDS,
   type DocumentSection, type QualityRecord, type RecordKind, type RecordRow, type RequestItem, type WaitingRecord,
 } from '../lib/qualityRecords';
-import { forQualityLabel, qualityRoles } from '../lib/quality';
+import { qualityRoles, raisedInLabel } from '../lib/quality';
 import { today } from '../lib/dates';
 import { addItemPath, holdRecordDraft, takeRecordDraft, type RecordDraft } from '../lib/recordDraft';
 import type { ReadingPart } from '../lib/inspection';
@@ -979,7 +979,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
   return (
     <Modal
       open onClose={onClose} size={r && REPORT_KINDS.includes(r.kind) ? 'xl' : 'lg'} title={r ? `${r.number} · ${r.title}` : 'Record'}
-      description={r ? `${KIND_LABEL[r.kind]}${r.step ? ` on step ${r.step.number} ${r.step.description}` : ''} · raised by ${r.createdBy.name}${forQualityLabel(r.fields.raisedAs) ? ` (${forQualityLabel(r.fields.raisedAs)})` : ''}, ${formatDateTime(r.createdAt)}` : undefined}
+      description={r ? `${KIND_LABEL[r.kind]}${r.step ? ` on step ${r.step.number} ${r.step.description}` : ''} · raised by ${r.createdBy.name}${raisedInLabel(r.kind, r.fields) ? ` (${raisedInLabel(r.kind, r.fields)})` : ''}, ${formatDateTime(r.createdAt)}` : undefined}
       footer={<Button variant="ghost" onClick={onClose} disabled={busy}>Close</Button>}
     >
       {rec.error && <ErrorState error={rec.error} onRetry={rec.reload} />}

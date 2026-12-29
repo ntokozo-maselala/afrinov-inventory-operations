@@ -14,6 +14,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
+import { pdfText } from '../src/test-support/pdf-text.js';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
 
 const ROLLBACK = resolve(process.cwd(), 'prisma/rollbacks/20260101000097_cylinder_tests.sql');
@@ -98,7 +99,7 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
   let testRec: Rec;
   let dimensional: Rec;
 
-  it('is prepared by the Quality Engineer only from a request asking for a pressure test, beside its dimensional report', async () => {
+  it('is prepared by the Quality Engineer, or the Workshop Manager for Quality, only from a request asking for a pressure test, beside its dimensional report', async () => {
     const visual = (await request(['VISUAL'])).body;
     expect((await record(quality, { kind: 'CYLINDER_TEST', inspectionRequestId: visual.id })).body.error.message).toContain("doesn't ask for a pressure test");
     const onlyPressure = (await request(['PRESSURE_TEST'])).body;
@@ -119,6 +120,14 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     const listed = (await quality<Array<{ number: string; reportsPrepared: string[]; reportPrepared: boolean }>>('GET', `/projects/${projectNumber}/quality-records?kind=INSPECTION_REQUEST`)).body.find((x) => x.number === both.number)!;
     expect(listed.reportsPrepared.sort()).toEqual(['CYLINDER_TEST', 'INSPECTION_REPORT']);
     expect(listed.reportPrepared).toBe(true);
+
+    // ADR-094: the Workshop Manager prepares one for Quality, from a request of its own, and enters it; recorded as such.
+    const forQuality = await record(workshop, { kind: 'CYLINDER_TEST', inspectionRequestId: onlyPressure.id });
+    expect(forQuality.status).toBe(201);
+    expect(forQuality.body.fields).toMatchObject({ raisedAs: 'WORKSHOP_MANAGER' });
+    const entered = await act(workshop, forQuality.body.id, { action: 'MEASURE', data: { sheets: forQuality.body.fields.sheets!.map(() => tested('0')) } });
+    expect(entered.status).toBe(200);
+    expect(entered.body.fields).toMatchObject({ raisedAs: 'WORKSHOP_MANAGER' });
   });
 
   it('is submitted only complete; any pressure drop fails a cylinder, raises its NCR and keeps the test open for its retest (ADR-072)', async () => {
@@ -232,7 +241,12 @@ describe('Hydraulic cylinder tests over real HTTP', () => {
     // The certificate: one page for the whole test, printed to be signed by hand; its scan comes later.
     const cert = await printed(testRec.id);
     expect(cert.headers.get('content-disposition')).toContain(`${certificate.number} Pressure Test Certificate.pdf`);
-    expect((await PDFDocument.load(await cert.arrayBuffer())).getPageCount()).toBe(1);
+    const certBytes = Buffer.from(await cert.arrayBuffer());
+    expect((await PDFDocument.load(certBytes)).getPageCount()).toBe(1);
+    // ADR-094: certified by the Workshop Manager for Quality, so released by the Director, never by the same person.
+    const certText = pdfText(certBytes);
+    expect(certText).toContain('Workshop Manager, for Quality');
+    expect(certText).toContain('Director, for the Workshop Manager');
     let req = await get(both.id);
     expect(req.status).toBe('OPEN');
     expect(req.events.at(-1)).toMatchObject({ action: 'REPORT_CLOSED', data: { report: testRec.number } });

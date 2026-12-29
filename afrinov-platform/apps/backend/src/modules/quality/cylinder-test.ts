@@ -27,8 +27,9 @@
 // hand; the handwritten sheet of each attempt is uploaded and its figures
 // entered as written, N/A included where the sheet says N/A for a leakage or a
 // pressure drop. Once every item has passed, the Quality Engineer (the Workshop
-// Manager standing in) issues the Pressure Test Certificate, numbered
-// AFRI-PTC-<job>-001 on, which mirrors the handwritten sheet. The stroke test
+// Manager or the Director standing in for Quality, ADR-094) issues the Pressure
+// Test Certificate, numbered AFRI-PTC-<job>-001 on, which mirrors the
+// handwritten sheet and names a stand-in's role. The stroke test
 // keeps no Retracted column.
 
 export type TestType = 'SINGLE_ACTING' | 'DOUBLE_ACTING' | 'MECHANICAL_SEAL';

@@ -427,4 +427,29 @@ describe('Data pack index over real HTTP', () => {
     await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
     expect(await sectionType(prisma)).toBe('text');
   });
+
+  // Last, so the counts above don't see what it adds.
+  it('lets the Director sign off an index and add a section standing in for Quality, and records it (ADR-094)', async () => {
+    type Section = { code: string; label: string; position: number; active: boolean };
+    const now = (await quality<{ signed: Index; draft: Index | null }>('GET', `/projects/${projectNumber}/data-pack-index`)).body;
+    const draft = now.draft ?? (await quality<Index>('POST', `/data-pack-indexes/${now.signed.id}/revisions`, {})).body;
+    const signed = await director<Index & ApiErrorBody>('POST', `/data-pack-indexes/${draft.id}/sign-offs`, { party: 'QUALITY' });
+    expect(signed.status).toBe(201);
+    expect(signed.body).toMatchObject({ status: 'SIGNED', signedIn: 'SYSTEM', signOffs: { QUALITY: { role: 'DIRECTOR', roleLabel: 'Director' } } });
+    const entry = await prisma.auditLogEntry.findFirst({ where: { entityType: 'DataPackIndex', entityId: draft.id, action: 'SIGN_OFF' }, select: { after: true } });
+    expect(entry?.after).toMatchObject({ party: 'QUALITY', role: 'DIRECTOR', standingIn: true });
+
+    const section = await director<Section>('POST', '/quality-document-sections', { label: `Director ${run}` });
+    expect(section.status).toBe(201);
+    const made = await prisma.auditLogEntry.findFirst({ where: { entityType: 'QualityDocumentSection', entityId: section.body.code, action: 'CREATE' }, select: { after: true } });
+    expect(made?.after).toMatchObject({ standingIn: true });
+    // The Workshop Manager adds one in their own role: no stand-in.
+    const own = await workshop<Section>('POST', '/quality-document-sections', { label: `Workshop ${run}` });
+    const ownEntry = await prisma.auditLogEntry.findFirst({ where: { entityType: 'QualityDocumentSection', entityId: own.body.code, action: 'CREATE' }, select: { after: true } });
+    expect(ownEntry?.after).not.toHaveProperty('standingIn');
+    const kept = await director<Section>('PATCH', `/quality-document-sections/${section.body.code}`, { active: false });
+    expect(kept.status).toBe(200);
+    const update = await prisma.auditLogEntry.findFirst({ where: { entityType: 'QualityDocumentSection', entityId: section.body.code, action: 'UPDATE' }, select: { after: true } });
+    expect(update?.after).toMatchObject({ active: false, standingIn: true });
+  });
 });

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=dbbc6c22724d -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=c7b9ffd35fab -->
 
 # Documentation Change Log
 
@@ -15,7 +15,7 @@
 
 | Date | Document(s) | Change | Author |
 |---|---|---|---|
-| 2026-12-29 | `00-governance/decision-log.md`, `04-processes/quality-control.md`, `07-data/database-schema.md`, `08-api/authorization.md`, `AGENTS.md` | ADR-094: stand-ins in Quality (migration 126). The Director acts as the Quality Engineer and the Workshop Manager, never the client, and holds Quality's work. The Workshop Manager raises a COC, concession, inspection report or test "for Quality". Whoever raised or prepared a record doesn't release or approve it, so the Director does. A person signs one column of a step. Plan approvals and sign-offs by the Director are recorded as standing in. | Sbonakaliso Ngcobo |
+| 2026-12-29 | `00-governance/decision-log.md`, `04-processes/quality-control.md`, `07-data/database-schema.md`, `08-api/authorization.md`, `AGENTS.md`, `docs/quality-assurance/REQUIREMENTS_CATALOGUE.md`, `docs/quality-assurance/REQUIREMENTS_MATRIX.md`, `docs/document-control/DOCUMENT_REGISTER.md` | ADR-094: stand-ins in Quality (migration 126). The Director acts as the Quality Engineer and the Workshop Manager, never the client, and holds Quality's work. The Workshop Manager raises a COC, concession, inspection report or test "for Quality". A concession the Workshop Manager raised is released by the Director, and an inspection report the Workshop Manager prepared is approved by the Director; a concession's raiser still gives its requester's approval. A pressure test's certificate stays signed by hand by two people and names a stand-in's role. A person signs one column of a step. The Director's plan approvals, sign-offs and Quality decisions are recorded as standing in. | Sbonakaliso Ngcobo |
 | 2026-12-28 | `00-governance/decision-log.md`, `08-api/authorization.md`, `12-operations/deployment.md`, `AGENTS.md` | ADR-093: the Project Manager's role (migrations 124 and 125): every project's orders with prices, who is busy, quality and reports, and no approvals; a manager named only from the Project Manager, Director and Admin roles, `check:project-managers` for those named before; the Workshop Manager stands in on any project's schedule and work, marked in the audit log. | Engineering |
 | 2026-12-28 | `00-governance/decision-log.md`, `04-processes/purchase-order-lifecycle.md`, `08-api/authorization.md`, `AGENTS.md` | ADR-092: the Director stands in for every role (migration 123): every permission but managing users, settings and the audit log, and, until the quality branch is in, Quality's work; and a stand-in on the Procurement Manager's signature, never giving both signatures of one order. | Engineering |
 | 2026-12-28 | `00-governance/decision-log.md`, `04-processes/purchase-order-lifecycle.md`, `08-api/authorization.md`, `09-frontend/page-inventory.md`, `AGENTS.md` | ADR-091: the Procurement Manager does all of Procurement (migration 122): the buyer's permissions, Stores orders and sight of deliveries, but not booking stock in. Nobody signs an order they raised, so one the Procurement Manager raises is signed by the CEO or the Workshop Manager standing in. | Engineering |

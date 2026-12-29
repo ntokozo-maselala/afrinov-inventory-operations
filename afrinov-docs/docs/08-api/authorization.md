@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=a9262bf56d91 -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=f1e0279ef784 -->
 
 # Authorization
 
@@ -78,8 +78,14 @@ Notes on the table, against the original proposal:
   `standingIn` in its audit record (ADR-093).
 - In Quality the Director acts as the Quality Engineer and the Workshop
   Manager, never the client (`quality/quality-roles.ts`, ADR-094). Nobody
-  approves a record they raised or prepared, nor signs two columns of one step
-  of a plan; a plan the Director approves is `approved_standing_in`.
+  releases a concession they raised (its raiser still gives the requester's
+  approval) or approves a report they prepared or reviewed, nor signs two
+  columns of one step of a plan. A plan approved by the Director without the
+  Workshop Manager's role is `approved_standing_in`; a Director who holds the
+  Workshop Manager's role approves in it, and the flag stays false. The
+  Director's concession decisions, report reviews and approvals, index
+  sign-offs and section changes without the role are marked `standingIn` in
+  the audit log.
 - `POST /stock-items` and `POST /purchase-orders/:id/receive` are retired and
   refuse every request (system audit D3).
 - A tool held for repair is marked repaired or written off with

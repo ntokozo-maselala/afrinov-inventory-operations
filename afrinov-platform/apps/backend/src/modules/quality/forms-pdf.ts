@@ -1024,6 +1024,19 @@ export interface PressureCertificateForm {
   items: CertifiedItem[];
   /** How many attempts the test took. */
   attempts: number;
+  /** Who issued it (ADR-094): the Quality Engineer, or the Workshop Manager or the Director for Quality. Missing reads as the Quality Engineer. */
+  certifiedAs?: 'QUALITY_ENGINEER' | 'WORKSHOP_MANAGER' | 'DIRECTOR';
+}
+
+/**
+ * The certificate's two signing lines (ADR-094): certified by whoever issued it, named as a stand-in when they stood
+ * in for Quality; released by the Workshop Manager, or the Director when the Workshop Manager certified, so the two
+ * lines are never one person's.
+ */
+export function certificateSigners(as: PressureCertificateForm['certifiedAs']): { release: string; certify: string } {
+  if (as === 'WORKSHOP_MANAGER') return { release: 'Director, for the Workshop Manager', certify: 'Workshop Manager, for Quality' };
+  if (as === 'DIRECTOR') return { release: 'Workshop Manager', certify: 'Director, for Quality' };
+  return { release: 'Workshop Manager', certify: 'Quality Engineer' };
 }
 
 /** Where the certificate's signature block starts: fixed, so it is signed in the same place on every certificate. */
@@ -1121,8 +1134,9 @@ export function printPressureCertificate(c: PressureCertificateForm): Promise<Bu
         doc.lineWidth(0.8).moveTo(x + 60, ly).lineTo(x + colW, ly).stroke(INK);
       });
     };
-    signer(X, 'Approved for release', 'Workshop Manager');
-    signer(X + colW + 30, 'Certified by', 'Quality Engineer');
+    const roles = certificateSigners(c.certifiedAs);
+    signer(X, 'Approved for release', roles.release);
+    signer(X + colW + 30, 'Certified by', roles.certify);
 
     unframe();
     certificateFeet(doc, c.certificateNumber, 'Pressure Test Certificate');

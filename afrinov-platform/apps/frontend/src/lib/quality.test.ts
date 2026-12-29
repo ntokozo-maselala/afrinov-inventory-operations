@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forQualityLabel, partiesSignedBy, qualityRoles, signedAnotherColumn } from './quality';
+import { forQualityLabel, partiesSignedBy, qualityRoles, raisedInLabel, signedAnotherColumn } from './quality';
 
 const off = (id: string) => ({ by: { id, name: id }, initials: 'X', at: '2026-12-29T08:00:00.000Z' });
 
@@ -23,5 +23,13 @@ describe('stand-ins in Quality, as the server decides them (ADR-094)', () => {
     expect(forQualityLabel('DIRECTOR')).toBe('Director, for Quality');
     expect(forQualityLabel('QUALITY_ENGINEER')).toBeNull();
     expect(forQualityLabel(undefined)).toBeNull();
+  });
+
+  it("names the role a record was raised in: a stand-in for Quality, or the Director on a request", () => {
+    expect(raisedInLabel('CONCESSION', { raisedAs: 'WORKSHOP_MANAGER' })).toBe('Workshop Manager, for Quality');
+    expect(raisedInLabel('COC', { raisedAs: 'QUALITY_ENGINEER' })).toBeNull();
+    expect(raisedInLabel('INSPECTION_REQUEST', { requestedAs: 'DIRECTOR' })).toBe('Director, standing in');
+    expect(raisedInLabel('INSPECTION_REQUEST', { requestedAs: 'WORKSHOP_MANAGER' })).toBeNull();
+    expect(raisedInLabel('INSPECTION_REQUEST', {})).toBeNull();
   });
 });

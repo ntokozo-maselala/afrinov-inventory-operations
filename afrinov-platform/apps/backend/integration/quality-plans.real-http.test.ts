@@ -247,10 +247,14 @@ describe('Quality Control Plans over real HTTP', () => {
     expect((await storeman('POST', `/quality-plans/${rev0.id}/approve`)).status).toBe(403);
   });
 
-  it('lets the Workshop Manager draft too: the template and the draft open to them, not to others', async () => {
+  it('lets the Workshop Manager draft too, and the Director standing in: the template and the draft open to them, not to others', async () => {
     expect((await workshop('GET', '/quality-plans/template')).status).toBe(200);
     expect((await storeman('GET', '/quality-plans/template')).status).toBe(403);
     expect((await storeman('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' })).status).toBe(403);
+    // ADR-094: the Director edits a draft standing in.
+    const byDirector = await director<Plan>('PATCH', `/quality-plans/${rev0.id}`, { quantity: '85' });
+    expect(byDirector.status).toBe(200);
+    expect(byDirector.body).toMatchObject({ quantity: '85' });
     const edited = await workshop<Plan>('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' });
     expect(edited.status).toBe(200);
     rev0 = edited.body;

@@ -26,8 +26,12 @@ const MATRIX_DOC = join(QA, 'REQUIREMENTS_MATRIX.md');
 const BACKEND = join(ROOT, 'afrinov-platform/apps/backend');
 const FRONTEND = join(ROOT, 'afrinov-platform/apps/frontend/src');
 
-/** A frontend source named in the catalogue ('frontend pages/X.tsx'), and the test files beside it. */
-function frontendTests(source, named = new Set()) {
+/**
+ * A frontend source named in the catalogue ('frontend pages/X.tsx'), and the test files beside it. Written
+ * 'frontend pages/X.tsx (only the tests named)', it takes only those of its tests the requirement names by hand
+ * (`tests`), so a page's other tests don't count for a rule they don't test.
+ */
+function frontendTests(source, named = new Set(), handNamed = []) {
   const m = source.match(/^frontend (\S+?)\.(tsx?)\b/);
   if (!m) return [];
   const base = join(FRONTEND, m[1]);
@@ -41,8 +45,10 @@ function frontendTests(source, named = new Set()) {
   const rel = posix(relative(FRONTEND, dir));
   const longer = files.filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => f.replace(/\.tsx?$/, ''))
     .filter((s) => s.length > stem.length && s.startsWith(stem) && named.has(`${rel}/${s}`));
+  const only = /\(only the tests named\)/.test(source);
   return files.filter((f) => f.startsWith(stem) && /\.test\.tsx?$/.test(f) && !longer.some((s) => f.startsWith(s)))
-    .map((f) => posix(relative(FRONTEND, join(dir, f))));
+    .map((f) => posix(relative(FRONTEND, join(dir, f))))
+    .filter((f) => !only || handNamed.includes(f));
 }
 
 // The header docs:stamp writes; kept as it is, the body below it rewritten.
@@ -232,7 +238,8 @@ export function trace(c) {
     const byHand = q.tests ?? [];
     for (const t of byHand) if (t.endsWith('.real-http.test.ts')) it.add(t);
     const frontend = (q.src ?? []).some((s) => s.startsWith('frontend') || s.includes('pages/')) || byHand.some((t) => t.startsWith('frontend'));
-    const feTests = (q.src ?? []).flatMap((s) => frontendTests(s, namedFrontend)).map((t) => `frontend: ${t}`);
+    const handFrontend = byHand.filter((t) => t.startsWith('frontend')).map((t) => t.replace(/^frontend (?:src\/)?/, ''));
+    const feTests = (q.src ?? []).flatMap((s) => frontendTests(s, namedFrontend, handFrontend)).map((t) => `frontend: ${t}`);
     const level = q.status === 'gap' ? 'Not implemented'
       : it.size ? 'Integration (real database)'
         : unit.size ? 'Unit'

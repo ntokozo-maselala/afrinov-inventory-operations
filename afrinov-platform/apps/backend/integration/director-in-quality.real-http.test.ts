@@ -128,6 +128,12 @@ describe('Stand-ins in Quality over real HTTP (ADR-094)', () => {
     const released = await act(director, cr.body.id, { action: 'APPROVE', data: { as: 'RELEASE' } });
     expect(released.status).toBe(200);
     expect(released.body.status).toBe('APPROVED');
+    // Recorded as standing in for the Workshop Manager; the Quality Engineer's own row isn't.
+    const decisions = await prisma.auditLogEntry.findMany({ where: { entityType: 'QualityRecord', entityId: cr.body.id, action: 'APPROVE' }, orderBy: { createdAt: 'asc' }, select: { after: true } });
+    expect(decisions.map((d) => d.after)).toEqual([
+      expect.not.objectContaining({ standingIn: true }), expect.not.objectContaining({ standingIn: true }), expect.not.objectContaining({ standingIn: true }),
+      expect.objectContaining({ as: 'RELEASE', standingIn: true }),
+    ]);
   });
 
   it('has an inspection report the Workshop Manager prepared reviewed by a Quality Engineer and approved by the Director', async () => {
@@ -153,6 +159,10 @@ describe('Stand-ins in Quality over real HTTP (ADR-094)', () => {
     const approved = await act(director, report.body.id, { action: 'APPROVE' });
     expect(approved.status).toBe(200);
     expect(approved.body.status).toBe('CLOSED');
+    // The signature and its record say the Director stood in.
+    expect(approved.body.fields).toMatchObject({ signatures: { APPROVED: { standingIn: true } } });
+    const entry = await prisma.auditLogEntry.findFirst({ where: { entityType: 'QualityRecord', entityId: report.body.id, action: 'APPROVE' }, select: { after: true } });
+    expect(entry?.after).toMatchObject({ standingIn: true });
   });
 
   it('keeps a report the Director prepared from their own review and approval', async () => {
@@ -164,7 +174,10 @@ describe('Stand-ins in Quality over real HTTP (ADR-094)', () => {
     const parts = [{ features: [{ feature: 'Overall length', nominal: '1038', tolerance: '±2', measured: '1037.5' }] }];
     expect((await act(director, report.id, { action: 'SUBMIT', data: { parts } })).status).toBe(200);
     expect((await act(director, report.id, { action: 'REVIEW' })).status).toBe(403);
-    expect((await act(quality2, report.id, { action: 'REVIEW' })).status).toBe(200);
+    const reviewed = await act(quality2, report.id, { action: 'REVIEW' });
+    expect(reviewed.status).toBe(200);
+    // A Quality Engineer reviews in their own role.
+    expect(reviewed.body.fields).not.toMatchObject({ signatures: { REVIEWED: { standingIn: true } } });
     expect((await act(director, report.id, { action: 'APPROVE' })).status).toBe(403);
     expect((await act(workshop, report.id, { action: 'APPROVE' })).status).toBe(200);
   });
@@ -193,6 +206,9 @@ describe('Stand-ins in Quality over real HTTP (ADR-094)', () => {
       for (let twice = 0; twice < 2; twice++) for (const s of statements('prisma/migrations/20260101000126_director_in_quality/migration.sql')) await tx.$executeRawUnsafe(s);
       expect(await held()).toEqual([...RolePermissions.DIRECTOR!].sort());
       expect(await column()).toBe(1);
+      // Put back, the column is filled from the audit log: the Director's approval is still marked.
+      const marked = await tx.$queryRawUnsafe<Array<{ s: boolean }>>(`SELECT "approved_standing_in" AS s FROM "quality_plans" WHERE "id" = $1`, plan.id);
+      expect(marked).toEqual([{ s: true }]);
       throw new LookedOnly();
     }, { timeout: 30_000 })).rejects.toBeInstanceOf(LookedOnly);
   });

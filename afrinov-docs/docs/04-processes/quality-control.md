@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=11716810d0f2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=770531da1390 -->
 
 # Process: Quality Control of a Project
 
@@ -316,9 +316,15 @@ log. No movement in the ledger.
 ## Controls
 - A plan is approved only by the Workshop Manager or the Director, and an
   approved plan never changes except by an approved revision.
-- A person signs one column of a step (ADR-094); whoever raised a concession
-  or prepared an inspection report doesn't release or approve it, nor
-  reviews a report they prepared standing in.
+- A person signs one column of a step (ADR-094). Whoever raised a concession
+  gives its requester's approval but doesn't release it, nor does whoever gave
+  its Quality or Engineering approval; whoever prepared or reviewed an
+  inspection report doesn't approve it, and whoever prepared one standing in
+  doesn't review it.
+- A stand-in is recorded: the Director's plan approval
+  (`approved_standing_in`), column A or B, index sign-off, concession
+  decision, report review or approval and section change are marked
+  `standingIn`, and a pressure test's certificate prints a stand-in's role.
 - One DRAFT and one APPROVED plan per project (partial unique indexes). Every
   change to a plan takes the project's row `FOR UPDATE` first.
 - A record's step, and a pack's plan and index, belong to its own project,

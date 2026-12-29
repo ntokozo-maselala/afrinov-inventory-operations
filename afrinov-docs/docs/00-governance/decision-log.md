@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=8be57d7dada4 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=acb077d36250 -->
 
 # Architecture & Product Decision Log
 
@@ -4077,7 +4077,9 @@ Permissions, Phase 5; owner, 28 Dec 2026).
   submit a report or a test. The record keeps `raisedAs` (and a report
   `preparedAs`), which an edit never sets. Forms print the name with
   "Workshop Manager, for Quality", or "Director, for Quality".
-- **Whoever raised it doesn't approve it.**
+- **Whoever raised a concession doesn't release it, and whoever prepared a
+  report doesn't approve it.** Whoever raised a concession still gives its
+  requester's approval, as the form asks.
   - A concession is never released by whoever raised it, nor by whoever gave
     its Quality or Engineering approval. So one the Workshop Manager raised is
     released by the Director. Whoever raised it withdraws it rather than
@@ -4096,11 +4098,18 @@ Permissions, Phase 5; owner, 28 Dec 2026).
     off, are marked `standingIn` in the audit log.
   - The index's sign-off keeps the role DIRECTOR; migration 126 widens its
     check to allow it.
+  - A concession's Quality, Engineering or release row, and an inspection
+    report's review or approval, given by the Director without the role are
+    marked `standingIn` in the record's audit entry (and on the report's
+    signature); so is a data pack section the Director adds or keeps. Whoever
+    gives the requester's row, or acts in their own role, is never marked.
 - **The certificate's two signatures stay apart.** A pressure test's
   certificate is issued in the system by the Quality Engineer, or by the
-  Workshop Manager or the Director for Quality. It is still signed by hand:
-  approved for release by the Workshop Manager, certified by the Quality
-  Engineer.
+  Workshop Manager or the Director for Quality. It is still signed by hand
+  by two people, and prints who certifies it: "Quality Engineer", or
+  "Workshop Manager, for Quality" or "Director, for Quality" for a stand-in.
+  It is approved for release by the Workshop Manager, or, when the Workshop
+  Manager certified it, by "Director, for the Workshop Manager".
 - **What waits on someone is what waits on their own roles.** The Director's
   list holds only what the Workshop Manager can't do on a record they raised
   or prepared: its release, or its approval.
@@ -4110,5 +4119,6 @@ raise and enter the whole of a job's quality record, and a second person
 still decides each one. Rolled back by
 `prisma/rollbacks/20260101000126_director_in_quality.sql`, together with the
 code. The rollback takes the permissions back and drops the column; the
-audit log keeps who stood in. It puts the index check back NOT VALID, so
+audit log keeps who stood in, and putting the migration back fills the
+column from it. It puts the index check back NOT VALID, so
 sign-offs the Director gave stay.

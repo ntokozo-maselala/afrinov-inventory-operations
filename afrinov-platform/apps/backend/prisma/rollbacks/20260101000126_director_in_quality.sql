@@ -3,7 +3,8 @@
 -- Takes manage:quality and contribute:quality back from the Director, and
 -- drops quality_plans.approved_standing_in: which plans the Director approved
 -- standing in is then read only from the audit log (an APPROVE with
--- standingIn). The index sign-offs' check takes only the Quality Engineer for
+-- standingIn), from which the migration fills the column again when it is put
+-- back. The index sign-offs' check takes only the Quality Engineer for
 -- Quality again, NOT VALID so a sign-off the Director gave stays as it was.
 -- Nothing the Director did in Quality is undone.
 --

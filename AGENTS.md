@@ -407,7 +407,11 @@ Use these forms; the older spellings still work but are deprecated or removed.
   inspection report or test for Quality (`raisedAs`, a report's `preparedAs`,
   kept through edits by `keptRoles`, printed by `printedAs`). Whoever prepared
   or reviewed a report doesn't approve it, and a plan the Director approves is
-  `approved_standing_in`. A new Quality role check reads `qualityRolesOf`, and
+  `approved_standing_in` (filled from the audit log when migration 126 is put
+  back). A decision the Director takes without the role (a concession's row,
+  a report's review or approval, a section) is marked `standingIn` in its
+  audit entry (`concessionStandIn`, `standsInForQuality`,
+  `standsInForWorkshop`). A new Quality role check reads `qualityRolesOf`, and
   the frontend's `qualityRoles` (`lib/quality.ts`) mirrors it.
 - **Quality records go through `QualityRecordService` (ADR-051).** Each kind
   (NCR, concession, technical query, COC, document, inspection report, request for inspection) has its own statuses,
@@ -447,7 +451,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   Manager standing in) writes `fields.certificate` (`AFRI-PTC-<job>-NNN`,
   `certificateNumber`) and closes it. The certificate (ADR-087) is one for the
   whole test (continued over a page only when its items fill one), each item with its test pressure and no readings, signed by hand
-  (Workshop Manager for release, Quality Engineer to certify); its scan is
+  (Workshop Manager for release, Quality Engineer to certify; a stand-in's role
+  printed instead, `certificateSigners`, ADR-094); its scan is
   uploaded as a signed copy of the closed test (`certificateScans`: a signed
   copy that is no attempt's sheet), and in the pack the latest scan goes in,
   then the sheets; without one the test is a gap. A test closed before ADR-084 by an uploaded release keeps that; a

@@ -4,7 +4,8 @@
 // A default list of items is built in (migration 82, AFRI-1404's index); it
 // isn't edited in the app. Each project's index starts as a copy of it (Rev 0, a draft) and is edited for the job: items
 // added, renamed, reordered, marked applicable or not. It is signed off in the
-// system by the Quality Engineer alone (ADR-077, below); for a client who asks,
+// system by the Quality Engineer alone (ADR-077, below), or the Director standing
+// in (ADR-094); for a client who asks,
 // it is still printed on Afrinov's form, signed and stamped, and the scan
 // uploaded, which signs it too. A signed index changes only by a new revision,
 // drafted beside it, which supersedes it once signed.
@@ -21,7 +22,8 @@
 // Afrinov OMS" and the dates. A signed copy uploaded still signs an index, for
 // a client who asks for one signed on paper.
 //
-// ADR-077: the Quality Engineer alone approves the index. Afrinov Quality's
+// ADR-077: the Quality Engineer alone approves the index; ADR-094: or the
+// Director standing in, the sign-off keeping the role DIRECTOR. Afrinov Quality's
 // sign-off signs it and supersedes the index signed before; there is no
 // Workshop sign-off, send-back or take-back any more. Workshop sign-offs given
 // before stay on the indexes they signed, but are no longer printed.
@@ -101,7 +103,7 @@ export function initialAndSurname(name: string): string {
 export const paperDate = (at: Date) => saDayOf(at).split('-').reverse().join('/');
 
 async function requireQualityEngineer(actorId: string, db: Prisma.TransactionClient, what: string) {
-  if (!(await rolesOf(actorId, db)).includes('QUALITY_ENGINEER')) throw Errors.forbidden(`${what} by the Quality Engineer.`);
+  if (!(await rolesOf(actorId, db)).includes('QUALITY_ENGINEER')) throw Errors.forbidden(`${what} by the Quality Engineer, or the Director standing in.`);
 }
 
 /**
@@ -396,10 +398,11 @@ export const DataPackIndexService = {
   },
 
   /**
-   * Signs a draft in the system as Afrinov Quality (ADR-071, ADR-077): a Quality Engineer alone approves the index.
+   * Signs a draft in the system as Afrinov Quality (ADR-071, ADR-077): a Quality Engineer alone approves the index, or the
+   * Director standing in (ADR-094), signed as DIRECTOR and recorded as standing in.
    * The sign-off keeps the signer's name and role, the remark, and the SHA-256 of the items signed off; the index is
    * signed, supersedes the index signed before, and changes only by a new revision.
-   * @throws {ApiError} FORBIDDEN unless a Quality Engineer; INVALID_STATE unless a draft, or while an applicable item has nothing filed (ADR-083).
+   * @throws {ApiError} FORBIDDEN unless a Quality Engineer or the Director; INVALID_STATE unless a draft, or while an applicable item has nothing filed (ADR-083).
    */
   async signOff(id: string, actorId: string, remark?: string | null) {
     const note = remark?.trim() || null;

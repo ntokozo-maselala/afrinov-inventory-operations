@@ -206,6 +206,16 @@ export function forQualityLabel(as: unknown): string | null {
   return as === 'WORKSHOP_MANAGER' ? 'Workshop Manager, for Quality' : as === 'DIRECTOR' ? 'Director, for Quality' : null;
 }
 
+/**
+ * The role a record was raised in, beside its raiser's name: a stand-in's for Quality, or, on a request for
+ * inspection, the Director's (requestedAs, ADR-070), the Workshop Manager and the Quality Engineer raising it in
+ * their own roles. Null when raised in the usual role.
+ */
+export function raisedInLabel(kind: string, fields: Record<string, unknown>): string | null {
+  if (kind === 'INSPECTION_REQUEST') return fields.requestedAs === 'DIRECTOR' ? 'Director, standing in' : null;
+  return forQualityLabel(fields.raisedAs);
+}
+
 const rolesOf = (user: User) => qualityRoles(user?.roles);
 
 /** view:quality (a client's person holds it for the projects they were given, ADR-061), or the project's own manager, as the server allows. */
