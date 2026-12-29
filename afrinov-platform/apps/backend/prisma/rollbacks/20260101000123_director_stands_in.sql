@@ -18,13 +18,22 @@
 --
 --   npx prisma db execute --file prisma/migrations/20260101000123_director_stands_in/migration.sql
 --
+-- It takes back only the codes migration 123 gave (every code there was then,
+-- less Admin's own, Quality's and what the Director held already), so a code
+-- added later, or Quality's from migration 126 (rolled back first), stays.
+--
 -- Safe to run twice. integration/director-stands-in.real-http.test.ts runs it
 -- inside a transaction it then undoes.
 DELETE FROM "role_permissions"
 WHERE "role_id" IN (SELECT "id" FROM "roles" WHERE "name"::text = 'DIRECTOR')
   AND "permission_id" IN (
-    SELECT "id" FROM "permissions" WHERE "code" NOT IN (
-      'approve:purchase_order', 'approve:project_issue', 'view:purchase_order', 'view:sales_rfq', 'approve:sales_rfq',
-      'view:quality', 'view:reports', 'view:project_budget', 'accept:project_budget', 'approve:time', 'view:time', 'view:workload'
+    SELECT "id" FROM "permissions" WHERE "code" IN (
+      'create:material', 'edit:material', 'edit:unit_cost', 'create:location', 'edit:location', 'delete:location',
+      'manage:location_status', 'create:supplier', 'edit:supplier', 'create:purchase_order', 'submit:purchase_order',
+      'cancel:purchase_order', 'receive:purchase_order', 'close:purchase_order', 'order:stores_stock', 'approve:stores_order',
+      'view:goods_receipt', 'receive:inventory', 'issue:inventory', 'transfer:inventory', 'adjust:inventory', 'approve:write_off',
+      'checkout:tool', 'checkin:tool', 'extend:tool_loan', 'view:users', 'manage:projects', 'close:project',
+      'manage:project_schedule', 'manage:recipients', 'manage:sales_rfq', 'manage:labour_rates',
+      'reverse:inventory_transaction', 'manage:data_exceptions', 'record:time', 'load:clock_times'
     )
   );

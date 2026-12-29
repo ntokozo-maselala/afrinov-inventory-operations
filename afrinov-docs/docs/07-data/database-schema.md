@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=8bcc8488fd95 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=329039c445c3 -->
 
 # Database Schema
 
@@ -117,7 +117,7 @@ ADR-060 (migrations 88, 89 and 90; 89 and 90 have tested rollbacks, 88 none, as 
 | `work_activities` (WorkActivity) | name (unique), active | Time not on a project; five seeded; name unique whatever its case (`work_activities_name_ci_key` on lower(btrim(name)), migration 90); made inactive, never deleted, and not renamed once on a recorded day |
 | `timesheets` (Timesheet) | recipient_id, work_date, status, clock_in, clock_out, note, recorded/submitted/decided by and at, decided_stand_in (ADR-090, migration 121), return_reason, rules (JSON, at approval) | (recipient_id, work_date) unique; CHECKs: clock-out after clock-in within 24 h, a submitted or approved day has its clock-out, a returned one its reason, not null or blank (migration 90) |
 | `time_entries` (TimeEntry) | timesheet_id, starts_at, ends_at, minutes, step_id or activity_id, note, ordinary/weekday_overtime/saturday/sunday/holiday minutes, labour_rate_id, hourly_rate, cost | CHECKs: a step or an activity, not both; minutes = the times, whole minutes, within 24 h; the five categories add up to the minutes; money ≥ 0. Step and activity FK restrict; index (step_id, starts_at) |
-| `timesheet_events` (TimesheetEvent) | timesheet_id, seq, kind, actor_id, at, from_status, to_status, reason, stand_in (ADR-090, migration 121: set on an approval, return or reopening, null on other steps), snapshot (JSON) | (timesheet_id, seq) unique, seq ≥ 1; only added. A draft never submitted can be discarded: its events go with it (cascade), and its last state, without rates or costs, is kept in the audit log (`TIMESHEET_DISCARD`) |
+| `timesheet_events` (TimesheetEvent) | timesheet_id, seq, kind, actor_id, at, from_status, to_status, reason, stand_in (ADR-090, migration 121: set on an approval, return or reopening, null on other steps and on every event recorded before migration 121, which is not backfilled), snapshot (JSON) | (timesheet_id, seq) unique, seq ≥ 1; only added. A draft never submitted can be discarded: its events go with it (cascade), and its last state, without rates or costs, is kept in the audit log (`TIMESHEET_DISCARD`) |
 | `project_step_links` (ProjectStepLink, ADR-073, migration 101) | step_id, after_id | the step starts after the other finishes; the service refuses a circle. `project_steps` gains phase and order_id, `project_step_crew` hours_per_day and left_minutes |
 | `clock_times` (ClockTime, ADR-073, migration 101) | recipient_id, work_date, clock_in, clock_out, loaded_by_id (who loaded it) | one a person a day; no clock_out counts as zero |
 | `job_cards` (JobCard, ADR-073) | recipient_id, work_date, status (OPEN, SUBMITTED, RETURNED, APPROVED, CLOSED), day_minutes, day_off (migration 102), issued_at, due_at, late_reason (migration 106), decided_stand_in (ADR-090, migration 121) | one a person a day; day_off: for work given out on a weekend or other closed day (ADR-074; before it, started by its person). A `decided_stand_in` of true: the Director decided in the Workshop Manager's place; null on decisions before migration 121 and on a card sent back by the clock times |

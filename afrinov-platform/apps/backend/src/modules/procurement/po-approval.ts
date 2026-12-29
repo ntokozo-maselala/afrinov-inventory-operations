@@ -4,7 +4,9 @@
 //   - a project order at or above it: the Procurement Manager, then the Director;
 //   - a Stores order, at any value: the Procurement Manager.
 // The CEO or Workshop Manager may sign a project order's step in place of either
-// signer, and the Workshop Manager a Stores order's. Stand-ins may sign at any
+// signer, and the Workshop Manager a Stores order's. The Director may sign the
+// Procurement Manager's step of either kind (ADR-092), never both signatures of
+// one order: the duties in stand-ins.ts. Stand-ins may sign at any
 // time; the signature records that one did. Nobody signs an order twice, and
 // Admin signs only by holding one of these roles.
 //

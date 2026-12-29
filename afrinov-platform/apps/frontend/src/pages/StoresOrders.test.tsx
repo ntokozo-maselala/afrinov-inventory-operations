@@ -91,7 +91,7 @@ describe('Order stock', () => {
     expect(await screen.findByRole('link', { name: /New order/ })).toHaveAttribute('href', '/stock/orders/new');
   });
 
-  it('lets the Procurement Manager sign them and raise one too (ADR-091)', async () => {
+  it('shows the Procurement Manager the store\'s orders and lets them raise one (ADR-091)', async () => {
     auth.roles = ['PROCUREMENT_MANAGER'];
     page();
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/purchase-orders?kind=stores'));

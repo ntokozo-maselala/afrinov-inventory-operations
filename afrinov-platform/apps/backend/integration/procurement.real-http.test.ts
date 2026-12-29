@@ -959,6 +959,10 @@ describe('receiving stock over real HTTP', () => {
         const booked = await receiveOutstanding(manager, store, locationId);
         expect(booked.status).toBe(403);
         expect((await storeman('GET', `/purchase-orders/${store}`)).status).toBe(200);
+        const byStore = await receiveOutstanding(storeman, store, locationId);
+        expect(byStore.status).toBe(201);
+        const seen = await manager<Array<{ id: string }>>('GET', '/goods-receipts');
+        expect(seen.body.map((r) => r.id)).toContain(byStore.body.id);
       } finally {
         await api('PUT', approvalKey, { value: approvalWas, reason: 'Put back as the test found it' });
       }

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=403f156a78a2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=8be57d7dada4 -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; roles and stand-ins (ADR-090 to ADR-094, migrations 121 to 126) against PR #275, 2026-12-29
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3990,8 +3990,10 @@ The Director held twelve permissions and stood in for the Workshop Manager on
 project issues and time only.
 
 **Decision (owner, 28 Dec 2026):**
-- **Every permission but Admin's own** (migration 123): managing users,
-  settings and the audit log stay with Admin, kept apart by the owner. The
+- **Every permission but Admin's own, and Quality's** (migration 123): managing users,
+  settings and the audit log stay with Admin, kept apart by the owner. Quality's
+  work (`manage:quality`, `contribute:quality`) waited for the quality services'
+  role checks to be rewritten, and came with ADR-094 (migration 126). The
   Director raises and receives orders, issues and counts stock, keeps suppliers,
   locations and recipients, raises Sales RFQs, records time and loads clock
   times, as the roles that usually do.

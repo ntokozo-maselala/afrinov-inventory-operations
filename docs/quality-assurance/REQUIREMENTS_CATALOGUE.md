@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=2fa42fd6ad41 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=47424ba8a162 -->
 
 # Requirements catalogue
 
@@ -45,7 +45,7 @@ business confirms the rest ([traceability](REQUIREMENTS_TRACEABILITY.md#1-where-
 | `PROCUREMENT_MANAGER` | Procurement Manager | Signs project orders and Stores orders, never one they raised. Does all of the buyer's work besides, raises Stores orders and sees deliveries, but doesn't book stock in (ADR-091). Sees what Sales was quoted. |
 | `DIRECTOR` | Director | Stands in for every role (ADR-092): holds every permission but managing users, settings and the audit log, Quality's work included (ADR-094). Signs project orders worth R200 000 or more, and may sign the Procurement Manager's step instead, never both signatures of one order. Approves Sales RFQs (the price a client is quoted). Stands in for the Workshop Manager on project issues and quality plans, and in Quality for the Quality Engineer too, never the client: signs column A or B of a step, never both, and releases or approves what the Workshop Manager raised or prepared. Sees each job's budget, spend and margin, may accept a budget, and approves timesheets. Sees quality. |
 | `CEO` | CEO | Can sign either step of a project order in place of the usual signer. Sees Sales RFQs, quality, timesheets, and each job's budget, spend and margin. |
-| `WORKSHOP_MANAGER` | Workshop Manager | Approves project material leaving the store, and each project's quality plan; signs column A of the plan, releases concessions and approves inspection reports, never ones they raised or prepared; raises a COC, concession, inspection report or pressure test for Quality; approves timesheets (never their own, or one they filled in); keeps the labour rates. Can sign either step of a project order, and a Stores order, in place of the usual signer. Stands in for an absent Project Manager on any project's schedule and work, but neither closes it nor sees its money (ADR-093). |
+| `WORKSHOP_MANAGER` | Workshop Manager | Approves project material leaving the store, and each project's quality plan; signs column A of the plan, releases concessions and approves inspection reports, never ones they raised or prepared; raises a COC, concession, inspection report or pressure test for Quality; approves timesheets (never their own, or one they filled in); keeps the labour rates. Can sign either step of a project order, and a Stores order, in place of the usual signer. Stands in for the Project Manager on any project's schedule and work, with no absence recorded or needed, but neither closes it nor sees its money (ADR-093). |
 | `QUALITY_ENGINEER` | Quality Engineer | Owns each project's quality file: drafts plans and signs column B, raises and closes records, measures and signs inspection reports and pressure tests, issues the Certificate of Conformance, and builds and approves the data pack. |
 | `SALES` | Sales | Prices jobs for clients (Sales RFQs) from Procurement's quotes and the labour rates, opens projects, and accepts the quotation the client ordered as the job's budget. |
 | `TIMEKEEPER` | Timekeeper | Records each person's working day until job cards start; sees timesheets and reports. |
@@ -988,7 +988,7 @@ Store controller, buyer, Procurement Manager, Sales, Project Manager, Director a
 - Managers named before the rule keep their projects; check:project-managers lists them, read-only.
 - The project form offers only those who may be named, and keeps the manager as it stands.
 
-**Where:** `shared/permissions.ts`, `shared/project-managers.ts`, `ADR-093`
+**Where:** `shared/permissions.ts`, `shared/project-managers.ts`, `frontend pages/Projects.tsx`, `ADR-093`
 
 **Tested by** (traced by hand): `project-manager-role.real-http.test.ts`, `frontend src/pages/ProjectsManagerField.test.tsx`
 
@@ -1286,7 +1286,7 @@ Draft, Pending approval, Approved, Partly received, Received, Closed; or Cancell
 By value in rand excluding VAT: a project order under R200 000 needs the Procurement Manager; at or above it, the Procurement Manager then the Director. A Stores order of any value needs the Procurement Manager.
 
 - The CEO or Workshop Manager may sign either step of a project order in place of the usual signer; the Workshop Manager may sign a Stores order. The Director may sign the Procurement Manager's step of either kind, never both signatures of one order (ADR-092). The signature records a stand-in.
-- Nobody signs an order they raised: one the Procurement Manager raises is signed by a stand-in (ADR-091).
+- Nobody signs an order they raised: one the Procurement Manager raises is signed by another Procurement Manager or a stand-in (ADR-091).
 - Every line must be priced first.
 - An order in another currency is converted at the rate locked when it was submitted; rates are dated, and one older than 30 days is called out. With no rate set, it can't be signed.
 - Admin signs only by holding a signing role.

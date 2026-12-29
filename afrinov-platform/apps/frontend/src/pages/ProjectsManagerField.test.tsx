@@ -33,6 +33,7 @@ function serve(projects: unknown[]) {
         { id: 'u-3', name: 'Lerato Store', email: 'l@example.com', active: true, roles: role('STORE_CONTROLLER') },
         { id: 'u-4', name: 'Former Manager', email: 'f@example.com', active: false, roles: role('PROJECT_MANAGER') },
         { id: 'u-5', name: 'Named Before', email: 'n@example.com', active: true, roles: role('SALES') },
+        { id: 'u-6', name: 'Thandi Admin', email: 't@example.com', active: true, roles: role('ADMIN') },
       ];
     }
     if (path.startsWith('/projects')) return projects;
@@ -78,7 +79,7 @@ describe('Project form: the manager field', () => {
     expect(await screen.findByRole('option', { name: 'Sipho Dlamini' })).toBeInTheDocument();
     expect(usersRequested()).toBe(true);
     // ADR-093: only a Project Manager, the Director or an Admin, and only an active one.
-    expect(within(field).getAllByRole('option').map((o) => o.textContent)).toEqual(['Unassigned', MANAGER.name, 'Sipho Dlamini']);
+    expect(within(field).getAllByRole('option').map((o) => o.textContent)).toEqual(['Unassigned', MANAGER.name, 'Sipho Dlamini', 'Thandi Admin']);
   });
 
   it('keeps on the list a manager named before the rule, so editing the project keeps them', async () => {

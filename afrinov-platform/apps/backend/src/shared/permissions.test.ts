@@ -82,6 +82,12 @@ describe('RolePermissions', () => {
     expect(RolePermissions.PROCUREMENT!.filter((c) => !pm.includes(c))).toEqual([PermissionCode.ReceiveInventory]);
     expect(pm).toEqual(expect.arrayContaining([PermissionCode.OrderStoresStock, PermissionCode.ViewGoodsReceipt, PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveStoresOrder]));
     for (const code of [PermissionCode.ReceiveInventory, PermissionCode.ReceivePurchaseOrder, PermissionCode.EditMaterial, PermissionCode.ManageSalesRfq]) expect(pm).not.toContain(code);
+    // Exactly this, so nothing outside Procurement slips in.
+    expect([...pm].sort()).toEqual([
+      'approve:purchase_order', 'approve:stores_order', 'cancel:purchase_order', 'close:purchase_order', 'create:material',
+      'create:purchase_order', 'create:supplier', 'edit:supplier', 'edit:unit_cost', 'manage:projects', 'order:stores_stock',
+      'submit:purchase_order', 'view:goods_receipt', 'view:purchase_order', 'view:reports', 'view:sales_rfq',
+    ]);
   });
 
   it("gives the Director every permission but Admin's own (ADR-092), Quality's work included (ADR-094)", () => {

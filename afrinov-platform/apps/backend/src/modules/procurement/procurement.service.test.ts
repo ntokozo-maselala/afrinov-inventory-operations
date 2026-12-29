@@ -1011,6 +1011,17 @@ describe('PurchaseOrderService signing an order', () => {
     });
   });
 
+  it('lets the Director sign the Manager\'s step, marked as standing in, and someone else countersign (ADR-092)', async () => {
+    const { PurchaseOrderService } = await import('./procurement.service.js');
+    const id = await submitted(300000);
+    expect(await PurchaseOrderService.approve(id, 'u-sb')).toMatchObject({ status: 'PENDING_APPROVAL' });
+    expect(db.signatures.filter((s) => s.purchaseOrderId === id)).toMatchObject([{ step: 'MANAGER', signedById: 'u-sb', standIn: true }]);
+    expect(db.audit.filter((a) => a.action === 'PO_SIGN' && a.entityId === id)).toMatchObject([{ actorId: 'u-sb', after: { step: 'MANAGER', standIn: true } }]);
+    await expect(PurchaseOrderService.approve(id, 'u-sb')).rejects.toMatchObject({ statusCode: 403 });
+    expect(await PurchaseOrderService.approve(id, 'u-ceo')).toMatchObject({ status: 'APPROVED' });
+    expect(db.signatures.filter((s) => s.purchaseOrderId === id).map((s) => [s.step, s.signedById, s.standIn])).toEqual([['MANAGER', 'u-sb', true], ['DIRECTOR', 'u-ceo', true]]);
+  });
+
   it('tells the reader where the order stands, and who can sign next', async () => {
     const { PurchaseOrderService } = await import('./procurement.service.js');
     const id = await submitted(300000);

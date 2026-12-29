@@ -19,11 +19,12 @@ export async function lockAccounts(tx: Prisma.TransactionClient): Promise<void> 
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:admins'))`;
 }
 
-/** Refuses a manager who doesn't hold one of the roles, read under the accounts lock. */
+/** Refuses a manager who doesn't hold one of the roles, or whose account is inactive, read under the accounts lock. */
 export async function checkManagerNamed(tx: Prisma.TransactionClient, userId: string): Promise<void> {
   await lockAccounts(tx);
-  const user = await tx.user.findUnique({ where: { id: userId }, select: { name: true, roles: { select: { role: { select: { name: true } } } } } });
+  const user = await tx.user.findUnique({ where: { id: userId }, select: { name: true, active: true, roles: { select: { role: { select: { name: true } } } } } });
   if (!user) throw Errors.validation('The project manager is not a user.');
+  if (!user.active) throw Errors.validation(`${user.name}'s account is inactive: name someone whose account is active.`);
   if (!mayManageProjects(user.roles.map((r) => r.role.name))) {
     throw Errors.validation(`${user.name} isn't a Project Manager. Give them the Project Manager role first, or name the Director or an Admin.`);
   }

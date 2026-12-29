@@ -7,7 +7,7 @@
 -- Anyone whose only role was PROJECT_MANAGER is left with no role at all: give
 -- them another first. Who holds it:
 --
---   SELECT u."name" FROM "users" u
+--   SELECT u."id", u."email", u."name" FROM "users" u
 --   JOIN "user_roles" ur ON ur."user_id" = u."id"
 --   JOIN "roles" r ON r."id" = ur."role_id" WHERE r."name"::text = 'PROJECT_MANAGER';
 --

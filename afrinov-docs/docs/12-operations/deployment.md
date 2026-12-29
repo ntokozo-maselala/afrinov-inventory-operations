@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-12-004</b></td>
 <td align="center"><b><i>Deployment</i></b><br><i>Operations</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=a934cbcf8df3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-12-004 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=32abfe975b07 -->
 
 # Deployment
 
@@ -353,7 +353,7 @@ manager, ADR-093). Before giving roles on a database that already has projects,
 run `npm run check:project-managers --workspace=@afrinov/backend` (read-only):
 it lists each project whose manager doesn't hold one of those roles. Settle each
 one, by giving the person the Project Manager role or handing the project to
-someone who has it, until the list is empty. Each
+someone with the Project Manager, Director or Admin role, until the list is empty. Each
 worker or contractor who will send their own job card also needs a sign-in,
 linked to their name on Recipients. Give the **second Admin** the Admin role now; until then
 Settings → Users and the Dashboard warn. The password you type for each new

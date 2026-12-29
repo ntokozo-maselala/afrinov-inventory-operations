@@ -120,6 +120,9 @@ describe('The Director stands in for every role', () => {
       expect(await held()).toEqual([...RolePermissions.DIRECTOR!].sort());
       for (const code of DIRECTOR_LEAVES) expect(await held()).not.toContain(code);
       for (let twice = 0; twice < 2; twice++) for (const s of sql('prisma/rollbacks/20260101000123_director_stands_in.sql')) await tx.$executeRawUnsafe(s);
+      // It takes back only what 123 gave: Quality's work from 126 stays until 126 is rolled back.
+      expect(await held()).toEqual([...BEFORE, ...QUALITY_WORK].sort());
+      for (const s of sql('prisma/rollbacks/20260101000126_director_in_quality.sql')) await tx.$executeRawUnsafe(s);
       expect(await held()).toEqual(BEFORE);
       for (let twice = 0; twice < 2; twice++) for (const s of sql('prisma/migrations/20260101000123_director_stands_in/migration.sql')) await tx.$executeRawUnsafe(s);
       // Quality's work came with migration 126 (ADR-094).

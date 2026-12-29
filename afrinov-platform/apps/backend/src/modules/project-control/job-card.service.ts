@@ -424,7 +424,7 @@ export const JobCardService = {
       lateReason: c.lateReason, reasons: c.lines.flatMap((l) => (l.reason ? [l.reason] : [])), filledById: c.submittedById!, deciderId: actor.id, standIn,
     });
     await tx.jobCard.update({ where: { id }, data: { status: 'APPROVED', timesheetId, decidedById: actor.id, decidedAt: now, decidedStandIn: standIn, returnReason: null } });
-    await audit(tx, actor.id, 'JOB_CARD_APPROVED', c, { status: 'APPROVED', timesheetId });
+    await audit(tx, actor.id, 'JOB_CARD_APPROVED', c, { status: 'APPROVED', timesheetId, standIn });
     await movePlan(tx, c, now);
     return viewOne(tx, id, actor);
   },
@@ -448,7 +448,7 @@ export const JobCardService = {
       where: { id },
       data: { status: 'RETURNED', returnReason: why, decidedById: actor.id, decidedAt: now, decidedStandIn: standIn, dueAt: cutOff(saDayOf(now), closed, cutOffAt) },
     });
-    await audit(tx, actor.id, reopening ? 'JOB_CARD_REOPENED' : 'JOB_CARD_RETURNED', c, { status: 'RETURNED', reason: why });
+    await audit(tx, actor.id, reopening ? 'JOB_CARD_REOPENED' : 'JOB_CARD_RETURNED', c, { status: 'RETURNED', reason: why, standIn });
     if (c.status === 'APPROVED') await movePlan(tx, c, now);
     return viewOne(tx, id, actor);
   },

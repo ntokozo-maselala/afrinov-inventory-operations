@@ -17,7 +17,7 @@ type Proj = {
   createdAt: Date;
   updatedAt: Date;
 };
-type User = { id: string; name: string; email: string; roles: string[] };
+type User = { id: string; name: string; email: string; roles: string[]; active?: boolean };
 type AuditRow = { actorId: string; action: string; entityType: string; entityId: string };
 
 const db = {
@@ -147,7 +147,7 @@ function makePrisma(): unknown {
     user: {
       findUnique: async ({ where }: { where: { id: string } }) => {
         const u = db.users.get(where.id);
-        return u ? { name: u.name, roles: u.roles.map((name) => ({ role: { name } })) } : null;
+        return u ? { name: u.name, active: u.active ?? true, roles: u.roles.map((name) => ({ role: { name } })) } : null;
       },
     },
     $executeRaw: async () => { db.locks += 1; return 0; },
@@ -331,6 +331,11 @@ describe('ProjectService', () => {
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: "Carol isn't a Project Manager. Give them the Project Manager role first, or name the Director or an Admin." });
     expect(db.projects.has('P-20')).toBe(false);
     await expect(ProjectService.create({ projectNumber: 'P-20', name: 'X', managerId: 'nobody' }, 'user-1')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    // An inactive account isn't named, whatever its roles.
+    db.users.set('user-9', { id: 'user-9', name: 'Gone', email: 'gone@example.com', roles: ['PROJECT_MANAGER'], active: false });
+    await expect(ProjectService.create({ projectNumber: 'P-20', name: 'X', managerId: 'user-9' }, 'user-1'))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: "Gone's account is inactive: name someone whose account is active." });
+    expect(db.projects.has('P-20')).toBe(false);
     for (const [n, managerId] of [['P-21', 'user-2'], ['P-22', 'user-4'], ['P-23', 'user-1']] as const) {
       expect((await ProjectService.create({ projectNumber: n, name: 'X', managerId }, 'user-1')).managerId).toBe(managerId);
     }

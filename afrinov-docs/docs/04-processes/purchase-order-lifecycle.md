@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-003</b></td>
 <td align="center"><b><i>Process: Purchase Order Lifecycle</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=00ee072bb302 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=f8a83083f484 -->
 
 # Process: Purchase Order Lifecycle
 
@@ -31,12 +31,12 @@ redirects to Purchase orders.
 | | Project order | Stores order |
 |---|---|---|
 | Lives in | Procurement (`/purchase-orders/:id`) | Store → Order stock (`/stock/orders/:id`) |
-| Raised by | Procurement, on New purchase order | The store controller, on Order stock |
+| Raised by | Procurement, on New purchase order | The store controller or the Procurement Manager (ADR-091), on Order stock; the Director standing in (ADR-092) |
 | Seen by | Procurement, approvers and Admin (`view:purchase_order`); the store controller only through Receive stock's receiving view, with no prices (ADR-027) | The store controller and Admin (`order:stores_stock`), and whoever signs Stores orders (`approve:stores_order`): the order pages and Stock status's order numbers alike |
 | Project | Required | None |
 | Lines | Projects items, any of them: the order says which project they are for (ADR-023) | Stores items from the catalogue only |
 | Raise, edit, submit, cancel, close | `create`/`submit`/`cancel`/`close:purchase_order` | `order:stores_stock` |
-| Approved by | Approvers, by value | The storeman, by value, against his own limit |
+| Approved by | Approvers, by value | The Procurement Manager, at any value (ADR-030); the Workshop Manager or the Director standing in |
 | Delivery | Into stock held for the order's project: the store books it on Receive stock, against the order, and issues it to the project (ADR-027). Confirm delivery is retired | Into stock: on Receive stock, against the order |
 | RFQ first | Possible | No: Stores stock is ordered at known prices |
 
@@ -53,8 +53,8 @@ with `CANCELLED` before anything is received (ADR-007; full rules in
 
 ## Steps
 1. **Raise** (`POST /purchase-orders`) on the New purchase order page
-   (a project order, PROCUREMENT or ADMIN) or Order stock's New order (a
-   Stores order, STORE_CONTROLLER or ADMIN): supplier, lines (material,
+   (a project order, PROCUREMENT, PROCUREMENT_MANAGER or ADMIN) or Order stock's New order (a
+   Stores order, STORE_CONTROLLER, PROCUREMENT_MANAGER or ADMIN), or the DIRECTOR standing in for either: supplier, lines (material,
    quantity, unit price excluding VAT, optional delivery date), VAT rate,
    expected delivery and the template's order details (below). **Save draft** keeps it as a
    `DRAFT` to finish later, for example once the quote arrives;
@@ -118,7 +118,7 @@ An order is signed by role, according to its value in rand excluding VAT
   sign the Procurement Manager's step of either kind in their place (ADR-092),
   and then not the Director's step too. Stand-ins may
   sign at any time; the signature and the Activity record that one did.
-- Nobody signs an order they raised, and nobody signs one twice; the Director's step waits for the Manager's. The Procurement Manager raises orders of both kinds too (ADR-091): one they raise is signed by the CEO or the Workshop Manager standing in, a Stores order by the Workshop Manager.
+- Nobody signs an order they raised, and nobody signs one twice; the Director's step waits for the Manager's. The Procurement Manager raises orders of both kinds too (ADR-091): one they raise is signed by another Procurement Manager, or by the Director, the CEO or the Workshop Manager standing in; a Stores order by another Procurement Manager, the Director or the Workshop Manager.
   Admin signs only by holding one of these roles.
 - The order is `APPROVED` when its last signature is in, and takes its small
   print then.

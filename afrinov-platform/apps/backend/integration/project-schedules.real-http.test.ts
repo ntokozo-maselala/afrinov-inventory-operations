@@ -297,7 +297,8 @@ describe('Project schedules over real HTTP', () => {
     const asManager = await manager<Procurement>('GET', `/projects/${projectNumber}/procurement?scheduleId=${sched.id}`);
     expect(asManager.status).toBe(200);
     expect(asManager.body.projects).toEqual([projectNumber, otherProject]);
-    expect(asManager.body.orders.map((o) => o.projectNumber)).toContain(otherProject);
+    expect(asManager.body.orders.map((o) => o.number)).toEqual(covered.body.orders.map((o) => o.number));
+    expect(asManager.body.summary).toEqual(covered.body.summary);
     expect(JSON.stringify(asManager.body)).not.toMatch(/4321|price|total/i);
 
     expect((await technician('GET', `/projects/${projectNumber}/procurement`)).status).toBe(403);
