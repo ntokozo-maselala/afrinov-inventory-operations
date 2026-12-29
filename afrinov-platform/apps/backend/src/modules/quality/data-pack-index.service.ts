@@ -40,7 +40,7 @@ import { printIndexPdf } from './index-pdf.js';
 import { DocumentSectionService } from './document-sections.service.js';
 import { saDayOf } from '../../shared/dates.js';
 
-export const FORM_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST'] as const;
+export const FORM_KINDS = ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'COC', 'INSPECTION_REPORT', 'CYLINDER_TEST', 'FLOW_TEST'] as const;
 export type FixedItem = 'INDEX' | 'QCP';
 
 export interface IndexItem {
@@ -116,7 +116,7 @@ export function checkedItems(items: ItemInput[], keep: (i: ItemInput) => string 
     if (name.length > 200) throw Errors.validation(`Item ${n + 1}'s description is too long: at most 200 characters`);
     if (i.fixed && i.fixed !== 'INDEX' && i.fixed !== 'QCP') throw Errors.validation(`Item ${n + 1} is fixed as INDEX or QCP only`);
     const kinds = [...new Set(i.defaultKinds ?? [])];
-    if (kinds.some((k) => !(FORM_KINDS as readonly string[]).includes(k))) throw Errors.validation(`Item ${n + 1}'s forms are NCR, CONCESSION, TECHNICAL_QUERY, COC, INSPECTION_REPORT or CYLINDER_TEST`);
+    if (kinds.some((k) => !(FORM_KINDS as readonly string[]).includes(k))) throw Errors.validation(`Item ${n + 1}'s forms are NCR, CONCESSION, TECHNICAL_QUERY, COC, INSPECTION_REPORT, CYLINDER_TEST or FLOW_TEST`);
     return {
       key: keep(i), name, fixed: i.fixed ?? null,
       // The index and the plan are always in the pack.
@@ -147,8 +147,8 @@ export function itemOf(items: IndexItem[], r: { kind: string; section: string | 
   const byKind = items.find((i) => !i.fixed && i.defaultKinds.includes(r.kind));
   // An inspection report goes with the visual and dimensional reports on an index made before it was a kind (ADR-054).
   if (!byKind && r.kind === 'INSPECTION_REPORT') return items.find((i) => !i.fixed && i.defaultSection === 'INSPECTION') ?? null;
-  // A cylinder test goes with the test reports on an index made before it was a kind (ADR-065).
-  if (!byKind && r.kind === 'CYLINDER_TEST') return items.find((i) => !i.fixed && i.defaultSection === 'TEST') ?? null;
+  // A pressure or flow test goes with the test reports on an index made before it was a kind (ADR-065, ADR-089).
+  if (!byKind && (r.kind === 'CYLINDER_TEST' || r.kind === 'FLOW_TEST')) return items.find((i) => !i.fixed && i.defaultSection === 'TEST') ?? null;
   return byKind ?? null;
 }
 

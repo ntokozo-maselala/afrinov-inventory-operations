@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=99671f91f90d -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=57456f831ff4 -->
 
 # Architecture & Product Decision Log
 
@@ -3904,3 +3904,59 @@ control pull request.
 (the outside test, within ten). The alert settings are secrets in the server's
 `.env`, never in the repository. OPS-01 narrows to what only the server can
 show: the install, a restore there, and alerts delivered there.
+
+### ADR-089 — A flow test of water-cooled equipment, run as the pressure test
+
+**Date:** 2026-12-15 · **Status:** Accepted
+
+**Context:** Water-cooled equipment is flow tested to Afrinov's Water Flow
+Test Procedure (AFRI-02A-1483-07-001): water is pumped through it at 50, 75,
+100 % of its rated flow and 100 % again after a hold, the inlet pressure,
+flow and water temperature read at each point on the Water Flow Test Report
+Sheet, and a Water Flow Test Certificate issued (AFRI-02A-1483-07-002). On
+15 Dec 2026 the owner asked for it to run as the pressure test does
+(ADR-084, ADR-087), with one certificate for the whole test, laid out as the
+COC and the Pressure Test Certificate are, and an outlet pressure added so the
+pressure drop is measured against an allowed maximum.
+
+**Decision:**
+- A new record kind, `FLOW_TEST` (numbered `WFT-<job>-NNN`, migration 119 for
+  the value, 120 for the checks), prepared by the Quality Engineer from a
+  request for inspection that ticks **Flow test**, one sheet per item. A
+  request may ask for a dimensional report, a pressure test and a flow test;
+  it closes once each it asks for is closed (`reportsAskedFor`).
+- Each sheet holds the datasheet's figures (connection size, rated flow, flow
+  tolerance, default ± 5 %, minimum flow, testing, operating and maximum
+  working pressure, **maximum pressure drop**, rated heat duty, test water,
+  location), the instruments (flow meter, inlet and **outlet** gauge with
+  their calibration certificate and due date; the pump with its ID), the four
+  test points (inlet and outlet pressure, measured flow, water temperature),
+  the hold and the eleven final checks (`flow-test.ts`, mirrored in the
+  frontend's `lib/flowTest.ts`).
+- An item fails on a flow outside its tolerance at any point or below its
+  minimum at rated flow, a pressure drop (inlet less outlet) at rated flow
+  over its maximum, an inlet pressure over the maximum working pressure, a
+  repeat at 100 % more than 2 % from the first, a hold under 15 minutes, a
+  measuring instrument past its calibration on the day of the test, or any
+  check NO; a failure raises its NCR.
+- Everything else is the pressure test's (`testAction`): the blank sheet is
+  printed for the floor while open, the scan of the inked sheet uploaded and
+  tied to the attempt on SUBMIT, a failed item retested alone (ADR-072), and
+  `ISSUE` (Quality Engineer, or Workshop Manager standing in) numbers the
+  certificate `AFRI-FTC-<job>-NNN` and closes the test.
+- The certificate (`flow-test-pdf.ts`) is one for the whole test: the
+  certificate, report sheet and procedure references, the job, test date and
+  test water, a row per item with its flow at rated flow, deviation, pressure
+  drop and highest pressure against what was specified, no leakage, and the
+  template's statement. It is signed by hand in three blocks, as the
+  template has them: tested by, witnessed by (client or third party) and
+  approved by (QA/QC), each with name, signature and date; the company stamp
+  is left out. Its signed scan goes in the data pack first, then the sheets;
+  without it the test is a gap.
+- The procedure's number is printed as a fixed reference
+  (`FLOW_TEST_PROCEDURE`); the default index files flow tests under its test
+  reports item.
+
+**Consequences:** Rollback 120 deletes the flow tests and puts back
+migration 97's checks; the enum value of 119 stays. A change to the procedure
+or its revision is a code change to `FLOW_TEST_PROCEDURE`.

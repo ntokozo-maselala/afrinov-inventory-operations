@@ -33,7 +33,7 @@ import { formatDate, formatDateTime } from '../lib/format';
 import { formatSize } from '../lib/backups';
 import {
   CONCESSION_AFFECTS, CONCESSION_CHANGES, CONCESSION_ROWS, ROW_ACTION, ROW_TITLE, approvalsOf, rejectionOf, type ConcessionRow, INSPECTION_INSTRUMENTS, KIND_FORM, KIND_LABEL, KIND_PLURAL, KIND_SHORT, NCR_SOURCES, STARTING_ROWS, STATUS_LABEL, STATUS_TONE,
-  INSPECTION_NOTICE_DAYS, INSPECTION_POINTS, INSPECTION_TYPES, SIGNED_FORMS, eventLabel, kindsRaisedBy, recordActions, word, PREPARE_LABEL, REPORT_KINDS,
+  INSPECTION_NOTICE_DAYS, INSPECTION_POINTS, INSPECTION_TYPES, SIGNED_FORMS, eventLabel, kindsRaisedBy, recordActions, word, PREPARE_LABEL, REPORT_KINDS, isTest,
   type DocumentSection, type QualityRecord, type RecordKind, type RecordRow, type RequestItem, type WaitingRecord,
 } from '../lib/qualityRecords';
 import { today } from '../lib/dates';
@@ -41,6 +41,8 @@ import { addItemPath, holdRecordDraft, takeRecordDraft, type RecordDraft } from 
 import type { ReadingPart } from '../lib/inspection';
 import { ReadingsPanel, ReportSignatures } from './InspectionReadings';
 import { CylinderDetails, CylinderPanel } from './CylinderTest';
+import { FlowDetails, FlowPanel } from './FlowTest';
+import { blankFlowSheet, flowSheetOf, type FlowSheet } from '../lib/flowTest';
 import { SectionPicker } from './DocumentSections';
 import { TEST_TYPE_LABEL, blankSheet, certificateScans, sheetOf, type TestAttempt, type TestSheet } from '../lib/cylinderTest';
 
@@ -285,6 +287,7 @@ const KIND_DESCRIPTION = (kind: RecordKind): string => (kind === 'CONCESSION'
   ? `As ${KIND_FORM[kind]}.`
   : kind === 'COC' ? 'Filled from the plan in force: order, item, drawing and quantity. Add the part number and, in Remarks, what it certifies; a job may have a certificate for each scope. Print it, have it signed and stamped, and upload the signed copy.'
     : kind === 'CYLINDER_TEST' ? 'Prepared from a request for inspection that asks for a pressure test: one sheet per item. Pick the test each item takes: a single or double acting cylinder test, on the Hydraulic Cylinder Test Report Sheet, or a mechanical seal test, on the Mechanical Seal Test Report Sheet; and enter its details here. Then print the blank sheet for the floor, upload the handwritten sheet once the test is done, enter its figures as written and submit; once every item has passed, the pressure test certificate is issued.'
+    : kind === 'FLOW_TEST' ? 'Prepared from a request for inspection that asks for a flow test: one Water Flow Test Report Sheet per item. Enter what the datasheet gives here, or later from the sheet. Then print the blank sheet for the floor, upload the handwritten sheet once the test is done, enter its figures as written and submit; once every item has passed, the flow test certificate is issued.'
     : kind === 'INSPECTION_REPORT' ? 'Prepared from a request for inspection: its items are the parts. Add what to measure on each; the readings are then entered on screen, submitted, reviewed by a Quality Engineer and approved by the Workshop Manager.'
       : 'A certificate, procedure, report, photo or the client\'s signed copy, with its files.');
 
@@ -382,6 +385,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
   // ADR-065: a request offered for a report it asks for and hasn't had prepared yet.
   const openRequests = (requests.data ?? []).filter((q) => q.status === 'OPEN' && (q.reportsAsked ?? ['INSPECTION_REPORT']).includes(kind) && !(q.reportsPrepared ?? []).includes(kind));
   const [sheets, setSheets] = useState<TestSheet[]>([]);
+  const [flowSheets, setFlowSheets] = useState<FlowSheet[]>([]);
   const requestSteps = planInForce ? planInForce.stages.flatMap((st) => st.steps) : [];
   const requestBlocked = kind === 'INSPECTION_REQUEST' && !planInForce;
   const index = useProjectIndex(projectNumber);
@@ -401,6 +405,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
       const its = (q.fields.items as RequestItem[] | undefined) ?? [];
       setParts(its.map((it) => ({ partNo: it.itemNo, name: it.description, features: Array.from({ length: STARTING_ROWS }, blankFeature) })));
       setSheets(its.map((it) => blankSheet(it.itemNo, it.description)));
+      setFlowSheets(its.map((it) => blankFlowSheet(it.itemNo, it.description)));
     }).catch((err: unknown) => { if (live) setError(presentError(err).message); });
     return () => { live = false; };
   }, [kind, requestId]);
@@ -427,8 +432,9 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
     || Object.entries(f).some(([k, v]) => v.trim() && v !== (prefilled[k] ?? '')) || Object.values(lists).some((v) => v.length > 0)
     // A report's parts are its request's items: only what is entered on them counts, rows removed or added included.
     || parts.some((p) => p.features.length !== STARTING_ROWS || p.features.some((x) => Object.values(x).some(Boolean)))
-    // A pressure test's sheets: anything changed from the blank sheet of its item, the test picked among them.
+    // A test's sheets: anything changed from the blank sheet of its item, the test picked among them.
     || sheets.some((s) => JSON.stringify(s) !== JSON.stringify(blankSheet(s.serialNo, s.description)))
+    || flowSheets.some((s) => JSON.stringify(s) !== JSON.stringify(blankFlowSheet(s.serialNo, s.description)))
     || items.some((x) => x.itemNo.trim() || x.description.trim()) || requestId !== (initial?.requestId ?? ''));
   useLeaveGuard(dirty, setLeavingTo);
   const cancel = () => (dirty ? setDiscarding(true) : onCancel());
@@ -457,9 +463,9 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
       if (!f.proposedDate) { setError('Give the proposed date of the inspection.'); return; }
       if (f.proposedDate < earliestInspection()) { setError(`An inspection is requested with 48 hours' notice: propose ${earliestInspection()} or later.`); return; }
     }
-    if (REPORT_KINDS.includes(kind) && !requestId) { setError(`Choose the request for inspection the ${kind === 'CYLINDER_TEST' ? 'test' : 'report'} is prepared from.`); return; }
+    if (REPORT_KINDS.includes(kind) && !requestId) { setError(`Choose the request for inspection the ${isTest(kind) ? 'test' : 'report'} is prepared from.`); return; }
     const fields: Record<string, unknown> = {
-      ...prefilled, ...f, ...lists, ...(kind === 'INSPECTION_REPORT' ? { parts } : {}), ...(kind === 'CYLINDER_TEST' ? { sheets } : {}),
+      ...prefilled, ...f, ...lists, ...(kind === 'INSPECTION_REPORT' ? { parts } : {}), ...(kind === 'CYLINDER_TEST' ? { sheets } : {}), ...(kind === 'FLOW_TEST' ? { sheets: flowSheets } : {}),
       ...(kind === 'INSPECTION_REQUEST' ? { items: items.map((x) => ({ itemNo: x.itemNo.trim(), description: x.description.trim() })) } : {}),
     };
     const body = {
@@ -497,10 +503,10 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
             </Select>
           </Field>
           {REPORT_KINDS.includes(kind) ? (
-            <Field label="Request for inspection" htmlFor="rec-request" required help={requests.data && openRequests.length === 0 ? (kind === 'CYLINDER_TEST' ? 'No request asking for a pressure test is waiting: the Workshop Manager raises one first, ticking Pressure test.' : 'No request is waiting for its report: the Workshop Manager raises one first.') : 'Its items are the report\'s parts; the report is on its step.'}>
+            <Field label="Request for inspection" htmlFor="rec-request" required help={requests.data && openRequests.length === 0 ? (kind === 'CYLINDER_TEST' ? 'No request asking for a pressure test is waiting: the Workshop Manager raises one first, ticking Pressure test.' : kind === 'FLOW_TEST' ? 'No request asking for a flow test is waiting: the Workshop Manager raises one first, ticking Flow test.' : 'No request is waiting for its report: the Workshop Manager raises one first.') : 'Its items are the report\'s parts; the report is on its step.'}>
               <Select id="rec-request" value={requestId} onChange={(e) => {
                 // Nothing to type into until the new request's items are in: what was entered for another request isn't kept.
-                setRequestId(e.target.value); setParts([]); setSheets([]);
+                setRequestId(e.target.value); setParts([]); setSheets([]); setFlowSheets([]);
               }}>
                 <option value="">Choose…</option>
                 {openRequests.map((q) => <option key={q.id} value={q.id}>{q.number} · {q.title}</option>)}
@@ -648,6 +654,26 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
           </fieldset>
         )}
 
+        {kind === 'FLOW_TEST' && (
+          <fieldset className="space-y-4" aria-label="Flow test">
+            <div className="border border-surface-300 rounded text-center py-2">
+              <p className="font-semibold tracking-wide">WATER FLOW TEST</p>
+              <p className="text-xs text-surface-600">A Water Flow Test Report Sheet per item: its datasheet figures, if known now</p>
+            </div>
+            {requestId
+              ? flowSheets.map((sh, i) => (
+                <fieldset key={sh.serialNo} className="border border-surface-300 rounded" aria-label={`Item ${sh.serialNo}`}>
+                  <div className="flex flex-wrap items-center gap-2 border-b border-surface-300 bg-surface-50 p-2 text-sm">
+                    <span className="font-semibold">{sh.serialNo}</span><span className="text-surface-400" aria-hidden="true">|</span><span>{sh.description}</span>
+                    <span className="sm:ml-auto text-xs text-surface-500">From the request</span>
+                  </div>
+                  <div className="p-2"><FlowDetails sheet={sh} onChange={(x) => setFlowSheets((all) => all.map((y, j) => (j === i ? x : y)))} /></div>
+                </fieldset>
+              ))
+              : <p className="text-sm text-surface-500">Choose the request for inspection: its items are the equipment tested.</p>}
+          </fieldset>
+        )}
+
         {kind === 'INSPECTION_REPORT' && (
           <fieldset className="space-y-4" aria-label="Dimensional inspection report">
             <div className="border border-surface-300 rounded text-center py-2">
@@ -722,7 +748,7 @@ export function NewRecordForm({ projectNumber, steps, initial, planInForce, resu
         {cocBlocked && <p className="text-sm text-warning-700 sm:mr-auto" role="status">Approve the plan first: a certificate is issued against the approved plan.</p>}
         {requestBlocked && <p className="text-sm text-warning-700 sm:mr-auto" role="status">Approve the plan first: an inspection is requested on a step of the approved plan.</p>}
         <Button type="button" variant="ghost" onClick={cancel} disabled={busy}>Cancel</Button>
-        <Button type="button" variant="primary" loading={busy} disabled={cocBlocked || requestBlocked} onClick={() => void save()}>{kind === 'COC' ? 'Issue certificate' : kind === 'DOCUMENT' ? 'File document' : kind === 'INSPECTION_REPORT' ? 'Prepare report' : kind === 'CYLINDER_TEST' ? 'Prepare test' : kind === 'INSPECTION_REQUEST' ? 'Send request' : 'Raise'}</Button>
+        <Button type="button" variant="primary" loading={busy} disabled={cocBlocked || requestBlocked} onClick={() => void save()}>{kind === 'COC' ? 'Issue certificate' : kind === 'DOCUMENT' ? 'File document' : kind === 'INSPECTION_REPORT' ? 'Prepare report' : isTest(kind) ? 'Prepare test' : kind === 'INSPECTION_REQUEST' ? 'Send request' : 'Raise'}</Button>
       </div>
       <ConfirmDialog
         open={discarding || leavingTo !== null} onClose={() => { setDiscarding(false); setLeavingTo(null); }}
@@ -795,6 +821,13 @@ function FieldList({ record }: { record: QualityRecord }) {
           ['Attempts', Array.isArray(f.attempts) && f.attempts.length > 0 ? (f.attempts as TestAttempt[]).map((a) => `Attempt ${a.number}, ${a.testDate}: ${a.sheets.map((s) => `${s.serialNo} ${s.result === 'PASS' ? 'pass' : `fail${s.ncrRef ? ` (${s.ncrRef})` : ''}`}`).join(', ')}`).join('\n') : null],
           ['Items tested', Array.isArray(f.sheets) ? (f.sheets as Array<Parameters<typeof sheetOf>[0]>).map(sheetOf).map((x) => `${x.serialNo} ${x.description}, ${TEST_TYPE_LABEL[x.testType].toLowerCase()}${x.result ? `: ${x.result === 'PASS' ? 'pass' : `fail${x.ncrRef ? `, ${x.ncrRef}` : ''}`}` : ''}`).join('\n') : null],
         ];
+      case 'FLOW_TEST':
+        return [
+          ['Request for inspection', record.inspectionRequest?.number ?? null],
+          ['Result', f.result === 'PASS' ? 'Pass' : Array.isArray(f.attempts) && f.attempts.length > 0 ? `Being retested: attempt ${f.attempts.length} failed` : null],
+          ['Attempts', Array.isArray(f.attempts) && f.attempts.length > 0 ? (f.attempts as TestAttempt[]).map((a) => `Attempt ${a.number}, ${a.testDate}: ${a.sheets.map((s) => `${s.serialNo} ${s.result === 'PASS' ? 'pass' : `fail${s.ncrRef ? ` (${s.ncrRef})` : ''}`}`).join(', ')}`).join('\n') : null],
+          ['Items tested', Array.isArray(f.sheets) ? (f.sheets as Array<Parameters<typeof flowSheetOf>[0]>).map(flowSheetOf).map((x) => `${x.serialNo} ${x.description}${x.ratedFlow ? `, rated ${x.ratedFlow} L/min` : ''}${x.result ? `: ${x.result === 'PASS' ? 'pass' : `fail${x.ncrRef ? `, ${x.ncrRef}` : ''}`}` : ''}`).join('\n') : null],
+        ];
       case 'INSPECTION_REPORT':
         return [
           ['Request for inspection', record.inspectionRequest?.number ?? null],
@@ -819,10 +852,10 @@ function FieldList({ record }: { record: QualityRecord }) {
 
 type Acting = null | 'correct' | 'closeNcr' | 'closeReport' | 'reject' | 'answer' | 'withdraw' | 'sendBack';
 
-/** What the Print button prints: a COC to sign, a pressure test's blank sheet or its certificate (ADR-084), else the form. */
+/** What the Print button prints: a COC to sign, a test's blank sheet or its certificate (ADR-084, ADR-089), else the form. */
 function printLabel(r: QualityRecord) {
   if (SIGNED_FORMS.includes(r.kind)) return 'Print to sign';
-  if (r.kind !== 'CYLINDER_TEST') return 'Print';
+  if (!isTest(r.kind)) return 'Print';
   if (r.fields.certificate) return 'Print certificate to sign';
   return r.status === 'OPEN' ? 'Print blank test sheet' : 'Print results';
 }
@@ -933,7 +966,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
     setBusy(true);
     try {
       await uploadRecordSignedCopy(r.id, file);
-      toast.success('Signed copy uploaded', r.kind === 'CYLINDER_TEST' ? 'The signed certificate goes in the data pack, before the handwritten sheets.' : 'It takes the printed page\'s place in the data pack.');
+      toast.success('Signed copy uploaded', isTest(r.kind) ? 'The signed certificate goes in the data pack, before the handwritten sheets.' : 'It takes the printed page\'s place in the data pack.');
       rec.reload();
       onChanged();
     } catch (err) {
@@ -1003,7 +1036,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
               {r.files.map((file) => (
                 <li key={file.id} className="py-1 flex flex-wrap items-center gap-2">
                   <button type="button" className="underline text-left" title="Shows the file; download it from there" onClick={() => setPreviewing(file)}>{file.fileName}</button>
-                  {file.signedCopy && <Badge tone="success">{r.kind !== 'CYLINDER_TEST' ? 'Signed copy' : certificateScans(r.fields, r.files).includes(file) ? 'Signed certificate' : 'Handwritten sheet'}</Badge>}
+                  {file.signedCopy && <Badge tone="success">{!isTest(r.kind) ? 'Signed copy' : certificateScans(r.fields, r.files).includes(file) ? 'Signed certificate' : 'Handwritten sheet'}</Badge>}
                   <span className="text-xs text-surface-500">{formatSize(file.size)} · {file.uploadedBy.name}, {formatDateTime(file.uploadedAt)}</span>
                   {can.removeFile(file.uploadedBy.id) && <Button size="sm" variant="ghost" aria-label={`Remove ${file.fileName}`} onClick={() => void removeFile(file.id, file.fileName)}>Remove</Button>}
                 </li>
@@ -1029,6 +1062,7 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
               )}
               {SIGNED_FORMS.includes(r.kind) && !r.files.some((x) => x.signedCopy) && <span className="text-xs text-surface-500">Not signed yet: the data pack shows the printed form until the signed copy is uploaded.</span>}
               {r.kind === 'CYLINDER_TEST' && can.uploadSigned && certificateScans(r.fields, r.files).length === 0 && <span className="text-xs text-surface-500">Certificate not signed yet: print it, have it signed by the Workshop Manager and the Quality Engineer, and upload the scan. The data pack waits for it.</span>}
+              {r.kind === 'FLOW_TEST' && can.uploadSigned && certificateScans(r.fields, r.files).length === 0 && <span className="text-xs text-surface-500">Certificate not signed yet: print it, have it signed by the tester, the witness and Quality, and upload the scan. The data pack waits for it.</span>}
             </div>
           )}
 
@@ -1038,6 +1072,17 @@ export function RecordDialog({ recordId, onClose, onChanged }: { recordId: strin
               key={r.updatedAt} fields={r.fields} editable={can.enterCylinder} busy={busy} files={r.files}
               onUploadSheet={can.uploadSheet ? (f) => void uploadSheet(f) : undefined} onOpenFile={(f) => setPreviewing(f)}
               canIssue={can.issueCertificate} onIssue={() => void send({ action: 'ISSUE' }, `${r.number}: pressure test certificate issued`)}
+              onSave={(data) => void send({ action: 'MEASURE', data }, 'Results saved')}
+              onSubmit={(data) => void send({ action: 'SUBMIT', data }, `${r.number} submitted: anything failed is tested again; once every item has passed, the certificate is issued`)}
+            />
+          )}
+
+          {r.kind === 'FLOW_TEST' && (
+            // ADR-089: as the pressure test, on the Water Flow Test Report Sheet.
+            <FlowPanel
+              key={r.updatedAt} fields={r.fields} editable={can.enterCylinder} busy={busy} files={r.files}
+              onUploadSheet={can.uploadSheet ? (f) => void uploadSheet(f) : undefined} onOpenFile={(f) => setPreviewing(f)}
+              canIssue={can.issueCertificate} onIssue={() => void send({ action: 'ISSUE' }, `${r.number}: flow test certificate issued`)}
               onSave={(data) => void send({ action: 'MEASURE', data }, 'Results saved')}
               onSubmit={(data) => void send({ action: 'SUBMIT', data }, `${r.number} submitted: anything failed is tested again; once every item has passed, the certificate is issued`)}
             />

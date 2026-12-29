@@ -4,17 +4,17 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=32c3cefa948d -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=6284055fc706 -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 200 functional and 56 non-functional.
+rules it enforces and where it lives. 201 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -1697,7 +1697,7 @@ An approved plan is never edited. A revision, with a reason, is a draft beside t
 
 ### QC-05: Quality records
 
-NCRs, concessions, technical queries, Certificates of Conformance, documents, requests for inspection, Dimensional Inspection Reports and pressure tests, each with its form's fields, the step it concerns, the index item it is filed under, its files and every step it went through.
+NCRs, concessions, technical queries, Certificates of Conformance, documents, requests for inspection, Dimensional Inspection Reports, pressure tests and flow tests, each with its form's fields, the step it concerns, the index item it is filed under, its files and every step it went through.
 
 - NCR: Open, Corrected, Closed by the Quality Engineer only when effective and the originator satisfied, else back to Open.
 - Concession: raised by a Quality Engineer and approved on screen row by row, then released by the Workshop Manager; or rejected with reasons (ADR-062, ADR-069).
@@ -1771,6 +1771,17 @@ A request that ticks Pressure test takes a test sheet per item: a single or doub
 - It closes when the Workshop supervisor's signed release is uploaded, once every item has passed.
 
 **Where:** `modules/quality/cylinder-test.ts`, `ADR-065`, `ADR-067`, `ADR-072`
+
+### QC-14: Flow tests
+
+A request that ticks Flow test takes a Water Flow Test Report Sheet per item of water-cooled equipment: its datasheet figures, the instruments and their calibration, the inlet and outlet pressure, measured flow and water temperature at 50, 75, 100 and 100 % of rated flow, the hold and the final checks. An item fails on a flow out of tolerance or below its minimum, a pressure drop (inlet less outlet) over its maximum, an inlet pressure over the maximum working pressure, a repeat more than 2 % off, a hold under 15 minutes, an instrument past its calibration on the day of the test, or a NO, and raises an NCR.
+
+- Run as the pressure test: printed blank for the floor, each attempt entered from its uploaded handwritten sheet, a failed item tested again alone.
+- Once every item has passed the Quality Engineer, or the Workshop Manager standing in, issues the Water Flow Test Certificate (AFRI-FTC-<job>-NNN), which closes it; it is signed by hand by the tester, a witness and QA/QC, and its scan goes in the data pack before the sheets.
+
+**Where:** `modules/quality/flow-test.ts`, `modules/quality/flow-test-pdf.ts`, `ADR-089`
+
+**Tested by** (traced by hand): `flow-tests.real-http.test.ts`, `frontend src/lib/flowTest.test.ts`
 
 ## SET: Settings
 

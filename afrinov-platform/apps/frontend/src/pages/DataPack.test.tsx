@@ -215,7 +215,7 @@ describe('Data pack index', () => {
     expect(screen.getByRole('listitem', { name: 'Item 4' })).toHaveTextContent('Goes here automatically: nothing while it is not applicable');
     expect(screen.getByRole('listitem', { name: 'Item 3' })).toHaveTextContent('Goes here automatically: documents in Drawings');
     // No item takes any form on this index: every kind would be left out.
-    expect(screen.getByText('NCRs, Concessions, Technical queries, COCs, Inspection reports and Pressure tests have no item on this index')).toBeInTheDocument();
+    expect(screen.getByText('NCRs, Concessions, Technical queries, COCs, Inspection reports, Pressure tests and Flow tests have no item on this index')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Change what item/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Item 4 documents')).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Item 4 applicable'));
@@ -418,7 +418,7 @@ describe('What an index item takes automatically', () => {
   it('names the reports an Inspection or Test item takes when no item takes them by kind', () => {
     render(<MemoryRouter><IndexItemsEditor withApplicable initial={[item('k-r', 'Reports', { defaultSection: 'INSPECTION' }), item('k-t', 'Tests', { defaultSection: 'TEST' }), item('k-c', 'Certificates', { defaultKinds: ['COC'] })]} saving={false} onCancel={() => undefined} onSave={() => undefined} /></MemoryRouter>);
     expect(screen.getByRole('listitem', { name: 'Item 1' })).toHaveTextContent(/Goes here automatically: documents in .+, Inspection reports$/);
-    expect(screen.getByRole('listitem', { name: 'Item 2' })).toHaveTextContent(/Goes here automatically: documents in .+, Pressure tests$/);
+    expect(screen.getByRole('listitem', { name: 'Item 2' })).toHaveTextContent(/Goes here automatically: documents in .+, Pressure tests, Flow tests$/);
     expect(screen.getByRole('listitem', { name: 'Item 3' })).toHaveTextContent('Goes here automatically: COCs');
   });
 });

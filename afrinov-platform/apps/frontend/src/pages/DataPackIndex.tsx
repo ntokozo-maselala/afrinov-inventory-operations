@@ -191,7 +191,7 @@ const blankItem = (): IndexItem => ({ name: '', fixed: null, applicable: true, d
 
 /**
  * What an item takes automatically, in words: its documents' section and the forms the pack places under it, as
- * itemOf places them (an inspection report or pressure test with the section it falls back to on an older index).
+ * itemOf places them (an inspection report, pressure test or flow test with the section it falls back to on an older index).
  */
 function automatic<T extends PlacingItem>(r: T, all: T[], labelOf: (code: string | null | undefined) => string): string {
   if (r.applicable === false) return 'nothing while it is not applicable';

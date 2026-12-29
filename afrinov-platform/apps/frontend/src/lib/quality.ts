@@ -39,7 +39,7 @@ export interface QualityStep {
 export interface StepRecord {
   id: string; kind: string; number: string; status: string; title: string;
   files?: number;
-  /** A document with a file, a COC, an inspection report or a pressure test, not withdrawn or rejected. */
+  /** A document with a file, a COC, an inspection report, a pressure test or a flow test, not withdrawn or rejected. */
   evidence?: boolean;
 }
 

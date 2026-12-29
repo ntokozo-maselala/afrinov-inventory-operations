@@ -2576,6 +2576,8 @@ enum QualityRecordKind {
   INSPECTION_REQUEST
   // A Hydraulic Cylinder Test Report Sheet (ADR-065): stroke and static pressure tests of each cylinder of a request.
   CYLINDER_TEST
+  // A Water Flow Test Report Sheet (ADR-089): the flow test of each water-cooled item of a request.
+  FLOW_TEST
 }
 
 // NCR: OPEN, CORRECTED, CLOSED. Concession: PENDING, APPROVED, REJECTED.

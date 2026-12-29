@@ -96,11 +96,11 @@ describe('unplacedKinds (ADR-082)', () => {
       { name: 'Index', fixed: 'INDEX' }, { name: 'QCP', fixed: 'QCP' },
       { name: 'Certificates', defaultKinds: ['COC'] },
       { name: 'Queries', defaultKinds: ['NCR', 'CONCESSION', 'TECHNICAL_QUERY'], applicable: false },
-      // An inspection report and a pressure test also go with the section they fall back to.
+      // An inspection report, a pressure test and a flow test also go with the section they fall back to.
       { name: 'Reports', defaultSection: 'INSPECTION' }, { name: 'Tests', defaultSection: 'TEST' },
     ]);
     expect(unplacedKinds(items)).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY']);
-    expect(unplacedKinds(items.filter((i) => i.name !== 'Tests'))).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'CYLINDER_TEST']);
+    expect(unplacedKinds(items.filter((i) => i.name !== 'Tests'))).toEqual(['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'CYLINDER_TEST', 'FLOW_TEST']);
   });
 
   it("names a kind whose own item is not applicable, though the section it would fall back to is", () => {

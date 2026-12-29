@@ -9,7 +9,7 @@ export interface PlacingRecord { id: string; number: string; title: string; kind
 export const FORM_KINDS = [
   { value: 'NCR', label: 'NCRs' }, { value: 'CONCESSION', label: 'Concessions' },
   { value: 'TECHNICAL_QUERY', label: 'Technical queries' }, { value: 'COC', label: 'COCs' },
-  { value: 'INSPECTION_REPORT', label: 'Inspection reports' }, { value: 'CYLINDER_TEST', label: 'Pressure tests' },
+  { value: 'INSPECTION_REPORT', label: 'Inspection reports' }, { value: 'CYLINDER_TEST', label: 'Pressure tests' }, { value: 'FLOW_TEST', label: 'Flow tests' },
 ] as const;
 export const KIND_LABEL: Record<string, string> = Object.fromEntries(FORM_KINDS.map((k) => [k.value, k.label]));
 
@@ -26,7 +26,7 @@ export function itemOf<T extends PlacingItem>(items: T[], r: Pick<PlacingRecord,
   if (r.kind === 'DOCUMENT') return items.find((i) => !i.fixed && i.defaultSection === r.section) ?? null;
   const byKind = items.find((i) => !i.fixed && i.defaultKinds.includes(r.kind));
   if (!byKind && r.kind === 'INSPECTION_REPORT') return items.find((i) => !i.fixed && i.defaultSection === 'INSPECTION') ?? null;
-  if (!byKind && r.kind === 'CYLINDER_TEST') return items.find((i) => !i.fixed && i.defaultSection === 'TEST') ?? null;
+  if (!byKind && (r.kind === 'CYLINDER_TEST' || r.kind === 'FLOW_TEST')) return items.find((i) => !i.fixed && i.defaultSection === 'TEST') ?? null;
   return byKind ?? null;
 }
 
