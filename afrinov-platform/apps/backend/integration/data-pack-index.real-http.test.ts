@@ -76,11 +76,15 @@ describe('Data pack index over real HTTP', () => {
     template = await prisma.dataPackIndexTemplateItem.findMany({ orderBy: { position: 'asc' }, select: { name: true, fixed: true, defaultSection: true, defaultKinds: true } });
   });
 
+  /** Sections the stand-in test adds, deleted with this run's own. */
+  const standInSections: string[] = [];
+
   afterAll(async () => {
     await prisma.qualityRecord.deleteMany({ where: { projectNumber } });
     await prisma.dataPackIndex.deleteMany({ where: { projectNumber } });
     // Sections are never deleted in the app; this run's own goes, so suites don't share it.
     if (added) await prisma.qualityDocumentSection.deleteMany({ where: { code: added.code } });
+    if (standInSections.length) await prisma.qualityDocumentSection.deleteMany({ where: { code: { in: standInSections } } });
     await server?.close();
   });
 
@@ -441,10 +445,13 @@ describe('Data pack index over real HTTP', () => {
 
     const section = await director<Section>('POST', '/quality-document-sections', { label: `Director ${run}` });
     expect(section.status).toBe(201);
+    standInSections.push(section.body.code);
     const made = await prisma.auditLogEntry.findFirst({ where: { entityType: 'QualityDocumentSection', entityId: section.body.code, action: 'CREATE' }, select: { after: true } });
     expect(made?.after).toMatchObject({ standingIn: true });
     // The Workshop Manager adds one in their own role: no stand-in.
     const own = await workshop<Section>('POST', '/quality-document-sections', { label: `Workshop ${run}` });
+    expect(own.status).toBe(201);
+    standInSections.push(own.body.code);
     const ownEntry = await prisma.auditLogEntry.findFirst({ where: { entityType: 'QualityDocumentSection', entityId: own.body.code, action: 'CREATE' }, select: { after: true } });
     expect(ownEntry?.after).not.toHaveProperty('standingIn');
     const kept = await director<Section>('PATCH', `/quality-document-sections/${section.body.code}`, { active: false });

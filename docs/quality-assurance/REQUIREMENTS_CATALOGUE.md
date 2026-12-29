@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=0c75a06ef1ce -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=88278477f852 -->
 
 # Requirements catalogue
 
@@ -268,7 +268,7 @@ A working day or job card is approved, sent back or reopened only by the Worksho
 
 A concession's Quality and Engineering rows are approved by two different Quality Engineers, then the requester, before the Workshop Manager, or the Director standing in, releases it, never whoever raised it or approved it for Quality or Engineering (ADR-094): one the Workshop Manager raised is released by the Director. A data pack index is signed off by a Quality Engineer alone, or the Director standing in (ADR-077, ADR-094).
 
-**Where:** `modules/quality/concession-approvals.ts`, `modules/quality/data-pack-index.service.ts`, `ADR-062`, `ADR-071`
+**Where:** `modules/quality/concession-approvals.ts`, `modules/quality/data-pack-index.service.ts`, `ADR-062`, `ADR-077`, `ADR-094`
 
 ### SOD-12: Slips issued to oneself are flagged
 
@@ -1711,7 +1711,7 @@ An approved plan is never edited. A revision, with a reason, is a draft beside t
 NCRs, concessions, technical queries, Certificates of Conformance, documents, requests for inspection, Dimensional Inspection Reports and pressure tests, each with its form's fields, the step it concerns, the index item it is filed under, its files and every step it went through.
 
 - NCR: Open, Corrected, Closed by the Quality Engineer only when effective and the originator satisfied, else back to Open.
-- Concession: raised by a Quality Engineer and approved on screen row by row, then released by the Workshop Manager; or rejected with reasons (ADR-062, ADR-069).
+- Concession: raised by a Quality Engineer, or the Workshop Manager or the Director for Quality, and approved on screen row by row, then released by the Workshop Manager, or by the Director when the Workshop Manager raised it; or rejected with reasons (ADR-062, ADR-069, ADR-094).
 - Technical query: answered and closed by the Quality Engineer.
 - COC: issued by the Quality Engineer against the approved plan, one for each scope if needed (ADR-068).
 - Any record may be withdrawn with a reason: by whoever raised it while open, by the Quality Engineer at any time.
@@ -1727,13 +1727,14 @@ Record files and signed copies are PDF, JPEG or PNG of at most 10 MB, recognised
 
 ### QC-07: The data pack index
 
-Each project's index is drafted from the built-in default, edited for the job, and signed off on screen: by Quality, which locks it, then by the Workshop Manager or Director, a different person. Each sign-off keeps a fingerprint of the items.
+Each project's index is drafted from the built-in default, edited for the job, and signed off on screen by a Quality Engineer alone, or the Director standing in, which signs it (ADR-077, ADR-094). The sign-off keeps a fingerprint of the items.
 
-- The Workshop may send it back with what to change.
+- There is no Workshop sign-off or send-back; Workshop sign-offs given before are kept but not printed.
+- Signed only once every applicable item has a record filed (ADR-083).
 - A stamped scan may still be uploaded for a client who asks.
 - A change after signing is a revision.
 
-**Where:** `modules/quality/data-pack-index.service.ts`, `data_pack_index_sign_offs`, `ADR-053`, `ADR-071`
+**Where:** `modules/quality/data-pack-index.service.ts`, `data_pack_index_sign_offs`, `ADR-053`, `ADR-071`, `ADR-077`, `ADR-094`
 
 ### QC-08: The data pack, generated and approved
 
@@ -2030,7 +2031,7 @@ The store controller works through the defaults the import took on the Data to c
 | NCR | Open → Corrected → Closed | Back to Open if not effective; Withdrawn with a reason. |
 | Concession | Pending → Approved | Rejected with reasons, or Withdrawn. Approved once every row is signed and it is released. |
 | Request for inspection | Open → Closed | Closes once every report it asks for is closed; Withdrawn with a reason. |
-| Data pack index | Draft → Signed → Superseded | Signed off by Quality (which locks it), then by the Workshop, who may send it back; changed after that only by a revision. |
+| Data pack index | Draft → Signed → Superseded | Signed off by a Quality Engineer alone, or the Director standing in, which signs it (ADR-077, ADR-094); changed after that only by a revision. |
 | Data pack | Draft → Approved → Superseded | Each version generated; only the latest, complete one is approved. |
 | Data exception | Open → Confirmed or Fixed | Closed once; never deleted. |
 

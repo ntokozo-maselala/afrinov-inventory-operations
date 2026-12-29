@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=770531da1390 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=08361a5052ec -->
 
 # Process: Quality Control of a Project
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-087 (the pressure test certificate signed by hand) against PR #237, 2026-12-15; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-087 (the pressure test certificate signed by hand) against PR #237, 2026-12-15; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03; roles and stand-ins (ADR-090 to ADR-094, migrations 121 to 126) against PR #275, 2026-12-29
 
 Each project's quality file, kept in the platform instead of OneDrive's
 `05 - Quality` folders: the Quality Control Plan (QCP) that says what is
@@ -321,10 +321,12 @@ log. No movement in the ledger.
   its Quality or Engineering approval; whoever prepared or reviewed an
   inspection report doesn't approve it, and whoever prepared one standing in
   doesn't review it.
-- A stand-in is recorded: the Director's plan approval
-  (`approved_standing_in`), column A or B, index sign-off, concession
-  decision, report review or approval and section change are marked
-  `standingIn`, and a pressure test's certificate prints a stand-in's role.
+- A stand-in is recorded. A plan the Director approves without the Workshop
+  Manager's role is `approved_standing_in` (one who holds the role approves
+  in it, unmarked). Their column A or B, index sign-off, concession decision,
+  report review or approval and section change, taken without the usual role,
+  are marked `standingIn`; a pressure test's certificate prints a stand-in's
+  role.
 - One DRAFT and one APPROVED plan per project (partial unique indexes). Every
   change to a plan takes the project's row `FOR UPDATE` first.
 - A record's step, and a pack's plan and index, belong to its own project,

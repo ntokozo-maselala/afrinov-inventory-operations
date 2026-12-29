@@ -735,7 +735,7 @@ export const OPERATIONS: Operation[] = [
     method: 'get', path: '/projects/:projectNumber/procurement', tag: 'Projects', summary: "List the orders behind a project's Procurement step",
     description: 'The project’s purchase orders (and, with scheduleId, those of the other projects the schedule covers), not cancelled: each one’s status, supplier, '
       + 'lines still owed, expected delivery, last delivery and whether it is overdue, with no prices; and a summary, including allReceived. '
-      + 'For the project’s manager, Admin, and holders of view:purchase_order or receive:purchase_order.',
+      + 'For the project’s manager, Admin, and holders of view:purchase_order (the Director and the Workshop Manager among them) or receive:purchase_order.',
     procurement: true, query: procurementQuerySchema,
     permissions: [P.ViewPurchaseOrder, P.ReceivePurchaseOrder, P.ManageProjectSchedule], errors: [403, 404],
   },
@@ -1269,7 +1269,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/projects/:projectNumber/data-pack-index', tag: 'Quality', summary: "Draft a project's index (Rev 0) from the built-in default",
-    description: "Takes an Idempotency-Key. The Quality Engineer's role is also required. A project with an index starts a new revision instead (409).",
+    description: "Takes an Idempotency-Key. The Quality Engineer's role is also required, or the Director's standing in (ADR-094). A project with an index starts a new revision instead (409).",
     permissions: [P.ManageQuality], success: 201, errors: [404, 409],
   },
   {
@@ -1289,12 +1289,12 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/data-pack-indexes/:id/sign-offs', tag: 'Quality', summary: 'Sign off a draft index as Afrinov Quality, which signs it',
-    description: "ADR-077 (amending ADR-071): the Quality Engineer alone approves the index, once something is filed under every applicable item (ADR-083; else INVALID_STATE, the items in `details.items`). By role, so an Admin signs only by holding it. The sign-off keeps the signer's name and role, an optional remark up to 500 characters, and the SHA-256 of the items signed off; the index is signed and supersedes the one signed before, and changes only by a new revision. party, if given, is QUALITY. Answers with the index. Audited.",
+    description: "ADR-077 (amending ADR-071): the Quality Engineer alone approves the index, or the Director standing in (ADR-094: the sign-off keeps the role DIRECTOR and is audited as standing in), once something is filed under every applicable item (ADR-083; else INVALID_STATE, the items in `details.items`). By role, so an Admin signs only by holding it. The sign-off keeps the signer's name and role, an optional remark up to 500 characters, and the SHA-256 of the items signed off; the index is signed and supersedes the one signed before, and changes only by a new revision. party, if given, is QUALITY. Answers with the index. Audited.",
     body: indexSignOffSchema, success: 201, errors: [400, 403, 404, 409],
   },
   {
     method: 'post', path: '/data-pack-indexes/:id/signed-copy', tag: 'Quality', summary: 'Upload the signed, stamped index, which signs it',
-    description: "For a client who asks for the index signed on paper; otherwise it is signed off in the system (ADR-071). Like a sign-off, refused while an applicable item has nothing filed (ADR-083). The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required. Supersedes the index signed before; a sign-off begun in the system gives way to it.",
+    description: "For a client who asks for the index signed on paper; otherwise it is signed off in the system (ADR-071). Like a sign-off, refused while an applicable item has nothing filed (ADR-083). The scan as application/octet-stream, its name URL-encoded in X-File-Name; PDF, JPEG or PNG up to 10 MB. The Quality Engineer's role is also required, or the Director's standing in (ADR-094). Supersedes the index signed before; a sign-off begun in the system gives way to it.",
     permissions: [P.ManageQuality], consumes: 'application/octet-stream', errors: [404, 409, 413, 415],
   },
   {

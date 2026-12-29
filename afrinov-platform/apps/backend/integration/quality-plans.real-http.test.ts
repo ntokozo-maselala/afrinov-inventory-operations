@@ -249,6 +249,7 @@ describe('Quality Control Plans over real HTTP', () => {
 
   it('lets the Workshop Manager draft too, and the Director standing in: the template and the draft open to them, not to others', async () => {
     expect((await workshop('GET', '/quality-plans/template')).status).toBe(200);
+    expect((await director('GET', '/quality-plans/template')).status).toBe(200);
     expect((await storeman('GET', '/quality-plans/template')).status).toBe(403);
     expect((await storeman('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' })).status).toBe(403);
     // ADR-094: the Director edits a draft standing in.
