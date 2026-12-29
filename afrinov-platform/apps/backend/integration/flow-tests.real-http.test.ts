@@ -194,6 +194,20 @@ describe('Flow tests over real HTTP', () => {
     expect(over.body.gaps.filter((g) => g.startsWith(flow.number))).toEqual([]);
   });
 
+  it('is never changed by PATCH, not even its title, and takes only a day on the calendar as its test date', async () => {
+    const q = (await request(['FLOW_TEST'])).body;
+    const t = (await record(quality, { kind: 'FLOW_TEST', inspectionRequestId: q.id })).body;
+    const patched = await quality<ApiErrorBody>('PATCH', `/quality-records/${t.id}`, { title: 'Renamed' });
+    expect(patched.status).toBe(400);
+    expect(patched.body.error.message).toContain('on the test itself');
+    expect((await get(t.id)).title).toBe('Flow test, AFRI-1483 i, AFRI-1483 ii');
+    // Ten characters that sort before every due date are not a day, so a lapsed calibration can't slip past.
+    const bad = await act(quality, t.id, { action: 'MEASURE', data: { testDate: '2026-00-99' } });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.message).toContain('a date on the calendar');
+    expect((await record(quality, { kind: 'FLOW_TEST', inspectionRequestId: (await request(['FLOW_TEST'])).body.id, fields: { testDate: '2026-02-30' } })).status).toBe(400);
+  });
+
   it('rolls migration 120 back and forward again, inside a transaction it then undoes', async () => {
     const count = async (db: Pick<typeof prisma, '$queryRaw'>) => (await db.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM quality_records WHERE kind::text = 'FLOW_TEST'`)[0]!.n;
     const attempt = prisma.$transaction(async (tx) => {

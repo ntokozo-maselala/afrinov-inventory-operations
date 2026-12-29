@@ -41,6 +41,40 @@ describe('a flow test on screen', () => {
     ]);
   });
 
+  it('fails a flow below the minimum and a pressure over the working pressure at rated flow', () => {
+    const s = passing();
+    s.minimumFlow = '125';
+    s.readings[2] = { ...s.readings[2]!, inletPressure: '10.5', outletPressure: '10.1' };
+    expect(judgeFlow(s, DAY).failures).toEqual([
+      'test point 3: 121 L/min is below the minimum flow of 125 L/min',
+      'test point 3: the inlet pressure of 10.5 bar is over the maximum working pressure of 10 bar',
+      'test point 4: 120 L/min is below the minimum flow of 125 L/min',
+    ]);
+  });
+
+  it('fails a gauge past its calibration on the day, a short hold and a NO, and asks for the hold times', () => {
+    const s = passing();
+    s.instruments = { ...s.instruments, INLET_GAUGE: { ...s.instruments.INLET_GAUGE!, dueDate: '2026-12-01' } };
+    s.hold = { minutes: '10', start: '', end: '' };
+    s.checks = { ...s.checks, NO_LEAKAGE: { ok: false, remarks: '' } };
+    const { missing, failures } = judgeFlow(s, DAY);
+    expect(failures).toEqual([
+      'the pressure gauge (inlet) was past its calibration (due 2026-12-01) on the day of the test',
+      'rated flow was held 10 min, under the 15 min the procedure asks',
+      'final check "No leakage from joints, flanges or equipment" is NO',
+    ]);
+    expect(missing).toEqual(['AFRI-1483 i: the time the hold started', 'AFRI-1483 i: the time the hold ended']);
+  });
+
+  it('tells a point only once its row is read in full, and fails the repeat point when it is too far off', () => {
+    const s = passing();
+    s.readings[0] = { ...s.readings[0]!, outletPressure: '' };
+    expect(pointResult(s, 0)).toBeNull();
+    s.readings[3] = { ...s.readings[3]!, measuredFlow: '117' };
+    expect(pointResult(s, 3)).toBe('FAIL');
+    expect(pointResult(s, 2)).toBe('PASS');
+  });
+
   it('makes a stored sheet whole for the screen', () => {
     const s = flowSheetOf({ serialNo: 'X', description: 'Cooler', ratedFlow: '50', readings: [{ inletPressure: '1', outletPressure: '', measuredFlow: '', waterTemp: '' }] });
     expect(s.readings).toHaveLength(4);

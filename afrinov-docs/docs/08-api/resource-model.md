@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-08-008</b></td>
 <td align="center"><b><i>Resource Model</i></b><br><i>API Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=11cf5ed6f4ee -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=3de9ed2c3926 -->
 
 # Resource Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; DataException against PR #230, 2026-12-01; the rows added on 2026-12-02 (quality, job tracking, RFQs, approvals, slips, month close) against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09; the Project Control rows on 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 and 101) against PR #239, 2026-12-08; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; StockStatus's order fields (`orders`, `awaitingOrders`, `awaitingApproval`) and who sees order numbers against PR #268, 2026-12-26
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; DataException against PR #230, 2026-12-01; the rows added on 2026-12-02 (quality, job tracking, RFQs, approvals, slips, month close) against 6bcf296; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09; the Project Control rows on 2026-12-03 against 03de161; job cards (ADR-073, migrations 100 and 101) against PR #239, 2026-12-08; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; StockStatus's order fields (`orders`, `awaitingOrders`, `awaitingApproval`) and who sees order numbers against PR #268, 2026-12-26; the flow test (ADR-089, migrations 119 and 120) against PR #276, 2026-12-29
 
 Every route below is under `/api/v1` and requires a valid token unless
 marked *public*. "auth" means any signed-in user; otherwise the named

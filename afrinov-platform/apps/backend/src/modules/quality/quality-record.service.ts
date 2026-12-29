@@ -369,6 +369,16 @@ function checkedFlowSheet(value: unknown, item: RequestItem): FlowSheet {
   };
 }
 
+/**
+ * The day a test was run, as given: a day on the calendar or nothing, never any ten characters, since an instrument's
+ * calibration is judged against it.
+ */
+function testDay(value: unknown): string | null {
+  const d = text(value, 10, 'The date of the test');
+  if (d && !isCalendarDate(d)) throw Errors.validation('The date of the test is a date on the calendar, YYYY-MM-DD');
+  return d;
+}
+
 /** The role a request for inspection was raised in (ADR-070); one raised before was the Workshop Manager's, the only one who could. */
 type RequestRole = 'WORKSHOP_MANAGER' | 'QUALITY_ENGINEER';
 const REQUEST_ROLE_LABEL: Record<RequestRole, string> = { WORKSHOP_MANAGER: 'Workshop Manager', QUALITY_ENGINEER: 'Quality Engineer' };
@@ -512,7 +522,7 @@ function checkedFields(kind: QualityRecordKind, input: CreateRecordInput, defaul
         fields: {
           sheets: items.map((it, i) => checkedSheet(given[i], it)),
           technician: text(f.technician, 200, 'The technician'),
-          testDate: text(f.testDate, 10, 'The date of the test'),
+          testDate: testDay(f.testDate),
         },
       };
     }
@@ -525,7 +535,7 @@ function checkedFields(kind: QualityRecordKind, input: CreateRecordInput, defaul
         fields: {
           sheets: items.map((it, i) => checkedFlowSheet(given[i], it)),
           technician: text(f.technician, 200, 'The technician'),
-          testDate: text(f.testDate, 10, 'The date of the test'),
+          testDate: testDay(f.testDate),
         },
       };
     }
@@ -697,7 +707,7 @@ async function testAction(tx: Prisma.TransactionClient, r: ReportRow & { kind: T
         return kept[i]?.ncrRef ? { ...sheet, ncrRef: kept[i]!.ncrRef } : sheet;
       }),
       technician: d.technician === undefined ? (fields.technician as string | null) : text(d.technician, 200, 'The technician'),
-      testDate: d.testDate === undefined ? (fields.testDate as string | null) : text(d.testDate, 10, 'The date of the test'),
+      testDate: d.testDate === undefined ? (fields.testDate as string | null) : testDay(d.testDate),
     };
   };
   const save = async (data: Prisma.QualityRecordUpdateInput, action: string) => {
@@ -1129,7 +1139,8 @@ export const QualityRecordService = {
       const editable = r.kind === 'DOCUMENT' ? r.status === 'FILED' : REPORT_KINDS.includes(r.kind) ? r.status === 'OPEN' : (r.status === 'OPEN' || r.status === 'PENDING');
       if (!editable || r.kind === 'COC') throw Errors.invalidState(`${r.number} is ${r.status.toLowerCase()} and can no longer be changed.`);
       // A pressure test is entered through its results (MEASURE, SUBMIT), which keep its attempts and NCRs (ADR-072).
-      if (isTest(r.kind) && input.fields !== undefined) throw Errors.validation(`Enter ${r.number}'s results on the test itself: its fields aren't edited.`);
+      // Its title is its items', and rebuilding its fields would drop them, so a test isn't changed here at all.
+      if (isTest(r.kind)) throw Errors.validation(`Enter ${r.number}'s results on the test itself: its fields aren't edited.`);
       // ADR-062: once anyone has approved a concession, it is what they approved.
       const given = r.kind === 'CONCESSION' ? Object.values(approvalsOf(r.fields)) : [];
       if (given.length > 0) throw Errors.invalidState(`${r.number} has been approved by ${given.map((a) => a!.by).join(', ')}: withdraw it and raise another to change it.`);

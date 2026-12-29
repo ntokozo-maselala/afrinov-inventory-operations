@@ -472,6 +472,8 @@ describe("A project's records", () => {
     fireEvent.change(within(test).getByLabelText('AFRI-1483 i point 3 inlet pressure'), { target: { value: '3.2' } });
     fireEvent.change(within(test).getByLabelText('AFRI-1483 i point 3 outlet pressure'), { target: { value: '2.5' } });
     fireEvent.change(within(test).getByLabelText('AFRI-1483 i point 3 measured flow'), { target: { value: '121' } });
+    // A row is told once it is read in full, its water temperature too.
+    fireEvent.change(within(test).getByLabelText('AFRI-1483 i point 3 water temperature'), { target: { value: '22' } });
     expect(within(results).getByText('0.7')).toBeInTheDocument();
     expect(within(results).getByText('FAIL')).toBeInTheDocument();
     expect(within(test).getByText(/the pressure drop of 0.7 bar is over the 0.5 bar allowed/)).toBeInTheDocument();
@@ -480,6 +482,43 @@ describe("A project's records", () => {
     fireEvent.change(within(test).getByLabelText(/Prepared by \(tester\)/), { target: { value: 'S. Phiri' } });
     fireEvent.click(within(test).getByRole('button', { name: 'Save results' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-records/r-1/actions', { action: 'MEASURE', data: expect.objectContaining({ technician: 'S. Phiri', sheets: [expect.objectContaining({ readings: expect.arrayContaining([expect.objectContaining({ outletPressure: '2.8' })]) })] }) }));
+  });
+
+  it('submits a complete flow test only once the tester is named, and retests what failed as attempt 2 (ADR-089)', async () => {
+    const checks = Object.fromEntries(['PER_PROCEDURE', 'INSTRUMENTS_CALIBRATED', 'AIR_VENTED', 'FLOW_IN_TOLERANCE', 'PRESSURE_DROP_IN_LIMIT', 'NO_LEAKAGE', 'NO_NOISE_VIBRATION', 'STRAINER_CLEAN', 'DRAINED_SECURED', 'TEST_COMPLETED', 'APPROVED_FOR_DELIVERY'].map((k) => [k, { ok: true, remarks: '' }]));
+    const gauge = (idNo: string) => ({ idNo, range: '0-16 bar', certNo: `CAL-${idNo}`, dueDate: '2027-06-30' });
+    const complete = (outlet: string) => ({
+      serialNo: 'AFRI-1483 i', description: 'Motor cooling jacket', connectionSize: 'DN25', ratedFlow: '120', flowTolerance: '5', minimumFlow: '', testingPressure: '4', operatingPressure: '3',
+      maxWorkingPressure: '10', maxPressureDrop: '0.5', ratedHeatDuty: '', testWater: 'Potable', testLocation: 'Bay 2',
+      instruments: { FLOW_METER: gauge('FM-01'), INLET_GAUGE: gauge('PG-01'), OUTLET_GAUGE: gauge('PG-02'), PUMP: { idNo: 'P-07', range: '', certNo: '', dueDate: '' } },
+      readings: [['2.0', '1.9', '61'], ['2.6', '2.4', '89'], ['3.2', outlet, '121'], ['3.2', outlet, '120']].map(([a, b, c]) => ({ inletPressure: a, outletPressure: b, measuredFlow: c, waterTemp: '21' })),
+      hold: { minutes: '15', start: '09:00', end: '09:15' }, checks,
+    });
+    current = record({ kind: 'FLOW_TEST', number: 'WFT-1483-001', status: 'OPEN', title: 'Flow test, AFRI-1483 i', fields: { sheets: [complete('2.5')], technician: null, testDate: '2026-12-14' }, files: [handwritten('f-h1', 'sheet-1.pdf')] });
+    renderDialog();
+    let dialog = await screen.findByRole('dialog', { name: /WFT-1483-001/ });
+    let test = within(dialog).getByRole('region', { name: 'Flow test' });
+    // Complete, it fails on its drop; Submit waits only for the tester's name.
+    expect(within(test).getByText('Fail: an NCR is raised on submitting')).toBeInTheDocument();
+    expect(within(test).getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(within(test).getByText('Give the name of the tester, as on the sheet.')).toBeInTheDocument();
+    fireEvent.change(within(test).getByLabelText(/Prepared by \(tester\)/), { target: { value: 'S. Phiri' } });
+    fireEvent.click(within(test).getByRole('button', { name: 'Submit' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Submit the test?' });
+    expect(within(confirm).getByText(/AFRI-1483 i: fail, an NCR is raised/)).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/quality-records/r-1/actions', { action: 'SUBMIT', data: expect.objectContaining({ technician: 'S. Phiri', testDate: '2026-12-14', sheets: [expect.objectContaining({ readings: expect.arrayContaining([expect.objectContaining({ outletPressure: '2.5' })]) })] }) }));
+    cleanup();
+    // Back open for the retest of what failed, from its own handwritten sheet: attempt 2.
+    const attempts = [{ number: 1, technician: 'S. Phiri', testDate: '2026-12-14', verified: { by: 'M. Khoza', at: '2026-12-14T08:00:00.000Z' }, sheetFiles: ['f-h1'], sheets: [{ serialNo: 'AFRI-1483 i', description: 'Motor cooling jacket', result: 'FAIL', failures: ['test point 3: the pressure drop of 0.7 bar is over the 0.5 bar allowed'], ncrRef: 'NCR-1483-001' }] }];
+    current = record({ kind: 'FLOW_TEST', number: 'WFT-1483-001', status: 'OPEN', title: 'Flow test, AFRI-1483 i', fields: { sheets: [{ ...complete('2.8'), ncrRef: 'NCR-1483-001' }], attempts, technician: 'S. Phiri', testDate: null }, files: [handwritten('f-h1', 'sheet-1.pdf')] });
+    renderDialog();
+    dialog = await screen.findByRole('dialog', { name: /WFT-1483-001/ });
+    test = within(dialog).getByRole('region', { name: 'Flow test' });
+    expect(within(test).getByText('Flow test, attempt 2')).toBeInTheDocument();
+    expect(within(test).getByText('Retest of AFRI-1483 i')).toBeInTheDocument();
+    expect(within(test).getByText(/Upload the handwritten sheet of attempt 2 first/)).toBeInTheDocument();
+    expect(within(test).getByRole('button', { name: 'Submit' })).toBeDisabled();
   });
 
   it('issues a flow test\'s certificate for the tester, a witness and Quality to sign (ADR-089)', async () => {

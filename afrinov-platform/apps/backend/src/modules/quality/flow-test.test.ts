@@ -79,6 +79,25 @@ describe('a flow test of water-cooled equipment (ADR-089)', () => {
     ]);
   });
 
+  it('shows a point passed only once its row is read in full, and fails the repeat point when it is too far from point 3', () => {
+    const blankOutlet = sheet().readings.map((r, i) => (i === 0 ? { ...r, outletPressure: '' } : r));
+    expect(pointResult(sheet({ readings: blankOutlet }), 0)).toBeNull();
+    const noTemp = sheet().readings.map((r, i) => (i === 0 ? { ...r, waterTemp: '' } : r));
+    expect(pointResult(sheet({ readings: noTemp }), 0)).toBeNull();
+    const farRepeat = sheet().readings.map((r, i) => (i === 3 ? { ...r, measuredFlow: '117' } : r));
+    expect(pointResult(sheet({ readings: farRepeat }), 3)).toBe('FAIL');
+    expect(pointResult(sheet({ readings: farRepeat }), 2)).toBe('PASS');
+  });
+
+  it('fails a first reading of no flow at rated flow, which the repeat cannot be compared with', () => {
+    const none = sheet().readings.map((r, i) => (i >= 2 ? { ...r, measuredFlow: '0' } : r));
+    expect(judgeFlow(sheet({ flowTolerance: '100', readings: none }), DAY).failures).toContain('there was no flow at test point 3 (100 %), so the repeat has nothing to agree with');
+  });
+
+  it('asks for the hold\'s start and end time as well as its minutes', () => {
+    expect(judgeFlow(sheet({ hold: { minutes: '15', start: '', end: '' } }), DAY).missing).toEqual(['AFRI-1483 i: the time the hold started', 'AFRI-1483 i: the time the hold ended']);
+  });
+
   it('asks for everything the sheet records, but no calibration of the pump and no minimum flow or heat duty', () => {
     expect(judgeFlow(sheet({ minimumFlow: '', ratedHeatDuty: '' }), DAY).missing).toEqual([]);
     const { missing } = judgeFlow(blankFlowSheet('X1', 'Cooler'), DAY);
@@ -124,6 +143,18 @@ describe('the flow test printed (ADR-089)', () => {
     expect(text).toContain('WATER FLOW TEST REPORT SHEET');
     expect(text).toContain('Witnessed by (Client / 3rd party)');
     expect(text).toContain('to be written up by hand');
+    // The target flows of a rated flow of 120 L/min are printed in; no reading is.
+    for (const target of ['60', '90', '120']) expect(text).toMatch(new RegExp(`\\b${target}\\b`));
+    expect(text).not.toContain('Result: ');
+  });
+
+  it('prints only the targets on a blank sheet, never a reading left on the sheet it is printed from', async () => {
+    const pdf = await printFlowTest({ number: 'WFT-1483-001', projectNumber: 'AFRI-1483', blank: true, pages: [
+      { sheet: sheet(), attempt: 2, attempts: 1, technician: 'T. Tester', testDate: DAY, verified: null },
+    ] });
+    const text = pdfText(pdf);
+    expect(text).toContain('60');
+    for (const reading of ['121', '0.4', 'FM-01', 'T. Tester']) expect(text).not.toContain(reading);
   });
 
   it('prints an entered sheet on one page, with the pressure drop worked out', async () => {
@@ -134,6 +165,9 @@ describe('the flow test printed (ADR-089)', () => {
     const text = pdfText(pdf);
     expect(text).toContain('Result: PASS');
     expect(text).toContain('Signed off in system');
+    // Point 3's drop, 3.2 less 2.8 bar, and its deviation, worked out.
+    expect(text).toContain('0.4');
+    expect(text).toContain('+0.83');
   });
 
   const certificate = (n: number): FlowCertificateForm => ({
@@ -154,6 +188,10 @@ describe('the flow test printed (ADR-089)', () => {
     expect(text).toContain('AFRI-02A-1483-07-001 Rev 0');
     for (const who of ['Tested by', 'Witnessed by', 'Approved by', 'Client / 3rd party', 'QA / QC']) expect(text).toContain(who);
     expect(text).not.toMatch(/stamp/i);
+    // Every item's result against what was specified.
+    for (const serial of ['AFRI-1483 1', 'AFRI-1483 2', 'AFRI-1483 3']) expect(text).toContain(serial);
+    for (const figure of ['121', '+0.83', '(± 5)', '0.4', '(max 0.5)', '3.2', '(MWP 10)']) expect(text).toContain(figure);
+    expect(text.match(/PASS/g)).toHaveLength(3);
   });
 
   it('continues over a page only when its items fill one', async () => {

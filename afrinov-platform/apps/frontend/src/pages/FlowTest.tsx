@@ -1,8 +1,8 @@
 // A flow test of water-cooled equipment entered on screen (ADR-089), as the
 // pressure test is (ADR-084): one sheet per item of the request, laid out as
 // Afrinov's Water Flow Test Report Sheet: the equipment's details from its
-// datasheet, the instruments with their calibration, the readings at 50, 75,
-// 100 and 100 % of rated flow (inlet and outlet pressure, so the pressure drop
+// datasheet, the instruments with their calibration, the readings at 50, 75
+// and 100 % of rated flow and at 100 % again after the hold (inlet and outlet pressure, so the pressure drop
 // is worked out), the hold and the final checks. The test is run on the floor
 // on the printed blank sheet and written up by hand; its scan is uploaded, then
 // the Quality Engineer enters it as written; each sheet shows Pass or Fail as
@@ -18,7 +18,7 @@ import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Field, Input, Select } from '../components/Field';
 import { today } from '../lib/dates';
-import { formatDate, formatDateTime } from '../lib/format';
+import { formatDateTime, formatDayOnly } from '../lib/format';
 import { certificateScans, type CylinderSignatures, type TestAttempt, type TestCertificate } from '../lib/cylinderTest';
 import {
   CALIBRATED, FLOW_CHECKS, FLOW_INSTRUMENTS, FLOW_POINTS, HOLD_MINUTES, REPEAT_TOLERANCE,
@@ -236,7 +236,7 @@ export function FlowPanel({ fields, editable, busy, onSave, onSubmit, files = []
           <ol className="text-sm divide-y divide-surface-100 surface-card">
             {attempts.map((a) => (
               <li key={a.number} className="px-3 py-2">
-                <div className="flex flex-wrap gap-x-2"><span className="font-medium">Attempt {a.number}</span><span className="text-surface-500">{a.testDate ? formatDate(a.testDate) : ''} · tested by {a.technician} · verified by {a.verified.by}</span></div>
+                <div className="flex flex-wrap gap-x-2"><span className="font-medium">Attempt {a.number}</span><span className="text-surface-500">{a.testDate ? formatDayOnly(a.testDate) : ''} · tested by {a.technician} · verified by {a.verified.by}</span></div>
                 {(a.sheetFiles ?? []).length > 0 && <div className="flex flex-wrap gap-x-2 text-xs"><span className="text-surface-500">Handwritten sheet:</span>{(a.sheetFiles ?? []).flatMap((id) => { const f = byId.get(id); return f ? [fileLink(f)] : []; })}</div>}
                 <ul className="mt-1 space-y-0.5">
                   {a.sheets.map((s) => (
@@ -282,8 +282,9 @@ export function FlowPanel({ fields, editable, busy, onSave, onSubmit, files = []
       {editable && (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" loading={busy} onClick={() => onSave(data())}>Save results</Button>
-          <Button size="sm" variant="primary" loading={busy} disabled={waitingSheets.length === 0} onClick={() => setConfirming(true)}>Submit</Button>
+          <Button size="sm" variant="primary" loading={busy} disabled={waitingSheets.length === 0 || missing.length > 0 || !technician.trim()} onClick={() => setConfirming(true)}>Submit</Button>
           {waitingSheets.length === 0 && <span className="text-xs text-surface-500">Upload the handwritten sheet of attempt {next} first: its figures are entered from it.</span>}
+          {missing.length === 0 && !technician.trim() && <span className="text-xs text-surface-500">Give the name of the tester, as on the sheet.</span>}
           {missing.length > 0 && <span className="text-xs text-surface-500">Still to fill in: {missing.slice(0, 2).join('; ')}{missing.length > 2 ? `; and ${missing.length - 2} more` : ''}.</span>}
         </div>
       )}
@@ -292,7 +293,7 @@ export function FlowPanel({ fields, editable, busy, onSave, onSubmit, files = []
           open onClose={() => setConfirming(false)} loading={busy}
           onConfirm={() => { setConfirming(false); onSubmit(data()); }}
           title="Submit the test?"
-          description={`${judged.map(({ s, missing: m, failures }) => `${s.serialNo}: ${m.length ? 'not complete' : failures.length ? (s.ncrRef ? `fail (${s.ncrRef})` : 'fail, an NCR is raised') : 'pass'}`).join('. ')}. You sign attempt ${next} as approved by Quality, with today's date. ${judged.some((j) => j.failures.length > 0) ? 'What fails is tested again, from a new handwritten sheet.' : 'Then the certificate is issued.'}`}
+          description={`${judged.map(({ s, missing: m, failures }) => `${s.serialNo}: ${m.length ? 'not complete' : failures.length ? (s.ncrRef ? `fail (${s.ncrRef})` : 'fail, an NCR is raised') : 'pass'}`).join('. ')}. You sign attempt ${next} as approved by Quality, with today's date. ${judged.some((j) => j.failures.length > 0) ? 'What fails is tested again, from a new handwritten sheet.' : 'Then the certificate can be issued.'}`}
           confirmLabel="Submit"
         />
       )}

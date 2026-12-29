@@ -142,10 +142,25 @@ export function maxPressureOf(sheet: Pick<FlowSheet, 'readings'>): number | null
 
 /** The result of one test point as the sheet writes it: PASS, FAIL, or blank until it can be told. */
 export function pointResult(sheet: FlowSheet, point: number): 'PASS' | 'FAIL' | null {
-  const dev = deviationOf(sheet, point);
-  const tol = amountOf(sheet.flowTolerance);
-  if (dev === null || tol === null) return null;
-  return pointFailures(sheet, point).length > 0 ? 'FAIL' : 'PASS';
+  const r = sheet.readings[point];
+  // Told only once the row is read in full: a row with a blank pressure or temperature is never shown passed.
+  if (amountOf(r?.inletPressure) === null || amountOf(r?.outletPressure) === null || numberOf(r?.waterTemp) === null) return null;
+  if (deviationOf(sheet, point) === null || amountOf(sheet.flowTolerance) === null) return null;
+  // The repeat (point 4) fails as its row too when it is too far from point 3.
+  return pointFailures(sheet, point).length > 0 || (point === 3 && repeatFailure(sheet) !== null) ? 'FAIL' : 'PASS';
+}
+
+/**
+ * Why the repeat at 100 % after the hold disagrees with the first reading at 100 %, or null if it doesn't or can't be
+ * told yet. A first reading of no flow at all can't be compared, and fails.
+ */
+function repeatFailure(sheet: Pick<FlowSheet, 'readings'>): string | null {
+  const first = amountOf(sheet.readings[2]?.measuredFlow);
+  const again = amountOf(sheet.readings[3]?.measuredFlow);
+  if (first === null || again === null) return null;
+  if (first === 0) return 'there was no flow at test point 3 (100 %), so the repeat has nothing to agree with';
+  const off = (Math.abs(again - first) / first) * 100;
+  return off > REPEAT_TOLERANCE + 1e-9 ? `the repeat at 100 % (${figure(again)} L/min) is ${figure(off)} % from the first (${figure(first)} L/min), over the ${REPEAT_TOLERANCE} % allowed` : null;
 }
 
 /** What fails at one test point: its flow out of tolerance or below the minimum, its pressure drop or pressure too high. */
@@ -220,15 +235,14 @@ export function judgeFlow(sheet: FlowSheet, testDate: string | null): { missing:
     failures.push(...pointFailures(sheet, i));
   });
   // The repeat at 100 % after the hold agrees with the first reading at 100 %.
-  const first = amountOf(sheet.readings[2]?.measuredFlow);
-  const again = amountOf(sheet.readings[3]?.measuredFlow);
-  if (first !== null && first > 0 && again !== null) {
-    const off = (Math.abs(again - first) / first) * 100;
-    if (off > REPEAT_TOLERANCE + 1e-9) failures.push(`the repeat at 100 % (${figure(again)} L/min) is ${figure(off)} % from the first (${figure(first)} L/min), over the ${REPEAT_TOLERANCE} % allowed`);
-  }
+  const repeat = repeatFailure(sheet);
+  if (repeat) failures.push(repeat);
+  // The hold: how long, and when it started and ended, as the sheet records it (9.9).
   const held = amountOf(sheet.hold?.minutes);
   if (held === null) missing.push(`${name}: the hold time at rated flow in minutes`);
   else if (held < HOLD_MINUTES) failures.push(`rated flow was held ${figure(held)} min, under the ${HOLD_MINUTES} min the procedure asks`);
+  need(sheet.hold?.start, 'the time the hold started');
+  need(sheet.hold?.end, 'the time the hold ended');
   // Section 4.
   for (const [key, label] of FLOW_CHECKS) {
     const c = sheet.checks[key];
