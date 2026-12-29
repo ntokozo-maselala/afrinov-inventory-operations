@@ -176,6 +176,35 @@ describe('auth.tsx — session expiry handling', () => {
     expect(screen.getByTestId('expired').textContent).toBe('no');
   });
 
+  it('waits for a token to be checked in a tab opened from a link, not signing out first', async () => {
+    const { render, screen, act } = await import('@testing-library/react');
+    const { AuthProvider, useAuth } = await import('./auth');
+    const { setToken, api } = await import('./api/client');
+
+    // A new tab: the token (localStorage) is there, the session (sessionStorage, per tab) isn't.
+    setToken('a-valid-token');
+    sessionStorageStub.clear();
+    let answer: (u: unknown) => void = () => undefined;
+    const spy = vi.spyOn(api, 'get').mockImplementation(() => new Promise((r) => { answer = r; }));
+
+    const seen: string[] = [];
+    function Probe() {
+      const { user, loading } = useAuth();
+      const state = loading ? 'loading' : user ? 'signed-in' : 'signed-out';
+      seen.push(state);
+      return <span data-testid="state">{state}</span>;
+    }
+
+    render(<AuthProvider><Probe /></AuthProvider>);
+    // Never signed out before /auth/me answers: a protected page would have sent it to /login, losing the address.
+    expect(seen[0]).toBe('loading');
+    expect(seen).not.toContain('signed-out');
+    await act(async () => { answer(makeUser()); await Promise.resolve(); });
+    expect(screen.getByTestId('state').textContent).toBe('signed-in');
+    expect(seen).not.toContain('signed-out');
+    spy.mockRestore();
+  });
+
   it('keeps the session when the backend is merely unavailable', async () => {
     const { render, screen, act } = await import('@testing-library/react');
     const { AuthProvider, useAuth } = await import('./auth');

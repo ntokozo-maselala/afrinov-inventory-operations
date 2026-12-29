@@ -22,7 +22,8 @@ export function testAdminPassword(): string {
 export const runId = (): string => randomBytes(4).toString('hex');
 
 export interface Answer<T> { status: number; body: T }
-export type Api = <T = unknown>(method: string, path: string, body?: unknown) => Promise<Answer<T>>;
+/** A call as one person; `headers` for an upload (a Buffer body, sent as it is). */
+export type Api = <T = unknown>(method: string, path: string, body?: unknown, headers?: Record<string, string>) => Promise<Answer<T>>;
 
 /** Calls the API as one signed-in person. */
 export async function apiAs(email: string, password: string): Promise<{ api: Api; dispose: () => Promise<void> }> {
@@ -30,8 +31,8 @@ export async function apiAs(email: string, password: string): Promise<{ api: Api
   const signedIn = await ctx.post(`${API_BASE}/auth/login`, { data: { email, password } });
   expect(signedIn.status(), `signing in ${email}`).toBe(200);
   const token = (await signedIn.json()).token as string;
-  const api: Api = async <T>(method: string, path: string, body?: unknown) => {
-    const res = await ctx.fetch(`${API_BASE}${path}`, { method, headers: { authorization: `Bearer ${token}` }, ...(body === undefined ? {} : { data: body }) });
+  const api: Api = async <T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const res = await ctx.fetch(`${API_BASE}${path}`, { method, headers: { ...headers, authorization: `Bearer ${token}` }, ...(body === undefined ? {} : { data: body }) });
     const text = await res.text();
     return { status: res.status(), body: (text ? JSON.parse(text) : null) as T };
   };

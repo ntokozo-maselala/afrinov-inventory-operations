@@ -1,9 +1,15 @@
 // A project's Quality Control Plan (ADR-049): its shapes as the API returns
 // them, the QCP's legend, and who may do what, as the server decides it. The
-// plan in force is signed on paper and its scan uploaded (ADR-056).
+// plan in force is signed in the system, column by column (ADR-061), or by hand
+// with its scan uploaded (ADR-085).
 
 export type QualityCheck = 'H' | 'W' | 'R' | 'V' | 'S' | 'C';
 export type QualityPlanStatus = 'DRAFT' | 'APPROVED' | 'SUPERSEDED';
+/** How the plan's clearances are signed (ADR-085): in the system, or by hand with its scan uploaded. */
+export type QualityPlanSigning = 'SYSTEM' | 'HAND';
+
+/** A scan of the plan signed by hand (ADR-085). */
+export interface PlanSignedCopy { id: string; fileName: string; contentType: string; size: number; uploadedAt: string; uploadedBy: { id: string; name: string } }
 
 export interface QualityStep {
   id: string;
@@ -16,10 +22,25 @@ export interface QualityStep {
   qualityCheck: QualityCheck | null;
   clientCheck: QualityCheck | null;
   remarks: string | null;
-  /** Records on the step (ADR-051). */
-  records?: Array<{ id: string; kind: string; number: string; status: string; title: string }>;
+  /** Records on the step (ADR-051), with their files and whether each shows the step was done (ADR-075). */
+  records?: StepRecord[];
   /** Who cleared each column in the system, and when (ADR-061). */
   signOffs?: Partial<Record<QualityParty, SignOff>>;
+  /** The step names its verification document, so it is signed only with a record of it (ADR-075). */
+  needsEvidence?: boolean;
+  /** NCRs raised on the step and still open: they hold column B. */
+  openNcrs?: string[];
+  /** Why each column still to sign can't be yet, as the server words it (ADR-075, ADR-063). */
+  waiting?: Partial<Record<QualityParty, string>>;
+  /** Sent back to the Afrinov Workshop by the Quality Engineer or the Workshop Manager, until column A is signed again (ADR-075, ADR-085). */
+  sentBack?: { note: string; by: { id: string; name: string }; at: string } | null;
+}
+
+export interface StepRecord {
+  id: string; kind: string; number: string; status: string; title: string;
+  files?: number;
+  /** A document with a file, a COC, an inspection report or a pressure test, not withdrawn or rejected. */
+  evidence?: boolean;
 }
 
 /** A plan's columns: A Afrinov Workshop, B Afrinov Quality Engineer, C Client. */
@@ -65,6 +86,44 @@ export interface QualityPlan {
   stages: QualityStage[];
   /** Clearances given against those asked for, on the plan's steps (ADR-061). */
   progress?: PlanProgress;
+  /** How it is signed (ADR-085); the scans of it signed by hand, oldest first; and whether one is uploaded. */
+  signing?: QualityPlanSigning;
+  signedCopies?: PlanSignedCopy[];
+  signedByHand?: boolean;
+  /** To a client's person only (ADR-086): the steps of their invites on this plan, or null when they sign every column-C step. */
+  invitedSteps?: string[] | null;
+}
+
+/** An invite to a client's person to sign chosen steps (ADR-086), as GET /quality-plans/:id/client-invites lists it. */
+export interface ClientInvite {
+  id: string; planId: string; email: string; state: 'WAITING' | 'EXPIRED' | 'ACCEPTED' | 'REVOKED';
+  createdAt: string; sentAt: string; expiresAt: string; acceptedAt: string | null; revokedAt: string | null;
+  invitedBy: { id: string; name: string }; acceptedBy: { id: string; name: string } | null; revokedBy: { id: string; name: string } | null;
+  steps: Array<{ id: string; number: string; description: string; clientCheck: QualityCheck | null }>;
+}
+
+export const INVITE_STATE_LABEL: Record<ClientInvite['state'], string> = { WAITING: 'Waiting', EXPIRED: 'Expired', ACCEPTED: 'Accepted', REVOKED: 'Revoked' };
+export const INVITE_STATE_TONE: Record<ClientInvite['state'], 'warning' | 'neutral' | 'success' | 'danger'> = { WAITING: 'warning', EXPIRED: 'neutral', ACCEPTED: 'success', REVOKED: 'danger' };
+
+/** The link an invite's token opens (ADR-086): in the fragment, so it never reaches a server log. */
+export const inviteLink = (origin: string, token: string) => `${origin}/client-invite#${token}`;
+
+/** The email the sender pastes into their own mail (the platform sends none). */
+export function inviteMessage(o: { sender: string; planNumber: string; revision: number; projectNumber: string; projectName?: string | null; steps: Array<{ number: string; description: string }>; link: string; expiresAt: string }): string {
+  const expires = new Date(o.expiresAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Johannesburg' });
+  return [
+    'Good day,',
+    '',
+    `Afrinov invites you to sign ${o.steps.length === 1 ? 'a step' : `${o.steps.length} steps`} of the Quality Control Plan ${o.planNumber} Rev ${o.revision} for ${o.projectNumber}${o.projectName ? ` (${o.projectName})` : ''}, in column C, in the Afrinov Operations Management System:`,
+    '',
+    ...o.steps.map((s) => `  ${s.number}  ${s.description}`),
+    '',
+    `Open this link to accept the invite and see the plan (it expires on ${expires}):`,
+    o.link,
+    '',
+    'Kind regards,',
+    o.sender,
+  ].join('\n');
 }
 
 /** GET /projects/:projectNumber/quality-plans */
@@ -96,6 +155,9 @@ export interface QualityPlanListRow {
   updatedAt: string;
   /** Clearances given against those asked for (ADR-061). */
   progress?: PlanProgress;
+  /** ADR-085: how it is signed, and whether its hand-signed scan is uploaded. */
+  signing?: QualityPlanSigning;
+  signedByHand?: boolean;
 }
 
 /** The legend printed on the QCP. */
@@ -159,18 +221,29 @@ export function canApproveQualityPlan(user: User): boolean {
   return roles.includes('WORKSHOP_MANAGER') || roles.includes('DIRECTOR');
 }
 
+/** Choosing how a plan is signed, uploading its hand-signed scan, or sending a step back: the Quality Engineer or the Workshop Manager (ADR-085). */
+export function canSignByHand(user: User): boolean {
+  const roles = rolesOf(user);
+  return roles.includes('QUALITY_ENGINEER') || roles.includes('WORKSHOP_MANAGER');
+}
+
+/**
+ * What to look at before the hand-signed scan is uploaded (ADR-085): steps naming a verification document with no
+ * record of it, and steps with an NCR still open. Warnings only: the scan clears the plan all the same.
+ */
+export function handSigningChecks(plan: Pick<QualityPlan, 'stages'>): { noRecord: string[]; openNcr: string[] } {
+  const steps = plan.stages.flatMap((s) => s.steps);
+  return {
+    noRecord: steps.filter((s) => s.needsEvidence && !(s.records ?? []).some((r) => r.evidence)).map((s) => s.number),
+    openNcr: steps.filter((s) => (s.openNcrs ?? []).length > 0).map((s) => s.number),
+  };
+}
+
 /** GET /quality-plans/waiting: a draft to approve, or one sent back to those who draft it (ADR-055). */
 export interface WaitingPlan {
   id: string; projectNumber: string; projectName: string | null; client: string | null; number: string; revision: number; item: string;
   waitingFor: 'APPROVAL' | 'CHANGES'; createdBy: { id: string; name: string }; updatedAt: string;
   sentBack: { note: string; by: { id: string; name: string } | null; at: string } | null;
-}
-
-/** GET /data-pack-indexes/waiting (ADR-071): an index Quality has signed off, for the Workshop; one sent back, for Quality. */
-export interface WaitingIndex {
-  id: string; projectNumber: string; projectName: string | null; number: string; revision: number; waitingFor: 'SIGN_OFF' | 'CHANGES';
-  signOffs: Partial<Record<'QUALITY' | 'WORKSHOP', { by: { id: string; name: string }; at: string; remark: string | null }>>;
-  sentBack: { note: string; by: { id: string; name: string } | null; at: string } | null; updatedAt: string;
 }
 
 /** A plan's stages as PATCH /quality-plans/:id takes them. */

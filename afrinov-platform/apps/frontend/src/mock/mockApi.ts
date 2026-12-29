@@ -1485,19 +1485,37 @@ function route(method: string, path: string, body?: unknown): unknown {
     const balances = computeBalances();
     return list
       .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || a.name.localeCompare(b.name))
-      .map((l) => ({
-        ...l,
-        parent: mockLocationParent(l),
-        ...mockStockedItems(balances, l.id),
-      }));
+      .map((l) => {
+        // As the server: a room with locations inside it counts their items with its own (F19-4).
+        const inside = state.locations.filter((x) => x.parentId === l.id).map((x) => x.id);
+        const within = inside.length > 0
+          ? { withinCount: new Set(balances.filter((b) => [l.id, ...inside].includes(b.locationId) && Number(b.quantity) > 0).map((b) => b.materialId)).size }
+          : {};
+        return { ...l, parent: mockLocationParent(l), ...mockStockedItems(balances, l.id), ...within };
+      });
   }
-  // System audit A1: stock on it keeps a location open (tools out are kept on the server's list only).
+  // System audit A1, as the server's blockersOf: locations inside it, stock on it,
+  // adjustments waiting there and project deliveries booked to it (tools out are
+  // kept on the server's list only).
   if (method === 'GET' && /^\/locations\/[^/]+\/deactivation-check$/.test(p)) {
     const id = p.split('/')[2]!;
     if (!findLocation(id)) throw err('NOT_FOUND', 'Location not found');
-    const blockers = computeBalances().filter((b) => b.locationId === id && Number(b.quantity) !== 0)
-      .map((b) => ({ kind: 'STOCK', text: `${b.quantity} of ${findMaterial(b.materialId)?.sku ?? b.materialId}` }));
-    return { blockers };
+    const blockers: Array<{ kind: string; text: string; sku?: string; materialId?: string; storesStock?: boolean }> = [];
+    const inside = state.locations.filter((l) => l.parentId === id && l.active).length;
+    if (inside > 0) blockers.push({ kind: 'LOCATIONS', text: `${inside} active location${inside === 1 ? '' : 's'} inside it` });
+    for (const b of computeBalances().filter((x) => x.locationId === id && Number(x.quantity) !== 0)) {
+      const m = findMaterial(b.materialId);
+      const sku = m?.sku ?? b.materialId;
+      blockers.push({
+        kind: 'STOCK',
+        text: `${b.quantity} ${m?.unitOfMeasure ?? 'each'} of ${m?.name ? `${m.name} (${sku})` : sku}${b.heldForProject ? `, held for project ${b.heldForProject}` : ''}`,
+        sku, materialId: b.materialId, storesStock: !b.heldForProject && m?.category !== 'PROJECT_MATERIAL',
+      });
+    }
+    const waiting = state.adjustmentRequests.filter((r) => r.locationId === id && OPEN_MOCK_REQUEST(r)).length;
+    if (waiting > 0) blockers.push({ kind: 'APPROVAL', text: `${waiting} adjustment${waiting === 1 ? '' : 's'} here waiting for approval` });
+    if (MOCK_SETTINGS['inventory.projectReceivingLocationId']?.value === id) blockers.push({ kind: 'SETTING', text: 'Project deliveries are booked here (Settings → Inventory)' });
+    return { blockers, advice: mockLocationAdvice(blockers.map((b) => b.kind)) };
   }
   if (method === 'GET' && p.startsWith('/locations/')) {
     const id = p.slice('/locations/'.length);
@@ -1509,10 +1527,11 @@ function route(method: string, path: string, body?: unknown): unknown {
   if (method === 'POST' && p === '/locations') {
     const b = body as Partial<MockLocation> & { name?: string; type?: MockLocation['type']; code?: string };
     if (!b.name?.trim() || !b.type) throw err('VALIDATION_ERROR', 'Name and type are required');
-    if (state.locations.some((l) => l.name === b.name)) {
-      throw err('CONFLICT', `Location "${b.name}" already exists`);
+    // As the server: a name or code in any capitals is taken (F19-1).
+    if (state.locations.some((l) => l.name.toLowerCase() === b.name!.trim().toLowerCase())) {
+      throw err('CONFLICT', `Location name "${b.name.trim()}" already exists.`);
     }
-    if (b.code && state.locations.some((l) => l.code === b.code)) {
+    if (b.code?.trim() && state.locations.some((l) => (l.code ?? '').toLowerCase() === b.code!.trim().toLowerCase())) {
       throw err('CONFLICT', `Location code "${b.code}" is already in use.`);
     }
     if (b.parentId) mockAssertParent(b.parentId);
@@ -1561,17 +1580,19 @@ function route(method: string, path: string, body?: unknown): unknown {
     const next: MockLocation = { ...l };
     if (b.name !== undefined) {
       if (!b.name.trim()) throw err('VALIDATION_ERROR', 'Name is required');
-      if (state.locations.some((x) => x.id !== id && x.name === b.name)) {
-        throw err('CONFLICT', `Location "${b.name}" already exists`);
+      if (state.locations.some((x) => x.id !== id && x.name.toLowerCase() === b.name!.trim().toLowerCase())) {
+        throw err('CONFLICT', `Location name "${b.name.trim()}" already exists.`);
       }
       next.name = b.name.trim();
     }
     if (b.code !== undefined) {
-      if (b.code) {
-        if (state.locations.some((x) => x.id !== id && x.code === b.code)) {
-          throw err('CONFLICT', `Location code "${b.code}" is already in use.`);
+      // As the server: blanks clear the code, like null (F19-5).
+      const code = b.code?.trim() ?? '';
+      if (code) {
+        if (state.locations.some((x) => x.id !== id && (x.code ?? '').toLowerCase() === code.toLowerCase())) {
+          throw err('CONFLICT', `Location code "${code}" is already in use.`);
         }
-        next.code = b.code.trim();
+        next.code = code;
       } else {
         next.code = undefined;
       }
@@ -1606,13 +1627,18 @@ function route(method: string, path: string, body?: unknown): unknown {
     const id = p.slice('/locations/'.length);
     const l = findLocation(id);
     if (!l) throw err('NOT_FOUND', 'Location not found');
+    // As the server: the place project deliveries are booked to stays (F19-2).
+    if (MOCK_SETTINGS['inventory.projectReceivingLocationId']?.value === id) {
+      throw err('CONFLICT', `Project deliveries are booked to ${l.name}. Choose another place for them on Settings → Inventory before deleting it.`);
+    }
     const counts = mockLocationDependencyCounts(id);
     if (counts.locations > 0) {
       throw err('CONFLICT', `${l.name} has ${counts.locations} location${counts.locations === 1 ? '' : 's'} inside it. Move them out of it before deleting it.`, { dependencies: counts });
     }
-    const total = counts.goodsReceiptLines + counts.inventoryTransactions + counts.inventoryBalances;
-    if (total > 0) {
-      throw err('CONFLICT', 'This location cannot be deleted because it is referenced by other records. Deactivate the location instead.', { dependencies: counts });
+    // As the server: every record that keeps it, said in words (F19-3).
+    const uses = mockDependencyText(counts);
+    if (uses) {
+      throw err('CONFLICT', `This location cannot be deleted because other records use it (${uses}). Deactivate the location instead.`, { dependencies: counts });
     }
     state.locations = state.locations.filter((x) => x.id !== id);
     return { ok: true };
@@ -4244,14 +4270,49 @@ function mockAssertNoActiveChildren(l: MockLocation): void {
   if (inside > 0) throw err('CONFLICT', `${l.name} has ${inside} active location${inside === 1 ? '' : 's'} inside it. Move or deactivate them first.`, { locations: inside });
 }
 
-function mockLocationDependencyCounts(locationId: string): { locations: number; goodsReceiptLines: number; inventoryTransactions: number; inventoryBalances: number } {
+interface MockDependencyCounts {
+  locations: number; goodsReceiptLines: number; inventoryTransactions: number; inventoryBalances: number;
+  adjustmentRequests: number; issueRequestLines: number; toolRepairs: number;
+}
+
+/** As the server's dependencyCounts: every record that keeps a location from being deleted. */
+function mockLocationDependencyCounts(locationId: string): MockDependencyCounts {
   const balances = computeBalances();
   return {
     locations: state.locations.filter((l) => l.parentId === locationId).length,
     goodsReceiptLines: state.goodsReceipts.reduce((acc, g) => acc + g.lines.filter((l) => l.locationId === locationId).length, 0),
     inventoryTransactions: state.transactions.filter((t) => t.locationId === locationId).length,
     inventoryBalances: balances.filter((b) => b.locationId === locationId).length,
+    adjustmentRequests: state.adjustmentRequests.filter((r) => r.locationId === locationId).length,
+    issueRequestLines: state.issueRequests.reduce((acc, r) => acc + r.lines.filter((l) => l.locationId === locationId).length, 0),
+    toolRepairs: state.toolRepairs.filter((r) => r.locationId === locationId).length,
   };
+}
+
+/** What to do about each kind of blocker, as the server's adviceFor says it. */
+function mockLocationAdvice(kinds: string[]): string {
+  const steps = ([
+    ['LOCATIONS', 'move the locations inside it out or deactivate them'],
+    ['STOCK', 'issue, move or write off the stock'],
+    ['LOAN', 'check the tools in'],
+    ['APPROVAL', 'have the adjustments approved or rejected'],
+    ['SETTING', 'choose another place for project deliveries on Settings → Inventory'],
+  ] as const).filter(([kind]) => kinds.includes(kind)).map(([, text]) => text);
+  const joined = steps.length > 1 ? `${steps.slice(0, -1).join(', ')} and ${steps[steps.length - 1]}` : steps[0] ?? '';
+  return joined.charAt(0).toUpperCase() + joined.slice(1);
+}
+
+/** "1 movement and 2 tool repairs", as the server says it. */
+function mockDependencyText(c: MockDependencyCounts): string {
+  const parts = ([
+    [c.inventoryTransactions, 'movement', 'movements'],
+    [c.inventoryBalances, 'stock line', 'stock lines'],
+    [c.goodsReceiptLines, 'receipt line', 'receipt lines'],
+    [c.adjustmentRequests, 'write-off or count request', 'write-off or count requests'],
+    [c.issueRequestLines, 'project issue request line', 'project issue request lines'],
+    [c.toolRepairs, 'tool repair', 'tool repairs'],
+  ] as const).filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? '';
 }
 
 // ── Mock users store (admin) ───────────────────────────────────────────

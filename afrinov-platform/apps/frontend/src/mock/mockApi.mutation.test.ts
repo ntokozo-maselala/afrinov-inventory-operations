@@ -991,6 +991,28 @@ describe('mock API: a location inside another', () => {
     await api.patch(`/locations/${store.id}/status`, { active: false });
     await expect(api.patch(`/locations/${rack.id}/status`, { active: true })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
+
+  it('lists what keeps a location open as the server does, with its advice (F19-9)', async () => {
+    const store = await api.post<{ id: string }>('/locations', { name: 'Test room', type: 'STOREROOM' });
+    await api.post('/locations', { name: 'Test rack', type: 'RACK', parentId: store.id });
+    await api.put('/settings/inventory.projectReceivingLocationId', { value: store.id });
+    const check = await api.get<{ blockers: Array<{ kind: string; text: string }>; advice: string }>(`/locations/${store.id}/deactivation-check`);
+    expect(check.blockers).toEqual([
+      { kind: 'LOCATIONS', text: '1 active location inside it' },
+      { kind: 'SETTING', text: 'Project deliveries are booked here (Settings → Inventory)' },
+    ]);
+    expect(check.advice).toBe('Move the locations inside it out or deactivate them and choose another place for project deliveries on Settings → Inventory');
+    await api.put('/settings/inventory.projectReceivingLocationId', { value: '' });
+    // Stock is named with its unit, item and SKU, and carries what its link needs, as on the server.
+    const bin = await api.post<{ id: string }>('/locations', { name: 'Test bin', type: 'RACK' });
+    await api.post('/inventory-adjustments', { materialId: 'mat-1', locationId: bin.id, quantity: 7, reasonCode: 'FOUND', reasonNote: 'Mock test' });
+    const stocked = await api.get<{ blockers: Array<Record<string, unknown>>; advice: string }>(`/locations/${bin.id}/deactivation-check`);
+    expect(stocked.blockers).toEqual([{
+      kind: 'STOCK', text: '7 each of M16 x 40 8.8 BLACK HEX SET SCREW (M16X40-88-HEX)',
+      sku: 'M16X40-88-HEX', materialId: 'mat-1', storesStock: true,
+    }]);
+    expect(stocked.advice).toBe('Issue, move or write off the stock');
+  });
 });
 
 // Qodo, PR #151: switched on in the demo, write-off approval works as on the

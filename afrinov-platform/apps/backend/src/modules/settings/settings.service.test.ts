@@ -39,6 +39,8 @@ const db = {
   audit: [] as AuditRow[],
   // Locations a setting may name, by id.
   locations: new Map<string, { active: boolean }>(),
+  /** Locations held FOR SHARE, as raw queries. */
+  sharedLocks: [] as string[],
   // Units of measure a setting may name, by code.
   units: new Map<string, { code: string; kind: 'COUNTED' | 'MEASURED'; active: boolean }>([
     ['each', { code: 'each', kind: 'COUNTED', active: true }],
@@ -61,6 +63,12 @@ function makePrisma(): unknown {
   return {
     location: {
       findUnique: async ({ where }: { where: { id: string } }) => db.locations.get(where.id) ?? null,
+    },
+    // The receiving location, held FOR SHARE while the setting names it (F19-2).
+    $queryRaw: async (strings: TemplateStringsArray, id: string) => {
+      db.sharedLocks.push(strings.join('?'));
+      const l = db.locations.get(id);
+      return l ? [{ active: l.active }] : [];
     },
     unitOfMeasure: {
       findUnique: async ({ where }: { where: { code: string } }) => db.units.get(where.code) ?? null,
@@ -122,6 +130,7 @@ function makePrisma(): unknown {
 
 beforeEach(() => {
   db.settings.clear();
+  db.sharedLocks.length = 0;
   db.audit.length = 0;
   auditCounter = 0;
 });
@@ -248,6 +257,9 @@ describe('SettingsService', () => {
     await expect(SettingsService.setMany({ 'inventory.projectReceivingLocationId': shed }, 'u-1')).rejects.toThrow(/Choose an active location/);
     await expect(SettingsService.set('inventory.projectReceivingLocationId', floor, 'u-1')).resolves.toBeDefined();
     await expect(SettingsService.set('inventory.projectReceivingLocationId', '', 'u-1')).resolves.toBeDefined();
+    // Held while it is named, so a delete or deactivation of it waits (F19-2).
+    expect(db.sharedLocks.length).toBeGreaterThan(0);
+    expect(db.sharedLocks.every((q) => q.includes('FROM locations') && q.includes('FOR SHARE'))).toBe(true);
   });
 
   it('rejects a non-numeric whole-number setting', async () => {
