@@ -121,7 +121,8 @@ describe('Requests for inspection over real HTTP', () => {
     const ncr = (await record(workshop, { kind: 'NCR', fields: { description: 'Not a request' } })).body;
     expect((await record(quality, { kind: 'INSPECTION_REPORT', fields: { parts: [] } })).body.error.message).toContain('request for inspection');
     expect((await record(quality, { kind: 'INSPECTION_REPORT', inspectionRequestId: ncr.id })).status).toBe(400);
-    expect((await record(workshop, { kind: 'INSPECTION_REPORT', inspectionRequestId: request.id })).status).toBe(403);
+    // ADR-094: the Workshop Manager may prepare it for Quality (director-in-quality); someone in no Quality role may not.
+    expect((await record(admin, { kind: 'INSPECTION_REPORT', inspectionRequestId: request.id })).status).toBe(403);
     const res = await record(quality, {
       kind: 'INSPECTION_REPORT', inspectionRequestId: request.id,
       // A part number sent is not taken: the request's items are the parts.

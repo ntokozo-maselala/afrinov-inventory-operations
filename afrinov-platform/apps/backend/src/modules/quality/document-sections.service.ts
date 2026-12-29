@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
+import { ownRolesOf, qualityRoles, standsInForQuality } from './quality-roles.js';
 
 export interface DocumentSection { code: string; label: string; position: number; active: boolean }
 
@@ -32,9 +33,10 @@ function checkedLabel(label: unknown): string {
   return l;
 }
 
-async function rolesOf(actorId: string, db: Prisma.TransactionClient): Promise<string[]> {
-  const user = await db.user.findUnique({ where: { id: actorId }, select: { roles: { select: { role: { select: { name: true } } } } } });
-  return (user?.roles ?? []).map((r) => r.role.name);
+/** The roles the person acts in for Quality, the Director standing in (ADR-094), and their own. */
+async function rolesOf(actorId: string, db: Prisma.TransactionClient): Promise<{ roles: string[]; own: string[] }> {
+  const own = await ownRolesOf(actorId, db);
+  return { roles: qualityRoles(own), own };
 }
 
 /** Refuses a name another section has (the one being renamed apart). */
@@ -56,8 +58,10 @@ export const DocumentSectionService = {
   /** Adds a section at the end of the list, by whoever files documents. */
   async create(label: unknown, actorId: string, within?: Prisma.TransactionClient): Promise<DocumentSection> {
     return inTx(within, async (tx) => {
-      const roles = await rolesOf(actorId, tx);
-      if (!roles.includes('QUALITY_ENGINEER') && !roles.includes('WORKSHOP_MANAGER')) throw Errors.forbidden('Data pack sections are added by the Quality Engineer or the Workshop Manager.');
+      const { roles, own } = await rolesOf(actorId, tx);
+      if (!roles.includes('QUALITY_ENGINEER') && !roles.includes('WORKSHOP_MANAGER')) throw Errors.forbidden('Data pack sections are added by the Quality Engineer or the Workshop Manager, or the Director standing in.');
+      // ADR-094: the Director holding neither role adds it standing in.
+      const standingIn = !own.includes('QUALITY_ENGINEER') && !own.includes('WORKSHOP_MANAGER');
       const name = checkedLabel(label);
       // One adds at a time, so two people adding "Hardness reports" at once can't both get it.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:document-sections'))`;
@@ -66,7 +70,7 @@ export const DocumentSectionService = {
         data: { code: codeOf(name, new Set(all.map((s) => s.code))), label: name, position: Math.max(0, ...all.map((s) => s.position)) + 1 },
         select,
       });
-      await tx.auditLogEntry.create({ data: { actorId, action: 'CREATE', entityType: 'QualityDocumentSection', entityId: created.code, after: { label: name } } });
+      await tx.auditLogEntry.create({ data: { actorId, action: 'CREATE', entityType: 'QualityDocumentSection', entityId: created.code, after: { label: name, ...(standingIn ? { standingIn } : {}) } } });
       return created;
     });
   },
@@ -74,7 +78,9 @@ export const DocumentSectionService = {
   /** Renames, retires or restores a section, or moves it in the list: the Quality Engineer's. */
   async update(code: string, input: { label?: unknown; active?: boolean; position?: number }, actorId: string): Promise<DocumentSection> {
     return prisma.$transaction(async (tx) => {
-      if (!(await rolesOf(actorId, tx)).includes('QUALITY_ENGINEER')) throw Errors.forbidden('Data pack sections are kept by the Quality Engineer.');
+      const { roles, own } = await rolesOf(actorId, tx);
+      if (!roles.includes('QUALITY_ENGINEER')) throw Errors.forbidden('Data pack sections are kept by the Quality Engineer, or the Director standing in.');
+      const standingIn = standsInForQuality(own);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('afrinov:document-sections'))`;
       const was = await tx.qualityDocumentSection.findUnique({ where: { code }, select });
       if (!was) throw Errors.notFound('Data pack section');
@@ -101,7 +107,7 @@ export const DocumentSectionService = {
         data.position = at + 1;
       }
       const updated = await tx.qualityDocumentSection.update({ where: { code }, data, select });
-      await tx.auditLogEntry.create({ data: { actorId, action: 'UPDATE', entityType: 'QualityDocumentSection', entityId: code, before: { ...was }, after: { ...updated } } });
+      await tx.auditLogEntry.create({ data: { actorId, action: 'UPDATE', entityType: 'QualityDocumentSection', entityId: code, before: { ...was }, after: { ...updated, ...(standingIn ? { standingIn } : {}) } } });
       return updated;
     });
   },

@@ -25,6 +25,8 @@ const THU = '2026-05-21';
 const at = (day: string) => new Date(`${day}T00:00:00Z`);
 /** See everyone, and their timesheets. */
 const EVERYONE = ['ADMIN', 'WORKSHOP_MANAGER', 'DIRECTOR', 'CEO', 'TIMEKEEPER', 'SUPERVISOR'];
+/** See everyone, without their clock times or timesheets (ADR-093). */
+const WORKLOAD_ONLY = ['PROJECT_MANAGER'];
 const ROLES = Object.keys(RolePermissions).filter((r) => r !== 'CLIENT');
 
 describe('Who sees whom over real HTTP', () => {
@@ -76,7 +78,9 @@ describe('Who sees whom over real HTTP', () => {
     const mine = await person('Me', worker.id);
     me = { api: worker.api, id: mine.id };
     colleague = await person('Colleague');
-    expect((await admin('POST', '/projects', { projectNumber, name: `Who sees whom ${run}`, client: 'A client', status: 'ACTIVE', managerId: pm.id })).status).toBe(201);
+    expect((await admin('POST', '/projects', { projectNumber, name: `Who sees whom ${run}`, client: 'A client', status: 'ACTIVE' })).status).toBe(201);
+    // Named before ADR-093, without the Project Manager role: what managing an open project gives, apart from any role.
+    await prisma.project.update({ where: { projectNumber }, data: { managerId: pm.id } });
     const made = (await pm.api<{ id: string }>('POST', `/projects/${projectNumber}/schedules`, { name: 'Main' })).body;
     scheduleId = made.id;
     const s = (await pm.api<{ steps: Array<{ id: string }> }>('POST', `/project-schedules/${scheduleId}/steps`, { name: 'Cut', baselineStart: TUE, baselineEnd: THU })).body;
@@ -94,8 +98,8 @@ describe('Who sees whom over real HTTP', () => {
 
   it.each(ROLES)('%s sees everyone, the timesheets, or only themselves', async (role) => {
     const { api, token } = await user(role);
-    const everyone = EVERYONE.includes(role);
-    const time = everyone || role === 'HR';
+    const everyone = EVERYONE.includes(role) || WORKLOAD_ONLY.includes(role);
+    const time = EVERYONE.includes(role) || role === 'HR';
     const status = async (path: string) => {
       const res = await fetch(`http://127.0.0.1:${server.port}/api/v1${path}`, { headers: { Authorization: `Bearer ${token}` } });
       // Read to the end: an answer left unread holds its connection, and the server can't close.
@@ -105,9 +109,10 @@ describe('Who sees whom over real HTTP', () => {
 
     const w = await busy(api, `&recipientId=${colleague.id}`);
     expect([w.scope, ours(w)]).toEqual(everyone ? ['all', [colleague.id]] : ['own', []]);
-    if (everyone) expect(w.people[0]!.totals).toMatchObject({ overtimeMinutes: expect.any(Number), noClockOut: false });
+    if (everyone && time) expect(w.people[0]!.totals).toMatchObject({ overtimeMinutes: expect.any(Number), noClockOut: false });
+    if (!time) expect(JSON.stringify(w)).not.toMatch(/overtimeMinutes|noClockOut/);
     expect((await api<{ seesWorkload: boolean }>('GET', '/job-cards/mine')).body.seesWorkload).toBe(everyone);
-    for (const path of [`/job-cards/day/${TUE}`, `/job-cards/day/${TUE}/print`, '/job-cards/waiting']) expect(await status(path), path).toBe(everyone ? 200 : 403);
+    for (const path of [`/job-cards/day/${TUE}`, `/job-cards/day/${TUE}/print`, '/job-cards/waiting']) expect(await status(path), path).toBe(everyone && time ? 200 : 403);
     for (const path of [`/job-cards/timesheets?from=${TUE}&to=${TUE}`, `/job-cards/timesheets/export?from=${TUE}&to=${TUE}`, `/timesheets/day/${TUE}`, `/clock-times/${TUE}`]) expect(await status(path), path).toBe(time ? 200 : 403);
     expect((await api<{ steps: CrewStep[] }>('GET', `/project-schedules/${scheduleId}`)).body.steps[0]!.crew).toHaveLength(everyone ? 2 : 0);
   });
@@ -252,8 +257,10 @@ describe('Who sees whom over real HTTP', () => {
       for (let twice = 0; twice < 2; twice++) for (const s of sql('prisma/rollbacks/20260101000108_view_workload.sql')) await tx.$executeRawUnsafe(s);
       expect([await held(), await tx.role.count({ where: { name: 'SUPERVISOR' } }), await tx.jobCard.count()]).toEqual([[], 0, cards]);
       for (let twice = 0; twice < 2; twice++) for (const s of sql('prisma/migrations/20260101000108_view_workload/migration.sql')) await tx.$executeRawUnsafe(s);
+      // The Project Manager's comes back with its own migration, run again after 108 as AGENTS.md says.
+      for (const s of sql('prisma/migrations/20260101000125_project_manager_permissions/migration.sql')) await tx.$executeRawUnsafe(s);
       expect((await held()).map((x) => `${x.role.name} ${x.permission.code}`).sort()).toEqual(before);
-      expect(before).toEqual([...EVERYONE.map((r) => `${r} view:workload`), 'SUPERVISOR view:time'].sort());
+      expect(before).toEqual([...EVERYONE, ...WORKLOAD_ONLY].map((r) => `${r} view:workload`).concat('SUPERVISOR view:time').sort());
       throw new LookedOnly();
     }, { timeout: 30_000 })).rejects.toBeInstanceOf(LookedOnly);
   });

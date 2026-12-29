@@ -4,7 +4,8 @@
 // A default list of items is built in (migration 82, AFRI-1404's index); it
 // isn't edited in the app. Each project's index starts as a copy of it (Rev 0, a draft) and is edited for the job: items
 // added, renamed, reordered, marked applicable or not. It is signed off in the
-// system by the Quality Engineer alone (ADR-077, below); for a client who asks,
+// system by the Quality Engineer alone (ADR-077, below), or the Director standing
+// in (ADR-094); for a client who asks,
 // it is still printed on Afrinov's form, signed and stamped, and the scan
 // uploaded, which signs it too. A signed index changes only by a new revision,
 // drafted beside it, which supersedes it once signed.
@@ -21,7 +22,8 @@
 // Afrinov OMS" and the dates. A signed copy uploaded still signs an index, for
 // a client who asks for one signed on paper.
 //
-// ADR-077: the Quality Engineer alone approves the index. Afrinov Quality's
+// ADR-077: the Quality Engineer alone approves the index; ADR-094: or the
+// Director standing in, the sign-off keeping the role DIRECTOR. Afrinov Quality's
 // sign-off signs it and supersedes the index signed before; there is no
 // Workshop sign-off, send-back or take-back any more. Workshop sign-offs given
 // before stay on the indexes they signed, but are no longer printed.
@@ -35,6 +37,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
+import { ownRolesOf, qualityRoles, qualityRolesOf } from './quality-roles.js';
 import { QUALITY_FILE_LIMIT, sniffType } from './quality-record.service.js';
 import { printIndexPdf } from './index-pdf.js';
 import { DocumentSectionService } from './document-sections.service.js';
@@ -64,9 +67,9 @@ export interface ItemInput {
 /** The index's number: AFRI-02A-<job>-06-05-01, the paper index's folder. */
 export const indexNumber = (projectNumber: string) => `AFRI-02A-${projectNumber.replace(/^AFRI-/i, '')}-06-05-01`;
 
+/** The roles the person acts in for Quality, the Director standing in (ADR-094). */
 async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
-  const user = await db.user.findUnique({ where: { id: actorId }, select: { roles: { select: { role: { select: { name: true } } } } } });
-  return (user?.roles ?? []).map((r) => r.role.name);
+  return qualityRolesOf(actorId, db);
 }
 
 /**
@@ -100,7 +103,7 @@ export function initialAndSurname(name: string): string {
 export const paperDate = (at: Date) => saDayOf(at).split('-').reverse().join('/');
 
 async function requireQualityEngineer(actorId: string, db: Prisma.TransactionClient, what: string) {
-  if (!(await rolesOf(actorId, db)).includes('QUALITY_ENGINEER')) throw Errors.forbidden(`${what} by the Quality Engineer.`);
+  if (!(await rolesOf(actorId, db)).includes('QUALITY_ENGINEER')) throw Errors.forbidden(`${what} by the Quality Engineer, or the Director standing in.`);
 }
 
 /**
@@ -395,26 +398,29 @@ export const DataPackIndexService = {
   },
 
   /**
-   * Signs a draft in the system as Afrinov Quality (ADR-071, ADR-077): a Quality Engineer alone approves the index.
+   * Signs a draft in the system as Afrinov Quality (ADR-071, ADR-077): a Quality Engineer alone approves the index, or the
+   * Director standing in (ADR-094), signed as DIRECTOR and recorded as standing in.
    * The sign-off keeps the signer's name and role, the remark, and the SHA-256 of the items signed off; the index is
    * signed, supersedes the index signed before, and changes only by a new revision.
-   * @throws {ApiError} FORBIDDEN unless a Quality Engineer; INVALID_STATE unless a draft, or while an applicable item has nothing filed (ADR-083).
+   * @throws {ApiError} FORBIDDEN unless a Quality Engineer or the Director; INVALID_STATE unless a draft, or while an applicable item has nothing filed (ADR-083).
    */
   async signOff(id: string, actorId: string, remark?: string | null) {
     const note = remark?.trim() || null;
     if (note && note.length > 500) throw Errors.validation('A remark is at most 500 characters');
     return prisma.$transaction(async (tx) => {
       const idx = await lockIndex(id, tx);
-      const roles = await rolesOf(actorId, tx);
-      if (!roles.includes('QUALITY_ENGINEER')) throw Errors.forbidden('The data pack index is approved by a Quality Engineer.');
+      const own = await ownRolesOf(actorId, tx);
+      if (!qualityRoles(own).includes('QUALITY_ENGINEER')) throw Errors.forbidden('The data pack index is approved by a Quality Engineer, or the Director standing in.');
+      // ADR-094: the sign-off keeps the role it was given in: the Director's when they stood in.
+      const role = own.includes('QUALITY_ENGINEER') ? 'QUALITY_ENGINEER' : 'DIRECTOR';
       if (idx.status !== 'DRAFT') throw Errors.invalidState(`Rev ${idx.revision} is already ${idx.status.toLowerCase()}.`);
       await checkAllFiled(idx, tx);
       const actor = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
       const hash = itemsHashOf(idx.items);
-      await tx.dataPackIndexSignOff.create({ data: { indexId: id, party: 'QUALITY', signedById: actorId, signerName: actor.name, signerRole: 'QUALITY_ENGINEER', remark: note, itemsHash: hash } });
+      await tx.dataPackIndexSignOff.create({ data: { indexId: id, party: 'QUALITY', signedById: actorId, signerName: actor.name, signerRole: role, remark: note, itemsHash: hash } });
       await tx.dataPackIndex.updateMany({ where: { projectNumber: idx.projectNumber, status: 'SIGNED' }, data: { status: 'SUPERSEDED' } });
       await tx.dataPackIndex.update({ where: { id }, data: { status: 'SIGNED' } });
-      await audit(tx, actorId, 'SIGN_OFF', id, { revision: idx.revision, party: 'QUALITY', role: 'QUALITY_ENGINEER', itemsHash: hash, ...(note ? { remark: note } : {}) });
+      await audit(tx, actorId, 'SIGN_OFF', id, { revision: idx.revision, party: 'QUALITY', role, ...(role === 'DIRECTOR' ? { standingIn: true } : {}), itemsHash: hash, ...(note ? { remark: note } : {}) });
       return view(await tx.dataPackIndex.findUniqueOrThrow({ where: { id }, select }));
     });
   },

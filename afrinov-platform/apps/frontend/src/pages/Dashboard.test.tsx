@@ -262,6 +262,7 @@ describe('Dashboard: pending approvals card', () => {
   });
 
   it('counts only project orders as the others for someone who signs only those', async () => {
+    auth.roles = ['CEO'];
     mockGet.mockImplementation(async (path: string) => {
       if (path === '/purchase-orders?awaitingMyApproval=true') return [order('po-1', 'AFRI-0101', '920.00')];
       if (path === '/purchase-orders?status=PENDING_APPROVAL') {

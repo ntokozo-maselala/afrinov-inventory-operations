@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-011</b></td>
 <td align="center"><b><i>Process: Project Control</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-14 by="Ntokozo Maselala" body=ff415441634b -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-011 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=77bb0cf3bc06 -->
 
 # Process: Project Control
 
@@ -103,7 +103,7 @@ day by hand.
 3. The worker fills in hours and whether each job is finished, on a phone.
    Nobody else can fill it in or send it for them. A worker's account is linked to their name on Recipients. Work can't be
    added to the card or taken off it: only the project's manager or an Admin gives
-   out work (ADR-074). A card with nothing on it is sent as it is.
+   out work, or the Director or the Workshop Manager standing in (ADR-074, ADR-093). A card with nothing on it is sent as it is.
    A job that took longer than planned needs a reason, from the first minute; any
    other line may have a note. A day that ran past midnight or the overtime hours
    needs one reason of its own when HR's clock times are in; sent before that, the
@@ -203,8 +203,8 @@ Who sees what on Job cards (ADR-074); the server decides, whatever is asked for:
 | PC-R03 | A current budget's quotation can't be cancelled | `SalesRfqService.cancel` |
 | PC-R04 | Hours allowed per trade = Σ hours × equipment line quantity | `labourByRole` |
 | PC-R05 | A crew member is an active worker or contractor with a trade; planned hours > 0, to 2 places | `ProjectScheduleService.setCrew`; CHECK `project_step_crew_hours_check` |
-| PC-R06 | Only the project's manager or Admin changes a crew or the at-risk flag | `lockSchedule` / `projectFor` |
-| PC-R28 | Only the project's manager or Admin gives out weekend or closed-day work, to people on the step's crew, at most 24 hours a person a day, until the day's cut-off; what is on a card doesn't change | `ProjectScheduleService.setDayOffWork`; CHECK `day_off_work_minutes_check` |
+| PC-R06 | Only the project's manager, Admin, or the Director or Workshop Manager standing in (ADR-093), changes a crew or the at-risk flag | `lockSchedule` / `projectFor` |
+| PC-R28 | Only the project's manager, Admin, or the Director or Workshop Manager standing in (ADR-093), gives out weekend or closed-day work, to people on the step's crew, at most 24 hours a person a day, until the day's cut-off; what is on a card doesn't change | `ProjectScheduleService.setDayOffWork`; CHECK `day_off_work_minutes_check` |
 | PC-R29 | Nobody adds work to a card or takes it off, starts a card, or records a day without one from the job card start date on | `PUT /job-cards/:id`; cards are made only by `tickJobCards` and `giveOutDayOffWork`, with no route to start one; `TimesheetService.create` |
 | PC-R30 | Worked + unallocated = clocked less lunch, once a card is sent or closed, HR's times are in and the hours fit them; provisional until then; no effect on pay | `cardTotals` |
 | PC-R32 | A clock-out before the clock-in is refused unless HR says it is a night shift, ending the next morning; equal times always are | `JobCardService.setClockTimes`, `checkClock` |

@@ -62,11 +62,14 @@ describe('signRefusal', () => {
     signRefusal(kind, approvalState(po, settings), po, { id, roles });
 
   it('lets the Procurement Manager or a stand-in sign the first step of a project order', () => {
-    for (const role of ['PROCUREMENT_MANAGER', 'CEO', 'WORKSHOP_MANAGER']) expect(refusal(big, [role])).toBeNull();
+    for (const role of ['PROCUREMENT_MANAGER', 'CEO', 'WORKSHOP_MANAGER', 'DIRECTOR']) expect(refusal(big, [role])).toBeNull();
   });
 
-  it('keeps the Director waiting until the Manager has signed', () => {
-    expect(refusal(big, ['DIRECTOR'])).toBe('The Procurement Manager signs this order first.');
+  it('lets the Director stand in for the Manager, the second signature then coming from someone else (ADR-092)', () => {
+    expect(isStandIn('projects', 'MANAGER', ['DIRECTOR'])).toBe(true);
+    const byDirector = { ...big, signatures: [{ step: 'MANAGER' as const, signedById: 'me' }] };
+    expect(refusal(byDirector, ['DIRECTOR'])).toBe('You have already signed this order. It is waiting on the Director.');
+    expect(refusal(byDirector, ['CEO'], 'projects', 'ceo')).toBeNull();
     const signed = { ...big, signatures: [{ step: 'MANAGER' as const, signedById: 'm' }] };
     expect(refusal(signed, ['DIRECTOR'])).toBeNull();
     expect(refusal(signed, ['CEO'])).toBeNull();
@@ -84,12 +87,12 @@ describe('signRefusal', () => {
     expect(refusal(big, ['ADMIN', 'PROCUREMENT_MANAGER'])).toBeNull();
   });
 
-  it('on a Stores order takes the Procurement Manager or Workshop Manager, not the CEO or Director', () => {
+  it('on a Stores order takes the Procurement Manager, or the Workshop Manager or Director standing in, not the CEO', () => {
     const stores = order('1000', { projectNumber: null });
     expect(refusal(stores, ['PROCUREMENT_MANAGER'], 'stores')).toBeNull();
     expect(refusal(stores, ['WORKSHOP_MANAGER'], 'stores')).toBeNull();
     expect(refusal(stores, ['CEO'], 'stores')).toMatch(/waiting on the Procurement Manager/);
-    expect(refusal(stores, ['DIRECTOR'], 'stores')).toMatch(/waiting on the Procurement Manager/);
+    expect(refusal(stores, ['DIRECTOR'], 'stores')).toBeNull();
     expect(refusal(stores, ['STORE_CONTROLLER'], 'stores')).toMatch(/waiting on the Procurement Manager/);
   });
 
@@ -103,7 +106,8 @@ describe('signRefusal', () => {
 describe('roles', () => {
   it('tells who signs each kind of order', () => {
     expect(signsOrdersOfKind('projects', ['DIRECTOR'])).toBe(true);
-    expect(signsOrdersOfKind('stores', ['DIRECTOR'])).toBe(false);
+    expect(signsOrdersOfKind('stores', ['DIRECTOR'])).toBe(true);
+    expect(signsOrdersOfKind('stores', ['CEO'])).toBe(false);
     expect(signsOrdersOfKind('stores', ['WORKSHOP_MANAGER'])).toBe(true);
     expect(signsOrdersOfKind('projects', ['ADMIN'])).toBe(false);
   });

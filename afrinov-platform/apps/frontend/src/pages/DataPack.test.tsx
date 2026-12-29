@@ -116,8 +116,8 @@ describe('Data pack index signed off in the system by the Quality Engineer (ADR-
     expect(screen.queryByRole('dialog', { name: /Sign-off index Rev 1/ })).not.toBeInTheDocument();
   });
 
-  it('offers no sign-off, send-back or take-back to the Workshop Manager or the Director', async () => {
-    for (const roles of [['WORKSHOP_MANAGER'], ['DIRECTOR']]) {
+  it('offers no sign-off, send-back or take-back to the Workshop Manager or the CEO', async () => {
+    for (const roles of [['WORKSHOP_MANAGER'], ['CEO']]) {
       auth.id = 'u-wm'; auth.roles = roles;
       indexes = { ...indexes, draft: indexRev('DRAFT') };
       renderPanel();

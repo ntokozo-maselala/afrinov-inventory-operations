@@ -116,7 +116,7 @@ describe('Quality forms over real HTTP', () => {
       { features: [{ feature: 'Overall Length', nominal: '1045', tolerance: '±1', measured: '1045.5' }, { feature: 'Hole Distance', nominal: '7', tolerance: '±1', measured: '7.2' }] },
       { features: [{ feature: 'Bore', nominal: '50', tolerance: '±0.5', measured: '51' }, { feature: '' }] },
     ] };
-    expect((await workshop('POST', `/quality-records/${report.id}/actions`, { action: 'SUBMIT', data: given })).status).toBe(403);
+    expect((await admin('POST', `/quality-records/${report.id}/actions`, { action: 'SUBMIT', data: given })).status).toBe(403);
     const closed = await quality<Rec>('POST', `/quality-records/${report.id}/actions`, { action: 'SUBMIT', data: given });
     expect(closed.body).toMatchObject({ status: 'CLOSED', fields: { disposition: 'REJECTED' } });
     const decided = closed.body.fields.parts as Array<{ disposition: string; ncrRef?: string | null }>;

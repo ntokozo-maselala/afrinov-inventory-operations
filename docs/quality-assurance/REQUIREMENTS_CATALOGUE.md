@@ -4,17 +4,17 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=32c3cefa948d -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=8857ba0422d8 -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 200 functional and 56 non-functional.
+rules it enforces and where it lives. 201 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -42,16 +42,17 @@ business confirms the rest ([traceability](REQUIREMENTS_TRACEABILITY.md#1-where-
 | `ADMIN` | Administrator | Everything, including users and settings. Signs an order only when also holding a signing role. |
 | `STORE_CONTROLLER` | Store controller | Runs the store: catalogue, locations, receiving, issuing, returns, transfers, adjustments, counts, reversals, tools, recipients and counter PINs, and Stores orders. Approves other people's write-offs. Works through Data to check. |
 | `PROCUREMENT` | Buyer | Requests for quotation, project purchase orders and suppliers. Sets items' unit costs (with Admin). Can add an item for a project from an order line, and receive inventory. |
-| `PROCUREMENT_MANAGER` | Procurement Manager | Signs project orders and Stores orders. Sees what Sales was quoted. |
-| `DIRECTOR` | Director | Signs project orders worth R200 000 or more, after the Procurement Manager. Approves Sales RFQs (the price a client is quoted). Stands in for the Workshop Manager on project issues, quality plans and the data pack index. Sees each job's budget, spend and margin, may accept a budget, and approves timesheets. Sees quality. |
+| `PROCUREMENT_MANAGER` | Procurement Manager | Signs project orders and Stores orders, never one they raised. Does all of the buyer's work besides, raises Stores orders and sees deliveries, but doesn't book stock in (ADR-091). Sees what Sales was quoted. |
+| `DIRECTOR` | Director | Stands in for every role (ADR-092): holds every permission but managing users, settings and the audit log, Quality's work included (ADR-094). Signs project orders worth R200 000 or more, and may sign the Procurement Manager's step instead, never both signatures of one order. Approves Sales RFQs (the price a client is quoted). Stands in for the Workshop Manager on project issues and quality plans, and in Quality for the Quality Engineer too, never the client: signs column A or B of a step, never both, and releases or approves what the Workshop Manager raised or prepared. Sees each job's budget, spend and margin, may accept a budget, and approves timesheets. Sees quality. |
 | `CEO` | CEO | Can sign either step of a project order in place of the usual signer. Sees Sales RFQs, quality, timesheets, and each job's budget, spend and margin. |
-| `WORKSHOP_MANAGER` | Workshop Manager | Approves project material leaving the store, and each project's quality plan; signs column A of the plan, releases concessions and approves inspection reports; approves timesheets (never their own, or one they filled in); keeps the labour rates. Can sign either step of a project order, and a Stores order, in place of the usual signer. |
+| `WORKSHOP_MANAGER` | Workshop Manager | Approves project material leaving the store, and each project's quality plan; signs column A of the plan, releases concessions and approves inspection reports, never ones they raised, prepared or reviewed; raises a COC, concession, inspection report or pressure test for Quality; approves timesheets (never their own, or one they filled in); keeps the labour rates. Can sign either step of a project order, and a Stores order, in place of the usual signer. Stands in for the Project Manager on any project's schedule and work, with no absence recorded or needed, but neither closes it nor sees its money (ADR-093). |
 | `QUALITY_ENGINEER` | Quality Engineer | Owns each project's quality file: drafts plans and signs column B, raises and closes records, measures and signs inspection reports and pressure tests, issues the Certificate of Conformance, and builds and approves the data pack. |
 | `SALES` | Sales | Prices jobs for clients (Sales RFQs) from Procurement's quotes and the labour rates, opens projects, and accepts the quotation the client ordered as the job's budget. |
 | `TIMEKEEPER` | Timekeeper | Records each person's working day until job cards start; sees timesheets and reports. |
 | `HR` | HR | Loads the clock times job cards are measured against, marks who is on leave, sick or absent, and sees timesheets and the hours for pay. |
 | `CLIENT` | Client's person | Signs in to see only the quality plans of the projects an Admin gives them, and signs column C. Holds no permissions, and no other role. |
 | `APPROVER` | Approver (view only) | Sees project orders and reports. Signs nothing. The owner kept this role and its name on 9 November 2026. |
+| `PROJECT_MANAGER` | Project Manager | Runs the projects they are named on: budget and spend, schedule, crews, work given out, closing. Across every project sets projects up, sees who is busy, every order with its prices, quality and reports. Approves nothing (ADR-093). |
 | `SUPERVISOR` | Supervisor | Reads who is busy, everyone's days and timesheets. Approves, records and gives out nothing (ADR-074). |
 | `TECHNICIAN` | Technician | Issues stock, takes returns, checks tools out and in (but not as lost). |
 | `VIEWER` | Viewer | Reports only. |
@@ -263,11 +264,11 @@ A working day or job card is approved, sent back or reopened only by the Worksho
 
 **Where:** `modules/project-control/timesheet.service.ts (checkDecider)`, `modules/project-control/job-card.service.ts`, `ADR-060`, `ADR-073`
 
-### SOD-14: Two people sign a concession and an index
+### SOD-14: Two people sign a concession
 
-A concession's Quality and Engineering rows are approved by two different Quality Engineers, then the requester, before the Workshop Manager releases it. A data pack index is signed off by Quality, then by a different person for the Workshop.
+A concession's Quality and Engineering rows are approved by two different Quality Engineers, then the requester, before the Workshop Manager, or the Director standing in, releases it, never whoever raised it or approved it for Quality or Engineering (ADR-094): one the Workshop Manager raised is released by the Director. A data pack index is signed off by a Quality Engineer alone, or the Director standing in (ADR-077, ADR-094).
 
-**Where:** `modules/quality/concession-approvals.ts`, `modules/quality/data-pack-index.service.ts`, `ADR-062`, `ADR-071`
+**Where:** `modules/quality/concession-approvals.ts`, `modules/quality/data-pack-index.service.ts`, `ADR-062`, `ADR-077`, `ADR-094`
 
 ### SOD-12: Slips issued to oneself are flagged
 
@@ -980,9 +981,16 @@ A project has a project number (its key), name, code, status, manager (a user), 
 
 ### PRJ-02: Who manages projects
 
-Store controller, buyer, Sales and Admin.
+Store controller, buyer, Procurement Manager, Sales, Project Manager, Director and Admin.
 
-**Where:** `shared/permissions.ts`
+- A project's manager is named only from the Project Manager, Director and Admin roles (400 otherwise), checked with the project's row held (ADR-093).
+- Someone managing an open project keeps one of those roles until it is handed on (409 otherwise).
+- Managers named before the rule keep their projects; check:project-managers lists them, read-only.
+- The project form offers only those who may be named, and keeps the manager as it stands.
+
+**Where:** `shared/permissions.ts`, `shared/project-managers.ts`, `frontend pages/Projects.tsx (only the tests named)`, `ADR-093`
+
+**Tested by** (traced by hand): `project-manager-role.real-http.test.ts`, `frontend src/pages/ProjectsManagerField.test.tsx`
 
 ### PRJ-03: Closing a project only when clear
 
@@ -1099,9 +1107,11 @@ Each step lists the workers and contractors who will do it, each with planned ho
 
 ### SCH-09: Who changes schedules
 
-Only the project's manager, or a holder of manage:project_schedule (Admin), changes a project's schedules. Everyone signed in can see them. Each change is audited with the schedule locked.
+Only the project's manager, or a holder of manage:project_schedule (Admin, and the Director and the Workshop Manager standing in, ADR-093), changes a project's schedules. Everyone signed in can see them. Each change is audited with the schedule locked, and a change by anyone but the manager is marked as standing in.
 
-**Where:** `modules/operations/project-schedule.service.ts:311-313`
+**Where:** `modules/operations/project-schedule.service.ts (projectFor, audit)`, `ADR-093`
+
+**Tested by** (traced by hand): `project-manager-role.real-http.test.ts`
 
 ## SUP: Suppliers
 
@@ -1275,7 +1285,8 @@ Draft, Pending approval, Approved, Partly received, Received, Closed; or Cancell
 
 By value in rand excluding VAT: a project order under R200 000 needs the Procurement Manager; at or above it, the Procurement Manager then the Director. A Stores order of any value needs the Procurement Manager.
 
-- The CEO or Workshop Manager may sign either step of a project order in place of the usual signer; the Workshop Manager may sign a Stores order. The signature records a stand-in.
+- The CEO or Workshop Manager may sign either step of a project order in place of the usual signer; the Workshop Manager may sign a Stores order. The Director may sign the Procurement Manager's step of either kind, never both signatures of one order (ADR-092). The signature records a stand-in.
+- Nobody signs an order they raised: one the Procurement Manager raises is signed by another Procurement Manager or a stand-in (ADR-091).
 - Every line must be priced first.
 - An order in another currency is converted at the rate locked when it was submitted; rates are dated, and one older than 30 days is called out. With no rate set, it can't be signed.
 - Admin signs only by holding a signing role.
@@ -1554,7 +1565,7 @@ When the ordinary day starts, every active worker and contractor with a trade ge
 
 The worker signs in, on a phone or otherwise, and enters hours on each job and whether it is finished. They send it, and can take it back until it is decided.
 
-- Only a project's manager or an Admin gives out work; a worker can't add or remove work on their own card (PR #244, ADR-074).
+- Only a project's manager or an Admin gives out work, or the Director or the Workshop Manager standing in (ADR-093); a worker can't add or remove work on their own card (PR #244, ADR-074).
 - A card with nothing on it can be sent; its hours are unallocated.
 - A job needs a reason only if it took longer than planned, from the first minute over; a day that runs past midnight or the overtime hours needs one reason of its own, why the day ran late (PR #246).
 - From the day job cards start, no hours are recorded without a card (409).
@@ -1566,7 +1577,7 @@ The worker signs in, on a phone or otherwise, and enters hours on each job and w
 
 ### JC-03: Weekends and closed days
 
-There is no card in the morning on a weekend or closed day. The project's manager gives out weekend or holiday work on the project page: a day and the hours of people on a step's crew. Their cards go out when that day begins, and are approved like any other.
+There is no card in the morning on a weekend or closed day. The project's manager, or the Director or Workshop Manager standing in, gives out weekend or holiday work on the project page: a day and the hours of people on a step's crew. Their cards go out when that day begins, and are approved like any other.
 
 **Where:** `modules/project-control/job-card.service.ts (setDayOffWork, giveOutDayOffWork)`, `PUT /project-steps/:id/day-off-work`, `day_off_work`, `ADR-074`
 
@@ -1632,7 +1643,7 @@ A day recorded without a job card is approved only once HR's clock times are in 
 
 ### JC-11: The server decides whose work a person sees
 
-Who is busy, everyone's days and timesheets go to those who see the workload (Supervisor, Workshop Manager, Director, CEO, Timekeeper, Admin). A project's manager, while one of theirs is open, sees who is busy without clock times or overtime. Anyone else with a job card sees only their own week, whoever they ask for; a client's person is refused.
+Who is busy, everyone's days and timesheets go to those who see the workload (Supervisor, Workshop Manager, Director, CEO, Timekeeper, Admin); the Project Manager sees who is busy without clock times, overtime or timesheets (ADR-093). A project's manager, while one of theirs is open, sees who is busy without clock times or overtime. Anyone else with a job card sees only their own week, whoever they ask for; a client's person is refused.
 
 - One answer, workloadScope, used by every route that returns people's work.
 - A crew's names and hours go only to those who see who is busy, whoever plans the project, and the person themselves; others see how many people and the total.
@@ -1700,7 +1711,7 @@ An approved plan is never edited. A revision, with a reason, is a draft beside t
 NCRs, concessions, technical queries, Certificates of Conformance, documents, requests for inspection, Dimensional Inspection Reports and pressure tests, each with its form's fields, the step it concerns, the index item it is filed under, its files and every step it went through.
 
 - NCR: Open, Corrected, Closed by the Quality Engineer only when effective and the originator satisfied, else back to Open.
-- Concession: raised by a Quality Engineer and approved on screen row by row, then released by the Workshop Manager; or rejected with reasons (ADR-062, ADR-069).
+- Concession: raised by a Quality Engineer, or the Workshop Manager or the Director for Quality, and approved on screen row by row, then released by the Workshop Manager, or by the Director when the Workshop Manager raised it; or rejected with reasons (ADR-062, ADR-069, ADR-094).
 - Technical query: answered and closed by the Quality Engineer.
 - COC: issued by the Quality Engineer against the approved plan, one for each scope if needed (ADR-068).
 - Any record may be withdrawn with a reason: by whoever raised it while open, by the Quality Engineer at any time.
@@ -1716,13 +1727,14 @@ Record files and signed copies are PDF, JPEG or PNG of at most 10 MB, recognised
 
 ### QC-07: The data pack index
 
-Each project's index is drafted from the built-in default, edited for the job, and signed off on screen: by Quality, which locks it, then by the Workshop Manager or Director, a different person. Each sign-off keeps a fingerprint of the items.
+Each project's index is drafted from the built-in default, edited for the job, and signed off on screen by a Quality Engineer alone, or the Director standing in, which signs it (ADR-077, ADR-094). The sign-off keeps a fingerprint of the items.
 
-- The Workshop may send it back with what to change.
+- There is no Workshop sign-off or send-back; Workshop sign-offs given before are kept but not printed.
+- Signed only once every applicable item has a record filed (ADR-083).
 - A stamped scan may still be uploaded for a client who asks.
 - A change after signing is a revision.
 
-**Where:** `modules/quality/data-pack-index.service.ts`, `data_pack_index_sign_offs`, `ADR-053`, `ADR-071`
+**Where:** `modules/quality/data-pack-index.service.ts`, `data_pack_index_sign_offs`, `ADR-053`, `ADR-071`, `ADR-077`, `ADR-094`
 
 ### QC-08: The data pack, generated and approved
 
@@ -1735,7 +1747,7 @@ The Quality Engineer generates each version as one PDF from the signed index, th
 
 ### QC-09: Who sees and does what
 
-view:quality: Quality Engineer, Workshop Manager, Director, CEO and Admin; a project's own manager sees its plan without it, and a client's person sees the plans they were given. manage:quality (Quality Engineer) drafts, revises, records, indexes, generates and approves packs; contribute:quality (Workshop Manager) drafts plans and raises records.
+view:quality: Quality Engineer, Workshop Manager, Director, CEO and Admin; a project's own manager sees its plan without it, and a client's person sees the plans they were given. manage:quality (Quality Engineer, Director) drafts, revises, records, indexes, generates and approves packs; contribute:quality (Workshop Manager, Director) drafts plans and raises records.
 
 - The service also checks the role for each sign-off and record action.
 
@@ -1757,9 +1769,10 @@ The Workshop Manager or a Quality Engineer asks for an inspection of a step: the
 
 ### QC-12: Inspection reports measured on screen
 
-The Quality Engineer prepares a Dimensional Inspection Report from a request and enters readings, each In or Out against its tolerance, else Pass or Fail. Submitting rejects a part with any row out and raises its NCR.
+The Quality Engineer, or the Workshop Manager or the Director for Quality (ADR-094), prepares a Dimensional Inspection Report from a request and enters readings, each In or Out against its tolerance, else Pass or Fail. Submitting rejects a part with any row out and raises its NCR.
 
-- An internal report is reviewed by a Quality Engineer and approved by the Workshop Manager; an external one is done on submission.
+- An internal report is reviewed by a Quality Engineer and approved by the Workshop Manager, or the Director standing in; an external one is done on submission.
+- Never approved by whoever prepared or reviewed it, and never reviewed by whoever prepared it standing in (ADR-094).
 
 **Where:** `modules/quality/inspection-readings.ts`, `ADR-064`
 
@@ -1771,6 +1784,18 @@ A request that ticks Pressure test takes a test sheet per item: a single or doub
 - It closes when the Workshop supervisor's signed release is uploaded, once every item has passed.
 
 **Where:** `modules/quality/cylinder-test.ts`, `ADR-065`, `ADR-067`, `ADR-072`
+
+### QC-14: Stand-ins in Quality
+
+The Director acts as the Quality Engineer and the Workshop Manager in Quality, never as the client. The Workshop Manager raises a COC, concession, inspection report or pressure test, and enters and submits a report or test, recorded and printed as "Workshop Manager, for Quality". Whoever raised a concession doesn't release it, though they give its requester's approval, and whoever prepared or reviewed a report doesn't approve it: another eligible Workshop Manager or the Director does. A person signs one column of a step.
+
+- A plan the Director approves without the Workshop Manager's role is recorded as approved standing in; their column A or B, index sign-off, decisions on a concession's Quality, Engineering or release row (never the requester's), report reviews and approvals and section changes are marked standingIn in the audit log.
+- The certificate of a pressure test stays signed by hand by two people and names a stand-in's role: certified by whoever issued it ("Workshop Manager, for Quality" or "Director, for Quality" standing in), released by the Workshop Manager, or by the Director when the Workshop Manager certified it.
+- Putting migration 126 back after its rollback marks the Director's plan approvals again, from the audit log.
+
+**Where:** `modules/quality/quality-roles.ts`, `modules/quality/step-evidence.ts`, `modules/quality/concession-approvals.ts`, `ADR-094`
+
+**Tested by** (traced by hand): `director-in-quality.real-http.test.ts`, `cylinder-tests.real-http.test.ts`, `frontend src/pages/QualityRecords.test.tsx`, `frontend src/lib/quality.test.ts`
 
 ## SET: Settings
 
@@ -2006,7 +2031,7 @@ The store controller works through the defaults the import took on the Data to c
 | NCR | Open → Corrected → Closed | Back to Open if not effective; Withdrawn with a reason. |
 | Concession | Pending → Approved | Rejected with reasons, or Withdrawn. Approved once every row is signed and it is released. |
 | Request for inspection | Open → Closed | Closes once every report it asks for is closed; Withdrawn with a reason. |
-| Data pack index | Draft → Signed → Superseded | Signed off by Quality (which locks it), then by the Workshop, who may send it back; changed after that only by a revision. |
+| Data pack index | Draft → Signed → Superseded | Signed off by a Quality Engineer alone, or the Director standing in, which signs it (ADR-077, ADR-094); changed after that only by a revision. |
 | Data pack | Draft → Approved → Superseded | Each version generated; only the latest, complete one is approved. |
 | Data exception | Open → Confirmed or Fixed | Closed once; never deleted. |
 

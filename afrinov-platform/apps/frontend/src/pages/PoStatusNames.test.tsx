@@ -11,7 +11,7 @@ vi.mock('../api/client', () => ({
 }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: ['PROCUREMENT'] } }) }));
 
-const { PurchaseOrderDetail, barSteps, shortName, stepActors, stepLine, stepRole, waitingOn } = await import('./PurchaseOrderDetail');
+const { PurchaseOrderDetail, barSteps, holdsStep, receivedByLine, shortName, standsInForStep, stepActors, stepLine, stepRole, waitingOn } = await import('./PurchaseOrderDetail');
 const { ToastProvider } = await import('../components/Toast');
 
 const entry = (action: string, before: string | null, after: string, actorName: string | null, createdAt: string, actorId: string | null = 'u') => ({
@@ -55,6 +55,31 @@ describe('stepActors', () => {
     ]);
     expect(actors.DRAFT?.label).toBe('A removed user');
     expect(actors.PENDING_APPROVAL?.label).toBe('System');
+  });
+});
+
+describe('holdsStep', () => {
+  it("counts the Procurement Manager as the order's own raiser on both kinds, as the buyer and the store are (ADR-091)", () => {
+    for (const step of ['DRAFT', 'PENDING_APPROVAL', 'CLOSED'] as const) {
+      expect(holdsStep(step, ['PROCUREMENT_MANAGER'], 'projects')).toBe(true);
+      expect(holdsStep(step, ['PROCUREMENT_MANAGER'], 'stores')).toBe(true);
+      expect(holdsStep(step, ['PROCUREMENT'], 'stores')).toBe(false);
+      expect(holdsStep(step, ['WORKSHOP_MANAGER'], 'projects')).toBe(false);
+    }
+    // Receiving stays the store's.
+    expect(holdsStep('RECEIVED', ['PROCUREMENT_MANAGER'], 'stores')).toBe(false);
+  });
+
+  it('shows the Director as standing in, never as the role they stand in for (ADR-092)', () => {
+    for (const step of ['DRAFT', 'CLOSED', 'RECEIVED'] as const) {
+      expect(holdsStep(step, ['DIRECTOR'], 'stores')).toBe(false);
+      expect(standsInForStep(step, ['DIRECTOR'], 'stores')).toBe(true);
+    }
+    expect(standsInForStep('RECEIVED', ['DIRECTOR', 'STORE_CONTROLLER'])).toBe(false);
+    expect(standsInForStep('RECEIVED', ['CEO'])).toBe(false);
+    expect(receivedByLine({ id: 'd', name: 'Sipho Dlamini', email: 'd@example.com', roles: ['DIRECTOR'] })).toEqual({ text: 'Sipho Dlamini (standing in for the Store Controller)', title: 'Sipho Dlamini (standing in)' });
+    const actors = stepActors([{ id: 'h', action: 'PO_CLOSE', createdAt: '2026-12-01T08:00:00Z', actorId: 'd', actorName: 'Sipho Dlamini', actorRoles: ['DIRECTOR'], before: { status: 'RECEIVED' }, after: { status: 'CLOSED' } }] as never, 'stores');
+    expect(actors.CLOSED).toMatchObject({ holds: true, label: expect.stringMatching(/\(standing in\)$/) });
   });
 });
 

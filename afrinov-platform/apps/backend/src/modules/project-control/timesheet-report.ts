@@ -48,6 +48,8 @@ export interface TimesheetRow {
   /** Who approved it or sent it back, and the day. */
   decidedBy: string | null;
   decidedOn: string | null;
+  /** They stood in for the Workshop Manager (ADR-090); null when not known. */
+  decidedStandIn: boolean | null;
   /** Why it was sent back, or why it can't be approved yet. */
   note: string | null;
 }
@@ -75,10 +77,17 @@ const paidOf = (s: Small): TimeSplit | null => (s.clock ? paidSplit(s.clock, s.r
 const stepText = (s: { name: string; schedule: { projectNumber: string } }) => `${s.schedule.projectNumber} ${s.name}`;
 
 /** Who decided, on those where a decision stands: a timesheet sent again waits for a new one. */
-function decisionOf(status: JobCardStatus, r: { decidedBy: { name: string } | null; decidedAt: Date | null }) {
+function decisionOf(status: JobCardStatus, r: { decidedBy: { name: string } | null; decidedAt: Date | null; decidedStandIn: boolean | null }) {
   const stands = status === 'APPROVED' || status === 'RETURNED';
-  return { decidedBy: stands ? r.decidedBy?.name ?? null : null, decidedOn: stands && r.decidedAt ? saDayOf(r.decidedAt) : null };
+  return {
+    decidedBy: stands ? r.decidedBy?.name ?? null : null,
+    decidedOn: stands && r.decidedAt ? saDayOf(r.decidedAt) : null,
+    decidedStandIn: stands ? r.decidedStandIn : null,
+  };
 }
+
+/** The decider as the Excel names them. */
+const deciderText = (r: Pick<TimesheetRow, 'decidedBy' | 'decidedStandIn'>) => (r.decidedBy ? `${r.decidedBy}${r.decidedStandIn ? ' (standing in)' : ''}` : '');
 
 /** These days in full: what was worked on, who decided and why. */
 async function rowsOf(small: readonly Small[], now: TimeRules): Promise<TimesheetRow[]> {
@@ -118,7 +127,7 @@ async function rowsOf(small: readonly Small[], now: TimeRules): Promise<Timeshee
     if (s.kind !== 'DAY') {
       const clocked = s.kind === 'CLOCK' && s.clock;
       return [{
-        ...shared, work: [], minutes: 0, provisional: false, decidedBy: null, decidedOn: null,
+        ...shared, work: [], minutes: 0, provisional: false, decidedBy: null, decidedOn: null, decidedStandIn: null,
         unallocatedMinutes: clocked ? atWorkMinutes(clocked, now) : null, note: clocked ? 'Clocked in, with no job card' : null,
       }];
     }
@@ -209,7 +218,7 @@ export async function timesheetXlsx(report: TimesheetReport): Promise<Buffer> {
   for (const r of report.rows) {
     const row = list.addRow([
       r.workDate, r.recipient.name, r.recipient.trade ?? '', r.status ? STATUS_TEXT[r.status] : r.absence ? ABSENCE_TEXT[r.absence] : 'No job card', r.work.map((w) => `${w.what}: ${Number((w.minutes / 60).toFixed(2))} h`).join('\n'),
-      r.minutes / 60, r.unallocatedMinutes === null ? null : r.unallocatedMinutes / 60, r.provisional ? 'Provisional' : '', r.clock?.in ?? '', r.clock ? r.clock.out ?? 'None' : '', r.paidMinutes === null ? null : r.paidMinutes / 60, ...splitCells(r.paid), r.decidedBy ?? '', r.decidedOn ?? '', r.note ?? '',
+      r.minutes / 60, r.unallocatedMinutes === null ? null : r.unallocatedMinutes / 60, r.provisional ? 'Provisional' : '', r.clock?.in ?? '', r.clock ? r.clock.out ?? 'None' : '', r.paidMinutes === null ? null : r.paidMinutes / 60, ...splitCells(r.paid), deciderText(r), r.decidedOn ?? '', r.note ?? '',
     ]);
     row.alignment = { wrapText: true, vertical: 'top' };
     for (const c of [6, 7, 11, 12, 13, 14, 15, 16, 17]) row.getCell(c).numFmt = HOURS;

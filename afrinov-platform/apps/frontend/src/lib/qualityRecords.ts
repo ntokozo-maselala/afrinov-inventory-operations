@@ -1,5 +1,6 @@
 // A project's quality records (ADR-051): their shapes as the API returns them,
 // their words, and who may do what with them, as the server decides it.
+import { forQualityLabel, qualityRoles } from './quality';
 
 export type RecordKind = 'NCR' | 'CONCESSION' | 'TECHNICAL_QUERY' | 'COC' | 'DOCUMENT' | 'INSPECTION_REPORT' | 'INSPECTION_REQUEST' | 'CYLINDER_TEST';
 export type RecordStatus = 'OPEN' | 'CORRECTED' | 'CLOSED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'ANSWERED' | 'ISSUED' | 'FILED' | 'WITHDRAWN';
@@ -188,7 +189,7 @@ const EVENT_LABEL: Record<string, string> = {
 export const eventLabel = (action: string, data: unknown) => {
   // ADR-084: a pressure test's certificate, by its number and the role it was issued in.
   const certificate = (data as { certificate?: string } | null)?.certificate;
-  if (action === 'ISSUE' && certificate) return `Certificate ${certificate} issued${(data as { as?: string }).as === 'WORKSHOP_MANAGER' ? ' by the Workshop Manager, for Quality' : ''}`;
+  if (action === 'ISSUE' && certificate) { const by = forQualityLabel((data as { as?: string }).as); return `Certificate ${certificate} issued${by ? ` by the ${by}` : ''}`; }
   const as = (data as { as?: string } | null)?.as;
   const file = (data as { fileName?: string } | null)?.fileName;
   const report = (data as { report?: string } | null)?.report;
@@ -197,7 +198,8 @@ export const eventLabel = (action: string, data: unknown) => {
 };
 
 type User = { id?: string; roles?: string[] } | null | undefined;
-const rolesOf = (user: User) => (user?.roles ?? []).map((r) => r.toUpperCase());
+// ADR-094: the Director acts as the Quality Engineer and the Workshop Manager, as on the server.
+const rolesOf = (user: User) => qualityRoles(user?.roles);
 
 /**
  * The rows of a pending concession this person may approve now, as the server decides it (concession-approvals.ts):
@@ -213,6 +215,8 @@ export function concessionRowsFor(record: QualityRecord, user: User): Concession
     if (row === 'QUALITY') return roles.includes('QUALITY_ENGINEER') && given.ENGINEERING?.byId !== user.id;
     if (row === 'ENGINEERING') return roles.includes('QUALITY_ENGINEER') && given.QUALITY?.byId !== user.id;
     if (row === 'REQUESTER') return record.createdBy.id === user.id;
+    // ADR-094: nobody releases what they raised or approved; the Director releases one the Workshop Manager raised.
+    if (record.createdBy.id === user.id || given.QUALITY?.byId === user.id || given.ENGINEERING?.byId === user.id) return false;
     return roles.includes('WORKSHOP_MANAGER') && !!given.QUALITY && !!given.ENGINEERING && !!given.REQUESTER;
   });
 }
@@ -227,7 +231,8 @@ export function concessionRejectRow(record: QualityRecord, user: User): Concessi
     if (!given.QUALITY) return 'QUALITY';
     if (!given.ENGINEERING) return 'ENGINEERING';
   }
-  return roles.includes('WORKSHOP_MANAGER') && !given.RELEASE ? 'RELEASE' : null;
+  // ADR-094: whoever raised it withdraws it rather than rejecting it at release.
+  return roles.includes('WORKSHOP_MANAGER') && !given.RELEASE && record.createdBy.id !== user?.id ? 'RELEASE' : null;
 }
 
 /** What this person may do with a record, as the server decides it (quality-record.service.ts). */
@@ -246,8 +251,15 @@ export function recordActions(record: QualityRecord, user: User) {
   const report = record.kind === 'INSPECTION_REPORT';
   const onPaper = report && record.files.some((f) => f.signedCopy);
   const internal = record.fields.variant !== 'EXTERNAL';
-  const reviewed = !!(record.fields.signatures as Record<string, unknown> | undefined)?.REVIEWED;
+  const signatures = (record.fields.signatures ?? {}) as Record<string, { byId?: string } | undefined>;
+  const reviewed = !!signatures.REVIEWED;
   const pending = report && record.status === 'PENDING';
+  // ADR-094: the Workshop Manager, or the Director, raises and enters Quality's records standing in, "for Quality";
+  // whoever prepared or reviewed a report doesn't approve it, and one who prepared it standing in doesn't review it.
+  const forQuality = qe || wm;
+  const prepared = !!user?.id && signatures.CREATED?.byId === user.id;
+  const reviewedByMe = !!user?.id && signatures.REVIEWED?.byId === user.id;
+  const preparedStandingIn = record.fields.preparedAs === 'WORKSHOP_MANAGER' || record.fields.preparedAs === 'DIRECTOR';
   return {
     correct: record.kind === 'NCR' && record.status === 'OPEN' && (qe || wm),
     closeNcr: record.kind === 'NCR' && record.status === 'CORRECTED' && qe,
@@ -261,30 +273,29 @@ export function recordActions(record: QualityRecord, user: User) {
     uploadSigned: (qe || wm) && ((SIGNED_FORMS.includes(record.kind) && record.status === 'ISSUED') || (cylinder && record.status === 'CLOSED' && !!record.fields.certificate)),
     // ADR-084: the handwritten sheet of the attempt being entered, uploaded while the test is open.
     uploadSheet: cylinder && record.status === 'OPEN' && (qe || wm),
-    enterCylinder: cylinder && record.status === 'OPEN' && qe,
-    sendBackCylinder: cylinder && record.status === 'PENDING' && qe,
+    enterCylinder: cylinder && record.status === 'OPEN' && forQuality,
+    sendBackCylinder: cylinder && record.status === 'PENDING' && forQuality,
     // ADR-084: the certificate, by the Quality Engineer or the Workshop Manager standing in, once every item has passed.
     issueCertificate: cylinder && record.status === 'PENDING' && (qe || wm),
     closeReport: report && record.status === 'OPEN' && qe && onPaper,
-    measure: report && record.status === 'OPEN' && qe && !onPaper,
-    review: pending && internal && !reviewed && qe,
-    approveReport: pending && internal && reviewed && wm,
+    measure: report && record.status === 'OPEN' && forQuality && !onPaper,
+    review: pending && internal && !reviewed && qe && !(prepared && preparedStandingIn),
+    approveReport: pending && internal && reviewed && wm && !prepared && !reviewedByMe,
     sendBack: pending && (reviewed ? wm : qe || wm),
     closeQuery: record.kind === 'TECHNICAL_QUERY' && record.status === 'ANSWERED' && qe,
     withdraw: record.status !== 'WITHDRAWN' && !(record.kind === 'INSPECTION_REQUEST' && reportLive) && (qe || (own && (open || record.status === 'FILED'))),
-    prepareReport: record.kind === 'INSPECTION_REQUEST' && record.status === 'OPEN' && qe && !reportLive,
-    prepareKinds: record.kind === 'INSPECTION_REQUEST' && record.status === 'OPEN' && qe ? (record.reportsAsked ?? ['INSPECTION_REPORT']).filter((k) => !live.includes(k)) : [],
+    prepareReport: record.kind === 'INSPECTION_REQUEST' && record.status === 'OPEN' && forQuality && !reportLive,
+    prepareKinds: record.kind === 'INSPECTION_REQUEST' && record.status === 'OPEN' && forQuality ? (record.reportsAsked ?? ['INSPECTION_REPORT']).filter((k) => !live.includes(k)) : [],
     addFiles: record.status !== 'WITHDRAWN' && (qe || wm),
     removeFile: (uploaderId: string) => (open || record.status === 'FILED') && (qe || uploaderId === user?.id),
   };
 }
 
-/** Who raises which kind: a concession, a COC and the reports the Quality Engineer (ADR-069), the rest either, a request for inspection included (ADR-070). */
+/** Who raises which kind: every kind the Quality Engineer, or the Workshop Manager or the Director standing in "for Quality" (ADR-094). */
 export function kindsRaisedBy(user: User): RecordKind[] {
   const roles = rolesOf(user);
   const qe = roles.includes('QUALITY_ENGINEER');
   const wm = roles.includes('WORKSHOP_MANAGER');
   if (!qe && !wm) return [];
-  // ADR-069: a concession request is the Quality Engineer's to raise.
-  return ['NCR', ...(qe ? ['CONCESSION' as const] : []), 'TECHNICAL_QUERY', 'DOCUMENT', 'INSPECTION_REQUEST', ...(qe ? ['INSPECTION_REPORT' as const, 'CYLINDER_TEST' as const, 'COC' as const] : [])];
+  return ['NCR', 'CONCESSION', 'TECHNICAL_QUERY', 'DOCUMENT', 'INSPECTION_REQUEST', 'INSPECTION_REPORT', 'CYLINDER_TEST', 'COC'];
 }

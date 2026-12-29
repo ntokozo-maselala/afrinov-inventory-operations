@@ -49,8 +49,9 @@ export const PermissionCode = {
   // Completing, cancelling or archiving a project: Admin, or the project's own
   // manager without it (system audit E3).
   CloseProject: 'close:project',
-  // Changing any project's schedules and steps (ADR-032). Admin only for now: a
-  // project's own manager changes that project's without it.
+  // Changing any project's schedules and steps, and giving out its work (ADR-032):
+  // Admin, and the Director and the Workshop Manager standing in for an absent
+  // Project Manager (ADR-093). A project's own manager changes that project's without it.
   ManageProjectSchedule: 'manage:project_schedule',
   ManageRecipients: 'manage:recipients',
   ManageSettings: 'manage:settings',
@@ -102,6 +103,15 @@ export const PermissionCode = {
 export type PermissionCodeValue = (typeof PermissionCode)[keyof typeof PermissionCode];
 
 export const ALL_PERMISSION_CODES: PermissionCodeValue[] = Object.values(PermissionCode);
+
+/**
+ * What the Director doesn't hold (ADR-092): Admin's own, kept apart by the
+ * owner: users, settings and the audit log. Quality's work came to them with
+ * its role checks (ADR-094, migration 126).
+ */
+export const DIRECTOR_LEAVES: readonly PermissionCodeValue[] = [
+  PermissionCode.ManageUsers, PermissionCode.ManageSettings, PermissionCode.ViewAuditLog,
+];
 
 export const RolePermissions: Record<string, PermissionCodeValue[]> = {
   ADMIN: [
@@ -163,15 +173,29 @@ export const RolePermissions: Record<string, PermissionCodeValue[]> = {
   // View only: orders are signed by the roles below (po-approval.ts).
   APPROVER: [PermissionCode.ViewPurchaseOrder, PermissionCode.ViewReports],
   // These open the orders they sign. Who signs which order is decided in po-approval.ts.
-  PROCUREMENT_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewReports],
-  DIRECTOR: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ApproveSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports,
-    // Project Control (ADR-060): budgets and spend, accepting a budget, and standing in to approve a day.
-    PermissionCode.ViewProjectBudget, PermissionCode.AcceptProjectBudget, PermissionCode.ApproveTime, PermissionCode.ViewTime, PermissionCode.ViewWorkload],
+  PROCUREMENT_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewReports,
+    // All of Procurement, the buyer's work included (migration 122): never signing an order they raised.
+    PermissionCode.CreateMaterial, PermissionCode.EditUnitCost, PermissionCode.CreateSupplier, PermissionCode.EditSupplier,
+    PermissionCode.CreatePurchaseOrder, PermissionCode.SubmitPurchaseOrder, PermissionCode.CancelPurchaseOrder, PermissionCode.ClosePurchaseOrder,
+    PermissionCode.ManageProjects,
+    // Raises Stores orders too, signed then by the Workshop Manager standing in.
+    PermissionCode.OrderStoresStock,
+    // Sees deliveries; booking stock in (receive:inventory) stays with the store.
+    PermissionCode.ViewGoodsReceipt],
+  // The Director stands in for every role (ADR-092, migration 123): every permission but Admin's own and,
+  // until the quality branch is in, Quality's work. Duties kept to a role read stand-ins.ts as well.
+  DIRECTOR: ALL_PERMISSION_CODES.filter((c) => !DIRECTOR_LEAVES.includes(c)),
   CEO: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewSalesRfq, PermissionCode.ViewQuality, PermissionCode.ViewReports,
     PermissionCode.ViewProjectBudget, PermissionCode.ViewTime, PermissionCode.ViewWorkload],
   WORKSHOP_MANAGER: [PermissionCode.ApprovePurchaseOrder, PermissionCode.ApproveProjectIssue, PermissionCode.ApproveStoresOrder, PermissionCode.ViewPurchaseOrder, PermissionCode.ManageLabourRates, PermissionCode.ViewQuality, PermissionCode.ContributeQuality, PermissionCode.ViewReports,
     // Records the crew's days, and approves those a timekeeper recorded (ADR-060).
-    PermissionCode.RecordTime, PermissionCode.ApproveTime, PermissionCode.ViewTime, PermissionCode.ViewWorkload],
+    PermissionCode.RecordTime, PermissionCode.ApproveTime, PermissionCode.ViewTime, PermissionCode.ViewWorkload,
+    // Stands in for an absent Project Manager (ADR-093): any project's schedule and work, not its money or closing.
+    PermissionCode.ManageProjectSchedule],
+  // Runs the projects they are named on (ADR-093). Across all projects: setting them up, who is busy, every
+  // order with its prices, quality and reports. Budget, schedule, work and closing stay with being named on one.
+  // Approves nothing: the Workshop Manager keeps time, project issues and quality plans.
+  PROJECT_MANAGER: [PermissionCode.ManageProjects, PermissionCode.ViewWorkload, PermissionCode.ViewPurchaseOrder, PermissionCode.ViewQuality, PermissionCode.ViewReports],
   // Owns each project's Quality Control Plan (ADR-049): drafts it, and signs its column B (ADR-061).
   QUALITY_ENGINEER: [PermissionCode.ViewQuality, PermissionCode.ManageQuality, PermissionCode.ViewReports],
   // A client's person (ADR-061): no permissions. They see the plans of the projects an Admin gives them and sign

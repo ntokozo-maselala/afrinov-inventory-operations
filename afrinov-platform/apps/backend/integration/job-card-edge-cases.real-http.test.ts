@@ -528,19 +528,21 @@ describe('Job cards on a real working day', () => {
     expect(await prisma.jobCard.count({ where: { workDate: new Date(sat) } })).toBe(0);
   });
 
-  it("only the project's manager or Admin gives out weekend work", async () => {
+  it("only the project's manager, Admin or a stand-in gives out weekend work", async () => {
     const w = await worker();
     const j = await job([{ name: 'A', crew: [{ recipientId: w.id, plannedHours: 8 }] }]);
     const body = { workDate: '2030-01-05', people: [{ recipientId: w.id, hours: 4 }] };
     const give = (api: Api) => api<Err & { steps: Array<{ name: string; dayOffWork: object[] }> }>('PUT', `/project-steps/${j.step('A')}/day-off-work`, body);
-    // Their own person, the Workshop Manager of another job, HR and the Timekeeper: none may (I-2).
-    for (const api of [w.api, wm, hr, timekeeper]) expect((await give(api)).status).toBe(403);
+    // Their own person, HR and the Timekeeper: none may (I-2).
+    for (const api of [w.api, hr, timekeeper]) expect((await give(api)).status).toBe(403);
     const pm = await user(`pm${++n}`, 'VIEWER');
     await prisma.project.update({ where: { projectNumber: j.projectNumber }, data: { managerId: pm.id } });
     const res = await give(pm.api);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.steps[0]!.dayOffWork).toEqual([expect.objectContaining({ workDate: '2030-01-05', recipientId: w.id, hours: '4.00' })]);
     expect((await give(admin)).status).toBe(200);
+    // The Workshop Manager stands in for an absent Project Manager (ADR-093).
+    expect((await give(wm)).status).toBe(200);
   });
 
   it('taking someone off a crew waits for cards going out', async () => {

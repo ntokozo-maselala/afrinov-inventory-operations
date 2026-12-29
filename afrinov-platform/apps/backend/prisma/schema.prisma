@@ -44,6 +44,8 @@ enum RoleName {
   HR
   // Sees everyone's job cards, timesheets and who is busy, and changes nothing (ADR-074).
   SUPERVISOR
+  // Runs the projects they are named on, follows every project's orders with prices, and approves nothing (ADR-093).
+  PROJECT_MANAGER
   // A client's person: signs column C of the plans of the projects they are given, and sees nothing else (ADR-061).
   CLIENT
 }
@@ -627,6 +629,8 @@ model Timesheet {
   // The last approval, return or reopening.
   decidedById   String?         @map("decided_by_id")
   decidedAt     DateTime?       @map("decided_at")
+  // The decider stood in for the Workshop Manager (ADR-090, migration 121); null when decided before it was kept.
+  decidedStandIn Boolean?       @map("decided_stand_in")
   returnReason  String?         @map("return_reason")
   // The overtime rules the day was approved under, kept with it.
   rules         Json?
@@ -702,6 +706,9 @@ model TimesheetEvent {
   toStatus    TimesheetStatus    @map("to_status")
   reason      String?
   snapshot    Json
+  // On an approval, return or reopening: the actor stood in for the Workshop Manager (ADR-090, migration 121).
+  // Null on other steps, and on decisions made before it was kept.
+  standIn     Boolean?           @map("stand_in")
 
   timesheet Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
   actor     User      @relation("TimesheetEventActor", fields: [actorId], references: [id])
@@ -840,6 +847,9 @@ model JobCard {
   submittedAt   DateTime?     @map("submitted_at")
   decidedById   String?       @map("decided_by_id")
   decidedAt     DateTime?     @map("decided_at")
+  // The decider stood in for the Workshop Manager (ADR-090, migration 121); null when decided before it was kept,
+  // or sent back by the clock times rather than by a person deciding.
+  decidedStandIn Boolean?     @map("decided_stand_in")
   returnReason  String?       @map("return_reason")
   // Why the day ran past midnight or the overtime window, apart from its jobs' reasons (migration 106).
   lateReason    String?       @map("late_reason")
@@ -929,6 +939,8 @@ model QualityPlan {
   updatedAt         DateTime           @updatedAt @map("updated_at")
   approvedById      String?            @map("approved_by_id")
   approvedAt        DateTime?          @map("approved_at")
+  // ADR-094: approved by the Director standing in for the Workshop Manager.
+  approvedStandingIn Boolean           @default(false) @map("approved_standing_in")
   // The latest send-back by the approver, with what to change (ADR-055).
   sentBackNote      String?            @map("sent_back_note")
   sentBackById      String?            @map("sent_back_by_id")

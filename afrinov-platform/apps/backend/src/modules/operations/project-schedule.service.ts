@@ -4,7 +4,8 @@
 // A schedule is planned (PLANNING), then started (ACTIVE), which locks its
 // baseline; from then on each step carries a forecast and progress, and the
 // baseline changes only by a re-plan with a reason. Only the project's manager
-// and holders of manage:project_schedule (Admin) change a project's schedules.
+// and holders of manage:project_schedule (Admin, and the Director and the Workshop
+// Manager standing in for an absent Project Manager, ADR-093) change a project's schedules.
 // Every change is written to the audit log in the same transaction, and the
 // schedule's row is locked first, so two changes to one schedule can't
 // interleave.
@@ -343,10 +344,18 @@ async function inTx<T>(tx: Tx | undefined, fn: (tx: Tx) => Promise<T>): Promise<
   return tx ? fn(tx) : prisma.$transaction(fn);
 }
 
-async function audit(tx: Tx, actorId: string, scheduleId: string, action: string, before: unknown, after: unknown): Promise<void> {
+/**
+ * The change's audit record. Someone who isn't the project's manager is
+ * standing in for them (ADR-093: the Director, the Workshop Manager or an
+ * Admin), and the record says so.
+ */
+async function audit(tx: Tx, actor: ScheduleActor, project: Pick<ProjectRef, 'managerId'>, scheduleId: string, action: string, before: unknown, after: unknown): Promise<void> {
+  if (project.managerId !== actor.id) {
+    after = after !== null && typeof after === 'object' && !Array.isArray(after) ? { ...after, standingIn: true } : { value: after ?? null, standingIn: true };
+  }
   await tx.auditLogEntry.create({
     data: {
-      actorId,
+      actorId: actor.id,
       action,
       entityType: 'ProjectSchedule',
       entityId: scheduleId,
@@ -369,7 +378,7 @@ async function projectFor(tx: Tx, projectNumber: string, actor: ScheduleActor): 
   const project = await tx.project.findUnique({ where: { projectNumber }, select: { projectNumber: true, managerId: true, status: true, active: true } });
   if (!project) throw Errors.notFound('Project');
   if (!actor.manageAll && project.managerId !== actor.id) {
-    throw Errors.forbidden("Only the project's manager or an administrator can change its schedules.");
+    throw Errors.forbidden("Only the project's manager, someone standing in for them or an administrator can change its schedules.");
   }
   return project;
 }
@@ -516,7 +525,7 @@ export const ProjectScheduleService = {
     const project = await prisma.project.findUnique({ where: { projectNumber }, select: { managerId: true } });
     if (!project) throw Errors.notFound('Project');
     if (!actor.manageAll && project.managerId !== actor.id) {
-      throw Errors.forbidden("Only the project's manager or an administrator can change its schedules.");
+      throw Errors.forbidden("Only the project's manager, someone standing in for them or an administrator can change its schedules.");
     }
     return prisma.user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } });
   },
@@ -551,7 +560,7 @@ export const ProjectScheduleService = {
           steps: { create: steps.map((stepName, i) => ({ position: i + 1, name: stepName })) },
         },
       });
-      await audit(tx, actor.id, created.id, 'CREATE', null, { projectNumber, name, template: input.template ?? null, steps });
+      await audit(tx, actor, project, created.id, 'CREATE', null, { projectNumber, name, template: input.template ?? null, steps });
       return view(tx, created.id);
     });
   },
@@ -620,7 +629,7 @@ export const ProjectScheduleService = {
       if (Object.keys(data).length === 0) return view(tx, scheduleId);
       await tx.projectSchedule.update({ where: { id: scheduleId }, data });
       if (after.status === 'ACTIVE') await settlePlan(tx, scheduleId);
-      await audit(tx, actor.id, scheduleId, after.status ? 'STATUS' : 'UPDATE', before, after);
+      await audit(tx, actor, project, scheduleId, after.status ? 'STATUS' : 'UPDATE', before, after);
       return view(tx, scheduleId);
     });
   },
@@ -671,7 +680,7 @@ export const ProjectScheduleService = {
       const copyOf = (id: string) => created.steps.find((c) => c.position === source.steps.find((s) => s.id === id)?.position)!.id;
       await tx.projectStepLink.createMany({ data: source.steps.flatMap((s) => s.after.map((a) => ({ stepId: copyOf(s.id), afterId: copyOf(a.afterId) }))) });
       await settlePlan(tx, created.id);
-      await audit(tx, actor.id, created.id, 'NEXT_MONTH', null, { from: scheduleId, name });
+      await audit(tx, actor, project, created.id, 'NEXT_MONTH', null, { from: scheduleId, name });
       return view(tx, created.id);
     });
   },
@@ -701,7 +710,7 @@ export const ProjectScheduleService = {
       }
       await settlePlan(tx, scheduleId);
       const after = await tx.projectStep.findMany({ where: { scheduleId }, orderBy: { position: 'asc' }, include: STEP_INCLUDE });
-      await audit(tx, actor.id, scheduleId, 'REPLAN', { steps: baselines(schedule.steps) }, { reason, steps: baselines(after) });
+      await audit(tx, actor, project, scheduleId, 'REPLAN', { steps: baselines(schedule.steps) }, { reason, steps: baselines(after) });
       return view(tx, scheduleId);
     });
   },
@@ -748,7 +757,7 @@ export const ProjectScheduleService = {
       ordered.splice(position - 1, 0, { ...created, assignee: null, crew: [], after: [], dayOffWork: [] } as StepRow);
       await renumber(tx, ordered);
       await settlePlan(tx, scheduleId);
-      await audit(tx, actor.id, scheduleId, 'STEP_ADD', null, {
+      await audit(tx, actor, project, scheduleId, 'STEP_ADD', null, {
         stepId: created.id, name: created.name, position, baselineStart: iso(baselineStart), baselineEnd: iso(baselineEnd),
         phase: created.phase, after: input.after ?? [], orderId: created.orderId, reason,
       });
@@ -834,7 +843,7 @@ export const ProjectScheduleService = {
       }
 
       await settlePlan(tx, schedule.id);
-      await audit(tx, actor.id, schedule.id, 'STEP_UPDATE', { stepId, ...stepView(step, EVERYONE) }, {
+      await audit(tx, actor, project, schedule.id, 'STEP_UPDATE', { stepId, ...stepView(step, EVERYONE) }, {
         stepId, ...input, ...(moved.length ? { movedSteps: moved } : {}),
       });
       return view(tx, schedule.id);
@@ -855,7 +864,7 @@ export const ProjectScheduleService = {
       await tx.projectStep.delete({ where: { id: stepId } });
       await renumber(tx, schedule.steps.filter((s) => s.id !== stepId));
       await settlePlan(tx, schedule.id);
-      await audit(tx, actor.id, schedule.id, 'STEP_REMOVE', { stepId, ...stepView(step, EVERYONE) }, { reason });
+      await audit(tx, actor, project, schedule.id, 'STEP_REMOVE', { stepId, ...stepView(step, EVERYONE) }, { reason });
       return view(tx, schedule.id);
     });
   },
@@ -922,7 +931,7 @@ export const ProjectScheduleService = {
         // Finished, or still needing more, with no hours worked.
         || await tx.jobCardLine.count({ where: { stepId, outcome: { in: ['FINISHED', 'MORE_NEEDED'] }, card: { status: 'APPROVED' } } }) > 0);
       if (reported) await settleSteps(tx, [stepId]);
-      await audit(tx, actor.id, schedule.id, 'STEP_CREW',
+      await audit(tx, actor, project, schedule.id, 'STEP_CREW',
         { stepId, name: step.name, crew: step.crew.map((c) => ({ recipientId: c.recipientId, name: c.recipient.name, plannedHours: c.plannedHours.toFixed(2), hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null })) },
         { stepId, crew: input.crew.map((c) => ({ recipientId: c.recipientId, name: known.get(c.recipientId)!.name, plannedHours: new Prisma.Decimal(c.plannedHours).toFixed(2), hoursPerDay: c.hoursPerDay?.toFixed(2) ?? null })) });
       return view(tx, schedule.id);
@@ -988,7 +997,7 @@ export const ProjectScheduleService = {
         await tx.dayOffWork.deleteMany({ where: { stepId, ...where } });
         await tx.dayOffWork.createMany({ data: changed.filter((id) => next.has(id)).map((id) => ({ stepId, recipientId: id, workDate, minutes: next.get(id)!, setById: actor.id })) });
         const list = (of: Array<[string, number]>) => of.map(([id, minutes]) => ({ recipientId: id, name: nameOf(id), minutes }));
-        await audit(tx, actor.id, schedule.id, 'DAY_OFF_WORK',
+        await audit(tx, actor, project, schedule.id, 'DAY_OFF_WORK',
           { stepId, name: step.name, workDate: name, people: list([...before].map(([id, w]) => [id, w.minutes])) },
           { stepId, workDate: name, people: list([...next]) });
       }
@@ -1027,7 +1036,7 @@ export const ProjectScheduleService = {
         update: { plannedHours: Prisma.Decimal.max(planned, withRework), leftMinutes },
       });
       await settleSteps(tx, [stepId]);
-      await audit(tx, actor.id, schedule.id, 'STEP_REWORK', { stepId, name: step.name }, { stepId, recipientId: input.recipientId, name: p.name, hours: input.hours, reason });
+      await audit(tx, actor, project, schedule.id, 'STEP_REWORK', { stepId, name: step.name }, { stepId, recipientId: input.recipientId, name: p.name, hours: input.hours, reason });
       return view(tx, schedule.id);
     });
   },
@@ -1048,7 +1057,7 @@ export const ProjectScheduleService = {
         where: { id: scheduleId },
         data: why === null ? { atRiskReason: null, atRiskAt: null, atRiskById: null } : { atRiskReason: why, atRiskAt: new Date(), atRiskById: actor.id },
       });
-      await audit(tx, actor.id, scheduleId, why === null ? 'AT_RISK_CLEARED' : 'AT_RISK', { atRiskReason: before.atRiskReason }, { atRiskReason: why });
+      await audit(tx, actor, project, scheduleId, why === null ? 'AT_RISK_CLEARED' : 'AT_RISK', { atRiskReason: before.atRiskReason }, { atRiskReason: why });
       return view(tx, scheduleId);
     });
   },
@@ -1062,7 +1071,7 @@ export const ProjectScheduleService = {
     const project = await prisma.project.findUnique({ where: { projectNumber }, select: { managerId: true } });
     if (!project) throw Errors.notFound('Project');
     if (!actor.manageAll && project.managerId !== actor.id) {
-      throw Errors.forbidden("Only the project's manager or an administrator can change its schedules.");
+      throw Errors.forbidden("Only the project's manager, someone standing in for them or an administrator can change its schedules.");
     }
     const people = await prisma.recipient.findMany({
       where: { active: true, type: { in: [...CREW_TYPES] } },

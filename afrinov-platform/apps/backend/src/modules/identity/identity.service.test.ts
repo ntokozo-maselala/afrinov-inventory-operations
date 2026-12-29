@@ -12,6 +12,8 @@ const db = {
   roles: new Map<string, Role>(),
   userRoles: new Map<string, UserRole>(),
   audit: [] as Audit[],
+  /** Projects and who manages them (ADR-093). */
+  projects: [] as Array<{ projectNumber: string; managerId: string; active: boolean }>,
 };
 let idC = 0;
 let auditC = 0;
@@ -107,6 +109,10 @@ function makePrisma(): unknown {
         return row;
       },
     },
+    project: {
+      findMany: async ({ where }: { where: { managerId: string; active: boolean } }) =>
+        db.projects.filter((p) => p.managerId === where.managerId && p.active === where.active).map((p) => ({ projectNumber: p.projectNumber })),
+    },
     $executeRaw: async () => 0,
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(makePrisma()),
   };
@@ -117,6 +123,7 @@ beforeEach(() => {
   db.roles.clear();
   db.userRoles.clear();
   db.audit.length = 0;
+  db.projects.length = 0;
   idC = 0;
   auditC = 0;
   // Seed the standard role catalog.
@@ -124,6 +131,8 @@ beforeEach(() => {
   db.roles.set('r-store', { id: 'r-store', name: 'STORE_CONTROLLER' });
   db.roles.set('r-proc', { id: 'r-proc', name: 'PROCUREMENT' });
   db.roles.set('r-view', { id: 'r-view', name: 'VIEWER' });
+  db.roles.set('r-pm', { id: 'r-pm', name: 'PROJECT_MANAGER' });
+  db.roles.set('r-dir', { id: 'r-dir', name: 'DIRECTOR' });
 });
 
 describe('UserService', () => {
@@ -188,6 +197,32 @@ describe('UserService', () => {
     expect(updated.roles.map((r) => r.role.name)).toEqual(['VIEWER']);
     // The same fields as reading the user, so the two answers can't drift apart.
     expect(Object.keys(await UserService.getById(u.id)).sort()).toEqual(Object.keys(updated).sort());
+  });
+
+  // ADR-093: being named gives a project's money, so its manager keeps a role that may be named.
+  describe('keeps a project manager in a role that may manage projects', () => {
+    it('refuses taking the last such role from the manager of an open project, naming it', async () => {
+      const { UserService } = await import('./identity.service.js');
+      const pm = await UserService.create({ email: 'pm@b.c', name: 'PM', password: 'ChangeMe!2026', roleNames: ['PROJECT_MANAGER'] }, 'boot');
+      for (const email of ['a1@b.c', 'a2@b.c']) await UserService.create({ email, name: email, password: 'ChangeMe!2026', roleNames: ['ADMIN'] }, 'boot');
+      db.projects.push({ projectNumber: 'P-1', managerId: pm.id, active: true }, { projectNumber: 'P-2', managerId: pm.id, active: true }, { projectNumber: 'P-0', managerId: pm.id, active: false });
+      await expect(UserService.update({ id: pm.id, roleNames: ['VIEWER'] }, 'admin')).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringMatching(/P-1, P-2\. Hand them/) });
+      // Another role that may manage projects will do, and so will keeping this one.
+      await expect(UserService.update({ id: pm.id, roleNames: ['DIRECTOR'] }, 'admin')).resolves.toMatchObject({ roles: [{ role: { name: 'DIRECTOR' } }] });
+      await expect(UserService.update({ id: pm.id, roleNames: ['PROJECT_MANAGER', 'VIEWER'] }, 'admin')).resolves.toBeTruthy();
+    });
+
+    it('lets the role go once their projects are closed or handed on, and leaves alone a manager named before the rule', async () => {
+      const { UserService } = await import('./identity.service.js');
+      const pm = await UserService.create({ email: 'pm@b.c', name: 'PM', password: 'ChangeMe!2026', roleNames: ['PROJECT_MANAGER'] }, 'boot');
+      for (const email of ['a1@b.c', 'a2@b.c']) await UserService.create({ email, name: email, password: 'ChangeMe!2026', roleNames: ['ADMIN'] }, 'boot');
+      db.projects.push({ projectNumber: 'P-0', managerId: pm.id, active: false });
+      await expect(UserService.update({ id: pm.id, roleNames: ['VIEWER'] }, 'admin')).resolves.toMatchObject({ roles: [{ role: { name: 'VIEWER' } }] });
+      // Named before ADR-093 without the role: their other changes still go through.
+      const old = await UserService.create({ email: 'old@b.c', name: 'Old', password: 'ChangeMe!2026', roleNames: ['STORE_CONTROLLER'] }, 'boot');
+      db.projects.push({ projectNumber: 'P-3', managerId: old.id, active: true });
+      await expect(UserService.update({ id: old.id, roleNames: ['VIEWER'] }, 'admin')).resolves.toBeTruthy();
+    });
   });
 
   describe('keeps an Admin (system audit F2)', () => {

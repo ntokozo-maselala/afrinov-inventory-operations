@@ -25,7 +25,11 @@ import { PROJECT_STATUS_OPTIONS, PROJECT_STATUS_TONE, canCloseProject, isClosedP
 import { useAuth } from '../auth';
 import { PROCUREMENT_ENABLED } from '../config/features';
 
-interface UserOpt { id: string; name: string }
+interface UserOpt { id: string; name: string; active?: boolean; roles?: Array<{ role: { name: string } }> }
+
+/** Who may be named a project's manager (ADR-093), as the server decides: the Project Manager, and the Director or an Admin to cover. */
+const MANAGER_ROLES = ['PROJECT_MANAGER', 'DIRECTOR', 'ADMIN'];
+const mayBeNamedManager = (u: UserOpt): boolean => u.active !== false && (u.roles ?? []).some((r) => MANAGER_ROLES.includes(r.role.name));
 
 interface Project {
   projectNumber: string;
@@ -77,6 +81,8 @@ function ProjectForm({ initial, onCancel, onSaved, onError }: ProjectFormProps) 
   // the manager as it stands, rather than a list that fails to load.
   const canChooseManager = useCanManageUsers();
   const users = useApi<UserOpt[]>(canChooseManager ? '/users' : null);
+  // The manager as it stands stays on the list, even if named before the rule, so saving other changes keeps them.
+  const managers = (users.data ?? []).filter((u) => mayBeNamedManager(u) || u.id === initial?.managerId);
   // Completing, cancelling and handing it to another manager take an Admin or
   // its manager (system audit E3); a new project is anyone's to set up.
   const { user } = useAuth();
@@ -172,10 +178,10 @@ function ProjectForm({ initial, onCancel, onSaved, onError }: ProjectFormProps) 
           </Select>
         </Field>
         {canChooseManager ? (
-          <Field label="Project manager" htmlFor="pj-mgr" help={mayClose ? 'Optional. The user responsible for the project.' : 'Only an Admin or the project’s manager hands it to another manager.'} error={users.error ? "Couldn't load users. Close and reopen to try again." : null}>
+          <Field label="Project manager" htmlFor="pj-mgr" help={mayClose ? 'Optional. A Project Manager, or the Director or an Admin to cover.' : 'Only an Admin or the project’s manager hands it to another manager.'} error={users.error ? "Couldn't load users. Close and reopen to try again." : null}>
             <Select id="pj-mgr" value={managerId ?? ''} onChange={(e) => setManagerId(e.target.value)} disabled={!mayClose}>
               <option value="">Unassigned</option>
-              {(users.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              {managers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </Select>
           </Field>
         ) : (

@@ -4,6 +4,7 @@ import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
 import { ACCOUNT_THROTTLED_MESSAGE, loginThrottle } from './login-throttle.js';
 import { recordSignIn, type SignInContext } from './sign-in-log.js';
+import { checkManagerKeepsRole } from '../../shared/project-managers.js';
 
 export const AuthService = {
   async hashPassword(plain: string): Promise<string> {
@@ -291,6 +292,8 @@ export const UserService = {
       const replaced = await tx.user.findUnique({ where: { id: input.id }, select: USER_FIELDS });
       if (!replaced) throw Errors.notFound('User');
       const adminsBefore = await countActiveAdmins(tx);
+      // Someone managing an open project keeps a role that may manage it (ADR-093), read under the lock.
+      if (input.roleNames !== undefined) await checkManagerKeepsRole(tx, input.id, replaced.roles.map((r) => r.role.name), input.roleNames);
       await tx.user.update({ where: { id: input.id }, data });
       if (nextRoles !== undefined) {
         await tx.userRole.deleteMany({ where: { userId: input.id } });

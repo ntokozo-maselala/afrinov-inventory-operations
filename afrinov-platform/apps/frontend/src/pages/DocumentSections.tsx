@@ -19,9 +19,11 @@ import { api } from '../api/client';
 import { presentError } from '../lib/errorPresentation';
 import { useIdempotencyKey } from '../lib/idempotency';
 import { similarSections, type DocumentSectionRow } from '../lib/qualityRecords';
+import { qualityRoles } from '../lib/quality';
 
 const ADD = '__add__';
-const hasRole = (roles: string[] | undefined, ...wanted: string[]) => (roles ?? []).some((r) => wanted.includes(r.toUpperCase()));
+// ADR-094: the Director stands in for the Quality Engineer and the Workshop Manager.
+const hasRole = (roles: string[] | undefined, ...wanted: string[]) => qualityRoles(roles).some((r) => wanted.includes(r));
 
 /** The new section's name, with the sections it is like shown before it is added. */
 function AddSection({ id, sections, onAdded, onCancel }: {

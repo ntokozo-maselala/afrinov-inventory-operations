@@ -26,8 +26,12 @@ const MATRIX_DOC = join(QA, 'REQUIREMENTS_MATRIX.md');
 const BACKEND = join(ROOT, 'afrinov-platform/apps/backend');
 const FRONTEND = join(ROOT, 'afrinov-platform/apps/frontend/src');
 
-/** A frontend source named in the catalogue ('frontend pages/X.tsx'), and the test files beside it. */
-function frontendTests(source, named = new Set()) {
+/**
+ * A frontend source named in the catalogue ('frontend pages/X.tsx'), and the test files beside it. Written
+ * 'frontend pages/X.tsx (only the tests named)', it takes only those of its tests the requirement names by hand
+ * (`tests`), so a page's other tests don't count for a rule they don't test.
+ */
+function frontendTests(source, named = new Set(), handNamed = []) {
   const m = source.match(/^frontend (\S+?)\.(tsx?)\b/);
   if (!m) return [];
   const base = join(FRONTEND, m[1]);
@@ -41,8 +45,10 @@ function frontendTests(source, named = new Set()) {
   const rel = posix(relative(FRONTEND, dir));
   const longer = files.filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => f.replace(/\.tsx?$/, ''))
     .filter((s) => s.length > stem.length && s.startsWith(stem) && named.has(`${rel}/${s}`));
+  const only = /\(only the tests named\)/.test(source);
   return files.filter((f) => f.startsWith(stem) && /\.test\.tsx?$/.test(f) && !longer.some((s) => f.startsWith(s)))
-    .map((f) => posix(relative(FRONTEND, join(dir, f))));
+    .map((f) => posix(relative(FRONTEND, join(dir, f))))
+    .filter((f) => !only || handNamed.includes(f));
 }
 
 // The header docs:stamp writes; kept as it is, the body below it rewritten.
@@ -167,6 +173,13 @@ export function trace(c) {
   const routes = routesOf(src);
   const callRe = /['"`](GET|POST|PUT|PATCH|DELETE)['"`]\s*,\s*(?:'(\/[^']*)'|"(\/[^"]*)"|`(\/(?:[^`$]|\$\{[^}]*\}|\$(?!\{))*)`)/g;
   const itText = new Map(itFiles.map((f) => [basename(f), readFileSync(f, 'utf8')]));
+  // What a suite says it tests: its header (the comment above its imports) and its describe and it titles. An ADR
+  // a suite only mentions in passing (a rollback re-run, a comment beside one check) is no test of that ADR.
+  const itClaims = new Map([...itText].map(([n, t]) => {
+    const header = t.slice(0, Math.max(0, t.search(/^import /m)));
+    const titles = [...t.matchAll(/\b(?:describe|it)(?:\.each\([^)]*\))?\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2]);
+    return [n, [header, ...titles].join('\n')];
+  }));
   // A suite's own `fetch` to a literal /api/v1 path (uploads, downloads, the sign-in
   // tests); its method is the `method:` in the same call's options, else GET.
   const fetchRe = /fetch\(\s*(?:url\(\w+,\s*'\/api\/v1(\/[^']*)'\)|`http:\/\/127\.0\.0\.1:\$\{[^}]*\}\/api\/v1(\/(?:[^`$]|\$\{[^}]*\}|\$(?!\{))*)`)/g;
@@ -224,7 +237,7 @@ export function trace(c) {
       const route = s.match(/^(GET|POST|PUT|PATCH|DELETE) (\/\S+)/);
       if (route) for (const r of routes) if (r.method === route[1] && r.rx.test(route[2].replace(/:[A-Za-z]+/g, 'X'))) r.tests.forEach((t) => it.add(t));
       const adr = s.match(/ADR-\d{3}/);
-      if (adr) for (const [n, t] of itText) if (t.includes(adr[0])) it.add(n);
+      if (adr) for (const [n, t] of itClaims) if (new RegExp(`\\b${adr[0]}\\b`).test(t)) it.add(n);
       const sym = s.match(/\(([A-Za-z]\w+)/) ?? s.match(/([a-z]+(?:-[a-z]+)+)\.ts/);
       if (sym) for (const [n, t] of itText) if (t.includes(sym[1])) it.add(n);
     }
@@ -232,7 +245,8 @@ export function trace(c) {
     const byHand = q.tests ?? [];
     for (const t of byHand) if (t.endsWith('.real-http.test.ts')) it.add(t);
     const frontend = (q.src ?? []).some((s) => s.startsWith('frontend') || s.includes('pages/')) || byHand.some((t) => t.startsWith('frontend'));
-    const feTests = (q.src ?? []).flatMap((s) => frontendTests(s, namedFrontend)).map((t) => `frontend: ${t}`);
+    const handFrontend = byHand.filter((t) => t.startsWith('frontend')).map((t) => t.replace(/^frontend (?:src\/)?/, ''));
+    const feTests = (q.src ?? []).flatMap((s) => frontendTests(s, namedFrontend, handFrontend)).map((t) => `frontend: ${t}`);
     const level = q.status === 'gap' ? 'Not implemented'
       : it.size ? 'Integration (real database)'
         : unit.size ? 'Unit'

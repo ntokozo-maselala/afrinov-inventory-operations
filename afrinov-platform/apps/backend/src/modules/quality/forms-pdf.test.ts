@@ -54,4 +54,21 @@ describe('the Pressure Test Certificate printed (ADR-087)', () => {
     expect(text).not.toContain('Signed off in system');
     expect(text).not.toContain('Certified in Afrinov OMS');
   });
+
+  it('names a stand-in who issued it, and keeps its two signatures for two people (ADR-094)', async () => {
+    for (const [as, release, certify] of [
+      ['QUALITY_ENGINEER', 'Workshop Manager', 'Quality Engineer'],
+      ['WORKSHOP_MANAGER', 'Director, for the Workshop Manager', 'Workshop Manager, for Quality'],
+      ['DIRECTOR', 'Workshop Manager', 'Director, for Quality'],
+    ] as const) {
+      const text = pdfText(await printPressureCertificate(ptc({ certifiedAs: as })));
+      expect(text.match(/^Signature$/gm)).toHaveLength(2);
+      expect(text.match(/^Certified by$/gm)).toHaveLength(1);
+      expect(text).toContain(release);
+      expect(text).toContain(certify);
+      if (as === 'QUALITY_ENGINEER') expect(text).not.toMatch(/for Quality/);
+    }
+    // One issued before ADR-094 kept no stand-in: certified by the Quality Engineer.
+    expect(pdfText(await printPressureCertificate(ptc()))).not.toMatch(/for Quality/);
+  });
 });

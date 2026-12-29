@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-010</b></td>
 <td align="center"><b><i>Process: Quality Control of a Project</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>22/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-22 by="Ntokozo Maselala" body=0271883df09b -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-010 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=ebbaf16d2705 -->
 
 # Process: Quality Control of a Project
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-087 (the pressure test certificate signed by hand) against PR #237, 2026-12-15; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-087 (the pressure test certificate signed by hand) against PR #237, 2026-12-15; the client-order fallback to the budget against 03de161 (PR #235), 2026-12-03; roles and stand-ins (ADR-090 to ADR-094, migrations 121 to 126) against PR #275, 2026-12-29
 
 Each project's quality file, kept in the platform instead of OneDrive's
 `05 - Quality` folders: the Quality Control Plan (QCP) that says what is
@@ -31,8 +31,8 @@ and its status: the
 | Role | What they do |
 |---|---|
 | Quality Engineer (`QUALITY_ENGINEER`: `view:quality`, `manage:quality`) | Drafts and revises plans; inspects the records on each step and signs column B of the plan in force, or sends the step back to the workshop (ADR-075); chooses whether a plan is signed by hand and uploads its scan (ADR-085); invites the client's person to sign chosen steps (ADR-086); raises records, raises concession requests (ADR-069) and requests inspections (ADR-070), and issues the COC; prepares inspection reports from requests, enters their readings, submits and reviews them; approves a concession's Quality or Engineering row; closes NCRs and technical queries; drafts the data pack index and alone signs it off, as Afrinov Quality (ADR-071, ADR-077); generates and approves the data pack |
-| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; files or checks the record of each step and signs column A (ADR-075); like the Quality Engineer, sends a step back, chooses whether a plan is signed by hand and uploads its scan (ADR-085), and invites the client's person (ADR-086); raises records (not a concession request, the COC or an inspection report) and requests inspections; records an NCR's corrective action; releases a concession; approves an internal inspection report. Doesn't sign the data pack index (ADR-077) |
-| Director | Sees quality (`view:quality`); approves or sends back a plan, standing in for the Workshop Manager; has no part in the data pack index, which the Quality Engineer alone signs off (ADR-077) |
+| Workshop Manager (`view:quality`, `contribute:quality`) | Drafts and edits plans too; approves a plan or sends it back; files or checks the record of each step and signs column A (ADR-075); like the Quality Engineer, sends a step back, chooses whether a plan is signed by hand and uploads its scan (ADR-085), and invites the client's person (ADR-086); raises records and requests inspections; standing in for the Quality Engineer, raises a concession request, the COC, an inspection report or a pressure test and enters and submits a report or test, recorded and printed as "Workshop Manager, for Quality" (ADR-094); records an NCR's corrective action; releases a concession, never one they raised or approved; approves an internal inspection report, never one they prepared or reviewed. Doesn't sign the data pack index (ADR-077) |
+| Director (`view:quality`, `manage:quality`, `contribute:quality`) | Stands in for the Quality Engineer and the Workshop Manager, never the client (ADR-094): approves or sends back a plan, recorded as standing in; signs column A or B of a step, never both; releases a concession the Workshop Manager raised and approves an inspection report they prepared; raises and prepares records "for Quality"; signs off the data pack index as Afrinov Quality, keeping the role Director |
 | CEO | Sees quality (`view:quality`) |
 | The project's manager | Sees the project's plan, records and pack from the project page, without `view:quality` |
 | Admin | Holds `manage:quality` and `contribute:quality`; approves a plan only by also holding the Workshop Manager or Director role (ADR-055) |
@@ -316,6 +316,18 @@ log. No movement in the ledger.
 ## Controls
 - A plan is approved only by the Workshop Manager or the Director, and an
   approved plan never changes except by an approved revision.
+- A person signs one column of a step (ADR-094). Whoever raised a concession
+  gives its requester's approval but doesn't release it, nor does whoever gave
+  its Quality or Engineering approval; whoever prepared or reviewed an
+  inspection report doesn't approve it, and whoever prepared one standing in
+  doesn't review it.
+- A stand-in is recorded. A plan the Director approves without the Workshop
+  Manager's role is `approved_standing_in` (one who holds the role approves
+  in it, unmarked). Their column A or B, index sign-off, a concession's
+  Quality, Engineering or release row, report review or approval and section
+  change, taken without the usual role, are marked `standingIn`. The
+  requester's row of a concession is never marked: whoever raised it gives it
+  as themselves. A pressure test's certificate prints a stand-in's role.
 - One DRAFT and one APPROVED plan per project (partial unique indexes). Every
   change to a plan takes the project's row `FOR UPDATE` first.
 - A record's step, and a pack's plan and index, belong to its own project,

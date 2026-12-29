@@ -48,17 +48,20 @@ export function whyNot(row: ConcessionRow, c: Concession, actorId: string, roles
   const qe = roles.includes('QUALITY_ENGINEER');
   switch (row) {
     case 'QUALITY':
-      if (!qe) return 'The Quality approval is a Quality Engineer\'s.';
+      if (!qe) return 'The Quality approval is a Quality Engineer\'s, or the Director\'s standing in.';
       if (given.ENGINEERING?.byId === actorId) return 'You gave the Engineering approval: Quality is approved by a second Quality Engineer.';
       return null;
     case 'ENGINEERING':
-      if (!qe) return 'The Engineering approval is a Quality Engineer\'s.';
+      if (!qe) return 'The Engineering approval is a Quality Engineer\'s, or the Director\'s standing in.';
       if (given.QUALITY?.byId === actorId) return 'You gave the Quality approval: Engineering is approved by a second Quality Engineer.';
       return null;
     case 'REQUESTER':
       return c.createdById === actorId ? null : 'The requester\'s approval is given by whoever raised the concession.';
     case 'RELEASE':
-      if (!roles.includes('WORKSHOP_MANAGER')) return 'The release is the Workshop Manager\'s.';
+      if (!roles.includes('WORKSHOP_MANAGER')) return 'The release is the Workshop Manager\'s, or the Director\'s standing in.';
+      // ADR-094: nobody releases what they raised or approved; one the Workshop Manager raised is released by the Director.
+      if (c.createdById === actorId) return 'You raised it: it is released by someone else (the Director, when the Workshop Manager raised it).';
+      if (given.QUALITY?.byId === actorId || given.ENGINEERING?.byId === actorId) return 'You approved it for Quality or Engineering: it is released by someone else.';
       if (!given.QUALITY || !given.ENGINEERING || !given.REQUESTER) return 'The Workshop Manager releases it once Quality, Engineering and the requester have approved.';
       return null;
   }
@@ -70,12 +73,14 @@ export function rowsFor(c: Concession, actorId: string, roles: string[]): Conces
 }
 
 /** Why this person can't reject it as this row, or null when they can: the row's own person, before it is given. */
-export function whyNotReject(row: ConcessionRow, c: Concession, roles: string[]): string | null {
+export function whyNotReject(row: ConcessionRow, c: Concession, actorId: string, roles: string[]): string | null {
   if (!REJECTING_ROWS.includes(row)) return 'The requester withdraws a concession rather than rejecting it.';
   if (c.status !== 'PENDING') return `It is ${c.status.toLowerCase()}.`;
   if (approvalsOf(c.fields)[row]) return `${ROW_LABEL[row]} has already approved it.`;
   if (row === 'RELEASE' ? !roles.includes('WORKSHOP_MANAGER') : !roles.includes('QUALITY_ENGINEER')) {
     return row === 'RELEASE' ? 'The Workshop Manager rejects it at release.' : 'A Quality Engineer rejects it at Quality or Engineering.';
   }
+  // ADR-094: whoever raised it withdraws it, and doesn't reject it at release.
+  if (row === 'RELEASE' && c.createdById === actorId) return 'You raised it: withdraw it rather than rejecting it at release.';
   return null;
 }

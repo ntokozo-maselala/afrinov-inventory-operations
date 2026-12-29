@@ -44,6 +44,8 @@ export interface Day {
   submittedAt: string | null;
   decidedBy: { id: string; name: string } | null;
   decidedAt: string | null;
+  /** The decider stood in for the Workshop Manager (ADR-090); null when not known. */
+  decidedStandIn: boolean | null;
   returnReason: string | null;
   /** While it waits for approval: HR's clock times, and why it can't be approved yet. */
   hrClock?: { in: string; out: string | null } | null;

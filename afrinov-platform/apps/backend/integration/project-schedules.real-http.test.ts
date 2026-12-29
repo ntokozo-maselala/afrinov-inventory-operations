@@ -54,8 +54,8 @@ describe('Project schedules over real HTTP', () => {
   beforeAll(async () => {
     server = await startServer({ procurementEnabled: true });
     admin = client(server.port, await login(server.port, ADMIN_EMAIL, requireAdminPassword()));
-    ({ api: manager, id: managerId } = await user('manager', 'VIEWER'));
-    const other = await user('other-manager', 'VIEWER');
+    ({ api: manager, id: managerId } = await user('manager', 'PROJECT_MANAGER'));
+    const other = await user('other-manager', 'PROJECT_MANAGER');
     otherManager = other.api;
     ({ api: buyer } = await user('buyer', 'PROCUREMENT'));
     ({ api: technician, id: technicianId } = await user('technician', 'TECHNICIAN'));
@@ -293,14 +293,17 @@ describe('Project schedules over real HTTP', () => {
     const own = await buyer<Procurement>('GET', `/projects/${projectNumber}/procurement`);
     expect(own.body.summary).toMatchObject({ orders: 3, allReceived: true, closedShort: 1, lastReceivedOn: '2026-03-12' });
 
-    // The manager doesn't see project orders, nor manage the covered project: covering it shows none of its orders.
+    // A Project Manager sees every project's orders (ADR-093), so covering another's shows its orders too, still without prices.
     const asManager = await manager<Procurement>('GET', `/projects/${projectNumber}/procurement?scheduleId=${sched.id}`);
     expect(asManager.status).toBe(200);
-    expect(asManager.body.projects).toEqual([projectNumber]);
-    expect(asManager.body.orders.map((o) => o.projectNumber)).not.toContain(otherProject);
+    expect(asManager.body.projects).toEqual([projectNumber, otherProject]);
+    expect(asManager.body.orders.map((o) => o.number)).toEqual(covered.body.orders.map((o) => o.number));
+    expect(asManager.body.summary).toEqual(covered.body.summary);
+    expect(JSON.stringify(asManager.body)).not.toMatch(/4321|price|total/i);
 
     expect((await technician('GET', `/projects/${projectNumber}/procurement`)).status).toBe(403);
-    expect((await otherManager('GET', `/projects/${projectNumber}/procurement?scheduleId=${sched.id}`)).status).toBe(403);
+    // Another project's Project Manager follows these orders too (ADR-093).
+    expect((await otherManager('GET', `/projects/${projectNumber}/procurement?scheduleId=${sched.id}`)).status).toBe(200);
   });
 
   it('is done only when every step is, and the project completes only when every schedule is closed', async () => {

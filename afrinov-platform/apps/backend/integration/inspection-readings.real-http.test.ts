@@ -91,10 +91,11 @@ describe('Inspection readings over real HTTP', () => {
 
   let internal: { request: Rec; report: Rec };
 
-  it('takes the readings from the Quality Engineer only, and refuses a signed copy', async () => {
+  it('takes the readings from the Quality Engineer, never from someone in no Quality role, and refuses a signed copy', async () => {
     internal = await reportOn('1.1', 'INTERNAL');
     const { report } = internal;
-    expect((await act(workshop, report.id, { action: 'MEASURE', data: { parts: readings('1038.5', '') } })).status).toBe(403);
+    // ADR-094: the Workshop Manager measures one for Quality (director-in-quality); someone in no Quality role doesn't.
+    expect((await act(admin, report.id, { action: 'MEASURE', data: { parts: readings('1038.5', '') } })).status).toBe(403);
     const saved = await act(quality, report.id, { action: 'MEASURE', data: { parts: readings('1038.5', '') } });
     expect(saved.status).toBe(200);
     expect(saved.body.fields.parts![0]!.features.map((f) => f.measured ?? null)).toEqual(['1038.5', null, null]);

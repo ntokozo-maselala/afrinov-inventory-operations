@@ -126,7 +126,9 @@ describe('Quality Control Plans over real HTTP', () => {
     manager = pm.api;
     managerToken = pm.token;
     ({ api: storeman } = await user('storeman', ['STORE_CONTROLLER']));
-    expect((await admin('POST', '/projects', { projectNumber, name: `Hot air manifold ${run}`, client: 'Northam Platinum', status: 'ACTIVE', managerId: pm.id })).status).toBe(201);
+    expect((await admin('POST', '/projects', { projectNumber, name: `Hot air manifold ${run}`, client: 'Northam Platinum', status: 'ACTIVE' })).status).toBe(201);
+    // Named before ADR-093, without the Project Manager role: what being named gives, apart from any role.
+    await prisma.project.update({ where: { projectNumber }, data: { managerId: pm.id } });
     expect((await admin('POST', '/projects', { projectNumber: closedProject, name: `Closed job ${run}`, status: 'ACTIVE' })).status).toBe(201);
     expect((await admin('PATCH', `/projects/${closedProject}`, { status: 'CANCELLED' })).status).toBe(200);
   });
@@ -171,10 +173,11 @@ describe('Quality Control Plans over real HTTP', () => {
     expect((await quality('POST', '/projects/AFRI-NOPE-1/quality-plans', { item: 'x' })).status).toBe(404);
   });
 
-  it('lets the Workshop Manager draft as the Quality Engineer did, not the Director; management and the project manager see it', async () => {
+  it('lets the Workshop Manager draft as the Quality Engineer did, and the Director (ADR-094), not the storeman; management and the project manager see it', async () => {
     // Past the permission check: the project has its plan already (ADR-055).
     expect((await workshop('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(409);
-    expect((await director('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(403);
+    expect((await director('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(409);
+    expect((await storeman('POST', `/projects/${projectNumber}/quality-plans`, { item: 'x' })).status).toBe(403);
     expect((await workshop('GET', `/projects/${projectNumber}/quality-plans`)).status).toBe(200);
     expect((await manager<ProjectPlans>('GET', `/projects/${projectNumber}/quality-plans`)).body.draft?.id).toBe(rev0.id);
     expect((await manager('GET', `/quality-plans/${rev0.id}`)).status).toBe(200);
@@ -244,10 +247,15 @@ describe('Quality Control Plans over real HTTP', () => {
     expect((await storeman('POST', `/quality-plans/${rev0.id}/approve`)).status).toBe(403);
   });
 
-  it('lets the Workshop Manager draft too: the template and the draft open to them, not to others', async () => {
+  it('lets the Workshop Manager draft too, and the Director standing in: the template and the draft open to them, not to others', async () => {
     expect((await workshop('GET', '/quality-plans/template')).status).toBe(200);
+    expect((await director('GET', '/quality-plans/template')).status).toBe(200);
     expect((await storeman('GET', '/quality-plans/template')).status).toBe(403);
-    expect((await director('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' })).status).toBe(403);
+    expect((await storeman('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' })).status).toBe(403);
+    // ADR-094: the Director edits a draft standing in.
+    const byDirector = await director<Plan>('PATCH', `/quality-plans/${rev0.id}`, { quantity: '85' });
+    expect(byDirector.status).toBe(200);
+    expect(byDirector.body).toMatchObject({ quantity: '85' });
     const edited = await workshop<Plan>('PATCH', `/quality-plans/${rev0.id}`, { quantity: '90' });
     expect(edited.status).toBe(200);
     rev0 = edited.body;

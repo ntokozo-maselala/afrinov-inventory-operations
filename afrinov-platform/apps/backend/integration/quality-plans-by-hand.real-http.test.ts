@@ -28,8 +28,9 @@ describe('A quality plan signed by hand over real HTTP (ADR-085)', () => {
   let qualityToken: string;
   let workshop: ReturnType<typeof client>;
   let workshopId: string;
-  let director: ReturnType<typeof client>;
   let storeman: ReturnType<typeof client>;
+  let director: ReturnType<typeof client>;
+  let directorId: string;
 
   async function user(label: string, roles: string[]): Promise<{ api: ReturnType<typeof client>; id: string; token: string }> {
     const email = `it-qcph-${label}-${run}@example.test`;
@@ -47,8 +48,8 @@ describe('A quality plan signed by hand over real HTTP (ADR-085)', () => {
     admin = client(server.port, await login(server.port, ADMIN_EMAIL, requireAdminPassword()));
     ({ api: quality, token: qualityToken } = await user('quality', ['QUALITY_ENGINEER']));
     ({ api: workshop, id: workshopId } = await user('workshop', ['WORKSHOP_MANAGER']));
-    ({ api: director } = await user('director', ['DIRECTOR']));
     ({ api: storeman } = await user('storeman', ['STORE_CONTROLLER']));
+    ({ api: director, id: directorId } = await user('director', ['DIRECTOR']));
     for (const [n, name] of [[projectNumber, 'Hydraulic cylinder'], [otherProject, 'Other job']] as const) {
       expect((await admin('POST', '/projects', { projectNumber: n, name: `${name} ${run}`, client: 'Northam Platinum', status: 'ACTIVE' })).status).toBe(201);
     }
@@ -62,14 +63,18 @@ describe('A quality plan signed by hand over real HTTP (ADR-085)', () => {
 
   let plan: Plan;
 
-  it('lets only the Quality Engineer or the Workshop Manager choose to sign by hand, on a draft', async () => {
+  it('lets only the Quality Engineer or the Workshop Manager (the Director standing in) choose to sign by hand, on a draft', async () => {
     const draft = await quality<Plan>('POST', `/projects/${projectNumber}/quality-plans`, { item: 'Hydraulic cylinder', quantity: '2' }, { 'Idempotency-Key': `qcph-${run}` });
     expect(draft.status).toBe(201);
     expect(draft.body).toMatchObject({ signing: 'SYSTEM', signedByHand: false, signedCopies: [] });
     const choose = (who: ReturnType<typeof client>, signing: string) => who<Plan & ApiErrorBody>('PUT', `/quality-plans/${draft.body.id}/signing`, { signing });
     expect((await choose(storeman, 'HAND')).status).toBe(403);
-    expect((await choose(director, 'HAND')).status).toBe(403);
+    expect((await choose(admin, 'HAND')).status).toBe(403);
     expect((await choose(quality, 'PAPER')).status).toBe(400);
+    // ADR-094: the Director chooses it standing in; the Quality Engineer may choose it back.
+    const byDirector = await choose(director, 'SYSTEM');
+    expect(byDirector.status).toBe(200);
+    expect(byDirector.body.signing).toBe('SYSTEM');
     const chosen = await choose(quality, 'HAND');
     expect(chosen.status).toBe(200);
     expect(chosen.body.signing).toBe('HAND');
@@ -114,11 +119,11 @@ describe('A quality plan signed by hand over real HTTP (ADR-085)', () => {
     expect((await get(qualityToken, `/quality-plans/${plan.id}/print?blank=maybe`)).status).toBe(400);
   });
 
-  it('takes the scan only from the Quality Engineer or the Workshop Manager, and only while signed by hand', async () => {
+  it('takes the scan only from the Quality Engineer or the Workshop Manager (the Director standing in), and only while signed by hand', async () => {
     const upload = (who: ReturnType<typeof client>, bytes: Uint8Array, name = 'signed plan.pdf') =>
       who<Plan & ApiErrorBody>('POST', `/quality-plans/${plan.id}/signed-copy`, bytes, { 'x-file-name': encodeURIComponent(name) });
     expect((await upload(storeman, await tinyPdf())).status).toBe(403);
-    expect((await upload(director, await tinyPdf())).status).toBe(403);
+    expect((await upload(admin, await tinyPdf())).status).toBe(403);
     expect((await upload(workshop, new TextEncoder().encode('not a scan'))).status).toBe(400);
     // Signed in the system, there is no scan to take.
     expect((await quality('PUT', `/quality-plans/${plan.id}/signing`, { signing: 'SYSTEM' })).status).toBe(200);
@@ -134,7 +139,11 @@ describe('A quality plan signed by hand over real HTTP (ADR-085)', () => {
     const second = await upload(quality, await tinyPdf(), 'QCP Rev 0 signed again.pdf');
     expect(second.status).toBe(201);
     expect(second.body.signedCopies.map((c) => c.fileName)).toEqual(['QCP Rev 0 signed.pdf', 'QCP Rev 0 signed again.pdf']);
-    plan = second.body;
+    // ADR-094: the Director uploads one standing in.
+    const third = await upload(director, await tinyPdf(), 'QCP Rev 0 by the Director.pdf');
+    expect(third.status).toBe(201);
+    expect(third.body.signedCopies.at(-1)).toMatchObject({ fileName: 'QCP Rev 0 by the Director.pdf', uploadedBy: expect.objectContaining({ id: directorId }) });
+    plan = third.body;
     const row = (await quality<Array<{ id: string; signing: string; signedByHand: boolean }>>('GET', `/quality-plans?status=APPROVED`)).body.find((r) => r.id === plan.id);
     expect(row).toMatchObject({ signing: 'HAND', signedByHand: true });
 

@@ -91,3 +91,19 @@ describe('the only evidence of a signed step', () => {
     expect(evidenceHoldRefusal(ncr, step({ records: [ncr], signed: ['A'] }), 'withdrawn')).toBeNull();
   });
 });
+
+describe('one column of a step a person (ADR-094)', () => {
+  const signed = step({ verificationDocument: null, signed: ['A'], signers: { A: 'u-director' } });
+
+  it('refuses whoever signed column A from signing column B of the same step', () => {
+    expect(signRefusal(signed, 'B', 'u-director')).toBe('You signed step 1.2 in column A: column B is signed by someone else.');
+  });
+
+  it('lets someone else sign column B', () => {
+    expect(signRefusal(signed, 'B', 'u-qe')).toBeNull();
+  });
+
+  it('reads the step alone when no signer is named, as the plan shows what waits', () => {
+    expect(signRefusal(signed, 'B')).toBeNull();
+  });
+});

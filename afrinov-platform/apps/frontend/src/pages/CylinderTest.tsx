@@ -23,6 +23,7 @@ import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Field, Input, Select } from '../components/Field';
 import { formatDate, formatDateTime } from '../lib/format';
+import { forQualityLabel } from '../lib/quality';
 import {
   NOT_APPLICABLE, TEST_TYPES, TEST_TYPE_LABEL, certificateScans, checksOf, dropNotApplicable, judge, sheetOf,
   type CylinderSignatures, type Leakage, type StrokeCycle, type TestAttempt, type TestCertificate, type TestSheet, type TestType, type WaterTest,
@@ -304,7 +305,7 @@ export function CylinderPanel({ fields, editable, busy, onSave, onSubmit, files 
           <li className="flex flex-wrap justify-between gap-2 px-3 py-2">
             <span className="text-surface-700">Certificate</span>
             <span>{certificate
-              ? <><span className="font-medium">{certificate.number}</span> <span className="text-surface-600">issued by {certificate.by}{certificate.as === 'WORKSHOP_MANAGER' ? ', Workshop Manager for Quality' : ''}</span> <span className="text-surface-500">{formatDateTime(certificate.issuedAt)}</span>{' · '}{signedCertificate ? <>signed copy {fileLink(signedCertificate)}</> : <span className="text-warning-700">to be signed by hand, then its scan uploaded</span>}</>
+              ? <><span className="font-medium">{certificate.number}</span> <span className="text-surface-600">issued by {certificate.by}{forQualityLabel(certificate.as) ? `, ${forQualityLabel(certificate.as)}` : ''}</span> <span className="text-surface-500">{formatDateTime(certificate.issuedAt)}</span>{' · '}{signedCertificate ? <>signed copy {fileLink(signedCertificate)}</> : <span className="text-warning-700">to be signed by hand, then its scan uploaded</span>}</>
               : <span className="text-surface-500">Issued once every item has passed</span>}</span>
           </li>
         </ul>

@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>29/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=99671f91f90d -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-29 by="Sbonakaliso Ngcobo" body=acb077d36250 -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; roles and stand-ins (ADR-090 to ADR-094, migrations 121 to 126) against PR #275, 2026-12-29
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3904,3 +3904,221 @@ control pull request.
 (the outside test, within ten). The alert settings are secrets in the server's
 `.env`, never in the repository. OPS-01 narrows to what only the server can
 show: the install, a restore there, and alerts delivered there.
+
+### ADR-090 — Who stands in for whom is one list, and time decisions say when someone did
+**Date:** 2026-12-28 · **Status:** Accepted · Builds on ADR-039, ADR-043 and ADR-060
+
+**Context:** The owner went through every role (Role Access and Permissions,
+28 Dec 2026). The Director can stand in for every role; the Workshop Manager
+stands in for the Quality Engineer and an absent Project Manager. Before any of
+that is built, the stand-ins that already exist were each written their own
+way: project issues named two roles in `issue-request.service.ts`, order
+signing had its own table in `po-approval.ts`, and time approval a list in
+`timesheet.service.ts`. Project issues and order signatures kept whether a
+stand-in decided; a working day or job card approved by the Director did not.
+ADR-089 is left for the flow test of the open quality control pull request,
+which numbered it 088 before main took 088 for alerts.
+
+**Decision (owner, 28 Dec 2026):**
+- **One list of duties** (`src/shared/stand-ins.ts`, `DUTIES`): each names the
+  role that usually does it and the roles that stand in. `actingAs` says whether
+  someone may do it and whether they stand in; `mayDo` and `holdersOf` read the
+  same list. Project issues, order signing and time approval read it, with the
+  same people allowed as before:
+
+  | Duty | Usually | Stand-ins |
+  |---|---|---|
+  | Approve a project issue | Workshop Manager | Director |
+  | Approve, send back or reopen time | Workshop Manager | Director |
+  | Sign a project order | Procurement Manager | CEO, Workshop Manager |
+  | Countersign a project order | Director | CEO, Workshop Manager |
+  | Sign a Stores order | Procurement Manager | Workshop Manager |
+
+  A new stand-in is a line there, not a role check in a service.
+- **A time decision keeps whether it was a stand-in's** (migration 121):
+  `timesheets.decided_stand_in`, `job_cards.decided_stand_in` and
+  `timesheet_events.stand_in`, set on an approval, a return and a reopening.
+  Screens and the Excel name the decider "(standing in)". Null means not
+  known: decisions before the migration (who held which role then isn't kept,
+  so nothing is filled in), steps that are no decision, and a job card sent
+  back by the clock times.
+- **Nothing else changes.** There is no check that the usual person is away;
+  nobody approves their own work, two signatures still come from two people.
+- **The quality stand-ins wait for the quality branch.** Marking a plan's
+  approval as a stand-in's and keeping a person to one column of a step change
+  code that the open quality control pull request rewrites, so they follow it.
+
+**Consequences:** Who may stand in reads in one place, and a test holds it to
+the lists it replaced. Admin still does none of these duties without holding a
+role that does. Rolled back by `prisma/rollbacks/20260101000121_time_stand_ins.sql`.
+Migration 121 follows the quality branch's 110 to 120, so neither renumbers the
+other; `prisma migrate deploy` applies those when they arrive, though their
+numbers are lower.
+
+### ADR-091 — The Procurement Manager does all of Procurement
+**Date:** 2026-12-28 · **Status:** Accepted · Builds on ADR-020, ADR-030 and ADR-090
+
+**Context:** The Procurement Manager signed orders and saw them, but couldn't
+raise one, add a supplier or see a delivery: that was the buyer's work, so a
+small team needed two people for every order even when the manager was there.
+
+**Decision (owner, 28 Dec 2026):**
+- **The Procurement Manager holds the buyer's permissions** (migration 122):
+  suppliers, adding an item from an order line, unit costs, projects, and
+  raising, submitting, cancelling and closing project orders and requests for
+  quotation.
+- **They raise Stores orders too** (`order:stores_stock`), as the store does.
+- **They see deliveries, and book none in.** `view:goods_receipt`, but not
+  `receive:inventory`: the store keeps booking stock in, so a delivery is
+  counted by someone other than whoever ordered it. Receiving asks for
+  `receive:inventory` first, so holding `order:stores_stock` doesn't open it.
+- **Nobody signs an order they raised**, as before. One the Procurement Manager
+  raises is signed by the CEO or the Workshop Manager standing in (ADR-090);
+  over the threshold the Director, or a stand-in, still countersigns. A Stores
+  order they raise is signed by the Workshop Manager.
+
+**Consequences:** Orders the Procurement Manager raises wait for the CEO or the
+Workshop Manager, so each needs to be on hand. Nobody else's access changes.
+Rolled back by `prisma/rollbacks/20260101000122_procurement_manager_buys.sql`.
+
+### ADR-092 — The Director stands in for every role
+**Date:** 2026-12-28 · **Status:** Accepted · Builds on ADR-030, ADR-043, ADR-060, ADR-090 and ADR-091
+
+**Context:** The owner wants the Director able to do any role's work when it
+needs doing, not only their own (Role Access and Permissions, 28 Dec 2026).
+The Director held twelve permissions and stood in for the Workshop Manager on
+project issues and time only.
+
+**Decision (owner, 28 Dec 2026):**
+- **Every permission but Admin's own, and Quality's** (migration 123): managing users,
+  settings and the audit log stay with Admin, kept apart by the owner. Quality's
+  work (`manage:quality`, `contribute:quality`) waited for the quality services'
+  role checks to be rewritten, and came with ADR-094 (migration 126). The
+  Director raises and receives orders, issues and counts stock, keeps suppliers,
+  locations and recipients, raises Sales RFQs, records time and loads clock
+  times, as the roles that usually do.
+- **A stand-in on the Procurement Manager's signature** (`DUTIES` in
+  `stand-ins.ts`): on project and Stores orders, marked as standing in. On an
+  order over the threshold, the Director who signs the Manager's step can't
+  also give the Director's: the CEO or the Workshop Manager countersigns.
+- **The safeguards bind the Director as the role they stand in for:** nobody
+  approves their own work or signs an order they raised, two signatures come
+  from two people, column C of a quality plan stays with the client, and
+  someone always holds Admin. No check that the usual person is away.
+- **Quality waits for the quality branch.** `manage:quality` and
+  `contribute:quality`, and the Director in Quality's role checks
+  (raising and approving records, the data pack index), change code the open
+  quality control pull request rewrites, so they follow it. The Director keeps
+  `view:quality` and approving plans by role (ADR-055).
+
+**Consequences:** The Director's lists grow: orders waiting on the Procurement
+Manager now wait on them too, and Sales RFQs and the store's pages open for
+them. A Director who loads a day's clock times may still approve it; nothing
+relates the two, as nothing did for HR. Rolled back by
+`prisma/rollbacks/20260101000123_director_stands_in.sql`, with the code.
+
+### ADR-093 — A Project Manager role
+**Date:** 2026-12-28 · **Status:** Accepted · Builds on ADR-032, ADR-039, ADR-060, ADR-074 and ADR-092
+
+**Context:** Afrinov has a Project Manager job, but the platform had no role
+for it: any user could be named a project's manager, and being named handed
+them the project's budget and spend, its schedule and work, and its closing
+(Role Access and Permissions, 28 Dec 2026).
+
+**Decision (owner, 28 Dec 2026):**
+- **A role of its own** (`PROJECT_MANAGER`, migrations 124 and 125). Across
+  every project: setting projects up (`manage:projects`), who is busy and
+  capacity (`view:workload`), every order with its prices
+  (`view:purchase_order`), quality plans and records (`view:quality`) and
+  reports. The budget, schedule, crews, work given out, closing and handover
+  stay with being named on a project, as before.
+- **Approves nothing.** The Workshop Manager keeps time, project issues and
+  quality plans.
+- **Only the role is named** (`shared/project-managers.ts`): a project's manager
+  holds the Project Manager, Director or Admin role (400 otherwise), checked
+  with the project's row held and under the accounts lock; someone managing an
+  open project keeps one of those roles (409 otherwise), so the gap can't
+  reopen by taking the role away.
+- **Managers named before are listed, then settled one by one.** They keep
+  their projects, and editing a project leaves its manager alone;
+  `npm run check:project-managers` (read-only) lists them.
+- **Two stand-ins for an absent Project Manager:** the Director (who holds
+  `manage:project_schedule` since ADR-092) and the Workshop Manager (given it
+  by migration 125) change any project's schedule and give out its work. The
+  Workshop Manager neither closes the project nor sees its money. A schedule
+  change by anyone but the project's manager is marked `standingIn` in its
+  audit record.
+
+**Consequences:** The Project Manager follows every project's orders on the
+Procurement step and on Orders, and sees who is busy, but not clock times,
+timesheets or a day's job cards, which need `view:time`. Capacity also opens to
+`view:workload`: of the roles holding it, only the Project Manager had no other way in. Rolled back
+by `prisma/rollbacks/20260101000125_project_manager_permissions.sql`, with the
+code (the enum value of migration 124 stays); after migration 108 is put back,
+run 125 again.
+
+### ADR-094 — Stand-ins in Quality
+**Date:** 2026-12-29 · **Status:** Accepted · Builds on ADR-049, ADR-061, ADR-062, ADR-064, ADR-069, ADR-077, ADR-084, ADR-090 and ADR-092
+
+**Context:** The Director stands in for every role (ADR-092), and the Workshop
+Manager stands in for the Quality Engineer, but each of Quality's role checks
+named one role, and the Director held neither `manage:quality` nor
+`contribute:quality`, which waited for the quality branch (Role Access and
+Permissions, Phase 5; owner, 28 Dec 2026).
+
+**Decision (owner, 28 Dec 2026):**
+- **The Director acts as the Quality Engineer and the Workshop Manager, never
+  the client** (`quality/quality-roles.ts`, from the duties in
+  `shared/stand-ins.ts`), and holds Quality's work (migration 126). Each check
+  still names its usual role; `qualityRolesOf` adds the Director's. Column C,
+  and a client's projects, stay with the client.
+- **The Workshop Manager raises Quality's records "for Quality":** a COC, a
+  concession, an inspection report and a pressure test. They also enter and
+  submit a report or a test. The record keeps `raisedAs` (and a report
+  `preparedAs`), which an edit never sets. Forms print the name with
+  "Workshop Manager, for Quality", or "Director, for Quality".
+- **Whoever raised a concession doesn't release it, and whoever prepared a
+  report doesn't approve it.** Whoever raised a concession still gives its
+  requester's approval, as the form asks.
+  - A concession is never released by whoever raised it, nor by whoever gave
+    its Quality or Engineering approval. So one the Workshop Manager raised is
+    released by the Director. Whoever raised it withdraws it rather than
+    rejecting it at release.
+  - An inspection report is never approved by whoever prepared it, nor by
+    whoever reviewed it. So one the Workshop Manager prepared is approved by
+    the Director after a Quality Engineer's review. One prepared standing in
+    isn't reviewed by its preparer.
+- **One column of a step a person** (`signRefusal`), so the Director, who can
+  stand in for columns A and B, never clears a step alone.
+- **Stand-ins are recorded.**
+  - A plan the Director approves without the Workshop Manager's role is
+    marked `approved_standing_in` (migration 126) and shown as
+    "(standing in)".
+  - Columns A and B signed by the Director, and an index the Director signs
+    off, are marked `standingIn` in the audit log.
+  - The index's sign-off keeps the role DIRECTOR; migration 126 widens its
+    check to allow it.
+  - A concession's Quality, Engineering or release row, and an inspection
+    report's review or approval, given by the Director without the role are
+    marked `standingIn` in the record's audit entry (and on the report's
+    signature); so is a data pack section the Director adds or keeps. Whoever
+    gives the requester's row, or acts in their own role, is never marked.
+- **The certificate's two signatures stay apart.** A pressure test's
+  certificate is issued in the system by the Quality Engineer, or by the
+  Workshop Manager or the Director for Quality. It is still signed by hand
+  by two people, and prints who certifies it: "Quality Engineer", or
+  "Workshop Manager, for Quality" or "Director, for Quality" for a stand-in.
+  It is approved for release by the Workshop Manager, or, when the Workshop
+  Manager certified it, by "Director, for the Workshop Manager".
+- **What waits on someone is what waits on their own roles.** The Director's
+  list holds only what the Workshop Manager can't do on a record they raised
+  or prepared: its release, or its approval.
+
+**Consequences:** When no Quality Engineer is free, the Workshop Manager can
+raise and enter the whole of a job's quality record, and a second person
+still decides each one. Rolled back by
+`prisma/rollbacks/20260101000126_director_in_quality.sql`, together with the
+code. The rollback takes the permissions back and drops the column; the
+audit log keeps who stood in, and putting the migration back fills the
+column from it. It puts the index check back NOT VALID, so
+sign-offs the Director gave stay.

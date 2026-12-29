@@ -135,16 +135,27 @@ const STEP_HOLDERS: Partial<Record<POStatus, string[]>> = {
   RECEIVED: ['STORE_CONTROLLER'],
 };
 const OWN_STEPS: POStatus[] = ['DRAFT', 'PENDING_APPROVAL', 'CLOSED'];
-const OWNER: Record<OrderKind, { role: string; label: string }> = {
-  projects: { role: 'PROCUREMENT', label: 'Buyer' },
-  stores: { role: 'STORE_CONTROLLER', label: 'Store Controller' },
+// The Procurement Manager does all of Procurement, the buyer's steps and Stores orders included (migration 122).
+const OWNER: Record<OrderKind, { roles: string[]; label: string }> = {
+  projects: { roles: ['PROCUREMENT', 'PROCUREMENT_MANAGER'], label: 'Buyer' },
+  stores: { roles: ['STORE_CONTROLLER', 'PROCUREMENT_MANAGER'], label: 'Store Controller' },
 };
 function stepHolders(step: POStatus, kind: OrderKind): string[] {
-  return OWN_STEPS.includes(step) ? [OWNER[kind].role] : STEP_HOLDERS[step] ?? [];
+  return OWN_STEPS.includes(step) ? OWNER[kind].roles : STEP_HOLDERS[step] ?? [];
+}
+
+/**
+ * Whether someone with these roles did the step standing in for its role (ADR-092): the Director, who doesn't hold it.
+ * Shown as standing in, never as the role's own holder.
+ */
+export function standsInForStep(step: POStatus, roles: string[] | undefined, kind: OrderKind = 'projects'): boolean {
+  if (!roles || holdsStep(step, roles, kind)) return false;
+  return roles.includes('DIRECTOR') && (OWN_STEPS.includes(step) || step === 'PARTIALLY_RECEIVED' || step === 'RECEIVED');
 }
 const SIGNATURE_LABEL: Record<string, string> = { MANAGER: 'Procurement Manager', DIRECTOR: 'Director' };
 const SIGNATURE_ROLE: Record<string, string> = { MANAGER: 'PROCUREMENT_MANAGER', DIRECTOR: 'DIRECTOR' };
-const STAND_IN_ROLES = ['CEO', 'WORKSHOP_MANAGER'];
+// The Director stands in on the Procurement Manager's step too (ADR-092).
+const STAND_IN_ROLES = ['CEO', 'WORKSHOP_MANAGER', 'DIRECTOR'];
 
 /** Whether someone with these roles holds the step's role. */
 export function holdsStep(step: POStatus, roles: string[] | undefined, kind: OrderKind = 'projects'): boolean {
@@ -191,6 +202,7 @@ export function approvedByLine(po: Pick<PO, 'signatures' | 'approvedBy' | 'appro
 export function receivedByLine(user: POUser | null | undefined, onSite = false): ByLine {
   if (!user) return { text: '—', title: '' };
   if (onSite) return { text: user.name, title: user.name };
+  if (standsInForStep('RECEIVED', user.roles)) return { text: `${user.name} (standing in for the Store Controller)`, title: `${user.name} (standing in)` };
   return { text: holdsStep('RECEIVED', user.roles) ? `${user.name} (Store Controller)` : 'Store Controller', title: user.name };
 }
 
@@ -467,7 +479,12 @@ export function stepActors(history: HistoryEntry[], kind: OrderKind = 'projects'
     if (!to || e.before?.status === to) continue;
     const name = e.actorName ?? (e.actorId ? 'A removed user' : 'System');
     const shown = e.actorName ? shortName(e.actorName) : name;
-    out[to] = { label: shown, title: `${name}, ${formatDateTime(e.createdAt)}`, holds: e.action === 'PO_DELIVERY_CONFIRMED' || holdsStep(to, e.actorRoles, kind), when: formatDate(e.createdAt) };
+    // ADR-092: the Director standing in is named, marked as standing in, never taken for the role's holder.
+    const standIn = e.action !== 'PO_DELIVERY_CONFIRMED' && standsInForStep(to, e.actorRoles, kind);
+    out[to] = {
+      label: standIn ? `${shown} (standing in)` : shown, title: `${name}${standIn ? ' (standing in)' : ''}, ${formatDateTime(e.createdAt)}`,
+      holds: e.action === 'PO_DELIVERY_CONFIRMED' || standIn || holdsStep(to, e.actorRoles, kind), when: formatDate(e.createdAt),
+    };
   }
   return out;
 }

@@ -205,11 +205,12 @@ describe('useNavGroups', () => {
     ['VIEWER', ['Stock', 'Tools']],
     // The storeman orders stock for the shelf (Stores ordering roadmap); Procurement doesn't.
     ['STORE_CONTROLLER', ['Stock', 'Issue stock', 'Receive stock', 'Return stock', 'Count stock', 'Write-offs to approve', 'Issues to approve', 'Order stock', 'Tools']],
-    // Those who sign Stores orders open them in Order stock; the Director signs project orders only.
+    // Those who sign Stores orders open them in Order stock.
     ['PROCUREMENT_MANAGER', ['Stock', 'Order stock', 'Tools']],
     // Project issues wait for the Workshop Manager, and the Director stands in (ADR-043).
     ['WORKSHOP_MANAGER', ['Stock', 'Issues to approve', 'Order stock', 'Tools']],
-    ['DIRECTOR', ['Stock', 'Issues to approve', 'Tools']],
+    // The Director stands in for every role (ADR-092), so has the store's actions too.
+    ['DIRECTOR', ['Stock', 'Issue stock', 'Receive stock', 'Return stock', 'Count stock', 'Write-offs to approve', 'Issues to approve', 'Order stock', 'Tools']],
   ])('shows a %s only the Store actions the server lets them do', (role, expected) => {
     signedIn.roles = [role];
     expect(useLabelsIn('Store')).toEqual(expected);

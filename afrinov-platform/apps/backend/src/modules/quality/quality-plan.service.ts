@@ -31,6 +31,7 @@ import { Prisma, QualityPlanSigning, QualityPlanStatus, type QualityCheck, type 
 import { prisma } from '../../shared/db.js';
 import { inTx } from '../../shared/tx.js';
 import { Errors } from '../../shared/errors.js';
+import { ownRolesOf, qualityRoles, qualityRolesOf, standsInForQuality, standsInForWorkshop } from './quality-roles.js';
 import { QCP_TEMPLATE, qcpNo, qcpNumber, type TemplateStage } from './qcp-template.js';
 import { pairSteps, stepNumber } from './quality-steps.js';
 import { QUALITY_FILE_LIMIT, QualityRecordService, sniffType } from './quality-record.service.js';
@@ -138,6 +139,8 @@ function shape(p: PlanWithDetail) {
     updatedAt: p.updatedAt.toISOString(),
     approvedBy: p.approvedBy,
     approvedAt: p.approvedAt?.toISOString() ?? null,
+    // ADR-094: approved by the Director standing in for the Workshop Manager.
+    approvedStandingIn: p.approvedStandingIn,
     // The latest send-back of a draft, and whether the draft has changed since (ADR-055).
     sentBack: p.status === QualityPlanStatus.DRAFT && p.sentBackAt
       ? { note: p.sentBackNote ?? '', by: p.sentBackBy, at: p.sentBackAt.toISOString(), changedSince: p.updatedAt > p.sentBackAt }
@@ -249,11 +252,11 @@ export function refuseUnlessInForce(plan: { status: QualityPlanStatus; revision:
 type PlanStep = { id: string; stageNo: number; position: number; workshopCheck: QualityCheck | null; qualityCheck: QualityCheck | null; clientCheck: QualityCheck | null };
 
 /** Why the step's column can't be signed now, as the error to answer with, or null: one rule for one step or many. */
-function signError(step: PlanStep, party: QualityParty, held: StepForSigning & { signedBy: Partial<Record<QualityParty, string>> }) {
+function signError(step: PlanStep, party: QualityParty, held: StepForSigning & { signedBy: Partial<Record<QualityParty, string>> }, actorId: string) {
   if (step[PARTY_COLUMN[party]] === null) return Errors.validation(`Step ${stepNumber(step)} asks nothing of ${PARTY_LABEL[party]}: there is nothing to sign in column ${party}.`);
   const by = held.signedBy[party];
   if (by) return Errors.conflict(`Step ${stepNumber(step)} is already signed in column ${party}, by ${by}.`);
-  const why = signRefusal(held, party);
+  const why = signRefusal(held, party, actorId);
   return why ? Errors.invalidState(why) : null;
 }
 
@@ -270,19 +273,22 @@ async function signSteps(
   const steps = plan.steps.filter((s) => stepIds.has(s.id));
   const held = await loadStepsForSigning(steps.map((s) => s.id), tx);
   for (const step of steps) {
-    const error = signError(step, party, held.get(step.id)!);
+    const error = signError(step, party, held.get(step.id)!, actorId);
     if (error) throw error;
   }
   await tx.qualityPlanSignOff.createMany({ data: steps.map((s) => ({ stepId: s.id, party, signedById: actorId, remark })) });
+  // ADR-094: the Director signing column A or B without its role stands in, and the audit log says so.
+  const own = await ownRolesOf(actorId, tx);
+  const standingIn = party === 'A' ? standsInForWorkshop(own) : party === 'B' ? standsInForQuality(own) : false;
   await tx.auditLogEntry.createMany({
-    data: steps.map((s) => ({ actorId, action: 'SIGN', entityType: 'QualityPlan', entityId: plan.id, after: { step: stepNumber(s), party, ...(remark ? { remark } : {}) } })),
+    data: steps.map((s) => ({ actorId, action: 'SIGN', entityType: 'QualityPlan', entityId: plan.id, after: { step: stepNumber(s), party, ...(remark ? { remark } : {}), ...(standingIn ? { standingIn: true } : {}) } })),
   });
 }
 
 /** The person signs this column: holds its role, and for the client's column, has been given the project. */
 async function refuseUnlessSigner(party: QualityParty, actorId: string, projectNumber: string, tx: Prisma.TransactionClient) {
   if (!(await rolesOf(actorId, tx)).includes(PARTY_ROLE[party])) {
-    throw Errors.forbidden(party === 'A' ? 'Column A is signed by the Workshop Manager.' : party === 'B' ? 'Column B is signed by the Quality Engineer.' : "Column C is signed by the client's person.");
+    throw Errors.forbidden(party === 'A' ? 'Column A is signed by the Workshop Manager, or the Director standing in.' : party === 'B' ? 'Column B is signed by the Quality Engineer, or the Director standing in.' : "Column C is signed by the client's person.");
   }
   if (party === 'C' && !(await tx.clientProjectAccess.findUnique({ where: { userId_projectNumber: { userId: actorId, projectNumber } }, select: { userId: true } }))) {
     throw Errors.forbidden(`You haven't been given project ${projectNumber}.`);
@@ -369,17 +375,17 @@ async function load(id: string, db: Prisma.TransactionClient | typeof prisma = p
 }
 
 /**
- * Refuses anyone but the Quality Engineer or the Workshop Manager before a signed plan's file is read (ADR-085); the
+ * Refuses anyone but the Quality Engineer or the Workshop Manager (the Director standing in, ADR-094) before a signed plan's file is read (ADR-085); the
  * upload checks it again inside its transaction.
  * @throws {ApiError} FORBIDDEN for anyone else
  */
 export async function refuseUnlessHandSigner(actorId: string): Promise<void> {
-  if (!holdsAny(await rolesOf(actorId, prisma), HAND_SIGNING_ROLES)) throw Errors.forbidden('The signed plan is uploaded by the Quality Engineer or the Workshop Manager.');
+  if (!holdsAny(await rolesOf(actorId, prisma), HAND_SIGNING_ROLES)) throw Errors.forbidden('The signed plan is uploaded by the Quality Engineer or the Workshop Manager, or the Director standing in.');
 }
 
-export async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
-  const user = await db.user.findUnique({ where: { id: actorId }, select: { roles: { select: { role: { select: { name: true } } } } } });
-  return (user?.roles ?? []).map((r) => r.role.name);
+export /** The roles the person acts in for Quality, the Director standing in (ADR-094). */
+async function rolesOf(actorId: string, db: Prisma.TransactionClient | typeof prisma): Promise<string[]> {
+  return qualityRolesOf(actorId, db);
 }
 
 export const QualityPlanService = {
@@ -453,7 +459,7 @@ export const QualityPlanService = {
       draft: draft ? shape(draft) : null,
       revisions: plans.map((p) => ({
         id: p.id, revision: p.revision, status: p.status, revisionNote: p.revisionNote,
-        approvedBy: p.approvedBy, approvedAt: p.approvedAt?.toISOString() ?? null, createdAt: p.createdAt.toISOString(),
+        approvedBy: p.approvedBy, approvedAt: p.approvedAt?.toISOString() ?? null, approvedStandingIn: p.approvedStandingIn, createdAt: p.createdAt.toISOString(),
       })),
     };
   },
@@ -568,7 +574,10 @@ export const QualityPlanService = {
    */
   async approve(id: string, actorId: string) {
     return prisma.$transaction(async (tx) => {
-      if (!holdsAny(await rolesOf(actorId, tx), QUALITY_APPROVER_ROLES)) {
+      const own = await ownRolesOf(actorId, tx);
+      // ADR-094: the Director approving without the Workshop Manager's role stands in, and it is recorded.
+      const standingIn = standsInForWorkshop(own);
+      if (!holdsAny(qualityRoles(own), QUALITY_APPROVER_ROLES)) {
         throw Errors.forbidden('A quality plan is approved by the Workshop Manager, or the Director standing in.');
       }
       const { plan, project } = await lockPlan(id, tx);
@@ -589,7 +598,7 @@ export const QualityPlanService = {
       });
       const approved = await tx.qualityPlan.update({
         where: { id },
-        data: { status: QualityPlanStatus.APPROVED, approvedById: actorId, approvedAt: new Date() },
+        data: { status: QualityPlanStatus.APPROVED, approvedById: actorId, approvedAt: new Date(), approvedStandingIn: standingIn },
       });
       // The records on the revision before follow their steps to this one (ADR-051): the same stage and description.
       if (before) {
@@ -607,7 +616,7 @@ export const QualityPlanService = {
       await tx.auditLogEntry.create({
         data: {
           actorId, action: 'APPROVE', entityType: 'QualityPlan', entityId: id,
-          before: { status: plan.status }, after: { status: approved.status, revision: approved.revision, superseded: superseded.count },
+          before: { status: plan.status }, after: { status: approved.status, revision: approved.revision, superseded: superseded.count, ...(standingIn ? { standingIn: true } : {}) },
         },
       });
       return shape(await load(id, tx));
@@ -813,10 +822,10 @@ export const QualityPlanService = {
   },
 
   /**
-   * Sends a step back to the Afrinov Workshop (ADR-075): the Quality Engineer or the Workshop Manager (ADR-085), not satisfied with what column A cleared,
+   * Sends a step back to the Afrinov Workshop (ADR-075): the Quality Engineer or the Workshop Manager (ADR-085), or the Director standing in (ADR-094), not satisfied with what column A cleared,
    * takes A's clearance back with a note of what to put right. Only while B is unsigned (and C, which follows A). Kept in
    * quality_step_send_backs with the clearance it took back, and audited on the plan.
-   * @throws {ApiError} FORBIDDEN unless the Quality Engineer or the Workshop Manager; VALIDATION_ERROR without a note; INVALID_STATE unless the
+   * @throws {ApiError} FORBIDDEN unless the Quality Engineer or the Workshop Manager (or the Director standing in); VALIDATION_ERROR without a note; INVALID_STATE unless the
    * plan in force of an open project, with A signed and B and C not.
    */
   async sendBackStep(stepId: string, note: string, actorId: string) {
@@ -824,7 +833,7 @@ export const QualityPlanService = {
       const found = await tx.qualityPlanStep.findUnique({ where: { id: stepId }, select: { planId: true } });
       if (!found) throw Errors.notFound('Plan step');
       const { plan, project } = await lockPlan(found.planId, tx);
-      if (!holdsAny(await rolesOf(actorId, tx), STEP_SEND_BACK_ROLES)) throw Errors.forbidden('A step is sent back to the workshop by the Quality Engineer or the Workshop Manager.');
+      if (!holdsAny(await rolesOf(actorId, tx), STEP_SEND_BACK_ROLES)) throw Errors.forbidden('A step is sent back to the workshop by the Quality Engineer or the Workshop Manager, or the Director standing in.');
       refuseUnlessInForce(plan, project);
       const step = plan.steps.find((s) => s.id === stepId)!;
       const said = text(note, 1000, 'The note');
@@ -872,7 +881,7 @@ export const QualityPlanService = {
    */
   async setSigning(id: string, signing: QualityPlanSigning, actorId: string) {
     return prisma.$transaction(async (tx) => {
-      if (!holdsAny(await rolesOf(actorId, tx), HAND_SIGNING_ROLES)) throw Errors.forbidden('How a plan is signed is chosen by the Quality Engineer or the Workshop Manager.');
+      if (!holdsAny(await rolesOf(actorId, tx), HAND_SIGNING_ROLES)) throw Errors.forbidden('How a plan is signed is chosen by the Quality Engineer or the Workshop Manager, or the Director standing in.');
       const { plan, project } = await lockPlan(id, tx);
       refuseClosedProject(project);
       if (plan.status === QualityPlanStatus.SUPERSEDED) throw Errors.invalidState(`Rev ${plan.revision} has been superseded: change the plan in force.`, { status: plan.status });
@@ -899,7 +908,7 @@ export const QualityPlanService = {
     if (!contentType) throw Errors.validation('Attach the signed plan as a PDF, JPEG or PNG');
     const fileName = file.fileName.trim().slice(0, 200) || 'signed plan';
     return prisma.$transaction(async (tx) => {
-      if (!holdsAny(await rolesOf(actorId, tx), HAND_SIGNING_ROLES)) throw Errors.forbidden('The signed plan is uploaded by the Quality Engineer or the Workshop Manager.');
+      if (!holdsAny(await rolesOf(actorId, tx), HAND_SIGNING_ROLES)) throw Errors.forbidden('The signed plan is uploaded by the Quality Engineer or the Workshop Manager, or the Director standing in.');
       const { plan, project } = await lockPlan(id, tx);
       refuseUnlessInForce(plan, project);
       if (plan.signing !== QualityPlanSigning.HAND) throw Errors.invalidState(`Rev ${plan.revision} is signed in the system: choose "Signed by hand" first.`);

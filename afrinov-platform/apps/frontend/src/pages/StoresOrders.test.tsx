@@ -91,14 +91,14 @@ describe('Order stock', () => {
     expect(await screen.findByRole('link', { name: /New order/ })).toHaveAttribute('href', '/stock/orders/new');
   });
 
-  it('lets the Procurement Manager open them to sign, without raising one', async () => {
+  it('shows the Procurement Manager the store\'s orders and lets them raise one (ADR-091)', async () => {
     auth.roles = ['PROCUREMENT_MANAGER'];
     page();
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/purchase-orders?kind=stores'));
-    expect(screen.queryByRole('link', { name: /New order/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /New order/ })).toBeInTheDocument();
   });
 
-  it.each(['PROCUREMENT', 'APPROVER', 'DIRECTOR', 'CEO'])("keeps the store's orders from a %s", async (role) => {
+  it.each(['PROCUREMENT', 'APPROVER', 'CEO'])("keeps the store's orders from a %s", async (role) => {
     auth.roles = [role];
     page();
     expect(await screen.findByText(/Your role cannot see the store's orders/)).toBeInTheDocument();

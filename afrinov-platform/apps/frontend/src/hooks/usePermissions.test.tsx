@@ -203,12 +203,15 @@ describe('usePermissions — the role check sheet', () => {
     SALES: ['sales:view', 'sales:manage', 'projects:manage', 'labourRates:view', 'budget:accept', 'capacity:view', 'reports:view'],
     // View only: orders are signed by the roles below.
     APPROVER: ['orders:view', 'reports:view'],
-    PROCUREMENT_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'sales:view', 'labourRates:view', 'reports:view'],
-    // The Director approves a Sales RFQ's price.
-    // The Director stands in for the Workshop Manager on project issues (ADR-043).
-    // ADR-060: budgets and spend, accepting a budget, and standing in to approve a working day.
-    DIRECTOR: ['orders:approve', 'orders:view', 'sales:view', 'sales:approve', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:waiting',
-      'budget:view', 'budget:accept', 'time:approve', 'time:view', 'workload:view', 'capacity:view', 'reports:view'],
+    // All of Procurement besides (ADR-091): the buyer's work and Stores orders, and deliveries seen but never booked in.
+    PROCUREMENT_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'sales:view', 'labourRates:view', 'reports:view',
+      'materials:create', 'materials:cost', 'projects:manage', 'suppliers:manage', 'procurement:manage', 'stores:order', 'receipts:view'],
+    // The Director stands in for every role (ADR-092): everything but users, settings and the audit log; Quality's work too (ADR-094).
+    DIRECTOR: ['materials:manage', 'materials:create', 'materials:cost', 'inventory:receive', 'inventory:issue', 'inventory:return', 'inventory:transfer', 'inventory:adjust', 'inventory:count',
+      'reports:view', 'writeoffs:approve', 'writeoffs:view', 'issues:approve', 'issues:view', 'inventory:reverse', 'tools:lend', 'tools:extend', 'locations:manage', 'projects:manage', 'projects:close',
+      'recipients:manage', 'suppliers:manage', 'procurement:manage', 'stores:order', 'stores:approve', 'stores:view', 'orders:approve', 'orders:view', 'orders:receive', 'receipts:view',
+      'sales:view', 'sales:manage', 'sales:approve', 'labourRates:manage', 'labourRates:view', 'quality:view', 'quality:waiting', 'dataChecks:manage', 'budget:view', 'budget:accept',
+      'time:record', 'time:approve', 'time:view', 'workload:view', 'clock:load', 'capacity:view', 'trade:set', 'quality:manage', 'quality:draft'],
     CEO: ['orders:approve', 'orders:view', 'sales:view', 'labourRates:view', 'quality:view', 'budget:view', 'time:view', 'workload:view', 'capacity:view', 'reports:view'],
     // The Workshop Manager keeps the labour rates.
     WORKSHOP_MANAGER: ['orders:approve', 'orders:view', 'stores:approve', 'stores:view', 'labourRates:manage', 'labourRates:view', 'issues:approve', 'issues:view', 'quality:view', 'quality:draft', 'quality:waiting',
@@ -216,6 +219,8 @@ describe('usePermissions — the role check sheet', () => {
       'time:record', 'time:approve', 'time:view', 'workload:view', 'capacity:view', 'trade:set', 'reports:view'],
     // Records each worker's day for the Workshop Manager to approve (ADR-060).
     TIMEKEEPER: ['time:record', 'time:view', 'workload:view', 'capacity:view', 'reports:view'],
+    // Runs the projects they're named on (ADR-093): across all of them, who is busy, every order with prices, quality and reports.
+    PROJECT_MANAGER: ['projects:manage', 'orders:view', 'quality:view', 'workload:view', 'capacity:view', 'reports:view'],
     // Sees everyone's days and changes nothing (ADR-074); no stock reports.
     SUPERVISOR: ['time:view', 'workload:view', 'capacity:view'],
     // Loads the clock times job cards are measured against (ADR-073); not who is busy (ADR-074), nor stock reports.

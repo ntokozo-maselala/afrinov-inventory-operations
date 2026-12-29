@@ -188,4 +188,20 @@ describe('Days without a job card', () => {
     expect(within(dialog).queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
     expect(within(dialog).getByText('Waiting for approval')).toBeInTheDocument();
   });
+
+  it('says in its history who stood in for the Workshop Manager (ADR-090)', async () => {
+    sheetDay = day();
+    const answer = mockGet.getMockImplementation()!;
+    mockGet.mockImplementation(async (path: string) => (path.endsWith('/history') ? [
+      { seq: 1, kind: 'SUBMITTED', at: '2026-11-27T15:00:00Z', actor: { name: 'Nomsa' }, reason: null, standIn: null },
+      { seq: 2, kind: 'RETURNED', at: '2026-11-27T16:00:00Z', actor: { name: 'Mandla' }, reason: 'Say which press', standIn: true },
+      { seq: 3, kind: 'APPROVED', at: '2026-11-28T09:00:00Z', actor: { name: 'Thabo' }, reason: null, standIn: false },
+    ] : answer(path)));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByText(/returned by Mandla \(standing in\): Say which press/)).toBeInTheDocument();
+    expect(dialog.getByText(/approved by Thabo$/)).toBeInTheDocument();
+    expect(dialog.getByText(/submitted by Nomsa$/)).toBeInTheDocument();
+  });
 });

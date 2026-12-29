@@ -22,7 +22,8 @@ import { dayKey, isWorkingDay, parseDay } from '../../shared/working-days.js';
 import { CARD_PEOPLE, planAhead } from './plan-ahead.js';
 import { approvedMinutes, jobCardsFrom, leftOf, planSettings, settlePlan, settleProgress } from '../operations/schedule-plan.service.js';
 import { LONG_SHIFT_MINUTES, atWorkMinutes, cardTotals, clockHoldUp, cutOff, hoursText, layOut, lineProblem, percentDone, varianceOf, type Lunch, type Outcome } from './job-card.rules.js';
-import { PEOPLE_TYPES, TIME_APPROVER_ROLES, postJobCardDay, reopenJobCardDay, rolesOf, timeRules } from './timesheet.service.js';
+import { PEOPLE_TYPES, postJobCardDay, reopenJobCardDay, rolesOf, timeRules } from './timesheet.service.js';
+import { DUTIES, actingAs, mayDo } from '../../shared/stand-ins.js';
 import { clockText, dayFlags, keptRules, localInstant, localTimeText, parseClock, type TimeRules } from './time-rules.js';
 
 type Tx = Prisma.TransactionClient;
@@ -155,7 +156,7 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
   const approved = await approvedMinutes(db, [...new Set(cards.flatMap((c) => stepLines(c.lines).map((l) => l.stepId)))]);
   const agreed = await beforeAgreed(db, cards);
   const roles = await rolesOf(db, actor.id);
-  const approver = TIME_APPROVER_ROLES.some((r) => roles.includes(r));
+  const approver = mayDo(DUTIES.approveTime, roles);
   const rules = await timeRules(db === prisma ? undefined : db as Tx);
   const touched = approver ? await touchedBy(db, cards.map((c) => c.id), actor.id) : new Set<string>();
   const judgedBy = await rulesOfCards(db, cards, rules);
@@ -214,6 +215,8 @@ async function viewsOf(db: Db, cards: CardRow[], actor: CardActor, now = new Dat
       submittedBy: c.submittedBy,
       submittedAt: c.submittedAt?.toISOString() ?? null,
       decidedBy: c.decidedBy,
+      /** The decider stood in for the Workshop Manager (ADR-090); null when not known or sent back by the clock times. */
+      decidedStandIn: c.decidedStandIn,
       returnReason: c.returnReason,
       holdUp: holdUp(c, clock, rules),
       canFill: (c.status === 'OPEN' || c.status === 'RETURNED') && c.dueAt > now && own,
@@ -247,11 +250,13 @@ function needStatus(c: CardRow, states: JobCardStatus[], doing: string): void {
   }
 }
 
-async function checkDecider(tx: Tx, c: CardRow, actorId: string): Promise<void> {
-  const roles = await rolesOf(tx, actorId);
-  if (!TIME_APPROVER_ROLES.some((r) => roles.includes(r))) throw Errors.forbidden('Only the Workshop Manager, or the Director standing in, approves a timesheet.');
+/** Refused unless the actor may decide on this card; says whether they stand in for the Workshop Manager (ADR-090). */
+async function checkDecider(tx: Tx, c: CardRow, actorId: string): Promise<{ standIn: boolean }> {
+  const acting = actingAs(DUTIES.approveTime, await rolesOf(tx, actorId));
+  if (!acting) throw Errors.forbidden('Only the Workshop Manager, or the Director standing in, approves a timesheet.');
   if (c.recipient.userId === actorId) throw Errors.forbidden('This is your own timesheet, so someone else decides on it.');
   if ((await touchedBy(tx, [c.id], actorId)).has(c.id)) throw Errors.forbidden('You filled this timesheet in, so someone else decides on it.');
+  return acting;
 }
 
 const said = (lines: ReadonlyArray<{ stepId: string | null; activityId: string | null; workedMinutes: number | null; outcome: string | null; leftMinutes: number | null; reason: string | null }>) =>
@@ -405,7 +410,7 @@ export const JobCardService = {
   async approve(id: string, actor: CardActor, tx: Tx, now = new Date()): Promise<JobCardView> {
     const c = await held(tx, id);
     needStatus(c, ['SUBMITTED'], 'approved');
-    await checkDecider(tx, c, actor.id);
+    const { standIn } = await checkDecider(tx, c, actor.id);
     const clock = (await clocksFor(tx, [c])).get(cardKey(c.recipientId, c.workDate));
     const rules = await timeRules(tx);
     const problem = holdUp(c, clock, rules);
@@ -416,10 +421,10 @@ export const JobCardService = {
       timesheetId: c.timesheetId, recipientId: c.recipientId, workDate, clockIn: clock!.clockIn, clockOut: clock!.clockOut!,
       stretches: layOut(clock!.clockIn, clock!.clockOut!, workDate, rules, worked)
         .map((s) => ({ stepId: s.what.stepId, activityId: s.what.activityId, start: s.start, end: s.end, note: s.what.reason })),
-      lateReason: c.lateReason, reasons: c.lines.flatMap((l) => (l.reason ? [l.reason] : [])), filledById: c.submittedById!, deciderId: actor.id,
+      lateReason: c.lateReason, reasons: c.lines.flatMap((l) => (l.reason ? [l.reason] : [])), filledById: c.submittedById!, deciderId: actor.id, standIn,
     });
-    await tx.jobCard.update({ where: { id }, data: { status: 'APPROVED', timesheetId, decidedById: actor.id, decidedAt: now, returnReason: null } });
-    await audit(tx, actor.id, 'JOB_CARD_APPROVED', c, { status: 'APPROVED', timesheetId });
+    await tx.jobCard.update({ where: { id }, data: { status: 'APPROVED', timesheetId, decidedById: actor.id, decidedAt: now, decidedStandIn: standIn, returnReason: null } });
+    await audit(tx, actor.id, 'JOB_CARD_APPROVED', c, { status: 'APPROVED', timesheetId, standIn });
     await movePlan(tx, c, now);
     return viewOne(tx, id, actor);
   },
@@ -430,20 +435,20 @@ export const JobCardService = {
     if (!why) throw Errors.validation('Say what to put right.');
     const c = await held(tx, id);
     needStatus(c, reopening ? ['APPROVED', 'CLOSED'] : ['SUBMITTED'], reopening ? 'reopened' : 'sent back');
-    await checkDecider(tx, c, actor.id);
+    const { standIn } = await checkDecider(tx, c, actor.id);
     if (c.status === 'APPROVED') {
       const stopped = await tx.projectSchedule.findFirst({
         where: { id: { in: stepLines(c.lines).map((l) => l.step.schedule.id) }, status: { not: 'ACTIVE' } }, select: { name: true, status: true },
       });
       if (stopped) throw Errors.invalidState(`${stopped.name} is ${stopped.status.toLowerCase()}, so its approved time stays as it is.`);
-      await reopenJobCardDay(tx, c.timesheetId!, why, actor.id);
+      await reopenJobCardDay(tx, c.timesheetId!, why, actor.id, standIn);
     }
     const { closed, cutOffAt } = await planSettings(tx);
     await tx.jobCard.update({
       where: { id },
-      data: { status: 'RETURNED', returnReason: why, decidedById: actor.id, decidedAt: now, dueAt: cutOff(saDayOf(now), closed, cutOffAt) },
+      data: { status: 'RETURNED', returnReason: why, decidedById: actor.id, decidedAt: now, decidedStandIn: standIn, dueAt: cutOff(saDayOf(now), closed, cutOffAt) },
     });
-    await audit(tx, actor.id, reopening ? 'JOB_CARD_REOPENED' : 'JOB_CARD_RETURNED', c, { status: 'RETURNED', reason: why });
+    await audit(tx, actor.id, reopening ? 'JOB_CARD_REOPENED' : 'JOB_CARD_RETURNED', c, { status: 'RETURNED', reason: why, standIn });
     if (c.status === 'APPROVED') await movePlan(tx, c, now);
     return viewOne(tx, id, actor);
   },
@@ -569,7 +574,8 @@ export const JobCardService = {
         if (card?.status === 'SUBMITTED' && clockIn && clockOut && booked > atWorkMinutes({ clockIn, clockOut }, rules)) {
           const why = `${hoursText(booked)} worked, but only ${hoursText(atWorkMinutes({ clockIn, clockOut }, rules))} clocked less lunch. Put the hours right and send it again.`;
           const { closed, cutOffAt } = await planSettings(tx);
-          await tx.jobCard.update({ where: { id: card.id }, data: { status: 'RETURNED', returnReason: why, decidedById: actorId, decidedAt: now, dueAt: cutOff(saDayOf(now), closed, cutOffAt) } });
+          // Sent back by the clock times, not by an approver: nobody stood in (ADR-090).
+          await tx.jobCard.update({ where: { id: card.id }, data: { status: 'RETURNED', returnReason: why, decidedById: actorId, decidedAt: now, decidedStandIn: null, dueAt: cutOff(saDayOf(now), closed, cutOffAt) } });
           await tx.auditLogEntry.create({ data: { actorId, action: 'JOB_CARD_RETURNED', entityType: 'JobCard', entityId: card.id, before: { status: 'SUBMITTED' }, after: { status: 'RETURNED', reason: why, byClockTimes: true } } });
         }
         await tx.auditLogEntry.create({

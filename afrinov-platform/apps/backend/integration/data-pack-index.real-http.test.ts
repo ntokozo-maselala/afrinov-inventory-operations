@@ -76,11 +76,15 @@ describe('Data pack index over real HTTP', () => {
     template = await prisma.dataPackIndexTemplateItem.findMany({ orderBy: { position: 'asc' }, select: { name: true, fixed: true, defaultSection: true, defaultKinds: true } });
   });
 
+  /** Sections the stand-in test adds, deleted with this run's own. */
+  const standInSections: string[] = [];
+
   afterAll(async () => {
     await prisma.qualityRecord.deleteMany({ where: { projectNumber } });
     await prisma.dataPackIndex.deleteMany({ where: { projectNumber } });
     // Sections are never deleted in the app; this run's own goes, so suites don't share it.
     if (added) await prisma.qualityDocumentSection.deleteMany({ where: { code: added.code } });
+    if (standInSections.length) await prisma.qualityDocumentSection.deleteMany({ where: { code: { in: standInSections } } });
     await server?.close();
   });
 
@@ -231,9 +235,10 @@ describe('Data pack index over real HTTP', () => {
     expect(rev).toMatchObject({ revision: 2, status: 'DRAFT', signOffs: {}, signedIn: null });
     const sign = (api: ReturnType<typeof client>, body: Record<string, unknown>) => api<Index & ApiErrorBody>('POST', `/data-pack-indexes/${rev.id}/sign-offs`, body);
 
-    // Not the Workshop Manager, the Director or anyone else; and there is no Afrinov Workshop row to sign any more.
-    for (const api of [workshop, director, storeman]) expect((await sign(api, { party: 'QUALITY' })).status).toBe(403);
+    // Not the Workshop Manager or anyone else (the Director only standing in, ADR-094); and there is no Afrinov Workshop row to sign any more.
+    for (const api of [workshop, storeman]) expect((await sign(api, { party: 'QUALITY' })).status).toBe(403);
     expect((await sign(quality, { party: 'WORKSHOP' })).status).toBe(400);
+    expect((await sign(director, { party: 'WORKSHOP' })).status).toBe(400);
     // No send-back, take-back or waiting list any more.
     expect((await workshop('POST', `/data-pack-indexes/${rev.id}/send-back`, { note: 'x' })).status).toBe(404);
     expect((await quality('DELETE', `/data-pack-indexes/${rev.id}/sign-offs/QUALITY`)).status).toBe(404);
@@ -369,7 +374,7 @@ describe('Data pack index over real HTTP', () => {
     expect(again.status).toBe(409);
     expect(again.body.error.details.code).toBe(added.code);
     expect((await storeman('POST', '/quality-document-sections', { label: 'Mine' })).status).toBe(403);
-    expect((await director('POST', '/quality-document-sections', { label: `Director ${run}` })).status).toBe(403);
+    expect((await admin('POST', '/quality-document-sections', { label: `Admin ${run}` })).status).toBe(403);
     // Kept by the Quality Engineer: renamed, moved, retired and restored; Other always stays.
     expect((await workshop('PATCH', `/quality-document-sections/${added.code}`, { active: false })).status).toBe(403);
     expect((await quality('PATCH', '/quality-document-sections/OTHER', { active: false })).status).toBe(409);
@@ -425,5 +430,33 @@ describe('Data pack index over real HTTP', () => {
     }, { timeout: 30_000 });
     await expect(attempt).rejects.toBeInstanceOf(LookedOnly);
     expect(await sectionType(prisma)).toBe('text');
+  });
+
+  // Last, so the counts above don't see what it adds.
+  it('lets the Director sign off an index and add a section standing in for Quality, and records it (ADR-094)', async () => {
+    type Section = { code: string; label: string; position: number; active: boolean };
+    const now = (await quality<{ signed: Index; draft: Index | null }>('GET', `/projects/${projectNumber}/data-pack-index`)).body;
+    const draft = now.draft ?? (await quality<Index>('POST', `/data-pack-indexes/${now.signed.id}/revisions`, {})).body;
+    const signed = await director<Index & ApiErrorBody>('POST', `/data-pack-indexes/${draft.id}/sign-offs`, { party: 'QUALITY' });
+    expect(signed.status).toBe(201);
+    expect(signed.body).toMatchObject({ status: 'SIGNED', signedIn: 'SYSTEM', signOffs: { QUALITY: { role: 'DIRECTOR', roleLabel: 'Director' } } });
+    const entry = await prisma.auditLogEntry.findFirst({ where: { entityType: 'DataPackIndex', entityId: draft.id, action: 'SIGN_OFF' }, select: { after: true } });
+    expect(entry?.after).toMatchObject({ party: 'QUALITY', role: 'DIRECTOR', standingIn: true });
+
+    const section = await director<Section>('POST', '/quality-document-sections', { label: `Director ${run}` });
+    expect(section.status).toBe(201);
+    standInSections.push(section.body.code);
+    const made = await prisma.auditLogEntry.findFirst({ where: { entityType: 'QualityDocumentSection', entityId: section.body.code, action: 'CREATE' }, select: { after: true } });
+    expect(made?.after).toMatchObject({ standingIn: true });
+    // The Workshop Manager adds one in their own role: no stand-in.
+    const own = await workshop<Section>('POST', '/quality-document-sections', { label: `Workshop ${run}` });
+    expect(own.status).toBe(201);
+    standInSections.push(own.body.code);
+    const ownEntry = await prisma.auditLogEntry.findFirst({ where: { entityType: 'QualityDocumentSection', entityId: own.body.code, action: 'CREATE' }, select: { after: true } });
+    expect(ownEntry?.after).not.toHaveProperty('standingIn');
+    const kept = await director<Section>('PATCH', `/quality-document-sections/${section.body.code}`, { active: false });
+    expect(kept.status).toBe(200);
+    const update = await prisma.auditLogEntry.findFirst({ where: { entityType: 'QualityDocumentSection', entityId: section.body.code, action: 'UPDATE' }, select: { after: true } });
+    expect(update?.after).toMatchObject({ active: false, standingIn: true });
   });
 });

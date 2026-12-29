@@ -568,8 +568,8 @@ export function SettingsAppearance() {
 }
 
 // ── Users & permissions ───────────────────────────────────────────────
-type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER' | 'HR' | 'SUPERVISOR' | 'CLIENT';
-const ALL_ROLES: RoleName[] = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'SUPERVISOR', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER', 'HR', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'CLIENT'];
+type RoleName = 'ADMIN' | 'STORE_CONTROLLER' | 'PROCUREMENT' | 'APPROVER' | 'TECHNICIAN' | 'VIEWER' | 'PROCUREMENT_MANAGER' | 'DIRECTOR' | 'CEO' | 'WORKSHOP_MANAGER' | 'SALES' | 'QUALITY_ENGINEER' | 'TIMEKEEPER' | 'HR' | 'SUPERVISOR' | 'PROJECT_MANAGER' | 'CLIENT';
+const ALL_ROLES: RoleName[] = ['ADMIN', 'STORE_CONTROLLER', 'PROCUREMENT', 'PROCUREMENT_MANAGER', 'DIRECTOR', 'CEO', 'WORKSHOP_MANAGER', 'PROJECT_MANAGER', 'SUPERVISOR', 'SALES', 'QUALITY_ENGINEER', 'TIMEKEEPER', 'HR', 'APPROVER', 'TECHNICIAN', 'VIEWER', 'CLIENT'];
 const ROLE_LABEL: Record<RoleName, string> = {
   ADMIN: 'Administrator',
   STORE_CONTROLLER: 'Store controller',
@@ -581,6 +581,7 @@ const ROLE_LABEL: Record<RoleName, string> = {
   DIRECTOR: 'Director',
   CEO: 'CEO',
   WORKSHOP_MANAGER: 'Workshop Manager',
+  PROJECT_MANAGER: "Project Manager (runs the projects they're named on; sees every order with prices; approves nothing)",
   SUPERVISOR: "Supervisor (sees everyone's job cards, timesheets and who is busy; changes nothing)",
   SALES: 'Sales',
   QUALITY_ENGINEER: 'Quality Engineer',
