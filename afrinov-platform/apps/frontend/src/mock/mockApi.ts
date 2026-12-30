@@ -2308,15 +2308,32 @@ function route(method: string, path: string, body?: unknown): unknown {
         && (!q || r.name.toLowerCase().includes(q) || (r.notes ?? '').toLowerCase().includes(q)))
       .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name))
       // The demo's one user is an Admin, so sees every PIN field (F20-5); tools out for everyone (F20-3).
-      .map((r) => ({ ...r, ...mockPinFields(r.id), toolsOut: out.get(r.id) ?? [] }));
+      .map((r) => ({ ...r, labourRate: mockTradeOf(r), ...mockPinFields(r.id), toolsOut: out.get(r.id) ?? [] }));
+  }
+  // The trades in use, by name, as the server's /trades (ADR-060).
+  if (method === 'GET' && p === '/trades') {
+    return state.labourRates.filter((r) => r.active).map((r) => ({ id: r.id, role: r.role })).sort((a, b) => a.role.localeCompare(b.role));
+  }
+  // A person's trade alone, for the store or the Workshop Manager (F20-4).
+  const tradeMatch = method === 'PUT' ? /^\/recipients\/([^/]+)\/trade$/.exec(p) : null;
+  if (tradeMatch) {
+    const r = state.recipients.find((x) => x.id === tradeMatch[1]);
+    if (!r) throw err('NOT_FOUND', 'Recipient not found');
+    const id = (body as { labourRateId?: string | null })?.labourRateId ?? null;
+    if (id !== (r.labourRateId ?? null)) mockCheckTrade(id, r.type);
+    r.labourRateId = id;
+    return { ...r, labourRate: mockTradeOf(r), toolsOut: mockToolsOut().get(r.id) ?? [] };
   }
   if (method === 'POST' && p === '/recipients') {
-    const b = (body as { name?: string; type?: MockRecipient['type']; notes?: string; userId?: string }) ?? {};
+    const b = (body as { name?: string; type?: MockRecipient['type']; notes?: string; userId?: string; labourRateId?: string | null }) ?? {};
     const name = b.name?.trim().replace(/\s+/g, ' ');
     if (!name || !b.type) throw err('VALIDATION_ERROR', 'Name and type are required');
     if (state.recipients.some((r) => r.name.toLowerCase() === name.toLowerCase())) throw err('CONFLICT', `A recipient named "${name}" already exists`);
     if (b.userId) mockCheckAccount(b.userId, b.type);
-    const created: MockRecipient = { id: nextId('rcp'), name, type: b.type, notes: b.notes?.trim() || null, active: true, userId: b.userId || null };
+    if (b.labourRateId) mockCheckTrade(b.labourRateId, b.type);
+    const created: MockRecipient = {
+      id: nextId('rcp'), name, type: b.type, notes: b.notes?.trim() || null, active: true, userId: b.userId || null, labourRateId: b.labourRateId || null,
+    };
     state.recipients.push(created);
     return created;
   }
@@ -2331,11 +2348,13 @@ function route(method: string, path: string, body?: unknown): unknown {
     // As the server: a person made a machine or site loses their PIN, said first (F20-2).
     const person = (t: string) => t === 'WORKER' || t === 'CONTRACTOR';
     const drops = b.type !== undefined && person(r.type) && !person(b.type)
-      ? [...(mockPinFields(r.id).pinSet ? ['counter PIN'] : []), ...(r.userId ? ['user account'] : [])] : [];
+      ? [...(mockPinFields(r.id).pinSet ? ['counter PIN'] : []), ...(mockTradeOf(r) ? [`trade (${mockTradeOf(r)!.role})`] : []), ...(r.userId ? ['user account'] : [])] : [];
     if (drops.length > 0 && !confirm.confirmDropPerson) {
       throw err('CONFLICT', `Saving ${r.name} as a ${b.type!.toLowerCase()} takes away their ${drops.join(' and ')}. Changing them back later won't bring ${drops.length === 1 ? 'it' : 'them'} back. Confirm to go ahead.`, { confirm: 'DROP_PERSON', drops });
     }
     if (b.userId !== undefined && b.userId !== r.userId && b.userId) mockCheckAccount(b.userId, b.type ?? r.type, r.id);
+    // Keeping the trade someone has is no change, even once its rate is out of use, as on the server.
+    if (b.labourRateId !== undefined && b.labourRateId !== (r.labourRateId ?? null)) mockCheckTrade(b.labourRateId, b.type ?? r.type);
     // And someone with tools out is deactivated only once that is confirmed (F20-1).
     // Named loan by loan, as the server names them (toolsText).
     const loans = listTools().flatMap((t) => t.loans.filter((l) => l.recipientId === r.id).map((l) => ({
@@ -2348,9 +2367,10 @@ function route(method: string, path: string, body?: unknown): unknown {
     }
     if (name !== undefined) r.name = name;
     if (b.userId !== undefined && person(b.type ?? r.type)) r.userId = b.userId || null;
+    if (b.labourRateId !== undefined && person(b.type ?? r.type)) r.labourRateId = b.labourRateId || null;
     if (b.type !== undefined) {
-      // A machine or site has no PIN and no account.
-      if (!person(b.type)) { mockClearPin(r.id); r.userId = null; }
+      // A machine or site has no PIN, no account and no trade.
+      if (!person(b.type)) { mockClearPin(r.id); r.userId = null; r.labourRateId = null; }
       r.type = b.type;
     }
     if (b.notes !== undefined) r.notes = b.notes?.trim() || null;
@@ -4389,6 +4409,19 @@ function recordAudit(action: string, entityId: string, before: unknown, after: u
     createdAt: new Date().toISOString(),
     actorId: 'user-1',
   });
+}
+
+/** A recipient's trade by name, and whether it is still in use (F20-9), as the server sends it. */
+function mockTradeOf(r: MockRecipient): { id: string; role: string; active: boolean } | null {
+  const rate = r.labourRateId ? state.labourRates.find((x) => x.id === r.labourRateId) : undefined;
+  return rate ? { id: rate.id, role: rate.role, active: rate.active } : null;
+}
+
+/** As the server's checkTrade: only a person has one, and only a trade in use. */
+function mockCheckTrade(labourRateId: string | null | undefined, type: MockRecipient['type']): void {
+  if (!labourRateId) return;
+  if (type !== 'WORKER' && type !== 'CONTRACTOR') throw err('VALIDATION_ERROR', 'Only a worker or contractor has a trade.');
+  if (!state.labourRates.find((x) => x.id === labourRateId)?.active) throw err('VALIDATION_ERROR', 'Choose a trade that is on the Labour rates list and in use.');
 }
 
 /** As the server's checkAccount (F20-7): a person's account, active, neither an Admin's nor a client's, linked to nobody else. */

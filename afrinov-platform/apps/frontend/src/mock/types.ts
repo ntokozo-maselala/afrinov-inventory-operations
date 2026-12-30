@@ -206,6 +206,8 @@ export interface MockRecipient {
   active: boolean;
   /** The person's user account, as on the server (F20-7); only a worker or contractor has one. */
   userId?: string | null;
+  /** A worker's or contractor's trade, a labour rate (ADR-060); a machine or site has none. */
+  labourRateId?: string | null;
 }
 
 export interface MockInventoryTransaction {
