@@ -195,9 +195,22 @@ export const UserService = {
       orderBy: { name: 'asc' },
     });
   },
-  async listForLookup() {
+  /**
+   * Active accounts, by name. For a recipient's User account (F20-7), only
+   * those a person at the counter can be: not linked to another recipient
+   * (the one linked to this recipient stays), and holding a role besides
+   * Admin and Client, so the system's own Admin and a client's person aren't
+   * offered.
+   */
+  async listForLookup(forRecipient?: string) {
+    const linkable: Prisma.UserWhereInput = {
+      OR: [
+        ...(forRecipient && forRecipient !== 'new' ? [{ recipient: { is: { id: forRecipient } } }] : []),
+        { recipient: { is: null }, roles: { some: { role: { name: { notIn: ['ADMIN', 'CLIENT'] } } } } },
+      ],
+    };
     return prisma.user.findMany({
-      where: { active: true },
+      where: { active: true, ...(forRecipient ? linkable : {}) },
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
     });

@@ -8,7 +8,8 @@ type Recipient = {
 };
 type AuditRow = { actorId: string; action: string; entityType: string; entityId: string; before?: unknown; after?: unknown };
 
-const db = { recipients: new Map<string, Recipient>(), audit: [] as AuditRow[] };
+type ToolOut = { sku: string; name: string; out: number; dueOn: string; daysLate: number };
+const db = { recipients: new Map<string, Recipient>(), audit: [] as AuditRow[], tools: new Map<string, ToolOut[]>() };
 let seq = 0;
 
 type NameFilter = { equals?: string; contains?: string; mode?: string };
@@ -21,17 +22,18 @@ function nameMatches(name: string, f: NameFilter): boolean {
 
 function makePrisma(): unknown {
   const tx = {
-    // The row hold a PIN change takes.
+    // The row hold a PIN change takes, and a deactivation's.
     $queryRaw: async () => [],
+    $executeRaw: async () => 0,
     recipient: {
       findUnique: async ({ where }: { where: { id: string } }) => db.recipients.get(where.id) ?? null,
       findFirst: async ({ where }: { where: { name: NameFilter; NOT?: { id: string } } }) =>
         [...db.recipients.values()].find((r) => nameMatches(r.name, where.name) && r.id !== where.NOT?.id) ?? null,
-      findMany: async ({ where }: { where: { type?: string; active?: boolean; name?: NameFilter } }) =>
+      findMany: async ({ where }: { where: { type?: string; active?: boolean; OR?: Array<{ name?: NameFilter; notes?: NameFilter }> } }) =>
         [...db.recipients.values()].filter((r) =>
           (where.type === undefined || r.type === where.type)
           && (where.active === undefined || r.active === where.active)
-          && (where.name === undefined || nameMatches(r.name, where.name))),
+          && (where.OR === undefined || where.OR.some((o) => (o.name && nameMatches(r.name, o.name)) || (o.notes && r.notes !== null && nameMatches(r.notes, o.notes))))),
       create: async ({ data }: { data: Omit<Recipient, 'id' | 'active' | 'createdAt' | 'updatedAt'> }) => {
         // Mirrors the unique index on lower(btrim(name)).
         if ([...db.recipients.values()].some((r) => r.name.toLowerCase() === data.name.toLowerCase())) {
@@ -61,12 +63,17 @@ function makePrisma(): unknown {
 }
 
 vi.mock('../../shared/db.js', () => ({ get prisma() { return makePrisma(); } }));
+// The tools each recipient has out, as the Tools page counts them (tool-loan.service.ts, its own tests).
+vi.mock('../inventory/tool-loan.service.js', () => ({
+  toolsOutByRecipient: async (ids?: string[]) => new Map([...db.tools].filter(([id]) => !ids || ids.includes(id))),
+}));
 
 const { RecipientService } = await import('./recipient.service.js');
 
 beforeEach(() => {
   db.recipients.clear();
   db.audit.length = 0;
+  db.tools.clear();
   seq = 0;
 });
 
@@ -175,10 +182,67 @@ describe('RecipientService counter PINs (ADR-034)', () => {
     expect(await RecipientService.getById(r.id)).toMatchObject({ pinUnlocks30d: 3 });
   });
 
-  it('clears the PIN when a worker becomes a machine or site', async () => {
+  it('clears the PIN when a worker becomes a machine or site, once that is confirmed (F20-2)', async () => {
     const r = await worker();
     await RecipientService.setPin(r.id, '2580', 'store');
-    expect(await RecipientService.update({ id: r.id, type: 'SITE' }, 'admin')).toMatchObject({ pinSet: false });
+    await expect(RecipientService.update({ id: r.id, type: 'SITE' }, 'admin')).rejects.toMatchObject({
+      code: 'CONFLICT', message: expect.stringMatching(/takes away their counter PIN/), details: { confirm: 'DROP_PERSON', drops: ['counter PIN'] },
+    });
+    expect(db.recipients.get(r.id)!.pinHash).not.toBeNull();
+    expect(await RecipientService.update({ id: r.id, type: 'SITE', confirmDropPerson: true }, 'admin')).toMatchObject({ pinSet: false });
     expect(db.recipients.get(r.id)!.pinHash).toBeNull();
+  });
+
+  it('changes a person with nothing to lose into a machine without asking', async () => {
+    const r = await worker();
+    expect(await RecipientService.update({ id: r.id, type: 'MACHINE' }, 'admin')).toMatchObject({ type: 'MACHINE' });
+  });
+});
+
+describe('RecipientService: Feature 20 review', () => {
+  const grinder: ToolOut = { sku: 'GR-01', name: 'Angle grinder', out: 1, dueOn: '2026-12-20', daysLate: 4 };
+  const drill: ToolOut = { sku: 'DR-02', name: 'Drill', out: 2, dueOn: '2027-01-05', daysLate: 0 };
+
+  it('refuses to deactivate someone with tools out until it is confirmed, naming the tools (F20-1)', async () => {
+    const r = (await RecipientService.create({ name: 'Thandiwe Mabaso', type: 'WORKER' }, 'admin'))!;
+    db.tools.set(r.id, [grinder, drill]);
+    await expect(RecipientService.update({ id: r.id, active: false }, 'admin')).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'Thandiwe Mabaso still has 3 tools out, 1 overdue: GR-01 Angle grinder (4 days late); DR-02 Drill ×2. Check them in first, or confirm to deactivate anyway: they stay on loan to Thandiwe Mabaso until they come back.',
+      details: { confirm: 'TOOLS_OUT', tools: [grinder, drill] },
+    });
+    expect(db.recipients.get(r.id)!.active).toBe(true);
+    await RecipientService.update({ id: r.id, active: false, confirmToolsOut: true }, 'admin');
+    expect(db.recipients.get(r.id)!.active).toBe(false);
+    expect(db.audit.at(-1)).toMatchObject({ action: 'UPDATE', after: expect.objectContaining({ active: false, toolsOutAtDeactivation: 3 }) });
+  });
+
+  it('counts each recipient’s tools out and overdue for every reader (F20-3)', async () => {
+    const r = (await RecipientService.create({ name: 'Musa Ngcobo', type: 'CONTRACTOR' }, 'admin'))!;
+    await RecipientService.create({ name: 'Forklift', type: 'MACHINE' }, 'admin');
+    db.tools.set(r.id, [grinder, drill]);
+    const rows = await RecipientService.list({}, { store: false, counter: false });
+    expect(rows.find((x) => x.name === 'Musa Ngcobo')).toMatchObject({ toolsOut: 3, toolsOverdue: 1 });
+    expect(rows.find((x) => x.name === 'Forklift')).toMatchObject({ toolsOut: 0, toolsOverdue: 0 });
+  });
+
+  it('shows the PIN state only to the counter, and its wrong tries and unlocks only to the store (F20-5)', async () => {
+    const r = (await RecipientService.create({ name: 'Jabu Dube', type: 'WORKER' }, 'admin'))!;
+    await RecipientService.setPin(r.id, '5038', 'store');
+    db.recipients.set(r.id, { ...db.recipients.get(r.id)!, pinFailedTries: 2 });
+    const pinKeys = ['pinSet', 'pinLocked', 'pinFailedTries', 'pinSetAt', 'pinLockedAt', 'pinUnlocks30d'];
+    const keys = (o: object) => pinKeys.filter((k) => k in o);
+    expect(keys((await RecipientService.list({}, { store: false, counter: false }))[0]!)).toEqual([]);
+    expect(keys(await RecipientService.getById(r.id, { store: false, counter: false }))).toEqual([]);
+    expect((await RecipientService.list({}, { store: false, counter: true }))[0]).toMatchObject({ pinSet: true, pinLocked: false });
+    expect(keys((await RecipientService.list({}, { store: false, counter: true }))[0]!)).toEqual(['pinSet', 'pinLocked']);
+    expect((await RecipientService.list({}, { store: true, counter: true }))[0]).toMatchObject({ pinFailedTries: 2, pinUnlocks30d: 0 });
+  });
+
+  it('finds a recipient by what the notes keep, such as an employee number (F20-6)', async () => {
+    await RecipientService.create({ name: 'Sipho Mokoena', type: 'WORKER', notes: 'Employee 1042' }, 'admin');
+    await RecipientService.create({ name: 'Lerato Nkosi', type: 'WORKER' }, 'admin');
+    expect((await RecipientService.list({ q: '1042' })).map((r) => r.name)).toEqual(['Sipho Mokoena']);
+    expect((await RecipientService.list({ q: 'lerato' })).map((r) => r.name)).toEqual(['Lerato Nkosi']);
   });
 });

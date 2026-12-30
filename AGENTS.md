@@ -329,6 +329,15 @@ Use these forms; the older spellings still work but are deprecated or removed.
   the confirmation's transaction, so a wrong try is counted. On the frontend,
   open `HandoverPanel` after a slip posts; it keys the retry by a payload
   without the PIN or image, so neither is kept in the browser.
+- **A recipient is read as the reader may see it (F20).** `GET /recipients`
+  answers through `forViewer` (`recipient.service.ts`): tools out and overdue
+  for everyone (`toolsOutByRecipient`, counted as Tools counts them),
+  `pinSet`/`pinLocked` only for whoever issues, lends or keeps Recipients, the
+  wrong tries and unlocks only for `manage:recipients`. Deactivating someone
+  with tools out, or making a person with a PIN, trade or account a machine
+  or site, is a 409 until confirmed (`confirmToolsOut`, `confirmDropPerson`);
+  the deactivation holds the row `FOR UPDATE` and `checkRecipientActive`
+  holds it `FOR SHARE`, so call that on any new path that lends or issues.
 - **Project material leaves the store on the Workshop Manager's approval
   (ADR-043).** `InventoryService.issue` refuses a project unless
   `IssueRequestService.approve` passes `approvedRequestId`; the counter asks

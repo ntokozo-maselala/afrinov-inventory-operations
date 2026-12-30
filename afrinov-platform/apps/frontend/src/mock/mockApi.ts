@@ -29,7 +29,7 @@ import { computeConsumption, closedOffOf } from './mockConsumption';
 import { computeMonthEnd } from './mockMonthEnd';
 import { computeProcurementSavings } from './mockProcurementSavings';
 import { mockOpenSchedules, mockScheduleCovers, resetMockSchedules, routeSchedules } from './mockSchedules';
-import { mockPinFields, mockReceiptOf, mockRecordApproval, resetMockReceipts, routeReceipts } from './mockReceipts';
+import { mockClearPin, mockPinFields, mockReceiptOf, mockRecordApproval, resetMockReceipts, routeReceipts } from './mockReceipts';
 import { PROCUREMENT_ENABLED } from '../config/features';
 import { mostReceivable, unitKindOf, type UnitOfMeasure } from '../lib/quantity';
 import type {
@@ -2300,11 +2300,15 @@ function route(method: string, path: string, body?: unknown): unknown {
 
   // Recipients ("Issued To")
   if (method === 'GET' && p === '/recipients') {
-    const q = qs.q?.toLowerCase();
+    const q = qs.q?.trim().toLowerCase();
+    const out = mockToolsOut();
     return state.recipients
-      .filter((r) => (!qs.type || r.type === qs.type) && (qs.active === undefined || String(r.active) === qs.active) && (!q || r.name.toLowerCase().includes(q)))
+      // A name or the notes (F20-6).
+      .filter((r) => (!qs.type || r.type === qs.type) && (qs.active === undefined || String(r.active) === qs.active)
+        && (!q || r.name.toLowerCase().includes(q) || (r.notes ?? '').toLowerCase().includes(q)))
       .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name))
-      .map((r) => ({ ...r, ...mockPinFields(r.id) }));
+      // The demo's one user is an Admin, so sees every PIN field (F20-5); tools out for everyone (F20-3).
+      .map((r) => ({ ...r, ...mockPinFields(r.id), toolsOut: out.get(r.id)?.out ?? 0, toolsOverdue: out.get(r.id)?.overdue ?? 0 }));
   }
   if (method === 'POST' && p === '/recipients') {
     const b = (body as { name?: string; type?: MockRecipient['type']; notes?: string }) ?? {};
@@ -2324,7 +2328,21 @@ function route(method: string, path: string, body?: unknown): unknown {
       if (state.recipients.some((x) => x.id !== r.id && x.name.toLowerCase() === name.toLowerCase())) throw err('CONFLICT', `A recipient named "${name}" already exists`);
       r.name = name;
     }
-    if (b.type !== undefined) r.type = b.type;
+    const confirm = (body as { confirmToolsOut?: boolean; confirmDropPerson?: boolean }) ?? {};
+    // As the server: a person made a machine or site loses their PIN, said first (F20-2).
+    const person = (t: string) => t === 'WORKER' || t === 'CONTRACTOR';
+    if (b.type !== undefined && person(r.type) && !person(b.type) && mockPinFields(r.id).pinSet && !confirm.confirmDropPerson) {
+      throw err('CONFLICT', `Saving ${r.name} as a ${b.type.toLowerCase()} takes away their counter PIN. Changing them back later won't bring it back. Confirm to go ahead.`, { confirm: 'DROP_PERSON', drops: ['counter PIN'] });
+    }
+    // And someone with tools out is deactivated only once that is confirmed (F20-1).
+    const held = mockToolsOut().get(r.id);
+    if (b.active === false && r.active && held && !confirm.confirmToolsOut) {
+      throw err('CONFLICT', `${r.name} still has ${held.out} tool${held.out === 1 ? '' : 's'} out${held.overdue ? `, ${held.overdue} overdue` : ''}. Check them in first, or confirm to deactivate anyway: they stay on loan to ${r.name} until they come back.`, { confirm: 'TOOLS_OUT' });
+    }
+    if (b.type !== undefined) {
+      if (!person(b.type)) mockClearPin(r.id);
+      r.type = b.type;
+    }
     if (b.notes !== undefined) r.notes = b.notes?.trim() || null;
     if (b.active !== undefined) r.active = b.active;
     return r;
@@ -3208,6 +3226,17 @@ function handleToolRepairWriteOff(id: string, b: { note?: string }) {
   });
   Object.assign(r, { resolvedAt: new Date().toISOString(), resolution: 'WRITTEN_OFF' });
   return { id, status: 'POSTED' as const, transactionId };
+}
+
+/** Tools each recipient still has out, and how many are overdue, from the Tools list (F20-3). */
+function mockToolsOut(): Map<string, { out: number; overdue: number }> {
+  const out = new Map<string, { out: number; overdue: number }>();
+  for (const l of listTools().flatMap((t) => t.loans)) {
+    if (!l.recipientId) continue;
+    const had = out.get(l.recipientId) ?? { out: 0, overdue: 0 };
+    out.set(l.recipientId, { out: had.out + Number(l.out), overdue: had.overdue + (l.overdue ? Number(l.out) : 0) });
+  }
+  return out;
 }
 
 function listTools() {

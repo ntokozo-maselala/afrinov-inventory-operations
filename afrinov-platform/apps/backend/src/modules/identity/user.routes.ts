@@ -45,6 +45,9 @@ export const signInQuerySchema = z.object({
 
 export const temporaryPasswordSchema = z.object({ temporaryPassword: newPasswordSchema });
 
+/** forRecipient: the accounts a recipient may be linked to (F20-7), for a new one ('new') or this one's. */
+export const lookupQuerySchema = z.object({ forRecipient: z.union([z.literal('new'), z.uuid()]).optional() });
+
 function actorId(req: unknown): string {
   return (req as { user: { id: string } }).user.id;
 }
@@ -61,7 +64,9 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
     // reassignment). Requires the dedicated read permission — not the
     // write permission it previously (mis)used (K10).
     await requirePermission(req, PermissionCode.ViewUsers);
-    return UserService.listForLookup();
+    const parsed = lookupQuerySchema.safeParse(req.query ?? {});
+    if (!parsed.success) throw Errors.validation('Invalid lookup filter', parsed.error.flatten());
+    return UserService.listForLookup(parsed.data.forRecipient);
   });
 
   // The sign-in log, newest first, for Admins (system audit F3).

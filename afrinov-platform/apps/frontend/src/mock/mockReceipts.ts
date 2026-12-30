@@ -40,6 +40,11 @@ export function mockPinFields(recipientId: string): { pinSet: boolean; pinLocked
   return { pinSet: !!p, pinLocked: !!p?.locked, pinFailedTries: p?.fails ?? 0 };
 }
 
+/** A person made a machine or site loses their PIN, as on the server (F20-2). */
+export function mockClearPin(recipientId: string): void {
+  pins.delete(recipientId);
+}
+
 /** A slip's receipt: its confirmation, else the latest note that it wasn't. */
 export function mockReceiptOf(slipId: string): ReceiptSummary | null {
   const own = rows.filter((r) => r.slipId === slipId);
@@ -148,7 +153,7 @@ export function routeReceipts(method: string, p: string, body: unknown, ctx: Ctx
   if (method === 'PUT' && !action) {
     const pin = (body as { pin?: string })?.pin ?? '';
     if (!/^\d{4,6}$/.test(pin)) throw ctx.err('VALIDATION_ERROR', 'A PIN is 4 to 6 digits.');
-    if (weak(pin)) throw ctx.err('WEAK_PIN', 'That PIN is too easy to guess. Choose one that is not a run like 1234 or the same digit repeated.');
+    if (weak(pin)) throw ctx.err('WEAK_PIN', 'That PIN is too easy to guess. Choose one that is not a run like 1234, the same digit repeated, or a pair repeated like 1212.');
     if (!holdsPin(r.type)) throw ctx.err('VALIDATION_ERROR', `${r.name} is a ${r.type.toLowerCase()}: whoever collects for it confirms with their own PIN.`);
     if (pins.has(r.id)) throw ctx.err('CONFLICT', `${r.name} already has a PIN. Reset it first.`);
     pins.set(r.id, { pin, fails: 0, locked: false });

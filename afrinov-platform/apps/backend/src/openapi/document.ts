@@ -16,7 +16,7 @@ import { serviceVersion } from '../shared/version.js';
 import { auditQuerySchema } from '../modules/audit/audit.routes.js';
 import { ACTIVITY_TYPES } from '../modules/audit/activity.service.js';
 import { changePasswordSchema, loginSchema } from '../modules/identity/auth.routes.js';
-import { createUserSchema, signInQuerySchema, temporaryPasswordSchema, updateUserSchema } from '../modules/identity/user.routes.js';
+import { createUserSchema, lookupQuerySchema, signInQuerySchema, temporaryPasswordSchema, updateUserSchema } from '../modules/identity/user.routes.js';
 import {
   issueSchema, transferSchema, adjustmentSchema, reversalSchema, stockReceiptSchema, returnSchema, returnManySchema, returnableQuerySchema, stockCountSchema, countSheetQuerySchema,
   consumableOutcomeSchema, outcomeWithdrawalSchema, adjustmentRequestQuerySchema, adjustmentRejectionSchema, adjustmentResubmitSchema,
@@ -216,7 +216,9 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/users/lookup', tag: 'Users', summary: 'Id and name of active users, for pickers',
-    permissions: [P.ViewUsers],
+    description: 'With forRecipient (a recipient id, or new), only the accounts a recipient may be linked to: none linked to another recipient, '
+      + 'and each holding a role besides Admin and Client (F20-7).',
+    query: lookupQuerySchema, permissions: [P.ViewUsers], errors: [400],
   },
   { method: 'get', path: '/users/:id', tag: 'Users', summary: 'Get a user', permissions: [P.ManageUsers], errors: [404] },
   {
@@ -1335,7 +1337,9 @@ export const OPERATIONS: Operation[] = [
   // Recipients ("Issued To")
   {
     method: 'get', path: '/recipients', tag: 'Recipients', summary: 'List the people and places stock is issued to',
-    description: 'Workers, machines, client sites and contractors. Any signed-in user can read the list.',
+    description: 'Workers, machines, client sites and contractors. Any signed-in user can read the list. q finds a name or notes. '
+      + 'Each carries toolsOut and toolsOverdue. pinSet and pinLocked go to whoever issues or lends (or keeps Recipients); '
+      + 'pinFailedTries, pinSetAt, pinLockedAt and pinUnlocks30d only to manage:recipients.',
     query: listRecipientsQuerySchema, errors: [400],
   },
   { method: 'get', path: '/recipients/:id', tag: 'Recipients', summary: 'Get a recipient', errors: [404] },
@@ -1348,7 +1352,8 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'patch', path: '/recipients/:id', tag: 'Recipients', summary: 'Update or deactivate a recipient',
     description: 'Recipients are deactivated, never deleted, so issue history keeps its names. userId null unlinks the account; '
-      + 'a machine or site loses its link.',
+      + 'a machine or site loses its link. Refused with 409 (details.confirm TOOLS_OUT, with the tools) to deactivate someone with tools out '
+      + 'unless confirmToolsOut, and (DROP_PERSON) to make a person with a PIN, trade or account a machine or site unless confirmDropPerson.',
     permissions: [P.ManageRecipients], body: updateRecipientSchema, errors: [400, 404, 409],
   },
   {

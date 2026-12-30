@@ -8,7 +8,8 @@
 import { Prisma, type RecipientType } from '@prisma/client';
 import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
-import { PIN_PATTERN, hashPin, holdsPin, isWeakPin, publicRecipient } from './recipient-pin.js';
+import { PIN_PATTERN, hashPin, holdsPin, isWeakPin, publicRecipient, type PublicRecipient } from './recipient-pin.js';
+import { toolsOutByRecipient, type ToolOut } from '../inventory/tool-loan.service.js';
 
 export const RECIPIENT_TYPES: RecipientType[] = ['WORKER', 'MACHINE', 'SITE', 'CONTRACTOR'];
 
@@ -30,10 +31,33 @@ export interface UpdateRecipientInput {
   active?: boolean;
   userId?: string | null;
   labourRateId?: string | null;
+  /** Deactivate even though they still have tools out (F20-1). */
+  confirmToolsOut?: boolean;
+  /** Make a person a machine or site even though that takes away their PIN, trade or account (F20-2). */
+  confirmDropPerson?: boolean;
 }
 
-/** The trade by name, for lists: the store doesn't see the labour rates themselves. */
-const TRADE = { labourRate: { select: { id: true, role: true } } } as const;
+/**
+ * What the reader may see of each PIN (F20-5). Whoever works the counter
+ * (issues or lends) sees whether a PIN is set or locked, so the hand-over
+ * knows whether to ask for it; only the store, who unlocks and resets them,
+ * sees the wrong tries, the unlocks and when each was set or locked.
+ */
+export interface RecipientViewer {
+  /** manage:recipients */
+  store: boolean;
+  /** manage:recipients, issue:inventory or checkout:tool */
+  counter: boolean;
+}
+
+/** As much as the store sees: for tests and the service's own callers. */
+export const STORE_VIEWER: RecipientViewer = { store: true, counter: true };
+
+/**
+ * The trade by name, for lists: the store doesn't see the labour rates
+ * themselves. Whether it is still in use too, so a retired one is marked (F20-9).
+ */
+const TRADE = { labourRate: { select: { id: true, role: true, active: true } } } as const;
 
 /** People have a trade; machines and sites don't. */
 const holdsTrade = (type: RecipientType) => type === 'WORKER' || type === 'CONTRACTOR';
@@ -130,22 +154,68 @@ async function changePin(
   });
 }
 
+/**
+ * A recipient as this reader may see it (F20-5), with how many tools they
+ * still have out and how many of those are overdue (F20-3).
+ */
+function forViewer(r: PublicRecipient, pinUnlocks30d: number, tools: ToolOut[], viewer: RecipientViewer) {
+  const { pinSet, pinLocked, pinFailedTries, pinSetAt, pinLockedAt, ...rest } = r;
+  return {
+    ...rest,
+    ...(viewer.counter ? { pinSet, pinLocked } : {}),
+    ...(viewer.store ? { pinFailedTries, pinSetAt, pinLockedAt, pinUnlocks30d } : {}),
+    toolsOut: tools.reduce((a, t) => a + t.out, 0),
+    toolsOverdue: tools.filter((t) => t.daysLate > 0).reduce((a, t) => a + t.out, 0),
+  };
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** "2 tools out, 1 overdue: GR-01 Angle grinder (4 days late); …", for a refusal. */
+function toolsText(tools: ToolOut[]): string {
+  const out = tools.reduce((a, t) => a + t.out, 0);
+  const late = tools.filter((t) => t.daysLate > 0).reduce((a, t) => a + t.out, 0);
+  const listed = tools
+    .map((t) => `${t.sku} ${t.name}${t.out === 1 ? '' : ` ×${t.out}`}${t.daysLate > 0 ? ` (${plural(t.daysLate, 'day')} late)` : ''}`)
+    .join('; ');
+  return `${plural(out, 'tool')} out${late > 0 ? `, ${late} overdue` : ''}: ${listed}`;
+}
+
+/** What a person loses as a machine or site, by name (F20-2). */
+function personDetailsOf(r: { pinHash: string | null; userId: string | null; labourRate: { role: string } | null }): string[] {
+  return [
+    ...(r.pinHash ? ['counter PIN'] : []),
+    ...(r.labourRate ? [`trade (${r.labourRate.role})`] : []),
+    ...(r.userId ? ['user account'] : []),
+  ];
+}
+
+const listOf = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
+
 export const RecipientService = {
-  async list(filter: { q?: string; type?: RecipientType; active?: boolean } = {}) {
+  async list(filter: { q?: string; type?: RecipientType; active?: boolean } = {}, viewer: RecipientViewer = STORE_VIEWER) {
     const where: Prisma.RecipientWhereInput = {};
     if (filter.type) where.type = filter.type;
     if (filter.active !== undefined) where.active = filter.active;
-    if (filter.q) where.name = { contains: filter.q, mode: 'insensitive' };
+    // A name, or what the notes keep, such as an employee number (F20-6).
+    const q = filter.q?.trim();
+    if (q) where.OR = [{ name: { contains: q, mode: 'insensitive' } }, { notes: { contains: q, mode: 'insensitive' } }];
     const rows = await prisma.recipient.findMany({ where, orderBy: [{ active: 'desc' }, { name: 'asc' }], include: TRADE });
-    const unlocks = await unlocksOf(rows.filter((r) => r.pinHash).map((r) => r.id));
-    return rows.map((r) => ({ ...publicRecipient(r), pinUnlocks30d: unlocks.get(r.id) ?? 0 }));
+    const [unlocks, tools] = await Promise.all([
+      viewer.store ? unlocksOf(rows.filter((r) => r.pinHash).map((r) => r.id)) : Promise.resolve(new Map<string, number>()),
+      toolsOutByRecipient(rows.map((r) => r.id)),
+    ]);
+    return rows.map((r) => forViewer(publicRecipient(r), unlocks.get(r.id) ?? 0, tools.get(r.id) ?? [], viewer));
   },
 
-  async getById(id: string) {
+  async getById(id: string, viewer: RecipientViewer = STORE_VIEWER) {
     const recipient = await prisma.recipient.findUnique({ where: { id }, include: TRADE });
     if (!recipient) throw Errors.notFound('Recipient');
-    const unlocks = await unlocksOf(recipient.pinHash ? [recipient.id] : []);
-    return { ...publicRecipient(recipient), pinUnlocks30d: unlocks.get(recipient.id) ?? 0 };
+    const [unlocks, tools] = await Promise.all([
+      viewer.store && recipient.pinHash ? unlocksOf([recipient.id]) : Promise.resolve(new Map<string, number>()),
+      toolsOutByRecipient([recipient.id]),
+    ]);
+    return forViewer(publicRecipient(recipient), unlocks.get(recipient.id) ?? 0, tools.get(recipient.id) ?? [], viewer);
   },
 
   async create(input: CreateRecipientInput, actorId: string) {
@@ -184,6 +254,15 @@ export const RecipientService = {
       await assertNameFree(data.name, input.id);
     }
     if (input.type !== undefined) {
+      // A person made a machine or site loses their PIN, trade and account, and
+      // changing them back brings none of them back: said first, and confirmed (F20-2).
+      const drops = holdsPin(before.type) && !holdsPin(input.type) ? personDetailsOf(before) : [];
+      if (drops.length > 0 && !input.confirmDropPerson) {
+        throw Errors.conflict(
+          `Saving ${before.name} as a ${input.type.toLowerCase()} takes away their ${listOf(drops)}. Changing them back later won't bring ${drops.length === 1 ? 'it' : 'them'} back. Confirm to go ahead.`,
+          { confirm: 'DROP_PERSON', drops },
+        );
+      }
       data.type = input.type;
       // A machine or site has no PIN: whoever collects for it confirms.
       if (!holdsPin(input.type)) Object.assign(data, NO_PIN);
@@ -208,6 +287,21 @@ export const RecipientService = {
     }
     try {
       return await prisma.$transaction(async (tx) => {
+        // Someone who still has tools out is deactivated only once that is
+        // confirmed (F20-1). The row is held first, as a loan holds it
+        // (checkRecipientActive), so no tool goes out while the count is read.
+        let toolsOutAtDeactivation: number | undefined;
+        if (input.active === false && before.active) {
+          await tx.$executeRaw`SELECT 1 FROM recipients WHERE id = ${input.id} FOR UPDATE`;
+          const tools = (await toolsOutByRecipient([input.id], tx)).get(input.id) ?? [];
+          if (tools.length > 0 && !input.confirmToolsOut) {
+            throw Errors.conflict(
+              `${before.name} still has ${toolsText(tools)}. Check them in first, or confirm to deactivate anyway: they stay on loan to ${before.name} until they come back.`,
+              { confirm: 'TOOLS_OUT', tools },
+            );
+          }
+          if (tools.length > 0) toolsOutAtDeactivation = tools.reduce((a, t) => a + t.out, 0);
+        }
         const after = await tx.recipient.update({ where: { id: input.id }, data, include: TRADE });
         await tx.auditLogEntry.create({
           data: {
@@ -216,7 +310,7 @@ export const RecipientService = {
             entityType: 'Recipient',
             entityId: input.id,
             before: asJson(before),
-            after: asJson(after),
+            after: { ...(publicRecipient(after) as unknown as Record<string, unknown>), ...(toolsOutAtDeactivation ? { toolsOutAtDeactivation } : {}) } as Prisma.InputJsonValue,
           },
         });
         return publicRecipient(after);

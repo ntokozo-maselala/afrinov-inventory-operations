@@ -56,7 +56,7 @@ export const Errors = {
   pinNotSet: (name: string) =>
     new ApiError(422, 'PIN_NOT_SET', `${name} has no PIN yet. They can sign instead.`),
   weakPin: () =>
-    new ApiError(422, 'WEAK_PIN', 'That PIN is too easy to guess. Choose one that is not a run like 1234 or the same digit repeated.'),
+    new ApiError(422, 'WEAK_PIN', 'That PIN is too easy to guess. Choose one that is not a run like 1234, the same digit repeated, or a pair repeated like 1212.'),
   alreadyConfirmed: () =>
     new ApiError(409, 'ALREADY_CONFIRMED', 'This slip has already been confirmed.'),
   signerNotRecipient: (name: string) =>
