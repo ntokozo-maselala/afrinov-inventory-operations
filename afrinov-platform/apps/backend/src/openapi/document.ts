@@ -1868,7 +1868,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/data-exceptions/summary', tag: 'Data to check', summary: 'How many there are in each status, and of each kind',
-    description: 'Of the kinds the reader sees: open, confirmed and fixed in all, kinds (every kind kept, in order, with its count in each status) and openByKind (the kinds with any open).',
+    description: 'Of the kinds the reader sees: open, confirmed and fixed totals; kinds (every kind kept, in order, with its count in each status); and openByKind (the kinds with any open).',
     permissions: [P.ManageDataExceptions, P.EditUnitCost], anyPermission: true,
   },
   {

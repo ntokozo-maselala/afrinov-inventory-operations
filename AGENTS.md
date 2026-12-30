@@ -236,7 +236,8 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `PATCH /data-exceptions/:id` (`DataExceptionService.resolve`), once, for
   whoever holds `manage:data_exceptions`, or `edit:unit_cost` for the price
   kinds alone (`PRICE_KINDS`, F22-2); the Data to check page lists them in
-  `DATA_EXCEPTION_ORDER` (`migration/data-exceptions.ts`), never by code.
+  `DATA_EXCEPTION_ORDER` (`migration/data-exceptions.ts`), followed by any
+  older kind no longer on it, by code.
 - **Stock never goes below zero: lock, then read (ADR-047).** A path that moves
   stock takes `lockInventoryBalances` for every balance it touches *before*
   reading any of them, then checks, writes the ledger line and calls

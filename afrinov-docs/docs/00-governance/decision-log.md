@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-30 by="Ntokozo Maselala" body=f186dbb08e6a -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-30 by="Ntokozo Maselala" body=2c07e4a86b67 -->
 
 # Architecture & Product Decision Log
 
@@ -2009,7 +2009,7 @@ whoever sets unit costs (`edit:unit_cost`) without `manage:data_exceptions`,
 the buyer, sees and closes the two price kinds (no unit price, different
 prices) alone, with a link that opens the item's price; the store controller
 cannot set a price, so these were otherwise left with no one to close them.
-Any other kind is not there for them (404). The kinds are listed in one order
+Any other kind is absent from their list, and closing one is a 404. The kinds are listed in one order
 to work through them, stock first, then prices, then names and places
 (`DATA_EXCEPTION_ORDER`), and anyone else is told the page is not for their role.
 
