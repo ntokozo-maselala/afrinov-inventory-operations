@@ -21,7 +21,7 @@ import { ApiError, Errors } from '../../shared/errors.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { toDecimal } from '../../shared/decimal.js';
 import { checkWholeUnits } from '../../shared/units.js';
-import { cleanPaymentTerms, cleanText, cleanVendorCode, cleanWebsite } from './supplier-fields.js';
+import { cleanLines, cleanPaymentTerms, cleanText, cleanVendorCode, cleanWebsite } from './supplier-fields.js';
 import { defaultVatRate, orderTotals, withTotals } from './po-pricing.js';
 import { OWN_ORDER, STEP_LABEL, approvalState, exchangeRateOf, isStandIn, listSigners, loadApprovalSettings, noRateMessage, rateAge, signRefusal, signsOrdersOfKind, whoToAsk } from './po-approval.js';
 import { currentPrintedTerms } from './po-terms.js';
@@ -82,6 +82,12 @@ function rethrowSupplierClash(err: unknown): never {
   throw err;
 }
 
+/** The supplier fields an update may set. */
+type SupplierField = 'name' | 'vendorCode' | 'contactName' | 'contactEmail' | 'contactPhone' | 'notes' | 'address' | 'currency' | 'paymentTerms' | 'website' | 'services' | 'active';
+
+/** Orders still going through: raised and not yet received in full, closed or cancelled. */
+const OPEN_ORDER_STATUSES: PurchaseOrderStatus[] = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'PARTIALLY_RECEIVED'];
+
 export const SupplierService = {
   async list(q?: string) {
     return prisma.supplier.findMany({
@@ -120,9 +126,9 @@ export const SupplierService = {
             contactName: cleanText(input.contactName),
             contactEmail: cleanText(input.contactEmail),
             contactPhone: cleanText(input.contactPhone),
-            notes: cleanText(input.notes),
+            notes: cleanLines(input.notes),
             vendorCode,
-            address: cleanText(input.address),
+            address: cleanLines(input.address),
             currency: input.currency ?? 'ZAR',
             paymentTerms: cleanPaymentTerms(input.paymentTerms),
             website: cleanWebsite(input.website),
@@ -147,10 +153,20 @@ export const SupplierService = {
     }
   },
 
+  /**
+   * Orders still going through with this supplier, of each kind: counts only,
+   * so whoever deactivates it learns of the other side's orders without
+   * seeing them (F21-1).
+   */
+  async openOrders(id: string): Promise<{ stores: number; projects: number }> {
+    const rows = await prisma.purchaseOrder.findMany({ where: { supplierId: id, status: { in: OPEN_ORDER_STATUSES } }, select: { projectNumber: true } });
+    return { stores: rows.filter((r) => r.projectNumber == null).length, projects: rows.filter((r) => r.projectNumber != null).length };
+  },
+
   async update(input: UpdateSupplierInput, actorId: string) {
     const before = await prisma.supplier.findUnique({ where: { id: input.id } });
     if (!before) throw Errors.notFound('Supplier');
-    const data: Prisma.SupplierUpdateInput = {};
+    const data: Partial<Record<SupplierField, string | boolean | null>> = {};
     if (input.name !== undefined) {
       const name = cleanText(input.name);
       if (!name) throw Errors.validation('Name is required');
@@ -165,8 +181,8 @@ export const SupplierService = {
     if (input.contactName !== undefined) data.contactName = cleanText(input.contactName);
     if (input.contactEmail !== undefined) data.contactEmail = cleanText(input.contactEmail);
     if (input.contactPhone !== undefined) data.contactPhone = cleanText(input.contactPhone);
-    if (input.notes !== undefined) data.notes = cleanText(input.notes);
-    if (input.address !== undefined) data.address = cleanText(input.address);
+    if (input.notes !== undefined) data.notes = cleanLines(input.notes);
+    if (input.address !== undefined) data.address = cleanLines(input.address);
     if (input.currency !== undefined) data.currency = input.currency;
     if (input.paymentTerms !== undefined) data.paymentTerms = cleanPaymentTerms(input.paymentTerms);
     if (input.website !== undefined) data.website = cleanWebsite(input.website);
@@ -175,14 +191,22 @@ export const SupplierService = {
 
     try {
       return await prisma.$transaction(async (tx) => {
-        const after = await tx.supplier.update({ where: { id: input.id }, data });
+        // Held while it changes, so an order submitted now waits for a deactivation (F21-6);
+        // read again under the lock, so the audit keeps what was really there.
+        await tx.$executeRaw`SELECT 1 FROM suppliers WHERE id = ${input.id} FOR UPDATE`;
+        const held = await tx.supplier.findUnique({ where: { id: input.id } });
+        if (!held) throw Errors.notFound('Supplier');
+        // Nothing that differs is nothing to save, and no change in the audit log (F21-9).
+        const changed = (Object.keys(data) as SupplierField[]).filter((k) => data[k] !== held[k]);
+        if (changed.length === 0) return held;
+        const after = await tx.supplier.update({ where: { id: input.id }, data: Object.fromEntries(changed.map((k) => [k, data[k]])) });
         await tx.auditLogEntry.create({
           data: {
             actorId,
             action: 'UPDATE',
             entityType: 'Supplier',
             entityId: input.id,
-            before: before as unknown as Prisma.InputJsonValue,
+            before: held as unknown as Prisma.InputJsonValue,
             after: after as unknown as Prisma.InputJsonValue,
           },
         });
@@ -263,13 +287,6 @@ const SIGNED_TERMS = [
   'paymentTerms', 'paymentMilestone', 'settlementDiscount', 'penaltiesApply', 'projectNumber',
   'deliveryMethod', 'deliveryTo', 'deliveryAddress', 'deliveryCountry', 'shippingTerms',
 ] as const;
-
-/** Trims multi-line text (an address) line by line, keeping the line breaks. */
-function cleanLines(s: string | null | undefined): string | null {
-  if (s === null || s === undefined) return null;
-  const lines = s.split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  return lines.length ? lines.join('\n') : null;
-}
 
 /** Orders are raised only for an open project: a completed or cancelled one's leftovers go to Stores. */
 export async function assertProjectOpen(projectNumber: string, client: Prisma.TransactionClient | typeof prisma = prisma): Promise<void> {
@@ -395,7 +412,7 @@ async function signerOf(actorId: string): Promise<{ id: string; roles: string[] 
 }
 
 export const PurchaseOrderService = {
-  async list(filter: { status?: PurchaseOrderStatus; projectNumber?: string; kind?: OrderKind } = {}) {
+  async list(filter: { status?: PurchaseOrderStatus; projectNumber?: string; kind?: OrderKind; supplierId?: string } = {}) {
     const { kind, ...where } = filter;
     const orders = await prisma.purchaseOrder.findMany({
       where: { ...where, ...(kind ? { AND: [{ projectNumber: kind === 'stores' ? null : { not: null } }] } : {}) },
@@ -765,6 +782,11 @@ export const PurchaseOrderService = {
       }
       // A draft is checked again as it goes out: its project may have closed
       // since, and a Stores draft from before may hold project material.
+      // An inactive supplier gets nothing new: a draft waits until they are
+      // reactivated. Held, so a deactivation can't slip in before it is sent (F21-6).
+      await tx.$executeRaw`SELECT 1 FROM suppliers WHERE id = ${po.supplierId} FOR SHARE`;
+      const supplier = await tx.supplier.findUnique({ where: { id: po.supplierId }, select: { name: true, active: true } });
+      if (supplier && !supplier.active) throw Errors.validation(`${supplier.name} is inactive. Reactivate the supplier to order from them.`);
       const lineMaterials = await lineMaterialsOf(po.lines.map((l) => l.materialId), tx);
       refuseInactiveMaterial(lineMaterials);
       refuseProjectMaterialOnStoresOrder(po.projectNumber, lineMaterials);

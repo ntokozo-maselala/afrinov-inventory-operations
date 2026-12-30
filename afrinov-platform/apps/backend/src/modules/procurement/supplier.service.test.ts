@@ -50,6 +50,8 @@ function makePrisma(): unknown {
       },
     },
     auditLogEntry: { create: async ({ data }: { data: AuditRow }) => { db.audit.push(data); return data; } },
+    // The row lock the update takes: nothing to hold in memory.
+    $executeRaw: async () => 1,
   };
   return { ...tx, $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) };
 }
@@ -132,6 +134,20 @@ describe('SupplierService.update', () => {
   it('refuses an empty name', async () => {
     const s = await SupplierService.create({ name: 'Afrox' }, 'buyer');
     await expect(SupplierService.update({ id: s!.id, name: '  ' }, 'buyer')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('saves nothing, and logs no change, when nothing differs (F21-9)', async () => {
+    const s = await SupplierService.create({ name: 'Afrox', paymentTerms: 'C.O.D' }, 'buyer');
+    const same = await SupplierService.update({ id: s!.id, name: 'Afrox', paymentTerms: 'cod', contactName: null, currency: 'ZAR' }, 'buyer');
+    expect(same).toMatchObject({ name: 'Afrox', paymentTerms: 'C.O.D' });
+    expect(db.audit.filter((a) => a.action === 'UPDATE')).toEqual([]);
+  });
+
+  it('keeps the line breaks of an address and notes (F21-8)', async () => {
+    const s = await SupplierService.create({ name: 'Afrox', address: ' 12 Sample  Road \n\n Sampleville ', notes: 'Line one\r\nLine two' }, 'buyer');
+    expect(s).toMatchObject({ address: '12 Sample Road\nSampleville', notes: 'Line one\nLine two' });
+    const after = await SupplierService.update({ id: s!.id, address: '1 Other Street\nSampleville' }, 'buyer');
+    expect(after!.address).toBe('1 Other Street\nSampleville');
   });
 
   it('says when the supplier does not exist', async () => {

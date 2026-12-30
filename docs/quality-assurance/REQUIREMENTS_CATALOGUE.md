@@ -7,14 +7,14 @@
 <td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=f0c6cc5f02da -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=effadd5fab5e -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 202 functional and 56 non-functional.
+rules it enforces and where it lives. 203 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -1135,20 +1135,32 @@ A supplier has a name, vendor code, contact name, email and phone, address, curr
 
 - Name and vendor code are each unique.
 - Payment terms are tidied to one spelling ("C.O.D" and "COD" become one).
+- An address and notes keep their line breaks; other text is squashed to single spaces.
+- A save that changes nothing writes nothing and logs no change.
 
-**Where:** `modules/procurement/procurement.service.ts:60-160`, `modules/procurement/supplier-fields.ts`
+**Where:** `modules/procurement/procurement.service.ts:60-220`, `modules/procurement/supplier-fields.ts`
 
 ### SUP-02: Who manages suppliers
 
-Store controller (who may add the supplier of a delivery, ADR-018), buyer, Sales and Admin.
+Store controller (who may add the supplier of a delivery, ADR-018), buyer (Procurement) and Admin. Everyone else signed in reads them.
 
 **Where:** `shared/permissions.ts`
 
 ### SUP-03: Inactive suppliers get nothing new
 
-An inactive supplier can't be ordered from or asked on a new RFQ until reactivated. Orders already placed with them carry on, and a quote on an RFQ already sent can still be recorded.
+An inactive supplier can't be ordered from or asked on a new RFQ until reactivated, and a draft order with them can't be submitted: it waits. Orders already sent to them carry on, and a quote on an RFQ already sent can still be recorded.
 
 **Where:** `modules/procurement/procurement.service.ts`, `modules/procurement/rfq.service.ts`, `ADR-038`
+
+**Tested by** (traced by hand): `suppliers-findings.real-http.test.ts`
+
+### SUP-04: A supplier's page shows what the reader may see
+
+A supplier's page lists that supplier's orders of the kinds the reader sees (the store Stores orders, buyers and approvers project orders) and says which; whoever sees no orders gets no order figures, and Deliveries is shown only with view:reports. Ordered and received are totalled per unit, never across units. Whoever may edit suppliers is told how many orders of each kind are still open with them before deactivating, counts only.
+
+**Where:** `modules/procurement/procurement.routes.ts`, `modules/procurement/procurement.service.ts`
+
+**Tested by** (traced by hand): `suppliers-findings.real-http.test.ts`, `frontend src/pages/SupplierMaster.test.tsx`, `frontend src/lib/supplierOrders.test.ts`
 
 ## RFQ: Procurement requests for quotation
 

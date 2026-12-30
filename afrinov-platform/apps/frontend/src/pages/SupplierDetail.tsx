@@ -20,22 +20,32 @@ import { usePermissions } from '../hooks/usePermissions';
 import { api, type ApiError } from '../api/client';
 import type { Supplier } from '../api/types';
 import { formatDate, formatNumber } from '../lib/format';
+import { totalsText } from '../lib/supplierOrders';
 import { PROCUREMENT_ENABLED } from '../config/features';
 import { StaleDataNotice } from '../components/StaleDataNotice';
 
 interface PO {
   id: string; number: string; status: string; supplierId: string; projectNumber?: string | null;
   createdAt: string; supplier: { id?: string; name: string };
-  lines: Array<{ id: string; orderedQty: string; receivedQty: string; material: { sku: string; name: string } }>;
+  lines: Array<{ id: string; orderedQty: string; receivedQty: string; material: { sku: string; name: string; unitOfMeasure?: string | null } }>;
 }
 
 export function SupplierDetail() {
   const { id } = useParams<{ id: string }>();
   const supplierReq = useApi<Supplier>(id ? `/suppliers/${encodeURIComponent(id)}` : null);
   const supplier = supplierReq.data;
-  const pos = useApi<PO[]>(PROCUREMENT_ENABLED ? '/purchase-orders' : null);
   // Editing needs edit:supplier on the server (Store controller and Procurement, ADR-018).
   const { hasPermission } = usePermissions();
+  // Each side sees its own orders: the store and Stores signers the Stores
+  // orders, buyers and approvers the project orders (F21-1). Whoever sees
+  // neither isn't asked for them, so a refusal never reads as "no orders" (F21-2).
+  const seesStores = hasPermission('stores:view');
+  const seesProjects = hasPermission('orders:view');
+  const seesOrders = PROCUREMENT_ENABLED && (seesStores || seesProjects);
+  // Deliveries are the Received stock report, behind view:reports (F21-3).
+  const seesDeliveries = hasPermission('reports:view');
+  // This supplier's orders only, asked of the server (F21-5).
+  const pos = useApi<PO[]>(seesOrders && id ? `/purchase-orders?supplierId=${encodeURIComponent(id)}` : null);
   const canManage = hasPermission('suppliers:manage');
   // Procurement orders for projects, the store for the shelf (Stores ordering roadmap).
   const orderForm = !PROCUREMENT_ENABLED ? null
@@ -45,13 +55,27 @@ export function SupplierDetail() {
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
   const [toggling, setToggling] = useState(false);
 
-  // Filter POs by the supplier's stable id. Filtering by name is
-  // unreliable (case/whitespace variations, duplicate names).
-  const supplierPOs = (pos.data ?? []).filter((p) => p.supplierId === id || p.supplier?.id === id);
+  const supplierPOs = pos.data ?? [];
   // Orders still going through: they stay open when the supplier is deactivated (system audit D2).
   const openPOs = supplierPOs.filter((p) => ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'PARTIALLY_RECEIVED'].includes(p.status));
-  const totalOrdered = supplierPOs.reduce((acc, p) => acc + p.lines.reduce((a, l) => a + Number(l.orderedQty), 0), 0);
-  const totalReceived = supplierPOs.reduce((acc, p) => acc + p.lines.reduce((a, l) => a + Number(l.receivedQty), 0), 0);
+  // Totalled per unit, never across units (F21-4).
+  const allLines = supplierPOs.flatMap((p) => p.lines);
+  const totalOrdered = totalsText(allLines, 'orderedQty');
+  const totalReceived = totalsText(allLines, 'receivedQty');
+  const historyText = seesStores && seesProjects
+    ? 'Every order raised with this supplier, Stores and project.'
+    : seesStores
+      ? 'Stores orders raised with this supplier. Project orders are Procurement’s and aren’t listed here.'
+      : 'Project orders raised with this supplier. Stores orders are the store’s and aren’t listed here.';
+  // What the server counts open with them, both kinds; the ones this reader can't list are named by kind only (F21-1).
+  const open = supplier?.openOrders;
+  const openTotal = open ? open.stores + open.projects : openPOs.length;
+  const unlisted = Math.max(0, openTotal - openPOs.length);
+  const unlistedKind = seesStores ? 'project' : 'Stores';
+  const openText = openTotal === 0 ? '' : `: ${openTotal} still open (${[
+    ...(openPOs.length ? [openPOs.slice(0, 5).map((p) => p.number).join(', ') + (openPOs.length > 5 ? ', …' : '')] : []),
+    ...(unlisted ? [`${unlisted} ${unlistedKind} ${unlisted === 1 ? 'order' : 'orders'} not listed for you`] : []),
+  ].join(', and ')})`;
 
   // The same deliveries as Movements > Received stock, filtered to this supplier.
   const [view, setView] = useState<ReportView>('table');
@@ -136,32 +160,35 @@ export function SupplierDetail() {
           </aside>
 
           <div className="lg:col-span-2 space-y-6">
-            <section>
-              <SectionHeader
-                title="Deliveries"
-                description="Stock received from this supplier in the last 12 months, newest first."
-                actions={<Link to={`/movements?report=received&${deliveriesQuery}`} className="btn-link text-sm">Open in Movements</Link>}
-              />
-              <ReceivedStockReport query={deliveriesQuery} view={view} onView={setView} />
-            </section>
+            {seesDeliveries && (
+              <section>
+                <SectionHeader
+                  title="Deliveries"
+                  description="Stock received from this supplier in the last 12 months, newest first."
+                  actions={<Link to={`/movements?report=received&${deliveriesQuery}`} className="btn-link text-sm">Open in Movements</Link>}
+                />
+                <ReceivedStockReport query={deliveriesQuery} view={view} onView={setView} />
+              </section>
+            )}
 
-          {PROCUREMENT_ENABLED && <>
+          {seesOrders && <>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="surface-card p-3"><div className="text-eyebrow">POs</div><div className="text-2xl font-semibold text-num">{formatNumber(supplierPOs.length)}</div></div>
-              <div className="surface-card p-3"><div className="text-eyebrow">Ordered</div><div className="text-2xl font-semibold text-num">{formatNumber(totalOrdered)}</div></div>
-              <div className="surface-card p-3"><div className="text-eyebrow">Received</div><div className="text-2xl font-semibold text-num text-success-700">{formatNumber(totalReceived)}</div></div>
+              <div className="surface-card p-3"><div className="text-eyebrow">Ordered</div><div className="text-lg font-semibold text-num">{totalOrdered}</div></div>
+              <div className="surface-card p-3"><div className="text-eyebrow">Received</div><div className="text-lg font-semibold text-num text-success-700">{totalReceived}</div></div>
             </div>
 
             <section>
-              <SectionHeader title="Purchase history" description="All purchase orders raised against this supplier." />
-              <DataTable
+              <SectionHeader title="Purchase history" description={historyText} />
+              {pos.stale && <StaleDataNotice error={pos.error} onRetry={pos.reload} />}
+              {pos.error && !pos.stale ? <ErrorState error={pos.error} onRetry={pos.reload} /> : <DataTable
                 ariaLabel="Purchase orders for this supplier"
                 isLoading={pos.loading}
                 rowKey={(p) => p.id}
                 rows={supplierPOs}
                 columns={poColumns()}
-                emptyState={<EmptyState title="No purchase history" description="This supplier has no recorded purchase orders yet." action={<Link to="/purchase-orders" className="btn-secondary btn-sm">View all POs</Link>} />}
-              />
+                emptyState={<EmptyState title="No purchase history" description="No orders you can see have been raised with this supplier yet." />}
+              />}
             </section>
           </>}
           </div>
@@ -176,7 +203,7 @@ export function SupplierDetail() {
       )}
 
       {editing && supplier && canManage && (
-        <Drawer open onClose={() => setEditing(false)} title={`Edit ${supplier.name}`} description="Changes apply from now on. Deliveries already booked keep the supplier they were booked with." width="md">
+        <Drawer open onClose={() => setEditing(false)} title={`Edit ${supplier.name}`} description="Changes apply from now on. Past orders and deliveries show the new details, a new name too; the activity log keeps the old ones." width="md">
           <SupplierForm
             initial={supplier}
             onCancel={() => setEditing(false)}
@@ -194,7 +221,7 @@ export function SupplierDetail() {
           onConfirm={() => void setActive(false)}
           title={`Deactivate ${supplier.name}?`}
           description={PROCUREMENT_ENABLED
-            ? `While the supplier is inactive, no new purchase orders or quotes are raised with them. Orders already raised still go through and are received as normal${openPOs.length > 0 ? `: ${openPOs.length} still open (${openPOs.slice(0, 5).map((p) => p.number).join(', ')}${openPOs.length > 5 ? ', …' : ''})` : ''}. You can reactivate them at any time.`
+            ? `While the supplier is inactive, no new purchase orders or quotes are raised with them, and a draft waits until they are reactivated. Orders already sent still go through and are received as normal${openText}. You can reactivate them at any time.`
             : 'While the supplier is inactive, no stock can be received from them. Their delivery history stays. You can reactivate them at any time.'}
           confirmLabel="Deactivate"
           destructive

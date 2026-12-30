@@ -17,6 +17,13 @@ export function cleanText(s: string | null | undefined): string | null {
   return t === '' ? null : t;
 }
 
+/** Trims multi-line text (an address, notes) line by line, keeping the line breaks (F21-8). */
+export function cleanLines(s: string | null | undefined): string | null {
+  if (s === null || s === undefined) return null;
+  const lines = s.split(/\r?\n/).map(squash).filter(Boolean);
+  return lines.length ? lines.join('\n') : null;
+}
+
 /** "v001 " -> "V001". */
 export function cleanVendorCode(s: string | null | undefined): string | null {
   const t = cleanText(s);

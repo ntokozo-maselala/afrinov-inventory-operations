@@ -121,6 +121,8 @@ export const listPOQuerySchema = z.object({
   projectNumber: z.string().max(64).optional(),
   /** Stores orders (no project) or project orders. */
   kind: z.enum(ORDER_KINDS).optional(),
+  /** One supplier's orders, as their page lists them (F21-5). */
+  supplierId: z.uuid().optional(),
   /** Only the orders pending approval that the signed-in user may approve now, oldest first. */
   awaitingMyApproval: z.enum(['true', 'false']).optional(),
 });
@@ -292,8 +294,12 @@ export async function supplierRoutes(app: FastifyInstance): Promise<void> {
     return idempotentMutation(req, reply, 'POST /suppliers', async (tx) => ({ statusCode: 201, body: await SupplierService.create(parsed.data, actorId(req), tx) }));
   });
 
+  // Whoever may deactivate a supplier also gets how many orders are still open
+  // with them, of each kind, counts only (F21-1).
   app.get('/suppliers/:id', { preHandler: [app.authenticate] }, async (req) => {
-    return SupplierService.getById((req.params as { id: string }).id);
+    const supplier = await SupplierService.getById((req.params as { id: string }).id);
+    if (!(await userHasPermission(req, PermissionCode.EditSupplier))) return supplier;
+    return { ...supplier, openOrders: await SupplierService.openOrders(supplier.id) };
   });
 
   // Edit, deactivate or reactivate. Suppliers are never deleted: receipts and
@@ -328,7 +334,7 @@ export async function procurementRoutes(app: FastifyInstance): Promise<void> {
     if (asked && !seen[asked]) return [];
     const kind = seen.stores && seen.projects ? asked : seen.stores ? 'stores' : 'projects';
     if (parsed.data.awaitingMyApproval === 'true') return PurchaseOrderService.awaitingApproval(actorId(req), kind);
-    return PurchaseOrderService.list({ status: parsed.data.status, projectNumber: parsed.data.projectNumber, kind });
+    return PurchaseOrderService.list({ status: parsed.data.status, projectNumber: parsed.data.projectNumber, kind, supplierId: parsed.data.supplierId });
   });
   // Orders waiting for delivery that this user receives, for Receive stock:
   // the store's own, and project orders for those who receive them, in a

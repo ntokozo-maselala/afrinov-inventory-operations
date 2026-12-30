@@ -259,8 +259,17 @@ function findSupplier(id: string): MockSupplier | undefined {
 function supplierFields(b: Partial<Record<keyof MockSupplier, unknown>>): Partial<MockSupplier> {
   const out: Partial<MockSupplier> = {};
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.replace(/\s+/g, ' ').trim() : undefined);
-  for (const k of ['contactName', 'contactEmail', 'contactPhone', 'notes', 'address', 'website', 'services'] as const) {
+  // As the server's schema: an email by z.email()'s rule, refused naming the field (F21-7).
+  const email = typeof b.contactEmail === 'string' ? b.contactEmail : '';
+  if (email && !/^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/.test(email)) {
+    throw err('VALIDATION_ERROR', 'Invalid supplier payload', { formErrors: [], fieldErrors: { contactEmail: ['Invalid email address'] } });
+  }
+  for (const k of ['contactName', 'contactEmail', 'contactPhone', 'website', 'services'] as const) {
     if (k in b) out[k] = text(b[k]);
+  }
+  // As the server: an address and notes keep their line breaks (F21-8).
+  for (const k of ['notes', 'address'] as const) {
+    if (k in b) out[k] = typeof b[k] === 'string' ? cleanLines(b[k]) ?? undefined : undefined;
   }
   if ('vendorCode' in b) out.vendorCode = text(b.vendorCode)?.replace(/\s/g, '').toUpperCase();
   if ('paymentTerms' in b) {
@@ -1663,7 +1672,9 @@ function route(method: string, path: string, body?: unknown): unknown {
   if (method === 'GET' && /^\/suppliers\/[^/]+$/.test(p)) {
     const s = findSupplier(decodeURIComponent(p.slice('/suppliers/'.length)));
     if (!s) throw err('NOT_FOUND', 'Supplier not found');
-    return s;
+    // As the server, for whoever may edit suppliers (the mock signs in as Admin): open orders of each kind (F21-1).
+    const open = state.purchaseOrders.filter((po) => po.supplierId === s.id && ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'PARTIALLY_RECEIVED'].includes(po.status));
+    return { ...s, openOrders: { stores: open.filter((po) => !po.projectNumber).length, projects: open.filter((po) => !!po.projectNumber).length } };
   }
   if (method === 'PATCH' && /^\/suppliers\/[^/]+$/.test(p)) {
     const s = findSupplier(decodeURIComponent(p.slice('/suppliers/'.length)));
@@ -1724,6 +1735,8 @@ function route(method: string, path: string, body?: unknown): unknown {
     if (qs.kind && qs.kind !== 'stores' && qs.kind !== 'projects') throw err('VALIDATION_ERROR', 'Invalid purchase order filter');
     const list = [...state.purchaseOrders]
       .filter((po) => !qs.projectNumber || po.projectNumber === qs.projectNumber)
+      // As the server: ?supplierId= is one supplier's orders (F21-5).
+      .filter((po) => !qs.supplierId || po.supplierId === qs.supplierId)
       // As the server: ?kind=stores is the orders without a project, ?kind=projects those with one.
       .filter((po) => !qs.kind || (qs.kind === 'stores') === !po.projectNumber)
       .filter((po) => !qs.status || po.status === qs.status)
@@ -1821,6 +1834,9 @@ function route(method: string, path: string, body?: unknown): unknown {
     const po = state.purchaseOrders.find((x) => x.id === id);
     if (!po) throw err('NOT_FOUND', 'Purchase order not found');
     if (po.status !== 'DRAFT') throw err('INVALID_STATE', `Cannot submit from ${po.status}`);
+    // As the server: a draft waits while its supplier is inactive (F21-6).
+    const poSupplier = findSupplier(po.supplierId);
+    if (poSupplier && !poSupplier.active) throw err('VALIDATION_ERROR', `${poSupplier.name} is inactive. Reactivate the supplier to order from them.`);
     refuseProjectMaterialOnStoresOrder(po.projectNumber, po.lines.map((l) => l.materialId));
     if (po.projectNumber) assertProjectOpen(po.projectNumber);
     const before = { status: po.status };

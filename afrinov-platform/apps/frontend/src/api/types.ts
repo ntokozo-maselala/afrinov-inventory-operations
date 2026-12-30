@@ -34,6 +34,8 @@ export interface Supplier {
   website?: string | null;
   /** What the supplier provides, e.g. "Compressor hire". */
   services?: string | null;
+  /** Orders still open with them, of each kind: only for whoever may edit suppliers (F21-1). */
+  openOrders?: { stores: number; projects: number };
 }
 
 /** A tool lent and not yet all back (GET /tools). */
