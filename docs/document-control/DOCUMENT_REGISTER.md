@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-30 by="Ntokozo Maselala" body=be3238e036a5 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-30 by="Ntokozo Maselala" body=8bea4dfd8065 -->
 
 # Document Register
 
@@ -25,7 +25,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 |---|---|---|---|---|
 | AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 28/12/2026 | Sbonakaliso Ngcobo |
-| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 28/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 30/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 15/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-01-001 | [Business Capability Map](../../afrinov-docs/docs/01-product/capability-map.md) | Product | 11/12/2026 | Ntokozo Maselala |
@@ -99,10 +99,10 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-09-001 | [Accessibility](../../afrinov-docs/docs/09-frontend/accessibility.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-002 | [Frontend Design System](../../afrinov-docs/docs/09-frontend/design-system.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-003 | [Frontend Architecture](../../afrinov-docs/docs/09-frontend/frontend-architecture.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-09-004 | [Information Architecture](../../afrinov-docs/docs/09-frontend/information-architecture.md) | Frontend Reference | 28/12/2026 | Ntokozo Maselala |
+| AFRI-OMS-09-004 | [Information Architecture](../../afrinov-docs/docs/09-frontend/information-architecture.md) | Frontend Reference | 30/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-005 | [Interaction Model](../../afrinov-docs/docs/09-frontend/interaction-model.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-006 | [Navigation Model](../../afrinov-docs/docs/09-frontend/navigation-model.md) | Frontend Reference | 08/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-09-007 | [Page Inventory](../../afrinov-docs/docs/09-frontend/page-inventory.md) | Frontend Reference | 28/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-09-007 | [Page Inventory](../../afrinov-docs/docs/09-frontend/page-inventory.md) | Frontend Reference | 30/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-001 | [Access Control](../../afrinov-docs/docs/10-security/access-control.md) | Security | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-002 | [Audit & Accountability](../../afrinov-docs/docs/10-security/audit-and-accountability.md) | Security | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-003 | [Authentication Model](../../afrinov-docs/docs/10-security/authentication-model.md) | Security | 26/11/2026 | Ntokozo Maselala |

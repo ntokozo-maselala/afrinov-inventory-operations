@@ -397,8 +397,9 @@ export function Locations() {
   const roomFilter = params.get('room') ?? '';
   const setRoomFilter = (value: string) => setParam('room', value);
   const [openDrawer, setDrawer] = useState<{ mode: 'add' } | { mode: 'edit'; location: Location } | null>(null);
-  // A link with ?edit=<id> (Data to check's rack rows, F22-8) opens that location's form once it loads.
-  const [editAsked, setEditAsked] = useState<string | null>(() => params.get('edit'));
+  // A link with ?edit=<id> (Data to check's rack rows, F22-8) opens that location's
+  // form once it loads: read from the address as it is now, taken out of it on close.
+  const editAsked = params.get('edit');
   const [viewing, setViewing] = useState<LocationDetails | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Location | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -409,7 +410,7 @@ export function Locations() {
   const canManage = hasPermission('locations:manage');
   const askedLocation = editAsked && canManage ? (locations.data ?? []).find((l) => l.id === editAsked) : undefined;
   const drawer = openDrawer ?? (askedLocation ? { mode: 'edit' as const, location: askedLocation } : null);
-  const closeDrawer = () => { setDrawer(null); setEditAsked(null); };
+  const closeDrawer = () => { setDrawer(null); if (editAsked) setParam('edit', ''); };
 
   // The rooms that have locations inside them, for the Room filter.
   const roomOptions = useMemo(() => {

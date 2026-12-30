@@ -41,6 +41,9 @@ describe('Locations page', () => {
     renderPage(async () => ({ currency: 'ZAR', byLocation: [] }), '/locations?q=D-1&edit=l-2');
     expect(await screen.findByRole('dialog', { name: 'Edit D-1' })).toBeInTheDocument();
     expect(screen.queryByText('Main Storeroom', { selector: 'td *, td' })).not.toBeInTheDocument();
+    // Closing takes the request out of the address, so it doesn't open again.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('opens no form from ?edit= for someone who cannot edit locations', async () => {

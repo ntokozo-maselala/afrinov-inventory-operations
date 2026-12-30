@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const { mockGet, summary } = vi.hoisted(() => ({ mockGet: vi.fn(), summary: { states: { NEVER_RECEIVED: 0 } } }));
@@ -61,6 +61,9 @@ describe('Stock page filters from the address', () => {
   it('opens the transfer of an item\'s one line from ?transfer=, as Data to check links (F22-3)', async () => {
     renderAt('/stock?q=DISC-115&transfer=m-DISC-115');
     expect(await screen.findByRole('dialog', { name: 'Transfer DISC-115' })).toBeInTheDocument();
+    // Closing takes the request out of the address, so it doesn't open again.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('opens no transfer from ?transfer= for someone who cannot transfer', async () => {

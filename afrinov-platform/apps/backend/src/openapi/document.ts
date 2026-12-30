@@ -93,6 +93,8 @@ export interface Operation {
   public?: boolean;
   /** Every permission the route checks; all are required. */
   permissions?: PermissionCodeValue[];
+  /** The permissions are alternatives: any one admits (rendered "or"), not all of them. */
+  anyPermission?: boolean;
   /**
    * The permission for a project order, where a Stores order (no project)
    * needs order:stores_stock instead (Stores ordering roadmap).
@@ -1862,19 +1864,19 @@ export const OPERATIONS: Operation[] = [
       + 'grouped by kind in the order to work through them (stock, then prices, then names and places), each kind in workbook order, at most limit (default 500, up to 1000). '
       + 'Each has the dry run\x27s title and advice for its kind, where it was in the workbook, and the item or location it is about where known. An unknown status or kind is a 400. '
       + 'manage:data_exceptions sees every kind; edit:unit_cost alone sees MISSING_UNIT_PRICE and PRICE_CONFLICT only.',
-    permissions: [P.ManageDataExceptions, P.EditUnitCost], query: listDataExceptionsQuerySchema,
+    permissions: [P.ManageDataExceptions, P.EditUnitCost], anyPermission: true, query: listDataExceptionsQuerySchema,
   },
   {
     method: 'get', path: '/data-exceptions/summary', tag: 'Data to check', summary: 'How many there are in each status, and of each kind',
     description: 'Of the kinds the reader sees: open, confirmed and fixed in all, kinds (every kind kept, in order, with its count in each status) and openByKind (the kinds with any open).',
-    permissions: [P.ManageDataExceptions, P.EditUnitCost],
+    permissions: [P.ManageDataExceptions, P.EditUnitCost], anyPermission: true,
   },
   {
     method: 'patch', path: '/data-exceptions/:id', tag: 'Data to check', summary: 'Confirm a default, or mark it put right',
     description: 'Closes an OPEN one, once: CONFIRMED (the default was right) or FIXED (it has been put right), with an optional note; who and when are kept. '
       + 'One already closed is refused (409 INVALID_STATE, naming who closed it and the day), so a second click or a race leaves the first answer standing. Audited. '
       + 'A kind the reader does not see (edit:unit_cost alone sees the price kinds) is a 404.',
-    permissions: [P.ManageDataExceptions, P.EditUnitCost], body: resolveDataExceptionSchema, errors: [400, 404, 409],
+    permissions: [P.ManageDataExceptions, P.EditUnitCost], anyPermission: true, body: resolveDataExceptionSchema, errors: [400, 404, 409],
   },
 
   // Audit
@@ -1923,7 +1925,7 @@ function describe(op: Operation): string | undefined {
   const parts: string[] = [];
   if (op.description) parts.push(op.description);
   if (op.permissions?.length) {
-    const codes = op.permissions.map((p) => `\`${p}\``).join(' and ');
+    const codes = op.permissions.map((p) => `\`${p}\``).join(op.anyPermission ? ' or ' : ' and ');
     parts.push(`Requires ${op.adminOnly ? 'the ADMIN role and ' : ''}permission ${codes}.`);
   }
   if (op.byOrderKind) {

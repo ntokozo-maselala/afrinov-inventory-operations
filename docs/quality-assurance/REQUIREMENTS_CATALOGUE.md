@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=87f6be265b55 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=47262777c397 -->
 
 # Requirements catalogue
 
@@ -1913,12 +1913,12 @@ The import keeps, in its one transaction, each item's Product IDs (CAT-13), each
 
 ### MIG-08: Data to check
 
-The store controller works through the defaults the import took on the Data to check page: grouped by kind in the order to work through them (stock, then prices, then names and places) with what to do, where each was in the workbook when known, and a link to the screen that puts it right: a count, a transfer of an item with no location, the item's price, or the place's own entry on Locations. Each is closed once, as Confirmed or Fixed, with an optional note; who and when are kept, and a Dashboard card counts the open ones. Whoever sets unit costs (edit:unit_cost, the buyer) sees and closes the two price kinds alone, with Set price.
+The store controller works through the defaults the import took on the Data to check page: grouped by kind in the order to work through them (stock, then prices, then names and places) with what to do, where each was in the workbook when known, and a link to the screen that puts it right: a count, a transfer of an item with no location, the item's price, or the place's own entry on Locations. Each is closed once, as Confirmed or Fixed, with an optional note; who and when are kept, and a Dashboard card counts the open ones. Whoever sets unit costs without manage:data_exceptions (the buyer) sees and closes the two price kinds alone, with Set price; the store controller and Admin, who hold manage:data_exceptions, see every kind.
 
 - Kept: negative stock, stock that doesn't add up, missing and conflicting prices, a name in two categories, a tool uncounted or checked out, a merged repeat, "To be placed", a mapping row changed, an SKU joining different names, a rack with no room, a name not on the lists. Not kept: Required Stock left blank.
 - A second close, even at the same moment, is refused (409), naming who closed it and the day ("30 Dec 2026"); a note typed for it is said not to be kept.
 - A kind the reader doesn't see is not there (404 on closing it).
-- A kind from a link the page doesn't know is set aside and every kind shown; Kind is offered on every view.
+- A kind from a link the page doesn't know is set aside and every kind shown; Kind is offered on To check, Confirmed and Fixed alike whenever the view holds more than one kind or a kind is chosen.
 - Someone with neither permission is shown the page is not for their role.
 - Rows are never deleted.
 

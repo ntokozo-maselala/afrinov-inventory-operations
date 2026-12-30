@@ -28,8 +28,13 @@ const row = (id: string, kind: string, title: string, extra: Record<string, unkn
 let lists: Record<string, unknown[]>;
 // The kinds the server keeps, in its order (F22-1), with what each is called here.
 const KINDS: Array<[string, string]> = [
-  ['NEGATIVE_STOCK', 'Negative stock'], ['ITEM_TO_BE_PLACED', 'Item with no location'],
-  ['MISSING_UNIT_PRICE', 'No unit price'], ['PRICE_CONFLICT', 'Different prices for the same item'], ['RACK_WITHOUT_ROOM', 'Rack with no room'],
+  ['NEGATIVE_STOCK', 'Negative stock'], ['STOCK_MISMATCH', 'Current Stock is not Brought Forward + IN - OUT'],
+  ['DUPLICATE_ROW_MERGED', 'Repeated row counted once'], ['ITEM_TO_BE_PLACED', 'Item with no location'],
+  ['TOOL_COUNT_BLANK', 'Tool with no count'], ['TOOL_CHECKED_OUT', 'Tool checked out in the workbook'],
+  ['MISSING_UNIT_PRICE', 'No unit price'], ['PRICE_CONFLICT', 'Different prices for the same item'],
+  ['SKU_JOINS_DIFFERENT_NAMES', 'One SKU joins different names or prices'], ['NAME_IN_SEVERAL_CATEGORIES', 'Same item name in more than one category'],
+  ['MASTER_DATA_NOT_LISTED', 'Project or name not in master-data.xlsx'], ['RACK_WITHOUT_ROOM', 'Rack with no room'],
+  ['MAPPING_ROW_SUGGESTED', 'Mapping row added or changed for you'],
 ];
 const countOf = (status: string, kind: string) => (lists[status] ?? []).filter((r) => (r as { kind: string }).kind === kind).length;
 const summary = () => ({

@@ -6,6 +6,7 @@
 // Run with: npm run test:integration
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, type TestServer } from './helpers.js';
+import { DATA_EXCEPTION_ORDER } from '../src/modules/migration/data-exceptions.js';
 
 interface Row {
   id: string; kind: string; title: string; resolution: string; status: string; detail: string;
@@ -81,8 +82,9 @@ describe('data to check over real HTTP', () => {
     const after = await api<{ open: number; fixed: number; openByKind: Array<{ kind: string; open: number }>; kinds: Array<{ kind: string; open: number; fixed: number }> }>('GET', '/data-exceptions/summary');
     expect(after.body.open).toBe(before.body.open - 1);
     expect(after.body.fixed).toBe(before.body.fixed + 1);
-    // Every kind, in the page's order, with its count in each status (F22-6, F22-7).
-    expect(after.body.kinds.map((k) => k.kind)).toEqual(expect.arrayContaining(['NEGATIVE_STOCK', 'MAPPING_ROW_SUGGESTED']));
+    // Every kind kept, held or not, in the page's order, with its count in each
+    // status (F22-6, F22-7): the summary lists the kinds, not the rows.
+    expect(after.body.kinds.slice(0, DATA_EXCEPTION_ORDER.length).map((k) => k.kind)).toEqual([...DATA_EXCEPTION_ORDER]);
     expect(after.body.kinds[0]).toMatchObject({ kind: 'NEGATIVE_STOCK', fixed: expect.any(Number) });
     expect(after.body.kinds.find((k) => k.kind === 'NEGATIVE_STOCK')!.fixed).toBeGreaterThan(0);
     expect(mine((await api<Row[]>('GET', '/data-exceptions?status=FIXED')).body).map((r) => r.id)).toEqual([ids.negative]);

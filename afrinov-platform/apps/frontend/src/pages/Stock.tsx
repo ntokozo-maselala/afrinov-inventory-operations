@@ -92,8 +92,9 @@ function StockView() {
   const [chosenAction, setAction] = useState<{ kind: StockActionKind; row: CurrentStockRow } | null>(null);
   const { hasPermission } = usePermissions();
   // A link with ?transfer=<item id> (Data to check's Item with no location, F22-3)
-  // opens the transfer of that item's one Stores line, once the stock loads.
-  const [transferAsked, setTransferAsked] = useState<string | null>(() => params.get('transfer'));
+  // opens the transfer of that item's one Stores line, once the stock loads. Read
+  // from the address as it is now, and taken out of it once the drawer closes.
+  const transferAsked = params.get('transfer');
   const toast = useToast();
 
   // Rooms with locations inside them; a room's stock includes its racks'.
@@ -128,7 +129,7 @@ function StockView() {
   const visible = filtered.slice(0, shown);
   const askedLines = transferAsked && hasPermission('inventory:transfer') ? stores.filter((r) => r.materialId === transferAsked) : [];
   const action = chosenAction ?? (askedLines.length === 1 ? { kind: 'transfer' as const, row: askedLines[0]! } : null);
-  const closeAction = () => { setAction(null); setTransferAsked(null); };
+  const closeAction = () => { setAction(null); if (transferAsked) writeParams({ transfer: '' }); };
 
   // A line is an item at a location, so an item in two places is two lines.
   const shownItems = new Set(filtered.map((r) => r.materialId));

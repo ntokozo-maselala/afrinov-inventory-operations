@@ -138,6 +138,9 @@ describe('MaterialDetail editing', () => {
     perms.cost = true;
     renderPage('/materials/m-1?price=1');
     expect(await screen.findByLabelText(/Unit cost/)).toHaveValue('');
+    // Closing takes the request out of the address, so it doesn't open again.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByLabelText(/Unit cost/)).not.toBeInTheDocument());
   });
 
   it('opens Edit for an editor who prices, and nothing for one who may not price', async () => {
