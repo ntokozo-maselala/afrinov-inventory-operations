@@ -663,7 +663,12 @@ describe('mock API mutation flows', () => {
       await expect(refused).rejects.toMatchObject({ code: 'CONFLICT', details: { confirm: 'DROP_PERSON', drops: ['user account'] } });
       // A trade, saved and named as what goes too.
       const [trade] = await api.get<Array<{ id: string; role: string }>>('/trades');
-      await api.put(`/recipients/${r.id}/trade`, { labourRateId: trade!.id });
+      // Refused without a trade or null, keeping none; answered in the list's shape.
+      for (const bad of [{}, { labourRateId: '' }, { labourRateId: 7 }]) {
+        expect(await codeOf(api.put(`/recipients/${r.id}/trade`, bad))).toBe('VALIDATION_ERROR');
+      }
+      const saved = await api.put<Record<string, unknown>>(`/recipients/${r.id}/trade`, { labourRateId: trade!.id });
+      expect(saved).toMatchObject({ labourRateId: trade!.id, labourRate: { role: trade!.role, active: true }, pinSet: false, toolsOut: [] });
       await expect(api.patch(`/recipients/${r.id}`, { type: 'SITE' })).rejects.toMatchObject({
         details: { confirm: 'DROP_PERSON', drops: [`trade (${trade!.role})`, 'user account'] },
       });

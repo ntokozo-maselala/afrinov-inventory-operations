@@ -2319,10 +2319,14 @@ function route(method: string, path: string, body?: unknown): unknown {
   if (tradeMatch) {
     const r = state.recipients.find((x) => x.id === tradeMatch[1]);
     if (!r) throw err('NOT_FOUND', 'Recipient not found');
-    const id = (body as { labourRateId?: string | null })?.labourRateId ?? null;
+    // As the server's setTradeSchema: labourRateId is required, an id or null; checked before anything changes.
+    const value = (body as { labourRateId?: unknown } | undefined)?.labourRateId;
+    if (value === undefined || value === '' || (value !== null && typeof value !== 'string')) throw err('VALIDATION_ERROR', 'Choose a trade, or none');
+    const id = value;
     if (id !== (r.labourRateId ?? null)) mockCheckTrade(id, r.type);
     r.labourRateId = id;
-    return { ...r, labourRate: mockTradeOf(r), toolsOut: mockToolsOut().get(r.id) ?? [] };
+    // The same shape as the list gives.
+    return { ...r, labourRate: mockTradeOf(r), ...mockPinFields(r.id), toolsOut: mockToolsOut().get(r.id) ?? [] };
   }
   if (method === 'POST' && p === '/recipients') {
     const b = (body as { name?: string; type?: MockRecipient['type']; notes?: string; userId?: string; labourRateId?: string | null }) ?? {};
