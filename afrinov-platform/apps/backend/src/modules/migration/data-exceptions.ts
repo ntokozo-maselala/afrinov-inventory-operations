@@ -9,21 +9,35 @@ import type { ProblemCode, Problem } from './workbook-analysis.js';
 import { PROBLEM_TEXT } from './workbook-analysis.js';
 import type { PlannedAlias, PlannedMaterial } from './mapping.js';
 
-export const DATA_EXCEPTION_KINDS: ReadonlySet<ProblemCode> = new Set<ProblemCode>([
+/**
+ * The kinds kept, in the order to work through them (F22-1): stock first, then
+ * prices, then names and places. The page, its Kind filter and the Dashboard
+ * read this order; never sort the kinds by their codes.
+ */
+export const DATA_EXCEPTION_ORDER: readonly ProblemCode[] = [
   'NEGATIVE_STOCK',
   'STOCK_MISMATCH',
-  'MISSING_UNIT_PRICE',
-  'PRICE_CONFLICT',
-  'NAME_IN_SEVERAL_CATEGORIES',
-  'TOOL_COUNT_BLANK',
-  'TOOL_CHECKED_OUT',
   'DUPLICATE_ROW_MERGED',
   'ITEM_TO_BE_PLACED',
-  'MAPPING_ROW_SUGGESTED',
+  'TOOL_COUNT_BLANK',
+  'TOOL_CHECKED_OUT',
+  'MISSING_UNIT_PRICE',
+  'PRICE_CONFLICT',
   'SKU_JOINS_DIFFERENT_NAMES',
-  'RACK_WITHOUT_ROOM',
+  'NAME_IN_SEVERAL_CATEGORIES',
   'MASTER_DATA_NOT_LISTED',
-]);
+  'RACK_WITHOUT_ROOM',
+  'MAPPING_ROW_SUGGESTED',
+];
+
+export const DATA_EXCEPTION_KINDS: ReadonlySet<ProblemCode> = new Set<ProblemCode>(DATA_EXCEPTION_ORDER);
+
+/**
+ * The kinds that are a price to settle (F22-2). Whoever sets unit costs
+ * (edit:unit_cost) reads and closes these, beside the store controller and
+ * Admin, who hold manage:data_exceptions and see every kind.
+ */
+export const PRICE_KINDS: readonly ProblemCode[] = ['MISSING_UNIT_PRICE', 'PRICE_CONFLICT'];
 
 /** A data exception to record, with whatever the problem says about where it is. */
 export interface PlannedException {

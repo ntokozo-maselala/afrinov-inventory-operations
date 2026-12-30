@@ -1,4 +1,4 @@
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { StockStatusBadge } from '../components/StockStatusBadge';
 import { loanText } from '../lib/stockStatus';
 import { useState } from 'react';
@@ -69,13 +69,17 @@ function Item() {
   const stock = useApi<CurrentStockRow[]>(id ? `/reports/current-stock?materialId=${id}` : null);
   const moves = useApi<MovementRow[]>(id ? `/inventory-transactions?materialId=${id}&limit=50` : null);
   const [selected, setSelected] = useState<MovementRow | null>(null);
-  const [editing, setEditing] = useState(false);
-  /** The status being changed to, while its dialog is open. */
-  const [changingTo, setChangingTo] = useState<boolean | null>(null);
-  const [pricing, setPricing] = useState(false);
   const canManage = useCanManageMaterials();
   // The same permissions as the Receive, Issue and Check out buttons elsewhere.
   const { hasPermission } = usePermissions();
+  // A link with ?price=1 (Data to check's Set price, F22-2) opens the price at once,
+  // for whoever may set it: in Edit for an editor, else on its own.
+  const [params] = useSearchParams();
+  const priceAsked = params.get('price') === '1' && hasPermission('materials:cost');
+  const [editing, setEditing] = useState(() => priceAsked && canManage);
+  /** The status being changed to, while its dialog is open. */
+  const [changingTo, setChangingTo] = useState<boolean | null>(null);
+  const [pricing, setPricing] = useState(() => priceAsked && !canManage);
   const canIssue = hasPermission('inventory:issue');
   const canLend = hasPermission('tools:lend');
   // A Stores item is ordered by the store from Order stock, a Projects item by

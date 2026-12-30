@@ -396,7 +396,9 @@ export function Locations() {
   // A room and the locations inside it.
   const roomFilter = params.get('room') ?? '';
   const setRoomFilter = (value: string) => setParam('room', value);
-  const [drawer, setDrawer] = useState<{ mode: 'add' } | { mode: 'edit'; location: Location } | null>(null);
+  const [openDrawer, setDrawer] = useState<{ mode: 'add' } | { mode: 'edit'; location: Location } | null>(null);
+  // A link with ?edit=<id> (Data to check's rack rows, F22-8) opens that location's form once it loads.
+  const [editAsked, setEditAsked] = useState<string | null>(() => params.get('edit'));
   const [viewing, setViewing] = useState<LocationDetails | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Location | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -405,6 +407,9 @@ export function Locations() {
   const toast = useToast();
   // Viewing is for everyone; adding, editing, (de)activating and deleting need the location permissions.
   const canManage = hasPermission('locations:manage');
+  const askedLocation = editAsked && canManage ? (locations.data ?? []).find((l) => l.id === editAsked) : undefined;
+  const drawer = openDrawer ?? (askedLocation ? { mode: 'edit' as const, location: askedLocation } : null);
+  const closeDrawer = () => { setDrawer(null); setEditAsked(null); };
 
   // The rooms that have locations inside them, for the Room filter.
   const roomOptions = useMemo(() => {
@@ -570,7 +575,7 @@ export function Locations() {
       {drawer && (
         <Drawer
           open
-          onClose={() => setDrawer(null)}
+          onClose={closeDrawer}
           title={drawer.mode === 'edit' ? `Edit ${drawer.location.name}` : 'Add location'}
           description={drawer.mode === 'edit' ? 'Update location details and status.' : 'Define a new inventory storage or operational location.'}
           width="lg"
@@ -578,8 +583,8 @@ export function Locations() {
           <LocationForm
             initial={drawer.mode === 'edit' ? drawer.location : undefined}
             all={locations.data ?? []}
-            onCancel={() => setDrawer(null)}
-            onSaved={(msg) => { setDrawer(null); locations.reload(); toast.success(msg); }}
+            onCancel={closeDrawer}
+            onSaved={(msg) => { closeDrawer(); locations.reload(); toast.success(msg); }}
             onError={(err) => toast.error('Could not save location', err.message)}
           />
         </Drawer>

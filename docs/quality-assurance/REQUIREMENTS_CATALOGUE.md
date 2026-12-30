@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=83dddbead48b -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=87f6be265b55 -->
 
 # Requirements catalogue
 
@@ -1913,13 +1913,18 @@ The import keeps, in its one transaction, each item's Product IDs (CAT-13), each
 
 ### MIG-08: Data to check
 
-The store controller works through the defaults the import took on the Data to check page: grouped by kind with what to do, where each was in the workbook when known, and a link to the screen that puts it right when it names an item or place. Each is closed once, as Confirmed or Fixed, with an optional note; who and when are kept, and a Dashboard card counts the open ones.
+The store controller works through the defaults the import took on the Data to check page: grouped by kind in the order to work through them (stock, then prices, then names and places) with what to do, where each was in the workbook when known, and a link to the screen that puts it right: a count, a transfer of an item with no location, the item's price, or the place's own entry on Locations. Each is closed once, as Confirmed or Fixed, with an optional note; who and when are kept, and a Dashboard card counts the open ones. Whoever sets unit costs (edit:unit_cost, the buyer) sees and closes the two price kinds alone, with Set price.
 
 - Kept: negative stock, stock that doesn't add up, missing and conflicting prices, a name in two categories, a tool uncounted or checked out, a merged repeat, "To be placed", a mapping row changed, an SKU joining different names, a rack with no room, a name not on the lists. Not kept: Required Stock left blank.
-- A second close, even at the same moment, is refused (409).
+- A second close, even at the same moment, is refused (409), naming who closed it and the day ("30 Dec 2026"); a note typed for it is said not to be kept.
+- A kind the reader doesn't see is not there (404 on closing it).
+- A kind from a link the page doesn't know is set aside and every kind shown; Kind is offered on every view.
+- Someone with neither permission is shown the page is not for their role.
 - Rows are never deleted.
 
-**Where:** `modules/data-exceptions/data-exception.service.ts`, `frontend pages/DataToCheck.tsx`, `ADR-048`
+**Where:** `modules/data-exceptions/data-exception.service.ts`, `modules/data-exceptions/data-exception.routes.ts`, `frontend pages/DataToCheck.tsx`, `ADR-048`
+
+**Tested by** (traced by hand): `data-exceptions.real-http.test.ts`, `frontend src/pages/DataToCheck.test.tsx`
 
 ## Non-functional requirements
 

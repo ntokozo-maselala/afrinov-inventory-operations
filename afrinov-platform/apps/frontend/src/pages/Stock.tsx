@@ -89,8 +89,11 @@ function StockView() {
   const [q, setQ] = useState(() => params.get('q') ?? '');
   const [category, setCategory] = useState(() => (STORES_CATEGORIES.some((c) => c.value === params.get('category')) ? params.get('category')! : ''));
   const [status, setStatus] = useState(() => (STATUS_OPTIONS.some((o) => o.value === params.get('status')) ? params.get('status')! : ''));
-  const [action, setAction] = useState<{ kind: StockActionKind; row: CurrentStockRow } | null>(null);
+  const [chosenAction, setAction] = useState<{ kind: StockActionKind; row: CurrentStockRow } | null>(null);
   const { hasPermission } = usePermissions();
+  // A link with ?transfer=<item id> (Data to check's Item with no location, F22-3)
+  // opens the transfer of that item's one Stores line, once the stock loads.
+  const [transferAsked, setTransferAsked] = useState<string | null>(() => params.get('transfer'));
   const toast = useToast();
 
   // Rooms with locations inside them; a room's stock includes its racks'.
@@ -123,6 +126,9 @@ function StockView() {
     return true;
   }).sort(sortBy(sort, placeOf));
   const visible = filtered.slice(0, shown);
+  const askedLines = transferAsked && hasPermission('inventory:transfer') ? stores.filter((r) => r.materialId === transferAsked) : [];
+  const action = chosenAction ?? (askedLines.length === 1 ? { kind: 'transfer' as const, row: askedLines[0]! } : null);
+  const closeAction = () => { setAction(null); setTransferAsked(null); };
 
   // A line is an item at a location, so an item in two places is two lines.
   const shownItems = new Set(filtered.map((r) => r.materialId));
@@ -221,7 +227,7 @@ function StockView() {
       {action && (
         <Drawer
           open
-          onClose={() => setAction(null)}
+          onClose={closeAction}
           title={actionTitle(action.kind, action.row)}
           description={action.row.materialName + ' · ' + action.row.locationName}
           width="md"
@@ -229,7 +235,7 @@ function StockView() {
           <StockActionForm
             kind={action.kind}
             row={action.row}
-            onDone={() => { setAction(null); stock.reload(); }}
+            onDone={() => { closeAction(); stock.reload(); }}
             onError={(err) => toast.error(`${actionTitle(action.kind, action.row)} failed`, err.message)}
             onSuccess={(msg) => toast.success(msg)}
           />

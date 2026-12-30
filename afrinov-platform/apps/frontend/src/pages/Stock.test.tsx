@@ -58,6 +58,22 @@ describe('Stock page filters from the address', () => {
     expect(screen.queryByText('Cutting disc')).not.toBeInTheDocument();
   });
 
+  it('opens the transfer of an item\'s one line from ?transfer=, as Data to check links (F22-3)', async () => {
+    renderAt('/stock?q=DISC-115&transfer=m-DISC-115');
+    expect(await screen.findByRole('dialog', { name: 'Transfer DISC-115' })).toBeInTheDocument();
+  });
+
+  it('opens no transfer from ?transfer= for someone who cannot transfer', async () => {
+    signedIn.roles = ['VIEWER'];
+    try {
+      renderAt('/stock?transfer=m-DISC-115');
+      expect(await screen.findByText('Cutting disc')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    } finally {
+      signedIn.roles = ['STORE_CONTROLLER'];
+    }
+  });
+
   it('shows everything when the address has no usable filter', async () => {
     renderAt('/stock?status=nonsense');
     expect(await screen.findByText('M16 bolt')).toBeInTheDocument();
