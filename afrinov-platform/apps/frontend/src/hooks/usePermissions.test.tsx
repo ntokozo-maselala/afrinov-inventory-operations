@@ -190,14 +190,15 @@ describe('usePermissions — the role check sheet', () => {
       // Sees the project issues they asked for, waiting for the Workshop Manager (ADR-043).
       'issues:view',
       // The Data to check page: what the workbook import took a default for (ADR-048).
-      'dataChecks:manage',
+      'dataChecks:manage', 'dataChecks:view',
       // A worker's trade (ADR-060): the store keeps the list.
       'trade:set',
       // The stock lists and reports (view:reports).
       'reports:view',
     ],
     // Buyers add client-specific material from an order line, but don't edit the catalogue.
-    PROCUREMENT: ['materials:create', 'materials:cost', 'inventory:receive', 'projects:manage', 'suppliers:manage', 'procurement:manage', 'orders:view', 'receipts:view', 'reports:view'],
+    // The prices on Data to check are the buyer's to settle (F22-2).
+    PROCUREMENT: ['materials:create', 'materials:cost', 'dataChecks:view', 'inventory:receive', 'projects:manage', 'suppliers:manage', 'procurement:manage', 'orders:view', 'receipts:view', 'reports:view'],
     // What a job is priced at is kept from buyers and the store. Sales no longer deals with suppliers.
     // ADR-060: Sales accepts the quotation the client took as the budget, and asks whether a job fits.
     SALES: ['sales:view', 'sales:manage', 'projects:manage', 'labourRates:view', 'budget:accept', 'capacity:view', 'reports:view'],

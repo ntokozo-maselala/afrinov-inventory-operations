@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-009 updated=2026-12-30 by="Ntokozo Maselala" body=0a94218e729b -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-009 updated=2026-12-30 by="Ntokozo Maselala" body=9571af96f338 -->
 
 # Requirements traceability matrix
 
@@ -37,8 +37,8 @@ catalogue changes and at each release.
 
 | Trace | Requirements |
 |---|---:|
-| Integration (real database) | 160 |
-| Integration (real database), by hand | 29 |
+| Integration (real database) | 159 |
+| Integration (real database), by hand | 30 |
 | Frontend (its page or library tests), by hand | 6 |
 | Frontend (its page or library tests) | 6 |
 | Unit | 2 |
@@ -253,4 +253,4 @@ A call built from a variable path isn't seen, so the true figure is at least thi
 | MIG-05 | Import the vendor list | Unit | — | 1: vendor-list.test.ts |
 | MIG-06 | The mapping follows a changed workbook | Unit | — | 2: mapping-refresh.test.ts, workbook-memory.test.ts |
 | MIG-07 | What the workbook taught is kept | Integration (real database) | data-exceptions, opening-balances, workbook-memory | 1: workbook-memory.test.ts |
-| MIG-08 | Data to check | Integration (real database) | data-exceptions, opening-balances, workbook-memory | 1: DataToCheck.test.tsx |
+| MIG-08 | Data to check | Integration (real database), by hand | data-exceptions, opening-balances, workbook-memory | 1: DataToCheck.test.tsx |

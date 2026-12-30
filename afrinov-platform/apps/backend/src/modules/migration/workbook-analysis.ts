@@ -69,7 +69,7 @@ export const PROBLEM_TEXT: Record<ProblemCode, { severity: 'error' | 'review'; t
   LOCATION_SPELLINGS: { severity: 'review', title: 'One location spelt several ways', resolution: 'Map every spelling to one location in the mapping file.' },
   TOOL_COUNT_BLANK: { severity: 'review', title: 'Tool with no count', resolution: 'Imported with none owned. If the row is a heading rather than a tool (e.g. "Site tool box 001"), delete it in the workbook; otherwise give it a count.' },
   TOOL_ON_SEVERAL_ROWS: { severity: 'review', title: 'Same tool on several rows', resolution: 'Imported as separate tools, one per row (several grinders of one model, say). To make them one set, merge the rows in the workbook.' },
-  TOOL_CHECKED_OUT: { severity: 'review', title: 'Tool checked out in the workbook', resolution: 'Imported as owned and in store. Record who has it once tool check-out is in the platform.' },
+  TOOL_CHECKED_OUT: { severity: 'review', title: 'Tool checked out in the workbook', resolution: 'Imported as owned and in store. Lend it on the Tools page to whoever has it.' },
   PART_UNIT: { severity: 'error', title: 'Part of a unit on a counted item', resolution: 'In the mapping file, give the item a measured unit (m, kg, l) if it is measured, or correct the count in the workbook to a whole number.' },
   PACK_ON_COUNTED_UNIT: { severity: 'error', title: 'Pack on an item counted in whole units', resolution: 'A pack is so much of m, l or kg (a 5 l tin). In the mapping file, give the item a measured unit, or clear its Pack size and Pack label.' },
   UNLISTED_UNIT: { severity: 'error', title: 'Unit not on the list', resolution: 'In the mapping file, choose a unit on the list (Settings → Inventory → Units), such as each, pair, box, m or kg.' },

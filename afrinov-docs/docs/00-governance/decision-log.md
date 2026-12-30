@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=99671f91f90d -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-30 by="Ntokozo Maselala" body=2c07e4a86b67 -->
 
 # Architecture & Product Decision Log
 
@@ -2003,6 +2003,15 @@ or Suppliers), and closed once as CONFIRMED or FIXED with an optional note; a
 second close, even at the same moment, is refused (409) so the first answer
 stands, and each close is audited. A Dashboard card counts the open ones.
 Tests: `data-exceptions.real-http.test.ts`, `DataToCheck.test.tsx`.
+
+**Follow-up (2026-12-30, PR #279), recorded without changing the decision:**
+whoever sets unit costs (`edit:unit_cost`) without `manage:data_exceptions`,
+the buyer, sees and closes the two price kinds (no unit price, different
+prices) alone, with a link that opens the item's price; the store controller
+cannot set a price, so these were otherwise left with no one to close them.
+Any other kind is absent from their list, and closing one is a 404. The kinds are listed in one order
+to work through them, stock first, then prices, then names and places
+(`DATA_EXCEPTION_ORDER`), and anyone else is told the page is not for their role.
 
 ### ADR-049 — Quality Control: a Quality Engineer, and each project's Quality Control Plan
 **Date:** 2026-11-26 · **Status:** Accepted

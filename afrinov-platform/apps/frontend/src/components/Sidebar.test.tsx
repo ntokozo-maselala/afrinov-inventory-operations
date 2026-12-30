@@ -96,7 +96,8 @@ describe('useNavGroups', () => {
     expect(useLabelsIn('Operations')).toEqual(['Materials', 'Locations', 'Recipients', 'Suppliers', 'Data to check']);
   });
 
-  it.each([['STORE_CONTROLLER', true], ['VIEWER', false], ['TECHNICIAN', false], ['PROCUREMENT', false]])('shows Data to check to %s: %s (ADR-048)', (role, shown) => {
+  // The buyer sees it for the prices the import left to settle (F22-2).
+  it.each([['STORE_CONTROLLER', true], ['VIEWER', false], ['TECHNICIAN', false], ['PROCUREMENT', true], ['HR', false]])('shows Data to check to %s: %s (ADR-048)', (role, shown) => {
     signedIn.roles = [role as string];
     expect(useLabelsIn('Operations').includes('Data to check')).toBe(shown);
   });

@@ -188,9 +188,10 @@ export function checksOffCard(values: Record<string, unknown> | null | undefined
 }
 
 /** Defaults the workbook import applied, still to confirm or put right (ADR-048). */
-export function dataChecksCard(s: { open: number } | null | undefined) {
+export function dataChecksCard(s: { open: number } | null | undefined, pricesOnly = false) {
   if (!s || !(s.open > 0)) return null;
-  return { label: 'Data to check', value: formatNumber(s.open), tone: 'warning' as const, note: 'defaults the workbook import took', to: '/data-to-check' };
+  // Whoever sets prices sees only the prices the import left to settle (F22-2).
+  return { label: 'Data to check', value: formatNumber(s.open), tone: 'warning' as const, note: pricesOnly ? 'prices the workbook import left to settle' : 'defaults the workbook import took', to: '/data-to-check' };
 }
 
 /** Write-offs waiting for approval, and how long the oldest has (system audit C8). */
@@ -315,8 +316,8 @@ function DashboardView() {
   const writeOffsWaiting = writeOffsWaitingCard(writeOffSummary);
   const writeOffsSentBack = writeOffsSentBackCard(writeOffSummary);
   // What the workbook import could not know, for whoever checks it (ADR-048).
-  const { data: dataChecks, reload: reloadDataChecks } = useApi<{ open: number }>(hasPermission('dataChecks:manage') ? '/data-exceptions/summary' : null);
-  const dataChecksWarning = dataChecksCard(dataChecks);
+  const { data: dataChecks, reload: reloadDataChecks } = useApi<{ open: number }>(hasPermission('dataChecks:view') ? '/data-exceptions/summary' : null);
+  const dataChecksWarning = dataChecksCard(dataChecks, !hasPermission('dataChecks:manage'));
   // Project issues waiting, for the Workshop Manager and the storeman who asked (ADR-043).
   const { data: issueSummary, reload: reloadIssues } = useApi<{ waiting: number; oldestDays: number | null }>(hasPermission('issues:view') ? '/issue-requests/summary' : null);
   const issuesWaiting = issuesWaitingCard(issueSummary);

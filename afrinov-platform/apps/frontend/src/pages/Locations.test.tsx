@@ -20,13 +20,13 @@ const LOCATIONS = [
   { id: 'l-2', name: 'D-1', type: 'RACK', active: true, inventoryCount: 0 },
 ];
 
-function renderPage(report: () => Promise<unknown>) {
+function renderPage(report: () => Promise<unknown>, at = '/locations') {
   mockGet.mockReset().mockImplementation(async (path: string) => {
     if (path === '/locations') return LOCATIONS;
     if (path.startsWith('/reports/inventory')) return report();
     return [];
   });
-  render(<MemoryRouter><ToastProvider><Locations /></ToastProvider></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[at]}><ToastProvider><Locations /></ToastProvider></MemoryRouter>);
 }
 
 /** The Value cell in the row for the named location. */
@@ -37,6 +37,26 @@ const valueCell = async (name: string) => {
 };
 
 describe('Locations page', () => {
+  it('opens a location\'s form from ?edit=, as Data to check links a rack (F22-8)', async () => {
+    renderPage(async () => ({ currency: 'ZAR', byLocation: [] }), '/locations?q=D-1&edit=l-2');
+    expect(await screen.findByRole('dialog', { name: 'Edit D-1' })).toBeInTheDocument();
+    expect(screen.queryByText('Main Storeroom', { selector: 'td *, td' })).not.toBeInTheDocument();
+    // Closing takes the request out of the address, so it doesn't open again.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('opens no form from ?edit= for someone who cannot edit locations', async () => {
+    signedIn.roles = ['VIEWER'];
+    try {
+      renderPage(async () => ({ currency: 'ZAR', byLocation: [] }), '/locations?edit=l-2');
+      expect(await screen.findByText('D-1')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    } finally {
+      signedIn.roles = ['STORE_CONTROLLER'];
+    }
+  });
+
   it('shows the stock value held at each location, and zero where nothing is held', async () => {
     renderPage(async () => ({ currency: 'ZAR', byLocation: [{ locationId: 'l-1', inventoryValue: 1250.5 }] }));
     expect(screen.getByRole('columnheader', { name: 'Value' })).toBeInTheDocument();

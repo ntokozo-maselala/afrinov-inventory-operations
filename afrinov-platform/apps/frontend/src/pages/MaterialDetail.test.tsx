@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const { mockGet, mockPatch, perms } = vi.hoisted(() => ({ mockGet: vi.fn(), mockPatch: vi.fn(), perms: { manage: true, cost: true, reports: true } }));
@@ -34,7 +34,7 @@ let moves: unknown[] = [];
 /** The item's cost history. */
 let costRows: unknown[] = [];
 
-function renderPage() {
+function renderPage(at = '/materials/m-1') {
   mockGet.mockImplementation(async (path: string) => {
     if (path.endsWith('/deactivation-check')) return { blockers };
     if (path.endsWith('/cost-history')) return costRows;
@@ -46,7 +46,7 @@ function renderPage() {
     return [];
   });
   render(
-    <MemoryRouter initialEntries={['/materials/m-1']}>
+    <MemoryRouter initialEntries={[at]}>
       <ToastProvider>
         <Routes><Route path="/materials/:id" element={<MaterialDetail />} /></Routes>
       </ToastProvider>
@@ -130,6 +130,32 @@ describe('MaterialDetail editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Required stock must be 0 or positive.')).toBeInTheDocument();
     expect(mockPatch).not.toHaveBeenCalled();
+  });
+
+  it('opens the price at once from ?price=1, as Data to check\'s Set price links (F22-2)', async () => {
+    material = { ...DISC, unitCost: null };
+    perms.manage = false;
+    perms.cost = true;
+    renderPage('/materials/m-1?price=1');
+    expect(await screen.findByLabelText(/Unit cost/)).toHaveValue('');
+    // Closing takes the request out of the address, so it doesn't open again.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByLabelText(/Unit cost/)).not.toBeInTheDocument());
+  });
+
+  it('opens Edit for an editor who prices, and nothing for one who may not price', async () => {
+    perms.cost = true;
+    renderPage('/materials/m-1?price=1');
+    expect(await screen.findByRole('dialog', { name: 'Edit DISC-115' })).toBeInTheDocument();
+    cleanup();
+    perms.cost = false;
+    try {
+      renderPage('/materials/m-1?price=1');
+      expect(await screen.findByText('Cutting disc', { selector: 'h1, h1 *' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    } finally {
+      perms.cost = true;
+    }
   });
 
   it('shows a missing price and offers to set it', async () => {

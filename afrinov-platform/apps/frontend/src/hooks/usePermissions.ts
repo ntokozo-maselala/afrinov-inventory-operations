@@ -98,6 +98,8 @@ export const PERMISSION_ROLES = {
   'quality:waiting': ['QUALITY_ENGINEER', 'WORKSHOP_MANAGER', 'DIRECTOR'], // the Approvals page: plans to approve (the Director standing in, ADR-055), plans sent back, and records; plans are signed on the plan's page (ADR-061)
   'users:manage': [], // manage:users (ADMIN only)
   'dataChecks:manage': ['STORE_CONTROLLER'], // manage:data_exceptions (the Data to check page, ADR-048)
+  // Whoever sets prices reads and closes the price kinds alone (F22-2).
+  'dataChecks:view': ['STORE_CONTROLLER', 'PROCUREMENT'], // manage:data_exceptions or edit:unit_cost
   // Project Control (ADR-060). A project's own manager sees its budget and spend too (canSeeProjectMoney).
   'budget:view': ['DIRECTOR', 'CEO'], // view:project_budget
   'budget:accept': ['SALES', 'DIRECTOR'], // accept:project_budget
@@ -129,6 +131,8 @@ const SERVER_GRANTS: Partial<Record<Permission, readonly string[]>> = {
   'writeoffs:view': ['approve:write_off', 'adjust:inventory'],
   'issues:view': ['approve:project_issue', 'issue:inventory'],
   'materials:cost': ['edit:unit_cost'],
+  'dataChecks:manage': ['manage:data_exceptions'],
+  'dataChecks:view': ['manage:data_exceptions', 'edit:unit_cost'],
   'projects:close': ['close:project'],
   // A role given view:quality in the database sees the Quality Control pages the server lets it read.
   'quality:view': ['view:quality'],
