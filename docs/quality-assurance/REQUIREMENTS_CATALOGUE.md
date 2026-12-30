@@ -4,17 +4,17 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-28 by="Ntokozo Maselala" body=32c3cefa948d -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=f0c6cc5f02da -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 200 functional and 56 non-functional.
+rules it enforces and where it lives. 202 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -671,7 +671,7 @@ A slip is confirmed once. The confirmation keeps a fingerprint of the slip's unr
 
 A worker or contractor can have a counter PIN of 4 to 6 digits. The store controller sets, resets and unlocks PINs on Recipients.
 
-- Runs like 1234 and repeated digits are refused.
+- Runs like 1234, repeated digits and repeated pairs like 1212 are refused, and the refusal names all three.
 - Only a bcrypt hash is stored, and recipients are always returned through a filter that drops it.
 - After a set number of wrong tries (default 5, range 3 to 10) the PIN locks. Wrong tries are counted in their own transaction, so they stand even though the confirmation is refused.
 - A PIN unlocked three or more times in 30 days is flagged on Recipients.
@@ -956,14 +956,36 @@ A recipient has a name, a type (Worker, Machine, Site, Contractor), notes and an
 - Names are unique.
 - Recipients are deactivated, not deleted, so issue history keeps the name.
 - Recipients holding a PIN are never returned with its hash.
+- Someone with tools out is deactivated only once that is confirmed: without confirmToolsOut the answer is 409 CONFLICT with details.confirm TOOLS_OUT and the tools, each with its unit, never added across units. The deactivation holds their row, as a check-out holds it, so no tool goes out while the count is read. Inactive, they stay listed while a tool is out.
+- A worker or contractor with a PIN, trade or account is made a machine or site only once that is confirmed: without confirmDropPerson the answer is 409 CONFLICT with details.confirm DROP_PERSON and what goes (details.drops). The form says so first, and that changing back brings none of it back; when the server names more than the form knew, the form shows it and the next save confirms.
 
-**Where:** `modules/operations/recipient.service.ts`
+**Where:** `modules/operations/recipient.service.ts`, `modules/inventory/inventory.service.ts: checkRecipientActive`, `frontend pages/Recipients.tsx`
+
+**Tested by** (traced by hand): `recipients-findings.real-http.test.ts`, `frontend src/pages/Recipients.test.tsx`
 
 ### REC-02: Who manages recipients
 
-The store controller and Admin add and edit recipients and manage PINs. Everyone signed in can see the list.
+The store controller and Admin add and edit recipients and manage PINs. The Workshop Manager, who keeps the labour rates, sets a worker’s or contractor’s trade from the list and changes nothing else. Everyone signed in can see the list, except a client’s person, whom the client fence keeps from it.
 
-**Where:** `modules/operations/recipient.routes.ts`
+**Where:** `modules/operations/recipient.routes.ts`, `frontend pages/Recipients.tsx: TradeDialog`
+
+**Tested by** (traced by hand): `recipients-findings.real-http.test.ts`, `frontend src/pages/Recipients.test.tsx`
+
+### REC-03: What each reader sees of a recipient
+
+Each recipient carries the tools they still have out and how much is overdue, unit by unit, counted on the server as Tools counts them, for every reader. Whether a PIN is set or locked goes only to whoever issues, lends or keeps Recipients; its wrong tries, unlocks and when it was set or locked only to the store (manage:recipients). Links to Tools and Stock used are offered only to those who can open them.
+
+**Where:** `modules/operations/recipient.service.ts: forViewer`, `modules/inventory/tool-loan.service.ts: toolsOutByRecipient`, `frontend pages/Recipients.tsx`
+
+**Tested by** (traced by hand): `recipients-findings.real-http.test.ts`, `frontend src/pages/Recipients.test.tsx`
+
+### REC-04: The list finds, keeps and marks
+
+Search finds a name or the notes, such as an employee number. Search, Type and Show inactive are kept in the address. The notes sit under the name. A trade out of use on Labour rates is marked “No longer in use” in the list as in the form. The User account list offers only accounts not linked to another recipient, holding neither Admin nor Client and holding another role (GET /users/lookup?forRecipient); when editing, the account already linked to that recipient is listed too, whatever its roles and even if inactive, so the form shows what is saved. Linking an account checks the same rule (400).
+
+**Where:** `modules/operations/recipient.service.ts: list`, `modules/identity/identity.service.ts: listForLookup`, `frontend pages/Recipients.tsx`
+
+**Tested by** (traced by hand): `recipients-findings.real-http.test.ts`, `frontend src/pages/Recipients.test.tsx`
 
 ## PRJ: Projects and leftovers
 

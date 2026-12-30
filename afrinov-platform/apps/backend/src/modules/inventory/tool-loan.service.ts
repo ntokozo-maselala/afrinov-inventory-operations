@@ -253,6 +253,41 @@ async function overdueLoansOf(tx: Tx, recipientId: string, today: string, terms:
   return overdue.sort((a, b) => b.daysLate - a.daysLate);
 }
 
+/** A tool someone still has out, as Recipients names it (F20-1). */
+export interface ToolOut { sku: string; name: string; out: number; unit: string; dueOn: string; daysLate: number }
+
+/**
+ * The tools each recipient still has out, counted as the Tools page counts
+ * them (F20-3): every loan less what came back against it, lost ones
+ * included, and overdue once past its due date. Read with the recipients
+ * list, so anyone who reads Recipients sees them, whatever they may read of
+ * Tools. Without ids, every recipient's.
+ */
+export async function toolsOutByRecipient(
+  recipientIds?: string[],
+  db: Pick<Tx, 'inventoryTransaction'> = prisma,
+  now = new Date(),
+): Promise<Map<string, ToolOut[]>> {
+  if (recipientIds && recipientIds.length === 0) return new Map();
+  const loans = await db.inventoryTransaction.findMany({
+    where: { type: InventoryTransactionType.LOAN, recipientId: recipientIds ? { in: recipientIds } : { not: null } },
+    include: { material: { select: { sku: true, name: true, unitOfMeasure: true } }, loanExtensions: CHANGES },
+    orderBy: [{ postedAt: 'asc' }, { id: 'asc' }],
+  });
+  if (loans.length === 0) return new Map();
+  const [returned, terms] = await Promise.all([returnedByLoan(db, loans.map((l) => l.id)), loanTerms()]);
+  const today = dayOf(now);
+  const byRecipient = new Map<string, ToolOut[]>();
+  for (const l of loans) {
+    const out = l.quantity.negated().minus(returned.get(l.id) ?? 0);
+    if (!out.gt(0) || !l.recipientId) continue;
+    const dueOn = dueOf(l, terms);
+    const { daysLate } = loanState(dueOn, today, terms);
+    byRecipient.set(l.recipientId, [...(byRecipient.get(l.recipientId) ?? []), { sku: l.material.sku, name: l.material.name, out: out.toNumber(), unit: l.material.unitOfMeasure, dueOn, daysLate }]);
+  }
+  return byRecipient;
+}
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export const ToolLoanService = {

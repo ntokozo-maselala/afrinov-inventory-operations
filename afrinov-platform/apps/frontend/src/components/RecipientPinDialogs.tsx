@@ -13,6 +13,9 @@ import { isWeakPin } from '../lib/receipts';
 
 interface Who { id: string; name: string }
 
+/** The copy shown when isWeakPin refuses a PIN, naming every kind the server refuses too (F20-10). */
+export const WEAK_PIN_TEXT = 'That PIN is too easy to guess. Choose one that is not a run like 1234, the same digit repeated, or a pair repeated like 1212.';
+
 export function SetPinDialog({ recipient, onClose, onSaved }: { recipient: Who; onClose: () => void; onSaved: () => void }) {
   const [first, setFirst] = useState<string | null>(null);
   const [pin, setPin] = useState('');
@@ -24,7 +27,8 @@ export function SetPinDialog({ recipient, onClose, onSaved }: { recipient: Who; 
   async function enter(value: string) {
     setProblem(null);
     if (first === null) {
-      if (isWeakPin(value)) { setProblem('That PIN is too easy to guess. Choose another.'); setPin(''); return; }
+      // Each kind the server refuses, named as the server names it (F20-10).
+      if (isWeakPin(value)) { setProblem(WEAK_PIN_TEXT); setPin(''); return; }
       setFirst(value);
       setPin('');
       return;
@@ -68,7 +72,7 @@ export function SetPinDialog({ recipient, onClose, onSaved }: { recipient: Who; 
           submitLabel={first === null ? 'Next' : 'Set PIN'}
           label={first === null ? `${PIN_MIN} to 6 digits` : 'The same PIN again'}
         />
-        <p className="text-xs text-surface-500 text-center">Not 1234, 0000, 1212 or the same digit repeated.</p>
+        <p className="text-xs text-surface-500 text-center">Not a run like 1234 or 9876, one digit repeated like 0000, or a pair repeated like 1212.</p>
         {problem && <Alert tone="warning" title="Not set yet">{problem}</Alert>}
       </div>
     </Modal>

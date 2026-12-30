@@ -364,6 +364,9 @@ async function bookReturn(tx: Prisma.TransactionClient, input: {
 }
 
 export async function checkRecipientActive(recipientId: string, tx: Prisma.TransactionClient): Promise<void> {
+  // Held for the rest of the transaction, so a deactivation, which counts the
+  // tools still out, waits for this loan or this loan waits for it (F20-1).
+  await tx.$executeRaw`SELECT 1 FROM recipients WHERE id = ${recipientId} FOR SHARE`;
   const r = await tx.recipient.findUnique({ where: { id: recipientId } });
   if (!r) throw Errors.notFound('Recipient');
   if (!r.active) throw Errors.validation('Recipient is inactive');

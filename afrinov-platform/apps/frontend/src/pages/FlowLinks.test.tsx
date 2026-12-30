@@ -41,11 +41,17 @@ describe('links to stock used and deliveries', () => {
     expect(links[2]).toBe('/reports/consumption?projectNumber=AFRI-3000');
   });
 
-  it('opens Stock used for a recipient', async () => {
+  it('opens Stock used for a recipient, for those who can open it (F20-3)', async () => {
     page(<Recipients />);
     await screen.findByText('Sabelo');
-    expect(screen.getByRole('link', { name: 'This month' })).toHaveAttribute('href', '/reports/consumption?recipientId=r-1');
+    expect(screen.queryByRole('link', { name: 'Used this month' })).not.toBeInTheDocument();
+    cleanup();
+    granted.add('reports:view');
+    page(<Recipients />);
+    await screen.findByText('Sabelo');
+    expect(screen.getByRole('link', { name: 'Used this month' })).toHaveAttribute('href', '/reports/consumption?recipientId=r-1');
     expect(screen.queryByRole('link', { name: 'Return stock' })).not.toBeInTheDocument();
+    granted.delete('reports:view');
   });
 
   // Project on the Order Roadmap, Phase 3: a project's material is what its orders buy.

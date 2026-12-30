@@ -639,6 +639,48 @@ describe('mock API mutation flows', () => {
       expect(await codeOf(api.post('/recipients', { name: 'BUKHO', type: 'CONTRACTOR' }))).toBe('CONFLICT');
     });
 
+    it('keeps a person’s account as the server does, and a refused save changes nothing (F20-2, F20-7)', async () => {
+      const users = await api.get<Array<{ id: string; active: boolean; roles: Array<{ role: { name: string } }> }>>('/users');
+      const names = (u: (typeof users)[number]) => u.roles.map((r) => r.role.name);
+      const worker = users.find((u) => u.active && names(u).length > 0 && !names(u).includes('ADMIN'))!;
+      const admin = users.find((u) => u.active && names(u).includes('ADMIN'))!;
+      expect(await codeOf(api.post('/recipients', { name: 'Admin link', type: 'WORKER', userId: admin.id }))).toBe('VALIDATION_ERROR');
+
+      const r = await api.post<{ id: string; userId: string | null }>('/recipients', { name: 'Linked worker', type: 'WORKER', userId: worker.id });
+      expect(r.userId).toBe(worker.id);
+      const ids = async (q: string) => (await api.get<Array<{ id: string }>>(`/users/lookup?forRecipient=${q}`)).map((u) => u.id);
+      expect(await ids('new')).not.toContain(worker.id);
+      expect(await ids('new')).not.toContain(admin.id);
+      expect(await ids(r.id)).toContain(worker.id);
+      // Even once that account is inactive, it stays listed for its own recipient only.
+      await api.patch(`/users/${worker.id}`, { active: false });
+      expect(await ids(r.id)).toContain(worker.id);
+      expect(await ids('new')).not.toContain(worker.id);
+      await api.patch(`/users/${worker.id}`, { active: true });
+
+      // Refused for the account it takes away: the new name isn't kept either.
+      const refused = api.patch(`/recipients/${r.id}`, { name: 'Renamed worker', type: 'MACHINE' });
+      await expect(refused).rejects.toMatchObject({ code: 'CONFLICT', details: { confirm: 'DROP_PERSON', drops: ['user account'] } });
+      // A trade, saved and named as what goes too.
+      const [trade] = await api.get<Array<{ id: string; role: string }>>('/trades');
+      // Refused when labourRateId is missing, empty or not text; null is the way to clear it. Answered in the list's shape.
+      for (const bad of [{}, { labourRateId: '' }, { labourRateId: 7 }]) {
+        expect(await codeOf(api.put(`/recipients/${r.id}/trade`, bad))).toBe('VALIDATION_ERROR');
+      }
+      const saved = await api.put<Record<string, unknown>>(`/recipients/${r.id}/trade`, { labourRateId: trade!.id });
+      expect(saved).toMatchObject({ labourRateId: trade!.id, labourRate: { role: trade!.role, active: true }, pinSet: false, toolsOut: [] });
+      // null clears it, as the server takes it.
+      expect(await api.put(`/recipients/${r.id}/trade`, { labourRateId: null })).toMatchObject({ labourRateId: null, labourRate: null });
+      await api.put(`/recipients/${r.id}/trade`, { labourRateId: trade!.id });
+      await expect(api.patch(`/recipients/${r.id}`, { type: 'SITE' })).rejects.toMatchObject({
+        details: { confirm: 'DROP_PERSON', drops: [`trade (${trade!.role})`, 'user account'] },
+      });
+      const list = async () => (await api.get<Array<{ id: string; name: string; userId?: string | null }>>('/recipients')).find((x) => x.id === r.id)!;
+      expect(await list()).toMatchObject({ name: 'Linked worker', userId: worker.id });
+      await api.patch(`/recipients/${r.id}`, { name: 'Renamed worker', type: 'MACHINE', confirmDropPerson: true });
+      expect(await list()).toMatchObject({ name: 'Renamed worker', type: 'MACHINE', userId: null, labourRateId: null });
+    });
+
     it('records the recipient on an issue and refuses an inactive one', async () => {
       const transactionId = await issue('mat-1', 'loc-1', 1, 'rcp-1');
       const history = await api.get<Array<{ id: string; recipientName?: string | null }>>('/inventory-transactions?materialId=mat-1');

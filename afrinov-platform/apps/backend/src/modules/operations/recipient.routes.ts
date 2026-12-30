@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { RecipientService, RECIPIENT_TYPES } from './recipient.service.js';
+import { RecipientService, RECIPIENT_TYPES, type RecipientViewer } from './recipient.service.js';
 import { PermissionCode } from '../../shared/permissions.js';
 import { requirePermission, userHasPermission } from '../../shared/authorization.js';
 import { PIN_PATTERN } from './recipient-pin.js';
@@ -31,6 +31,10 @@ export const updateRecipientSchema = z.object({
   active: z.boolean().optional(),
   userId: z.uuid().nullable().optional(),
   labourRateId: z.uuid().nullable().optional(),
+  /** Deactivate someone who still has tools out: refused with 409 without it (F20-1). */
+  confirmToolsOut: z.boolean().optional(),
+  /** Make a person a machine or site, taking away their PIN, trade and account: refused with 409 without it (F20-2). */
+  confirmDropPerson: z.boolean().optional(),
 });
 
 export const setTradeSchema = z.object({ labourRateId: z.uuid().nullable() });
@@ -42,6 +46,14 @@ export const setPinSchema = z.object({
 export const resetPinSchema = z.object({
   reason: z.string().trim().min(1).max(500),
 });
+
+/** What this reader may see of each recipient's PIN (F20-5). */
+async function viewerOf(req: Parameters<typeof userHasPermission>[0]): Promise<RecipientViewer> {
+  // One after another, so the first fills the request's permission cache for the rest.
+  const store = await userHasPermission(req, PermissionCode.ManageRecipients);
+  const counter = store || (await userHasPermission(req, PermissionCode.IssueInventory)) || (await userHasPermission(req, PermissionCode.CheckOutTool));
+  return { store, counter };
+}
 
 function actorId(req: unknown): string {
   return (req as { user: { id: string } }).user.id;
@@ -64,11 +76,11 @@ export async function recipientRoutes(app: FastifyInstance): Promise<void> {
       });
     }
     const { q, type, active } = parsed.data;
-    return RecipientService.list({ q, type, active: active === undefined ? undefined : active === 'true' });
+    return RecipientService.list({ q, type, active: active === undefined ? undefined : active === 'true' }, await viewerOf(req));
   });
 
   app.get('/recipients/:id', { preHandler: [app.authenticate] }, async (req) => {
-    return RecipientService.getById((req.params as { id: string }).id);
+    return RecipientService.getById((req.params as { id: string }).id, await viewerOf(req));
   });
 
   app.post('/recipients', { preHandler: [app.authenticate] }, async (req, reply) => {
@@ -104,7 +116,10 @@ export async function recipientRoutes(app: FastifyInstance): Promise<void> {
         error: { code: 'VALIDATION_ERROR', message: 'Choose a trade, or none', details: parsed.error.flatten() },
       });
     }
-    return RecipientService.update({ id: (req.params as { id: string }).id, labourRateId: parsed.data.labourRateId }, actorId(req));
+    const id = (req.params as { id: string }).id;
+    await RecipientService.update({ id, labourRateId: parsed.data.labourRateId }, actorId(req));
+    // As this reader may see it: the Workshop Manager doesn't see PIN details (F20-5).
+    return RecipientService.getById(id, await viewerOf(req));
   });
 
   // Counter PINs (ADR-034). A store controller starts each of these; the PIN
