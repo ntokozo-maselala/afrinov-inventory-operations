@@ -1439,7 +1439,7 @@ export const OPERATIONS: Operation[] = [
   // Purchase orders and goods receipts (PROCUREMENT_ENABLED)
   {
     method: 'get', path: '/purchase-orders', tag: 'Purchase orders', summary: 'List purchase orders', procurement: true,
-    description: 'Each side lists only its own: Stores orders (no project) to those with `order:stores_stock`, project orders to those with `view:purchase_order`; one of the two is required (403 otherwise). Those who sign Stores orders (`approve:stores_order`) see them too. With awaitingMyApproval, the orders waiting on this user\'s signature now. With supplierId, one supplier\'s orders.',
+    description: 'Each side lists only its own: Stores orders (no project) to those with `order:stores_stock`, project orders to those with `view:purchase_order`; one of the two is required (403 otherwise). Those who sign Stores orders (`approve:stores_order`) see them too. With awaitingMyApproval, the orders waiting on this user\'s signature now. With supplierId, one supplier\'s orders, waiting on this user or not.',
     query: listPOQuerySchema, errors: [400, 403],
   },
   {
@@ -1478,7 +1478,7 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'post', path: '/purchase-orders/:id/submit', tag: 'Purchase orders', summary: 'Submit a draft',
     description: 'Goes to PENDING_APPROVAL, or straight to APPROVED when approval is turned off in settings. An order in another currency locks the exchange rate from Settings here, and is refused (400) when there is none. Refused (400) while the supplier is inactive: a draft waits until they are reactivated.',
-    procurement: true, byOrderKind: P.SubmitPurchaseOrder, errors: [404, 409],
+    procurement: true, byOrderKind: P.SubmitPurchaseOrder, errors: [400, 404, 409],
   },
   {
     method: 'post', path: '/purchase-orders/:id/approve', tag: 'Purchase orders', summary: 'Sign a submitted order',

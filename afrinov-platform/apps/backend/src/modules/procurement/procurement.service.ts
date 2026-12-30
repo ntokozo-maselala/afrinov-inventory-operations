@@ -449,14 +449,14 @@ export const PurchaseOrderService = {
    * Approve: every line priced and the total within their limit. Oldest first,
    * as they have waited longest. Empty for anyone who may not approve.
    */
-  async awaitingApproval(actorId: string, kind?: OrderKind) {
+  async awaitingApproval(actorId: string, kind?: OrderKind, supplierId?: string) {
     const settings = await loadApprovalSettings();
     const me = await signerOf(actorId);
     const waiting = [];
     for (const k of kind ? [kind] : ORDER_KINDS) {
       if (!signsOrdersOfKind(k, me.roles)) continue;
       const orders = await prisma.purchaseOrder.findMany({
-        where: { status: 'PENDING_APPROVAL', projectNumber: k === 'stores' ? null : { not: null } },
+        where: { status: 'PENDING_APPROVAL', projectNumber: k === 'stores' ? null : { not: null }, ...(supplierId ? { supplierId } : {}) },
         include: { supplier: true, project: { select: { projectNumber: true, name: true } }, lines: { include: { material: true } }, signatures: true },
       });
       // Not their own: signRefusal refuses whoever raised it.

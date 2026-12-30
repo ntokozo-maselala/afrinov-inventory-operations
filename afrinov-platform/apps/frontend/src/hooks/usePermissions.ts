@@ -122,6 +122,9 @@ export type Permission = keyof typeof PERMISSION_ROLES;
  */
 const SERVER_GRANTS: Partial<Record<Permission, readonly string[]>> = {
   'reports:view': ['view:reports'],
+  // The orders the server lists to a reader (kindsSeen), so a supplier's page asks for what it may show (F21).
+  'stores:view': ['order:stores_stock', 'approve:stores_order'],
+  'orders:view': ['view:purchase_order'],
   'writeoffs:approve': ['approve:write_off'],
   'writeoffs:view': ['approve:write_off', 'adjust:inventory'],
   'issues:view': ['approve:project_issue', 'issue:inventory'],

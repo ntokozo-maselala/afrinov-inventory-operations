@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-08-006</b></td>
 <td align="center"><b><i>Authorization</i></b><br><i>API Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-28 by="Ntokozo Maselala" body=1ffb1f276b93 -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-30 by="Ntokozo Maselala" body=e81d114b6559 -->
 
 # Authorization
 
@@ -45,7 +45,9 @@ Notes on the table, against the original proposal:
   ledger like every signed-in user.
 - Only ADMIN holds `manage:users`, `manage:settings` and `view:audit_log`.
   Settings changes additionally check for the ADMIN role in the route.
-- `edit:supplier` is granted but no endpoint checks it (TD-013).
+- `edit:supplier` is checked by `PATCH /suppliers/:id`, which edits,
+  deactivates and reactivates a supplier (TD-013, resolved); it also gives
+  `GET /suppliers/:id` the counts of open orders with that supplier (F21).
   `manage:roles` is retired (ADR-042): roles are fixed in code. `checkout:tool` and `checkin:tool` are checked by the
   Tools endpoints; `extend:tool_loan` by `POST /tools/loans/:id/due-date` (the code keeps its first name; it allows a later or earlier date).
 - Marking an issue used up or broken is checked as `issue:inventory`;
@@ -53,7 +55,8 @@ Notes on the table, against the original proposal:
 - A tool loan due date more than `inventory.toolMaxLoanDays` after check-out
   needs `manage:settings` (ADMIN), on check-out and on extension.
 - Reads of materials, locations, racks, projects, recipients, suppliers and
-  settings need authentication only, not a permission (TD-014). Reports need
+  settings need authentication only, not a permission (TD-014), except for a
+  client-only account, which the client fence refuses them (ADR-061). Reports need
   `view:reports`, which every role has but HR, Supervisor and Client; so do the ledger (Movements, its
   summary and export), the tool list and a loan's history (system audit F6).
   Write-offs by the person responsible also need `adjust:inventory` or

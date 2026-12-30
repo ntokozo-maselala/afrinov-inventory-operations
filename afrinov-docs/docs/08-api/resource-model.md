@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-08-008</b></td>
 <td align="center"><b><i>Resource Model</i></b><br><i>API Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=321942111c5b -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-30 by="Ntokozo Maselala" body=ff4145a37793 -->
 
 # Resource Model
 
@@ -27,7 +27,7 @@ permission is required (see `authorization.md`).
 | StockItem (action) | `materials` + `inventory_transactions` | `POST /stock-items` — retired (ADR-039): add the item, then receive it |
 | Location | `locations` | `GET /locations` (q, type, active), `GET /locations/:id` — auth; `POST` — create:location; `PATCH /:id` — edit:location; `PATCH /:id/status` — manage:location_status; `DELETE /:id` (only when unused) — delete:location |
 | Rack | — | Dropped in Phase 3.3 (migration `20260101000022_drop_racks`): a rack is a Location of type Rack, inside its room (`parentId`). Each rack's last record is in the audit log (`MOVE_TO_LOCATION` or `DISCARD`) |
-| Supplier | `suppliers` | `GET /suppliers` (q) — auth; `POST /suppliers` — create:supplier. Update/deactivate **Planned** |
+| Supplier | `suppliers` | `GET /suppliers` (q), `GET /suppliers/:id` — auth (open-order counts with edit:supplier); `POST /suppliers` — create:supplier; `PATCH /suppliers/:id` (edit, deactivate, reactivate) — edit:supplier |
 | PurchaseOrder | `purchase_orders` (+lines) | Unless `PROCUREMENT_ENABLED=false`. `GET /purchase-orders` (status, projectNumber, kind=stores\|projects, awaitingMyApproval), `GET /:id`, `GET /:id/history`, `GET /:id/approval` — view:purchase_order; `POST` and `PATCH /:id` — create:purchase_order; `POST /:id/submit` — submit:purchase_order; `/approve` — approve:purchase_order; `/receive` — receive:purchase_order; `/close` — close:purchase_order; `/cancel` — cancel:purchase_order. For an order without a project (a Stores order), viewing, create, edit, submit, approve, close, cancel and receive need order:stores_stock instead, and each side's orders are not found to the other (ADR-020, ADR-021). `GET /receivable` lists the APPROVED and PARTIALLY_RECEIVED orders the user receives, with no prices (receive:inventory); receiving a project order needs receive:purchase_order, and its stock is held for the project (ADR-027). `POST /:id/confirm-delivery` is retired: it refuses (400) and points to Receive stock |
 | GoodsReceipt | `goods_receipts` (+lines) | Unless `PROCUREMENT_ENABLED=false`. `GET /goods-receipts`, `GET /:id` — view:goods_receipt; `POST /goods-receipts`, `POST /:id/post` — receive:inventory |
 | StockReceipt (action) | `goods_receipts` (POSTED) + `inventory_transactions` | `POST /stock-receipts` (supplier, delivery/invoice number, date, 1–50 lines) — receive:inventory. Always available |

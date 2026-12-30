@@ -10,7 +10,7 @@ type Supplier = {
 };
 type AuditRow = { actorId: string; action: string; entityType: string; entityId: string; before?: unknown; after?: unknown };
 
-const db = { suppliers: new Map<string, Supplier>(), audit: [] as AuditRow[] };
+const db = { suppliers: new Map<string, Supplier>(), audit: [] as AuditRow[], updates: 0, locks: [] as Array<{ sql: string; values: unknown[] }> };
 let seq = 0;
 
 type Where = { name?: { equals: string }; vendorCode?: string; NOT?: { id: string } };
@@ -43,6 +43,7 @@ function makePrisma(): unknown {
         return s;
       },
       update: async ({ where, data }: { where: { id: string }; data: Partial<Supplier> }) => {
+        db.updates++;
         const s = { ...db.suppliers.get(where.id)!, ...data };
         assertUnique(s);
         db.suppliers.set(s.id, s);
@@ -50,8 +51,8 @@ function makePrisma(): unknown {
       },
     },
     auditLogEntry: { create: async ({ data }: { data: AuditRow }) => { db.audit.push(data); return data; } },
-    // The row lock the update takes: nothing to hold in memory.
-    $executeRaw: async () => 1,
+    // The row lock the update takes: recorded, so a test can see it is taken.
+    $executeRaw: async (sql: TemplateStringsArray, ...values: unknown[]) => { db.locks.push({ sql: sql.join('?').replace(/\s+/g, ' ').trim(), values }); return 1; },
   };
   return { ...tx, $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) };
 }
@@ -63,6 +64,8 @@ const { SupplierService } = await import('./procurement.service.js');
 beforeEach(() => {
   db.suppliers.clear();
   db.audit.length = 0;
+  db.updates = 0;
+  db.locks.length = 0;
   seq = 0;
 });
 
@@ -105,6 +108,8 @@ describe('SupplierService.update', () => {
     const entry = db.audit.find((a) => a.action === 'UPDATE')!;
     expect(entry).toMatchObject({ actorId: 'store', entityType: 'Supplier', entityId: s!.id });
     expect(entry.before).toMatchObject({ paymentTerms: null, currency: 'ZAR' });
+    // The supplier's row is held before it is read again, so a submit can't slip past a deactivation.
+    expect(db.locks).toEqual([{ sql: 'SELECT 1 FROM suppliers WHERE id = ? FOR UPDATE', values: [s!.id] }]);
   });
 
   it('clears an optional field with null or blank text', async () => {
@@ -141,6 +146,7 @@ describe('SupplierService.update', () => {
     const same = await SupplierService.update({ id: s!.id, name: 'Afrox', paymentTerms: 'cod', contactName: null, currency: 'ZAR' }, 'buyer');
     expect(same).toMatchObject({ name: 'Afrox', paymentTerms: 'C.O.D' });
     expect(db.audit.filter((a) => a.action === 'UPDATE')).toEqual([]);
+    expect(db.updates).toBe(0);
   });
 
   it('keeps the line breaks of an address and notes (F21-8)', async () => {

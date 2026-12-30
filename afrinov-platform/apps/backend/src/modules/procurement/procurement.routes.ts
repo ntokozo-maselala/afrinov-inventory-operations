@@ -122,7 +122,7 @@ export const listPOQuerySchema = z.object({
   /** Stores orders (no project) or project orders. */
   kind: z.enum(ORDER_KINDS).optional(),
   /** One supplier's orders, as their page lists them (F21-5). */
-  supplierId: z.uuid().optional(),
+  supplierId: supplierIdSchema.optional(),
   /** Only the orders pending approval that the signed-in user may approve now, oldest first. */
   awaitingMyApproval: z.enum(['true', 'false']).optional(),
 });
@@ -333,7 +333,7 @@ export async function procurementRoutes(app: FastifyInstance): Promise<void> {
     const asked = parsed.data.kind;
     if (asked && !seen[asked]) return [];
     const kind = seen.stores && seen.projects ? asked : seen.stores ? 'stores' : 'projects';
-    if (parsed.data.awaitingMyApproval === 'true') return PurchaseOrderService.awaitingApproval(actorId(req), kind);
+    if (parsed.data.awaitingMyApproval === 'true') return PurchaseOrderService.awaitingApproval(actorId(req), kind, parsed.data.supplierId);
     return PurchaseOrderService.list({ status: parsed.data.status, projectNumber: parsed.data.projectNumber, kind, supplierId: parsed.data.supplierId });
   });
   // Orders waiting for delivery that this user receives, for Receive stock:

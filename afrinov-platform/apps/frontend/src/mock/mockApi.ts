@@ -1733,10 +1733,13 @@ function route(method: string, path: string, body?: unknown): unknown {
     const awaiting = qs.awaitingMyApproval === 'true';
     // As the server: only stores or projects.
     if (qs.kind && qs.kind !== 'stores' && qs.kind !== 'projects') throw err('VALIDATION_ERROR', 'Invalid purchase order filter');
+    // As the server: a supplier ID given empty, blank or over 100 characters is refused, never read as no filter.
+    const supplierId = qs.supplierId?.trim();
+    if (qs.supplierId !== undefined && (!supplierId || supplierId.length > 100)) throw err('VALIDATION_ERROR', 'Invalid purchase order filter');
     const list = [...state.purchaseOrders]
       .filter((po) => !qs.projectNumber || po.projectNumber === qs.projectNumber)
       // As the server: ?supplierId= is one supplier's orders (F21-5).
-      .filter((po) => !qs.supplierId || po.supplierId === qs.supplierId)
+      .filter((po) => !supplierId || po.supplierId === supplierId)
       // As the server: ?kind=stores is the orders without a project, ?kind=projects those with one.
       .filter((po) => !qs.kind || (qs.kind === 'stores') === !po.projectNumber)
       .filter((po) => !qs.status || po.status === qs.status)

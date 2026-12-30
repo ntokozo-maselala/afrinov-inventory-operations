@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=effadd5fab5e -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=83dddbead48b -->
 
 # Requirements catalogue
 
@@ -1142,9 +1142,9 @@ A supplier has a name, vendor code, contact name, email and phone, address, curr
 
 ### SUP-02: Who manages suppliers
 
-Store controller (who may add the supplier of a delivery, ADR-018), buyer (Procurement) and Admin. Everyone else signed in reads them.
+Store controller (who may add the supplier of a delivery, ADR-018), buyer (Procurement) and Admin. Everyone else signed in reads them, except a client-only account, which the client fence refuses every supplier route.
 
-**Where:** `shared/permissions.ts`
+**Where:** `shared/permissions.ts`, `shared/client-fence.ts`, `ADR-061`
 
 ### SUP-03: Inactive suppliers get nothing new
 
@@ -1158,7 +1158,7 @@ An inactive supplier can't be ordered from or asked on a new RFQ until reactivat
 
 A supplier's page lists that supplier's orders of the kinds the reader sees (the store Stores orders, buyers and approvers project orders) and says which; whoever sees no orders gets no order figures, and Deliveries is shown only with view:reports. Ordered and received are totalled per unit, never across units. Whoever may edit suppliers is told how many orders of each kind are still open with them before deactivating, counts only.
 
-**Where:** `modules/procurement/procurement.routes.ts`, `modules/procurement/procurement.service.ts`
+**Where:** `modules/procurement/procurement.routes.ts`, `modules/procurement/procurement.service.ts`, `frontend pages/SupplierDetail.tsx`, `frontend pages/Suppliers.tsx`, `frontend components/SupplierForm.tsx`, `frontend lib/supplierOrders.ts`
 
 **Tested by** (traced by hand): `suppliers-findings.real-http.test.ts`, `frontend src/pages/SupplierMaster.test.tsx`, `frontend src/lib/supplierOrders.test.ts`
 

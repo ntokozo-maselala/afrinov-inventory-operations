@@ -105,40 +105,55 @@ export function SupplierForm({ initial, onCancel, onSaved, onError, onSuccess }:
 
   const nameMissing = !!validation && !name.trim();
   const fe = (k: string) => serverFields[k] ?? null;
+  // Typing in a field the server refused clears its word there: the new value hasn't been judged (F21-7).
+  const edit = (k: string, set: (v: string) => void) => (e: { target: { value: string } }) => {
+    set(e.target.value);
+    if (serverFields[k]) setServerFields((was) => { const next = { ...was }; delete next[k]; return next; });
+  };
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Field label="Name" htmlFor="sup-name" required className="sm:col-span-2" error={nameMissing ? validation : null}>
-          <Input id="sup-name" value={name} onChange={(e) => setName(e.target.value)} required invalid={nameMissing} />
+        <Field label="Name" htmlFor="sup-name" required className="sm:col-span-2" error={nameMissing ? validation : fe('name')}>
+          <Input id="sup-name" value={name} onChange={edit('name', setName)} required invalid={nameMissing || !!fe('name')} />
         </Field>
         <Field label="Vendor code" htmlFor="sup-code" help="e.g. V001" error={fe('vendorCode')}>
-          <Input id="sup-code" value={vendorCode} onChange={(e) => setVendorCode(e.target.value)} className="text-mono" invalid={!!fe('vendorCode')} />
+          <Input id="sup-code" value={vendorCode} onChange={edit('vendorCode', setVendorCode)} className="text-mono" invalid={!!fe('vendorCode')} />
         </Field>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Contact name" htmlFor="sup-contact"><Input id="sup-contact" value={contactName} onChange={(e) => setContact(e.target.value)} /></Field>
-        <Field label="Phone" htmlFor="sup-phone"><Input id="sup-phone" value={contactPhone} onChange={(e) => setPhone(e.target.value)} /></Field>
+        <Field label="Contact name" htmlFor="sup-contact" error={fe('contactName')}>
+          <Input id="sup-contact" value={contactName} onChange={edit('contactName', setContact)} invalid={!!fe('contactName')} />
+        </Field>
+        <Field label="Phone" htmlFor="sup-phone" error={fe('contactPhone')}>
+          <Input id="sup-phone" value={contactPhone} onChange={edit('contactPhone', setPhone)} invalid={!!fe('contactPhone')} />
+        </Field>
       </div>
       <Field label="Email" htmlFor="sup-email" error={fe('contactEmail')}>
-        <Input id="sup-email" type="email" value={contactEmail} onChange={(e) => setEmail(e.target.value)} invalid={!!fe('contactEmail') || (!!validation && !!contactEmail.trim() && !EMAIL.test(contactEmail.trim()))} />
+        <Input id="sup-email" type="email" value={contactEmail} onChange={edit('contactEmail', setEmail)} invalid={!!fe('contactEmail') || (!!validation && !!contactEmail.trim() && !EMAIL.test(contactEmail.trim()))} />
       </Field>
-      <Field label="Address" htmlFor="sup-address"><Textarea id="sup-address" rows={2} value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
+      <Field label="Address" htmlFor="sup-address" error={fe('address')}>
+        <Textarea id="sup-address" rows={2} value={address} onChange={edit('address', setAddress)} invalid={!!fe('address')} />
+      </Field>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Field label="Currency" htmlFor="sup-currency">
-          <Select id="sup-currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+        <Field label="Currency" htmlFor="sup-currency" error={fe('currency')}>
+          <Select id="sup-currency" value={currency} onChange={edit('currency', setCurrency)} invalid={!!fe('currency')}>
             {SUPPLIER_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
         </Field>
-        <Field label="Payment terms" htmlFor="sup-terms" className="sm:col-span-2" help="Copied onto new purchase orders.">
-          <Input id="sup-terms" list="sup-terms-list" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} />
+        <Field label="Payment terms" htmlFor="sup-terms" className="sm:col-span-2" help="Copied onto new purchase orders." error={fe('paymentTerms')}>
+          <Input id="sup-terms" list="sup-terms-list" value={paymentTerms} onChange={edit('paymentTerms', setPaymentTerms)} invalid={!!fe('paymentTerms')} />
           <datalist id="sup-terms-list">{PAYMENT_TERM_SUGGESTIONS.map((t) => <option key={t} value={t} />)}</datalist>
         </Field>
       </div>
-      <Field label="Services and supplies" htmlFor="sup-services" help="What they provide, e.g. Compressor hire, Fasteners.">
-        <Input id="sup-services" value={services} onChange={(e) => setServices(e.target.value)} />
+      <Field label="Services and supplies" htmlFor="sup-services" help="What they provide, e.g. Compressor hire, Fasteners." error={fe('services')}>
+        <Input id="sup-services" value={services} onChange={edit('services', setServices)} invalid={!!fe('services')} />
       </Field>
-      <Field label="Website" htmlFor="sup-website"><Input id="sup-website" value={website} onChange={(e) => setWebsite(e.target.value)} /></Field>
-      <Field label="Notes" htmlFor="sup-notes"><Textarea id="sup-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+      <Field label="Website" htmlFor="sup-website" error={fe('website')}>
+        <Input id="sup-website" value={website} onChange={edit('website', setWebsite)} invalid={!!fe('website')} />
+      </Field>
+      <Field label="Notes" htmlFor="sup-notes" error={fe('notes')}>
+        <Textarea id="sup-notes" rows={2} value={notes} onChange={edit('notes', setNotes)} invalid={!!fe('notes')} />
+      </Field>
       {validation && !nameMissing && <Alert tone="danger" title="Cannot save">{validation}</Alert>}
       <div className="flex justify-end gap-2 pt-2 border-t border-surface-200 -mx-5 px-5">
         <Button variant="ghost" type="button" onClick={onCancel} disabled={busy}>Cancel</Button>

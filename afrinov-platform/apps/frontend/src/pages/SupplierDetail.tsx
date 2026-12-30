@@ -67,15 +67,19 @@ export function SupplierDetail() {
     : seesStores
       ? 'Stores orders raised with this supplier. Project orders are Procurement’s and aren’t listed here.'
       : 'Project orders raised with this supplier. Stores orders are the store’s and aren’t listed here.';
-  // What the server counts open with them, both kinds; the ones this reader can't list are named by kind only (F21-1).
+  // What the server counts open with them, both kinds (F21-1). A kind this reader can't
+  // list is named by kind only, by permission, not by what the list holds: while the
+  // list loads or after it fails, those orders are still theirs to see.
   const open = supplier?.openOrders;
   const openTotal = open ? open.stores + open.projects : openPOs.length;
-  const unlisted = Math.max(0, openTotal - openPOs.length);
-  const unlistedKind = seesStores ? 'project' : 'Stores';
-  const openText = openTotal === 0 ? '' : `: ${openTotal} still open (${[
+  const hidden = (count: number, seen: boolean, kind: string) =>
+    open && !(seesOrders && seen) && count ? [`${count} ${kind} ${count === 1 ? 'order' : 'orders'} not listed for you`] : [];
+  const openParts = [
     ...(openPOs.length ? [openPOs.slice(0, 5).map((p) => p.number).join(', ') + (openPOs.length > 5 ? ', …' : '')] : []),
-    ...(unlisted ? [`${unlisted} ${unlistedKind} ${unlisted === 1 ? 'order' : 'orders'} not listed for you`] : []),
-  ].join(', and ')})`;
+    ...hidden(open?.stores ?? 0, seesStores, 'Stores'),
+    ...hidden(open?.projects ?? 0, seesProjects, 'project'),
+  ];
+  const openText = openTotal === 0 ? '' : `: ${openTotal} still open${openParts.length ? ` (${openParts.join(', and ')})` : ''}`;
 
   // The same deliveries as Movements > Received stock, filtered to this supplier.
   const [view, setView] = useState<ReportView>('table');

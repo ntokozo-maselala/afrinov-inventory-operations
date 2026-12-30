@@ -230,6 +230,35 @@ describe('Supplier detail', () => {
     expect(screen.queryByText('Invalid supplier payload')).not.toBeInTheDocument();
   });
 
+  it('shows a refusal under any field the server names, and clears it once that field is edited (F21-7)', async () => {
+    detailPage(['STORE_CONTROLLER']);
+    await screen.findByRole('heading', { name: 'Hydac' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    mockPatch.mockRejectedValueOnce({ code: 'VALIDATION_ERROR', message: 'Invalid supplier payload', details: { formErrors: [], fieldErrors: { notes: ['At most 2000 characters'], name: ['Too long'] } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('At most 2000 characters')).toBeInTheDocument();
+    expect(screen.getByText('Too long')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Notes/)).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(screen.getByLabelText(/Notes/), { target: { value: 'Shorter' } });
+    expect(screen.queryByText('At most 2000 characters')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Notes/)).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByText('Too long')).toBeInTheDocument();
+  });
+
+  it("doesn't call the reader's own open orders unlisted while their list has failed (F21-1)", async () => {
+    supplier = { ...HYDAC, openOrders: { stores: 1, projects: 2 } };
+    mockGet.mockImplementation(async (path: string) => {
+      if (path.startsWith('/suppliers/')) return supplier;
+      if (path.startsWith('/purchase-orders')) throw { code: 'SERVICE_UNAVAILABLE', message: 'Down' };
+      return [];
+    });
+    detailPage(['STORE_CONTROLLER']);
+    await screen.findByRole('heading', { name: 'Hydac' });
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+    expect(screen.getAllByText(/3 still open \(2 project orders not listed for you\)/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Stores order.? not listed/)).not.toBeInTheDocument();
+  });
+
   it('says when the supplier does not exist', async () => {
     mockGet.mockImplementation(async (path: string) => {
       if (path.startsWith('/suppliers/')) throw { code: 'NOT_FOUND', message: 'Supplier not found' };

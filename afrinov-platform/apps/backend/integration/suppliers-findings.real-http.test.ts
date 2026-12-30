@@ -17,6 +17,8 @@ describe('Suppliers: the Feature 21 findings over real HTTP', () => {
   let api: ReturnType<typeof client>;
   let users = 0;
   let material: string;
+  let projectMaterial: string;
+  const projectNumber = `IT-SUP-P-${run}`;
 
   async function asRole(role: string) {
     const email = `it-${role.toLowerCase()}-sup-${++users}-${run}@example.com`;
@@ -30,8 +32,10 @@ describe('Suppliers: the Feature 21 findings over real HTTP', () => {
     expect(res.status).toBe(201);
     return res.body;
   };
-  const draft = async (supplierId: string) => {
-    const res = await api<Order>('POST', '/purchase-orders', { supplierId, lines: [{ materialId: material, orderedQty: 5, unitPrice: 10 }] });
+  const draft = async (supplierId: string, forProject = false) => {
+    const res = await api<Order>('POST', '/purchase-orders', forProject
+      ? { supplierId, projectNumber, lines: [{ materialId: projectMaterial, orderedQty: 2, unitPrice: 10 }] }
+      : { supplierId, lines: [{ materialId: material, orderedQty: 5, unitPrice: 10 }] });
     expect(res.status).toBe(201);
     return res.body;
   };
@@ -42,6 +46,10 @@ describe('Suppliers: the Feature 21 findings over real HTTP', () => {
     const made = await api<{ id: string }>('POST', '/materials', { sku: `IT-SUP-${run}`, name: `Supplier test disc ${run}`, category: 'CONSUMABLES', unitOfMeasure: 'each' });
     expect(made.status).toBe(201);
     material = made.body.id;
+    expect((await api('POST', '/projects', { projectNumber, name: `Supplier test project ${run}` })).status).toBe(201);
+    const forProject = await api<{ id: string }>('POST', '/materials', { sku: `IT-SUP-PM-${run}`, name: `Supplier test beam ${run}`, category: 'PROJECT_MATERIAL', projectNumber, unitOfMeasure: 'each' });
+    expect(forProject.status).toBe(201);
+    projectMaterial = forProject.body.id;
   });
 
   afterAll(async () => {
@@ -56,16 +64,28 @@ describe('Suppliers: the Feature 21 findings over real HTTP', () => {
     const res = await api<Order[]>('GET', `/purchase-orders?supplierId=${a.id}`);
     expect(res.status).toBe(200);
     expect(res.body.map((o) => o.id)).toEqual([mine.id]);
-    expect((await api('GET', '/purchase-orders?supplierId=not-a-uuid')).status).toBe(400);
+    // Seeded and imported suppliers have IDs that aren't UUIDs: the filter takes any supplier ID.
+    const unknown = await api<Order[]>('GET', '/purchase-orders?supplierId=seed-sup-none');
+    expect(unknown.status).toBe(200);
+    expect(unknown.body).toEqual([]);
+    expect((await api('GET', '/purchase-orders?supplierId=')).status).toBe(400);
   });
 
   it('gives whoever may deactivate the open orders of each kind, counts only (F21-1)', async () => {
     const s = await supplier('IT Sup Open');
     await draft(s.id);
+    await draft(s.id, true);
+    await draft(s.id, true);
     const store = await asRole('STORE_CONTROLLER');
     const viewer = await asRole('VIEWER');
-    expect((await store<Supplier>('GET', `/suppliers/${s.id}`)).body.openOrders).toEqual({ stores: 1, projects: 0 });
-    expect((await viewer<Supplier>('GET', `/suppliers/${s.id}`)).body).not.toHaveProperty('openOrders');
+    // The Admin and the store controller both hold edit:supplier; the store
+    // sees no project orders, but the counts are of every open order.
+    expect((await api<Supplier>('GET', `/suppliers/${s.id}`)).body.openOrders).toEqual({ stores: 1, projects: 2 });
+    expect((await store<Supplier>('GET', `/suppliers/${s.id}`)).body.openOrders).toEqual({ stores: 1, projects: 2 });
+    const viewed = await viewer<Supplier>('GET', `/suppliers/${s.id}`);
+    expect(viewed.status).toBe(200);
+    expect(viewed.body.id).toBe(s.id);
+    expect(viewed.body).not.toHaveProperty('openOrders');
   });
 
   it('keeps a draft waiting while its supplier is inactive (F21-6)', async () => {
@@ -85,8 +105,9 @@ describe('Suppliers: the Feature 21 findings over real HTTP', () => {
   it('keeps the line breaks of an address and notes (F21-8)', async () => {
     const s = await supplier('IT Sup Lines', { address: '12 Sample  Road\n\nSampleville ', notes: 'Line one\nLine two' });
     expect(s).toMatchObject({ address: '12 Sample Road\nSampleville', notes: 'Line one\nLine two' });
-    const edited = await api<Supplier>('PATCH', `/suppliers/${s.id}`, { address: '1 Other Street\nSampleville' });
-    expect(edited.body.address).toBe('1 Other Street\nSampleville');
+    const edited = await api<Supplier>('PATCH', `/suppliers/${s.id}`, { address: '1 Other Street\nSampleville', notes: 'Call first\n  Gate two ' });
+    expect(edited.status).toBe(200);
+    expect(edited.body).toMatchObject({ address: '1 Other Street\nSampleville', notes: 'Call first\nGate two' });
   });
 
   it('logs no change when a save changes nothing (F21-9)', async () => {
