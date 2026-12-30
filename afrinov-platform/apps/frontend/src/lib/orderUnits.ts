@@ -6,7 +6,13 @@ import { formatQuantityText } from './format';
 /** A total kept as an exact decimal string, as the server sends quantities. */
 export interface UnitTotal { qty: string; unit: string }
 
-interface LineLike { orderedQty: string | number; material?: { unitOfMeasure?: string | null } | null }
+interface LineLike { orderedQty: string | number; receivedQty?: string | number; material?: { unitOfMeasure?: string | null } | null }
+
+/** Which quantity of a line to add up: what was ordered, or what has come in. */
+export type LineQty = 'orderedQty' | 'receivedQty';
+
+/** The mark for a line whose unit is missing: never guessed as a counted unit. */
+export const UNKNOWN_UNIT = '—';
 
 // A quantity has at most 4 decimal places, so it is added exactly in ten-thousandths,
 // never through floating point, which loses digits on a large figure.
@@ -27,16 +33,16 @@ function fromUnits(n: bigint): string {
   return `${sign}${abs / SCALE}${frac ? `.${frac}` : ''}`;
 }
 
-export function unitTotals(lines: readonly LineLike[]): UnitTotal[] {
+export function unitTotals(lines: readonly LineLike[], field: LineQty = 'orderedQty'): UnitTotal[] {
   const sums = new Map<string, bigint>();
   for (const l of lines) {
-    const unit = l.material?.unitOfMeasure?.trim() || '—';
-    sums.set(unit, (sums.get(unit) ?? 0n) + toUnits(l.orderedQty));
+    const unit = l.material?.unitOfMeasure?.trim() || UNKNOWN_UNIT;
+    sums.set(unit, (sums.get(unit) ?? 0n) + toUnits(l[field] ?? 0));
   }
   return [...sums].map(([unit, n]) => ({ unit, qty: fromUnits(n) }));
 }
 
 /** The same as words, for a sentence: "35 l · 28 pair". */
-export function unitTotalsText(lines: readonly LineLike[]): string {
-  return unitTotals(lines).map((t) => `${formatQuantityText(t.qty)} ${t.unit}`).join(' · ');
+export function unitTotalsText(lines: readonly LineLike[], field: LineQty = 'orderedQty'): string {
+  return unitTotals(lines, field).map((t) => `${formatQuantityText(t.qty)} ${t.unit}`).join(' · ');
 }

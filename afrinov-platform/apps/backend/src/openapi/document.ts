@@ -1425,17 +1425,21 @@ export const OPERATIONS: Operation[] = [
     description: 'Names are unique ignoring case, and so are vendor codes. Refused with 409 when either is taken. Retry-safe with an Idempotency-Key header (system audit D5).',
     body: createSupplierSchema, success: 201, errors: [409],
   },
-  { method: 'get', path: '/suppliers/:id', tag: 'Suppliers', summary: 'Get a supplier', errors: [404] },
+  {
+    method: 'get', path: '/suppliers/:id', tag: 'Suppliers', summary: 'Get a supplier',
+    description: 'For whoever holds `edit:supplier`, also `openOrders`: how many orders of each kind (stores, projects) are still open with them, counts only, so a deactivation is decided knowing of both sides\' orders.',
+    errors: [404],
+  },
   {
     method: 'patch', path: '/suppliers/:id', tag: 'Suppliers', summary: 'Update, deactivate or reactivate a supplier',
-    description: 'Suppliers are deactivated, never deleted, so receipts and purchase orders keep their names. Null or an empty string clears an optional field.',
+    description: 'Suppliers are deactivated, never deleted, so receipts and purchase orders keep their names. Null or an empty string clears an optional field. Address and notes keep their line breaks. A request that changes nothing changes nothing, and logs no change.',
     permissions: [P.EditSupplier], body: updateSupplierSchema, errors: [404, 409],
   },
 
   // Purchase orders and goods receipts (PROCUREMENT_ENABLED)
   {
     method: 'get', path: '/purchase-orders', tag: 'Purchase orders', summary: 'List purchase orders', procurement: true,
-    description: 'Each side lists only its own: Stores orders (no project) to those with `order:stores_stock`, project orders to those with `view:purchase_order`; one of the two is required (403 otherwise). Those who sign Stores orders (`approve:stores_order`) see them too. With awaitingMyApproval, the orders waiting on this user\'s signature now.',
+    description: 'Each side lists only its own: Stores orders (no project) to those with `order:stores_stock`, project orders to those with `view:purchase_order`; one of the two is required (403 otherwise). Those who sign Stores orders (`approve:stores_order`) see them too. With awaitingMyApproval, the orders waiting on this user\'s signature now. With supplierId, one supplier\'s orders, waiting on this user or not.',
     query: listPOQuerySchema, errors: [400, 403],
   },
   {
@@ -1473,8 +1477,8 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'post', path: '/purchase-orders/:id/submit', tag: 'Purchase orders', summary: 'Submit a draft',
-    description: 'Goes to PENDING_APPROVAL, or straight to APPROVED when approval is turned off in settings. An order in another currency locks the exchange rate from Settings here, and is refused (400) when there is none.',
-    procurement: true, byOrderKind: P.SubmitPurchaseOrder, errors: [404, 409],
+    description: 'Goes to PENDING_APPROVAL, or straight to APPROVED when approval is turned off in settings. An order in another currency locks the exchange rate from Settings here, and is refused (400) when there is none. Refused (400) while the supplier is inactive: a draft waits until they are reactivated.',
+    procurement: true, byOrderKind: P.SubmitPurchaseOrder, errors: [400, 404, 409],
   },
   {
     method: 'post', path: '/purchase-orders/:id/approve', tag: 'Purchase orders', summary: 'Sign a submitted order',

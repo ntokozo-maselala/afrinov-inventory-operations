@@ -25,4 +25,13 @@ describe('mock: supplier details on a purchase order', () => {
     const po = await order({ supplierAddress: '  Branch 2  \n\n   Roodekop   Industrial \n' });
     expect(po.supplierAddress).toBe('Branch 2\nRoodekop Industrial');
   });
+
+  it("lists one supplier's orders, and refuses an empty supplier filter rather than listing every order (F21-5)", async () => {
+    const po = await order({});
+    const mine = await api.get<Array<{ id: string; supplierId: string }>>('/purchase-orders?supplierId=sup-1');
+    expect(mine.map((o) => o.id)).toContain(po.id);
+    expect(mine.every((o) => o.supplierId === 'sup-1')).toBe(true);
+    expect(await codeOf(api.get('/purchase-orders?supplierId='))).toBe('VALIDATION_ERROR');
+    expect(await codeOf(api.get('/purchase-orders?supplierId=%20'))).toBe('VALIDATION_ERROR');
+  });
 });

@@ -345,6 +345,13 @@ Use these forms; the older spellings still work but are deprecated or removed.
   picker also lists the account already linked to that recipient, whatever
   its roles and even if inactive, so the form shows what is saved; it stays
   linked until changed, and a new link is checked again.
+- **A supplier's page asks only for its own (F21).** `GET /purchase-orders?supplierId=`
+  lists one supplier's orders of the kinds the reader sees, and `GET /suppliers/:id`
+  adds `openOrders` (counts of each kind) for `edit:supplier`; totals on the page are
+  per unit (`lib/supplierOrders.ts`). A draft isn't submitted while its supplier is
+  inactive: `submit` holds the supplier row `FOR SHARE`, a supplier update `FOR UPDATE`.
+  A supplier save that changes nothing writes nothing; address and notes keep their
+  line breaks (`cleanLines`).
 - **Project material leaves the store on the Workshop Manager's approval
   (ADR-043).** `InventoryService.issue` refuses a project unless
   `IssueRequestService.approve` passes `approvedRequestId`; the counter asks

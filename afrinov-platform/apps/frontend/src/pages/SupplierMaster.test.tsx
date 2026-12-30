@@ -142,8 +142,8 @@ describe('Supplier detail', () => {
     detailPage(['PROCUREMENT']);
     await screen.findByRole('heading', { name: 'Hydac' });
     fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
-    // System audit D2: no new orders, but orders already raised still go through.
-    expect(screen.getAllByText(/no new purchase orders or quotes are raised with them. Orders already raised still go through/).length).toBeGreaterThan(0);
+    // System audit D2: no new orders, but orders already sent still go through; a draft waits (F21-6).
+    expect(screen.getAllByText(/no new purchase orders or quotes are raised with them, and a draft waits until they are reactivated. Orders already sent still go through/).length).toBeGreaterThan(0);
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Deactivate' }));
     await waitFor(() => expect(mockPatch).toHaveBeenCalledWith('/suppliers/s-1', { active: false }));
     expect(await screen.findByRole('button', { name: 'Reactivate' })).toBeInTheDocument();
@@ -155,6 +155,124 @@ describe('Supplier detail', () => {
     await screen.findByRole('heading', { name: 'Local Steel Supplies' });
     fireEvent.click(screen.getByRole('button', { name: 'Add one' }));
     expect(screen.getByLabelText(/Vendor code/)).toHaveValue('');
+  });
+
+  const ORDERS = [
+    { id: 'po-1', number: 'AFRI-0001', status: 'RECEIVED', supplierId: 's-1', projectNumber: null, createdAt: '2026-12-30T08:00:00Z', supplier: { name: 'Hydac' },
+      lines: [{ id: 'l-1', orderedQty: '200', receivedQty: '200', material: { sku: 'D', name: 'Disc', unitOfMeasure: 'each' } }, { id: 'l-2', orderedQty: '25', receivedQty: '25', material: { sku: 'W', name: 'Wire', unitOfMeasure: 'kg' } }] },
+    { id: 'po-2', number: 'AFRI-0002', status: 'PARTIALLY_RECEIVED', supplierId: 's-1', projectNumber: null, createdAt: '2026-12-30T08:00:00Z', supplier: { name: 'Hydac' },
+      lines: [{ id: 'l-3', orderedQty: '500', receivedQty: '250', material: { sku: 'B', name: 'Bolt', unitOfMeasure: 'each' } }] },
+  ];
+  const withOrders = () => mockGet.mockImplementation(async (path: string) => {
+    if (path.startsWith('/purchase-orders')) return ORDERS;
+    if (path.startsWith('/suppliers/')) return supplier;
+    return [];
+  });
+  const asked = (prefix: string) => mockGet.mock.calls.map((c) => String(c[0])).filter((p) => p.startsWith(prefix));
+
+  it("asks only for this supplier's orders, and totals them by unit (F21-4, F21-5)", async () => {
+    withOrders();
+    detailPage(['STORE_CONTROLLER']);
+    expect(await screen.findByText('700 each · 25 kg')).toBeInTheDocument();
+    expect(screen.getByText('450 each · 25 kg')).toBeInTheDocument();
+    expect(asked('/purchase-orders')).toEqual(['/purchase-orders?supplierId=s-1']);
+  });
+
+  it('says which kind of order the history lists (F21-1)', async () => {
+    withOrders();
+    detailPage(['STORE_CONTROLLER']);
+    expect(await screen.findByText(/Stores orders raised with this supplier. Project orders are Procurement/)).toBeInTheDocument();
+    detailPage(['PROCUREMENT']);
+    expect(await screen.findByText(/Project orders raised with this supplier. Stores orders are the store/)).toBeInTheDocument();
+  });
+
+  it("names the other side's open orders by count when deactivating (F21-1)", async () => {
+    withOrders();
+    supplier = { ...HYDAC, openOrders: { stores: 1, projects: 2 } };
+    detailPage(['STORE_CONTROLLER']);
+    await screen.findByText('AFRI-0002');
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+    expect(screen.getAllByText(/3 still open \(AFRI-0002, and 2 project orders not listed for you\)/).length).toBeGreaterThan(0);
+  });
+
+  it('shows no order figures to someone who sees no orders, and asks for none (F21-2)', async () => {
+    withOrders();
+    detailPage(['VIEWER']);
+    await screen.findByRole('heading', { name: 'Hydac' });
+    expect(screen.queryByText('Purchase history')).not.toBeInTheDocument();
+    expect(screen.queryByText('No purchase history')).not.toBeInTheDocument();
+    expect(asked('/purchase-orders')).toEqual([]);
+    expect(screen.getByText('Deliveries')).toBeInTheDocument();
+  });
+
+  it('leaves out Deliveries for someone who may not see stock reports (F21-3)', async () => {
+    detailPage(['HR']);
+    await screen.findByRole('heading', { name: 'Hydac' });
+    expect(screen.queryByText('Deliveries')).not.toBeInTheDocument();
+    expect(screen.queryByText('Open in Movements')).not.toBeInTheDocument();
+    expect(asked('/stock-receipts')).toEqual([]);
+  });
+
+  it("refuses an email the server would, on the form, and shows the server's field error under its field (F21-7)", async () => {
+    detailPage(['STORE_CONTROLLER']);
+    await screen.findByRole('heading', { name: 'Hydac' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByText(/Past orders and deliveries show the new details/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'a@b.c' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument();
+    expect(mockPatch).not.toHaveBeenCalled();
+    mockPatch.mockRejectedValueOnce({ code: 'VALIDATION_ERROR', message: 'Invalid supplier payload', details: { formErrors: [], fieldErrors: { vendorCode: ['Letters, digits and dashes only'] } } });
+    fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'sales@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Letters, digits and dashes only')).toBeInTheDocument();
+    expect(screen.getByText('Check Vendor code.')).toBeInTheDocument();
+    expect(screen.queryByText('Invalid supplier payload')).not.toBeInTheDocument();
+  });
+
+  it('shows a refusal under any field the server names, and clears it once that field is edited (F21-7)', async () => {
+    detailPage(['STORE_CONTROLLER']);
+    await screen.findByRole('heading', { name: 'Hydac' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    mockPatch.mockRejectedValueOnce({ code: 'VALIDATION_ERROR', message: 'Invalid supplier payload', details: { formErrors: [], fieldErrors: { notes: ['At most 2000 characters'], name: ['Too long'] } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('At most 2000 characters')).toBeInTheDocument();
+    expect(screen.getByText('Too long')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Notes/)).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(screen.getByLabelText(/Notes/), { target: { value: 'Shorter' } });
+    expect(screen.queryByText('At most 2000 characters')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Notes/)).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByText('Too long')).toBeInTheDocument();
+  });
+
+  it("keeps another field's summary out of the Name error (F21-7)", async () => {
+    detailPage(['STORE_CONTROLLER']);
+    await screen.findByRole('heading', { name: 'Hydac' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    mockPatch.mockRejectedValueOnce({ code: 'VALIDATION_ERROR', message: 'Invalid supplier payload', details: { formErrors: [], fieldErrors: { contactEmail: ['Not an email'] } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Check Email.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: '' } });
+    // The summary stays in the alert, never under Name.
+    expect(screen.getByText('Check Email.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Name/)).not.toHaveAttribute('aria-invalid');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Name is required.')).toBeInTheDocument();
+    expect(screen.queryByText('Check Email.')).not.toBeInTheDocument();
+  });
+
+  it("doesn't call the reader's own open orders unlisted while their list has failed (F21-1)", async () => {
+    supplier = { ...HYDAC, openOrders: { stores: 1, projects: 2 } };
+    mockGet.mockImplementation(async (path: string) => {
+      if (path.startsWith('/suppliers/')) return supplier;
+      if (path.startsWith('/purchase-orders')) throw { code: 'SERVICE_UNAVAILABLE', message: 'Down' };
+      return [];
+    });
+    detailPage(['STORE_CONTROLLER']);
+    await screen.findByRole('heading', { name: 'Hydac' });
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+    expect(screen.getAllByText(/3 still open \(2 project orders not listed for you\)/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Stores order.? not listed/)).not.toBeInTheDocument();
   });
 
   it('says when the supplier does not exist', async () => {

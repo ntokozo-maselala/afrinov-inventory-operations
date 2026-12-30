@@ -263,6 +263,15 @@ describe('usePermissions — the role check sheet', () => {
     expect(renderWithUser(usePermissions, { roles: ['VIEWER'], permissions: [] }).result.current.hasPermission('quality:view')).toBe(false);
   });
 
+  it('admits to the order lists by the server codes that list them (F21)', () => {
+    const withCodes = (permissions: string[]) => renderWithUser(usePermissions, { roles: ['VIEWER'], permissions }).result.current;
+    expect(withCodes(['order:stores_stock']).hasPermission('stores:view')).toBe(true);
+    expect(withCodes(['approve:stores_order']).hasPermission('stores:view')).toBe(true);
+    expect(withCodes(['view:purchase_order']).hasPermission('orders:view')).toBe(true);
+    expect(withCodes(['view:purchase_order']).hasPermission('stores:view')).toBe(false);
+    expect(withCodes([]).hasPermission('orders:view')).toBe(false);
+  });
+
   it('refuses a permission it does not know, even to a store controller', () => {
     const { result } = renderWithUser(usePermissions, { roles: ['STORE_CONTROLLER'] });
     expect(result.current.hasPermission('inventory:anything')).toBe(false);

@@ -105,10 +105,11 @@ function makePrisma(): unknown {
         return po;
       },
       count: async () => db.pos.size,
-      findMany: async ({ where, include, orderBy }: { where?: { number?: { startsWith?: string }; status?: POStatus; projectNumber?: null | { not: null } }; include?: { lines?: unknown }; orderBy?: { createdAt?: 'asc' | 'desc' } } = {}) => {
+      findMany: async ({ where, include, orderBy }: { where?: { number?: { startsWith?: string }; status?: POStatus; projectNumber?: null | { not: null }; supplierId?: string }; include?: { lines?: unknown }; orderBy?: { createdAt?: 'asc' | 'desc' } } = {}) => {
         const rows = [...db.pos.values()]
           .filter((p) => !where?.number?.startsWith || p.number.startsWith(where.number.startsWith))
           .filter((p) => !where?.status || p.status === where.status)
+          .filter((p) => !where?.supplierId || p.supplierId === where.supplierId)
           // A Stores order (no project), or a project order.
           .filter((p) => where?.projectNumber === undefined || (where.projectNumber === null ? !p.projectNumber : !!p.projectNumber))
           .map((p) => (include?.lines ? { ...p, signatures: signaturesOf(p.id), lines: [...db.lines.values()].filter((l) => l.purchaseOrderId === p.id) } : p));
@@ -1046,6 +1047,9 @@ describe('PurchaseOrderService signing an order', () => {
     expect((await PurchaseOrderService.awaitingApproval('u-ona')).map((p) => p.id)).toEqual([older, newer, big]);
     expect(await PurchaseOrderService.awaitingApproval('u-sb')).toEqual([]);
     expect(await PurchaseOrderService.awaitingApproval('user-1')).toEqual([]);
+    // One supplier's page asks for that supplier's only.
+    expect((await PurchaseOrderService.awaitingApproval('u-ona', undefined, 'sup-1')).map((p) => p.id)).toEqual([older, newer, big]);
+    expect(await PurchaseOrderService.awaitingApproval('u-ona', undefined, 'sup-other')).toEqual([]);
     await PurchaseOrderService.approve(big, 'u-ona');
     expect((await PurchaseOrderService.awaitingApproval('u-ona')).map((p) => p.id)).toEqual([older, newer]);
     expect((await PurchaseOrderService.awaitingApproval('u-sb')).map((p) => p.id)).toEqual([big]);

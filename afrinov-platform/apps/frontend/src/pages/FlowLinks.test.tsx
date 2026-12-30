@@ -83,10 +83,13 @@ describe('links to stock used and deliveries', () => {
   });
 
   it("lists a supplier's deliveries from the last 12 months, and opens them in Movements", async () => {
+    // Deliveries are the Received stock report: for whoever sees stock reports (F21-3).
+    granted.add('reports:view');
     page(<Routes><Route path="/suppliers/:id" element={<SupplierDetail />} /></Routes>, '/suppliers/s-1');
     await screen.findByText('Deliveries');
     await waitFor(() => expect(mockGet.mock.calls.some(([p]) => String(p).startsWith('/stock-receipts?') && String(p).includes('supplierId=s-1'))).toBe(true));
     expect(screen.getByRole('link', { name: 'Open in Movements' }).getAttribute('href'))
       .toMatch(/^\/movements\?report=received&from=\d{4}-\d\d-\d\d&to=\d{4}-\d\d-\d\d&supplierId=s-1$/);
+    granted.clear();
   });
 });
