@@ -7,6 +7,7 @@ import { requirePermission, userHasPermission } from '../../shared/authorization
 import { Errors } from '../../shared/errors.js';
 import { idempotentMutation } from '../../shared/idempotency.js';
 import { workloadViewer } from '../project-control/workload-scope.js';
+import { enumFilter } from '../../shared/query-filters.js';
 
 const projectStatusEnum = z.enum(PROJECT_STATUSES as [ProjectStatus, ...ProjectStatus[]]);
 
@@ -33,6 +34,8 @@ export const updateProjectSchema = z.object({
   startDate: z.string().nullable().optional(),
   endDate: z.string().nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
+  // Why a completed or cancelled project is reopened (F23-5).
+  reason: z.string().max(500).optional(),
 });
 
 // ── Job tracking (ADR-032, Project Tracking Roadmap, Phase 1) ─────────────
@@ -131,7 +134,8 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
     const q = req.query as Record<string, string | undefined>;
     return ProjectService.list({
       q: q['q'],
-      status: q['status'] as 'PLANNING' | 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'CANCELLED' | undefined,
+      // An unknown status is refused, not answered with an empty list (F23-12).
+      status: enumFilter(q['status'], PROJECT_STATUSES, 'status'),
       active: q['active'] === 'true' ? true : q['active'] === 'false' ? false : undefined,
     });
   });
@@ -154,7 +158,9 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
   });
 
   app.patch('/projects/:projectNumber', { preHandler: [app.authenticate] }, async (req, reply) => {
-    await requirePermission(req, PermissionCode.ManageProjects);
+    // Its own manager may close, reopen or hand on a project without manage:projects (F23-3);
+    // the service holds them to that, with the row locked.
+    const canEdit = await userHasPermission(req, PermissionCode.ManageProjects);
     const projectNumber = (req.params as { projectNumber: string }).projectNumber;
     const parsed = updateProjectSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -163,21 +169,25 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
       });
     }
     // Completing, cancelling and handing it on take close:project, or being its manager (system audit E3).
-    return ProjectService.update({ projectNumber, ...parsed.data }, actorId(req), { canClose: await userHasPermission(req, PermissionCode.CloseProject) });
+    return ProjectService.update({ projectNumber, ...parsed.data }, actorId(req), { canClose: await userHasPermission(req, PermissionCode.CloseProject), canEdit });
   });
 
   // System audit E1: what must be dealt with before completing or cancelling it.
   app.get('/projects/:projectNumber/closing-check', { preHandler: [app.authenticate] }, async (req) => {
-    await requirePermission(req, PermissionCode.ManageProjects);
     const projectNumber = (req.params as { projectNumber: string }).projectNumber;
+    // Whoever may close it reads what stands in the way: manage:projects, close:project or its manager (F23-3).
+    if (!(await userHasPermission(req, PermissionCode.ManageProjects)) && !(await userHasPermission(req, PermissionCode.CloseProject)) && !(await ProjectService.isManager(projectNumber, actorId(req)))) {
+      await requirePermission(req, PermissionCode.ManageProjects);
+    }
     const to = (req.query as { to?: string }).to === 'COMPLETED' ? 'COMPLETED' : 'CANCELLED';
     return ProjectService.closingCheck(projectNumber, to);
   });
 
   app.delete('/projects/:projectNumber', { preHandler: [app.authenticate] }, async (req, reply) => {
-    await requirePermission(req, PermissionCode.ManageProjects);
+    // Archiving is closing: an Admin or the project's manager, with or without manage:projects (F23-3).
+    const canEdit = await userHasPermission(req, PermissionCode.ManageProjects);
     const projectNumber = (req.params as { projectNumber: string }).projectNumber;
-    const after = await ProjectService.archive(projectNumber, actorId(req), { canClose: await userHasPermission(req, PermissionCode.CloseProject) });
+    const after = await ProjectService.archive(projectNumber, actorId(req), { canClose: await userHasPermission(req, PermissionCode.CloseProject), canEdit });
     return reply.send(after);
   });
 

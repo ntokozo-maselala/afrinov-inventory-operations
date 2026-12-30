@@ -14,6 +14,7 @@ import { DownloadMenu } from '../components/DownloadMenu';
 import { downloadProjectReport } from '../lib/projectReportExport';
 import { FRONTEND_ONLY } from '../api/client';
 import { formatDay } from '../lib/projectSchedule';
+import { projectStatusLabel } from '../lib/projectStatus';
 import type { ControlFigures } from '../lib/projectControl';
 
 export function ProjectReport() {
@@ -47,7 +48,7 @@ export function ProjectReport() {
             <h1 className="text-h2 text-surface-900">{f.project.projectNumber}{f.project.name ? ` · ${f.project.name}` : ''}</h1>
             <p className="text-sm text-surface-600">
               {f.project.client && <>Client: {f.project.client} · </>}
-              Manager: {f.project.manager?.name ?? 'not set'} · Status: {f.project.status.toLowerCase().replace('_', ' ')}
+              Manager: {f.project.manager?.name ?? 'not set'} · Status: {projectStatusLabel(f.project.status)}
             </p>
             <p className="text-xs text-surface-500 mt-1">
               Worked out {new Date(f.asOf).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })} (South African time).

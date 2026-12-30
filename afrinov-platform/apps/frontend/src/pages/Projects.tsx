@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { PageHeader } from '../components/PageHeader';
 import { FilterBar, SearchField, FILTER_WIDTH } from '../components/FilterBar';
@@ -21,11 +21,20 @@ import { LeftoversNotice, ReceivedNotIssuedNotice } from '../components/Leftover
 import type { CurrentStockRow } from '../api/types';
 import { ClosedProjectToolsNotice, ClosingProjectTools } from '../components/ProjectToolsNotice';
 import { StaleDataNotice } from '../components/StaleDataNotice';
-import { PROJECT_STATUS_OPTIONS, PROJECT_STATUS_TONE, canCloseProject, isClosedProjectStatus } from '../lib/projectStatus';
+import { PROJECT_STATUS_OPTIONS, PROJECT_STATUS_TONE, canCloseProject, isClosedProjectStatus, projectStatusLabel, type ProjectStatus } from '../lib/projectStatus';
 import { useAuth } from '../auth';
 import { PROCUREMENT_ENABLED } from '../config/features';
 
-interface UserOpt { id: string; name: string }
+interface UserOpt { id: string; name: string; active?: boolean; roles?: Array<{ role: { name: string } }> }
+
+/** Who may be a project's manager: an active person, never a client's (F23-6). The server checks it too. */
+const mayManage = (u: UserOpt) => u.active !== false && !(u.roles ?? []).some((r) => r.role.name === 'CLIENT');
+
+/** The longest each field may be, as the server takes it. */
+const MAX = { projectNumber: 64, code: 64, name: 200, description: 2000, client: 200, notes: 2000, reason: 500 } as const;
+
+/** The form's fields a server answer may name. */
+const FORM_FIELDS = ['projectNumber', 'code', 'name', 'description', 'status', 'managerId', 'client', 'startDate', 'endDate', 'notes', 'reason'] as const;
 
 interface Project {
   projectNumber: string;
@@ -34,7 +43,7 @@ interface Project {
   description?: string | null;
   status: 'PLANNING' | 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'CANCELLED';
   managerId?: string | null;
-  manager?: { id: string; name: string; email: string } | null;
+  manager?: { id: string; name: string } | null;
   client?: string | null;
   startDate?: string | null;
   endDate?: string | null;
@@ -55,12 +64,14 @@ const STATUS_TONE = PROJECT_STATUS_TONE;
 
 interface ProjectFormProps {
   initial?: Partial<Project>;
+  /** manage:projects. Without it, a project's own manager changes only its status (F23-3). */
+  canEdit: boolean;
   onCancel: () => void;
   onSaved: (msg: string) => void;
-  onError: (e: ApiError) => void;
 }
 
-function ProjectForm({ initial, onCancel, onSaved, onError }: ProjectFormProps) {
+function ProjectForm({ initial, canEdit, onCancel, onSaved }: ProjectFormProps) {
+  const editing = !!initial?.projectNumber;
   const [projectNumber, setNumber] = useState(initial?.projectNumber ?? '');
   const [name, setName] = useState(initial?.name ?? '');
   const [code, setCode] = useState(initial?.code ?? '');
@@ -71,16 +82,25 @@ function ProjectForm({ initial, onCancel, onSaved, onError }: ProjectFormProps) 
   const [startDate, setStartDate] = useState(initial?.startDate?.slice(0, 10) ?? '');
   const [endDate, setEndDate] = useState(initial?.endDate?.slice(0, 10) ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [reason, setReason] = useState('');
 
   // Only an Admin may read the user list (manage:users), so only an Admin is
   // offered the managers to choose from. Anyone else who sets up projects sees
   // the manager as it stands, rather than a list that fails to load.
   const canChooseManager = useCanManageUsers();
   const users = useApi<UserOpt[]>(canChooseManager ? '/users' : null);
-  // Completing, cancelling and handing it to another manager take an Admin or
-  // its manager (system audit E3); a new project is anyone's to set up.
+  // Active people only, and the manager it has now, so the form shows what is saved (F23-6).
+  const managerOptions = (users.data ?? []).filter((u) => mayManage(u) || u.id === initial?.managerId);
+  // Completing, cancelling, reopening and handing it to another manager take
+  // an Admin or its manager (system audit E3); a new project is anyone's to set up.
   const { user } = useAuth();
-  const mayClose = !initial?.projectNumber || canCloseProject(user, initial.managerId);
+  const mayClose = !editing || canCloseProject(user, initial?.managerId);
+  // Its own manager, or someone holding close:project, without manage:projects
+  // changes only its status (F23-3).
+  const detailsLocked = editing && !canEdit;
+  // A completed or cancelled project set open again is reopened, with a reason (F23-5).
+  const wasClosed = editing && isClosedProjectStatus(initial?.status);
+  const reopening = wasClosed && !isClosedProjectStatus(status);
   const [busy, setBusy] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -95,6 +115,7 @@ function ProjectForm({ initial, onCancel, onSaved, onError }: ProjectFormProps) 
     if (startDate && endDate && new Date(endDate).getTime() < new Date(startDate).getTime()) {
       errs.endDate = 'End date cannot be earlier than start date.';
     }
+    if (reopening && !reason.trim()) errs.reason = 'Say why the project is being reopened.';
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
       setValidation('Please correct the highlighted fields.');
@@ -102,80 +123,110 @@ function ProjectForm({ initial, onCancel, onSaved, onError }: ProjectFormProps) 
     }
     setBusy(true);
     try {
-      const payload: Record<string, unknown> = {
-        projectNumber: projectNumber.trim(),
-        name: name.trim(),
-        code: code.trim() || undefined,
-        description: description.trim() || undefined,
-        status,
-        managerId: managerId || undefined,
-        client: client.trim() || undefined,
-        startDate: startDate ? new Date(startDate).toISOString() : undefined,
-        endDate: endDate ? new Date(endDate).toISOString() : undefined,
-        notes: notes.trim() || undefined,
-      };
-      if (initial?.projectNumber) {
-        await api.patch(`/projects/${encodeURIComponent(initial.projectNumber)}`, payload);
-        onSaved(`Project ${projectNumber.trim()} updated.`);
+      // On an edit an emptied field is sent as null, so it clears (F23-1); a new project leaves it out.
+      const text = (v: string | null | undefined) => (v ?? '').trim() || (editing ? null : undefined);
+      const day = (v: string) => (v ? new Date(v).toISOString() : editing ? null : undefined);
+      const payload: Record<string, unknown> = detailsLocked
+        ? { status }
+        : {
+            projectNumber: projectNumber.trim(),
+            name: name.trim(),
+            code: text(code),
+            description: text(description),
+            status,
+            client: text(client),
+            startDate: day(startDate),
+            endDate: day(endDate),
+            notes: text(notes),
+            // Only an Admin chooses the manager; anyone else leaves it as it is.
+            ...(canChooseManager ? { managerId: managerId || (editing ? null : undefined) } : {}),
+          };
+      if (reopening) payload.reason = reason.trim();
+      if (editing) {
+        delete payload.projectNumber;
+        await api.patch(`/projects/${encodeURIComponent(initial!.projectNumber!)}`, payload);
+        onSaved(`Project ${initial!.projectNumber} updated.`);
       } else {
         await api.post('/projects', payload);
         onSaved(`Project ${projectNumber.trim()} added.`);
       }
     }
     catch (err) {
+      // Each refusal is shown once, in the form, on the field it names (F23-2, F23-12).
       const e = err as ApiError;
+      const details = (e.details ?? {}) as { field?: string; fieldErrors?: Record<string, unknown> };
+      const named = FORM_FIELDS.find((f) => f === details.field);
       if (e.code === 'CONFLICT') {
-        setFieldErrors({ code: 'A project with this code already exists.' });
-        setValidation('A project with this code already exists.');
+        setFieldErrors({ [named ?? 'code']: e.message });
       } else if (e.code === 'VALIDATION_ERROR') {
-        setValidation('Please correct the highlighted fields.');
+        const fromSchema = Object.keys(details.fieldErrors ?? {}).filter((k) => (FORM_FIELDS as readonly string[]).includes(k));
+        if (named) {
+          setFieldErrors({ [named]: e.message });
+        } else if (fromSchema.length > 0) {
+          setFieldErrors(Object.fromEntries(fromSchema.map((k) => [k, 'Check this field.'])));
+          setValidation('Please correct the highlighted fields.');
+        } else {
+          setValidation(e.message);
+        }
       } else if (e.code === 'INVALID_STATE') {
         // Closing it while something still depends on it (system audit E1): the server lists what.
         setValidation(e.message);
       } else if (e.code === 'FORBIDDEN') {
-        setValidation(mayClose ? "You don't have permission to manage projects." : "Only an Admin or the project's manager completes, cancels or hands on a project.");
+        setValidation(canEdit && !mayClose ? "Only an Admin or the project's manager completes, cancels, reopens or hands on a project." : e.message);
       } else {
-        setValidation('We couldn\u2019t save the project. Please try again.');
+        setValidation(e.message || 'We couldn\u2019t save the project. Please try again.');
       }
-      onError(e);
     }
     finally { setBusy(false); }
   }
+
+  const statusHelp = !mayClose
+    ? (wasClosed ? 'Only an Admin or the project’s manager reopens it.' : 'Only an Admin or the project’s manager completes or cancels it.')
+    : undefined;
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <p className="text-sm text-surface-500">
         A project groups operational work and ties consumption back to a client job.
       </p>
+      {detailsLocked && (
+        <Alert tone="info" title={user?.id && initial?.managerId === user.id ? "You manage this project" : "You may close this project"}>
+          You complete, cancel or reopen it here. Its details, and who manages it, are kept by those who manage projects and an Admin.
+        </Alert>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Project number" htmlFor="pj-num" required error={fieldErrors.projectNumber} help="Canonical identifier used by inventory transactions (e.g. AFRI-1325).">
-          <Input id="pj-num" value={projectNumber} onChange={(e) => setNumber(e.target.value)} placeholder="e.g. AFRI-1325" invalid={!!fieldErrors.projectNumber} required disabled={!!initial?.projectNumber} />
+          <Input id="pj-num" value={projectNumber} onChange={(e) => setNumber(e.target.value)} placeholder="e.g. AFRI-1325" invalid={!!fieldErrors.projectNumber} required disabled={editing} maxLength={MAX.projectNumber} />
         </Field>
-        <Field label="Project code" htmlFor="pj-code" error={fieldErrors.code} help="Optional short code. Must be unique.">
-          <Input id="pj-code" value={code ?? ''} onChange={(e) => setCode(e.target.value)} placeholder="e.g. PRJ-001" invalid={!!fieldErrors.code} />
+        <Field label="Project code" htmlFor="pj-code" error={fieldErrors.code} help="Optional short code. Must be unique, in any capitals.">
+          <Input id="pj-code" value={code ?? ''} onChange={(e) => setCode(e.target.value)} placeholder="e.g. PRJ-001" invalid={!!fieldErrors.code} disabled={detailsLocked} maxLength={MAX.code} />
         </Field>
       </div>
 
       <Field label="Project name" htmlFor="pj-name" required error={fieldErrors.name}>
-        <Input id="pj-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Hydroscand line build Q4" invalid={!!fieldErrors.name} required />
+        <Input id="pj-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Hydroscand line build Q4" invalid={!!fieldErrors.name} required disabled={detailsLocked} maxLength={MAX.name} />
       </Field>
 
-      <Field label="Description" htmlFor="pj-desc">
-        <Textarea id="pj-desc" rows={2} value={description ?? ''} onChange={(e) => setDescription(e.target.value)} placeholder="Optional description" />
+      <Field label="Description" htmlFor="pj-desc" error={fieldErrors.description}>
+        <Textarea id="pj-desc" rows={2} value={description ?? ''} onChange={(e) => setDescription(e.target.value)} placeholder="Optional description" disabled={detailsLocked} maxLength={MAX.description} />
       </Field>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Status" htmlFor="pj-status" help={mayClose ? undefined : 'Only an Admin or the project’s manager completes or cancels it.'}>
+        <Field label="Status" htmlFor="pj-status" help={statusHelp} error={fieldErrors.status}>
           <Select id="pj-status" value={status} onChange={(e) => setStatus(e.target.value as Project['status'])}>
-            {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value} disabled={!mayClose && isClosedProjectStatus(o.value) && o.value !== initial?.status}>{o.label}</option>)}
+            {STATUS_OPTIONS.map((o) => {
+              // Without the close right, a closed status can't be chosen, and a closed project can't be reopened.
+              const off = !mayClose && o.value !== initial?.status && (isClosedProjectStatus(o.value) || wasClosed);
+              return <option key={o.value} value={o.value} disabled={off}>{o.label}</option>;
+            })}
           </Select>
         </Field>
         {canChooseManager ? (
-          <Field label="Project manager" htmlFor="pj-mgr" help={mayClose ? 'Optional. The user responsible for the project.' : 'Only an Admin or the project’s manager hands it to another manager.'} error={users.error ? "Couldn't load users. Close and reopen to try again." : null}>
-            <Select id="pj-mgr" value={managerId ?? ''} onChange={(e) => setManagerId(e.target.value)} disabled={!mayClose}>
+          <Field label="Project manager" htmlFor="pj-mgr" help={mayClose ? 'Optional. An active person responsible for the project.' : 'Only an Admin or the project’s manager hands it to another manager.'} error={fieldErrors.managerId ?? (users.error ? "Couldn't load users. Close and reopen to try again." : null)}>
+            <Select id="pj-mgr" value={managerId ?? ''} onChange={(e) => setManagerId(e.target.value)} disabled={!mayClose} invalid={!!fieldErrors.managerId}>
               <option value="">Unassigned</option>
-              {(users.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              {managerOptions.map((u) => <option key={u.id} value={u.id}>{u.name}{mayManage(u) ? '' : ' (inactive)'}</option>)}
             </Select>
           </Field>
         ) : (
@@ -187,30 +238,36 @@ function ProjectForm({ initial, onCancel, onSaved, onError }: ProjectFormProps) 
         )}
       </div>
 
+      {reopening && (
+        <Field label="Why reopen it?" htmlFor="pj-reason" required error={fieldErrors.reason} help="Kept with the change in the project's history.">
+          <Input id="pj-reason" value={reason} onChange={(e) => setReason(e.target.value)} invalid={!!fieldErrors.reason} maxLength={MAX.reason} required />
+        </Field>
+      )}
+
       <ClosingProjectTools projectNumber={initial?.projectNumber} status={status} />
 
-      <Field label="Client" htmlFor="pj-client">
-        <Input id="pj-client" value={client ?? ''} onChange={(e) => setClient(e.target.value)} placeholder="Optional client name" />
+      <Field label="Client" htmlFor="pj-client" error={fieldErrors.client}>
+        <Input id="pj-client" value={client ?? ''} onChange={(e) => setClient(e.target.value)} placeholder="Optional client name" disabled={detailsLocked} maxLength={MAX.client} />
       </Field>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Start date" htmlFor="pj-start">
-          <Input id="pj-start" type="date" value={startDate ?? ''} onChange={(e) => setStartDate(e.target.value)} />
+        <Field label="Start date" htmlFor="pj-start" error={fieldErrors.startDate}>
+          <Input id="pj-start" type="date" value={startDate ?? ''} onChange={(e) => setStartDate(e.target.value)} disabled={detailsLocked} />
         </Field>
         <Field label="End date" htmlFor="pj-end" error={fieldErrors.endDate}>
-          <Input id="pj-end" type="date" value={endDate ?? ''} onChange={(e) => setEndDate(e.target.value)} invalid={!!fieldErrors.endDate} />
+          <Input id="pj-end" type="date" value={endDate ?? ''} onChange={(e) => setEndDate(e.target.value)} invalid={!!fieldErrors.endDate} disabled={detailsLocked} />
         </Field>
       </div>
 
-      <Field label="Notes" htmlFor="pj-notes">
-        <Textarea id="pj-notes" rows={2} value={notes ?? ''} onChange={(e) => setNotes(e.target.value)} placeholder="Optional notes" />
+      <Field label="Notes" htmlFor="pj-notes" error={fieldErrors.notes}>
+        <Textarea id="pj-notes" rows={2} value={notes ?? ''} onChange={(e) => setNotes(e.target.value)} placeholder="Optional notes" disabled={detailsLocked} maxLength={MAX.notes} />
       </Field>
 
       {validation && <Alert tone="danger" title="Cannot save">{validation}</Alert>}
 
       <div className="flex justify-end gap-2 pt-2 border-t border-surface-200 -mx-5 px-5">
         <Button variant="ghost" type="button" onClick={onCancel} disabled={busy}>Cancel</Button>
-        <Button variant="primary" type="submit" loading={busy}>{initial?.projectNumber ? 'Save project' : 'Add project'}</Button>
+        <Button variant="primary" type="submit" loading={busy}>{editing ? 'Save project' : 'Add project'}</Button>
       </div>
     </form>
   );
@@ -220,9 +277,26 @@ export function Projects() {
   const projects = useApi<Project[]>('/projects');
   // Project material received and not yet issued (Project Material Through the Store Roadmap, Phase 4).
   const stock = useApi<CurrentStockRow[]>('/reports/current-stock');
-  const [q, setQ] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [activeOnly, setActiveOnly] = useState(true);
+  // The search, status and Active only are kept in the address, so coming back from a
+  // project, or a link, opens the same view (F23-11).
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') ?? '';
+  const rawStatus = params.get('status') ?? '';
+  const statusKnown = !rawStatus || STATUS_OPTIONS.some((o) => o.value === rawStatus);
+  // A status the page doesn't know is ignored, and said so (F23-12).
+  const statusFilter = statusKnown ? rawStatus : '';
+  // A closed status shows closed projects, from a link as when picked (F23-11).
+  const activeOnly = params.get('active') !== 'false' && !isClosedProjectStatus(statusFilter);
+  const setParam = (changes: Record<string, string | null>) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    for (const [k, v] of Object.entries(changes)) { if (v) next.set(k, v); else next.delete(k); }
+    return next;
+  }, { replace: true });
+  const setQ = (v: string) => setParam({ q: v || null });
+  // A closed status shows closed projects, so it clears Active only (F23-11).
+  const setStatusFilter = (v: string) => setParam({ status: v || null, ...(isClosedProjectStatus(v) ? { active: 'false' } : {}) });
+  // Ticking Active only again lets go of a closed status it can't show.
+  const setActiveOnly = (v: boolean) => setParam(v ? { active: null, ...(isClosedProjectStatus(statusFilter) ? { status: null } : {}) } : { active: 'false' });
   const [drawer, setDrawer] = useState<{ mode: 'add' } | { mode: 'edit'; project: Project } | null>(null);
   const [archive, setArchive] = useState<Project | null>(null);
   const [archiving, setArchiving] = useState(false);
@@ -260,6 +334,7 @@ export function Projects() {
     }
     catch (err) {
       toast.error('Could not archive project', (err as ApiError).message);
+      projects.reload();
     }
     finally { setArchiving(false); }
   }
@@ -286,8 +361,14 @@ export function Projects() {
       <LeftoversNotice className="mb-4" />
       <ClosedProjectToolsNotice projects={projects.data ?? []} className="mb-4" />
 
+      {!statusKnown && (
+        <Alert tone="info" title="That link's status isn't one of the five" className="mb-4">
+          Showing every status instead.
+        </Alert>
+      )}
+
       <FilterBar
-        onClear={q || statusFilter || !activeOnly ? () => { setQ(''); setStatusFilter(''); setActiveOnly(true); } : undefined}
+        onClear={q || rawStatus || !activeOnly ? () => setParams(new URLSearchParams(), { replace: true }) : undefined}
         count={projects.loading ? 'Loading…' : `${filtered.length} of ${projects.data?.length ?? 0}`}
       >
         <SearchField id="projects-search" value={q} onChange={setQ} placeholder="Number, name, client…" />
@@ -312,17 +393,19 @@ export function Projects() {
           rowKey={(p) => p.projectNumber}
           rows={filtered}
           columns={columns({
-            canManage,
             canSeeOrders,
+            // Its own manager edits it too, for its status only (F23-3).
+            // As the server allows: manage:projects, close:project, or its manager.
+            mayEdit: (p) => canManage || canCloseProject(user, p.managerId),
             onEdit: (p) => setDrawer({ mode: 'edit', project: p }),
             onArchive: (p) => setArchive(p),
             mayClose: (p) => canCloseProject(user, p.managerId),
           })}
           emptyState={
             <EmptyState
-              title={q || statusFilter ? 'No projects match your filters' : 'No projects yet'}
-              description={q || statusFilter ? 'Try clearing your filters.' : 'Create your first project to start linking inventory consumption.'}
-              action={!q && !statusFilter && canManage ? <Button variant="primary" onClick={() => setDrawer({ mode: 'add' })}>Add your first project</Button> : undefined}
+              title={q || statusFilter || (activeOnly && (projects.data?.length ?? 0) > 0) ? 'No projects match your filters' : 'No projects yet'}
+              description={q || statusFilter || (activeOnly && (projects.data?.length ?? 0) > 0) ? 'Try clearing your filters.' : 'Create your first project to start linking inventory consumption.'}
+              action={!q && !statusFilter && !(projects.data?.length) && canManage ? <Button variant="primary" onClick={() => setDrawer({ mode: 'add' })}>Add your first project</Button> : undefined}
             />
           }
         />
@@ -338,9 +421,9 @@ export function Projects() {
         >
           <ProjectForm
             initial={drawer.mode === 'edit' ? drawer.project : undefined}
+            canEdit={canManage}
             onCancel={() => setDrawer(null)}
             onSaved={(msg) => { setDrawer(null); projects.reload(); toast.success(msg); }}
-            onError={(err) => toast.error('Could not save project', err.message)}
           />
         </Drawer>
       )}
@@ -372,10 +455,10 @@ function stockUsedLink(p: Project): string {
 
 /**
  * Return project columns with stock usage and, for those who see project orders, an orders link.
- * When `canManage` is true, add buttons that call `onEdit` or `onArchive` with the row;
+ * Where `mayEdit` allows, add buttons that call `onEdit` or `onArchive` with the row;
  * archiving is disabled for inactive projects.
  */
-function columns({ canManage, canSeeOrders, onEdit, onArchive, mayClose }: { canManage: boolean; canSeeOrders: boolean; onEdit: (p: Project) => void; onArchive: (p: Project) => void; mayClose: (p: Project) => boolean }): DataTableColumn<Project>[] {
+function columns({ canSeeOrders, mayEdit, onEdit, onArchive, mayClose }: { canSeeOrders: boolean; mayEdit: (p: Project) => boolean; onEdit: (p: Project) => void; onArchive: (p: Project) => void; mayClose: (p: Project) => boolean }): DataTableColumn<Project>[] {
   return [
     // A project's page holds its schedules (Project Tracking Roadmap, Phase 2).
     { key: 'num', header: 'Number', render: (p) => <Link to={`/projects/${encodeURIComponent(p.projectNumber)}`} className="font-mono btn-link">{p.projectNumber}</Link>, width: '10rem' },
@@ -383,7 +466,8 @@ function columns({ canManage, canSeeOrders, onEdit, onArchive, mayClose }: { can
     { key: 'code', header: 'Code', render: (p) => p.code ? <span className="font-mono">{p.code}</span> : <span className="text-surface-300">—</span>, width: '10rem' },
     { key: 'client', header: 'Client', render: (p) => p.client ?? <span className="text-surface-300">—</span>, width: '12rem' },
     { key: 'mgr', header: 'Manager', render: (p) => p.manager?.name ?? <span className="text-surface-300">—</span>, width: '12rem' },
-    { key: 'status', header: 'Status', render: (p) => <Badge tone={STATUS_TONE[p.status]} dot>{p.status}</Badge>, width: '10rem' },
+    // The status in words, as the project page shows it (F23-9).
+    { key: 'status', header: 'Status', render: (p) => <Badge tone={STATUS_TONE[p.status as ProjectStatus]} dot>{projectStatusLabel(p.status)}</Badge>, width: '10rem' },
     { key: 'start', header: 'Start', render: (p) => p.startDate ? <span className="text-meta">{formatDate(p.startDate)}</span> : <span className="text-surface-300">—</span>, width: '10rem' },
     { key: 'used', header: 'Stock used', render: (p) => <Link to={stockUsedLink(p)} className="btn-link text-sm">View</Link>, width: '7rem' },
     // A project's material is what its orders buy: items have no project of their own (Project on the Order Roadmap, Phase 3).
@@ -391,14 +475,14 @@ function columns({ canManage, canSeeOrders, onEdit, onArchive, mayClose }: { can
       key: 'orders', header: 'Orders', width: '7rem',
       render: (p: Project) => <Link to={`/purchase-orders?project=${encodeURIComponent(p.projectNumber)}`} className="btn-link text-sm" aria-label={`Orders for ${p.projectNumber}`}>View</Link>,
     }] : []),
-    ...(canManage ? [{
+    {
       key: 'actions', header: '', align: 'right' as const, width: '12rem',
-      render: (p: Project) => (
+      render: (p: Project) => mayEdit(p) ? (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="secondary" leadingIcon={<Icon.Edit size={12} />} onClick={() => onEdit(p)}>Edit</Button>
           {mayClose(p) && <Button size="sm" variant="ghost" leadingIcon={<Icon.Trash size={12} />} onClick={() => onArchive(p)} disabled={!p.active}>Archive</Button>}
         </div>
-      ),
-    }] : []),
+      ) : null,
+    },
   ];
 }
