@@ -95,7 +95,8 @@ function ProjectForm({ initial, canEdit, onCancel, onSaved }: ProjectFormProps) 
   // an Admin or its manager (system audit E3); a new project is anyone's to set up.
   const { user } = useAuth();
   const mayClose = !editing || canCloseProject(user, initial?.managerId);
-  // Its own manager without manage:projects changes only its status (F23-3).
+  // Its own manager, or someone holding close:project, without manage:projects
+  // changes only its status (F23-3).
   const detailsLocked = editing && !canEdit;
   // A completed or cancelled project set open again is reopened, with a reason (F23-5).
   const wasClosed = editing && isClosedProjectStatus(initial?.status);
@@ -156,14 +157,11 @@ function ProjectForm({ initial, canEdit, onCancel, onSaved }: ProjectFormProps) 
       const details = (e.details ?? {}) as { field?: string; fieldErrors?: Record<string, unknown> };
       const named = FORM_FIELDS.find((f) => f === details.field);
       if (e.code === 'CONFLICT') {
-        const field = named ?? 'code';
-        setFieldErrors({ [field]: e.message });
-        setValidation(e.message);
+        setFieldErrors({ [named ?? 'code']: e.message });
       } else if (e.code === 'VALIDATION_ERROR') {
         const fromSchema = Object.keys(details.fieldErrors ?? {}).filter((k) => (FORM_FIELDS as readonly string[]).includes(k));
         if (named) {
           setFieldErrors({ [named]: e.message });
-          setValidation(e.message);
         } else if (fromSchema.length > 0) {
           setFieldErrors(Object.fromEntries(fromSchema.map((k) => [k, 'Check this field.'])));
           setValidation('Please correct the highlighted fields.');
@@ -193,7 +191,7 @@ function ProjectForm({ initial, canEdit, onCancel, onSaved }: ProjectFormProps) 
       </p>
       {detailsLocked && (
         <Alert tone="info" title="You manage this project">
-          You complete, cancel, reopen or hand it on. Its details are kept by those who manage projects.
+          You complete, cancel or reopen it here. Its details, and who manages it, are kept by those who manage projects and an Admin.
         </Alert>
       )}
 
@@ -226,7 +224,7 @@ function ProjectForm({ initial, canEdit, onCancel, onSaved }: ProjectFormProps) 
         </Field>
         {canChooseManager ? (
           <Field label="Project manager" htmlFor="pj-mgr" help={mayClose ? 'Optional. An active person responsible for the project.' : 'Only an Admin or the project’s manager hands it to another manager.'} error={fieldErrors.managerId ?? (users.error ? "Couldn't load users. Close and reopen to try again." : null)}>
-            <Select id="pj-mgr" value={managerId ?? ''} onChange={(e) => setManagerId(e.target.value)} disabled={!mayClose}>
+            <Select id="pj-mgr" value={managerId ?? ''} onChange={(e) => setManagerId(e.target.value)} disabled={!mayClose} invalid={!!fieldErrors.managerId}>
               <option value="">Unassigned</option>
               {managerOptions.map((u) => <option key={u.id} value={u.id}>{u.name}{mayManage(u) ? '' : ' (inactive)'}</option>)}
             </Select>
@@ -287,7 +285,8 @@ export function Projects() {
   const statusKnown = !rawStatus || STATUS_OPTIONS.some((o) => o.value === rawStatus);
   // A status the page doesn't know is ignored, and said so (F23-12).
   const statusFilter = statusKnown ? rawStatus : '';
-  const activeOnly = params.get('active') !== 'false';
+  // A closed status shows closed projects, from a link as when picked (F23-11).
+  const activeOnly = params.get('active') !== 'false' && !isClosedProjectStatus(statusFilter);
   const setParam = (changes: Record<string, string | null>) => setParams((prev) => {
     const next = new URLSearchParams(prev);
     for (const [k, v] of Object.entries(changes)) { if (v) next.set(k, v); else next.delete(k); }
@@ -296,7 +295,8 @@ export function Projects() {
   const setQ = (v: string) => setParam({ q: v || null });
   // A closed status shows closed projects, so it clears Active only (F23-11).
   const setStatusFilter = (v: string) => setParam({ status: v || null, ...(isClosedProjectStatus(v) ? { active: 'false' } : {}) });
-  const setActiveOnly = (v: boolean) => setParam({ active: v ? null : 'false' });
+  // Ticking Active only again lets go of a closed status it can't show.
+  const setActiveOnly = (v: boolean) => setParam(v ? { active: null, ...(isClosedProjectStatus(statusFilter) ? { status: null } : {}) } : { active: 'false' });
   const [drawer, setDrawer] = useState<{ mode: 'add' } | { mode: 'edit'; project: Project } | null>(null);
   const [archive, setArchive] = useState<Project | null>(null);
   const [archiving, setArchiving] = useState(false);
@@ -395,7 +395,8 @@ export function Projects() {
           columns={columns({
             canSeeOrders,
             // Its own manager edits it too, for its status only (F23-3).
-            mayEdit: (p) => canManage || (!!user?.id && p.managerId === user.id),
+            // As the server allows: manage:projects, close:project, or its manager.
+            mayEdit: (p) => canManage || canCloseProject(user, p.managerId),
             onEdit: (p) => setDrawer({ mode: 'edit', project: p }),
             onArchive: (p) => setArchive(p),
             mayClose: (p) => canCloseProject(user, p.managerId),

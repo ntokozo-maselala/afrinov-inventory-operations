@@ -122,7 +122,7 @@ async function closingBlockers(projectNumber: string, to: 'COMPLETED' | 'CANCELL
  * change committing.
  */
 async function assertClosable(projectNumber: string, to: 'COMPLETED' | 'CANCELLED', tx: Prisma.TransactionClient): Promise<void> {
-  await tx.$queryRaw`SELECT 1 FROM "projects" WHERE "project_number" = ${projectNumber} FOR UPDATE`;
+  // The caller holds the row FOR UPDATE already (`lockProject`).
   const blockers = await closingBlockers(projectNumber, to, tx);
   if (blockers.length > 0) {
     throw Errors.invalidState(`Project ${projectNumber} can't be ${to === 'COMPLETED' ? 'completed' : 'cancelled'} yet: ${blockers.map((b) => b.text).join('; ')}.`, { blockers });
@@ -147,14 +147,26 @@ export const MANAGE_REFUSED = 'Missing permission: manage:projects';
 const MANAGER_FIELDS = new Set(['projectNumber', 'status', 'managerId', 'reason']);
 
 /**
- * Someone without manage:projects reaches a project only as its manager; the
- * manager is read with the row held FOR UPDATE, so a handover can't slip
- * between (F23-3).
+ * Holds the project's row FOR UPDATE and reads it as it is now, so whether a
+ * change closes, reopens or hands it on is decided from the row no one else
+ * can change until this commits (F23-3, F23-4, F23-5).
  */
-async function assertManagerOrEditor(projectNumber: string, actorId: string, rights: CloseRights, tx: Prisma.TransactionClient): Promise<void> {
-  if (rights.canEdit !== false) return;
-  const rows = await tx.$queryRaw<Array<{ manager_id: string | null }>>`SELECT "manager_id" FROM "projects" WHERE "project_number" = ${projectNumber} FOR UPDATE`;
-  if (!rows[0] || rows[0].manager_id !== actorId) throw Errors.forbidden(MANAGE_REFUSED);
+async function lockProject(projectNumber: string, tx: Prisma.TransactionClient) {
+  await tx.$queryRaw`SELECT 1 FROM "projects" WHERE "project_number" = ${projectNumber} FOR UPDATE`;
+  const row = await tx.project.findUnique({ where: { projectNumber } });
+  if (!row) throw Errors.notFound('Project');
+  return row;
+}
+
+/**
+ * Someone without manage:projects reaches a project only as its manager, or
+ * holding close:project, and then only to complete, cancel, reopen, archive or
+ * hand it on (F23-3). Read from the row already held, so a handover can't slip
+ * between.
+ */
+function assertManagerOrEditor(current: { managerId: string | null }, actorId: string, rights: CloseRights): void {
+  if (rights.canEdit !== false || rights.canClose) return;
+  if (current.managerId !== actorId) throw Errors.forbidden(MANAGE_REFUSED);
 }
 
 /** Codes are unique in any capitals, checked under one lock so two saves can't both pass (F23-7). */
@@ -185,15 +197,14 @@ const optional = (v: string | null | undefined): string | null => {
 };
 
 /**
- * Completing, cancelling or archiving a project, and changing its manager,
- * take close:project or being its manager now (system audit E3, ADR-039).
- * Creating and editing it stay with manage:projects. The manager is read with
- * the row held FOR UPDATE, so a handover can't slip between.
+ * Completing, cancelling, reopening or archiving a project, and changing its
+ * manager, take close:project or being its manager (system audit E3, ADR-039).
+ * Creating and editing it stay with manage:projects. The manager is read from
+ * the row held by `lockProject`, so a handover can't slip between.
  */
-async function assertMayClose(projectNumber: string, actorId: string, rights: CloseRights, refused: string, tx: Prisma.TransactionClient): Promise<void> {
+function assertMayClose(current: { managerId: string | null }, actorId: string, rights: CloseRights, refused: string): void {
   if (rights.canClose) return;
-  const rows = await tx.$queryRaw<Array<{ manager_id: string | null }>>`SELECT "manager_id" FROM "projects" WHERE "project_number" = ${projectNumber} FOR UPDATE`;
-  if (rows[0]?.manager_id !== actorId) throw Errors.forbidden(refused);
+  if (current.managerId !== actorId) throw Errors.forbidden(refused);
 }
 
 function toDateOrNull(iso: string | null | undefined): Date | null {
@@ -231,7 +242,7 @@ export const ProjectService = {
     });
   },
 
-  /** Whether this person manages the project now (F23-3). */
+  /** Whether this person manages the project now (F23-3); closing-check lets them read it. */
   async isManager(projectNumber: string, actorId: string): Promise<boolean> {
     const p = await prisma.project.findUnique({ where: { projectNumber }, select: { managerId: true } });
     return !!p && p.managerId === actorId;
@@ -342,17 +353,19 @@ export const ProjectService = {
     if (input.endDate !== undefined) data.endDate = toDateOrNull(input.endDate);
     if (input.notes !== undefined) data.notes = optional(input.notes);
 
-    const closing = !!input.status && isClosedStatus(input.status) && input.status !== before.status;
-    // Reopening a completed or cancelled project takes the same right as closing it, and a reason (F23-5).
-    const reopening = !!input.status && !isClosedStatus(input.status) && isClosedStatus(before.status);
     const reason = input.reason?.trim();
-    if (reopening && !reason) throw Errors.validation('Say why the project is being reopened.', { field: 'reason' });
-    const managerChanging = input.managerId !== undefined && input.managerId !== before.managerId;
     const after = await prisma.$transaction(async (tx) => {
-      await assertManagerOrEditor(input.projectNumber, actorId, rights, tx);
-      // Who closes, reopens or hands it on is checked against the project as
-      // it is now, held so a change of manager can't slip between.
-      if (closing || reopening || managerChanging) await assertMayClose(input.projectNumber, actorId, rights, closing ? CLOSE_REFUSED : reopening ? REOPEN_REFUSED : HANDOVER_REFUSED, tx);
+      // Everything below is decided from the row as it is now, held until this
+      // commits, never from the reading above: a close committed in between
+      // still makes this a reopening (F23-5).
+      const current = await lockProject(input.projectNumber, tx);
+      assertManagerOrEditor(current, actorId, rights);
+      const closing = !!input.status && isClosedStatus(input.status) && input.status !== current.status;
+      // Reopening a completed or cancelled project takes the same right as closing it, and a reason (F23-5).
+      const reopening = !!input.status && !isClosedStatus(input.status) && isClosedStatus(current.status);
+      if (reopening && !reason) throw Errors.validation('Say why the project is being reopened.', { field: 'reason' });
+      const managerChanging = input.managerId !== undefined && input.managerId !== current.managerId;
+      if (closing || reopening || managerChanging) assertMayClose(current, actorId, rights, closing ? CLOSE_REFUSED : reopening ? REOPEN_REFUSED : HANDOVER_REFUSED);
       if (code) {
         await lockProjectCodes(tx);
         await checkCodeFree(code, input.projectNumber, tx);
@@ -360,7 +373,7 @@ export const ProjectService = {
       if (managerChanging && input.managerId) await checkManager(input.managerId, tx);
       // A project closes only when nothing still depends on it (system audit E1);
       // completing it also needs every schedule done or cancelled (ADR-032).
-      if (input.status && isClosedStatus(input.status) && input.status !== before.status) {
+      if (closing) {
         await assertClosable(input.projectNumber, input.status as 'COMPLETED' | 'CANCELLED', tx);
       }
       const project = await tx.project.update({
@@ -374,7 +387,7 @@ export const ProjectService = {
           action: reopening ? 'REOPEN' : 'UPDATE',
           entityType: 'Project',
           entityId: input.projectNumber,
-          before: before as unknown as Prisma.InputJsonValue,
+          before: current as unknown as Prisma.InputJsonValue,
           after: (reopening ? { ...project, reason } : project) as unknown as Prisma.InputJsonValue,
         },
       });
@@ -390,12 +403,12 @@ export const ProjectService = {
   },
 
   async archive(projectNumber: string, actorId: string, rights: CloseRights) {
-    const p = await prisma.project.findUnique({ where: { projectNumber } });
-    if (!p) throw Errors.notFound('Project');
-    // A finished job is never rewritten as called off (F23-4).
-    if (p.status === 'COMPLETED') throw Errors.invalidState(`Project ${projectNumber} is completed, so it isn't archived: archiving would record it as cancelled.`);
     const after = await prisma.$transaction(async (tx) => {
-      await assertMayClose(projectNumber, actorId, rights, CLOSE_REFUSED, tx);
+      // Read with the row held, so a completion committed in between is seen.
+      const p = await lockProject(projectNumber, tx);
+      assertMayClose(p, actorId, rights, CLOSE_REFUSED);
+      // A finished job is never rewritten as called off (F23-4).
+      if (p.status === 'COMPLETED') throw Errors.invalidState(`Project ${projectNumber} is completed, so it isn't archived: archiving would record it as cancelled.`);
       // Archiving cancels it, so the same check applies (system audit E1).
       if (p.status !== 'CANCELLED') await assertClosable(projectNumber, 'CANCELLED', tx);
       const project = await tx.project.update({

@@ -34,6 +34,11 @@ const db = {
   waitingDays: new Map<string, number>(),
   cards: [] as Array<{ projectNumber: string; status: string }>,
   locks: 0,
+  // Advisory locks taken, by name (F23-7).
+  advisory: [] as string[],
+  // Run as a transaction starts: another request's change landing between a
+  // reading taken outside it and the row lock.
+  beforeTx: null as null | (() => void),
 };
 
 vi.mock('../../shared/db.js', () => ({
@@ -151,7 +156,7 @@ function makePrisma(): unknown {
     qualityRecord: { count: async () => 0 },
     // The service wraps each mutation and its audit write in one transaction;
     // the mock runs the callback against the same in-memory client.
-    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(makePrisma()),
+    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => { db.beforeTx?.(); db.beforeTx = null; return fn(makePrisma()); },
     // The row lock taken before counting open schedules.
     // Who manages it, read with the row held, for closing without close:project.
     $queryRaw: async (sql: TemplateStringsArray, ...values: unknown[]) => {
@@ -161,7 +166,11 @@ function makePrisma(): unknown {
       return p ? [{ manager_id: p.managerId ?? null }] : [];
     },
     // The advisory lock on project codes (F23-7).
-    $executeRaw: async () => 0,
+    $executeRaw: async (sql: TemplateStringsArray) => {
+      const m = sql.join('?').match(/hashtext\('([^']+)'\)/);
+      if (m) db.advisory.push(m[1]!);
+      return 0;
+    },
   };
 }
 
@@ -178,6 +187,8 @@ beforeEach(() => {
   db.waitingDays.clear();
   db.cards = [];
   db.locks = 0;
+  db.advisory = [];
+  db.beforeTx = null;
   db.users.set('user-1', { id: 'user-1', name: 'Alice', email: 'alice@example.com' });
   db.users.set('user-2', { id: 'user-2', name: 'Bob', email: 'bob@example.com' });
 });
@@ -368,10 +379,40 @@ describe('ProjectService', () => {
     const { ProjectService } = await import('./project.service.js');
     await ProjectService.create({ projectNumber: 'P-24', name: 'X', code: 'CGR' }, 'user-1');
     await expect(ProjectService.create({ projectNumber: 'P-25', name: 'Y', code: ' cgr ' }, 'user-1')).rejects.toMatchObject({ code: 'CONFLICT', message: 'Project code "cgr" is already used by P-24.', details: { field: 'code' } });
+    // Each check ran under the one code lock, so two saves can't both pass.
+    expect(db.advisory).toEqual(['afrinov:project-code', 'afrinov:project-code']);
     expect((await ProjectService.create({ projectNumber: 'P-26', name: 'Z', code: '  ' }, 'user-1')).code).toBeNull();
+    // No code, no lock.
+    expect(db.advisory).toHaveLength(2);
     await expect(ProjectService.update({ projectNumber: 'P-26', code: 'Cgr' }, 'user-1', ADMIN)).rejects.toMatchObject({ code: 'CONFLICT' });
     // Its own code, in other capitals, is no clash.
     expect((await ProjectService.update({ projectNumber: 'P-24', code: 'cgr' }, 'user-1', ADMIN)).code).toBe('cgr');
+  });
+
+  // F23-5 (cubic, PR #280): decided from the row held, not the reading before it.
+  it('treats a change as a reopening when the project closed after it was read', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    await ProjectService.create({ projectNumber: 'P-40', name: 'X', status: 'ACTIVE' }, 'user-1');
+    db.beforeTx = () => { db.projects.get('P-40')!.status = 'COMPLETED'; };
+    await expect(ProjectService.update({ projectNumber: 'P-40', status: 'ON_HOLD' }, 'user-1', ADMIN)).rejects.toMatchObject({ code: 'VALIDATION_ERROR', details: { field: 'reason' } });
+  });
+
+  // F23-4 (cubic, PR #280): a completion landing before the lock is seen.
+  it('refuses to archive a project completed after it was read', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    await ProjectService.create({ projectNumber: 'P-41', name: 'X', status: 'ACTIVE' }, 'user-1');
+    db.beforeTx = () => { db.projects.get('P-41')!.status = 'COMPLETED'; };
+    await expect(ProjectService.archive('P-41', 'user-1', ADMIN)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    expect(db.projects.get('P-41')!.status).toBe('COMPLETED');
+  });
+
+  // close:project without manage:projects acts as the manager does (cubic, PR #280).
+  it('lets close:project close a project it does not manage, and change nothing else', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    await ProjectService.create({ projectNumber: 'P-42', name: 'X', status: 'ACTIVE' }, 'user-1');
+    const closer = { canClose: true, canEdit: false };
+    expect((await ProjectService.update({ projectNumber: 'P-42', status: 'CANCELLED' }, 'user-9', closer)).status).toBe('CANCELLED');
+    await expect(ProjectService.update({ projectNumber: 'P-42', name: 'Y' }, 'user-9', closer)).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
   // F23-1 and F23-8: emptied fields clear; a name of spaces is refused.

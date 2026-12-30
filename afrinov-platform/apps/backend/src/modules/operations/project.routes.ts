@@ -175,7 +175,8 @@ export async function projectRoutes(app: FastifyInstance, opts: { procurementEna
   // System audit E1: what must be dealt with before completing or cancelling it.
   app.get('/projects/:projectNumber/closing-check', { preHandler: [app.authenticate] }, async (req) => {
     const projectNumber = (req.params as { projectNumber: string }).projectNumber;
-    if (!(await userHasPermission(req, PermissionCode.ManageProjects)) && !(await ProjectService.isManager(projectNumber, actorId(req)))) {
+    // Whoever may close it reads what stands in the way: manage:projects, close:project or its manager (F23-3).
+    if (!(await userHasPermission(req, PermissionCode.ManageProjects)) && !(await userHasPermission(req, PermissionCode.CloseProject)) && !(await ProjectService.isManager(projectNumber, actorId(req)))) {
       await requirePermission(req, PermissionCode.ManageProjects);
     }
     const to = (req.query as { to?: string }).to === 'COMPLETED' ? 'COMPLETED' : 'CANCELLED';

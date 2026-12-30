@@ -41,6 +41,10 @@ describe('projects: Feature 23 findings over real HTTP', () => {
   });
 
   afterAll(async () => {
+    await prisma.timesheet.deleteMany({ where: { recipient: { name: `IT P23 fitter ${run}` } } });
+    await prisma.recipient.deleteMany({ where: { name: `IT P23 fitter ${run}` } });
+    await prisma.labourRate.deleteMany({ where: { role: `IT P23 fitter ${run}` } });
+    await prisma.projectSchedule.deleteMany({ where: { projectNumber: { startsWith: `IT-P23-${run}` } } });
     await prisma.auditLogEntry.deleteMany({ where: { entityType: 'Project', entityId: { startsWith: `IT-P23-${run}` } } });
     await prisma.project.deleteMany({ where: { projectNumber: { startsWith: `IT-P23-${run}` } } });
     await server?.close();
@@ -101,6 +105,31 @@ describe('projects: Feature 23 findings over real HTTP', () => {
     const archived = await manager<Project>('DELETE', `/projects/${num(3)}`);
     expect(archived.status).toBe(200);
     expect(archived.body).toMatchObject({ status: 'CANCELLED', active: false });
+  });
+
+  // cubic, PR #280: a working day not yet decided stops its manager closing it too.
+  it('F23-3: its manager closes it only once the time booked to it is approved', async () => {
+    expect((await admin('POST', '/projects', { projectNumber: num(5), name: 'Booked time', status: 'ACTIVE', managerId })).status).toBe(201);
+    const schedule = await prisma.projectSchedule.create({ data: { projectNumber: num(5), name: 'Plan', createdById: managerId } });
+    const step = await prisma.projectStep.create({ data: { scheduleId: schedule.id, position: 1, name: 'Weld' } });
+    const rate = await prisma.labourRate.create({ data: { role: `IT P23 fitter ${run}`, hourlyRate: '100.00' } });
+    const fitter = await prisma.recipient.create({ data: { name: `IT P23 fitter ${run}`, type: 'WORKER', labourRateId: rate.id } });
+    const day = await prisma.timesheet.create({ data: {
+      recipientId: fitter.id, workDate: new Date('2026-11-23'), status: 'DRAFT', recordedById: managerId,
+      clockIn: new Date('2026-11-23T05:00:00Z'), clockOut: new Date('2026-11-23T09:00:00Z'),
+      entries: { create: [{ startsAt: new Date('2026-11-23T05:00:00Z'), endsAt: new Date('2026-11-23T09:00:00Z'), minutes: 240, stepId: step.id,
+        ordinaryMinutes: 240, weekdayOvertimeMinutes: 0, saturdayMinutes: 0, sundayMinutes: 0, holidayMinutes: 0, labourRateId: rate.id, hourlyRate: '100.00', cost: '400.00' }] },
+    } });
+    for (const status of ['DRAFT', 'SUBMITTED', 'RETURNED'] as const) {
+      await prisma.timesheet.update({ where: { id: day.id }, data: { status, returnReason: status === 'RETURNED' ? 'Times wrong' : null } });
+      const check = await manager<{ blockers: Array<{ kind: string }> }>('GET', `/projects/${num(5)}/closing-check?to=CANCELLED`);
+      expect(check.body.blockers.map((b) => b.kind)).toContain('APPROVAL');
+      expect((await manager('PATCH', `/projects/${num(5)}`, { status: 'CANCELLED' })).status).toBe(409);
+      expect((await manager('DELETE', `/projects/${num(5)}`)).status).toBe(409);
+    }
+    await prisma.timesheet.update({ where: { id: day.id }, data: { status: 'APPROVED' } });
+    expect((await manager<{ blockers: unknown[] }>('GET', `/projects/${num(5)}/closing-check?to=CANCELLED`)).body.blockers).toEqual([]);
+    expect((await manager<Project>('DELETE', `/projects/${num(5)}`)).body).toMatchObject({ status: 'CANCELLED' });
   });
 
   it('F23-5: reopening takes the close right and a reason, kept in the history', async () => {

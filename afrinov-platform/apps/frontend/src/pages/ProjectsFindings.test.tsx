@@ -9,13 +9,13 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 
 const { mockGet, mockPatch, mockPost, auth } = vi.hoisted(() => ({
   mockGet: vi.fn(), mockPatch: vi.fn(), mockPost: vi.fn(),
-  auth: { id: 'u-me', roles: ['STORE_CONTROLLER'] as string[] },
+  auth: { id: 'u-me', roles: ['STORE_CONTROLLER'] as string[], permissions: [] as string[] },
 }));
 vi.mock('../api/client', () => ({
   api: { get: mockGet, post: mockPost, patch: mockPatch, del: vi.fn() },
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e,
 }));
-vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: auth.id, roles: auth.roles } }) }));
+vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: auth.id, roles: auth.roles, permissions: auth.permissions } }) }));
 
 const { Projects } = await import('./Projects');
 const { ToastProvider } = await import('../components/Toast');
@@ -42,7 +42,7 @@ const page = (at = '/projects') => render(<MemoryRouter initialEntries={[at]}><T
 const row = async (num: string) => (await screen.findByText(num)).closest('tr')!;
 
 beforeEach(() => {
-  auth.id = 'u-me'; auth.roles = ['STORE_CONTROLLER'];
+  auth.id = 'u-me'; auth.roles = ['STORE_CONTROLLER']; auth.permissions = [];
   mockPatch.mockReset().mockResolvedValue({}); mockPost.mockReset().mockResolvedValue({});
 });
 
@@ -71,8 +71,10 @@ describe('Projects: Feature 23 findings', () => {
     await userEvent.type(screen.getByLabelText(/Project number/), 'SAMPLE-831');
     await userEvent.type(screen.getByLabelText(/Project name/), 'Second job');
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add project' }));
-    // On the field and in the form's summary, and no toast repeating it.
-    expect(await screen.findAllByText('A project numbered SAMPLE-831 already exists.')).toHaveLength(2);
+    // On the field alone: no summary or toast repeating it.
+    expect(await screen.findAllByText('A project numbered SAMPLE-831 already exists.')).toHaveLength(1);
+    expect(screen.getByLabelText(/Project number/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Cannot save')).not.toBeInTheDocument();
     expect(screen.queryByText('Could not save project')).not.toBeInTheDocument();
     expect(screen.queryByText('A project with this code already exists.')).not.toBeInTheDocument();
   });
@@ -86,7 +88,9 @@ describe('Projects: Feature 23 findings', () => {
     await userEvent.type(screen.getByLabelText(/Project number/), 'SAMPLE-840');
     await userEvent.type(screen.getByLabelText(/Project name/), 'New job');
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add project' }));
-    expect(await screen.findAllByText("Choose an active person as the project's manager.")).toHaveLength(2);
+    expect(await screen.findAllByText("Choose an active person as the project's manager.")).toHaveLength(1);
+    expect(screen.getByLabelText('Project manager')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Cannot save')).not.toBeInTheDocument();
   });
 
   it('F23-3: a manager without manage:projects edits only the status of their own project', async () => {
@@ -95,6 +99,8 @@ describe('Projects: Feature 23 findings', () => {
     page();
     expect(within(await row('SAMPLE-832')).queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(within(await row('SAMPLE-831')).getByRole('button', { name: 'Archive' })).toBeEnabled();
+    // The screen no longer promises a handover it can't offer.
+    expect(screen.queryByText(/hand it on/)).toBeNull();
     await userEvent.click(within(await row('SAMPLE-831')).getByRole('button', { name: 'Edit' }));
     expect(screen.getByText('You manage this project')).toBeInTheDocument();
     expect(screen.getByLabelText('Client')).toBeDisabled();
@@ -134,6 +140,8 @@ describe('Projects: Feature 23 findings', () => {
     await within(picker).findByRole('option', { name: 'Thabo Molefe' });
     expect(within(picker).getByRole('option', { name: 'Sipho Ntuli (inactive)' })).toBeInTheDocument();
     expect(within(picker).queryByRole('option', { name: 'Client Person' })).toBeNull();
+    // And the manager it has stays chosen.
+    expect(picker).toHaveValue('u-gone');
   });
 
   it('F23-9: statuses read as words', async () => {
@@ -154,6 +162,28 @@ describe('Projects: Feature 23 findings', () => {
     expect(screen.getByTestId('where').textContent).toBe('?status=COMPLETED&active=false');
     expect(await row('SAMPLE-825')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Active only' })).not.toBeChecked();
+  });
+
+  it('F23-11: a link to a closed status shows those projects', async () => {
+    serve([P831, P825]);
+    page('/projects?status=COMPLETED');
+    expect(await row('SAMPLE-825')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Active only' })).not.toBeChecked();
+    // Ticking Active only again lets go of the closed status.
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Active only' }));
+    expect(screen.getByTestId('where').textContent).toBe('');
+    expect(await row('SAMPLE-831')).toBeInTheDocument();
+  });
+
+  it('F23-3: close:project without manage:projects closes a project it does not manage', async () => {
+    auth.roles = ['VIEWER']; auth.permissions = ['close:project'];
+    serve([P832]);
+    page();
+    await userEvent.click(within(await row('SAMPLE-832')).getByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Client')).toBeDisabled();
+    await userEvent.selectOptions(within(screen.getByRole('dialog')).getByLabelText('Status'), 'CANCELLED');
+    await userEvent.click(screen.getByRole('button', { name: 'Save project' }));
+    await waitFor(() => expect(mockPatch).toHaveBeenCalledWith('/projects/SAMPLE-832', { status: 'CANCELLED' }));
   });
 
   it('F23-12: a status the page does not know is ignored, and said so', async () => {
