@@ -17,7 +17,7 @@ type Proj = {
   createdAt: Date;
   updatedAt: Date;
 };
-type User = { id: string; name: string; email: string };
+type User = { id: string; name: string; email: string; active?: boolean; roles?: string[] };
 type AuditRow = { actorId: string; action: string; entityType: string; entityId: string };
 
 const db = {
@@ -51,9 +51,11 @@ function makePrisma(): unknown {
         }
         return p;
       },
-      findFirst: async ({ where }: { where: { code?: string; NOT?: { projectNumber: string } } }) => {
+      findFirst: async ({ where }: { where: { code?: string | { equals: string; mode: string }; NOT?: { projectNumber: string } } }) => {
         return [...db.projects.values()].find((p) => {
-          if (where.code && p.code !== where.code) return false;
+          // Codes are compared in any capitals (F23-7).
+          const code = typeof where.code === 'object' ? where.code : where.code ? { equals: where.code, mode: 'default' } : null;
+          if (code && (code.mode === 'insensitive' ? (p.code ?? '').toLowerCase() !== code.equals.toLowerCase() : p.code !== code.equals)) return false;
           if (where.NOT && p.projectNumber === where.NOT.projectNumber) return false;
           return true;
         }) ?? null;
@@ -97,6 +99,12 @@ function makePrisma(): unknown {
           return { ...updated, manager: updated.managerId ? db.users.get(updated.managerId) ?? null : null };
         }
         return updated;
+      },
+    },
+    user: {
+      findUnique: async ({ where }: { where: { id: string } }) => {
+        const u = db.users.get(where.id);
+        return u ? { active: u.active ?? true, roles: (u.roles ?? []).map((name) => ({ role: { name } })) } : null;
       },
     },
     auditLogEntry: {
@@ -148,8 +156,12 @@ function makePrisma(): unknown {
     // Who manages it, read with the row held, for closing without close:project.
     $queryRaw: async (sql: TemplateStringsArray, ...values: unknown[]) => {
       db.locks += 1;
-      return sql.join('?').includes('manager_id') ? [{ manager_id: db.projects.get(values[0] as string)?.managerId ?? null }] : [];
+      if (!sql.join('?').includes('manager_id')) return [];
+      const p = db.projects.get(values[0] as string);
+      return p ? [{ manager_id: p.managerId ?? null }] : [];
     },
+    // The advisory lock on project codes (F23-7).
+    $executeRaw: async () => 0,
   };
 }
 
@@ -283,7 +295,7 @@ describe('ProjectService', () => {
     const { ProjectService } = await import('./project.service.js');
     await ProjectService.create({ projectNumber: 'P-9', name: 'X', status: 'ACTIVE' }, 'user-1');
     expect((await ProjectService.update({ projectNumber: 'P-9', status: 'COMPLETED' }, 'user-1', ADMIN)).active).toBe(false);
-    expect((await ProjectService.update({ projectNumber: 'P-9', status: 'ACTIVE' }, 'user-1', ADMIN)).active).toBe(true);
+    expect((await ProjectService.update({ projectNumber: 'P-9', status: 'ACTIVE', reason: 'Client added a second phase' }, 'user-1', ADMIN)).active).toBe(true);
     expect((await ProjectService.update({ projectNumber: 'P-9', status: 'ON_HOLD' }, 'user-1', ADMIN)).active).toBe(true);
     expect((await ProjectService.create({ projectNumber: 'P-10', name: 'Y', status: 'CANCELLED' }, 'user-1')).active).toBe(false);
   });
@@ -297,7 +309,7 @@ describe('ProjectService', () => {
 
   // System audit E3: closing takes close:project, or being the project's manager.
   it("lets only an Admin or the project's manager complete, cancel, archive or hand it on", async () => {
-    const { ProjectService, CLOSE_REFUSED, HANDOVER_REFUSED } = await import('./project.service.js');
+    const { ProjectService, CLOSE_REFUSED, HANDOVER_REFUSED, REOPEN_REFUSED } = await import('./project.service.js');
     const SALES = { canClose: false };
     await ProjectService.create({ projectNumber: 'P-11', name: 'X', status: 'ACTIVE', managerId: 'user-2' }, 'user-1');
     // Editing stays with manage:projects; closing and handing on don't.
@@ -310,8 +322,77 @@ describe('ProjectService', () => {
     expect(db.projects.get('P-11')).toMatchObject({ status: 'ACTIVE', managerId: 'user-2' });
     // Its manager closes it without the permission.
     expect((await ProjectService.update({ projectNumber: 'P-11', status: 'COMPLETED' }, 'user-2', SALES)).status).toBe('COMPLETED');
-    // Reopening isn't closing.
-    expect((await ProjectService.update({ projectNumber: 'P-11', status: 'ACTIVE' }, 'user-3', SALES)).status).toBe('ACTIVE');
+    // Reopening takes the same right as closing (F23-5).
+    await expect(ProjectService.update({ projectNumber: 'P-11', status: 'ACTIVE', reason: 'More work' }, 'user-3', SALES)).rejects.toMatchObject({ code: 'FORBIDDEN', message: REOPEN_REFUSED });
+    expect((await ProjectService.update({ projectNumber: 'P-11', status: 'ACTIVE', reason: 'More work' }, 'user-2', SALES)).status).toBe('ACTIVE');
+  });
+
+  // F23-3: a manager without manage:projects closes, reopens or hands on their own project, and changes nothing else.
+  it('lets a manager without manage:projects close their own project, and nothing more', async () => {
+    const { ProjectService, DETAILS_REFUSED, MANAGE_REFUSED } = await import('./project.service.js');
+    const MANAGER = { canClose: false, canEdit: false };
+    await ProjectService.create({ projectNumber: 'P-20', name: 'X', status: 'ACTIVE', managerId: 'user-2' }, 'user-1');
+    await expect(ProjectService.update({ projectNumber: 'P-20', name: 'Renamed' }, 'user-2', MANAGER)).rejects.toMatchObject({ code: 'FORBIDDEN', message: DETAILS_REFUSED });
+    await expect(ProjectService.update({ projectNumber: 'P-20', status: 'ON_HOLD' }, 'user-1', MANAGER)).rejects.toMatchObject({ code: 'FORBIDDEN', message: MANAGE_REFUSED });
+    expect((await ProjectService.update({ projectNumber: 'P-20', status: 'ON_HOLD' }, 'user-2', MANAGER)).status).toBe('ON_HOLD');
+    expect((await ProjectService.update({ projectNumber: 'P-20', status: 'CANCELLED' }, 'user-2', MANAGER)).status).toBe('CANCELLED');
+  });
+
+  // F23-5: a reason is required to reopen, and kept in the audit entry.
+  it('needs a reason to reopen a closed project and keeps it', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    await ProjectService.create({ projectNumber: 'P-21', name: 'X', status: 'CANCELLED' }, 'user-1');
+    await expect(ProjectService.update({ projectNumber: 'P-21', status: 'ACTIVE' }, 'user-1', ADMIN)).rejects.toMatchObject({ code: 'VALIDATION_ERROR', details: { field: 'reason' } });
+    await expect(ProjectService.update({ projectNumber: 'P-21', status: 'ACTIVE', reason: '   ' }, 'user-1', ADMIN)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await ProjectService.update({ projectNumber: 'P-21', status: 'PLANNING', reason: ' Client went ahead after all ' }, 'user-1', ADMIN);
+    expect(db.audit.at(-1)).toMatchObject({ action: 'REOPEN', after: expect.objectContaining({ status: 'PLANNING', reason: 'Client went ahead after all' }) });
+  });
+
+  // F23-4: archiving would rewrite a finished job as called off.
+  it('refuses to archive a completed project', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    await ProjectService.create({ projectNumber: 'P-22', name: 'X', status: 'COMPLETED' }, 'user-1');
+    await expect(ProjectService.archive('P-22', 'user-1', ADMIN)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringMatching(/is completed, so it isn't archived/) });
+    expect(db.projects.get('P-22')!.status).toBe('COMPLETED');
+  });
+
+  // F23-2: a second project with the same number is named as such.
+  it('names a duplicate project number as the number', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    await ProjectService.create({ projectNumber: 'P-23', name: 'X' }, 'user-1');
+    await expect(ProjectService.create({ projectNumber: ' P-23 ', name: 'Y' }, 'user-1')).rejects.toMatchObject({ code: 'CONFLICT', message: 'A project numbered P-23 already exists.', details: { field: 'projectNumber' } });
+  });
+
+  // F23-7: one code in any capitals; a blank code is no code.
+  it('keeps project codes unique in any capitals and stores a blank code as none', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    await ProjectService.create({ projectNumber: 'P-24', name: 'X', code: 'CGR' }, 'user-1');
+    await expect(ProjectService.create({ projectNumber: 'P-25', name: 'Y', code: ' cgr ' }, 'user-1')).rejects.toMatchObject({ code: 'CONFLICT', message: 'Project code "cgr" is already used by P-24.', details: { field: 'code' } });
+    expect((await ProjectService.create({ projectNumber: 'P-26', name: 'Z', code: '  ' }, 'user-1')).code).toBeNull();
+    await expect(ProjectService.update({ projectNumber: 'P-26', code: 'Cgr' }, 'user-1', ADMIN)).rejects.toMatchObject({ code: 'CONFLICT' });
+    // Its own code, in other capitals, is no clash.
+    expect((await ProjectService.update({ projectNumber: 'P-24', code: 'cgr' }, 'user-1', ADMIN)).code).toBe('cgr');
+  });
+
+  // F23-1 and F23-8: emptied fields clear; a name of spaces is refused.
+  it('clears emptied fields and refuses a blank name on update', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    await ProjectService.create({ projectNumber: 'P-27', name: 'X', code: 'AB', client: 'Sample', description: 'D', notes: 'N', startDate: '2027-01-11' }, 'user-1');
+    const p = await ProjectService.update({ projectNumber: 'P-27', code: null, client: '  ', description: null, notes: '', startDate: null }, 'user-1', ADMIN);
+    expect(p).toMatchObject({ code: null, client: null, description: null, notes: null, startDate: null });
+    await expect(ProjectService.update({ projectNumber: 'P-27', name: '   ' }, 'user-1', ADMIN)).rejects.toMatchObject({ code: 'VALIDATION_ERROR', details: { field: 'name' } });
+  });
+
+  // F23-6: a manager is an active person, never a client's.
+  it('refuses an inactive, unknown or client manager', async () => {
+    const { ProjectService } = await import('./project.service.js');
+    db.users.set('gone', { id: 'gone', name: 'Left', email: 'x@example.com', active: false });
+    db.users.set('client', { id: 'client', name: 'Client', email: 'y@example.com', roles: ['CLIENT'] });
+    await ProjectService.create({ projectNumber: 'P-28', name: 'X' }, 'user-1');
+    for (const id of ['gone', 'client', 'nobody']) {
+      await expect(ProjectService.update({ projectNumber: 'P-28', managerId: id }, 'user-1', ADMIN)).rejects.toMatchObject({ code: 'VALIDATION_ERROR', details: { field: 'managerId' } });
+    }
+    await expect(ProjectService.create({ projectNumber: 'P-29', name: 'Y', managerId: 'gone' }, 'user-1')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
 
   it('throws when not found', async () => {

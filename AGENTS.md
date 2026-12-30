@@ -282,7 +282,12 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `checkProjectTakesIssues` the project's; a new path that moves stock onto a
   location, or works for a project, uses them so a close can't slip past it.
   A project's status decides `active` (Completed and Cancelled are inactive),
-  enforced by a database check: never set `active` on its own.
+  enforced by a database check: never set `active` on its own. A project's own
+  manager closes, reopens (with a reason, kept as a `REOPEN` audit entry),
+  archives or hands it on without `manage:projects`, and changes nothing
+  else (`assertManagerOrEditor`); a completed project isn't archived. Its code
+  is unique in any capitals under the `afrinov:project-code` lock, and its
+  manager is an active person, never a client's (`checkManager`).
   A location is deleted only when no restricting record uses it (aliases go
   with it, a data exception lets go): `dependencyCounts` lists
   every table with a restricting key to locations, so a new one goes there

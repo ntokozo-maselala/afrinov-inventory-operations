@@ -128,6 +128,8 @@ export function describeActivity(e: Entry, names: Map<string, string>): { summar
       if (e.action === 'CREATE') return { summary: `Added project ${label}`, link: '/projects' };
       if (e.action === 'UPDATE') return { summary: editSentence('project', label, e.before, e.after), link: '/projects' };
       if (e.action === 'ARCHIVE') return { summary: `Cancelled project ${label}`, link: '/projects' };
+      // A closed project reopened, with its reason (F23-5).
+      if (e.action === 'REOPEN') return { summary: `Reopened project ${label}${str(a['reason']) ? `: ${a['reason']}` : ''}`, link: '/projects' };
       break;
     }
     case 'Recipient': {

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=83dddbead48b -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=faf37eb186cf -->
 
 # Requirements catalogue
 
@@ -995,16 +995,29 @@ The jobs Afrinov wins. Stock, orders and quotes all hang off the project number.
 
 A project has a project number (its key), name, code, status, manager (a user), client, start and end dates, description and notes.
 
-- Number and name are required; code is unique; end can't be before start.
-- Statuses: Planning, Active, On hold, Completed, Cancelled.
+- Number and name are required, and a name of spaces is refused on editing as on adding; end can't be before start.
+- A second project with the same number is refused as that number, never as a code.
+- The code is unique in any capitals (CGR and cgr clash), checked under one lock; a blank code is no code.
+- Emptying an optional field (code, description, client, dates, notes, manager) on editing clears it.
+- The manager is an active person, never a client's: the Admin's picker offers only those, keeping the manager a project already has.
+- Statuses: Planning, Active, On hold, Completed, Cancelled, shown in words on the list and the report.
+- No answer carries a manager's email: id and name only.
+- The list's search, status and Active only are kept in the address; a closed status clears Active only, and a status the page doesn't know is ignored and said so, while the server refuses it.
+- A refusal is shown once, in the form, on the field it names.
 
-**Where:** `modules/operations/project.service.ts`
+**Where:** `modules/operations/project.service.ts`, `modules/operations/project.routes.ts`, `frontend pages/Projects.tsx`
+
+**Tested by** (traced by hand): `projects-findings.real-http.test.ts`, `frontend src/pages/ProjectsFindings.test.tsx`
 
 ### PRJ-02: Who manages projects
 
-Store controller, buyer, Sales and Admin.
+Store controller, buyer, Sales and Admin add and edit projects. A project's own manager, without manage:projects, completes, cancels, reopens, archives or hands on that project, and changes nothing else about it.
 
-**Where:** `shared/permissions.ts`
+- The manager is checked with the project's row held, so a handover can't slip between.
+
+**Where:** `shared/permissions.ts`, `modules/operations/project.service.ts (assertManagerOrEditor)`, `frontend pages/Projects.tsx`
+
+**Tested by** (traced by hand): `projects-findings.real-http.test.ts`, `frontend src/pages/ProjectsFindings.test.tsx`
 
 ### PRJ-03: Closing a project only when clear
 
@@ -1013,6 +1026,8 @@ A project is completed or cancelled only with no open order, open RFQ, tool on l
 - A check lists what stands in the way.
 - The status decides active: Completed and Cancelled are inactive, held by a database check.
 - Closing a project, or changing its manager, needs close:project or being its manager.
+- Reopening a completed or cancelled project takes the same right and a reason, kept in its history.
+- A completed project isn't archived, since archiving would record it as cancelled.
 
 **Where:** `modules/operations/project.service.ts (closingBlockers)`, `GET /projects/:projectNumber/closing-check`, `ADR-038`, `ADR-039`
 
@@ -2029,7 +2044,7 @@ The store controller works through the defaults the import took on the Data to c
 | Goods receipt | Draft → Submitted → Posted | A counter receipt is posted at once. A posted line is put right by a return to the supplier or a reversal with its order. |
 | Adjustment request | Pending → Approved → Completed | Changes requested (amended and resubmitted), Rejected by someone else with a reason, or Withdrawn by whoever asked. Nothing moves until approved. |
 | Project issue request | Pending → Approved | Rejected with a reason, or Cancelled by whoever asked. Approving posts the slip. |
-| Project | Planning → Active → On hold → Completed | Cancelled, which is also what deleting does. Closing needs it clear (PRJ-03). |
+| Project | Planning → Active → On hold → Completed | Cancelled, which is also what deleting does, except for a completed project. Closing needs it clear; reopening needs the close right and a reason (PRJ-03). |
 | Schedule | Planning → Active → Done | Cancelled. Done can be reopened. Starting locks the baseline. |
 | Tool loan (worked out) | On loan → Due soon → Overdue → Needs a decision | Ends when checked in (good, or damaged and held for repair), or written off as lost. |
 | Slip receipt | Not confirmed → Confirmed | Or Disputed. A confirmed slip whose line is reversed shows Changed after it was confirmed. A project slip is confirmed by its approval. |

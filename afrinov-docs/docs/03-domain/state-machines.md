@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-008</b></td>
 <td align="center"><b><i>State Machines</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>14/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-14 by="Ntokozo Maselala" body=66ad727cc5e0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-30 by="Ntokozo Maselala" body=fbb718246f40 -->
 
 # State Machines
 
@@ -122,7 +122,9 @@ cancelling doesn't. Both need every working day with time on the
 project approved: a draft, submitted or sent-back day stops it until it is
 approved or its time is moved off (ADR-060), and every job card with its work
 on it approved or closed (ADR-073). Closing it needs close:project or being its
-manager (ADR-039). `GET /projects/:projectNumber/closing-check` lists what stands in the way
+manager (ADR-039), and so does reopening a completed or cancelled one, which
+also needs a reason, kept as a REOPEN entry in its history. A completed project
+isn't archived, as archiving would record it as cancelled (Feature 23). `GET /projects/:projectNumber/closing-check` lists what stands in the way
 (`closingBlockers` in `project.service.ts`).
 
 ## Rack

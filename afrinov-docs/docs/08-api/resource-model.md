@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-30 by="Ntokozo Maselala" body=7d3490db3cbe -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-008 updated=2026-12-30 by="Ntokozo Maselala" body=33872c707498 -->
 
 # Resource Model
 
@@ -47,7 +47,7 @@ permission is required (see `authorization.md`).
 | ToolCheckOut / ToolCheckIn (action) | `inventory_transactions` (`LOAN` with `due_on`, `LOAN_RETURN`) | `GET /tools` — signed in; `POST /tools/check-out` — checkout:tool; `POST /tools/check-in` — checkin:tool |
 | ToolLoanExtension (a due date change) | `tool_loan_extensions` (added to only) | `POST /tools/loans/:id/due-date` — extend:tool_loan; listed on each loan in `GET /tools`, among the movements in `GET /inventory-transactions` (type `DUE_DATE_CHANGE`, no quantity) and in `GET /tools/loans/:id/history` |
 | ToolRepair (a tool held for repair) | `tool_repairs` | `POST /tools/repairs/:id/repaired`, `POST /tools/repairs/:id/write-off` (through an adjustment request) — adjust:inventory (ADR-040, ADR-045) |
-| Project | `projects` | `GET /projects` (q, status, active), `GET /projects/:projectNumber` — auth; `POST`, `PATCH`, `DELETE` (archive) — manage:projects; closing a project or changing its manager also needs close:project or being its manager (ADR-039) |
+| Project | `projects` | `GET /projects` (q, status: an unknown status is a 400, active), `GET /projects/:projectNumber` — auth, the manager as id and name only; `POST`, `PATCH`, `DELETE` (archive, refused for a completed project) — manage:projects; closing, reopening (with `reason`) or changing its manager also needs close:project or being its manager (ADR-039), and its manager may do those, and `GET …/closing-check`, without manage:projects (Feature 23) |
 | ProjectSchedule, ProjectStep (job tracking, ADR-032) | `project_schedules`, `project_steps` | `GET /projects/:projectNumber/schedules`, `/project-schedules/:id`, `/project-board`, `/my-project-steps`, `/project-step-templates` — auth; `POST /projects/:projectNumber/schedules`, `PATCH /project-schedules/:id`, `POST /project-schedules/:id/steps`, `/replan`, `/next-month`, `PATCH /project-steps/:id` — the project's manager, or manage:project_schedule for any project |
 | Leftovers (action) | `materials` (section changes) | `GET /projects/:projectNumber/leftovers`, `/materials/no-project/leftovers`; `POST …/move`: a closed project's items, or Projects items with no project, moved to Stores with their stock and history |
 | RFQ (Procurement) | `rfqs`, `rfq_lines`, `rfq_suppliers`, `rfq_quote_prices`, `rfq_quote_files` | Unless `PROCUREMENT_ENABLED=false`. `GET /rfqs`, `/rfqs/:id`, `/:id/history`, a quote's file — view:purchase_order; create, edit, `/:id/send`, a supplier's quote or decline (`PUT …/suppliers/:supplierId/quote`, `/quote-file`, `POST …/decline`), `PUT /:id/recommended-quote`, `/:id/award` (a draft order), `/:id/cancel` — create:purchase_order |
