@@ -245,6 +245,22 @@ describe('Supplier detail', () => {
     expect(screen.getByText('Too long')).toBeInTheDocument();
   });
 
+  it("keeps another field's summary out of the Name error (F21-7)", async () => {
+    detailPage(['STORE_CONTROLLER']);
+    await screen.findByRole('heading', { name: 'Hydac' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    mockPatch.mockRejectedValueOnce({ code: 'VALIDATION_ERROR', message: 'Invalid supplier payload', details: { formErrors: [], fieldErrors: { contactEmail: ['Not an email'] } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Check Email.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: '' } });
+    // The summary stays in the alert, never under Name.
+    expect(screen.getByText('Check Email.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Name/)).not.toHaveAttribute('aria-invalid');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Name is required.')).toBeInTheDocument();
+    expect(screen.queryByText('Check Email.')).not.toBeInTheDocument();
+  });
+
   it("doesn't call the reader's own open orders unlisted while their list has failed (F21-1)", async () => {
     supplier = { ...HYDAC, openOrders: { stores: 1, projects: 2 } };
     mockGet.mockImplementation(async (path: string) => {

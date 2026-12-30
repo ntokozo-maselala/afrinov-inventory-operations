@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-30 by="Ntokozo Maselala" body=e81d114b6559 -->
+<!-- /afrinov:document-control id=AFRI-OMS-08-006 updated=2026-12-30 by="Ntokozo Maselala" body=55919d9ffba7 -->
 
 # Authorization
 
@@ -56,7 +56,10 @@ Notes on the table, against the original proposal:
   needs `manage:settings` (ADMIN), on check-out and on extension.
 - Reads of materials, locations, racks, projects, recipients, suppliers and
   settings need authentication only, not a permission (TD-014), except for a
-  client-only account, which the client fence refuses them (ADR-061). Reports need
+  client-only account: the client fence lets it reach only authentication,
+  the projects an Admin gave it (`GET /projects/:projectNumber`) and their
+  quality plans, and refuses every other read (ADR-061,
+  `src/shared/client-fence.ts`). Reports need
   `view:reports`, which every role has but HR, Supervisor and Client; so do the ledger (Movements, its
   summary and export), the tool list and a loan's history (system audit F6).
   Write-offs by the person responsible also need `adjust:inventory` or

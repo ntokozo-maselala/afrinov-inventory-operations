@@ -24,6 +24,7 @@ export const PAYMENT_TERM_SUGGESTIONS = ['C.O.D', '30 DAYS NETT', '60 DAYS NETT'
  */
 export const SUPPLIER_EMAIL = /^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
 const EMAIL = SUPPLIER_EMAIL;
+const NAME_REQUIRED = 'Name is required.';
 
 /** The form's fields, as the server names them in a refusal. */
 const FIELD_LABELS: Record<string, string> = {
@@ -62,7 +63,7 @@ export function SupplierForm({ initial, onCancel, onSaved, onError, onSuccess }:
     e.preventDefault();
     setValidation(null);
     setServerFields({});
-    if (!name.trim()) { setValidation('Name is required.'); return; }
+    if (!name.trim()) { setValidation(NAME_REQUIRED); return; }
     if (vendorCode.trim() && !/^[A-Za-z0-9-]+$/.test(vendorCode.trim())) { setValidation('A vendor code has letters, digits and dashes only, e.g. V001.'); return; }
     if (contactEmail.trim() && !EMAIL.test(contactEmail.trim())) { setValidation('Enter a valid email address.'); return; }
     // Adding leaves blank fields out; editing sends them as null, which clears them.
@@ -103,7 +104,8 @@ export function SupplierForm({ initial, onCancel, onSaved, onError, onSuccess }:
     finally { setBusy(false); }
   }
 
-  const nameMissing = !!validation && !name.trim();
+  // Only the form's own name check speaks under Name; any other summary stays in the alert.
+  const nameMissing = validation === NAME_REQUIRED && !name.trim();
   const fe = (k: string) => serverFields[k] ?? null;
   // Typing in a field the server refused clears its word there: the new value hasn't been judged (F21-7).
   const edit = (k: string, set: (v: string) => void) => (e: { target: { value: string } }) => {
@@ -113,7 +115,7 @@ export function SupplierForm({ initial, onCancel, onSaved, onError, onSuccess }:
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Field label="Name" htmlFor="sup-name" required className="sm:col-span-2" error={nameMissing ? validation : fe('name')}>
+        <Field label="Name" htmlFor="sup-name" required className="sm:col-span-2" error={nameMissing ? NAME_REQUIRED : fe('name')}>
           <Input id="sup-name" value={name} onChange={edit('name', setName)} required invalid={nameMissing || !!fe('name')} />
         </Field>
         <Field label="Vendor code" htmlFor="sup-code" help="e.g. V001" error={fe('vendorCode')}>
