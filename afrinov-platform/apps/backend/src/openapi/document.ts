@@ -217,7 +217,8 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/users/lookup', tag: 'Users', summary: 'Id and name of active users, for pickers',
     description: 'With forRecipient (a recipient id, or new), only the accounts a recipient may be linked to: none linked to another recipient, '
-      + 'and each holding a role besides Admin and Client (F20-7).',
+      + 'none holding Admin or Client, and each holding another role (F20-7). With a recipient id, the account already linked to it is listed too, '
+      + 'whatever its roles, so a form shows what is saved.',
     query: lookupQuerySchema, permissions: [P.ViewUsers], errors: [400],
   },
   { method: 'get', path: '/users/:id', tag: 'Users', summary: 'Get a user', permissions: [P.ManageUsers], errors: [404] },
@@ -1338,7 +1339,7 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/recipients', tag: 'Recipients', summary: 'List the people and places stock is issued to',
     description: 'Workers, machines, client sites and contractors. Any signed-in user can read the list. q finds a name or notes. '
-      + 'Each carries toolsOut and toolsOverdue. pinSet and pinLocked go to whoever issues or lends (or keeps Recipients); '
+      + 'Each carries toolsOut: [{ unit, out, overdue }], one per unit, never added across units. pinSet and pinLocked go to whoever issues or lends (or keeps Recipients); '
       + 'pinFailedTries, pinSetAt, pinLockedAt and pinUnlocks30d only to manage:recipients.',
     query: listRecipientsQuerySchema, errors: [400],
   },
@@ -1352,8 +1353,9 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'patch', path: '/recipients/:id', tag: 'Recipients', summary: 'Update or deactivate a recipient',
     description: 'Recipients are deactivated, never deleted, so issue history keeps its names. userId null unlinks the account; '
-      + 'a machine or site loses its link. Refused with 409 (details.confirm TOOLS_OUT, with the tools) to deactivate someone with tools out '
-      + 'unless confirmToolsOut, and (DROP_PERSON) to make a person with a PIN, trade or account a machine or site unless confirmDropPerson.',
+      + 'a machine or site loses its link. Refused with 409 CONFLICT, details { confirm: \'TOOLS_OUT\', tools }, to deactivate someone with tools out '
+      + 'unless confirmToolsOut, and with details { confirm: \'DROP_PERSON\', drops } to make a person with a PIN, trade or account a machine or site '
+      + 'unless confirmDropPerson. An account holding Admin or Client is refused (400).',
     permissions: [P.ManageRecipients], body: updateRecipientSchema, errors: [400, 404, 409],
   },
   {

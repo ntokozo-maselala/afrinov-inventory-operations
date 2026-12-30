@@ -2308,7 +2308,7 @@ function route(method: string, path: string, body?: unknown): unknown {
         && (!q || r.name.toLowerCase().includes(q) || (r.notes ?? '').toLowerCase().includes(q)))
       .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name))
       // The demo's one user is an Admin, so sees every PIN field (F20-5); tools out for everyone (F20-3).
-      .map((r) => ({ ...r, ...mockPinFields(r.id), toolsOut: out.get(r.id)?.out ?? 0, toolsOverdue: out.get(r.id)?.overdue ?? 0 }));
+      .map((r) => ({ ...r, ...mockPinFields(r.id), toolsOut: out.get(r.id) ?? [] }));
   }
   if (method === 'POST' && p === '/recipients') {
     const b = (body as { name?: string; type?: MockRecipient['type']; notes?: string }) ?? {};
@@ -2323,11 +2323,9 @@ function route(method: string, path: string, body?: unknown): unknown {
     const r = state.recipients.find((x) => x.id === p.slice('/recipients/'.length));
     if (!r) throw err('NOT_FOUND', 'Recipient not found');
     const b = (body as Partial<MockRecipient>) ?? {};
-    if (b.name !== undefined) {
-      const name = b.name.trim().replace(/\s+/g, ' ');
-      if (state.recipients.some((x) => x.id !== r.id && x.name.toLowerCase() === name.toLowerCase())) throw err('CONFLICT', `A recipient named "${name}" already exists`);
-      r.name = name;
-    }
+    // Every check before anything changes, so a refused save changes nothing.
+    const name = b.name !== undefined ? b.name.trim().replace(/\s+/g, ' ') : undefined;
+    if (name !== undefined && state.recipients.some((x) => x.id !== r.id && x.name.toLowerCase() === name.toLowerCase())) throw err('CONFLICT', `A recipient named "${name}" already exists`);
     const confirm = (body as { confirmToolsOut?: boolean; confirmDropPerson?: boolean }) ?? {};
     // As the server: a person made a machine or site loses their PIN, said first (F20-2).
     const person = (t: string) => t === 'WORKER' || t === 'CONTRACTOR';
@@ -2337,8 +2335,10 @@ function route(method: string, path: string, body?: unknown): unknown {
     // And someone with tools out is deactivated only once that is confirmed (F20-1).
     const held = mockToolsOut().get(r.id);
     if (b.active === false && r.active && held && !confirm.confirmToolsOut) {
-      throw err('CONFLICT', `${r.name} still has ${held.out} tool${held.out === 1 ? '' : 's'} out${held.overdue ? `, ${held.overdue} overdue` : ''}. Check them in first, or confirm to deactivate anyway: they stay on loan to ${r.name} until they come back.`, { confirm: 'TOOLS_OUT' });
+      const late = held.reduce((a, u) => a + u.overdue, 0);
+      throw err('CONFLICT', `${r.name} still has tools out${late ? `, ${late} overdue` : ''}. Check them in first, or confirm to deactivate anyway: they stay on loan to ${r.name} until they come back.`, { confirm: 'TOOLS_OUT' });
     }
+    if (name !== undefined) r.name = name;
     if (b.type !== undefined) {
       if (!person(b.type)) mockClearPin(r.id);
       r.type = b.type;
@@ -2618,7 +2618,7 @@ function route(method: string, path: string, body?: unknown): unknown {
     return mockUsersApi.list();
   }
   if (method === 'GET' && p === '/users/lookup') {
-    return mockUsersApi.listForLookup();
+    return mockUsersApi.listForLookup(qs.forRecipient);
   }
   if (method === 'GET' && p.startsWith('/users/') && p.split('/').length === 3) {
     const id = p.slice('/users/'.length);
@@ -3228,13 +3228,18 @@ function handleToolRepairWriteOff(id: string, b: { note?: string }) {
   return { id, status: 'POSTED' as const, transactionId };
 }
 
-/** Tools each recipient still has out, and how many are overdue, from the Tools list (F20-3). */
-function mockToolsOut(): Map<string, { out: number; overdue: number }> {
-  const out = new Map<string, { out: number; overdue: number }>();
-  for (const l of listTools().flatMap((t) => t.loans)) {
-    if (!l.recipientId) continue;
-    const had = out.get(l.recipientId) ?? { out: 0, overdue: 0 };
-    out.set(l.recipientId, { out: had.out + Number(l.out), overdue: had.overdue + (l.overdue ? Number(l.out) : 0) });
+/** Tools each recipient still has out, and how much is overdue, unit by unit, from the Tools list (F20-3). */
+function mockToolsOut(): Map<string, Array<{ unit: string; out: number; overdue: number }>> {
+  const out = new Map<string, Array<{ unit: string; out: number; overdue: number }>>();
+  for (const t of listTools()) {
+    for (const l of t.loans) {
+      if (!l.recipientId) continue;
+      const units = out.get(l.recipientId) ?? [];
+      const had = units.find((u) => u.unit === t.unitOfMeasure) ?? units[units.push({ unit: t.unitOfMeasure, out: 0, overdue: 0 }) - 1]!;
+      had.out += Number(l.out);
+      if (l.overdue) had.overdue += Number(l.out);
+      out.set(l.recipientId, units);
+    }
   }
   return out;
 }
@@ -4378,8 +4383,16 @@ function recordAudit(action: string, entityId: string, before: unknown, after: u
 
 const mockUsersApi = {
   list(): MockAdminUser[] { return mockUsers; },
-  listForLookup(): Array<{ id: string; name: string }> {
-    return mockUsers.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }));
+  // As the server (F20-7): with forRecipient, only accounts a recipient may be linked to.
+  listForLookup(forRecipient?: string): Array<{ id: string; name: string }> {
+    const linkedTo = (u: MockAdminUser) => state.recipients.find((r) => (r as { userId?: string | null }).userId === u.id);
+    const linkable = (u: MockAdminUser) => {
+      const roles = u.roles.map((r) => r.role.name as string);
+      const own = linkedTo(u);
+      if (own) return own.id === forRecipient;
+      return roles.length > 0 && !roles.includes('ADMIN') && !roles.includes('CLIENT');
+    };
+    return mockUsers.filter((u) => u.active && (!forRecipient || linkable(u))).map((u) => ({ id: u.id, name: u.name }));
   },
   create(b: { email: string; name: string; password: string; roleNames: string[] }): MockAdminUser {
     if (mockUsers.some((u) => u.email.toLowerCase() === b.email.toLowerCase())) {

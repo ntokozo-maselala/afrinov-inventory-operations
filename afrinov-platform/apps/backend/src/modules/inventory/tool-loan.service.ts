@@ -254,7 +254,7 @@ async function overdueLoansOf(tx: Tx, recipientId: string, today: string, terms:
 }
 
 /** A tool someone still has out, as Recipients names it (F20-1). */
-export interface ToolOut { sku: string; name: string; out: number; dueOn: string; daysLate: number }
+export interface ToolOut { sku: string; name: string; out: number; unit: string; dueOn: string; daysLate: number }
 
 /**
  * The tools each recipient still has out, counted as the Tools page counts
@@ -271,7 +271,7 @@ export async function toolsOutByRecipient(
   if (recipientIds && recipientIds.length === 0) return new Map();
   const loans = await db.inventoryTransaction.findMany({
     where: { type: InventoryTransactionType.LOAN, recipientId: recipientIds ? { in: recipientIds } : { not: null } },
-    include: { material: { select: { sku: true, name: true } }, loanExtensions: CHANGES },
+    include: { material: { select: { sku: true, name: true, unitOfMeasure: true } }, loanExtensions: CHANGES },
     orderBy: [{ postedAt: 'asc' }, { id: 'asc' }],
   });
   if (loans.length === 0) return new Map();
@@ -283,7 +283,7 @@ export async function toolsOutByRecipient(
     if (!out.gt(0) || !l.recipientId) continue;
     const dueOn = dueOf(l, terms);
     const { daysLate } = loanState(dueOn, today, terms);
-    byRecipient.set(l.recipientId, [...(byRecipient.get(l.recipientId) ?? []), { sku: l.material.sku, name: l.material.name, out: out.toNumber(), dueOn, daysLate }]);
+    byRecipient.set(l.recipientId, [...(byRecipient.get(l.recipientId) ?? []), { sku: l.material.sku, name: l.material.name, out: out.toNumber(), unit: l.material.unitOfMeasure, dueOn, daysLate }]);
   }
   return byRecipient;
 }

@@ -43,10 +43,15 @@ export interface Recipient {
   /** A worker's or contractor's trade, from Labour rates (ADR-060): prices their hours on a project. */
   labourRateId?: string | null;
   labourRate?: { id: string; role: string; active?: boolean } | null;
-  /** Tools they still have out, and how many of those are overdue, counted on the server for every reader (F20-3). */
-  toolsOut?: number;
-  toolsOverdue?: number;
+  /**
+   * Tools they still have out, and how much of that is overdue, counted on the
+   * server for every reader (F20-3): one entry per unit, so a cable in metres
+   * never adds to drills counted each.
+   */
+  toolsOut?: ToolsOutInUnit[];
 }
+
+export interface ToolsOutInUnit { unit: string; out: number; overdue: number }
 
 export const RECIPIENT_TYPE_LABEL: Record<RecipientType, string> = {
   WORKER: 'Worker',
@@ -62,7 +67,11 @@ const TYPE_TONE: Record<RecipientType, 'brand' | 'info' | 'warning' | 'neutral'>
   CONTRACTOR: 'warning',
 };
 
-const isType = (v: string): v is RecipientType => v in RECIPIENT_TYPE_LABEL;
+// Its own keys only: `in` would take ?type=toString.
+const isType = (v: string): v is RecipientType => Object.prototype.hasOwnProperty.call(RECIPIENT_TYPE_LABEL, v);
+/** "2", or "12.5 m" for a tool kept in a measured unit. */
+const amount = (n: number, unit: string) => (unit === 'each' ? String(n) : `${n} ${unit}`);
+const toolsOf = (r: Recipient) => r.toolsOut ?? [];
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const listOf = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 
@@ -77,9 +86,11 @@ export function personDetailsOf(r: Recipient): string[] {
 
 /** Why deactivating someone with tools out is asked first (F20-1). */
 function toolsOutWarning(r: Recipient): string {
-  const out = r.toolsOut ?? 0;
-  const late = r.toolsOverdue ?? 0;
-  return `${r.name} still has ${plural(out, 'tool')} out${late > 0 ? `, ${late} overdue` : ''}. Check ${out === 1 ? 'it' : 'them'} in first if you can. `
+  const tools = toolsOf(r);
+  const counted = tools.length === 1 && tools[0]!.unit === 'each' ? tools[0]!.out : null;
+  const out = tools.map((t) => (t.unit === 'each' ? plural(t.out, 'tool') : `${amount(t.out, t.unit)} of tools`)).join(' and ');
+  const late = tools.filter((t) => t.overdue > 0).map((t) => amount(t.overdue, t.unit)).join(' and ');
+  return `${r.name} still has ${out} out${late ? `, ${late} overdue` : ''}. Check ${counted === 1 ? 'it' : 'them'} in first if you can. `
     + `Once deactivated, nothing more can be issued or lent to them; the tools stay on loan to them, and their row stays on this list until the tools come back.`;
 }
 
@@ -119,7 +130,7 @@ export function Recipients() {
   const needle = q.trim().toLowerCase();
   const filtered = all.filter((r) => {
     // Someone inactive who still has tools out stays in view, so the tools aren't forgotten (F20-1).
-    if (!showInactive && !r.active && !(r.toolsOut ?? 0)) return false;
+    if (!showInactive && !r.active && toolsOf(r).length === 0) return false;
     if (type && r.type !== type) return false;
     // A name, or the notes, where an employee number is kept (F20-6).
     return !needle || r.name.toLowerCase().includes(needle) || (r.notes ?? '').toLowerCase().includes(needle);
@@ -144,7 +155,7 @@ export function Recipients() {
   }
 
   function deactivate(r: Recipient) {
-    if ((r.toolsOut ?? 0) > 0) setDeactivating({ recipient: r, message: toolsOutWarning(r) });
+    if (toolsOf(r).length > 0) setDeactivating({ recipient: r, message: toolsOutWarning(r) });
     else void setActive(r, false);
   }
 
@@ -322,14 +333,16 @@ function columns({ canManage, canReturn, canSetTrade, seesPins, seesReports, bus
       // Counted on the server, so every reader sees them; the link only for those who can open Tools (F20-3).
       key: 'tools', header: 'Tools out', align: 'right' as const, width: '7rem',
       render: (r) => {
-        const out = r.toolsOut ?? 0;
-        if (out === 0) return <span className="text-surface-300">—</span>;
+        const tools = toolsOf(r);
+        if (tools.length === 0) return <span className="text-surface-300">—</span>;
+        const out = tools.map((t) => amount(t.out, t.unit)).join(' + ');
+        const late = tools.filter((t) => t.overdue > 0).map((t) => amount(t.overdue, t.unit)).join(' + ');
         return (
           <div>
             {seesReports
               ? <Link to={`/tools?q=${encodeURIComponent(r.name)}`} className="btn-link font-mono">{out}</Link>
               : <span className="font-mono">{out}</span>}
-            {(r.toolsOverdue ?? 0) > 0 && <div className="text-xs font-medium text-danger-600">{r.toolsOverdue} overdue</div>}
+            {late && <div className="text-xs font-medium text-danger-600">{late} overdue</div>}
           </div>
         );
       },
@@ -429,8 +442,11 @@ function RecipientForm({ initial, onCancel, onSaved }: {
   const accounts = useApi<Array<{ id: string; name: string }>>(`/users/lookup?forRecipient=${encodeURIComponent(initial?.id ?? 'new')}`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What the server named, when it saw more than this form did (a PIN set meanwhile).
+  const [serverDrops, setServerDrops] = useState<string[] | null>(null);
   // A person made a machine or site loses these, and changing back won't bring them back (F20-2).
-  const drops = initial && holdsPin(initial.type) && !holdsPin(type) ? personDetailsOf(initial) : [];
+  const leaving = !!initial && holdsPin(initial.type) && !holdsPin(type);
+  const drops = leaving ? (serverDrops ?? personDetailsOf(initial)) : [];
   const first = initial?.name.split(' ')[0] ?? '';
 
   async function submit(e: React.FormEvent) {
@@ -453,7 +469,11 @@ function RecipientForm({ initial, onCancel, onSaved }: {
       else await api.post('/recipients', body);
       onSaved(name.trim());
     } catch (err) {
-      setError((err as ApiError).message);
+      const e = err as ApiError;
+      const named = e.details?.confirm === 'DROP_PERSON' && Array.isArray(e.details.drops) ? (e.details.drops as string[]) : null;
+      // A PIN, trade or account given meanwhile: show what goes now, and the next save confirms it.
+      if (named && leaving) { setServerDrops(named); setError(null); }
+      else setError(e.message);
     } finally {
       setBusy(false);
     }
@@ -473,7 +493,7 @@ function RecipientForm({ initial, onCancel, onSaved }: {
           ? 'Add each person who collects as their own contractor, e.g. “Sipho (KTS)”, so each has their own PIN. Set the company itself up as a Site: whoever collects for it is named.'
           : 'Worker, machine, client site or contractor.'}
       >
-        <Select id="rcp-type" value={type} onChange={(e) => setType(e.target.value as RecipientType)}>
+        <Select id="rcp-type" value={type} onChange={(e) => { setType(e.target.value as RecipientType); setServerDrops(null); }}>
           {(Object.keys(RECIPIENT_TYPE_LABEL) as RecipientType[]).map((t) => <option key={t} value={t}>{RECIPIENT_TYPE_LABEL[t]}</option>)}
         </Select>
       </Field>

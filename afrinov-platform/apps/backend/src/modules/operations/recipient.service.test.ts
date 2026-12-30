@@ -8,8 +8,10 @@ type Recipient = {
 };
 type AuditRow = { actorId: string; action: string; entityType: string; entityId: string; before?: unknown; after?: unknown };
 
-type ToolOut = { sku: string; name: string; out: number; dueOn: string; daysLate: number };
-const db = { recipients: new Map<string, Recipient>(), audit: [] as AuditRow[], tools: new Map<string, ToolOut[]>() };
+type ToolOut = { sku: string; name: string; out: number; unit: string; dueOn: string; daysLate: number };
+// calls: the row holds taken and the tool counts read, in order, with whether each count was read in the transaction.
+const db = { recipients: new Map<string, Recipient>(), audit: [] as AuditRow[], tools: new Map<string, ToolOut[]>(), calls: [] as string[] };
+const TX = Symbol('transaction');
 let seq = 0;
 
 type NameFilter = { equals?: string; contains?: string; mode?: string };
@@ -24,7 +26,7 @@ function makePrisma(): unknown {
   const tx = {
     // The row hold a PIN change takes, and a deactivation's.
     $queryRaw: async () => [],
-    $executeRaw: async () => 0,
+    $executeRaw: async () => { db.calls.push('hold'); return 0; },
     recipient: {
       findUnique: async ({ where }: { where: { id: string } }) => db.recipients.get(where.id) ?? null,
       findFirst: async ({ where }: { where: { name: NameFilter; NOT?: { id: string } } }) =>
@@ -59,13 +61,17 @@ function makePrisma(): unknown {
         .map(([entityId, n]) => ({ entityId, _count: { _all: n } })),
     },
   };
-  return { ...tx, $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) };
+  const inTx = { ...tx, [TX]: true };
+  return { ...tx, $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(inTx) };
 }
 
 vi.mock('../../shared/db.js', () => ({ get prisma() { return makePrisma(); } }));
 // The tools each recipient has out, as the Tools page counts them (tool-loan.service.ts, its own tests).
 vi.mock('../inventory/tool-loan.service.js', () => ({
-  toolsOutByRecipient: async (ids?: string[]) => new Map([...db.tools].filter(([id]) => !ids || ids.includes(id))),
+  toolsOutByRecipient: async (ids?: string[], given?: Record<symbol, unknown>) => {
+    db.calls.push(given?.[TX] ? 'count in transaction' : 'count');
+    return new Map([...db.tools].filter(([id]) => !ids || ids.includes(id)));
+  },
 }));
 
 const { RecipientService } = await import('./recipient.service.js');
@@ -74,6 +80,7 @@ beforeEach(() => {
   db.recipients.clear();
   db.audit.length = 0;
   db.tools.clear();
+  db.calls.length = 0;
   seq = 0;
 });
 
@@ -200,30 +207,45 @@ describe('RecipientService counter PINs (ADR-034)', () => {
 });
 
 describe('RecipientService: Feature 20 review', () => {
-  const grinder: ToolOut = { sku: 'GR-01', name: 'Angle grinder', out: 1, dueOn: '2026-12-20', daysLate: 4 };
-  const drill: ToolOut = { sku: 'DR-02', name: 'Drill', out: 2, dueOn: '2027-01-05', daysLate: 0 };
+  const grinder: ToolOut = { sku: 'GR-01', name: 'Angle grinder', out: 1, unit: 'each', dueOn: '2026-12-20', daysLate: 4 };
+  const drill: ToolOut = { sku: 'DR-02', name: 'Drill', out: 2, unit: 'each', dueOn: '2027-01-05', daysLate: 0 };
+  const cable: ToolOut = { sku: 'EX-03', name: 'Extension cable', out: 12.5, unit: 'm', dueOn: '2027-01-05', daysLate: 0 };
 
   it('refuses to deactivate someone with tools out until it is confirmed, naming the tools (F20-1)', async () => {
     const r = (await RecipientService.create({ name: 'Thandiwe Mabaso', type: 'WORKER' }, 'admin'))!;
-    db.tools.set(r.id, [grinder, drill]);
+    db.tools.set(r.id, [grinder, drill, cable]);
     await expect(RecipientService.update({ id: r.id, active: false }, 'admin')).rejects.toMatchObject({
       code: 'CONFLICT',
-      message: 'Thandiwe Mabaso still has 3 tools out, 1 overdue: GR-01 Angle grinder (4 days late); DR-02 Drill ×2. Check them in first, or confirm to deactivate anyway: they stay on loan to Thandiwe Mabaso until they come back.',
-      details: { confirm: 'TOOLS_OUT', tools: [grinder, drill] },
+      message: 'Thandiwe Mabaso still has tools out, 1 overdue: GR-01 Angle grinder (4 days late); DR-02 Drill ×2; EX-03 Extension cable 12.5 m. Check them in first, or confirm to deactivate anyway: they stay on loan to Thandiwe Mabaso until they come back.',
+      details: { confirm: 'TOOLS_OUT', tools: [grinder, drill, cable] },
     });
+    // Counted in the transaction, after the row is held.
+    expect(db.calls).toEqual(['hold', 'count in transaction']);
     expect(db.recipients.get(r.id)!.active).toBe(true);
     await RecipientService.update({ id: r.id, active: false, confirmToolsOut: true }, 'admin');
     expect(db.recipients.get(r.id)!.active).toBe(false);
-    expect(db.audit.at(-1)).toMatchObject({ action: 'UPDATE', after: expect.objectContaining({ active: false, toolsOutAtDeactivation: 3 }) });
+    expect(db.audit.at(-1)).toMatchObject({ action: 'UPDATE', after: expect.objectContaining({
+      active: false, toolsOutAtDeactivation: [{ unit: 'each', out: 3, overdue: 1 }, { unit: 'm', out: 12.5, overdue: 0 }],
+    }) });
+  });
+
+  it('reads whether they are active again under the hold, so a stale reading skips nothing (F20-1)', async () => {
+    const r = (await RecipientService.create({ name: 'Already Gone', type: 'WORKER' }, 'admin'))!;
+    db.recipients.set(r.id, { ...db.recipients.get(r.id)!, active: false });
+    db.tools.set(r.id, [grinder]);
+    // Already inactive: nothing to confirm, and no count needed.
+    await RecipientService.update({ id: r.id, active: false }, 'admin');
+    expect(db.calls).toEqual(['hold']);
   });
 
   it('counts each recipient’s tools out and overdue for every reader (F20-3)', async () => {
     const r = (await RecipientService.create({ name: 'Musa Ngcobo', type: 'CONTRACTOR' }, 'admin'))!;
     await RecipientService.create({ name: 'Forklift', type: 'MACHINE' }, 'admin');
-    db.tools.set(r.id, [grinder, drill]);
+    db.tools.set(r.id, [grinder, drill, cable]);
     const rows = await RecipientService.list({}, { store: false, counter: false });
-    expect(rows.find((x) => x.name === 'Musa Ngcobo')).toMatchObject({ toolsOut: 3, toolsOverdue: 1 });
-    expect(rows.find((x) => x.name === 'Forklift')).toMatchObject({ toolsOut: 0, toolsOverdue: 0 });
+    // Unit by unit: metres never add to counted tools.
+    expect(rows.find((x) => x.name === 'Musa Ngcobo')?.toolsOut).toEqual([{ unit: 'each', out: 3, overdue: 1 }, { unit: 'm', out: 12.5, overdue: 0 }]);
+    expect(rows.find((x) => x.name === 'Forklift')?.toolsOut).toEqual([]);
   });
 
   it('shows the PIN state only to the counter, and its wrong tries and unlocks only to the store (F20-5)', async () => {

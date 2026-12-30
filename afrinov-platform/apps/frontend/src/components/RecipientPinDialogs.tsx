@@ -13,7 +13,7 @@ import { isWeakPin } from '../lib/receipts';
 
 interface Who { id: string; name: string }
 
-/** Why a PIN is refused: every kind isWeakPin and the server refuse. */
+/** The copy shown when isWeakPin refuses a PIN, naming every kind the server refuses too (F20-10). */
 export const WEAK_PIN_TEXT = 'That PIN is too easy to guess. Choose one that is not a run like 1234, the same digit repeated, or a pair repeated like 1212.';
 
 export function SetPinDialog({ recipient, onClose, onSaved }: { recipient: Who; onClose: () => void; onSaved: () => void }) {

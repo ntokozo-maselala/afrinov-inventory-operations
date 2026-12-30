@@ -49,12 +49,10 @@ export const resetPinSchema = z.object({
 
 /** What this reader may see of each recipient's PIN (F20-5). */
 async function viewerOf(req: Parameters<typeof userHasPermission>[0]): Promise<RecipientViewer> {
-  const [store, issues, lends] = await Promise.all([
-    userHasPermission(req, PermissionCode.ManageRecipients),
-    userHasPermission(req, PermissionCode.IssueInventory),
-    userHasPermission(req, PermissionCode.CheckOutTool),
-  ]);
-  return { store, counter: store || issues || lends };
+  // One after another, so the first fills the request's permission cache for the rest.
+  const store = await userHasPermission(req, PermissionCode.ManageRecipients);
+  const counter = store || (await userHasPermission(req, PermissionCode.IssueInventory)) || (await userHasPermission(req, PermissionCode.CheckOutTool));
+  return { store, counter };
 }
 
 function actorId(req: unknown): string {

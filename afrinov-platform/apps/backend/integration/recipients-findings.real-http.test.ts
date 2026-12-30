@@ -9,7 +9,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { ADMIN_EMAIL, client, login, prisma, requireAdminPassword, runId, startServer, workshopManager, type TestServer } from './helpers.js';
 
 type ErrorBody = { error: { code: string; message: string; details?: { confirm?: string; tools?: Array<{ sku: string; out: number; daysLate: number }>; drops?: string[] } } };
-type Row = { id: string; name: string; toolsOut: number; toolsOverdue: number; labourRate?: { role: string; active: boolean } | null } & Record<string, unknown>;
+type Row = { id: string; name: string; toolsOut: Array<{ unit: string; out: number; overdue: number }>; labourRate?: { role: string; active: boolean } | null } & Record<string, unknown>;
 
 const PIN_KEYS = ['pinSet', 'pinLocked', 'pinFailedTries', 'pinSetAt', 'pinLockedAt', 'pinUnlocks30d'];
 const pinKeysOf = (o: object) => PIN_KEYS.filter((k) => k in o);
@@ -21,10 +21,10 @@ describe('Recipients: the Feature 20 findings over real HTTP', () => {
   let location: string;
   let users = 0;
 
-  async function asRole(role: string) {
+  async function asRole(role: string, ...more: string[]) {
     const email = `it-${role.toLowerCase()}-rcp-${++users}-${run}@example.com`;
     const password = `${role.toLowerCase()}-${run}-pass`;
-    const made = await api<{ id: string }>('POST', '/users', { email, name: `IT ${role} rcp ${users} ${run}`, password, roleNames: [role], mustChangePassword: false });
+    const made = await api<{ id: string }>('POST', '/users', { email, name: `IT ${role} rcp ${users} ${run}`, password, roleNames: [role, ...more], mustChangePassword: false });
     expect(made.status).toBe(201);
     return { api: client(server.port, await login(server.port, email, password)), id: made.body.id };
   }
@@ -67,14 +67,14 @@ describe('Recipients: the Feature 20 findings over real HTTP', () => {
 
     const refused = await api<ErrorBody>('PATCH', `/recipients/${worker}`, { active: false });
     expect(refused.status).toBe(409);
-    expect(refused.body.error.message).toMatch(new RegExp(`still has 1 tool out, 1 overdue: IT-RF-GRINDER-${run} GRINDER ${run} \\(\\d+ days late\\)`));
+    expect(refused.body.error.message).toMatch(new RegExp(`still has a tool out, 1 overdue: IT-RF-GRINDER-${run} GRINDER ${run} \\(\\d+ days late\\)`));
     expect(refused.body.error.details).toMatchObject({ confirm: 'TOOLS_OUT', tools: [{ sku: `IT-RF-GRINDER-${run}`, out: 1 }] });
     expect((await prisma.recipient.findUniqueOrThrow({ where: { id: worker } })).active).toBe(true);
 
     expect((await api('PATCH', `/recipients/${worker}`, { active: false, confirmToolsOut: true })).status).toBe(200);
     expect((await prisma.recipient.findUniqueOrThrow({ where: { id: worker } })).active).toBe(false);
     const audit = await prisma.auditLogEntry.findFirstOrThrow({ where: { entityType: 'Recipient', entityId: worker, action: 'UPDATE' }, orderBy: { createdAt: 'desc' } });
-    expect(audit.after).toMatchObject({ active: false, toolsOutAtDeactivation: 1 });
+    expect(audit.after).toMatchObject({ active: false, toolsOutAtDeactivation: [{ unit: 'each', out: 1, overdue: 1 }] });
     // The tool can still come back.
     expect((await api('POST', '/tools/check-in', { lines: [{ loanId, quantity: 1, condition: 'GOOD' }] })).status).toBe(201);
   });
@@ -117,7 +117,7 @@ describe('Recipients: the Feature 20 findings over real HTTP', () => {
 
     const hr = await asRole('HR');
     const seen = await rowOf(hr.api, worker);
-    expect(seen).toMatchObject({ toolsOut: 2, toolsOverdue: 0 });
+    expect(seen.toolsOut).toEqual([{ unit: 'each', out: 2, overdue: 0 }]);
     expect(pinKeysOf(seen)).toEqual([]);
     expect(pinKeysOf((await hr.api<Row>('GET', `/recipients/${worker}`)).body)).toEqual([]);
 
@@ -148,12 +148,20 @@ describe('Recipients: the Feature 20 findings over real HTTP', () => {
     const linked = await asRole('TECHNICIAN');
     const free = await asRole('TECHNICIAN');
     const adminOnly = await asRole('ADMIN');
+    const adminToo = await asRole('TECHNICIAN', 'ADMIN');
     const holder = await recipient('IT Rcp Linked', { userId: linked.id });
 
     const forNew = (await api<Array<{ id: string }>>('GET', '/users/lookup?forRecipient=new')).body.map((u) => u.id);
     expect(forNew).toContain(free.id);
     expect(forNew).not.toContain(linked.id);
     expect(forNew).not.toContain(adminOnly.id);
+    expect(forNew).not.toContain(adminToo.id);
+    // Linking checks the same rule, so the API can't do what the picker won't.
+    for (const account of [adminOnly, adminToo]) {
+      const refused = await api<ErrorBody>('POST', '/recipients', { name: `IT Rcp Admin link ${account.id} ${run}`, type: 'WORKER', userId: account.id });
+      expect(refused.status).toBe(400);
+      expect(refused.body.error.message).toMatch(/an Admin’s or a client’s/);
+    }
     const forHolder = (await api<Array<{ id: string }>>('GET', `/users/lookup?forRecipient=${holder}`)).body.map((u) => u.id);
     expect(forHolder).toContain(linked.id);
     // Unchanged without it, for the other pickers.

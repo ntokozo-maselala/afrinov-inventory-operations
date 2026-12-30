@@ -2,7 +2,7 @@
 // the store controller resets or unlocks it.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 
 const { mockGet, mockPost, mockPut, mockPatch, auth } = vi.hoisted(() => ({
   mockGet: vi.fn(), mockPost: vi.fn(), mockPut: vi.fn(), mockPatch: vi.fn(), auth: { roles: ['STORE_CONTROLLER'] },
@@ -22,8 +22,14 @@ const LIST = [
   { id: 'r-3', name: 'Forklift 3', type: 'MACHINE', active: true },
 ];
 
+/** The address as the page leaves it, so a test can see what a reload would keep. */
+function Address() {
+  const { search } = useLocation();
+  return <output aria-label="address">{search}</output>;
+}
+
 function renderPage(path = '/recipients', first = 'Lerato Dube') {
-  render(<MemoryRouter initialEntries={[path]}><ToastProvider><Recipients /></ToastProvider></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[path]}><ToastProvider><Recipients /><Address /></ToastProvider></MemoryRouter>);
   return screen.findByText(first);
 }
 const rowOf = (name: string) => screen.getByText(name).closest('tr')!;
@@ -59,10 +65,13 @@ describe('Recipients counter PINs', () => {
     await renderPage();
     fireEvent.click(within(rowOf('Lerato Dube')).getByRole('button', { name: 'Set PIN' }));
     expect(screen.getByRole('dialog', { name: 'Lerato, choose a PIN' })).toBeInTheDocument();
-    type('1234');
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    // Every kind refused, repeated pairs included (F20-10).
-    expect(screen.getByText('That PIN is too easy to guess. Choose one that is not a run like 1234, the same digit repeated, or a pair repeated like 1212.')).toBeInTheDocument();
+    // Every kind refused, a run, one digit repeated and a pair repeated, with one message naming all three (F20-10).
+    for (const easy of ['1234', '0000', '1212']) {
+      type(easy);
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      expect(screen.getByText('That PIN is too easy to guess. Choose one that is not a run like 1234, the same digit repeated, or a pair repeated like 1212.')).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Lerato, choose a PIN' })).toBeInTheDocument();
+    }
     type('4719');
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('dialog', { name: 'Enter it again' })).toBeInTheDocument();
@@ -95,13 +104,14 @@ describe('Recipients counter PINs', () => {
 // The Feature 20 review: F20-1 to F20-9 on the page (F20-10 above).
 describe('Recipients, as reviewed in Feature 20', () => {
   const PEOPLE = [
-    { id: 'p-1', name: 'Thandiwe Mabaso', type: 'WORKER', active: true, notes: 'Employee 1057', pinSet: true, pinLocked: false, toolsOut: 1, toolsOverdue: 1,
-      labourRateId: 'lr-w', labourRate: { id: 'lr-w', role: 'Welder', active: true } },
-    { id: 'p-2', name: 'Sipho Mokoena', type: 'WORKER', active: true, notes: 'Employee 1042', pinSet: true, pinLocked: false, toolsOut: 0, toolsOverdue: 0, userId: 'u-sipho' },
-    { id: 'p-3', name: 'Musa Ngcobo (KTS Rigging)', type: 'CONTRACTOR', active: true, pinSet: true, pinLocked: false, toolsOut: 2, toolsOverdue: 0,
+    { id: 'p-1', name: 'Thandiwe Mabaso', type: 'WORKER', active: true, notes: 'Employee 1057', pinSet: true, pinLocked: false, userId: 'u-thandiwe',
+      toolsOut: [{ unit: 'each', out: 1, overdue: 1 }], labourRateId: 'lr-w', labourRate: { id: 'lr-w', role: 'Welder', active: true } },
+    { id: 'p-2', name: 'Sipho Mokoena', type: 'WORKER', active: true, notes: 'Employee 1042', pinSet: true, pinLocked: false, toolsOut: [], userId: 'u-sipho' },
+    { id: 'p-3', name: 'Musa Ngcobo (KTS Rigging)', type: 'CONTRACTOR', active: true, pinSet: true, pinLocked: false,
+      toolsOut: [{ unit: 'each', out: 2, overdue: 0 }, { unit: 'm', out: 12.5, overdue: 0 }],
       labourRateId: 'lr-r', labourRate: { id: 'lr-r', role: 'Rigger', active: false } },
-    { id: 'p-4', name: 'Pieter van Wyk', type: 'WORKER', active: false, notes: 'Left in November 2026', pinSet: false, pinLocked: false, toolsOut: 0, toolsOverdue: 0 },
-    { id: 'p-5', name: 'Forklift FL-2', type: 'MACHINE', active: true, toolsOut: 0, toolsOverdue: 0 },
+    { id: 'p-4', name: 'Pieter van Wyk', type: 'WORKER', active: false, notes: 'Left in November 2026', pinSet: false, pinLocked: false, toolsOut: [] },
+    { id: 'p-5', name: 'Forklift FL-2', type: 'MACHINE', active: true, toolsOut: [] },
   ];
   const TRADES = [{ id: 'lr-w', role: 'Welder' }, { id: 'lr-f', role: 'Fitter' }];
 
@@ -145,10 +155,30 @@ describe('Recipients, as reviewed in Feature 20', () => {
     fireEvent.click(within(rowOf('Thandiwe Mabaso')).getByRole('button', { name: 'Edit' }));
     const drawer = screen.getByRole('dialog');
     fireEvent.change(within(drawer).getByLabelText(/^Type/), { target: { value: 'MACHINE' } });
-    expect(within(drawer).getByText('This takes away Thandiwe’s counter PIN and trade (Welder)')).toBeInTheDocument();
+    expect(within(drawer).getByText('This takes away Thandiwe’s counter PIN, trade (Welder) and user account')).toBeInTheDocument();
     expect(within(drawer).getByText(/won’t bring them back/)).toBeInTheDocument();
     fireEvent.click(within(drawer).getByRole('button', { name: 'Save as a machine' }));
     await waitFor(() => expect(mockPatch).toHaveBeenCalledWith('/recipients/p-1', expect.objectContaining({ type: 'MACHINE', confirmDropPerson: true })));
+  });
+
+  it('shows what the server says goes when it saw more than the form, and confirms on the next save (F20-2)', async () => {
+    await open();
+    mockPatch.mockRejectedValueOnce({ code: 'CONFLICT', message: 'Saving Pieter…', details: { confirm: 'DROP_PERSON', drops: ['counter PIN'] } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show inactive' }));
+    fireEvent.click(within(rowOf('Pieter van Wyk')).getByRole('button', { name: 'Edit' }));
+    const drawer = screen.getByRole('dialog');
+    fireEvent.change(within(drawer).getByLabelText(/^Type/), { target: { value: 'SITE' } });
+    // Nothing to lose as far as the form knew.
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save changes' }));
+    expect(await within(drawer).findByText('This takes away Pieter’s counter PIN')).toBeInTheDocument();
+    expect(mockPatch).toHaveBeenLastCalledWith('/recipients/p-4', expect.not.objectContaining({ confirmDropPerson: true }));
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save as a site' }));
+    await waitFor(() => expect(mockPatch).toHaveBeenLastCalledWith('/recipients/p-4', expect.objectContaining({ type: 'SITE', confirmDropPerson: true })));
+  });
+
+  it('never adds tools in metres to tools counted each (F20-3)', async () => {
+    await open();
+    expect(within(rowOf('Musa Ngcobo (KTS Rigging)')).getByText('2 + 12.5 m')).toBeInTheDocument();
   });
 
   it('shows HR the tools out with no dead links, and no PIN column (F20-3, F20-5)', async () => {
@@ -188,7 +218,18 @@ describe('Recipients, as reviewed in Feature 20', () => {
     expect(screen.getByText('Sipho Mokoena')).toBeInTheDocument();
     expect(screen.queryByText('Musa Ngcobo (KTS Rigging)')).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Show inactive' })).toBeChecked();
+    // A change goes back into the address, beside what was there.
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'WORKER' } });
+    const kept = () => [...new URLSearchParams(screen.getByRole('status', { name: 'address' }).textContent ?? '')].sort();
+    expect(kept()).toEqual([['inactive', '1'], ['q', '1042'], ['type', 'WORKER']]);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show inactive' }));
+    expect(kept()).toEqual([['q', '1042'], ['type', 'WORKER']]);
   }, 10_000);
+
+  it('ignores a type in the address that is not one, such as toString', async () => {
+    await renderPage('/recipients?type=toString', 'Sipho Mokoena');
+    expect(screen.getByLabelText('Type')).toHaveValue('');
+  });
 
   it('asks only for the accounts this recipient may be linked to (F20-7)', async () => {
     await open();

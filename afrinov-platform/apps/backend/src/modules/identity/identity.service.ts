@@ -188,6 +188,16 @@ export const USER_FIELDS = {
   clientProjects: { select: { projectNumber: true }, orderBy: { projectNumber: 'asc' } },
 } satisfies Prisma.UserSelect;
 
+/**
+ * An account a recipient may be linked to (F20-7): a person at the counter,
+ * holding a workshop or office role and neither Admin (the system's own
+ * accounts and IT) nor Client (a client's person). The picker lists these and
+ * linking checks it (RecipientService).
+ */
+export const LINKABLE_ACCOUNT = {
+  roles: { some: { role: { name: { notIn: ['ADMIN', 'CLIENT'] } } }, none: { role: { name: { in: ['ADMIN', 'CLIENT'] } } } },
+} satisfies Prisma.UserWhereInput;
+
 export const UserService = {
   async list() {
     return prisma.user.findMany({
@@ -197,16 +207,15 @@ export const UserService = {
   },
   /**
    * Active accounts, by name. For a recipient's User account (F20-7), only
-   * those a person at the counter can be: not linked to another recipient
-   * (the one linked to this recipient stays), and holding a role besides
-   * Admin and Client, so the system's own Admin and a client's person aren't
-   * offered.
+   * those that may be linked (LINKABLE_ACCOUNT) and not linked to another
+   * recipient. The account already linked to this recipient is listed too,
+   * whatever its roles, so the form shows what is saved.
    */
   async listForLookup(forRecipient?: string) {
     const linkable: Prisma.UserWhereInput = {
       OR: [
         ...(forRecipient && forRecipient !== 'new' ? [{ recipient: { is: { id: forRecipient } } }] : []),
-        { recipient: { is: null }, roles: { some: { role: { name: { notIn: ['ADMIN', 'CLIENT'] } } } } },
+        { recipient: { is: null }, ...LINKABLE_ACCOUNT },
       ],
     };
     return prisma.user.findMany({
