@@ -181,6 +181,9 @@ describe('Projects: Feature 23 findings', () => {
     page();
     await userEvent.click(within(await row('SAMPLE-832')).getByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText('Client')).toBeDisabled();
+    // Not its manager, so not called one.
+    expect(screen.getByText('You may close this project')).toBeInTheDocument();
+    expect(screen.queryByText('You manage this project')).toBeNull();
     await userEvent.selectOptions(within(screen.getByRole('dialog')).getByLabelText('Status'), 'CANCELLED');
     await userEvent.click(screen.getByRole('button', { name: 'Save project' }));
     await waitFor(() => expect(mockPatch).toHaveBeenCalledWith('/projects/SAMPLE-832', { status: 'CANCELLED' }));

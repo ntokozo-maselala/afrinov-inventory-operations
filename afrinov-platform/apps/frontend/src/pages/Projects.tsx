@@ -190,7 +190,7 @@ function ProjectForm({ initial, canEdit, onCancel, onSaved }: ProjectFormProps) 
         A project groups operational work and ties consumption back to a client job.
       </p>
       {detailsLocked && (
-        <Alert tone="info" title="You manage this project">
+        <Alert tone="info" title={user?.id && initial?.managerId === user.id ? "You manage this project" : "You may close this project"}>
           You complete, cancel or reopen it here. Its details, and who manages it, are kept by those who manage projects and an Admin.
         </Alert>
       )}
