@@ -93,7 +93,7 @@ describe('closing things safely over real HTTP', () => {
     expect(patched.body).toMatchObject({ status: 'COMPLETED', active: false });
     await expect(prisma.project.update({ where: { projectNumber: job }, data: { active: true } })).rejects.toThrow();
     await expect(prisma.project.update({ where: { projectNumber: job }, data: { status: 'FINISHED' } })).rejects.toThrow();
-    const reopened = await api<{ status: string; active: boolean }>('PATCH', `/projects/${job}`, { status: 'ACTIVE' });
+    const reopened = await api<{ status: string; active: boolean }>('PATCH', `/projects/${job}`, { status: 'ACTIVE', reason: 'Cancelled by mistake' });
     expect(reopened.body).toMatchObject({ status: 'ACTIVE', active: true });
   });
 });
