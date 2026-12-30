@@ -164,6 +164,11 @@ describe('Recipients: the Feature 20 findings over real HTTP', () => {
     }
     const forHolder = (await api<Array<{ id: string }>>('GET', `/users/lookup?forRecipient=${holder}`)).body.map((u) => u.id);
     expect(forHolder).toContain(linked.id);
+    // Even once that account is inactive, so the form still shows what is saved.
+    await prisma.user.update({ where: { id: linked.id }, data: { active: false } });
+    expect((await api<Array<{ id: string }>>('GET', `/users/lookup?forRecipient=${holder}`)).body.map((u) => u.id)).toContain(linked.id);
+    expect((await api<Array<{ id: string }>>('GET', '/users/lookup?forRecipient=new')).body.map((u) => u.id)).not.toContain(linked.id);
+    await prisma.user.update({ where: { id: linked.id }, data: { active: true } });
     // Unchanged without it, for the other pickers.
     expect((await api<Array<{ id: string }>>('GET', '/users/lookup')).body.map((u) => u.id)).toEqual(expect.arrayContaining([linked.id, adminOnly.id]));
     expect((await api('GET', '/users/lookup?forRecipient=maybe')).status).toBe(400);

@@ -246,6 +246,9 @@ describe('RecipientService: Feature 20 review', () => {
     // Unit by unit: metres never add to counted tools.
     expect(rows.find((x) => x.name === 'Musa Ngcobo')?.toolsOut).toEqual([{ unit: 'each', out: 3, overdue: 1 }, { unit: 'm', out: 12.5, overdue: 0 }]);
     expect(rows.find((x) => x.name === 'Forklift')?.toolsOut).toEqual([]);
+    // Added as decimals: 0.1 m and 0.2 m are 0.3 m exactly.
+    db.tools.set(r.id, [{ ...cable, out: 0.1 }, { ...cable, out: 0.2, daysLate: 1 }]);
+    expect((await RecipientService.getById(r.id)).toolsOut).toEqual([{ unit: 'm', out: 0.3, overdue: 0.2 }]);
   });
 
   it('shows the PIN state only to the counter, and its wrong tries and unlocks only to the store (F20-5)', async () => {

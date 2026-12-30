@@ -14,6 +14,7 @@ vi.mock('../api/client', () => ({
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { roles: auth.roles } }) }));
 
 const { Recipients } = await import('./Recipients');
+const { formatNumber } = await import('../lib/format');
 const { ToastProvider } = await import('../components/Toast');
 
 const LIST = [
@@ -178,7 +179,7 @@ describe('Recipients, as reviewed in Feature 20', () => {
 
   it('never adds tools in metres to tools counted each (F20-3)', async () => {
     await open();
-    expect(within(rowOf('Musa Ngcobo (KTS Rigging)')).getByText('2 + 12.5 m')).toBeInTheDocument();
+    expect(within(rowOf('Musa Ngcobo (KTS Rigging)')).getByText(`2 + ${formatNumber(12.5)} m`)).toBeInTheDocument();
   });
 
   it('shows HR the tools out with no dead links, and no PIN column (F20-3, F20-5)', async () => {

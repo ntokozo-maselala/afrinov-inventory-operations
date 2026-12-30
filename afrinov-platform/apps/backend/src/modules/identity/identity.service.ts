@@ -208,18 +208,21 @@ export const UserService = {
   /**
    * Active accounts, by name. For a recipient's User account (F20-7), only
    * those that may be linked (LINKABLE_ACCOUNT) and not linked to another
-   * recipient. The account already linked to this recipient is listed too,
-   * whatever its roles, so the form shows what is saved.
+   * recipient, and active. The account already linked to this recipient is
+   * listed too, whatever its roles and even if inactive, so the form shows
+   * what is saved.
    */
   async listForLookup(forRecipient?: string) {
-    const linkable: Prisma.UserWhereInput = {
-      OR: [
-        ...(forRecipient && forRecipient !== 'new' ? [{ recipient: { is: { id: forRecipient } } }] : []),
-        { recipient: { is: null }, ...LINKABLE_ACCOUNT },
-      ],
-    };
+    const where: Prisma.UserWhereInput = forRecipient
+      ? {
+        OR: [
+          ...(forRecipient !== 'new' ? [{ recipient: { is: { id: forRecipient } } }] : []),
+          { active: true, recipient: { is: null }, ...LINKABLE_ACCOUNT },
+        ],
+      }
+      : { active: true };
     return prisma.user.findMany({
-      where: { active: true, ...(forRecipient ? linkable : {}) },
+      where,
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
     });

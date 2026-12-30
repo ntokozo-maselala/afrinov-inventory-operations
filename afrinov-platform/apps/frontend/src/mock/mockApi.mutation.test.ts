@@ -639,6 +639,29 @@ describe('mock API mutation flows', () => {
       expect(await codeOf(api.post('/recipients', { name: 'BUKHO', type: 'CONTRACTOR' }))).toBe('CONFLICT');
     });
 
+    it('keeps a person’s account as the server does, and a refused save changes nothing (F20-2, F20-7)', async () => {
+      const users = await api.get<Array<{ id: string; active: boolean; roles: Array<{ role: { name: string } }> }>>('/users');
+      const names = (u: (typeof users)[number]) => u.roles.map((r) => r.role.name);
+      const worker = users.find((u) => u.active && names(u).length > 0 && !names(u).includes('ADMIN'))!;
+      const admin = users.find((u) => u.active && names(u).includes('ADMIN'))!;
+      expect(await codeOf(api.post('/recipients', { name: 'Admin link', type: 'WORKER', userId: admin.id }))).toBe('VALIDATION_ERROR');
+
+      const r = await api.post<{ id: string; userId: string | null }>('/recipients', { name: 'Linked worker', type: 'WORKER', userId: worker.id });
+      expect(r.userId).toBe(worker.id);
+      const ids = async (q: string) => (await api.get<Array<{ id: string }>>(`/users/lookup?forRecipient=${q}`)).map((u) => u.id);
+      expect(await ids('new')).not.toContain(worker.id);
+      expect(await ids('new')).not.toContain(admin.id);
+      expect(await ids(r.id)).toContain(worker.id);
+
+      // Refused for the account it takes away: the new name isn't kept either.
+      const refused = api.patch(`/recipients/${r.id}`, { name: 'Renamed worker', type: 'MACHINE' });
+      await expect(refused).rejects.toMatchObject({ code: 'CONFLICT', details: { confirm: 'DROP_PERSON', drops: ['user account'] } });
+      const list = async () => (await api.get<Array<{ id: string; name: string; userId?: string | null }>>('/recipients')).find((x) => x.id === r.id)!;
+      expect(await list()).toMatchObject({ name: 'Linked worker', userId: worker.id });
+      await api.patch(`/recipients/${r.id}`, { name: 'Renamed worker', type: 'MACHINE', confirmDropPerson: true });
+      expect(await list()).toMatchObject({ name: 'Renamed worker', type: 'MACHINE', userId: null });
+    });
+
     it('records the recipient on an issue and refuses an inactive one', async () => {
       const transactionId = await issue('mat-1', 'loc-1', 1, 'rcp-1');
       const history = await api.get<Array<{ id: string; recipientName?: string | null }>>('/inventory-transactions?materialId=mat-1');

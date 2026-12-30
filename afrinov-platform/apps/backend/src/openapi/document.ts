@@ -218,7 +218,7 @@ export const OPERATIONS: Operation[] = [
     method: 'get', path: '/users/lookup', tag: 'Users', summary: 'Id and name of active users, for pickers',
     description: 'With forRecipient (a recipient id, or new), only the accounts a recipient may be linked to: none linked to another recipient, '
       + 'none holding Admin or Client, and each holding another role (F20-7). With a recipient id, the account already linked to it is listed too, '
-      + 'whatever its roles, so a form shows what is saved.',
+      + 'whatever its roles and even if inactive, so a form shows what is saved.',
     query: lookupQuerySchema, permissions: [P.ViewUsers], errors: [400],
   },
   { method: 'get', path: '/users/:id', tag: 'Users', summary: 'Get a user', permissions: [P.ManageUsers], errors: [404] },

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=45409aa8fd1b -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=f0c6cc5f02da -->
 
 # Requirements catalogue
 
@@ -981,7 +981,7 @@ Each recipient carries the tools they still have out and how much is overdue, un
 
 ### REC-04: The list finds, keeps and marks
 
-Search finds a name or the notes, such as an employee number. Search, Type and Show inactive are kept in the address. The notes sit under the name. A trade out of use on Labour rates is marked “No longer in use” in the list as in the form. The User account list offers only accounts not linked to another recipient, holding neither Admin nor Client and holding another role (GET /users/lookup?forRecipient); when editing, the account already linked to that recipient is listed too, whatever its roles, so the form shows what is saved. Linking an account checks the same rule (400).
+Search finds a name or the notes, such as an employee number. Search, Type and Show inactive are kept in the address. The notes sit under the name. A trade out of use on Labour rates is marked “No longer in use” in the list as in the form. The User account list offers only accounts not linked to another recipient, holding neither Admin nor Client and holding another role (GET /users/lookup?forRecipient); when editing, the account already linked to that recipient is listed too, whatever its roles and even if inactive, so the form shows what is saved. Linking an account checks the same rule (400).
 
 **Where:** `modules/operations/recipient.service.ts: list`, `modules/identity/identity.service.ts: listForLookup`, `frontend pages/Recipients.tsx`
 

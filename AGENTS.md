@@ -341,7 +341,10 @@ Use these forms; the older spellings still work but are deprecated or removed.
   holds it `FOR SHARE`, so call that on any new path that lends or issues.
   An account is linked to a recipient only if `LINKABLE_ACCOUNT`
   (`identity.service.ts`) allows it: no Admin or Client role; the picker and
-  `checkAccount` read the same rule.
+  `checkAccount` read the same rule. The one exception: when editing, the
+  picker also lists the account already linked to that recipient, whatever
+  its roles and even if inactive, so the form shows what is saved; it stays
+  linked until changed, and a new link is checked again.
 - **Project material leaves the store on the Workshop Manager's approval
   (ADR-043).** `InventoryService.issue` refuses a project unless
   `IssueRequestService.approve` passes `approvedRequestId`; the counter asks

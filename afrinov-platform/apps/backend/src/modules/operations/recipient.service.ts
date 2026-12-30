@@ -11,6 +11,7 @@ import { Errors } from '../../shared/errors.js';
 import { PIN_PATTERN, hashPin, holdsPin, isWeakPin, publicRecipient, type PublicRecipient } from './recipient-pin.js';
 import { toolsOutByRecipient, type ToolOut } from '../inventory/tool-loan.service.js';
 import { LINKABLE_ACCOUNT } from '../identity/identity.service.js';
+import { toDecimal } from '../../shared/decimal.js';
 
 export const RECIPIENT_TYPES: RecipientType[] = ['WORKER', 'MACHINE', 'SITE', 'CONTRACTOR'];
 
@@ -165,13 +166,14 @@ async function changePin(
  */
 /** Tools out, added up unit by unit: a measured tool (a cable in metres) never adds to a counted one. */
 export interface ToolsOutInUnit { unit: string; out: number; overdue: number }
+// Added up as decimals, so 0.1 m and 0.2 m make 0.3 m, not 0.30000000000000004.
 function byUnit(tools: ToolOut[]): ToolsOutInUnit[] {
-  const units = new Map<string, ToolsOutInUnit>();
+  const units = new Map<string, { out: Prisma.Decimal; overdue: Prisma.Decimal }>();
   for (const t of tools) {
-    const had = units.get(t.unit) ?? { unit: t.unit, out: 0, overdue: 0 };
-    units.set(t.unit, { unit: t.unit, out: had.out + t.out, overdue: had.overdue + (t.daysLate > 0 ? t.out : 0) });
+    const had = units.get(t.unit) ?? { out: toDecimal(0), overdue: toDecimal(0) };
+    units.set(t.unit, { out: had.out.plus(t.out), overdue: t.daysLate > 0 ? had.overdue.plus(t.out) : had.overdue });
   }
-  return [...units.values()];
+  return [...units].map(([unit, { out, overdue }]) => ({ unit, out: out.toNumber(), overdue: overdue.toNumber() }));
 }
 
 function forViewer(r: PublicRecipient, pinUnlocks30d: number, tools: ToolOut[], viewer: RecipientViewer) {

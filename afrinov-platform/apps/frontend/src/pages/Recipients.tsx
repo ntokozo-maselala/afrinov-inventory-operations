@@ -18,6 +18,7 @@ import { api, type ApiError } from '../api/client';
 import { StaleDataNotice } from '../components/StaleDataNotice';
 import { ResetPinDialog, SetPinDialog } from '../components/RecipientPinDialogs';
 import { holdsPin } from '../lib/receipts';
+import { formatNumber } from '../lib/format';
 
 export type RecipientType = 'WORKER' | 'MACHINE' | 'SITE' | 'CONTRACTOR';
 
@@ -70,7 +71,7 @@ const TYPE_TONE: Record<RecipientType, 'brand' | 'info' | 'warning' | 'neutral'>
 // Its own keys only: `in` would take ?type=toString.
 const isType = (v: string): v is RecipientType => Object.prototype.hasOwnProperty.call(RECIPIENT_TYPE_LABEL, v);
 /** "2", or "12.5 m" for a tool kept in a measured unit. */
-const amount = (n: number, unit: string) => (unit === 'each' ? String(n) : `${n} ${unit}`);
+const amount = (n: number, unit: string) => (unit === 'each' ? formatNumber(n) : `${formatNumber(n)} ${unit}`);
 const toolsOf = (r: Recipient) => r.toolsOut ?? [];
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const listOf = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);

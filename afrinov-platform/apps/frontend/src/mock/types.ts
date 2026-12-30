@@ -204,6 +204,8 @@ export interface MockRecipient {
   type: 'WORKER' | 'MACHINE' | 'SITE' | 'CONTRACTOR';
   notes?: string | null;
   active: boolean;
+  /** The person's user account, as on the server (F20-7); only a worker or contractor has one. */
+  userId?: string | null;
 }
 
 export interface MockInventoryTransaction {
