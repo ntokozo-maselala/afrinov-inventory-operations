@@ -366,6 +366,21 @@ export const RECEIVABLE_STATUSES: PurchaseOrderStatus[] = ['APPROVED', 'PARTIALL
  * Store Roadmap, Phase 2): a project order's delivery is received on Receive
  * stock, so it is no longer confirmed on the order.
  */
+const CANCELLABLE_STATUSES: PurchaseOrderStatus[] = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'];
+
+/**
+ * Why Settings keeps this order from being cancelled, or null. A draft has gone
+ * to nobody, so it can always be cleared away; the setting governs orders once
+ * submitted (system audit D6). One sent back after it had been approved (a
+ * revision above 0) may be with the supplier, so it isn't such a draft (ADR-095).
+ */
+function cancelRefusal(po: { status: PurchaseOrderStatus; revision: number }, allowCancellation: boolean): string | null {
+  if (allowCancellation || (po.status === 'DRAFT' && !(po.revision > 0))) return null;
+  return po.status === 'DRAFT'
+    ? 'Cancelling submitted purchase orders is switched off in Settings, and this one was approved before it was sent back.'
+    : 'Cancelling submitted purchase orders is switched off in Settings. A draft can still be cancelled.';
+}
+
 /** What a submitted order no longer shows: who sent it back, when and why (ADR-095). */
 const NOT_SENT_BACK = { returnedAt: null, returnedById: null, returnReason: null } as const;
 
@@ -494,8 +509,11 @@ export const PurchaseOrderService = {
       },
     });
     if (!po) throw Errors.notFound('PurchaseOrder');
+    const allowCancellation = await SettingsService.getValue<boolean>('purchaseOrders.allowCancellation');
     return withTotals({
       ...po,
+      // Whether its status and Settings let it be cancelled; the reader's own right is checked apart.
+      canCancel: CANCELLABLE_STATUSES.includes(po.status) && !cancelRefusal(po, allowCancellation),
       approvedBy: po.approvedBy && withRoleNames(po.approvedBy),
       deliveredBy: po.deliveredBy && withRoleNames(po.deliveredBy),
       signatures: po.signatures.map((sig) => ({ ...sig, signedBy: withRoleNames(sig.signedBy) })),
@@ -1036,16 +1054,9 @@ export const PurchaseOrderService = {
       await lockOrder(input.id, tx);
       const po = await tx.purchaseOrder.findUnique({ where: { id: input.id } });
       if (!po) throw Errors.notFound('PurchaseOrder');
-      // A draft has gone to nobody, so it can always be cleared away; the setting
-      // governs orders once submitted (system audit D6). One sent back after it
-      // had been approved (a revision above 0) may be with the supplier, so it isn't
-      // such a draft (ADR-095).
-      if (!allowCancellation && (po.status !== 'DRAFT' || po.revision > 0)) {
-        throw Errors.forbidden(po.status === 'DRAFT'
-          ? 'Cancelling submitted purchase orders is switched off in Settings, and this one was approved before it was sent back.'
-          : 'Cancelling submitted purchase orders is switched off in Settings. A draft can still be cancelled.');
-      }
-      const allowed: PurchaseOrderStatus[] = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'];
+      const refusal = cancelRefusal(po, allowCancellation);
+      if (refusal) throw Errors.forbidden(refusal);
+      const allowed = CANCELLABLE_STATUSES;
       if (!allowed.includes(po.status)) {
         throw Errors.invalidState(`Purchase order in status ${po.status} cannot be cancelled`, { status: po.status });
       }

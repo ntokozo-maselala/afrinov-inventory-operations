@@ -293,6 +293,13 @@ describe('retiring the settings nothing read (migration 54)', () => {
   });
 });
 
+// Sending a purchase order back (ADR-095): one approved before isn't cancelled
+// as a draft while cancelling is off, and Settings says so from its row.
+it('gives cancelling purchase orders its description from the catalogue (migration 127)', () => {
+  const description = SETTING_CATALOG.find((d) => d.key === 'purchaseOrders.allowCancellation')!.description;
+  expect(readMigration('20260101000127_purchase_order_send_back')).toContain(`SET "description" = '${description}'`);
+});
+
 // More than one equipment line on a Sales RFQ (12 Nov 2026): every Sales RFQ
 // becomes one line holding all its labour and quotes before the columns that
 // tie them to a line are required, and only then is its equipment dropped.

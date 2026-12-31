@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=a850e157b0cd -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=4d4db1ae0093 -->
 
 # Requirements catalogue
 
@@ -1411,7 +1411,7 @@ Whoever an order is waiting on may send it back to a draft with what should chan
 
 - Whoever raised it can't. While a price or exchange rate is missing, so nobody can sign, anyone who signs that kind of order can.
 - A reason is required, and only an order waiting for approval goes back.
-- With cancelling switched off, a draft that was approved before still can't be cancelled.
+- With cancelling switched off, a draft that was approved before still can't be cancelled, and its page doesn't offer it.
 - A signature and a send-back at the same moment take turns: one of them is refused.
 
 **Where:** `modules/procurement/po-approval.ts (sendBackRefusal)`, `modules/procurement/procurement.service.ts (sendBack)`, `ADR-095`
@@ -2054,7 +2054,7 @@ The store controller works through the defaults the import took on the Data to c
 
 | Record | States | Besides |
 |---|---|---|
-| Purchase order | Draft → Pending approval → Approved → Partly received → Received → Closed | Cancelled: a draft always; Pending approval or Approved before any receipt. Pending approval is skipped when approval is off. An approved order whose value rises, or whose signed terms change, goes back to Pending approval. A signer may send one waiting back to Draft with a reason. |
+| Purchase order | Draft → Pending approval → Approved → Partly received → Received → Closed | Cancelled: a draft, Pending approval or Approved, before any receipt. With cancelling switched off, only a draft that was never approved. Pending approval is skipped when approval is off. An approved order whose value rises, or whose signed terms change, goes back to Pending approval. A signer may send one waiting back to Draft with a reason. |
 | Procurement RFQ | Draft → Sent → Awarded | Cancelled: from Draft or Sent, with a reason. Awarding creates a draft order. |
 | Sales RFQ | Draft → Pending approval → Approved | Sent back to Draft by the Director with a reason; Cancelled from any. |
 | Goods receipt | Draft → Submitted → Posted | A counter receipt is posted at once. A posted line is put right by a return to the supplier or a reversal with its order. |

@@ -480,9 +480,13 @@ describe('PurchaseOrderService lifecycle', () => {
     const submitted = await PurchaseOrderService.create(line, 'user-1');
     await PurchaseOrderService.submit(submitted.id, 'user-1');
     await expect(PurchaseOrderService.cancel({ id: submitted.id, reason: 'no' }, 'user-1')).rejects.toThrow(/switched off/i);
+    expect((await PurchaseOrderService.getById(submitted.id)).canCancel).toBe(false);
     const draft = await PurchaseOrderService.create(line, 'user-1');
+    expect((await PurchaseOrderService.getById(draft.id)).canCancel).toBe(true);
     expect((await PurchaseOrderService.cancel({ id: draft.id, reason: 'Started by mistake' }, 'user-1'))?.status).toBe('CANCELLED');
     await SettingsService.set('purchaseOrders.allowCancellation', true, 'user-1');
+    expect((await PurchaseOrderService.getById(submitted.id)).canCancel).toBe(true);
+    expect((await PurchaseOrderService.getById(draft.id)).canCancel).toBe(false);
   });
 });
 

@@ -14,7 +14,7 @@ const APPROVAL = '/settings/purchaseOrders.requireApprovalBeforeProcessing';
 const CANCELLING = '/settings/purchaseOrders.allowCancellation';
 
 interface Order {
-  id: string; status: string; revision: number; returnReason: string | null; returnedAt: string | null;
+  id: string; status: string; revision: number; returnReason: string | null; exchangeRate: string | null; canCancel: boolean; returnedAt: string | null;
   returnedBy: Record<string, unknown> | null; signatures: unknown[]; lines: Array<{ id: string }>;
 }
 type Refused = { error: { message: string } };
@@ -102,6 +102,36 @@ describe('sending a purchase order back over real HTTP', () => {
     expect((await director('POST', `/purchase-orders/${id}/approve`)).status).toBe(403);
   });
 
+  it('lets go of the exchange rate it was submitted with, and locks the one in force next time', async () => {
+    const key = '/settings/purchaseOrders.exchangeRateUSD';
+    const was = (await api<{ value: number }>('GET', key)).body.value;
+    try {
+      expect((await api('PUT', key, { value: 18.5 })).status).toBe(200);
+      const usd = await api<{ id: string }>('POST', '/suppliers', { name: `IT Send back USD ${run}`, currency: 'USD' });
+      const made = await buyer<{ id: string }>('POST', '/purchase-orders', { supplierId: usd.body.id, projectNumber, lines: [{ materialId: beamId, orderedQty: 1, unitPrice: 20000 }] });
+      const id = made.body.id;
+      expect((await buyer('POST', `/purchase-orders/${id}/submit`)).status).toBe(200);
+      // R370 000, so the Manager signs and the Director sends it back.
+      expect((await manager<Order>('POST', `/purchase-orders/${id}/approve`)).body.status).toBe('PENDING_APPROVAL');
+      expect(Number((await order(id)).exchangeRate)).toBe(18.5);
+      expect((await director('POST', `/purchase-orders/${id}/send-back`, { reason: 'Ask for rand prices' })).status).toBe(200);
+      expect(await order(id)).toMatchObject({ status: 'DRAFT', exchangeRate: null, signatures: [] });
+      expect((await api('PUT', key, { value: 9 })).status).toBe(200);
+      expect((await buyer('POST', `/purchase-orders/${id}/submit`)).status).toBe(200);
+      expect(Number((await order(id)).exchangeRate)).toBe(9);
+    } finally {
+      await api('PUT', key, { value: was });
+    }
+  });
+
+  it('keeps a time and a reason together in the database, and never a blank reason', async () => {
+    const id = await waiting(1000);
+    const set = (data: { returnedAt?: Date; returnReason?: string }) => prisma.purchaseOrder.update({ where: { id }, data });
+    for (const bad of [{ returnedAt: new Date() }, { returnReason: 'x' }, { returnedAt: new Date(), returnReason: ' \n\t' }]) {
+      await expect(set(bad)).rejects.toThrow(/purchase_orders_returned_check/);
+    }
+  });
+
   it('is for those who sign that kind of order, with a reason, while it waits', async () => {
     const id = await waiting(1000);
     const store = await waiting(1000, true);
@@ -132,6 +162,7 @@ describe('sending a purchase order back over real HTTP', () => {
     const was = (await api<{ value: boolean }>('GET', CANCELLING)).body.value;
     try {
       expect((await api('PUT', CANCELLING, { value: false })).status).toBe(200);
+      expect(await order(id)).toMatchObject({ canCancel: false });
       const refused = await buyer<Refused>('POST', `/purchase-orders/${id}/cancel`, { reason: 'x' });
       expect([refused.status, refused.body.error.message]).toEqual([403, expect.stringMatching(/approved before it was sent back/)]);
     } finally {
@@ -156,11 +187,15 @@ describe('sending a purchase order back over real HTTP', () => {
     const undone = new Error('undone');
     const columns = (tx: Pick<typeof prisma, '$queryRaw'>) => tx.$queryRaw<unknown[]>`
       SELECT column_name FROM information_schema.columns WHERE table_name = 'purchase_orders' AND column_name IN ('returned_at', 'returned_by_id', 'return_reason')`;
+    const described = async (tx: Pick<typeof prisma, 'setting'>) =>
+      (await tx.setting.findUniqueOrThrow({ where: { key: 'purchaseOrders.allowCancellation' } })).description;
     await expect(prisma.$transaction(async (tx) => {
       for (let i = 0; i < 2; i += 1) for (const s of statements(ROLLBACK)) await tx.$executeRawUnsafe(s);
       expect(await columns(tx)).toHaveLength(0);
+      expect(await described(tx)).toMatch(/A draft can always be cancelled\.$/);
       for (const s of statements(MIGRATION)) await tx.$executeRawUnsafe(s);
       expect(await columns(tx)).toHaveLength(3);
+      expect(await described(tx)).toMatch(/approved before and then sent back\.$/);
       throw undone;
     })).rejects.toBe(undone);
     expect(await columns(prisma)).toHaveLength(3);

@@ -80,6 +80,8 @@ interface PO extends OrderDetails {
   closedAt?: string | null;
   closedBy?: POUser | null;
   closeReason?: string | null;
+  /** Whether its status and Settings let it be cancelled (ADR-095). */
+  canCancel?: boolean;
   /** Sent back to a draft by a signer, until it is submitted again (ADR-095). */
   returnedAt?: string | null;
   returnedBy?: POUser | null;
@@ -199,7 +201,6 @@ export function receivedByLine(user: POUser | null | undefined, onSite = false):
   return { text: holdsStep('RECEIVED', user.roles) ? `${user.name} (Store Controller)` : 'Store Controller', title: user.name };
 }
 
-function isCancellable(s: POStatus): boolean { return s === 'DRAFT' || s === 'PENDING_APPROVAL' || s === 'APPROVED'; }
 function isEditable(s: POStatus): boolean { return s === 'DRAFT' || s === 'PENDING_APPROVAL' || s === 'APPROVED'; }
 function isSubmittable(s: POStatus): boolean { return s === 'DRAFT'; }
 function isApprovable(s: POStatus): boolean { return s === 'PENDING_APPROVAL'; }
@@ -290,7 +291,7 @@ export function PurchaseOrderDetail() {
 
   const fresh = po.data;
   // Each action shows only to those the server lets do it; Approve only when the order is waiting on this person.
-  const cancellable = fresh ? canManage && isCancellable(fresh.status) : false;
+  const cancellable = fresh ? canManage && fresh.canCancel === true : false;
   const editable = fresh ? canManage && isEditable(fresh.status) : false;
   const closable = fresh ? canManage && isClosable(fresh.status) : false;
   const primary: { kind: PrimaryKind; label: string } | null = useMemo(() => {

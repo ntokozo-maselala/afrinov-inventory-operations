@@ -21,6 +21,7 @@ const { ToastProvider } = await import('../components/Toast');
 
 const order = (status: string) => ({
   id: 'po-1', number: 'PO-2026-0007', status, supplierId: 's-1', supplier: { name: 'Hydac' }, projectNumber: 'AFRI-1325', createdAt: '2026-10-19T08:00:00Z',
+  canCancel: ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(status),
   currency: 'ZAR', vatRate: '15', totals: { subtotal: '600000.00', vat: '90000.00', net: '690000.00', unpricedLines: 0 },
   lines: [{ id: 'l-1', materialId: 'm-1', material: { sku: 'PUMP-1', name: 'Hydraulic pump', unitOfMeasure: 'each' }, orderedQty: '1', receivedQty: '0', unitPrice: '600000', subtotal: '600000.00', vat: '90000.00', net: '690000.00' }],
 });
@@ -50,7 +51,7 @@ beforeEach(() => {
 function Where() { return <p data-testid="at">{useLocation().pathname}</p>; }
 const page = (roles: string[], url = '/purchase-orders/po-1') => {
   signedIn.roles = roles;
-  render(
+  return render(
     <MemoryRouter initialEntries={[url]}>
       <ToastProvider>
         <Routes>
@@ -103,6 +104,17 @@ describe('signing an order', () => {
     page(['DIRECTOR']);
     await screen.findByText(/Can sign next/);
     expect(button('Send back')).not.toBeInTheDocument();
+  });
+
+  it('offers Cancel PO only where the server allows it', async () => {
+    current.po = { ...order('DRAFT'), canCancel: false } as typeof current.po;
+    const { unmount } = page(['PROCUREMENT']);
+    await screen.findByRole('button', { name: 'Submit for approval' });
+    expect(button('Cancel PO')).not.toBeInTheDocument();
+    unmount();
+    current.po = { ...order('DRAFT'), canCancel: true } as typeof current.po;
+    page(['PROCUREMENT']);
+    expect(await screen.findByRole('button', { name: 'Cancel PO' })).toBeInTheDocument();
   });
 
   it('shows the buyer who sent a draft back, when and why', async () => {

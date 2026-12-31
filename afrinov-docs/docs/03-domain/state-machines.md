@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=0ac4d4e0be93 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=5e1194419ae3 -->
 
 # State Machines
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the working day and budget machines against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the working day and budget machines against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31
 
 ## Purchase Order
 Seven states (ADR-007; migration `20260101000004` mapped the old ones):
@@ -21,19 +21,22 @@ DRAFT -> PENDING_APPROVAL -> APPROVED -> PARTIALLY_RECEIVED -> RECEIVED -> CLOSE
    +-------------+---------------+--> CANCELLED  (only before anything is received)
                                    PARTIALLY_RECEIVED -> CLOSED (closing short, reason required)
 DRAFT -> APPROVED  (submit, when the approval setting is off)
-PENDING_APPROVAL -> DRAFT  (a signer sends it back, reason required)
-APPROVED -> PENDING_APPROVAL  (an edit takes the total past the approver's limit, or unprices a line)
+PENDING_APPROVAL -> DRAFT  (whoever it is waiting on sends it back, reason required;
+                            while a price or exchange rate is missing, anyone who signs its kind)
+APPROVED -> PENDING_APPROVAL  (an edit raises its value, unprices a line or changes its signed terms)
 ```
 Rules, as enforced:
 - **Submit** (`DRAFT` only, at least one line) → `PENDING_APPROVAL`; or
   straight to `APPROVED` when `purchaseOrders.requireApprovalBeforeProcessing`
   is false.
-- **Approve**: `PENDING_APPROVAL` → `APPROVED`, only when every line has a
-  price and the order total (rand, including VAT) is within the approver's
-  limit; an order in another currency needs an approver without a limit
-  (`04-processes/purchase-order-lifecycle.md`).
+- **Approve**: `PENDING_APPROVAL` → `APPROVED` on the last signature it needs,
+  only when every line has a price and an order in another currency an
+  exchange rate: the Procurement Manager, then the Director on a project order
+  from `purchaseOrders.directorApprovalFrom`, in rand excluding VAT (ADR-030,
+  `04-processes/purchase-order-lifecycle.md`).
 - **Send back**: `PENDING_APPROVAL` → `DRAFT`, by whoever could sign it next,
-  with a reason; signatures and the locked exchange rate are cleared (ADR-095).
+  with a reason, never whoever raised it. While it can't be signed at all (a
+  missing price or exchange rate), by anyone who signs its kind. Signatures and the locked exchange rate are cleared (ADR-095).
 - **Receive**: goods receipts may be posted only against `APPROVED` or
   `PARTIALLY_RECEIVED` orders. Posting sets `RECEIVED` when every line's
   received quantity reaches its ordered quantity, otherwise
@@ -44,17 +47,19 @@ Rules, as enforced:
 - **Close**: `PARTIALLY_RECEIVED` or `RECEIVED` → `CLOSED`; a reason is
   required when any line is short.
 - **Cancel**: `DRAFT`, `PENDING_APPROVAL` or `APPROVED` → `CANCELLED`, with
-  a reason, and only while `purchaseOrders.allowCancellation` is on.
+  a reason. While `purchaseOrders.allowCancellation` is off, only a `DRAFT`
+  never approved before (revision 0) can be; one sent back after an approval
+  can't (ADR-095).
 - **Edit**: prices, line delivery dates, VAT, order details, notes and
   expected delivery date, in `DRAFT` or `PENDING_APPROVAL`, and also
   `APPROVED` when `purchaseOrders.allowEditAfterApproval` is on. Materials
   and quantities are never editable. Changing an `APPROVED` order raises its
-  revision; if the new total is past its approver's limit, or a line loses
-  its price, it goes back to `PENDING_APPROVAL`.
+  revision; if its value rises, a line loses its price or its signed terms
+  change, it goes back to `PENDING_APPROVAL`.
 - Every transition is guarded by `WHERE status = <expected>`; a concurrent
   change returns 409 CONFLICT.
-- There is no reject transition; an approver cannot reject an order (they
-  lack the cancel permission). See ADR-007.
+- There is no reject transition: a signer sends an order back (ADR-095), and
+  whoever raises its kind cancels it.
 
 ## Goods Receipt
 ```
