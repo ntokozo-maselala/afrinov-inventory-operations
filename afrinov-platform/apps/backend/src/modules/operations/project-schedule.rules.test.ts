@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { parseDay } from '../../shared/working-days.js';
 import {
   addOneMonth,
+  behindOf,
   boardOrder,
+  latenessOf,
   monthName,
   parseStepTemplates,
   scheduleTotals,
@@ -144,6 +146,48 @@ describe('the board’s order', () => {
       row('F', { daysLate: 0, forecastEnd: '2026-03-12' }),
     ];
     expect([...rows].sort(boardOrder).map((r) => r.projectNumber)).toEqual(['D', 'C', 'F', 'A', 'E', 'B']);
+  });
+
+  it('counts a job behind today as late, by its working days behind (F24-1)', () => {
+    const behind = { step: { id: 's2', name: 'Fabricate' }, end: '2026-03-13', days: 4 };
+    const rows = [
+      row('A', { daysLate: 1, forecastEnd: '2026-03-20' }),
+      { ...row('B', { daysLate: 0, forecastEnd: '2026-03-25' }), behind },
+      row('C', { daysLate: 0, forecastEnd: '2026-03-10' }),
+    ];
+    expect([...rows].sort(boardOrder).map((r) => r.projectNumber)).toEqual(['B', 'A', 'C']);
+    expect(latenessOf({ daysLate: 0 }, behind)).toBe(4);
+    expect(latenessOf({ daysLate: 6 }, behind)).toBe(6);
+    expect(latenessOf({ daysLate: null }, behind)).toBe(4);
+    expect(latenessOf({ daysLate: -2 }, null)).toBe(-2);
+  });
+});
+
+describe('behind today (F24-1)', () => {
+  const steps = [
+    step({ position: 1, baselineStart: d('2026-03-02'), baselineEnd: d('2026-03-06'), progress: 100, actualStart: d('2026-03-02'), actualEnd: d('2026-03-06') }),
+    step({ position: 2, baselineStart: d('2026-03-09'), baselineEnd: d('2026-03-13'), progress: 60 }),
+    step({ position: 3, baselineStart: d('2026-03-16'), baselineEnd: d('2026-03-20') }),
+  ];
+
+  it('names the first unfinished step whose expected end has passed, and the working days since', () => {
+    // Friday 13 March to Thursday 19 March: Monday to Thursday, four working days.
+    expect(behindOf(steps, { today: d('2026-03-19'), closed: none, started: true })).toEqual({ step: { id: 's2', name: 'Step 2' }, end: '2026-03-13', days: 4 });
+  });
+
+  it('is not behind on the day a step ends, nor over a weekend with no working day gone', () => {
+    expect(behindOf(steps, { today: d('2026-03-13'), closed: none, started: true })).toBeNull();
+    expect(behindOf(steps, { today: d('2026-03-15'), closed: none, started: true })).toBeNull();
+  });
+
+  it('reads the step’s forecast before its plan, and skips closed days', () => {
+    const moved = steps.map((s) => (s.position === 2 ? { ...s, forecastEnd: d('2026-03-20') } : s));
+    expect(behindOf(moved, { today: d('2026-03-19'), closed: none, started: true })).toBeNull();
+    expect(behindOf(steps, { today: d('2026-03-17'), closed: new Set(['2026-03-16']), started: true })?.days).toBe(1);
+  });
+
+  it('is never behind while the schedule is being planned', () => {
+    expect(behindOf(steps, { today: d('2026-03-30'), closed: none, started: false })).toBeNull();
   });
 });
 

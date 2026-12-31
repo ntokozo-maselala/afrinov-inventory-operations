@@ -84,6 +84,21 @@ function totals(steps: Step[], dueDate: string | null, ctx: Ctx, started = true)
   };
 }
 
+/** The first unfinished step past its expected end by a working day or more, as the server's behindOf (F24-1). */
+function behindOf(steps: Step[], ctx: Ctx, started: boolean): BoardRow['behind'] {
+  if (!started) return null;
+  const closed = closedOf(ctx);
+  for (const s of [...steps].sort((a, b) => a.position - b.position)) {
+    if (s.progress >= 100) continue;
+    const end = endOf(s);
+    if (!end || end >= ctx.today()) continue;
+    const days = workingDaysBetween(end, ctx.today(), closed) ?? 0;
+    if (days > 0) return { step: { id: s.id, name: s.name }, end, days };
+  }
+  return null;
+}
+const CLOSED_PROJECT = ['COMPLETED', 'CANCELLED'];
+
 function view(s: Schedule, ctx: Ctx): ProjectSchedule {
   const users = ctx.users();
   const steps = [...s.steps].sort((a, b) => a.position - b.position);
@@ -166,20 +181,24 @@ export function routeSchedules(method: string, p: string, qs: Record<string, str
   if (method === 'GET' && p === '/project-board') {
     const rows: BoardRow[] = schedules
       .filter((s) => OPEN.includes(s.status))
+      // A completed or cancelled project's jobs leave the board (F24-2).
+      .filter((s) => !CLOSED_PROJECT.includes(ctx.project(s.projectNumber)?.status ?? ''))
       .filter((s) => !qs.managerId || ctx.project(s.projectNumber)?.manager?.id === qs.managerId)
       .filter((s) => !qs.assigneeId || s.steps.some((st) => st.assigneeId === qs.assigneeId))
       .map((s) => {
         const project = ctx.project(s.projectNumber);
         return {
           scheduleId: s.id, name: s.name, status: s.status, projectNumber: s.projectNumber,
-          projectName: project?.name ?? null, manager: project?.manager ?? null, dueDate: s.dueDate,
+          projectName: project?.name ?? null, projectStatus: project?.status, manager: project?.manager ?? null, dueDate: s.dueDate,
           steps: s.steps.length, stepsDone: s.steps.filter((st) => st.progress >= 100).length,
           totals: totals(s.steps, s.dueDate, ctx, s.status === 'ACTIVE'),
+          behind: behindOf(s.steps, ctx, s.status === 'ACTIVE'),
         };
       });
     const by = (x: number | null) => (x === null ? -Infinity : x);
+    const lateness = (r: BoardRow) => (r.behind ? Math.max(r.totals.daysLate ?? r.behind.days, r.behind.days) : r.totals.daysLate);
     return rows.sort((a, b) => by(b.totals.daysPastDue) - by(a.totals.daysPastDue)
-      || by(b.totals.daysLate) - by(a.totals.daysLate)
+      || by(lateness(b)) - by(lateness(a))
       || (a.totals.forecastEnd ?? '9999').localeCompare(b.totals.forecastEnd ?? '9999')
       || a.projectNumber.localeCompare(b.projectNumber) || a.name.localeCompare(b.name));
   }
@@ -188,7 +207,7 @@ export function routeSchedules(method: string, p: string, qs: Record<string, str
   if (method === 'GET' && p === '/my-project-steps') {
     const me = ctx.userId();
     const today = ctx.today();
-    const mine: MyStep[] = schedules.filter((s) => OPEN.includes(s.status)).flatMap((s) => s.steps
+    const mine: MyStep[] = schedules.filter((s) => OPEN.includes(s.status) && !CLOSED_PROJECT.includes(ctx.project(s.projectNumber)?.status ?? '')).flatMap((s) => s.steps
       .filter((st) => st.assigneeId === me && st.progress < 100)
       .map((st) => {
         const end = st.forecastEnd ?? st.baselineEnd;

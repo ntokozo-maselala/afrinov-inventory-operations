@@ -71,6 +71,19 @@ describe('mock project schedules', () => {
 
     const mine = await api.get<Array<{ name: string; late: boolean }>>('/my-project-steps');
     expect(mine.map((s) => [s.name, s.late])).toEqual([['Manufacturing', true]]);
+
+    // Manufacturing ran past its day: the job is behind, as the server says (F24-1).
+    const row = (await api.get<Array<{ scheduleId: string; projectStatus?: string; behind: { step: { name: string } } | null }>>('/project-board'))[0]!;
+    expect(row).toMatchObject({ scheduleId: late.id, projectStatus: 'ACTIVE', behind: { step: { name: 'Manufacturing' } } });
+  });
+
+  it("takes a cancelled project's jobs off the board and My steps (F24-2)", async () => {
+    const s = await api.patch<ProjectSchedule>(`/project-schedules/${(await plannedSchedule()).id}`, { status: 'ACTIVE' });
+    await api.patch(`/project-steps/${s.steps[1]!.id}`, { assigneeId: 'user-1' });
+    expect((await api.get<unknown[]>('/project-board')).length).toBe(1);
+    await api.patch(`/projects/${PROJECT}`, { status: 'CANCELLED' });
+    expect(await api.get('/project-board')).toEqual([]);
+    expect(await api.get('/my-project-steps')).toEqual([]);
   });
 
   it("lists a project's orders for its Procurement step, without prices", async () => {

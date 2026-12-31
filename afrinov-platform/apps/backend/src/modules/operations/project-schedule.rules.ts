@@ -173,15 +173,49 @@ export function scheduleTotals(
   };
 }
 
+/** An unfinished step that should already have ended, and how many working days ago. */
+export interface Behind { step: StepRef; end: string; days: number }
+
+/**
+ * Whether a schedule under way is behind today (F24-1): the first step not done
+ * whose expected end has passed by at least one working day. A step whose
+ * forecast is never moved still holds up the job once its day has gone, which
+ * the forecast alone (daysLate) can't show. Null while the schedule is being
+ * planned, as nothing has been started to fall behind.
+ */
+export function behindOf(steps: readonly StepFacts[], opts: { today: Date; closed: ClosedDays; started: boolean }): Behind | null {
+  if (!opts.started) return null;
+  const ordered = [...steps].sort((a, b) => a.position - b.position);
+  for (const s of ordered) {
+    if (isDone(s)) continue;
+    const end = expectedEnd(s);
+    if (!end || end >= opts.today) continue;
+    const days = workingDaysBetween(end, opts.today, opts.closed);
+    if (days > 0) return { step: { id: s.id, name: s.name }, end: dayKey(end), days };
+  }
+  return null;
+}
+
+/** How late a job is: its forecast against its plan, or how long a step has been behind, whichever is more. */
+export function latenessOf(totals: Pick<ScheduleTotals, 'daysLate'>, behind: Behind | null | undefined): number | null {
+  const late = totals.daysLate;
+  if (!behind) return late;
+  return late === null ? behind.days : Math.max(late, behind.days);
+}
+
 /**
  * The board's order: the schedules most at risk first. Past the client's due
- * date before late against plan, the most working days first; then the
- * soonest expected finish; schedules with no dates last.
+ * date before late (against plan, or behind today: latenessOf), the most
+ * working days first; then the soonest expected finish; schedules with no
+ * dates last.
  */
-export function boardOrder(a: { totals: ScheduleTotals; projectNumber: string; name: string }, b: { totals: ScheduleTotals; projectNumber: string; name: string }): number {
+export function boardOrder(
+  a: { totals: ScheduleTotals; behind?: Behind | null; projectNumber: string; name: string },
+  b: { totals: ScheduleTotals; behind?: Behind | null; projectNumber: string; name: string },
+): number {
   const by = (x: number | null) => (x === null ? -Infinity : x);
   return by(b.totals.daysPastDue) - by(a.totals.daysPastDue)
-    || by(b.totals.daysLate) - by(a.totals.daysLate)
+    || by(latenessOf(b.totals, b.behind)) - by(latenessOf(a.totals, a.behind))
     || (a.totals.forecastEnd ?? '9999').localeCompare(b.totals.forecastEnd ?? '9999')
     || a.projectNumber.localeCompare(b.projectNumber)
     || a.name.localeCompare(b.name);

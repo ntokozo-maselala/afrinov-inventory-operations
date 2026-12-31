@@ -11,6 +11,7 @@
 //
 // The rules that need no database are in project-schedule.rules.ts.
 import { Prisma, type ProjectScheduleStatus } from '@prisma/client';
+import type { ProjectStatus } from './project.service.js';
 import { prisma } from '../../shared/db.js';
 import { Errors } from '../../shared/errors.js';
 import { dayKey, isWorkingDay, parseClosedDays, parseDay, type ClosedDays } from '../../shared/working-days.js';
@@ -18,12 +19,14 @@ import { SettingsService } from '../settings/settings.service.js';
 import {
   MAX_STEPS,
   addOneMonth,
+  behindOf,
   boardOrder,
   monthName,
   parseStepTemplates,
   scheduleTotals,
   shiftForecast,
   stepProblem,
+  type Behind,
   type ScheduleTotals,
   type StepFacts,
 } from './project-schedule.rules.js';
@@ -111,7 +114,8 @@ export const MAX_CREW = 30;
 export const CREW_TYPES = ['WORKER', 'CONTRACTOR'] as const;
 
 const OPEN: ProjectScheduleStatus[] = ['PLANNING', 'ACTIVE'];
-const CLOSED_PROJECT = ['COMPLETED', 'CANCELLED'];
+/** A project that is over: its schedules are not added to, and leave the board and My steps (F24-2). */
+const CLOSED_PROJECT: string[] = ['COMPLETED', 'CANCELLED'];
 const MAX_ALSO_COVERS = 10;
 
 const STEP_INCLUDE = {
@@ -275,11 +279,15 @@ export interface BoardRow {
   status: ProjectScheduleStatus;
   projectNumber: string;
   projectName: string | null;
+  /** The project's own status: a job on hold says so (F24-3). Never COMPLETED or CANCELLED: those jobs leave the board. */
+  projectStatus: ProjectStatus;
   manager: { id: string; name: string } | null;
   dueDate: string | null;
   steps: number;
   stepsDone: number;
   totals: ScheduleTotals;
+  /** A step that should already have ended (behindOf), or null (F24-1). */
+  behind: Behind | null;
   atRisk: { reason: string; since: string } | null;
 }
 
@@ -1075,19 +1083,21 @@ export const ProjectScheduleService = {
   /**
    * The board of open jobs (Phase 3.2): every schedule being planned or under
    * way, most at risk first (boardOrder). Filtered by the project's manager, or
-   * by a user assigned to any of its steps.
+   * by a user assigned to any of its steps. A completed or cancelled project's
+   * schedules leave it (F24-2): cancelling a project doesn't close them
+   * (ADR-032), but the job is no longer open.
    */
   async board(filter: { managerId?: string; assigneeId?: string } = {}): Promise<BoardRow[]> {
     // The schedules and the closed days don't depend on each other: read them together.
     const [rows, closed] = await Promise.all([prisma.projectSchedule.findMany({
       where: {
         status: { in: OPEN },
-        ...(filter.managerId ? { project: { managerId: filter.managerId } } : {}),
+        project: { status: { notIn: CLOSED_PROJECT }, ...(filter.managerId ? { managerId: filter.managerId } : {}) },
         ...(filter.assigneeId ? { steps: { some: { assigneeId: filter.assigneeId } } } : {}),
       },
       include: {
         ...SCHEDULE_INCLUDE,
-        project: { select: { name: true, manager: { select: { id: true, name: true } } } },
+        project: { select: { name: true, status: true, manager: { select: { id: true, name: true } } } },
       },
     }), closedDays()]);
     const today = todayInSouthAfrica();
@@ -1098,11 +1108,13 @@ export const ProjectScheduleService = {
         status: s.status,
         projectNumber: s.projectNumber,
         projectName: s.project.name,
+        projectStatus: s.project.status as ProjectStatus,
         manager: s.project.manager,
         dueDate: iso(s.dueDate),
         steps: s.steps.length,
         stepsDone: s.steps.filter((st) => st.progress >= 100).length,
         totals: totalsOf(s, today, closed),
+        behind: behindOf(s.steps.map(facts), { today, closed, started: s.status === 'ACTIVE' }),
         atRisk: atRiskOf(s),
       }))
       .sort(boardOrder);
@@ -1114,7 +1126,7 @@ export const ProjectScheduleService = {
    */
   async mySteps(userId: string): Promise<MyStep[]> {
     const steps = await prisma.projectStep.findMany({
-      where: { assigneeId: userId, progress: { lt: 100 }, schedule: { status: { in: OPEN } } },
+      where: { assigneeId: userId, progress: { lt: 100 }, schedule: { status: { in: OPEN }, project: { status: { notIn: CLOSED_PROJECT } } } },
       include: { schedule: { select: { id: true, name: true, status: true, projectNumber: true, project: { select: { name: true } } } } },
     });
     const today = dayKey(todayInSouthAfrica());

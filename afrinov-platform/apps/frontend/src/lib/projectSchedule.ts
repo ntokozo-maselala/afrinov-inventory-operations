@@ -2,7 +2,7 @@
 // schedule's status and lateness read, and who may change it. The server
 // enforces every rule; these only keep the screens from offering what it would
 // refuse.
-import type { MyStep, ScheduleStatus, ScheduleStep } from '../api/types';
+import type { BoardRow, MyStep, ScheduleStatus, ScheduleStep } from '../api/types';
 import { formatDate } from './format';
 import { endOfWeek, today } from './dates';
 import { workingDaysBetween } from './workingDays';
@@ -55,6 +55,29 @@ export function latenessOf(daysLate: number | null): { text: string; tone: 'succ
   if (daysLate > 0) return { text: `${days(daysLate)} late`, tone: daysLate > 5 ? 'danger' : 'warning' };
   if (daysLate < 0) return { text: `${days(-daysLate)} early`, tone: 'success' };
   return { text: 'On plan', tone: 'success' };
+}
+
+/**
+ * How a job on the board stands against its dates (F24-1, F24-4), as the
+ * server's boardOrder judges it: late against plan, or behind today when a step
+ * has run past its day, whichever is more. A schedule still being planned is
+ * "Plan out of date" once its planned start has gone by.
+ */
+export function standingOf(row: Pick<BoardRow, 'status' | 'totals' | 'behind'>, now = today()): {
+  text: string; tone: 'success' | 'warning' | 'danger' | 'neutral'; note: string | null; late: boolean;
+} {
+  if (row.status === 'PLANNING') {
+    const start = row.totals.start;
+    return start && start < now
+      ? { text: 'Plan out of date', tone: 'warning', note: `Planned to start ${formatDay(start)}`, late: false }
+      : { text: 'Being planned', tone: 'neutral', note: null, late: false };
+  }
+  const behind = row.behind ?? null;
+  const planned = row.totals.daysLate;
+  const lateBy = behind ? Math.max(planned ?? behind.days, behind.days) : planned;
+  const l = latenessOf(lateBy);
+  const note = behind ? `${behind.step.name} was due to end ${formatDay(behind.end)}` : null;
+  return { ...l, note, late: (lateBy ?? 0) > 0 };
 }
 
 /** When a step of mine is due: late, this week (to Sunday), or later. */

@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=d24673eeb7b9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Ntokozo Maselala" body=eaaf37a50a32 -->
 
 # Requirements catalogue
 
@@ -1114,9 +1114,17 @@ A schedule that went ahead can be copied forward as next month's.
 
 ### SCH-08: Project board and My steps
 
-The board shows every schedule being planned or under way, most at risk first: past the client's due date before late against plan, then most working days late, then soonest expected finish. It filters by manager or assignee. My steps lists the signed-in user's own steps.
+The board shows every schedule being planned or under way on a project not completed or cancelled, most at risk first: past the client's due date first, then the most working days late, then the soonest expected finish. Everyone signed in sees every job; it filters by manager or by jobs with steps assigned to the reader. My steps lists the reader's own unfinished steps, soonest first.
 
-**Where:** `modules/operations/project-schedule.service.ts:740-805`
+- A job under way is late by its forecast against its plan, or behind by the working days since an unfinished step should have ended, whichever is more; the count of late jobs and My steps' Late agree with it.
+- A schedule still being planned whose planned start has passed reads Plan out of date; a project on hold says so on its row.
+- Hours and cost are the project's, from the Project control overview, shown once on the project's first row; without an allowance the planned hours show, and nothing planned says so.
+- Rand goes only to view:project_budget or the project's own manager, cut on the server; everyone else sees no cost column.
+- A manager in a link that is no one's id is ignored and said so, and moving between the tabs keeps the filters.
+
+**Where:** `modules/operations/project-schedule.service.ts:1085-1151 (board, mySteps)`, `modules/operations/project-schedule.rules.ts (behindOf, boardOrder)`, `frontend pages/ProjectBoard.tsx`
+
+**Tested by** (traced by hand): `project-board-findings.real-http.test.ts`, `project-schedules.real-http.test.ts`, `frontend src/pages/ProjectBoardFindings.test.tsx`, `frontend src/pages/ProjectBoard.test.tsx`
 
 ### SCH-10: Phases, and steps that wait for others
 

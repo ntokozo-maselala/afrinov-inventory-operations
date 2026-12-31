@@ -727,8 +727,10 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/project-board', tag: 'Projects', summary: 'List the open schedules, most at risk first',
-    description: 'Every schedule being planned or under way, with its project, manager, due date, steps done and totals: past the due date first, '
-      + 'then late against plan, then the soonest expected finish. managerId filters by the project’s manager, assigneeId by a user assigned to any of its steps.',
+    description: 'Every schedule being planned or under way on a project not completed or cancelled, with its project and its status, manager, due date, steps done, '
+      + 'totals and behind (the first unfinished step whose expected end has passed by a working day or more): past the due date first, '
+      + 'then the most working days late (against plan, or behind), then the soonest expected finish. '
+      + 'managerId filters by the project’s manager, assigneeId by a user assigned to any of its steps.',
     query: boardQuerySchema,
   },
   {

@@ -424,6 +424,10 @@ export interface BoardRow {
   stepsDone: number;
   totals: ScheduleTotals;
   atRisk?: AtRisk | null;
+  /** The project's own status (F24-3). Optional: older answers have none. */
+  projectStatus?: string;
+  /** The first unfinished step whose expected end has passed by a working day or more (F24-1). */
+  behind?: { step: { id: string; name: string }; end: string; days: number } | null;
 }
 
 /** GET /my-project-steps: an unfinished step assigned to the signed-in user. */

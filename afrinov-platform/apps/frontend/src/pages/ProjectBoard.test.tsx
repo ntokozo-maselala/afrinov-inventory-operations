@@ -15,14 +15,16 @@ vi.mock('../auth', () => ({ useAuth: () => ({ user: { id: 'u-tech', roles: ['TEC
 const { ProjectBoard } = await import('./ProjectBoard');
 const { today } = await import('../lib/dates');
 
+const MGR = '0b6c3f0e-1a2b-4c3d-8e4f-5a6b7c8d9e01';
+const ZM = '0b6c3f0e-1a2b-4c3d-8e4f-5a6b7c8d9e02';
 const totals = (over: Record<string, unknown> = {}) => ({
   start: '2026-03-02', baselineEnd: '2026-03-20', forecastEnd: '2026-03-24', progress: 33, daysLate: 2, daysPastDue: 1,
   currentStep: { id: 's2', name: 'Manufacturing' }, lateStep: null, ...over,
 });
 const BOARD = [
-  { scheduleId: 'sch-1', name: 'Main', status: 'ACTIVE', projectNumber: 'AFRI-1086', projectName: 'Bellows and dampers', manager: { id: 'u-mgr', name: 'Thandi M' }, dueDate: '2026-03-23', steps: 3, stepsDone: 1, totals: totals() },
-  { scheduleId: 'sch-2', name: 'January 2026', status: 'ACTIVE', projectNumber: 'AFRI-0993', projectName: 'BMR maintenance', manager: { id: 'u-zm', name: 'Zola N' }, dueDate: null, steps: 5, stepsDone: 5, totals: totals({ daysLate: -1, daysPastDue: null, progress: 100, currentStep: null }) },
-  { scheduleId: 'sch-3', name: 'Frame', status: 'PLANNING', projectNumber: 'AFRI-1119', projectName: null, manager: null, dueDate: null, steps: 2, stepsDone: 0, totals: totals({ daysLate: null, daysPastDue: null, forecastEnd: null, progress: 0 }) },
+  { scheduleId: 'sch-1', name: 'Main', status: 'ACTIVE', projectNumber: 'AFRI-1086', projectName: 'Bellows and dampers', manager: { id: MGR, name: 'Thandi M' }, dueDate: '2026-03-23', steps: 3, stepsDone: 1, totals: totals() },
+  { scheduleId: 'sch-2', name: 'January 2026', status: 'ACTIVE', projectNumber: 'AFRI-0993', projectName: 'BMR maintenance', manager: { id: ZM, name: 'Zola N' }, dueDate: null, steps: 5, stepsDone: 5, totals: totals({ daysLate: -1, daysPastDue: null, progress: 100, currentStep: null }) },
+  { scheduleId: 'sch-3', name: 'Frame', status: 'PLANNING', projectNumber: 'AFRI-1119', projectName: null, manager: null, dueDate: null, steps: 2, stepsDone: 0, totals: totals({ start: null, daysLate: null, daysPastDue: null, forecastEnd: null, progress: 0 }) },
 ];
 
 function renderAt(path: string) {
@@ -60,7 +62,7 @@ describe('ProjectBoard', () => {
     expect(within(rows[0]!).getByRole('link', { name: 'AFRI-1086' })).toHaveAttribute('href', '/projects/AFRI-1086');
     expect(within(rows[0]!).getByText('2 working days late')).toBeInTheDocument();
     expect(within(rows[0]!).getByText('Finishing 1 working day after')).toBeInTheDocument();
-    expect(within(rows[0]!).getByText('Manufacturing')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText('Now on Manufacturing')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('1 working day early')).toBeInTheDocument();
     expect(within(rows[2]!).getByText('Being planned')).toBeInTheDocument();
     expect(screen.getByText('3 open · 1 late · 1 past the due date')).toBeInTheDocument();
@@ -76,10 +78,10 @@ describe('ProjectBoard', () => {
     renderAt('/projects/board');
     const manager = await screen.findByLabelText('Manager');
     await within(manager).findByRole('option', { name: 'Thandi M' });
-    fireEvent.change(manager, { target: { value: 'u-mgr' } });
-    await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/project-board?managerId=u-mgr'));
+    fireEvent.change(manager, { target: { value: MGR } });
+    await waitFor(() => expect(mockGet).toHaveBeenCalledWith(`/project-board?managerId=${MGR}`));
     fireEvent.click(screen.getByLabelText('Only jobs with steps assigned to me'));
-    await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/project-board?managerId=u-mgr&assigneeId=u-tech'));
+    await waitFor(() => expect(mockGet).toHaveBeenCalledWith(`/project-board?managerId=${MGR}&assigneeId=u-tech`));
   });
 
   it('lists my steps, soonest first, saying which are late or due this week', async () => {
