@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=2b2ae3e80759 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=9337c37a3a75 -->
 
 # Requirements catalogue
 
@@ -1297,7 +1297,7 @@ Supplier, currency, VAT rate, supplier contact and address, payment terms and mi
 - Delivery details default from settings.
 - On the new-order form a line that was started but has no material or no quantity is named, and nothing is saved until it is completed or removed; an empty line is left out.
 - A price starts at the item's unit cost on a rand order only: unit costs are in rand, so on an order in another currency it starts blank.
-- Only Save draft and Create & submit save an order; Enter in a field does neither.
+- On the new-order form only Save draft and Create & submit save the order; Enter in a field does neither.
 
 **Where:** `prisma/schema.prisma: PurchaseOrder, PurchaseOrderLine`, `frontend pages/PurchaseOrderForm.tsx (unfinishedLine, startingPrice)`
 
@@ -1393,7 +1393,7 @@ Order these on Stock status, or Order on an item, opens a new order with a line 
 
 **Where:** `frontend pages/PurchaseOrderForm.tsx (openOrdersOf)`, `modules/reporting/reporting.service.ts (reorderQuantity)`
 
-**Tested by** (traced by hand): `frontend src/pages/PoFromNeed.test.tsx`, `frontend src/pages/OrderStockFindings.test.tsx`
+**Tested by** (traced by hand): `frontend src/pages/PoFromNeed.test.tsx`, `frontend src/pages/OrderStockFindings.test.tsx`, `frontend src/pages/PoFormSafety.test.tsx`
 
 ### PO-14: An order's page
 

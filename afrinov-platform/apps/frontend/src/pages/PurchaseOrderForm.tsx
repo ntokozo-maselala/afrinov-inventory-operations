@@ -63,11 +63,14 @@ interface Supplier {
   id: string; name: string; active: boolean; currency?: string; vendorCode?: string | null; paymentTerms?: string | null;
   contactName?: string | null; contactPhone?: string | null; contactEmail?: string | null; address?: string | null;
 }
-/** A line being typed. `key` stays with the line as others are added or removed. */
-interface DraftLine { key: number; materialId: string; orderedQty: string; unitPrice: string; discountPercent: string; deliveryDate: string }
+/**
+ * A line being typed. `key` stays with the line as others are added or removed;
+ * `priceFilled` says its price came from unit cost, not from the buyer.
+ */
+interface DraftLine { key: number; materialId: string; orderedQty: string; unitPrice: string; priceFilled: boolean; discountPercent: string; deliveryDate: string }
 
 let nextLineKey = 1;
-const blankLine = (): DraftLine => ({ key: nextLineKey++, materialId: '', orderedQty: '', unitPrice: '', discountPercent: '', deliveryDate: '' });
+const blankLine = (): DraftLine => ({ key: nextLineKey++, materialId: '', orderedQty: '', unitPrice: '', priceFilled: false, discountPercent: '', deliveryDate: '' });
 
 /**
  * A discount is blank (none) or 0–100%, to 2 places, by the server's rule
@@ -101,7 +104,10 @@ let nextSession = 1;
 /** An item's unit cost as a starting price; a cost of 0 is a price of 0, not none. */
 const priceFrom = (cost: string | null | undefined) => (cost != null && cost !== '' ? String(Number(cost)) : '');
 /** Unit costs are in rand, so only a rand order starts from them: R100 is not US$100. */
-const startingPrice = (cost: string | null | undefined, currency: string) => (currency === 'ZAR' ? priceFrom(cost) : '');
+function startingPrice(cost: string | null | undefined, currency: string): Pick<DraftLine, 'unitPrice' | 'priceFilled'> {
+  const unitPrice = currency === 'ZAR' ? priceFrom(cost) : '';
+  return { unitPrice, priceFilled: unitPrice !== '' };
+}
 interface ReorderRow { materialId: string; reorderQuantity: string; lastSupplier?: { id: string } | null }
 
 /** An order as the list gives it: enough to see which open orders already hold an item. */
@@ -262,9 +268,8 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
     const next = chosen?.currency ?? 'ZAR';
     if ((currency === 'ZAR') === (next === 'ZAR')) return;
     setLines((l) => l.map((row) => {
-      const cost = materials.find((m) => m.id === row.materialId)?.unitCost;
-      const filled = currency === 'ZAR' ? row.unitPrice === priceFrom(cost) : row.unitPrice.trim() === '';
-      return filled ? { ...row, unitPrice: startingPrice(cost, next) } : row;
+      if (!row.priceFilled && (next !== 'ZAR' || row.unitPrice.trim() !== '')) return row;
+      return { ...row, ...startingPrice(materials.find((m) => m.id === row.materialId)?.unitCost, next) };
     }));
   }
   // What the link asked for, applied once the suppliers, items and (for the
@@ -303,7 +308,7 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
       .map((m) => {
         if (unchecked) {
           notes[m.id] = 'Other orders could not be checked for this item, so the quantity is left for you: look for a draft or an order waiting to be signed before you fill it in.';
-          return { ...blankLine(), materialId: m.id, orderedQty: '', unitPrice: startingPrice(m.unitCost, presetCurrency) };
+          return { ...blankLine(), materialId: m.id, orderedQty: '', ...startingPrice(m.unitCost, presetCurrency) };
         }
         const open = openOrdersOf(waiting.data ?? [], m.id);
         const held = open.reduce((a, o) => a + o.qty, 0);
@@ -312,7 +317,7 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
           const where = open.map((o) => `${o.number} (${o.status === 'DRAFT' ? 'draft' : 'waiting to be signed'})`).join(', ');
           notes[m.id] = `${formatNumber(held)} ${m.unitOfMeasure} already on ${where}: ${qty > 0 ? `filled with the ${formatNumber(qty)} still short` : 'nothing more is short'}.`;
         }
-        return { ...blankLine(), materialId: m.id, orderedQty: qty > 0 ? String(qty) : '', unitPrice: startingPrice(m.unitCost, presetCurrency) };
+        return { ...blankLine(), materialId: m.id, orderedQty: qty > 0 ? String(qty) : '', ...startingPrice(m.unitCost, presetCurrency) };
       });
     setAlreadyOrdered(notes);
     if (presetLines.length > 0) { setLines(presetLines); setFilledFromLink(true); }
@@ -369,9 +374,8 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
     setLines((l) => l.map((row) => {
       if (row.key !== key) return row;
       // A price filled from the item the line held follows the new item; one the buyer typed stays.
-      const before = materials.find((m) => m.id === row.materialId)?.unitCost;
-      const filled = !row.unitPrice.trim() || (currency === 'ZAR' && before != null && row.unitPrice === priceFrom(before));
-      return { ...row, materialId, unitPrice: filled ? startingPrice(cost, currency) : row.unitPrice };
+      const filled = row.priceFilled || !row.unitPrice.trim();
+      return { ...row, materialId, ...(filled ? startingPrice(cost, currency) : {}) };
     }));
   }
   function removeLine(i: number) { applyDates(lines.filter((_, idx) => idx !== i), expected); }
@@ -538,7 +542,7 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
                   <QuantityInput kind={kindOf(materials.find((m) => m.id === l.materialId)?.unitOfMeasure)} placeholder="Qty" value={l.orderedQty} onChange={(e) => updateLine(i, { orderedQty: e.target.value })} aria-label={`Line ${i + 1} quantity`} />
                 </div>
                 <div className="col-span-3 md:col-span-1">
-                  <Input type="number" min="0" step="0.01" inputMode="decimal" placeholder="Unit price" value={l.unitPrice} onChange={(e) => updateLine(i, { unitPrice: e.target.value })} aria-label={`Line ${i + 1} unit price`} className="text-right" />
+                  <Input type="number" min="0" step="0.01" inputMode="decimal" placeholder="Unit price" value={l.unitPrice} onChange={(e) => updateLine(i, { unitPrice: e.target.value, priceFilled: false })} aria-label={`Line ${i + 1} unit price`} className="text-right" />
                 </div>
                 <div className="col-span-3 md:col-span-1">
                   {/* Off the unit price, as the supplier quotes it: the saving counts toward Procurement's KPIs. */}

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=4049fb93652c -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=e14e06af5f3e -->
 
 # Process: Purchase Order Lifecycle
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; the over-delivery rule against PR #261, 2026-12-23; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; the over-delivery rule against PR #261, 2026-12-23; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; the new purchase order form (PO-02, PO-13) against PR #284, 2026-12-31
 
 On unless switched off: `PROCUREMENT_ENABLED=false` (backend) and
 `VITE_PROCUREMENT_ENABLED=false` (frontend) hide it (ADR-019, which

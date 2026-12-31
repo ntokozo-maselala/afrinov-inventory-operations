@@ -24,7 +24,7 @@ beforeEach(() => {
   auth.roles = ['PROCUREMENT'];
   mockGet.mockReset().mockImplementation(async (path: string) => {
     if (path === '/suppliers') return [{ id: 's-za', name: 'Hydac', active: true, currency: 'ZAR' }, { id: 's-us', name: 'Seals Inc', active: true, currency: 'USD' }, { id: 's-eu', name: 'HS SRL', active: true, currency: 'EUR' }];
-    if (path === '/materials') return [item('m-1', 'PLATE', '9800'), item('m-2', 'BOLT', '42'), GLOVE];
+    if (path === '/materials') return [item('m-1', 'PLATE', '9800'), item('m-2', 'BOLT', '42'), GLOVE, { ...GLOVE, id: 'm-r', sku: 'RODS', name: 'Rods' }];
     if (path === '/projects?active=true') return [{ projectNumber: 'AFRI-1325', name: 'Drive', active: true, status: 'ACTIVE' }];
     if (path === '/reports/stock-status') return [{ materialId: 'm-g', reorderQuantity: '45', lastSupplier: { id: 's-us' } }];
     if (path.startsWith('/settings/values')) return { 'purchaseOrders.vatRate': 15 };
@@ -32,6 +32,12 @@ beforeEach(() => {
   });
   mockPost.mockReset().mockResolvedValue({ id: 'po-1', number: 'AFRI-0101' });
 });
+
+/** Both kinds of order use the form: Procurement's for a project, and the store's. */
+const FORMS = [
+  { kind: 'project', url: '/purchase-orders/new', role: 'PROCUREMENT', first: 'm-1', second: 'm-2', cost: 9800 },
+  { kind: 'Stores', url: '/stock/orders/new', role: 'STORE_CONTROLLER', first: 'm-g', second: 'm-r', cost: 95 },
+];
 
 async function open(url = '/purchase-orders/new') {
   render(
@@ -41,6 +47,7 @@ async function open(url = '/purchase-orders/new') {
           <Route path="/purchase-orders/new" element={<NewPurchaseOrder />} />
           <Route path="/stock/orders/new" element={<NewStockOrder />} />
           <Route path="/purchase-orders/:id" element={<h1>The order</h1>} />
+          <Route path="/stock/orders/:id" element={<h1>The order</h1>} />
         </Routes>
       </ToastProvider>
     </MemoryRouter>,
@@ -57,21 +64,23 @@ const save = (name = 'Save draft') => fireEvent.click(screen.getByRole('button',
 const price = (n: number) => (screen.getByLabelText(`Line ${n} unit price`) as HTMLInputElement).value;
 const sentLines = () => (mockPost.mock.calls[0]![1] as { lines: unknown[] }).lines;
 
-describe('a line that was started is never left out silently', () => {
+describe.each(FORMS)('a line that was started is never left out silently ($kind order)', ({ url, role, first, second, cost }) => {
+  beforeEach(() => { auth.roles = [role]; });
+
   it.each(['Save draft', 'Create & submit'])('names the line without a quantity on %s, and saves nothing', async (button) => {
-    await open();
+    await open(url);
     supplier('s-za');
-    line(1, 'm-1', { quantity: '2' });
-    line(2, 'm-2');
+    line(1, first, { quantity: '2' });
+    line(2, second);
     save(button);
     expect(await screen.findByText('Line 2 has no quantity. Enter one, or remove the line.')).toBeInTheDocument();
     expect(mockPost).not.toHaveBeenCalled();
   });
 
   it('names the line without a material', async () => {
-    await open();
+    await open(url);
     supplier('s-za');
-    line(1, 'm-1', { quantity: '2' });
+    line(1, first, { quantity: '2' });
     line(2, '', { quantity: '5', 'unit price': '900' });
     save();
     expect(await screen.findByText('Line 2 has no material. Choose one, or remove the line.')).toBeInTheDocument();
@@ -79,22 +88,22 @@ describe('a line that was started is never left out silently', () => {
   });
 
   it('saves once the line is removed', async () => {
-    await open();
+    await open(url);
     supplier('s-za');
-    line(1, 'm-1', { quantity: '2' });
-    line(2, 'm-2');
+    line(1, first, { quantity: '2' });
+    line(2, second);
     save();
     await screen.findByText(/Line 2 has no quantity/);
     fireEvent.click(screen.getByRole('button', { name: 'Remove line 2' }));
     save();
     await screen.findByRole('heading', { name: 'The order' });
-    expect(sentLines()).toEqual([{ materialId: 'm-1', orderedQty: 2, unitPrice: 9800 }]);
+    expect(sentLines()).toEqual([{ materialId: first, orderedQty: 2, unitPrice: cost }]);
   });
 
   it('still leaves out an empty line, even one that took a date from the others', async () => {
-    await open();
+    await open(url);
     supplier('s-za');
-    line(1, 'm-1', { quantity: '2' });
+    line(1, first, { quantity: '2' });
     line(2, '');
     const expected = screen.getByLabelText('Expected delivery');
     fireEvent.change(expected, { target: { value: '2027-03-10' } });
@@ -104,7 +113,9 @@ describe('a line that was started is never left out silently', () => {
     await screen.findByRole('heading', { name: 'The order' });
     expect(sentLines()).toHaveLength(1);
   });
+});
 
+describe('unfinishedLine', () => {
   it('counts a discount alone as started, and spaces as nothing', () => {
     const empty = { materialId: '', orderedQty: '', unitPrice: '', discountPercent: '' };
     expect(unfinishedLine(empty, 1)).toBeNull();
@@ -147,6 +158,19 @@ describe('a rand unit cost is not a price in another currency', () => {
     expect(price(1)).toBe('42');
   });
 
+  it('keeps a typed rand price that equals the unit cost when the supplier or the item changes', async () => {
+    await open();
+    supplier('s-za');
+    line(1, 'm-2', { quantity: '1' });
+    // Typed over, back to the same figure: it is the buyer's now.
+    for (const value of ['4', '42']) fireEvent.change(screen.getByLabelText('Line 1 unit price'), { target: { value } });
+    supplier('s-us');
+    expect(price(1)).toBe('42');
+    supplier('s-za');
+    fireEvent.change(screen.getByLabelText('Line 1 material'), { target: { value: 'm-1' } });
+    expect(price(1)).toBe('42');
+  });
+
   it('starts blank when what needs ordering was last bought in dollars', async () => {
     auth.roles = ['STORE_CONTROLLER'];
     await open('/stock/orders/new?materialIds=m-g');
@@ -165,12 +189,14 @@ describe('a rand unit cost is not a price in another currency', () => {
   });
 });
 
-describe('Enter in a field', () => {
+describe.each(FORMS)('Enter in a field ($kind order)', ({ url, role, first }) => {
+  beforeEach(() => { auth.roles = [role]; });
+
   it.each(['Line 1 quantity', 'Line 1 unit price', 'Payment terms', 'Afrinov contact'])('in %s neither saves nor submits the order', async (field) => {
     const user = userEvent.setup();
-    await open();
+    await open(url);
     supplier('s-za');
-    line(1, 'm-1', { quantity: '2' });
+    line(1, first, { quantity: '2' });
     await user.type(screen.getByLabelText(field), '{Enter}');
     expect(mockPost).not.toHaveBeenCalled();
     save('Create & submit');
