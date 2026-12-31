@@ -172,6 +172,19 @@ export function signRefusal(kind: OrderKind, state: ApprovalState, po: OrderForA
   return null;
 }
 
+export const OWN_ORDER_SEND_BACK = 'You raised this order, so change or cancel it instead of sending it back.';
+
+/**
+ * Why this person can't send the order back to be changed, or null when they
+ * can (ADR-095). It is for whoever could sign it next; while it can't be
+ * signed at all (a missing price or rate), for anyone who signs its kind.
+ */
+export function sendBackRefusal(kind: OrderKind, state: ApprovalState, po: OrderForApproval, actor: { id: string; roles: string[] }): string | null {
+  if (po.createdById && po.createdById === actor.id) return OWN_ORDER_SEND_BACK;
+  if (state.block) return signsOrdersOfKind(kind, actor.roles) ? null : 'Only someone who signs this order can send it back.';
+  return signRefusal(kind, state, po, actor);
+}
+
 /**
  * Active users who may sign this step of this order, its usual signers first:
  * not whoever raised it, nor anyone who has signed it already.

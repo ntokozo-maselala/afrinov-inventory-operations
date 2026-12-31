@@ -23,7 +23,7 @@ import { toDecimal } from '../../shared/decimal.js';
 import { checkWholeUnits } from '../../shared/units.js';
 import { cleanLines, cleanPaymentTerms, cleanText, cleanVendorCode, cleanWebsite } from './supplier-fields.js';
 import { defaultVatRate, orderTotals, withTotals } from './po-pricing.js';
-import { OWN_ORDER, STEP_LABEL, approvalState, exchangeRateOf, isStandIn, listSigners, loadApprovalSettings, noRateMessage, rateAge, signRefusal, signsOrdersOfKind, whoToAsk } from './po-approval.js';
+import { OWN_ORDER, STEP_LABEL, approvalState, exchangeRateOf, isStandIn, listSigners, loadApprovalSettings, noRateMessage, rateAge, sendBackRefusal, signRefusal, signsOrdersOfKind, whoToAsk } from './po-approval.js';
 import { currentPrintedTerms } from './po-terms.js';
 import { refuseProjectMaterialOnStoresOrder, refuseStoresOnProjectOrder } from '../inventory/material-section.js';
 import { inactiveMessage } from '../inventory/material-status.js';
@@ -366,6 +366,15 @@ export const RECEIVABLE_STATUSES: PurchaseOrderStatus[] = ['APPROVED', 'PARTIALL
  * Store Roadmap, Phase 2): a project order's delivery is received on Receive
  * stock, so it is no longer confirmed on the order.
  */
+/** What a submitted order no longer shows: who sent it back, when and why (ADR-095). */
+const NOT_SENT_BACK = { returnedAt: null, returnedById: null, returnReason: null } as const;
+
+export interface SendBackInput {
+  id: string;
+  /** What should change, shown to whoever raised it. */
+  reason: string;
+}
+
 /** Where a delivery is received now that the receive-all route is retired (system audit D3). */
 export const RECEIVE_ON_RECEIVE_STOCK =
   "Deliveries are received on Receive stock: count what arrived against the order there.";
@@ -476,6 +485,7 @@ export const PurchaseOrderService = {
         deliveredBy: { select: { id: true, name: true, email: true, roles: WITH_ROLES } },
         cancelledBy: { select: { id: true, name: true, email: true } },
         closedBy: { select: { id: true, name: true, email: true } },
+        returnedBy: { select: { id: true, name: true, email: true } },
         signatures: { include: { signedBy: { select: { id: true, name: true, roles: WITH_ROLES } } }, orderBy: { signedAt: 'asc' } },
         lines: { include: { material: true } },
         goodsReceipts: { include: { lines: true } },
@@ -802,7 +812,7 @@ export const PurchaseOrderService = {
         const target: PurchaseOrderStatus = 'PENDING_APPROVAL';
         const result = await tx.purchaseOrder.updateMany({
           where: { id, status: { in: allowed } },
-          data: { status: target, exchangeRate },
+          data: { status: target, exchangeRate, ...NOT_SENT_BACK },
         });
         if (result.count === 0) {
           throw Errors.conflict('This purchase order was updated by another user. Refresh the page to view the latest status.');
@@ -822,7 +832,7 @@ export const PurchaseOrderService = {
         // the small print it was approved with.
         const result = await tx.purchaseOrder.updateMany({
           where: { id, status: { in: allowed } },
-          data: { status: 'APPROVED', approvedAt: now, approvedById: actorId, exchangeRate, printedTerms: await currentPrintedTerms(tx) },
+          data: { status: 'APPROVED', approvedAt: now, approvedById: actorId, exchangeRate, printedTerms: await currentPrintedTerms(tx), ...NOT_SENT_BACK },
         });
         if (result.count === 0) {
           throw Errors.conflict('This purchase order was updated by another user. Refresh the page to view the latest status.');
@@ -868,6 +878,7 @@ export const PurchaseOrderService = {
       }),
       next: state.next ? { step: state.next, label: STEP_LABEL[state.next] } : null,
       canApprove: po.status === 'PENDING_APPROVAL' && !refusal,
+      canSendBack: po.status === 'PENDING_APPROVAL' && !sendBackRefusal(kind, state, po, me),
       // Only for those who sign this kind of order: to anyone else it isn't theirs to be told.
       reason: po.status === 'PENDING_APPROVAL' && signsOrdersOfKind(kind, me.roles) ? refusal : null,
       approvers: state.next ? await listSigners(kind, state.next, po) : [],
@@ -948,6 +959,49 @@ export const PurchaseOrderService = {
   },
 
   /**
+   * A signer sends an order waiting for approval back to whoever raises its
+   * kind, as a draft, saying what to change (ADR-095). Any signatures given
+   * and the locked exchange rate go: both are given again once it is submitted.
+   *
+   * @throws {ApiError} NOT_FOUND; INVALID_STATE unless it is waiting for
+   * approval; VALIDATION_ERROR without a reason; FORBIDDEN for anyone it isn't
+   * waiting on, or whoever raised it.
+   */
+  async sendBack(input: SendBackInput, actorId: string) {
+    const reason = input.reason?.trim();
+    if (!reason) throw Errors.validation('Say what should change');
+    const settings = await loadApprovalSettings();
+    const me = await signerOf(actorId);
+    return prisma.$transaction(async (tx) => {
+      // Takes turns with a signature and an edit, as they do with each other.
+      await lockOrder(input.id, tx);
+      const po = await tx.purchaseOrder.findUnique({ where: { id: input.id }, include: { lines: true, signatures: true } });
+      if (!po) throw Errors.notFound('PurchaseOrder');
+      if (po.status !== 'PENDING_APPROVAL') {
+        throw Errors.invalidState(`Cannot send back a PO in status ${po.status}`, { status: po.status });
+      }
+      const refusal = sendBackRefusal(kindOfOrder(po), approvalState(po, settings), po, me);
+      if (refusal) throw Errors.forbidden(refusal);
+      await tx.purchaseOrderSignature.deleteMany({ where: { purchaseOrderId: po.id } });
+      const after = await tx.purchaseOrder.update({
+        where: { id: po.id },
+        data: { status: 'DRAFT', exchangeRate: null, returnedAt: new Date(), returnedById: actorId, returnReason: reason },
+      });
+      await tx.auditLogEntry.create({
+        data: {
+          actorId,
+          action: 'PO_SEND_BACK',
+          entityType: 'PurchaseOrder',
+          entityId: po.id,
+          before: { status: po.status },
+          after: { status: 'DRAFT', reason, ...(po.signatures.length > 0 ? { signaturesCleared: true } : {}) },
+        },
+      });
+      return after;
+    });
+  },
+
+  /**
    * Retired (system audit D3, ADR-039): booking every outstanding line in one
    * call skipped the goods receipt, the count of what arrived, the whole-unit
    * check and the project check. Every delivery is received on Receive stock
@@ -983,9 +1037,13 @@ export const PurchaseOrderService = {
       const po = await tx.purchaseOrder.findUnique({ where: { id: input.id } });
       if (!po) throw Errors.notFound('PurchaseOrder');
       // A draft has gone to nobody, so it can always be cleared away; the setting
-      // governs orders once submitted (system audit D6).
-      if (!allowCancellation && po.status !== 'DRAFT') {
-        throw Errors.forbidden('Cancelling submitted purchase orders is switched off in Settings. A draft can still be cancelled.');
+      // governs orders once submitted (system audit D6). One sent back after it
+      // had been approved (a revision above 0) may be with the supplier, so it isn't
+      // such a draft (ADR-095).
+      if (!allowCancellation && (po.status !== 'DRAFT' || po.revision > 0)) {
+        throw Errors.forbidden(po.status === 'DRAFT'
+          ? 'Cancelling submitted purchase orders is switched off in Settings, and this one was approved before it was sent back.'
+          : 'Cancelling submitted purchase orders is switched off in Settings. A draft can still be cancelled.');
       }
       const allowed: PurchaseOrderStatus[] = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'];
       if (!allowed.includes(po.status)) {

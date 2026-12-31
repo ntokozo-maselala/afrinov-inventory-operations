@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-003</b></td>
 <td align="center"><b><i>Process: Purchase Order Lifecycle</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-26 by="Ntokozo Maselala" body=96708a9844b0 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=05f533450f49 -->
 
 # Process: Purchase Order Lifecycle
 
@@ -36,7 +36,7 @@ redirects to Purchase orders.
 | Project | Required | None |
 | Lines | Projects items, any of them: the order says which project they are for (ADR-023) | Stores items from the catalogue only |
 | Raise, edit, submit, cancel, close | `create`/`submit`/`cancel`/`close:purchase_order` | `order:stores_stock` |
-| Approved by | Approvers, by value | The storeman, by value, against his own limit |
+| Approved by | The Procurement Manager, and the Director from R200 000 (see *Approval*) | The Procurement Manager, at any value |
 | Delivery | Into stock held for the order's project: the store books it on Receive stock, against the order, and issues it to the project (ADR-027). Confirm delivery is retired | Into stock: on Receive stock, against the order |
 | RFQ first | Possible | No: Stores stock is ordered at known prices |
 
@@ -73,6 +73,11 @@ with `CANCELLED` before anything is received (ADR-007; full rules in
 3. **Approve** (`POST /:id/approve`), signed by role and order value (see
    *Approval*). `GET /:id/approval` tells the order's page which signatures it
    needs, who may give the next, and whether the signed-in user can.
+   Whoever it is waiting on may instead **send it back**
+   (`POST /:id/send-back`) with what should change: it is a `DRAFT` again, its
+   signatures and locked exchange rate cleared, and says who sent it back and
+   why until it is submitted again (ADR-095). Whoever raised it can't; while a
+   price or rate is missing, anyone who signs its kind can.
 4. **Send:** download the order document (PDF) from the order's page and
    send it outside the system (email or phone); no status records it.
 5. **Receive** from the order's page, as deliveries arrive (see *Receiving*).
@@ -81,6 +86,7 @@ with `CANCELLED` before anything is received (ADR-007; full rules in
    a reason is required when closing short.
 7. **Cancel** (`POST /:id/cancel`): from `DRAFT`, `PENDING_APPROVAL` or
    `APPROVED`, with a reason, when `purchaseOrders.allowCancellation` allows it.
+   A draft can always be cancelled, unless it was approved before and sent back.
 
 ## Numbers and revisions
 - New orders are numbered in the template's style, `AFRI-0001`, `AFRI-0002`,

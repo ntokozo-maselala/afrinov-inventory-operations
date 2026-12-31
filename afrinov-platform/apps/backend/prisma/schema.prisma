@@ -85,6 +85,7 @@ model User {
   deliveredPurchaseOrders PurchaseOrder[]             @relation("PO_DeliveredBy")
   cancelledPurchaseOrders PurchaseOrder[]             @relation("PO_CancelledBy")
   closedPurchaseOrders    PurchaseOrder[]             @relation("PO_ClosedBy")
+  returnedPurchaseOrders  PurchaseOrder[]             @relation("PO_ReturnedBy")
   purchaseOrderSignatures PurchaseOrderSignature[]    @relation("PO_SignedBy")
   goodsReceipts           GoodsReceipt[]              @relation("GR_ReceivedBy")
   inventoryTransactions   InventoryTransaction[]
@@ -1322,6 +1323,11 @@ model PurchaseOrder {
   closedAt             DateTime?           @map("closed_at")
   closedById           String?             @map("closed_by_id")
   closeReason          String?             @map("close_reason")
+  // Sent back to a draft by a signer, with what to change (ADR-095). Cleared
+  // when it is submitted again; the audit log keeps every one.
+  returnedAt           DateTime?           @map("returned_at")
+  returnedById         String?             @map("returned_by_id")
+  returnReason         String?             @map("return_reason")
 
   supplier       Supplier                 @relation(fields: [supplierId], references: [id])
   project        Project?                 @relation(fields: [projectNumber], references: [projectNumber])
@@ -1331,6 +1337,7 @@ model PurchaseOrder {
   deliveredBy    User?                    @relation("PO_DeliveredBy", fields: [deliveredById], references: [id])
   cancelledBy    User?                    @relation("PO_CancelledBy", fields: [cancelledById], references: [id])
   closedBy       User?                    @relation("PO_ClosedBy", fields: [closedById], references: [id])
+  returnedBy     User?                    @relation("PO_ReturnedBy", fields: [returnedById], references: [id])
   lines          PurchaseOrderLine[]
   goodsReceipts  GoodsReceipt[]
   awaitedBySteps ProjectStep[]

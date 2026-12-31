@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>28/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-28 by="Sbonakaliso Ngcobo" body=99671f91f90d -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=c699061b49d3 -->
 
 # Architecture & Product Decision Log
 
@@ -3904,3 +3904,30 @@ control pull request.
 (the outside test, within ten). The alert settings are secrets in the server's
 `.env`, never in the repository. OPS-01 narrows to what only the server can
 show: the install, a restore there, and alerts delivered there.
+
+### ADR-095 — A signer may send a purchase order back
+**Date:** 2026-12-31 · **Status:** Accepted · Builds on ADR-030
+
+**Context:** Someone asked to sign an order could only sign it or leave it.
+With something wrong on it they had to phone the buyer, nothing on the order
+said why it was waiting, and signers can't edit or cancel. A Sales RFQ already
+goes back to its author with a reason. ADR-089 to ADR-094 and migrations 119
+to 126 are taken by open branches.
+
+**Decision (owner, 31 Dec 2026):** an order waiting for approval can be sent
+back to a draft, with a reason (`POST /purchase-orders/:id/send-back`). How it
+works follows from the signing rules:
+- **Who:** whoever could sign it next, stand-ins included. While it can't be
+  signed at all (a missing price or exchange rate), anyone who signs its kind.
+  Never whoever raised it: they change or cancel it.
+- **What it clears:** the signatures given and the locked exchange rate; both
+  are given again when it is submitted. The revision stays.
+- **What is kept:** who, when and why, on the order until it is submitted
+  again (migration 127) and in its Activity for good.
+- **Cancelling:** a draft can always be cancelled, whatever the setting, as it
+  has gone to nobody. A draft that was approved before (a revision above 0) may
+  be with the supplier, so the setting applies to it.
+
+**Consequences:** Nobody is told: the buyer sees it among Draft & pending
+approval and on the order, as signers see theirs. There is no separate
+rejection: an order nobody wants is sent back and cancelled by its own side.

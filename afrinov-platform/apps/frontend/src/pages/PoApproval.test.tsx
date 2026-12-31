@@ -84,6 +84,35 @@ describe('signing an order', () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/purchase-orders/po-1/approve', {}));
   });
 
+  it('sends it back with what should change (ADR-095)', async () => {
+    current.approval = approval({ canApprove: true, canSendBack: true });
+    page(['PROCUREMENT_MANAGER']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Send back' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/goes back to a draft for the Buyer/)).toBeInTheDocument();
+    const confirm = within(dialog).getByRole('button', { name: 'Send back' });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText(/What should change/), { target: { value: ' Ask for a second quote ' } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/purchase-orders/po-1/send-back', { reason: 'Ask for a second quote' }));
+    expect(await screen.findByText('PO PO-2026-0007 sent back')).toBeInTheDocument();
+  });
+
+  it('offers no Send back to someone it is not waiting on', async () => {
+    current.approval = approval({ canSendBack: false });
+    page(['DIRECTOR']);
+    await screen.findByText(/Can sign next/);
+    expect(button('Send back')).not.toBeInTheDocument();
+  });
+
+  it('shows the buyer who sent a draft back, when and why', async () => {
+    current.po = { ...order('DRAFT'), returnReason: 'Ask for a second quote', returnedAt: '2026-11-02T09:00:00Z', returnedBy: { id: 'u-o', name: 'Ona Moloane', email: 'o@x' } } as typeof current.po;
+    page(['PROCUREMENT']);
+    expect(await screen.findByText(/^Sent back by Ona Moloane, /)).toBeInTheDocument();
+    expect(screen.getByText('Ask for a second quote')).toBeInTheDocument();
+    expect(button('Submit for approval')).toBeInTheDocument();
+  });
+
   it('shows the value excluding VAT that decides who signs, and each signature', async () => {
     current.approval = approval({
       next: { step: 'DIRECTOR', label: 'Director' }, reason: 'You have already signed this order. It is waiting on the Director.',

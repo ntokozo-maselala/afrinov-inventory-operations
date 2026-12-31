@@ -435,6 +435,7 @@ function mockApproval(po: MockPurchaseOrder) {
     rate: mockRateAge(currency, po.exchangeRate),
     randValue: unpriced || noRate ? null : value.toFixed(2),
     canApprove: po.status === 'PENDING_APPROVAL' && !unpriced && !noRate && !own,
+    canSendBack: po.status === 'PENDING_APPROVAL' && !own,
     steps: stepNames.map((step) => {
       const s = signatures.find((x) => x.step === step);
       return { step, label: MOCK_STEP_LABEL[step]!, signature: s ? { name: s.signedBy?.name ?? 'You (admin)', signedAt: s.signedAt, standIn: !!s.standIn } : null };
@@ -1850,6 +1851,8 @@ function route(method: string, path: string, body?: unknown): unknown {
       if (!rate) throw err('VALIDATION_ERROR', `This order is in ${po.currency}, and there is no exchange rate for ${po.currency} yet. An admin can add one under Settings → Purchase orders.`);
       po.exchangeRate = String(rate);
     }
+    // As the server: submitted again, it no longer shows what it was sent back for.
+    po.returnedAt = po.returnedBy = po.returnReason = null;
     // As the server: with approval not required, submission approves it, and
     // it keeps the small print it was approved with.
     if (MOCK_SETTINGS['purchaseOrders.requireApprovalBeforeProcessing']?.value === false) {
@@ -1891,6 +1894,24 @@ function route(method: string, path: string, body?: unknown): unknown {
     // As the server: the order keeps the small print it was approved with.
     po.printedTerms = mockPrintedTerms();
     po.history.push({ id: nextId('audit'), action: 'PO_APPROVE', actorId: 'u-admin', before, after: { status: po.status }, createdAt: new Date().toISOString() });
+    return po;
+  }
+  // As the server (ADR-095): a signer sends it back to a draft, saying what to change.
+  if (method === 'POST' && /^\/purchase-orders\/[^/]+\/send-back$/.test(p)) {
+    const id = p.slice('/purchase-orders/'.length, -'/send-back'.length);
+    const po = state.purchaseOrders.find((x) => x.id === id);
+    if (!po) throw err('NOT_FOUND', 'Purchase order not found');
+    if (po.status !== 'PENDING_APPROVAL') throw err('INVALID_STATE', `Cannot send back a PO in status ${po.status}`);
+    if (po.createdById === 'user-1') throw err('FORBIDDEN', 'You raised this order, so change or cancel it instead of sending it back.');
+    const reason = ((body as { reason?: string }) ?? {}).reason?.trim();
+    if (!reason) throw err('VALIDATION_ERROR', 'Say what should change');
+    const before = { status: po.status };
+    const signaturesCleared = (po.signatures ?? []).length > 0;
+    Object.assign(po, {
+      status: 'DRAFT', signatures: [], exchangeRate: null, returnedAt: new Date().toISOString(), returnReason: reason,
+      returnedBy: { id: 'u-admin', name: 'You (admin)', email: 'admin@afrinov.local', roles: ['ADMIN'] },
+    });
+    po.history = [...(po.history ?? []), { id: nextId('audit'), action: 'PO_SEND_BACK', actorId: 'u-admin', before, after: { status: 'DRAFT', reason, ...(signaturesCleared ? { signaturesCleared } : {}) }, createdAt: new Date().toISOString() }];
     return po;
   }
   // As the server (Project Material Through the Store Roadmap, Phase 2): retired,

@@ -138,6 +138,9 @@ export const cancelSchema = z.object({
   reason: z.string().min(1).max(500),
 });
 
+/** A signer sends an order back: what should change (ADR-095). */
+export const sendBackPOSchema = z.object({ reason: z.string().trim().min(1).max(1000) });
+
 export const closeSchema = z.object({
   reason: z.string().max(500).optional(),
 });
@@ -412,6 +415,19 @@ export async function procurementRoutes(app: FastifyInstance): Promise<void> {
     const id = (req.params as { id: string }).id;
     await requireApproveOrder(req, id);
     return PurchaseOrderService.approve(id, actorId(req));
+  });
+
+  // Open to those who sign this kind of order; the service checks it is waiting on them.
+  app.post('/purchase-orders/:id/send-back', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const id = (req.params as { id: string }).id;
+    await requireApproveOrder(req, id);
+    const parsed = sendBackPOSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: { code: 'VALIDATION_ERROR', message: 'Say what should change', details: parsed.error.flatten() },
+      });
+    }
+    return PurchaseOrderService.sendBack({ id, ...parsed.data }, actorId(req));
   });
 
   app.post('/purchase-orders/:id/receive', { preHandler: [app.authenticate] }, async (req) => {

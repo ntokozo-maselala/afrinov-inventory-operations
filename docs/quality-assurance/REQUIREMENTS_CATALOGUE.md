@@ -4,17 +4,17 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-30 by="Ntokozo Maselala" body=d24673eeb7b9 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=a850e157b0cd -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 203 functional and 56 non-functional.
+rules it enforces and where it lives. 204 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -1405,6 +1405,19 @@ The bar shows each step with who did it or who it waits on; the Summary, the lis
 
 **Tested by** (traced by hand): `frontend src/pages/OrderStockFindings.test.tsx`, `frontend src/lib/orderUnits.test.ts`
 
+### PO-15: Send an order back
+
+Whoever an order is waiting on may send it back to a draft with what should change. Its signatures and locked exchange rate are cleared, and the order says who sent it back, when and why until it is submitted again; its Activity keeps it.
+
+- Whoever raised it can't. While a price or exchange rate is missing, so nobody can sign, anyone who signs that kind of order can.
+- A reason is required, and only an order waiting for approval goes back.
+- With cancelling switched off, a draft that was approved before still can't be cancelled.
+- A signature and a send-back at the same moment take turns: one of them is refused.
+
+**Where:** `modules/procurement/po-approval.ts (sendBackRefusal)`, `modules/procurement/procurement.service.ts (sendBack)`, `ADR-095`
+
+**Tested by** (traced by hand): `purchase-order-send-back.real-http.test.ts`, `frontend src/pages/PoApproval.test.tsx`
+
 ## RPT: Reports, Dashboard and exports
 
 Everyone with view:reports (every role except HR, Supervisor and a client's person) can read the stock reports, and only they are offered the Dashboard, Stock, Tools, the stock reports and Movements. Exports come from the same data as the screens.
@@ -2041,7 +2054,7 @@ The store controller works through the defaults the import took on the Data to c
 
 | Record | States | Besides |
 |---|---|---|
-| Purchase order | Draft → Pending approval → Approved → Partly received → Received → Closed | Cancelled: a draft always; Pending approval or Approved before any receipt. Pending approval is skipped when approval is off. An approved order whose value rises, or whose signed terms change, goes back to Pending approval. |
+| Purchase order | Draft → Pending approval → Approved → Partly received → Received → Closed | Cancelled: a draft always; Pending approval or Approved before any receipt. Pending approval is skipped when approval is off. An approved order whose value rises, or whose signed terms change, goes back to Pending approval. A signer may send one waiting back to Draft with a reason. |
 | Procurement RFQ | Draft → Sent → Awarded | Cancelled: from Draft or Sent, with a reason. Awarding creates a draft order. |
 | Sales RFQ | Draft → Pending approval → Approved | Sent back to Draft by the Director with a reason; Cancelled from any. |
 | Goods receipt | Draft → Submitted → Posted | A counter receipt is posted at once. A posted line is put right by a return to the supplier or a reversal with its order. |

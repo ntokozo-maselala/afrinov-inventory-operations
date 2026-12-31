@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-008</b></td>
 <td align="center"><b><i>State Machines</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>30/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-30 by="Ntokozo Maselala" body=fbb718246f40 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=0ac4d4e0be93 -->
 
 # State Machines
 
@@ -21,6 +21,7 @@ DRAFT -> PENDING_APPROVAL -> APPROVED -> PARTIALLY_RECEIVED -> RECEIVED -> CLOSE
    +-------------+---------------+--> CANCELLED  (only before anything is received)
                                    PARTIALLY_RECEIVED -> CLOSED (closing short, reason required)
 DRAFT -> APPROVED  (submit, when the approval setting is off)
+PENDING_APPROVAL -> DRAFT  (a signer sends it back, reason required)
 APPROVED -> PENDING_APPROVAL  (an edit takes the total past the approver's limit, or unprices a line)
 ```
 Rules, as enforced:
@@ -31,6 +32,8 @@ Rules, as enforced:
   price and the order total (rand, including VAT) is within the approver's
   limit; an order in another currency needs an approver without a limit
   (`04-processes/purchase-order-lifecycle.md`).
+- **Send back**: `PENDING_APPROVAL` → `DRAFT`, by whoever could sign it next,
+  with a reason; signatures and the locked exchange rate are cleared (ADR-095).
 - **Receive**: goods receipts may be posted only against `APPROVED` or
   `PARTIALLY_RECEIVED` orders. Posting sets `RECEIVED` when every line's
   received quantity reaches its ordered quantity, otherwise
