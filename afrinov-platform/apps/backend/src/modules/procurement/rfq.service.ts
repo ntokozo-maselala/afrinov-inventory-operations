@@ -8,7 +8,8 @@
 // closing date moves and suppliers who were missed are added, and each
 // supplier's quote is recorded, with their own PDF, or their decline (Phase 4).
 // Phase 5 compares the quotes and awards the RFQ to one supplier: a draft
-// purchase order at their prices, saved with the award or not at all.
+// purchase order at their prices, saved with the award or not at all. If that
+// order is cancelled, the RFQ can be awarded again (ADR-097).
 //
 // An RFQ is for a project or for Stores, as an order is, and holds a project's
 // material only for that project. Every change is written to the audit log
@@ -24,6 +25,7 @@ import { refuseStoresOnProjectOrder } from '../inventory/material-section.js';
 import { cleanText } from './supplier-fields.js';
 import { checkWholeUnits } from '../../shared/units.js';
 import { defaultVatRate, lineMoney, orderTotals } from './po-pricing.js';
+import { loadApprovalSettings } from './po-approval.js';
 import { PurchaseOrderService, assertProjectOpen } from './procurement.service.js';
 
 export interface RfqLineInput { materialId: string; quantity: number }
@@ -94,6 +96,10 @@ export interface QuoteForAward {
   currency: string;
   /** Recorded and not declined. */
   quoted: boolean;
+  /** Quoted or declined: nothing more is expected from them. */
+  answered: boolean;
+  /** Rand value excluding VAT at today's exchange rate; null until quoted, or while its currency has no rate. */
+  rand: string | null;
   /** Net value including VAT, as the exact decimal it is kept as; null until quoted. */
   net: string | null;
   unpricedLines: number;
@@ -104,11 +110,13 @@ export interface QuoteForAward {
 /**
  * What a buyer should say why about before awarding to `chosen`: lines it
  * didn't price (the order has them without a price), a quote that has run
- * out, and a cheaper complete quote in the same currency. Quotes in another
- * currency aren't weighed against it. Empty: the clear choice, no reason
- * needed.
+ * out, a cheaper complete quote, and suppliers who still have until the
+ * closing date to answer. Quotes in one currency are compared by net value;
+ * across currencies in rand before VAT at today's exchange rates, since rand
+ * suppliers charge VAT and others don't. Empty: the clear choice, no reason
+ * needed. As awardConcerns in the frontend's lib/rfq.ts, word for word.
  */
-export function awardConcerns(quotes: QuoteForAward[], chosenId: string, today: string): string[] {
+export function awardConcerns(quotes: QuoteForAward[], chosenId: string, today: string, closingDate: string | null = null): string[] {
   const chosen = quotes.find((q) => q.supplierId === chosenId);
   if (!chosen?.quoted) return [];
   const concerns: string[] = [];
@@ -123,8 +131,32 @@ export function awardConcerns(quotes: QuoteForAward[], chosenId: string, today: 
       .filter((q) => q.supplierId !== chosenId && q.quoted && q.currency === chosen.currency && q.unpricedLines === 0 && q.net !== null && new Prisma.Decimal(q.net).lessThan(net))
       .sort((a, b) => new Prisma.Decimal(a.net!).comparedTo(b.net!));
     if (cheaper[0]) concerns.push(`${cheaper[0].name} quoted less for every line: ${cheaper[0].currency} ${new Prisma.Decimal(cheaper[0].net!).toFixed(2)} against ${net.toFixed(2)}`);
+    const foreign = quotes.filter((q) => q.supplierId !== chosenId && q.quoted && q.currency !== chosen.currency && q.unpricedLines === 0);
+    const chosenRand = chosen.rand;
+    if (chosenRand !== null) {
+      const less = foreign
+        .filter((q) => q.rand !== null && new Prisma.Decimal(q.rand).lessThan(chosenRand))
+        .sort((a, b) => new Prisma.Decimal(a.rand!).comparedTo(b.rand!));
+      if (less[0]) concerns.push(`${less[0].name} quoted less before VAT at today's exchange rate: ZAR ${less[0].rand} against ${chosenRand}`);
+    }
+    // Not silently passed over: without a rate nobody knows which is cheaper.
+    const noRate = foreign.length === 0 ? [] : [...new Set([chosen, ...foreign].filter((q) => q.rand === null).map((q) => q.currency))];
+    if (noRate.length > 0) concerns.push(`There is no exchange rate for ${noRate.join(' or ')}, so not every quote can be compared`);
   }
+  const waiting = closingDate !== null && closingDate >= today ? quotes.filter((q) => !q.answered).map((q) => q.name) : [];
+  if (waiting.length > 0) concerns.push(`${waiting.join(', ')} ${waiting.length === 1 ? 'has' : 'have'} until ${closingDate} to answer`);
   return concerns;
+}
+
+/** A quote's rand value excluding VAT at today's rate, in whole cents; null while its currency has no rate. */
+export function quoteInRand(subtotal: string, currency: string, rates: Record<string, number>): string | null {
+  const rate = currency === 'ZAR' ? 1 : rates[currency];
+  return rate ? new Prisma.Decimal(subtotal).times(rate).toFixed(2, Prisma.Decimal.ROUND_HALF_UP) : null;
+}
+
+/** Awarded, but its order was cancelled: it can go to another supplier, or the same one, again (ADR-097). */
+export function orderFellThrough(rfq: { status: string; purchaseOrder: { status: string } | null }): boolean {
+  return rfq.status === 'AWARDED' && rfq.purchaseOrder?.status === 'CANCELLED';
 }
 
 export interface RecordQuoteInput {
@@ -142,13 +174,14 @@ export interface RecordQuoteInput {
 /**
  * The sent RFQ and the supplier asked, held for the change: quotes are
  * recorded only while it is out with suppliers, so not on a draft, nor once
- * it is awarded or cancelled.
+ * it is awarded or cancelled. One whose order was cancelled takes them again,
+ * as a supplier often has to renew a quote before it can be awarded.
  */
 async function quotable(rfqId: string, supplierId: string, tx: Prisma.TransactionClient) {
   await tx.$executeRaw`SELECT id FROM rfqs WHERE id = ${rfqId} FOR UPDATE`;
-  const rfq = await tx.rfq.findUnique({ where: { id: rfqId }, include: { lines: { select: { id: true } } } });
+  const rfq = await tx.rfq.findUnique({ where: { id: rfqId }, include: { lines: { select: { id: true } }, purchaseOrder: { select: { status: true } } } });
   if (!rfq) throw Errors.notFound('Rfq');
-  if (rfq.status !== 'SENT') {
+  if (rfq.status !== 'SENT' && !orderFellThrough(rfq)) {
     throw Errors.invalidState(rfq.status === 'DRAFT'
       ? `${rfq.number} hasn't been sent yet, so there are no quotes to record`
       : `Request for quotation ${rfq.number} is ${rfq.status.toLowerCase()}, so its quotes can no longer change`, { status: rfq.status });
@@ -341,7 +374,7 @@ const DETAIL = {
   awardedBy: person,
   recommendedBy: person,
   cancelledBy: person,
-  purchaseOrder: { select: { id: true, number: true, status: true, supplierId: true } },
+  purchaseOrder: { select: { id: true, number: true, status: true, supplierId: true, cancellationReason: true } },
   lines: { include: { material: true }, orderBy: { lineNo: 'asc' } },
   suppliers: {
     // The quotation file's details, never its contents: those are downloaded on their own.
@@ -377,8 +410,16 @@ export function withQuoteTotals<S extends {
   };
 }
 
-function withQuotes(rfq: RfqDetail, vatSetting: number) {
-  return { ...rfq, closed: isClosed(rfq), suppliers: rfq.suppliers.map((s) => withQuoteTotals(s, rfq.lines, vatSetting)) };
+function withQuotes(rfq: RfqDetail, vatSetting: number, rates: Record<string, number>) {
+  return {
+    ...rfq,
+    closed: isClosed(rfq),
+    suppliers: rfq.suppliers.map((s) => {
+      const quote = withQuoteTotals(s, rfq.lines, vatSetting);
+      // To compare quotes in different currencies, as the award does.
+      return { ...quote, randSubtotal: quote.totals ? quoteInRand(quote.totals.subtotal, s.currency ?? s.supplier.currency ?? 'ZAR', rates) : null };
+    }),
+  };
 }
 
 /** An RFQ's Activity, newest first, each entry with the name of who did it. */
@@ -404,6 +445,7 @@ export const RfqService = {
       include: {
         project: { select: { projectNumber: true, name: true } },
         lines: { select: { id: true } },
+        purchaseOrder: { select: { id: true, number: true, status: true } },
         suppliers: { select: { supplierId: true, quotedAt: true, declined: true, supplier: { select: { id: true, name: true } } }, orderBy: { createdAt: 'asc' } },
       },
       orderBy: { createdAt: 'desc' },
@@ -414,7 +456,7 @@ export const RfqService = {
   async getById(id: string, db: Prisma.TransactionClient | typeof prisma = prisma) {
     const rfq = await db.rfq.findUnique({ where: { id }, include: DETAIL });
     if (!rfq) throw Errors.notFound('Rfq');
-    return withQuotes(rfq, Number(await SettingsService.getValue<number>('purchaseOrders.vatRate')) || 0);
+    return withQuotes(rfq, Number(await SettingsService.getValue<number>('purchaseOrders.vatRate')) || 0, (await loadApprovalSettings()).rates);
   },
 
   /**
@@ -818,22 +860,27 @@ export const RfqService = {
    * approval as any order does. A reason is needed when the award isn't the
    * clear choice (see awardConcerns), and is kept on the Activity.
    *
-   * @throws {ApiError} NOT_FOUND; INVALID_STATE unless it is sent;
+   * One whose order was cancelled is awarded again the same way: the new order
+   * replaces the cancelled one on it, which stays on the Activity (ADR-097).
+   *
+   * @throws {ApiError} NOT_FOUND; INVALID_STATE unless it is sent, or its order was cancelled;
    * VALIDATION_ERROR for an RFQ without a project, a supplier who hasn't
    * quoted, a missing reason, or what the order itself refuses (an inactive
    * supplier or item, a closed project).
    */
   async award(rfqId: string, input: { supplierId: string; reason?: string | null }, actorId: string) {
     const vatSetting = Number(await SettingsService.getValue<number>('purchaseOrders.vatRate')) || 0;
+    const { rates } = await loadApprovalSettings();
     const today = todayInSouthAfrica();
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT id FROM rfqs WHERE id = ${rfqId} FOR UPDATE`;
       const rfq = await tx.rfq.findUnique({
         where: { id: rfqId },
-        include: { lines: { orderBy: { lineNo: 'asc' } }, suppliers: { include: { supplier: true, prices: true } } },
+        include: { lines: { orderBy: { lineNo: 'asc' } }, suppliers: { include: { supplier: true, prices: true } }, purchaseOrder: { select: { id: true, number: true, status: true } } },
       });
       if (!rfq) throw Errors.notFound('Rfq');
-      if (rfq.status !== 'SENT') {
+      const again = orderFellThrough(rfq);
+      if (rfq.status !== 'SENT' && !again) {
         throw Errors.invalidState(`Request for quotation ${rfq.number} is ${rfq.status.toLowerCase()}, so it can't be awarded`, { status: rfq.status });
       }
       // One sent before RFQs were project-only would raise a Stores order,
@@ -856,11 +903,12 @@ export const RfqService = {
         const totals = orderTotals(priced, defaultVatRate(currency, vatSetting));
         const quoted = !!s.quotedAt && !s.declined;
         return {
-          supplierId: s.supplierId, name: s.supplier.name, currency, quoted,
+          supplierId: s.supplierId, name: s.supplier.name, currency, quoted, answered: quoted || s.declined,
+          rand: quoted ? quoteInRand(totals.subtotal, currency, rates) : null,
           net: quoted ? totals.net : null, unpricedLines: totals.unpricedLines, validUntil: dayOf(s.validUntil),
         };
       });
-      const concerns = awardConcerns(quotes, asked.supplierId, today);
+      const concerns = awardConcerns(quotes, asked.supplierId, today, dayOf(rfq.closingDate));
       const reason = cleanText(input.reason);
       if (concerns.length > 0 && !reason) {
         throw Errors.validation(`Say why you are awarding to ${asked.supplier.name}: ${concerns.join('; ')}.`, { concerns });
@@ -892,7 +940,7 @@ export const RfqService = {
           action: 'RFQ_AWARD',
           entityType: 'Rfq',
           entityId: rfq.id,
-          before: { status: 'SENT' },
+          before: { status: rfq.status, ...(again ? { purchaseOrderId: rfq.purchaseOrder!.id, purchaseOrderNumber: rfq.purchaseOrder!.number } : {}) },
           after: {
             status: 'AWARDED', supplierId: asked.supplierId, purchaseOrderId: po.id, purchaseOrderNumber: po.number,
             reason, concerns,

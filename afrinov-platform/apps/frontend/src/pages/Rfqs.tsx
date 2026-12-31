@@ -14,7 +14,7 @@ import { RfqStatusBadge } from '../components/Badge';
 import { EmptyState, ErrorState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { usePermissions } from '../hooks/usePermissions';
-import { formatDay, quotesIn, type Rfq } from '../lib/rfq';
+import { formatDay, orderFellThrough, quotesIn, type Rfq } from '../lib/rfq';
 import { PROCUREMENT_RFQS, type RfqArea } from '../lib/rfqArea';
 import { StaleDataNotice } from '../components/StaleDataNotice';
 
@@ -145,5 +145,5 @@ const columnsFor = (area: RfqArea): DataTableColumn<Rfq>[] => [
     },
   },
   { key: 'closing', header: 'Closing', width: '8rem', render: (r) => <span className="text-meta">{formatDay(r.closingDate)}</span> },
-  { key: 'status', header: 'Status', width: '8rem', render: (r) => <RfqStatusBadge status={r.status} closed={r.closed} /> },
+  { key: 'status', header: 'Status', width: '8rem', render: (r) => <RfqStatusBadge status={r.status} closed={r.closed} orderCancelled={orderFellThrough(r)} /> },
 ];

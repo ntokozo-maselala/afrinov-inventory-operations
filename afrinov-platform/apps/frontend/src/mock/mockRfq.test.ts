@@ -232,6 +232,24 @@ describe('mock: award', () => {
   });
 });
 
+describe('mock: award again', () => {
+  it('takes an award again once the order is cancelled, and waits for who has time left', async () => {
+    const draft = await raise({ projectNumber: 'AFRI-1325', lines: [{ materialId: 'mat-9', quantity: 1 }], supplierIds: ['sup-1', 'sup-2'] });
+    const rfq = await api.post<Rfq & { lines: Array<{ id: string }> }>(`/rfqs/${draft.id}/send`, {});
+    const quote = (s: string, unitPrice: number) => api.put(`/rfqs/${rfq.id}/suppliers/${s}/quote`, { prices: [{ rfqLineId: rfq.lines[0]!.id, unitPrice }] });
+    await quote('sup-1', 100);
+    await expect(api.post(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-1' })).rejects.toMatchObject({ details: { concerns: [expect.stringContaining('to answer')] } });
+    await quote('sup-2', 120);
+    const first = (await api.post<{ purchaseOrder: { id: string } }>(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-1' })).purchaseOrder;
+    await expect(quote('sup-2', 110)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await api.post(`/purchase-orders/${first.id}/cancel`, { reason: 'No stock' });
+    await quote('sup-2', 110);
+    const again = await api.post<{ purchaseOrder: { id: string; status: string; supplierId: string } }>(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-2', reason: 'No stock at the first' });
+    expect(again.purchaseOrder).toMatchObject({ status: 'DRAFT', supplierId: 'sup-2' });
+    expect(again.purchaseOrder.id).not.toBe(first.id);
+  });
+});
+
 describe('mock: quote currency', () => {
   it('works out VAT at the currency a quote was given in, not the one the supplier moved to', async () => {
     const draft = await raise({ projectNumber: 'AFRI-1325', lines: [{ materialId: 'mat-9', quantity: 1 }], supplierIds: ['sup-1'] });

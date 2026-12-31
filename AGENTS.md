@@ -625,6 +625,12 @@ Use these forms; the older spellings still work but are deprecated or removed.
   revision above 0 was approved before: don't treat it as gone to nobody.
   An order's `canCancel` is the whole answer: a status in
   `CANCELLABLE_STATUSES` and no `cancelRefusal`, which is only the setting's part.
+- **An RFQ's award asks why unless it is the clear choice (ADR-097).**
+  `awardConcerns` is written twice, in `rfq.service.ts` and the frontend's
+  `lib/rfq.ts`, with the same words: change both. Quotes in different currencies
+  are compared in rand before VAT, never by net value. An RFQ whose order was
+  cancelled stays AWARDED but takes quotes and an award again: ask
+  `orderFellThrough`, not the status alone.
 - **Putting stock right (ADR-040).** Goods going back to a supplier are a
   `RETURN_TO_SUPPLIER` against a receipt line, never a loss; a receipt line
   against an order is reversed with its order. Both lower the order line's

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=39276ac75240 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=cdaf0ef37154 -->
 
 # Architecture & Product Decision Log
 
@@ -3933,3 +3933,37 @@ works follows from the signing rules:
 **Consequences:** Nobody is told: the buyer sees it among Draft & pending
 approval and on the order, as signers see theirs. There is no separate
 rejection: an order nobody wants is sent back and cancelled by its own side.
+
+### ADR-097 — An award looks across currencies, waits for answers, and can be made again
+**Date:** 2026-12-31 · **Status:** Accepted · Amends the RFQ roadmap's Phase 5
+
+**Context:** Making the RFQ walkthrough showed four gaps, each seen in the
+running system. A dollar quote worth R40 040 was awarded over a R2 500 one
+with no reason, as only quotes in the same currency were compared. A supplier
+with days left to answer wasn't mentioned. An RFQ whose order was cancelled
+stayed awarded for good, so every quote had to be typed again on a new one.
+Marking a supplier as declined cleared their quote without a word. ADR-096 and
+migration 128 are taken by an open branch.
+
+**Decision (owner, 31 Dec 2026):** close the four gaps. How:
+- **Across currencies**, complete quotes are compared in rand **before VAT** at
+  the exchange rates in Settings today: rand suppliers charge VAT and the
+  others don't, so net values would favour a foreign quote. Within a currency
+  they are still compared by net value. A dearer choice needs a reason. So does
+  any choice while a currency quoted in has no rate, as nobody can tell. The
+  comparison shows the rand value whenever the currencies differ.
+- **Time to answer:** a reason is needed while a supplier who has neither
+  quoted nor declined has until the closing date, that day included. After it,
+  no reason: nothing more is expected.
+- **Awarding again:** once the order an RFQ was awarded as is cancelled, its
+  quotes can be corrected and it can be awarded again, to anyone who quoted.
+  The RFQ stays Awarded, shown as "Order cancelled", and points to the new
+  order once there is one. Both awards stay on its Activity.
+- **Declining** a supplier with a quote recorded says what will be cleared
+  before it is saved. The Activity keeps the quote, as before.
+
+**Consequences:** None of these stops an award: a buyer with a reason goes on.
+No migration. The rate used isn't kept with the award, but the reason's figures
+are, on the Activity. A cancelled order that was replaced no longer links to
+the RFQ from its details; its own Activity still names it. If the material is
+no longer needed, the RFQ is left as it is.

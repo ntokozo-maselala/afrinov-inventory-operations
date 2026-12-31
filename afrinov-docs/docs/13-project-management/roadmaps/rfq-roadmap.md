@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-015</b></td>
 <td align="center"><b><i>Afrinov Inventory Platform: Request for Quotation (RFQ) Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-015 updated=2026-11-26 by="Ntokozo Maselala" body=6fd78dfeb2f8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-015 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=9d5d52176ce7 -->
 
 # Afrinov Inventory Platform: Request for Quotation (RFQ) Roadmap
 
@@ -146,6 +146,7 @@ Copy what the RFQ sheet means, not how it works. Its formulas have faults (see [
 
 **Done when:**
 - A buyer can award an RFQ in one click and lands on a draft order with the winning prices, ready to submit for approval.
+- Since 31 December 2026 (ADR-097), quotes in different currencies are compared in rand before VAT, a reason is asked for while a supplier still has time to answer, and an RFQ whose order was cancelled can be awarded again.
 
 ## Phase 6: Roll out
 
