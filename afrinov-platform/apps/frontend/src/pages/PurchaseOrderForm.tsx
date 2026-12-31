@@ -81,12 +81,27 @@ const badDiscount = (v: string) => {
   return !(Number.isFinite(n) && n >= 0 && n <= 100 && Number.isInteger(Math.round(n * 10000 * 1e6) / 1e6));
 };
 
+/**
+ * What a line that was started still lacks, or null. An empty line is only left
+ * out of the order; one with something on it is never dropped without a word,
+ * as lines can't be added once the order is raised. Its date isn't counted: a
+ * line can take one from the others (alignToLatest). A quantity that isn't a
+ * usable number is refused by its own check.
+ */
+export function unfinishedLine(l: { materialId: string; orderedQty: string; unitPrice: string; discountPercent: string }, line: number): string | null {
+  const typed = [l.orderedQty, l.unitPrice, l.discountPercent].some((v) => v.trim() !== '');
+  if (!l.materialId) return typed ? `Line ${line} has no material. Choose one, or remove the line.` : null;
+  return l.orderedQty.trim() === '' ? `Line ${line} has no quantity. Enter one, or remove the line.` : null;
+}
+
 /** One opening of the new-item drawer: the line it is for, and which opening it is. */
 interface NewItemSession { key: number; session: number }
 let nextSession = 1;
 
 /** An item's unit cost as a starting price; a cost of 0 is a price of 0, not none. */
 const priceFrom = (cost: string | null | undefined) => (cost != null && cost !== '' ? String(Number(cost)) : '');
+/** Unit costs are in rand, so only a rand order starts from them: R100 is not US$100. */
+const startingPrice = (cost: string | null | undefined, currency: string) => (currency === 'ZAR' ? priceFrom(cost) : '');
 interface ReorderRow { materialId: string; reorderQuantity: string; lastSupplier?: { id: string } | null }
 
 /** An order as the list gives it: enough to see which open orders already hold an item. */
@@ -234,7 +249,9 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
 
   /**
    * Selects the supplier, resets the VAT override, and replaces payment terms
-   * and supplier details. An unknown or empty id blanks those details.
+   * and supplier details. An unknown or empty id blanks those details. Prices
+   * filled in from unit cost go when the order leaves rand and come back when
+   * it returns to rand; a price the buyer typed stays.
    */
   function chooseSupplier(id: string) {
     setSupplierId(id);
@@ -242,6 +259,13 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
     // Payment terms and the supplier block follow the supplier, as the template looks them up.
     const chosen = suppliers.find((s) => s.id === id);
     setDetails((d) => ({ ...d, paymentTerms: chosen?.paymentTerms ?? '', ...supplierDetails(chosen) }));
+    const next = chosen?.currency ?? 'ZAR';
+    if ((currency === 'ZAR') === (next === 'ZAR')) return;
+    setLines((l) => l.map((row) => {
+      const cost = materials.find((m) => m.id === row.materialId)?.unitCost;
+      const filled = currency === 'ZAR' ? row.unitPrice === priceFrom(cost) : row.unitPrice.trim() === '';
+      return filled ? { ...row, unitPrice: startingPrice(cost, next) } : row;
+    }));
   }
   // What the link asked for, applied once the suppliers, items and (for the
   // quantities) stock status have loaded. Unknown or inactive ones are skipped.
@@ -266,7 +290,9 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
     const asked = (reorder.data ?? []).filter((r) => preset.materialIds.includes(r.materialId));
     const lastSuppliers = [...new Set(asked.map((r) => r.lastSupplier?.id ?? ''))];
     const suggested = preset.supplierId || (lastSuppliers.length === 1 ? lastSuppliers[0]! : '');
-    if (suppliers.some((s) => s.id === suggested && s.active)) chooseSupplier(suggested);
+    const presetSupplier = suppliers.find((s) => s.id === suggested && s.active);
+    if (presetSupplier) chooseSupplier(presetSupplier.id);
+    const presetCurrency = presetSupplier?.currency ?? 'ZAR';
     const toOrder = new Map(asked.map((r) => [r.materialId, Number(r.reorderQuantity)]));
     const notes: Record<string, string> = {};
     const unchecked = !!waiting.error;
@@ -277,7 +303,7 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
       .map((m) => {
         if (unchecked) {
           notes[m.id] = 'Other orders could not be checked for this item, so the quantity is left for you: look for a draft or an order waiting to be signed before you fill it in.';
-          return { ...blankLine(), materialId: m.id, orderedQty: '', unitPrice: priceFrom(m.unitCost) };
+          return { ...blankLine(), materialId: m.id, orderedQty: '', unitPrice: startingPrice(m.unitCost, presetCurrency) };
         }
         const open = openOrdersOf(waiting.data ?? [], m.id);
         const held = open.reduce((a, o) => a + o.qty, 0);
@@ -286,7 +312,7 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
           const where = open.map((o) => `${o.number} (${o.status === 'DRAFT' ? 'draft' : 'waiting to be signed'})`).join(', ');
           notes[m.id] = `${formatNumber(held)} ${m.unitOfMeasure} already on ${where}: ${qty > 0 ? `filled with the ${formatNumber(qty)} still short` : 'nothing more is short'}.`;
         }
-        return { ...blankLine(), materialId: m.id, orderedQty: qty > 0 ? String(qty) : '', unitPrice: priceFrom(m.unitCost) };
+        return { ...blankLine(), materialId: m.id, orderedQty: qty > 0 ? String(qty) : '', unitPrice: startingPrice(m.unitCost, presetCurrency) };
       });
     setAlreadyOrdered(notes);
     if (presetLines.length > 0) { setLines(presetLines); setFilledFromLink(true); }
@@ -334,7 +360,7 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
 
   function chooseMaterial(key: number, materialId: string, item?: Material) {
     if (materialId === NEW_ITEM) { startNewItem(key); return; }
-    // Starts from the item's unit cost; the buyer types the quoted price over it.
+    // A rand order starts from the item's unit cost; the buyer types the quoted price over it.
     const chosen = item ?? materials.find((m) => m.id === materialId);
     const cost = chosen?.unitCost;
     // The first item tagged with an open project suggests the order's project, until one is chosen.
@@ -344,8 +370,8 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
       if (row.key !== key) return row;
       // A price filled from the item the line held follows the new item; one the buyer typed stays.
       const before = materials.find((m) => m.id === row.materialId)?.unitCost;
-      const filled = !row.unitPrice.trim() || (before != null && row.unitPrice === priceFrom(before));
-      return { ...row, materialId, unitPrice: filled ? priceFrom(cost) : row.unitPrice };
+      const filled = !row.unitPrice.trim() || (currency === 'ZAR' && before != null && row.unitPrice === priceFrom(before));
+      return { ...row, materialId, unitPrice: filled ? startingPrice(cost, currency) : row.unitPrice };
     }));
   }
   function removeLine(i: number) { applyDates(lines.filter((_, idx) => idx !== i), expected); }
@@ -368,6 +394,8 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
     if (!supplierId) { setValidation('Select a supplier.'); return; }
     if (!stores && !orderProject) { setValidation('Choose the project this order is for.'); return; }
     const dated = applyDates(lines, expected);
+    const unfinished = dated.lines.map((l, i) => unfinishedLine(l, i + 1)).find(Boolean);
+    if (unfinished) { setValidation(unfinished); return; }
     const validLines = dated.lines.filter((l) => l.materialId && readQuantity(l.orderedQty) > 0);
     if (validLines.length === 0) { setValidation('Add at least one line with a positive quantity.'); return; }
     const badQuantity = firstLineQuantityError(dated.lines.flatMap((l, i) => {
@@ -431,7 +459,8 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
           : "One project's material, laid out like the purchase order template. Save a draft to finish later, or submit it for approval."}
         breadcrumb={[section, { label: 'New' }]}
       />
-      <form onSubmit={(e) => { e.preventDefault(); void save(true); }} className="surface-card p-5 space-y-6 max-w-5xl" noValidate>
+      {/* No submit button: Enter in a field would press it, and send a half-typed order for approval. */}
+      <form onSubmit={(e) => e.preventDefault()} className="surface-card p-5 space-y-6 max-w-5xl" noValidate>
         <fieldset className="space-y-3">
           <legend className="text-eyebrow mb-1">Supplier information</legend>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -472,8 +501,11 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
           {lines.length === 0 && <p className="text-meta italic">No lines yet.</p>}
           {filledFromLink && (
             <p className="text-meta mb-2">{othersUnchecked
-              ? 'Filled in from what needs ordering, but other orders could not be checked, so quantities are left blank. Prices start from unit cost. Fill in what you are ordering.'
-              : 'Filled in from what needs ordering: quantities bring each item up to its Required Stock, less what other orders already hold, and prices start from unit cost. Change them to what you are ordering.'}</p>
+              ? `Filled in from what needs ordering, but other orders could not be checked, so quantities are left blank.${currency === 'ZAR' ? ' Prices start from unit cost.' : ''} Fill in what you are ordering.`
+              : `Filled in from what needs ordering: quantities bring each item up to its Required Stock, less what other orders already hold${currency === 'ZAR' ? ', and prices start from unit cost' : ''}. Change them to what you are ordering.`}</p>
+          )}
+          {currency !== 'ZAR' && lines.length > 0 && (
+            <p className="text-meta mb-2">Unit costs are in rand, so prices are not filled in on a {currency} order. Enter the prices the supplier quoted.</p>
           )}
           <div className={`hidden md:grid ${NEW_LINE_GRID} text-meta mb-1`}>
             <span>Material</span><span>Units</span><span>Quantity</span><span className="text-right">Unit price</span><span className="text-right">Discount %</span><span className="text-right">Subtotal</span><span>Delivery date</span><span />
@@ -558,7 +590,7 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
         <FormFooter>
           <Link to={section.to} className="btn-ghost">Cancel</Link>
           <Button variant="secondary" type="button" onClick={() => void save(false)} loading={busy === 'draft'} disabled={busy !== null}>Save draft</Button>
-          <Button variant="primary" type="submit" loading={busy === 'submit'} disabled={busy !== null}>Create &amp; submit</Button>
+          <Button variant="primary" type="button" onClick={() => void save(true)} loading={busy === 'submit'} disabled={busy !== null}>Create &amp; submit</Button>
         </FormFooter>
       </form>
 

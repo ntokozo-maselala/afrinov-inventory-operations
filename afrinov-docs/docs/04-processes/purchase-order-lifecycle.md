@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=27a7958c4040 -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=4049fb93652c -->
 
 # Process: Purchase Order Lifecycle
 
@@ -58,13 +58,18 @@ with `CANCELLED` before anything is received (ADR-007; full rules in
    quantity, unit price excluding VAT, optional delivery date), VAT rate,
    expected delivery and the template's order details (below). **Save draft** keeps it as a
    `DRAFT` to finish later, for example once the quote arrives;
-   **Create & submit** raises and submits it in one go.
+   **Create & submit** raises and submits it in one go. Only those two buttons
+   save it: Enter in a field does neither. A line that was started but has no
+   material or no quantity is named and nothing is saved until it is completed
+   or removed; an empty line is left out. A line's price starts at the item's
+   unit cost when the supplier is paid in rand, and blank in any other currency,
+   as unit costs are in rand.
    The order can also be started from where the need shows: the re-order
    list on Stock status and a Stores item's page link to
    `/stock/orders/new?supplierId=…&materialIds=…`, a Projects item's page to
    `/purchase-orders/new?materialIds=…` (an item tagged with an open project
    suggests it as the order's project; the buyer can change it), and a supplier's page to the form
-   the viewer orders from; each fills in the supplier and lines, prices from each item's unit cost and quantities up to
+   the viewer orders from; each fills in the supplier and lines, prices from each item's unit cost (rand suppliers only) and quantities up to
    Required Stock where it is set. Without a supplier, the items' last
    supplier is suggested when they share one.
 2. **Submit** (`POST /:id/submit`): from `DRAFT` to `PENDING_APPROVAL`, or
