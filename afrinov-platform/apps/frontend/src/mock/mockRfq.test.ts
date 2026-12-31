@@ -256,12 +256,15 @@ describe('mock: award again', () => {
 
   it('works out rand to the cent as the server does, half up', async () => {
     expect(mockInRand('1.00', 'USD')).toBeNull();
-    await api.patch('/settings', { updates: { 'purchaseOrders.exchangeRateUSD': 1.005 } });
-    expect(mockInRand('1.00', 'USD')).toBe('1.01');
-    expect(mockInRand('0.01', 'USD')).toBe('0.01');
-    expect(mockInRand('2200.00', 'ZAR')).toBe('2200.00');
-    // Settings outlive a test here.
-    await api.patch('/settings', { updates: { 'purchaseOrders.exchangeRateUSD': 0 } });
+    try {
+      await api.patch('/settings', { updates: { 'purchaseOrders.exchangeRateUSD': 1.005 } });
+      expect(mockInRand('1.00', 'USD')).toBe('1.01');
+      expect(mockInRand('0.01', 'USD')).toBe('0.01');
+      expect(mockInRand('2200.00', 'ZAR')).toBe('2200.00');
+    } finally {
+      // Settings outlive a test here, so put back even when one of these fails.
+      await api.patch('/settings', { updates: { 'purchaseOrders.exchangeRateUSD': 0 } });
+    }
   });
 });
 

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=691a8f2c0d45 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=346488575cd1 -->
 
 # Requirements catalogue
 
@@ -1220,8 +1220,8 @@ For each supplier the buyer records the quote date, reference, valid-until date,
 The buyer compares quotes and awards the RFQ to one supplier, which creates a draft purchase order at their prices in the same transaction.
 
 - The supplier must have quoted, in the currency they trade in now.
-- A reason is required when the chosen quote has unpriced lines, has expired, or another supplier quoted less for every line.
-- Quotes in different currencies are compared in rand before VAT at today's exchange rates; a reason is required for the dearer one, or when a missing rate means they can't be compared.
+- A reason is required when the chosen quote has unpriced lines, has expired, or costs more than another complete quote: by net value within a currency, in rand before VAT across currencies.
+- Rand values use today's exchange rates; a reason is also required when a missing rate means quotes can't be compared.
 - A reason is required while another supplier asked has until the closing date to answer.
 - Once its order is cancelled, an RFQ's quotes can be corrected and it can be awarded again, raising a new order.
 - An RFQ with no project can't be awarded.
