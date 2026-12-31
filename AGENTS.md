@@ -622,8 +622,9 @@ Use these forms; the older spellings still work but are deprecated or removed.
   `PurchaseOrderService.sendBack` returns a waiting order to DRAFT with a
   reason; who may is `sendBackRefusal` (`po-approval.ts`), which reads
   `signRefusal`, so a change to who signs changes both. A draft with a
-  revision above 0 was approved before: don't treat it as gone to nobody. Whether it can be
-  cancelled is `cancelRefusal`, which the order returns as `canCancel`.
+  revision above 0 was approved before: don't treat it as gone to nobody.
+  An order's `canCancel` is the whole answer: a status in
+  `CANCELLABLE_STATUSES` and no `cancelRefusal`, which is only the setting's part.
 - **Putting stock right (ADR-040).** Goods going back to a supplier are a
   `RETURN_TO_SUPPLIER` against a receipt line, never a loss; a receipt line
   against an order is reversed with its order. Both lower the order line's

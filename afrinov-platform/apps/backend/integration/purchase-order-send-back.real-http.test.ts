@@ -195,7 +195,7 @@ describe('sending a purchase order back over real HTTP', () => {
       expect(await described(tx)).toMatch(/A draft can always be cancelled\.$/);
       for (const s of statements(MIGRATION)) await tx.$executeRawUnsafe(s);
       expect(await columns(tx)).toHaveLength(3);
-      expect(await described(tx)).toMatch(/approved before and then sent back\.$/);
+      expect(await described(tx)).toMatch(/only a draft that was never approved can be cancelled\.$/);
       throw undone;
     })).rejects.toBe(undone);
     expect(await columns(prisma)).toHaveLength(3);

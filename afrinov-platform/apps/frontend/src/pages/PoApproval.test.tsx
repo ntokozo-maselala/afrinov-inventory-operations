@@ -107,7 +107,7 @@ describe('signing an order', () => {
   });
 
   it('offers Cancel PO only where the server allows it', async () => {
-    current.po = { ...order('DRAFT'), canCancel: false } as typeof current.po;
+    current.po = { ...order('DRAFT'), revision: 1, canCancel: false } as typeof current.po;
     const { unmount } = page(['PROCUREMENT']);
     await screen.findByRole('button', { name: 'Submit for approval' });
     expect(button('Cancel PO')).not.toBeInTheDocument();

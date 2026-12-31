@@ -17,5 +17,5 @@ ALTER TABLE "purchase_orders"
 
 -- Settings shows the row's description, and the seed never rewrites a row.
 UPDATE "settings"
-SET "description" = 'Allow cancelling purchase orders once submitted, before delivery. A draft can always be cancelled, unless it was approved before and then sent back.'
+SET "description" = 'Allow cancelling purchase orders once submitted, before delivery. With this off, only a draft that was never approved can be cancelled.'
 WHERE "key" = 'purchaseOrders.allowCancellation';

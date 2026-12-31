@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=5e1194419ae3 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=df9dfe2048ad -->
 
 # State Machines
 
@@ -23,14 +23,14 @@ DRAFT -> PENDING_APPROVAL -> APPROVED -> PARTIALLY_RECEIVED -> RECEIVED -> CLOSE
 DRAFT -> APPROVED  (submit, when the approval setting is off)
 PENDING_APPROVAL -> DRAFT  (whoever it is waiting on sends it back, reason required;
                             while a price or exchange rate is missing, anyone who signs its kind)
-APPROVED -> PENDING_APPROVAL  (an edit raises its value, unprices a line or changes its signed terms)
+APPROVED -> PENDING_APPROVAL  (an edit changes what was signed for: see Edit)
 ```
 Rules, as enforced:
 - **Submit** (`DRAFT` only, at least one line) → `PENDING_APPROVAL`; or
   straight to `APPROVED` when `purchaseOrders.requireApprovalBeforeProcessing`
   is false.
 - **Approve**: `PENDING_APPROVAL` → `APPROVED` on the last signature it needs,
-  only when every line has a price and an order in another currency an
+  only when every line has a price and an order in another currency has an
   exchange rate: the Procurement Manager, then the Director on a project order
   from `purchaseOrders.directorApprovalFrom`, in rand excluding VAT (ADR-030,
   `04-processes/purchase-order-lifecycle.md`).
@@ -54,8 +54,9 @@ Rules, as enforced:
   expected delivery date, in `DRAFT` or `PENDING_APPROVAL`, and also
   `APPROVED` when `purchaseOrders.allowEditAfterApproval` is on. Materials
   and quantities are never editable. Changing an `APPROVED` order raises its
-  revision; if its value rises, a line loses its price or its signed terms
-  change, it goes back to `PENDING_APPROVAL`.
+  revision; it goes back to `PENDING_APPROVAL` if its value rises, its VAT rate or
+  signed terms change, a line loses its price, or it now needs a signature it
+  lacks.
 - Every transition is guarded by `WHERE status = <expected>`; a concurrent
   change returns 409 CONFLICT.
 - There is no reject transition: a signer sends an order back (ADR-095), and

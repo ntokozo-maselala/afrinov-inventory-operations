@@ -1956,10 +1956,10 @@ function route(method: string, path: string, body?: unknown): unknown {
     const id = p.slice('/purchase-orders/'.length, -'/cancel'.length);
     const po = state.purchaseOrders.find((x) => x.id === id);
     if (!po) throw err('NOT_FOUND', 'Purchase order not found');
-    if (!['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(po.status)) throw err('INVALID_STATE', `Cannot cancel from ${po.status}`);
-    if (!mockCanCancel(po)) throw err('FORBIDDEN', 'Cancelling submitted purchase orders is switched off in Settings.');
     const b = (body as { reason?: string }) ?? {};
     if (!b.reason || !b.reason.trim()) throw err('VALIDATION_ERROR', 'Cancellation reason is required');
+    if (!['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(po.status)) throw err('INVALID_STATE', `Cannot cancel from ${po.status}`);
+    if (!mockCanCancel(po)) throw err('FORBIDDEN', 'Cancelling submitted purchase orders is switched off in Settings.');
     const before = { status: po.status };
     po.status = 'CANCELLED';
     po.cancelledAt = new Date().toISOString();
@@ -2891,7 +2891,7 @@ function buildMockSettings(): Record<string, MockSetting> {
     'purchaseOrders.exchangeRateEUR': row('purchaseOrders.exchangeRateEUR', 0, 'number', 'purchase_orders', 'Rand per euro, to work out who signs an order in EUR. An order keeps the rate it was submitted with.'),
     'purchaseOrders.exchangeRateGBP': row('purchaseOrders.exchangeRateGBP', 0, 'number', 'purchase_orders', 'Rand per pound, to work out who signs an order in GBP. An order keeps the rate it was submitted with.'),
     'purchaseOrders.requireApprovalBeforeProcessing': row('purchaseOrders.requireApprovalBeforeProcessing', true, 'boolean', 'purchase_orders', 'When on, submission routes through PENDING_APPROVAL; when off, submission auto-approves.'),
-    'purchaseOrders.allowCancellation': row('purchaseOrders.allowCancellation', true, 'boolean', 'purchase_orders', 'Allow cancelling purchase orders once submitted, before delivery. A draft can always be cancelled, unless it was approved before and then sent back.'),
+    'purchaseOrders.allowCancellation': row('purchaseOrders.allowCancellation', true, 'boolean', 'purchase_orders', 'Allow cancelling purchase orders once submitted, before delivery. With this off, only a draft that was never approved can be cancelled.'),
     'purchaseOrders.allowEditAfterApproval': row('purchaseOrders.allowEditAfterApproval', true, 'boolean', 'purchase_orders', 'Allow editing a purchase order once it has been approved.'),
     'purchaseOrders.deliveryTo': row('purchaseOrders.deliveryTo', 'Afrinov (PTY) Ltd', 'string', 'purchase_orders', 'Who goods are delivered to, on new purchase orders.'),
     'purchaseOrders.deliveryAddress': row('purchaseOrders.deliveryAddress', '10 Lime Street, Icon Industrial Park\nSunderland Ridge, Centurion 0157', 'string', 'purchase_orders', 'Delivery address on new purchase orders. One line per address line.'),
