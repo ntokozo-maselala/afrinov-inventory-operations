@@ -1,0 +1,13 @@
+-- Rollback of 20260101000128_purchase_order_changed_by (ADR-096).
+--
+-- Drops who changed each order since it was last approved. The audit log keeps
+-- every change, and the migration fills the column from it again. No stock data
+-- is touched.
+--
+-- Roll back (from apps/backend, with DATABASE_URL set as for a deploy):
+--
+--   npx prisma db execute --file prisma/rollbacks/20260101000128_purchase_order_changed_by.sql
+--
+-- Safe to run twice. integration/purchase-order-changed-signer.real-http.test.ts
+-- runs it inside a transaction it then undoes.
+ALTER TABLE "purchase_orders" DROP COLUMN IF EXISTS "changed_by_ids";

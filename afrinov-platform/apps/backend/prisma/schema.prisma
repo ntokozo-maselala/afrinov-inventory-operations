@@ -1328,6 +1328,9 @@ model PurchaseOrder {
   returnedAt           DateTime?           @map("returned_at")
   returnedById         String?             @map("returned_by_id")
   returnReason         String?             @map("return_reason")
+  // Who changed what a signature is for (prices, discounts, VAT, signed terms)
+  // since it was last approved: they don't sign it (ADR-096). Emptied on approval.
+  changedByIds         String[]            @default([]) @map("changed_by_ids")
 
   supplier       Supplier                 @relation(fields: [supplierId], references: [id])
   project        Project?                 @relation(fields: [projectNumber], references: [projectNumber])

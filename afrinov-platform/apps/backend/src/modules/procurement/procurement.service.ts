@@ -23,7 +23,7 @@ import { toDecimal } from '../../shared/decimal.js';
 import { checkWholeUnits } from '../../shared/units.js';
 import { cleanLines, cleanPaymentTerms, cleanText, cleanVendorCode, cleanWebsite } from './supplier-fields.js';
 import { defaultVatRate, orderTotals, withTotals } from './po-pricing.js';
-import { OWN_ORDER, STEP_LABEL, approvalState, exchangeRateOf, isStandIn, listSigners, loadApprovalSettings, noRateMessage, rateAge, sendBackRefusal, signRefusal, signsOrdersOfKind, whoToAsk } from './po-approval.js';
+import { CHANGED_ORDER, OWN_ORDER, STEP_LABEL, approvalState, exchangeRateOf, isStandIn, listSigners, loadApprovalSettings, noRateMessage, rateAge, sendBackRefusal, signRefusal, signsOrdersOfKind, whoToAsk } from './po-approval.js';
 import { currentPrintedTerms } from './po-terms.js';
 import { refuseProjectMaterialOnStoresOrder, refuseStoresOnProjectOrder } from '../inventory/material-section.js';
 import { inactiveMessage } from '../inventory/material-status.js';
@@ -483,7 +483,7 @@ export const PurchaseOrderService = {
         where: { status: 'PENDING_APPROVAL', projectNumber: k === 'stores' ? null : { not: null }, ...(supplierId ? { supplierId } : {}) },
         include: { supplier: true, project: { select: { projectNumber: true, name: true } }, lines: { include: { material: true } }, signatures: true },
       });
-      // Not their own: signRefusal refuses whoever raised it.
+      // Not their own: signRefusal refuses whoever raised or changed it.
       waiting.push(...orders.filter((po) => !signRefusal(k, approvalState(po, settings), po, me)));
     }
     return waiting.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map(withTotals);
@@ -767,7 +767,9 @@ export const PurchaseOrderService = {
           Object.assign(data, { status: 'PENDING_APPROVAL', approvedAt: null, approvedById: null, printedTerms: Prisma.DbNull });
         }
       }
-      const after = await tx.purchaseOrder.update({ where: { id: input.id }, data });
+      // They don't sign what they set, whoever submits it, until others have approved it (ADR-096).
+      const changedByIds = moneyChanged || termsChanged ? { changedByIds: [...new Set([...(po.changedByIds ?? []), actorId])] } : {};
+      const after = await tx.purchaseOrder.update({ where: { id: input.id }, data: { ...data, ...changedByIds } });
       if (!anyChange) return after;
       // Only what changed goes in the log, so each entry reads as the change made.
       const changed = Object.keys(data) as Array<keyof typeof po & keyof typeof after>;
@@ -922,7 +924,7 @@ export const PurchaseOrderService = {
       const refusal = signRefusal(kind, state, po, me);
       if (refusal) {
         const names = state.next ? (await listSigners(kind, state.next, po)).map((a) => a.name) : [];
-        throw Errors.forbidden(`${refusal} ${whoToAsk(names, refusal === OWN_ORDER)}`);
+        throw Errors.forbidden(`${refusal} ${whoToAsk(names, refusal === OWN_ORDER || refusal === CHANGED_ORDER)}`);
       }
       const step = state.next;
       const standIn = step ? isStandIn(kind, step, me.roles) : false;
@@ -957,7 +959,7 @@ export const PurchaseOrderService = {
       // revision again takes the wording of the day.
       const result = await tx.purchaseOrder.updateMany({
         where: { id, status: { in: allowed } },
-        data: { status: 'APPROVED', approvedAt: now, approvedById: actorId, exchangeRate, printedTerms: await currentPrintedTerms(tx) },
+        data: { status: 'APPROVED', approvedAt: now, approvedById: actorId, exchangeRate, printedTerms: await currentPrintedTerms(tx), changedByIds: [] },
       });
       if (result.count === 0) {
         throw Errors.conflict('This purchase order was updated by another user. Refresh the page to view the latest status.');
