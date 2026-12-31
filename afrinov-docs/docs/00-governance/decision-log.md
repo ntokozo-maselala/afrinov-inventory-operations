@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=93ba86034e96 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=c83fc16cd9b6 -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; signing an order someone changed (ADR-096, migration 128), 2026-12-31
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3949,7 +3949,8 @@ since it was last approved can't give any of its signatures.
   the signed terms. Remarks, contacts and dates don't.
 - **When:** in any status, a draft too, whoever submits it. Being sent back or
   having its signatures cleared doesn't reset it. Approval does: everything until
-  then was signed by others.
+  then was signed by others. Submitting with approval switched off doesn't: the
+  order is approved, but nobody signed for what it says.
 - **Where:** `signRefusal`, so Approve, Send back, "Waiting for my approval" and
   the signers named all follow. While nobody can sign it (a missing price or
   rate), they may still send it back.

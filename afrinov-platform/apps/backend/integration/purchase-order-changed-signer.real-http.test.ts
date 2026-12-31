@@ -107,10 +107,10 @@ describe('signing an order someone changed, over real HTTP', () => {
     await refusedAsChanged(both, o.id);
   });
 
-  it('counts the signed terms, but not remarks or dates', async () => {
+  it('counts the signed terms, but not remarks, contact names or dates', async () => {
     const o = await draft(1000);
     await submit(o.id);
-    expect((await both('PATCH', `/purchase-orders/${o.id}`, { notes: 'Call before delivery', expectedDeliveryDate: '2027-02-01' })).status).toBe(200);
+    expect((await both('PATCH', `/purchase-orders/${o.id}`, { notes: 'Call before delivery', supplierContactName: 'Someone Else', expectedDeliveryDate: '2027-02-01' })).status).toBe(200);
     expect((await both<{ canApprove: boolean }>('GET', `/purchase-orders/${o.id}/approval`)).body.canApprove).toBe(true);
     expect((await both('PATCH', `/purchase-orders/${o.id}`, { shippingTerms: 'Ex works' })).status).toBe(200);
     await refusedAsChanged(both, o.id);
@@ -127,6 +127,20 @@ describe('signing an order someone changed, over real HTTP', () => {
     await price(both, o, 9400);
     await price(buyer, o, 9900);
     await refusedAsChanged(both, o.id);
+  });
+
+  it('does not start again when approval is switched off: nobody signed that', async () => {
+    const o = await draft(1000);
+    await price(both, o, 9000);
+    expect((await api('PUT', APPROVAL, { value: false, reason: 'Testing with it off' })).status).toBe(200);
+    try {
+      expect((await buyer<Order>('POST', `/purchase-orders/${o.id}/submit`)).body.status).toBe('APPROVED');
+    } finally {
+      expect((await api('PUT', APPROVAL, { value: true })).status).toBe(200);
+    }
+    await price(buyer, o, 9500);
+    await refusedAsChanged(both, o.id);
+    expect((await sign(manager, o.id)).body.status).toBe('APPROVED');
   });
 
   it('leaves the change log as it was: who changed it is not a change of the order', async () => {

@@ -161,6 +161,13 @@ describe('mock API mutation flows', () => {
       }
     });
 
+    it('sends an approved order back for signing when its signed terms change', async () => {
+      const id = await submitted([{ materialId: 'mat-1', orderedQty: 1, unitPrice: 10 }]);
+      await api.post(`/purchase-orders/${id}/approve`, {});
+      await api.patch(`/purchase-orders/${id}`, { shippingTerms: 'Ex works' });
+      expect(await api.get(`/purchase-orders/${id}`)).toMatchObject({ status: 'PENDING_APPROVAL', signatures: [], revision: 1 });
+    });
+
     it('refuses to approve while a line has no price', async () => {
       const id = await submitted([{ materialId: 'mat-1', orderedQty: 1 }]);
       expect((await api.get<{ canApprove: boolean; unpricedLines: number }>(`/purchase-orders/${id}/approval`))).toMatchObject({ canApprove: false, unpricedLines: 1 });

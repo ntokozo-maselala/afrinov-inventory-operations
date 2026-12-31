@@ -2030,18 +2030,20 @@ function route(method: string, path: string, body?: unknown): unknown {
     }
     Object.assign(po, poDetails(b));
     // As the server: a signature is for the money as it stood.
-    if (money(po) !== moneyBefore || terms(po) !== termsBefore) po.changedByIds = ['user-1'];
-    if (po.status === 'PENDING_APPROVAL' && money(po) !== moneyBefore) po.signatures = [];
+    const termsChanged = terms(po) !== termsBefore;
+    const resign = money(po) !== moneyBefore || termsChanged;
+    if (resign) po.changedByIds = ['user-1'];
+    if (po.status === 'PENDING_APPROVAL' && resign) po.signatures = [];
     if (po.status === 'APPROVED' && snapshot(po) !== before) {
       po.revision = (po.revision ?? 0) + 1;
-      // As the server: a new VAT rate, or a new price or discount that raises its
+      // As the server: changed signed terms, a new VAT rate, or a new price or discount that raises its
       // value or leaves it needing a signature it doesn't have (or a line unpriced),
       // sends it back for approval, without the approved small print. An order with
       // no approver on record (as seeded) is left as it is.
-      if (po.approvedBy && money(po) !== moneyBefore) {
+      if (po.approvedBy && resign) {
         const check = mockApproval(po);
         const raised = signedFor !== null && check.randValue !== null && Number(check.randValue) > Number(signedFor);
-        if (check.unpricedLines > 0 || check.noRate || check.nextStep || raised || Number(po.vatRate ?? 15) !== vatBefore) {
+        if (termsChanged || check.unpricedLines > 0 || check.noRate || check.nextStep || raised || Number(po.vatRate ?? 15) !== vatBefore) {
           Object.assign(po, { status: 'PENDING_APPROVAL', approvedAt: null, approvedBy: null, printedTerms: null, signatures: [] });
         }
       }

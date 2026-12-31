@@ -1100,6 +1100,14 @@ describe('PurchaseOrderService signing an order', () => {
     expect(db.pos.get(id)).toMatchObject({ status: 'APPROVED', changedByIds: [] });
   });
 
+  it('keeps who changed the signed terms as it does the money (ADR-096)', async () => {
+    const { PurchaseOrderService } = await import('./procurement.service.js');
+    const id = await submitted(1000);
+    await PurchaseOrderService.update({ id, shippingTerms: 'Ex works' }, 'u-ona');
+    expect(db.pos.get(id)!.changedByIds).toEqual(['u-ona']);
+    await expect(PurchaseOrderService.approve(id, 'u-ona')).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/^You changed what this order is signed for/) });
+  });
+
   describe('sent back to be changed (ADR-095)', () => {
     it('goes back to a draft with the reason, its signatures cleared, and submitting clears the reason', async () => {
       const { PurchaseOrderService } = await import('./procurement.service.js');

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=fd601e0f1111 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=421c09b44451 -->
 
 # State Machines
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the working day and budget machines against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; signing an order someone changed (ADR-096, migration 128), 2026-12-31
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Project, Rack and the quality and data exception machines against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06; the working day and budget machines against 03de161, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31
 
 ## Purchase Order
 Seven states (ADR-007; migration `20260101000004` mapped the old ones):
@@ -34,7 +34,8 @@ Rules, as enforced:
   exchange rate: the Procurement Manager, then the Director on a project order
   from `purchaseOrders.directorApprovalFrom`, in rand excluding VAT (ADR-030,
   `04-processes/purchase-order-lifecycle.md`). Never whoever raised it, or
-  changed what it is signed for since it was last approved (ADR-096).
+  changed what it is signed for since it was last signed for and approved, in a
+  draft too (ADR-096).
 - **Send back**: `PENDING_APPROVAL` → `DRAFT`, by whoever could sign it next,
   with a reason, never whoever raised it. While it can't be signed at all (a
   missing price or exchange rate), by anyone who signs its kind. Signatures and the locked exchange rate are cleared (ADR-095).

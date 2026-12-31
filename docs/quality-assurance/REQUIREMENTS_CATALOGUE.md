@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=cdf6a9a3cd4f -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=d8cb8d8e940f -->
 
 # Requirements catalogue
 
@@ -1424,7 +1424,7 @@ Someone who changed an order's prices, discounts, VAT rate or signed terms since
 
 - It counts in any status, a draft someone else submits too, and lasts through being sent back.
 - Changing only remarks, contacts or dates doesn't count.
-- Once others approve the order it starts again.
+- Once others sign and approve the order it starts again. Submitting with approval switched off doesn't count: nobody signed.
 - It isn't in their "Waiting for my approval", and they aren't named among who can sign.
 
 **Where:** `modules/procurement/po-approval.ts (signRefusal)`, `modules/procurement/procurement.service.ts (update)`, `ADR-096`

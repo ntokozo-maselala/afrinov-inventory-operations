@@ -849,7 +849,8 @@ export const PurchaseOrderService = {
         });
       } else {
         // Approval not required: submission auto-approves, and the order keeps
-        // the small print it was approved with.
+        // the small print it was approved with. Nobody signed it, so who changed
+        // it stays on record for when it is signed (ADR-096).
         const result = await tx.purchaseOrder.updateMany({
           where: { id, status: { in: allowed } },
           data: { status: 'APPROVED', approvedAt: now, approvedById: actorId, exchangeRate, printedTerms: await currentPrintedTerms(tx), ...NOT_SENT_BACK },
