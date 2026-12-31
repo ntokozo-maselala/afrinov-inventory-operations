@@ -140,7 +140,7 @@ export function RfqQuoteDialog({ rfq, asked, api: rfqApi = '/rfqs', onClose, onS
 
         {clearing && (
           <Alert tone="warning" title={`${name}'s quote will be cleared`}>
-            Their prices, reference and dates are removed when you save{rfq.recommendedSupplierId === asked.supplierId ? ', and their quote is no longer recommended for costing' : ''}. A PDF attached stays.
+            Their prices, reference, dates and lead time are removed when you save{rfq.recommendedSupplierId === asked.supplierId ? ', and their quote is no longer recommended for costing' : ''}. Declining doesn’t take off an attached PDF.
           </Alert>
         )}
         {answer === 'quoted' && (

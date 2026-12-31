@@ -24,7 +24,7 @@ import { buildReport } from './mockReport';
 import type { ReportQuery as MockReportQuery } from '../api/reportTypes';
 import { classifyItem, needsAttention, type StatusBands, type StockStatus } from '../lib/stockStatus';
 import { priceLines } from '../lib/poMoney';
-import { awardConcerns, fourDecimals, orderFellThrough } from '../lib/rfq';
+import { awardConcerns, cents as wholeCents, fourDecimals, orderFellThrough } from '../lib/rfq';
 import { computeConsumption, closedOffOf } from './mockConsumption';
 import { computeMonthEnd } from './mockMonthEnd';
 import { computeProcurementSavings } from './mockProcurementSavings';
@@ -965,10 +965,14 @@ function rfqFields(r: MockRfq): Omit<MockRfq, 'history'> & { closed: boolean } {
   return { ...(copy as Omit<MockRfq, 'history'>), closed };
 }
 
-/** As the server's quoteInRand: excluding VAT at today's rate, null while the currency has none. */
-function mockInRand(subtotal: string, currency: string): string | null {
+/** As the server's quoteInRand: excluding VAT at today's rate, half up to whole cents, null while the currency has none. */
+export function mockInRand(subtotal: string, currency: string): string | null {
   const rate = currency === 'ZAR' ? 1 : Number(MOCK_SETTINGS[`purchaseOrders.exchangeRate${currency}`]?.value ?? 0);
-  return rate ? (Number(subtotal) * rate).toFixed(2) : null;
+  if (!rate) return null;
+  // In whole numbers, so 1.00 at 1.005 is 1.01 as the server's decimals make it, not 1.00.
+  const scaled = wholeCents(subtotal) * BigInt(rate.toFixed(10).replace('.', ''));
+  const inCents = String((scaled + 5_000_000_000n) / 10_000_000_000n).padStart(3, '0');
+  return `${inCents.slice(0, -2)}.${inCents.slice(-2)}`;
 }
 
 /** As the server: an awarded RFQ whose order was cancelled takes quotes and an award again. */
@@ -1178,11 +1182,13 @@ function routeRfq(method: string, p: string, qs: Record<string, string>, body: u
     const created = state.purchaseOrders.find((x) => x.id === po.id);
     const first = created?.history?.[0];
     if (first) first.after = { ...(first.after ?? {}), rfqId: rfq.id, rfqNumber: rfq.number };
+    // As the server: an award made again keeps the order it replaces.
+    const replaced = mockFellThrough(rfq) ? state.purchaseOrders.find((x) => x.id === rfq.purchaseOrderId) : undefined;
     const now = new Date().toISOString();
     const awarded: MockRfq = {
       ...rfq, status: 'AWARDED', purchaseOrderId: po.id, awardedAt: now, updatedAt: now,
       history: [...rfq.history, {
-        id: nextId('audit'), action: 'RFQ_AWARD', actorId: 'u-admin', before: { status: rfq.status },
+        id: nextId('audit'), action: 'RFQ_AWARD', actorId: 'u-admin', before: { status: rfq.status, ...(replaced ? { purchaseOrderId: replaced.id, purchaseOrderNumber: replaced.number } : {}) },
         after: { status: 'AWARDED', supplierId: asked.supplierId, purchaseOrderId: po.id, purchaseOrderNumber: po.number, reason, concerns }, createdAt: now,
       }],
     };

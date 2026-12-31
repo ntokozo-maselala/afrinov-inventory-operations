@@ -154,6 +154,7 @@ describe('Quotes on an RFQ’s page', () => {
     expect(within(dialog).queryByText(/will be cleared/)).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByLabelText('Declined to quote'));
     expect(within(dialog).getByText("EMV Africa's quote will be cleared")).toBeInTheDocument();
+    expect(within(dialog).getByText(/prices, reference, dates and lead time are removed/)).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     // Going back to Quoted keeps every price.
     fireEvent.click(within(dialog).getByLabelText('Quoted'));

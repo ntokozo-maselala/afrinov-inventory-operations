@@ -1,7 +1,7 @@
 // The mock API raises and edits requests for quotation as the server does
 // (rfq.service.ts), so frontend-only mode shows the same numbers and Activity.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createMockApi, resetMockState, mockOrderRaisedBy } from './mockApi';
+import { createMockApi, resetMockState, mockInRand, mockOrderRaisedBy } from './mockApi';
 
 const api = createMockApi();
 
@@ -247,6 +247,21 @@ describe('mock: award again', () => {
     const again = await api.post<{ purchaseOrder: { id: string; status: string; supplierId: string } }>(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-2', reason: 'No stock at the first' });
     expect(again.purchaseOrder).toMatchObject({ status: 'DRAFT', supplierId: 'sup-2' });
     expect(again.purchaseOrder.id).not.toBe(first.id);
+    const order = await api.get<{ lines: Array<{ unitPrice: string }> }>(`/purchase-orders/${again.purchaseOrder.id}`);
+    expect(order.lines.map((l) => Number(l.unitPrice))).toEqual([110]);
+    // The Activity keeps the order it replaced, as on the server.
+    const history = await api.get<Array<{ action: string; before: unknown }>>(`/rfqs/${rfq.id}/history`);
+    expect(history.filter((h) => h.action === 'RFQ_AWARD').map((h) => h.before)).toContainEqual(expect.objectContaining({ status: 'AWARDED', purchaseOrderId: first.id }));
+  });
+
+  it('works out rand to the cent as the server does, half up', async () => {
+    expect(mockInRand('1.00', 'USD')).toBeNull();
+    await api.patch('/settings', { updates: { 'purchaseOrders.exchangeRateUSD': 1.005 } });
+    expect(mockInRand('1.00', 'USD')).toBe('1.01');
+    expect(mockInRand('0.01', 'USD')).toBe('0.01');
+    expect(mockInRand('2200.00', 'ZAR')).toBe('2200.00');
+    // Settings outlive a test here.
+    await api.patch('/settings', { updates: { 'purchaseOrders.exchangeRateUSD': 0 } });
   });
 });
 

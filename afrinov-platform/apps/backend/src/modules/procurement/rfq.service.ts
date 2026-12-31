@@ -684,8 +684,8 @@ export const RfqService = {
    * their lead time. A supplier who had declined has now quoted.
    *
    * @throws {ApiError} NOT_FOUND for the RFQ or a supplier it didn't ask;
-   * INVALID_STATE unless it is sent; VALIDATION_ERROR for no price, a line
-   * not on the RFQ, or a day that doesn't exist or is still to come.
+   * INVALID_STATE unless it is sent, or its order was cancelled (ADR-097);
+   * VALIDATION_ERROR for no price, a line not on the RFQ, or a day that doesn't exist or is still to come.
    */
   async recordQuote(rfqId: string, supplierId: string, input: RecordQuoteInput, actorId: string) {
     const today = todayInSouthAfrica();
@@ -783,7 +783,7 @@ export const RfqService = {
    * Records that a supplier won't quote. A quote recorded for them before is
    * set aside: its prices go; a quotation file attached stays.
    *
-   * @throws {ApiError} NOT_FOUND; INVALID_STATE unless it is sent.
+   * @throws {ApiError} NOT_FOUND; INVALID_STATE unless it is sent, or its order was cancelled (ADR-097).
    */
   async decline(rfqId: string, supplierId: string, input: { notes?: string | null }, actorId: string) {
     await prisma.$transaction(async (tx) => {
@@ -812,7 +812,7 @@ export const RfqService = {
    * Keeps the supplier's own quotation PDF with their quote, replacing one
    * kept before. The RFQ sheet asks for quotes back as PDF.
    *
-   * @throws {ApiError} NOT_FOUND; INVALID_STATE unless it is sent;
+   * @throws {ApiError} NOT_FOUND; INVALID_STATE unless it is sent, or its order was cancelled (ADR-097);
    * VALIDATION_ERROR for an empty file or one that isn't a PDF.
    */
   async putQuoteFile(rfqId: string, supplierId: string, file: { fileName: string; data: Buffer }, actorId: string) {
@@ -840,7 +840,11 @@ export const RfqService = {
     return { fileName: asked.quoteFile.fileName, data: Buffer.from(asked.quoteFile.data) };
   },
 
-  /** Takes the quotation PDF off, as when the wrong file was attached. */
+  /**
+   * Takes the quotation PDF off, as when the wrong file was attached.
+   *
+   * @throws {ApiError} NOT_FOUND; INVALID_STATE unless it is sent, or its order was cancelled (ADR-097).
+   */
   async removeQuoteFile(rfqId: string, supplierId: string, actorId: string) {
     await prisma.$transaction(async (tx) => {
       const { rfq, asked } = await quotable(rfqId, supplierId, tx);

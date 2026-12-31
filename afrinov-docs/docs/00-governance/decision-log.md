@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=cdaf0ef37154 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=27778a973c0a -->
 
 # Architecture & Product Decision Log
 
@@ -3950,7 +3950,8 @@ migration 128 are taken by an open branch.
   the exchange rates in Settings today: rand suppliers charge VAT and the
   others don't, so net values would favour a foreign quote. Within a currency
   they are still compared by net value. A dearer choice needs a reason. So does
-  any choice while a currency quoted in has no rate, as nobody can tell. The
+  a complete quote when another complete one is in a different currency and
+  either currency has no rate, as nobody can tell which is dearer. The
   comparison shows the rand value whenever the currencies differ.
 - **Time to answer:** a reason is needed while a supplier who has neither
   quoted nor declined has until the closing date, that day included. After it,

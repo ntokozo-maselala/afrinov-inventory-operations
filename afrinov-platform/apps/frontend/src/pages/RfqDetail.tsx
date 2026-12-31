@@ -280,7 +280,7 @@ interface SupplierActions {
   /** Their copy of the RFQ, to email to them. */
   onDownload: (s: RfqSupplier) => void;
   printing: string | null;
-  /** Record or edit their answer; only while the RFQ is sent, for those who may. */
+  /** Record or edit their answer; while the RFQ is sent, or once its order was cancelled, for those who may. */
   onRecord?: (s: RfqSupplier) => void;
   /** Their own quotation PDF, as attached. */
   onQuoteFile: (s: RfqSupplier) => void;
