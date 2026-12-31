@@ -21,6 +21,7 @@ const { ToastProvider } = await import('../components/Toast');
 
 const order = (status: string) => ({
   id: 'po-1', number: 'PO-2026-0007', status, supplierId: 's-1', supplier: { name: 'Hydac' }, projectNumber: 'AFRI-1325', createdAt: '2026-10-19T08:00:00Z',
+  canCancel: ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(status),
   currency: 'ZAR', vatRate: '15', totals: { subtotal: '600000.00', vat: '90000.00', net: '690000.00', unpricedLines: 0 },
   lines: [{ id: 'l-1', materialId: 'm-1', material: { sku: 'PUMP-1', name: 'Hydraulic pump', unitOfMeasure: 'each' }, orderedQty: '1', receivedQty: '0', unitPrice: '600000', subtotal: '600000.00', vat: '90000.00', net: '690000.00' }],
 });
@@ -50,7 +51,7 @@ beforeEach(() => {
 function Where() { return <p data-testid="at">{useLocation().pathname}</p>; }
 const page = (roles: string[], url = '/purchase-orders/po-1') => {
   signedIn.roles = roles;
-  render(
+  return render(
     <MemoryRouter initialEntries={[url]}>
       <ToastProvider>
         <Routes>
@@ -82,6 +83,46 @@ describe('signing an order', () => {
     expect(within(dialog).getAllByText(/The Director signs next/).length).toBeGreaterThan(0);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Sign' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/purchase-orders/po-1/approve', {}));
+  });
+
+  it('sends it back with what should change (ADR-095)', async () => {
+    current.approval = approval({ canApprove: true, canSendBack: true });
+    page(['PROCUREMENT_MANAGER']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Send back' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/goes back to a draft for the Buyer/)).toBeInTheDocument();
+    const confirm = within(dialog).getByRole('button', { name: 'Send back' });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText(/What should change/), { target: { value: ' Ask for a second quote ' } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/purchase-orders/po-1/send-back', { reason: 'Ask for a second quote' }));
+    expect(await screen.findByText('PO PO-2026-0007 sent back')).toBeInTheDocument();
+  });
+
+  it('offers no Send back to someone it is not waiting on', async () => {
+    current.approval = approval({ canSendBack: false });
+    page(['DIRECTOR']);
+    await screen.findByText(/Can sign next/);
+    expect(button('Send back')).not.toBeInTheDocument();
+  });
+
+  it('offers Cancel PO only where the server allows it', async () => {
+    current.po = { ...order('DRAFT'), revision: 1, canCancel: false } as typeof current.po;
+    const { unmount } = page(['PROCUREMENT']);
+    await screen.findByRole('button', { name: 'Submit for approval' });
+    expect(button('Cancel PO')).not.toBeInTheDocument();
+    unmount();
+    current.po = { ...order('DRAFT'), canCancel: true } as typeof current.po;
+    page(['PROCUREMENT']);
+    expect(await screen.findByRole('button', { name: 'Cancel PO' })).toBeInTheDocument();
+  });
+
+  it('shows the buyer who sent a draft back, when and why', async () => {
+    current.po = { ...order('DRAFT'), returnReason: 'Ask for a second quote', returnedAt: '2026-11-02T09:00:00Z', returnedBy: { id: 'u-o', name: 'Ona Moloane', email: 'o@x' } } as typeof current.po;
+    page(['PROCUREMENT']);
+    expect(await screen.findByText(/^Sent back by Ona Moloane, /)).toBeInTheDocument();
+    expect(screen.getByText('Ask for a second quote')).toBeInTheDocument();
+    expect(button('Submit for approval')).toBeInTheDocument();
   });
 
   it('shows the value excluding VAT that decides who signs, and each signature', async () => {

@@ -166,6 +166,9 @@ export interface MockPurchaseOrder {
   closedAt?: string | null;
   closedBy?: MockUser | null;
   closeReason?: string | null;
+  returnedAt?: string | null;
+  returnedBy?: MockUser | null;
+  returnReason?: string | null;
   createdBy?: MockUser | null;
   /** Who raised it: the demo user (user-1) for an order raised in the demo; unset on the seeded ones, raised by others. */
   createdById?: string;

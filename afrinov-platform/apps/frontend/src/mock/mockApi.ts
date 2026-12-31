@@ -435,6 +435,7 @@ function mockApproval(po: MockPurchaseOrder) {
     rate: mockRateAge(currency, po.exchangeRate),
     randValue: unpriced || noRate ? null : value.toFixed(2),
     canApprove: po.status === 'PENDING_APPROVAL' && !unpriced && !noRate && !own,
+    canSendBack: po.status === 'PENDING_APPROVAL' && !own,
     steps: stepNames.map((step) => {
       const s = signatures.find((x) => x.step === step);
       return { step, label: MOCK_STEP_LABEL[step]!, signature: s ? { name: s.signedBy?.name ?? 'You (admin)', signedAt: s.signedAt, standIn: !!s.standIn } : null };
@@ -444,6 +445,12 @@ function mockApproval(po: MockPurchaseOrder) {
     lastStep: stepNames[stepNames.length - 1] ?? null,
     approvers: nextStep && !own ? [{ id: 'user-1', name: 'You (admin)', standIn: false }] : [],
   };
+}
+
+/** As the server (ADR-095): with cancelling off, only a draft never approved before can be cancelled. */
+function mockCanCancel(po: MockPurchaseOrder): boolean {
+  if (!['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(po.status)) return false;
+  return MOCK_SETTINGS['purchaseOrders.allowCancellation']?.value !== false || (po.status === 'DRAFT' && !(Number(po.revision) > 0));
 }
 
 // Order money as the server works it out (po-pricing.ts).
@@ -1776,6 +1783,7 @@ function route(method: string, path: string, body?: unknown): unknown {
       ...po,
       rfq: fromRfq ? { id: fromRfq.id, number: fromRfq.number } : null,
       project: projectRef(po.projectNumber),
+      canCancel: mockCanCancel(po),
       supplier: findSupplier(po.supplierId),
       lines: po.lines.map((l) => ({ ...l, material: findMaterial(l.materialId) })),
     });
@@ -1850,6 +1858,8 @@ function route(method: string, path: string, body?: unknown): unknown {
       if (!rate) throw err('VALIDATION_ERROR', `This order is in ${po.currency}, and there is no exchange rate for ${po.currency} yet. An admin can add one under Settings → Purchase orders.`);
       po.exchangeRate = String(rate);
     }
+    // As the server: submitted again, it no longer shows what it was sent back for.
+    po.returnedAt = po.returnedBy = po.returnReason = null;
     // As the server: with approval not required, submission approves it, and
     // it keeps the small print it was approved with.
     if (MOCK_SETTINGS['purchaseOrders.requireApprovalBeforeProcessing']?.value === false) {
@@ -1893,6 +1903,25 @@ function route(method: string, path: string, body?: unknown): unknown {
     po.history.push({ id: nextId('audit'), action: 'PO_APPROVE', actorId: 'u-admin', before, after: { status: po.status }, createdAt: new Date().toISOString() });
     return po;
   }
+  // As the server (ADR-095): a signer sends it back to a draft, saying what to change.
+  if (method === 'POST' && /^\/purchase-orders\/[^/]+\/send-back$/.test(p)) {
+    const id = p.slice('/purchase-orders/'.length, -'/send-back'.length);
+    const po = state.purchaseOrders.find((x) => x.id === id);
+    if (!po) throw err('NOT_FOUND', 'Purchase order not found');
+    if (po.status !== 'PENDING_APPROVAL') throw err('INVALID_STATE', `Cannot send back a PO in status ${po.status}`);
+    if (po.createdById === 'user-1') throw err('FORBIDDEN', 'You raised this order, so change or cancel it instead of sending it back.');
+    const typed = (body as { reason?: unknown } | null | undefined)?.reason;
+    const reason = typeof typed === 'string' ? typed.trim() : '';
+    if (!reason || reason.length > 1000) throw err('VALIDATION_ERROR', 'Say what should change');
+    const before = { status: po.status };
+    const signaturesCleared = (po.signatures ?? []).length > 0;
+    Object.assign(po, {
+      status: 'DRAFT', signatures: [], exchangeRate: null, returnedAt: new Date().toISOString(), returnReason: reason,
+      returnedBy: { id: 'u-admin', name: 'You (admin)', email: 'admin@afrinov.local', roles: ['ADMIN'] },
+    });
+    po.history = [...(po.history ?? []), { id: nextId('audit'), action: 'PO_SEND_BACK', actorId: 'u-admin', before, after: { status: 'DRAFT', reason, ...(signaturesCleared ? { signaturesCleared } : {}) }, createdAt: new Date().toISOString() }];
+    return po;
+  }
   // As the server (Project Material Through the Store Roadmap, Phase 2): retired,
   // as project orders are received on Receive stock.
   if (method === 'POST' && /^\/purchase-orders\/[^/]+\/confirm-delivery$/.test(p)) {
@@ -1927,9 +1956,10 @@ function route(method: string, path: string, body?: unknown): unknown {
     const id = p.slice('/purchase-orders/'.length, -'/cancel'.length);
     const po = state.purchaseOrders.find((x) => x.id === id);
     if (!po) throw err('NOT_FOUND', 'Purchase order not found');
-    if (!['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(po.status)) throw err('INVALID_STATE', `Cannot cancel from ${po.status}`);
     const b = (body as { reason?: string }) ?? {};
     if (!b.reason || !b.reason.trim()) throw err('VALIDATION_ERROR', 'Cancellation reason is required');
+    if (!['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(po.status)) throw err('INVALID_STATE', `Cannot cancel from ${po.status}`);
+    if (!mockCanCancel(po)) throw err('FORBIDDEN', 'Cancelling submitted purchase orders is switched off in Settings.');
     const before = { status: po.status };
     po.status = 'CANCELLED';
     po.cancelledAt = new Date().toISOString();
@@ -2861,7 +2891,7 @@ function buildMockSettings(): Record<string, MockSetting> {
     'purchaseOrders.exchangeRateEUR': row('purchaseOrders.exchangeRateEUR', 0, 'number', 'purchase_orders', 'Rand per euro, to work out who signs an order in EUR. An order keeps the rate it was submitted with.'),
     'purchaseOrders.exchangeRateGBP': row('purchaseOrders.exchangeRateGBP', 0, 'number', 'purchase_orders', 'Rand per pound, to work out who signs an order in GBP. An order keeps the rate it was submitted with.'),
     'purchaseOrders.requireApprovalBeforeProcessing': row('purchaseOrders.requireApprovalBeforeProcessing', true, 'boolean', 'purchase_orders', 'When on, submission routes through PENDING_APPROVAL; when off, submission auto-approves.'),
-    'purchaseOrders.allowCancellation': row('purchaseOrders.allowCancellation', true, 'boolean', 'purchase_orders', 'Allow cancelling purchase orders once submitted, before delivery. A draft can always be cancelled.'),
+    'purchaseOrders.allowCancellation': row('purchaseOrders.allowCancellation', true, 'boolean', 'purchase_orders', 'Allow cancelling purchase orders once submitted, before delivery. With this off, only a draft that was never approved can be cancelled.'),
     'purchaseOrders.allowEditAfterApproval': row('purchaseOrders.allowEditAfterApproval', true, 'boolean', 'purchase_orders', 'Allow editing a purchase order once it has been approved.'),
     'purchaseOrders.deliveryTo': row('purchaseOrders.deliveryTo', 'Afrinov (PTY) Ltd', 'string', 'purchase_orders', 'Who goods are delivered to, on new purchase orders.'),
     'purchaseOrders.deliveryAddress': row('purchaseOrders.deliveryAddress', '10 Lime Street, Icon Industrial Park\nSunderland Ridge, Centurion 0157', 'string', 'purchase_orders', 'Delivery address on new purchase orders. One line per address line.'),

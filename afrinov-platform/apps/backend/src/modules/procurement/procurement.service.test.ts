@@ -480,9 +480,13 @@ describe('PurchaseOrderService lifecycle', () => {
     const submitted = await PurchaseOrderService.create(line, 'user-1');
     await PurchaseOrderService.submit(submitted.id, 'user-1');
     await expect(PurchaseOrderService.cancel({ id: submitted.id, reason: 'no' }, 'user-1')).rejects.toThrow(/switched off/i);
+    expect((await PurchaseOrderService.getById(submitted.id)).canCancel).toBe(false);
     const draft = await PurchaseOrderService.create(line, 'user-1');
+    expect((await PurchaseOrderService.getById(draft.id)).canCancel).toBe(true);
     expect((await PurchaseOrderService.cancel({ id: draft.id, reason: 'Started by mistake' }, 'user-1'))?.status).toBe('CANCELLED');
     await SettingsService.set('purchaseOrders.allowCancellation', true, 'user-1');
+    expect((await PurchaseOrderService.getById(submitted.id)).canCancel).toBe(true);
+    expect((await PurchaseOrderService.getById(draft.id)).canCancel).toBe(false);
   });
 });
 
@@ -1076,6 +1080,38 @@ describe('PurchaseOrderService signing an order', () => {
     expect(db.signatures).toEqual([]);
     expect(db.audit.at(-1)).toMatchObject({ action: 'UPDATE', after: { signaturesCleared: true } });
     expect(await PurchaseOrderService.approval(id, 'u-sb')).toMatchObject({ canApprove: false, next: { step: 'MANAGER' } });
+  });
+
+  describe('sent back to be changed (ADR-095)', () => {
+    it('goes back to a draft with the reason, its signatures cleared, and submitting clears the reason', async () => {
+      const { PurchaseOrderService } = await import('./procurement.service.js');
+      const id = await submitted(300000);
+      await PurchaseOrderService.approve(id, 'u-ona');
+      expect(await PurchaseOrderService.approval(id, 'u-sb')).toMatchObject({ canSendBack: true });
+      await PurchaseOrderService.sendBack({ id, reason: ' Split it ' }, 'u-sb');
+      expect(db.pos.get(id)).toMatchObject({ status: 'DRAFT', exchangeRate: null, returnedById: 'u-sb', returnReason: 'Split it' });
+      expect(db.signatures).toEqual([]);
+      expect(db.audit.at(-1)).toMatchObject({ action: 'PO_SEND_BACK', actorId: 'u-sb', before: { status: 'PENDING_APPROVAL' }, after: { status: 'DRAFT', reason: 'Split it', signaturesCleared: true } });
+      await PurchaseOrderService.submit(id, 'user-1');
+      expect(db.pos.get(id)).toMatchObject({ status: 'PENDING_APPROVAL', returnedAt: null, returnedById: null, returnReason: null });
+      expect(await PurchaseOrderService.approval(id, 'u-sb')).toMatchObject({ next: { step: 'MANAGER' } });
+    });
+
+    it('refuses whoever it is not waiting on, whoever raised it, and an order without a reason or not waiting', async () => {
+      const { PurchaseOrderService } = await import('./procurement.service.js');
+      const id = await submitted(300000);
+      const send = (who: string, reason = 'x') => PurchaseOrderService.sendBack({ id, reason }, who);
+      await expect(send('u-sb')).rejects.toMatchObject({ statusCode: 403, message: 'The Procurement Manager signs this order first.' });
+      await expect(send('u-admin')).rejects.toMatchObject({ statusCode: 403 });
+      await expect(send('u-ona', '  ')).rejects.toMatchObject({ statusCode: 400 });
+      db.pos.get(id)!.createdById = 'u-ona';
+      await expect(send('u-ona')).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/^You raised this order/) });
+      db.pos.get(id)!.createdById = 'user-1';
+      await PurchaseOrderService.approve(id, 'u-ona');
+      await expect(send('u-ona')).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/^You have already signed/) });
+      await PurchaseOrderService.approve(id, 'u-sb');
+      await expect(send('u-sb')).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    });
   });
 
   it('sends an approved order back for both signatures when an edit takes it to R200 000', async () => {

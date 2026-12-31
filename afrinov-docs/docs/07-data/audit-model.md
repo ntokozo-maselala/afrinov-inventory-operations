@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-07-001</b></td>
 <td align="center"><b><i>Audit Model</i></b><br><i>Data Architecture</i></td>
-<td align="center"><sub>Last updated</sub><br><b>15/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-15 by="Sbonakaliso Ngcobo" body=ec62c4413702 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-001 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=783c62377c39 -->
 
 # Audit Model
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02; Project Control rows against 03de161, 2026-12-03, and the Labour rates row against bddf4d8 (PR #235), 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining job cards already out against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; Suppliers, Import, Data to check and Quality rows against 6bcf296, 2026-12-02; Project Control rows against 03de161, 2026-12-03, and the Labour rates row against bddf4d8 (PR #235), 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining job cards already out against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31
 
 Two records answer "who changed what, when":
 
@@ -35,7 +35,7 @@ Two records answer "who changed what, when":
 | Projects | CREATE, UPDATE, ARCHIVE |
 | Recipients | CREATE, UPDATE |
 | Suppliers | CREATE, UPDATE |
-| Purchase orders | UPDATE, PO_SUBMIT, PO_SUBMIT_AUTO_APPROVE, PO_APPROVE, PO_RECEIVE, PO_CANCEL, PO_CLOSE |
+| Purchase orders | UPDATE, PO_SUBMIT, PO_SUBMIT_AUTO_APPROVE, PO_APPROVE, PO_SEND_BACK, PO_RECEIVE, PO_CANCEL, PO_CLOSE |
 | Stock | RECEIVE_STOCK (counter receipt), STOCK_COUNT, RETURN, REVERSE, CONSUMABLE_OUTCOME, CONSUMABLE_OUTCOME_WITHDRAW (entity: the issue) |
 | Import | IMPORT_OPENING_BALANCES (entity `WorkbookImport`; the item codes, location aliases and data exceptions it writes are in the same transaction, ADR-048) |
 | Data to check | UPDATE on `DataException` (confirmed or fixed, with the note; once) |

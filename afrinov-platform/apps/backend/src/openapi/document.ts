@@ -55,6 +55,7 @@ import {
   listPOQuerySchema,
   confirmDeliverySchema,
   closeSchema,
+  sendBackPOSchema,
   cancelSchema,
   createGRSchema,
   supplierReturnSchema,
@@ -1484,6 +1485,11 @@ export const OPERATIONS: Operation[] = [
     method: 'post', path: '/purchase-orders/:id/approve', tag: 'Purchase orders', summary: 'Sign a submitted order',
     description: 'Signs the next step the order needs; the last signature approves it. By value in rand excluding VAT: a project order under the threshold needs the Procurement Manager, one at or above it the Procurement Manager and then the Director; a Stores order needs the Procurement Manager at any value. The CEO or Workshop Manager may stand in on a project order, the Workshop Manager on a Stores order. Every line needs a price and a foreign order an exchange rate (400); anyone else, or someone who has already signed, is refused (403, naming who can sign). Requires `approve:purchase_order` for a project order, `approve:stores_order` for a Stores order.',
     procurement: true, errors: [400, 403, 404, 409],
+  },
+  {
+    method: 'post', path: '/purchase-orders/:id/send-back', tag: 'Purchase orders', summary: 'Send an order waiting for approval back to be changed',
+    description: 'The order goes back to DRAFT with the reason, its signatures and locked exchange rate cleared (ADR-095). For whoever may sign it next, or, while a price or an exchange rate is missing, anyone who signs its kind; never whoever raised it (403). Requires `approve:purchase_order` for a project order, `approve:stores_order` for a Stores order.',
+    procurement: true, body: sendBackPOSchema, errors: [400, 403, 404, 409],
   },
   {
     method: 'get', path: '/purchase-orders/:id/approval', tag: 'Purchase orders', summary: 'The signatures this order needs, and whether you can give the next',

@@ -80,6 +80,12 @@ interface PO extends OrderDetails {
   closedAt?: string | null;
   closedBy?: POUser | null;
   closeReason?: string | null;
+  /** Whether its status and Settings let it be cancelled (ADR-095). */
+  canCancel?: boolean;
+  /** Sent back to a draft by a signer, until it is submitted again (ADR-095). */
+  returnedAt?: string | null;
+  returnedBy?: POUser | null;
+  returnReason?: string | null;
   createdBy?: POUser | null;
   lines: POLine[];
   goodsReceipts?: Array<{ id: string; number: string; status: string; receivedAt: string; deliveryRef?: string; lines: Array<{ quantity: string }> }>;
@@ -107,6 +113,7 @@ interface ReasonDraft { reason: string }
 type ActionDraft =
   | { kind: 'submit' }
   | { kind: 'approve' }
+  | { kind: 'send-back'; draft: ReasonDraft }
   | { kind: 'close'; draft: ReasonDraft }
   | { kind: 'cancel'; draft: ReasonDraft };
 
@@ -194,7 +201,6 @@ export function receivedByLine(user: POUser | null | undefined, onSite = false):
   return { text: holdsStep('RECEIVED', user.roles) ? `${user.name} (Store Controller)` : 'Store Controller', title: user.name };
 }
 
-function isCancellable(s: POStatus): boolean { return s === 'DRAFT' || s === 'PENDING_APPROVAL' || s === 'APPROVED'; }
 function isEditable(s: POStatus): boolean { return s === 'DRAFT' || s === 'PENDING_APPROVAL' || s === 'APPROVED'; }
 function isSubmittable(s: POStatus): boolean { return s === 'DRAFT'; }
 function isApprovable(s: POStatus): boolean { return s === 'PENDING_APPROVAL'; }
@@ -258,6 +264,8 @@ export function PurchaseOrderDetail() {
       } else if (draft.kind === 'cancel') {
         if (!draft.draft.reason.trim()) { toast.error('A cancellation reason is required'); setBusy(false); return; }
         payload = { reason: draft.draft.reason.trim() };
+      } else if (draft.kind === 'send-back') {
+        payload = { reason: draft.draft.reason.trim() };
       }
       const after = await api.post<{ status?: POStatus } | undefined>(`/purchase-orders/${po.data.id}/${draft.kind}`, payload);
       // A signature that isn't the last leaves the order pending.
@@ -283,7 +291,7 @@ export function PurchaseOrderDetail() {
 
   const fresh = po.data;
   // Each action shows only to those the server lets do it; Approve only when the order is waiting on this person.
-  const cancellable = fresh ? canManage && isCancellable(fresh.status) : false;
+  const cancellable = fresh ? canManage && fresh.canCancel === true : false;
   const editable = fresh ? canManage && isEditable(fresh.status) : false;
   const closable = fresh ? canManage && isClosable(fresh.status) : false;
   const primary: { kind: PrimaryKind; label: string } | null = useMemo(() => {
@@ -320,6 +328,9 @@ export function PurchaseOrderDetail() {
                 {primary.label}
               </Button>
             )}
+            {fresh.status === 'PENDING_APPROVAL' && approval.data?.canSendBack && (
+              <Button variant="secondary" onClick={() => setDraft({ kind: 'send-back', draft: { reason: '' } })}>Send back</Button>
+            )}
             {editable && (
               <Button variant="secondary" leadingIcon={<Icon.Edit size={14} />} onClick={editOrder}>Edit</Button>
             )}
@@ -345,6 +356,11 @@ export function PurchaseOrderDetail() {
       {fresh && (
         <div className="space-y-6">
           <LifecycleTracker status={fresh.status} history={history.data ?? []} approval={approval.data} signatures={fresh.signatures} kind={orderKindOf(fresh)} />
+          {fresh.status === 'DRAFT' && fresh.returnReason && (
+            <Alert tone="warning" title={`Sent back${fresh.returnedBy ? ` by ${fresh.returnedBy.name}` : ''}${fresh.returnedAt ? `, ${formatDateTime(fresh.returnedAt)}` : ''}`}>
+              <span className="whitespace-pre-wrap">{fresh.returnReason}</span>
+            </Alert>
+          )}
           {isApprovable(fresh.status) && approval.data && (
             <ApprovalPanel view={approval.data} onAddPrices={canManage ? editOrder : undefined} />
           )}
@@ -464,7 +480,8 @@ export function stepActors(history: HistoryEntry[], kind: OrderKind = 'projects'
   const oldestFirst = [...history].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   for (const e of oldestFirst) {
     const to = e.after?.status as POStatus | undefined;
-    if (!to || e.before?.status === to) continue;
+    // Sent back, it is a draft again, but the signer who did that didn't raise it.
+    if (!to || e.before?.status === to || e.action === 'PO_SEND_BACK') continue;
     const name = e.actorName ?? (e.actorId ? 'A removed user' : 'System');
     const shown = e.actorName ? shortName(e.actorName) : name;
     out[to] = { label: shown, title: `${name}, ${formatDateTime(e.createdAt)}`, holds: e.action === 'PO_DELIVERY_CONFIRMED' || holdsStep(to, e.actorRoles, kind), when: formatDate(e.createdAt) };
@@ -738,6 +755,7 @@ function describeEntry(e: HistoryEntry): string {
   // Each signature says for whom, and whether someone stood in.
   if (e.action === 'PO_SIGN') return `Signed as ${after.step === 'DIRECTOR' ? 'Director' : 'Procurement Manager'}${after.standIn ? ' (standing in)' : ''}`;
   if (e.action === 'PO_APPROVE' && after.standIn) return `Approved (standing in for the ${after.step === 'DIRECTOR' ? 'Director' : 'Procurement Manager'}): ${statusLabel(before.status as POStatus)} → ${statusLabel(after.status as POStatus)}`;
+  if (e.action === 'PO_SEND_BACK') return `Sent back: ${after.reason ?? ''}${after.signaturesCleared ? ' (signatures cleared)' : ''}`;
   if (e.action === 'UPDATE' && after.signaturesCleared && before.status === after.status) return 'Details updated: signatures cleared, as the money changed';
   const label = e.action === 'PO_GOODS_RECEIVED' && after.goodsReceiptNumber
     ? `Received on ${after.goodsReceiptNumber}`
@@ -832,6 +850,26 @@ function ActionDialog({ draft, po, signOnly, busy, onClose, onConfirm, onChangeD
     );
   }
 
+  if (draft.kind === 'send-back') {
+    const reason = draft.draft.reason;
+    const signed = (po?.signatures?.length ?? 0) > 0;
+    return (
+      <Modal open onClose={onClose} title="Send purchase order back?" size="md"
+        description={po ? `${po.number} goes back to a draft for the ${OWNER[orderKindOf(po)].label} to change and submit again.${signed ? ' The signature already given is cleared.' : ''}` : ''}
+        footer={
+          <>
+            <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+            <Button variant="primary" onClick={onConfirm} loading={busy} disabled={!reason.trim()}>Send back</Button>
+          </>
+        }
+      >
+        <Field label="What should change" htmlFor="po-send-back-reason" required help="Shown on the order until it is submitted again, and kept in its Activity.">
+          <Textarea id="po-send-back-reason" rows={3} maxLength={1000} value={reason} onChange={(e) => onChangeDraft({ kind: 'send-back', draft: { reason: e.target.value } })} placeholder="e.g. Ask for a second quote on the bearings" />
+        </Field>
+      </Modal>
+    );
+  }
+
   // cancel
   const d = draft.draft;
   const upd = (patch: Partial<ReasonDraft>) => onChangeDraft({ kind: 'cancel', draft: { ...d, ...patch } });
@@ -862,12 +900,12 @@ function primaryIcon(kind: PrimaryKind): React.ReactNode {
 
 /** What was done, for the toast after it: "PO AFRI-0005 approved". */
 function kindLabel(kind: ActionDraft['kind']): string {
-  return ({ submit: 'submitted for approval', approve: 'approved', receive: 'received', close: 'closed', cancel: 'cancelled' } as const)[kind];
+  return ({ submit: 'submitted for approval', approve: 'approved', 'send-back': 'sent back', receive: 'received', close: 'closed', cancel: 'cancelled' } as const)[kind];
 }
 
 /** What could not be done, for the toast when it fails: "Could not approve AFRI-0005" (F11-1). */
 function verbOf(kind: ActionDraft['kind']): string {
-  return ({ submit: 'submit', approve: 'approve', receive: 'receive', close: 'close', cancel: 'cancel' } as const)[kind];
+  return ({ submit: 'submit', approve: 'approve', 'send-back': 'send back', receive: 'receive', close: 'close', cancel: 'cancel' } as const)[kind];
 }
 
 /** A line still owed after its delivery date, on an order that can be received. */
@@ -915,6 +953,8 @@ function lineColumns(po: PO): DataTableColumn<POLine>[] {
 interface ApprovalView extends PoTotals {
   currency: string;
   canApprove: boolean;
+  /** Whether the reader may send it back to be changed (ADR-095). */
+  canSendBack?: boolean;
   /** Why the reader can't approve it, when they may approve orders. */
   reason: string | null;
   /** Its value in rand excluding VAT, which decides who signs; null until it can be worked out. */
