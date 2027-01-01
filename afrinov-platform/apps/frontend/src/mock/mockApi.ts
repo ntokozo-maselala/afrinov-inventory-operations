@@ -379,9 +379,9 @@ function projectRef(projectNumber: string | null | undefined) {
 
 // AFRI-0001, AFRI-0002, …: one past the highest AFRI number, never below the
 // purchaseOrders.firstNumber setting, as the server numbers them.
-/** The latest of some dates (YYYY-MM-DD or ISO), or null. */
+/** The latest of some dates as a day (YYYY-MM-DD), or null. A time counts as its UTC day, as on the server. */
 function latestDate(dates: ReadonlyArray<string | null | undefined>): string | null {
-  return dates.filter((d): d is string => !!d).sort().at(-1) ?? null;
+  return dates.filter((d): d is string => !!d).map((d) => new Date(d).toISOString().slice(0, 10)).sort().at(-1) ?? null;
 }
 
 function nextPoNumber(): string {

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=0c58d22fd1fa -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=bd9d14fc6dc3 -->
 
 # Database Schema
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01; the Project Control section (ADR-060) at migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; migration 109 against PR #251, 2026-12-14; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31; quoted prices and order lines (ADR-098, migration 129) against PR #287, 2027-01-01; the order of an order's lines (migration 130) against PR #289, 2027-01-01; one delivery date per order (ADR-099) against branch `feature/po-one-delivery-date`, 2027-01-01
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; the ADR-048 tables and pack columns at migration 20260101000075, 2026-12-01; the Project Control section (ADR-060) at migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; migration 109 against PR #251, 2026-12-14; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31; quoted prices and order lines (ADR-098, migration 129) against PR #287, 2027-01-01; the order of an order's lines (migration 130) against PR #289, 2027-01-01; one delivery date per order (ADR-099) against `039171d6` (PR #290), 2027-01-01
 
 PostgreSQL 16, defined in `afrinov-platform/apps/backend/prisma/schema.prisma`
 and created by the SQL migrations in `prisma/migrations/` (history in

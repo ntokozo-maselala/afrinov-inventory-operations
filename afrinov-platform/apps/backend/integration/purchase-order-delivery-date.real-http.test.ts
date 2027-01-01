@@ -73,6 +73,11 @@ describe("a purchase order's one delivery date over real HTTP", () => {
 
     await edit(o.id, { notes: 'Call before delivery' });
     expect(await dateOf(o.id)).toBe('2030-01-29');
+    // Its Activity says which line moved, from and to.
+    const entry = await prisma.auditLogEntry.findFirstOrThrow({ where: { entityType: 'PurchaseOrder', entityId: o.id, action: 'UPDATE' }, orderBy: { createdAt: 'desc' } });
+    const moved = (date: string) => ({ deliveryDates: [{ lineId: o.lines[0]!.id, deliveryDate: date }] });
+    expect(entry.before).toMatchObject(moved('2030-01-22'));
+    expect(entry.after).toMatchObject(moved('2030-01-29'));
     // Settled once: saving it again with the same date is no change.
     const log = () => prisma.auditLogEntry.count({ where: { entityType: 'PurchaseOrder', entityId: o.id } });
     const entries = await log();

@@ -240,6 +240,9 @@ describe('mock API mutation flows', () => {
       // An order has one date (ADR-099): a line's is the order's.
       expect(read.expectedDeliveryDate).toBe('2026-12-01');
       expect(read.lines.every((l) => !l.deliveryDate)).toBe(true);
+      // A time counts as its UTC day, as on the server: 00:30 in South Africa is still the day before in UTC.
+      await api.patch(`/purchase-orders/${po.id}`, { expectedDeliveryDate: '2026-12-10T00:30:00+02:00' });
+      expect((await api.get<Detailed>(`/purchase-orders/${po.id}`)).expectedDeliveryDate).toBe('2026-12-09');
     });
   });
 
