@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=c43592a7fcf2 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=8f041c407415 -->
 
 # Requirements catalogue
 
@@ -1303,6 +1303,7 @@ A project order is raised by Procurement for an open project and holds Projects 
 Supplier, currency, VAT rate, supplier contact and address, payment terms and milestone, settlement discount, shipping terms, whether penalties apply, delivery method, recipient, address, country and contact, Afrinov contact, expected delivery date and notes. Each line has an item, quantity, unit price, discount and delivery date.
 
 - Lines keep the order they were entered in, whatever is changed on them later; an order from an award keeps the RFQ's.
+- An order raised before lines were numbered (migration 130) with no RFQ keeps the order its lines were stored in then, as the order they were entered in was never kept.
 - VAT defaults to 15% for rand suppliers and 0% for others; either can be changed.
 - Delivery details default from settings.
 - On the new-order form a line that was started but has no material or no quantity is named, and nothing is saved until it is completed or removed; an empty line is left out.

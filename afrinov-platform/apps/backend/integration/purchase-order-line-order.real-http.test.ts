@@ -64,24 +64,36 @@ describe("a purchase order's lines over real HTTP", () => {
   it('numbers the lines of orders raised before: as the RFQ has them, else as stored', async () => {
     const plain = await raise();
     const awarded = await raise();
-    const rfq = await api<{ id: string }>('POST', '/rfqs', { projectNumber, supplierIds: [supplierId], lines: [...items].reverse().map((materialId) => ({ materialId, quantity: 2 })) });
-    expect(rfq.status).toBe(201);
+    const request = async (lines: Array<{ materialId: string; quantity: number }>) => {
+      const rfq = await api<{ id: string }>('POST', '/rfqs', { projectNumber, supplierIds: [supplierId], lines });
+      expect(rfq.status).toBe(201);
+      return rfq.body.id;
+    };
+    const rfqId = await request([...items].reverse().map((materialId) => ({ materialId, quantity: 2 })));
+    // The same item asked for twice, in different quantities, with another between.
+    const asked = [{ materialId: items[0]!, quantity: 2 }, { materialId: items[1]!, quantity: 1 }, { materialId: items[0]!, quantity: 5 }];
+    const repeatedRfqId = await request(asked);
+    const repeated = (await api<Order>('POST', '/purchase-orders', { supplierId, projectNumber, lines: asked.map((l) => ({ materialId: l.materialId, orderedQty: l.quantity })) })).body;
     const undo = new Error('undo');
     const seen: Record<string, string[]> = {};
     await expect(prisma.$transaction(async (tx) => {
       // Its first line is stored again, last, as an edit before the migration left it.
       await tx.$executeRaw`UPDATE purchase_order_lines SET unit_price = 11 WHERE id = ${plain.lines[0]!.id}`;
-      await tx.$executeRaw`UPDATE rfqs SET purchase_order_id = ${awarded.id} WHERE id = ${rfq.body.id}`;
+      await tx.$executeRaw`UPDATE rfqs SET purchase_order_id = ${awarded.id} WHERE id = ${rfqId}`;
+      await tx.$executeRaw`UPDATE rfqs SET purchase_order_id = ${repeated.id} WHERE id = ${repeatedRfqId}`;
+      await tx.$executeRaw`UPDATE purchase_order_lines SET unit_price = 11 WHERE id = ${repeated.lines[0]!.id}`;
       // Twice is safe.
       for (let i = 0; i < 2; i += 1) for (const s of statements(`prisma/rollbacks/${FILE}.sql`)) await tx.$executeRawUnsafe(s);
       for (const s of statements(`prisma/migrations/${FILE}/migration.sql`)) await tx.$executeRawUnsafe(s);
-      for (const id of [plain.id, awarded.id]) {
+      for (const id of [plain.id, awarded.id, repeated.id]) {
         const lines = await tx.purchaseOrderLine.findMany({ where: { purchaseOrderId: id }, orderBy: { lineNo: 'asc' } });
         expect(lines.map((l) => l.lineNo)).toEqual([1, 2, 3]);
         seen[id] = shown(lines);
+        if (id === repeated.id) expect(lines.map((l) => l.orderedQty.toNumber())).toEqual([2, 1, 5]);
       }
       throw undo;
     }, { timeout: 30_000 })).rejects.toBe(undo);
+    expect(seen[repeated.id]).toEqual(asked.map((l) => l.materialId));
     expect(seen[awarded.id]).toEqual([...items].reverse());
     expect(seen[plain.id]).toEqual([items[1], items[2], items[0]]);
   });
