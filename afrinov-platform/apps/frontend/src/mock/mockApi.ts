@@ -379,6 +379,16 @@ function projectRef(projectNumber: string | null | undefined) {
 
 // AFRI-0001, AFRI-0002, …: one past the highest AFRI number, never below the
 // purchaseOrders.firstNumber setting, as the server numbers them.
+/** The latest of some dates as a day (YYYY-MM-DD), or null. A time counts as its UTC day, as on the server. */
+function latestDate(dates: ReadonlyArray<string | null | undefined>): string | null {
+  const days = dates.filter((d): d is string => !!d).map((d) => {
+    const at = new Date(d);
+    if (Number.isNaN(at.getTime())) throw err('VALIDATION_ERROR', 'Invalid expectedDeliveryDate');
+    return at.toISOString().slice(0, 10);
+  });
+  return days.sort().at(-1) ?? null;
+}
+
 function nextPoNumber(): string {
   const highest = state.purchaseOrders.reduce((max, p) => {
     const n = /^AFRI-(\d+)$/.exec(p.number);
@@ -1852,7 +1862,8 @@ function route(method: string, path: string, body?: unknown): unknown {
       supplierId: b.supplierId,
       status: 'DRAFT',
       notes: b.notes,
-      expectedDeliveryDate: b.expectedDeliveryDate ?? null,
+      // As the server: one date for the order, the latest sent (ADR-099).
+      expectedDeliveryDate: latestDate([b.expectedDeliveryDate, ...b.lines.map((l) => l.deliveryDate)]),
       createdAt: new Date().toISOString(),
       createdById: 'user-1',
       currency: supplier.currency ?? 'ZAR',
@@ -1862,7 +1873,7 @@ function route(method: string, path: string, body?: unknown): unknown {
         id: nextId('pol'), materialId: l.materialId, orderedQty: String(l.orderedQty), receivedQty: '0',
         unitPrice: l.unitPrice === undefined ? null : String(l.unitPrice),
         discountPercent: String(l.discountPercent ?? 0),
-        deliveryDate: l.deliveryDate ?? null,
+        deliveryDate: null,
       })),
     };
     po.history!.push({ id: nextId('audit'), action: 'CREATE', actorId: 'u-admin', before: null, after: { number: po.number, status: po.status }, createdAt: po.createdAt });
@@ -2042,19 +2053,22 @@ function route(method: string, path: string, body?: unknown): unknown {
       }
       if (nextProject) assertProjectOpen(nextProject);
     }
+    // As the server: one date for the order (ADR-099). The latest sent is every line's; with none sent, the latest it has.
+    for (const ld of b.lineDeliveryDates ?? []) {
+      if (!po.lines.some((l) => l.id === ld.lineId)) throw err('VALIDATION_ERROR', `Line ${ld.lineId} is not on purchase order ${po.number}`);
+    }
+    const sentDate = latestDate([b.expectedDeliveryDate, ...(b.lineDeliveryDates ?? []).map((d) => d.deliveryDate)]);
+    const orderDate = sentDate ?? (b.expectedDeliveryDate === null ? null : latestDate([po.expectedDeliveryDate, ...po.lines.map((l) => l.deliveryDate)]));
+    // Every check is above this line, so a refused edit changes nothing.
     if (b.notes !== undefined) po.notes = b.notes ?? undefined;
-    if (b.expectedDeliveryDate !== undefined) po.expectedDeliveryDate = b.expectedDeliveryDate ?? null;
+    if (orderDate !== (po.expectedDeliveryDate ?? null)) po.expectedDeliveryDate = orderDate;
+    for (const l of po.lines) if (l.deliveryDate) l.deliveryDate = null;
     if (b.vatRate !== undefined) po.vatRate = String(b.vatRate);
     for (const lp of b.linePrices ?? []) {
       const line = po.lines.find((l) => l.id === lp.lineId)!;
       line.unitPrice = lp.unitPrice === null ? null : String(lp.unitPrice);
     }
     for (const ld of b.lineDiscounts ?? []) po.lines.find((l) => l.id === ld.lineId)!.discountPercent = String(ld.discountPercent);
-    for (const ld of b.lineDeliveryDates ?? []) {
-      const line = po.lines.find((l) => l.id === ld.lineId);
-      if (!line) throw err('VALIDATION_ERROR', `Line ${ld.lineId} is not on purchase order ${po.number}`);
-      line.deliveryDate = ld.deliveryDate;
-    }
     Object.assign(po, poDetails(b));
     // As the server: a signature is for the money as it stood.
     const termsChanged = terms(po) !== termsBefore;

@@ -15,7 +15,7 @@ vi.mock('../auth', () => ({ useAuth: () => ({ user: { name: 'Thandi Buyer', role
 const { PurchaseOrders } = await import('./PurchaseOrders');
 const { PurchaseOrderDetail, isLate } = await import('./PurchaseOrderDetail');
 const { ToastProvider } = await import('../components/Toast');
-const { NewPurchaseOrder, EditPurchaseOrder } = await import('./PurchaseOrderForm');
+const { NewPurchaseOrder, EditPurchaseOrder, orderDateOf } = await import('./PurchaseOrderForm');
 
 const SUPPLIERS = [{ id: 's-1', name: 'Hydac', vendorCode: 'V006', active: true, currency: 'ZAR', paymentTerms: '30 DAYS NETT' }];
 const MATERIALS = [{ id: 'm-1', sku: 'DISC-115', name: 'Cutting disc', category: 'PROJECT_MATERIAL', unitOfMeasure: 'each', requiredStock: '0', unitCost: null, active: true, projectNumber: 'M-1325', project: { projectNumber: 'M-1325', name: 'Plant upgrade', status: 'ACTIVE' } }];
@@ -106,7 +106,7 @@ describe('New purchase order: the template details', () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/purchase-orders', expect.objectContaining({
       projectNumber: 'M-1325', paymentTerms: '30 DAYS NETT', shippingTerms: 'Delivered to site', settlementDiscount: 2.5,
       penaltiesApply: true, deliveryMethod: 'DELIVERY', deliveryTo: 'Afrinov (PTY) Ltd', afrinovContact: 'Thandi Buyer',
-      // The only line's date is the latest, so it is the order's expected delivery, which the line follows.
+      // A line's date is the order's, and is sent once, as the expected delivery.
       expectedDeliveryDate: '2026-11-02',
       lines: [{ materialId: 'm-1', orderedQty: 4 }],
     }), expect.objectContaining({ idempotencyKey: expect.any(String) })));
@@ -178,124 +178,97 @@ describe('Purchase order detail: the template details', () => {
     expect(within(row).getByText('Late')).toBeInTheDocument();
   });
 
-  it('edits details and a line date, sending only the dates that changed and null for a cleared field', async () => {
+  it('edits details and a line date, sending the order’s one date and null for a cleared field', async () => {
     detailPage();
     await screen.findByText('Cutting disc');
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(await screen.findByLabelText('Shipping terms'), { target: { value: '' } });
-    // Later than the expected delivery (10 January), so it becomes the order's, which the line follows.
+    // The line's date is the order's (ADR-099).
     fireEvent.change(screen.getByLabelText('DISC-115 delivery date'), { target: { value: '2026-02-01' } });
     expect(screen.getByLabelText('Expected delivery')).toHaveValue('2026-02-01');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(mockPatch).toHaveBeenCalled());
     expect(mockPatch.mock.calls[0]![1]).toMatchObject({
       shippingTerms: null, projectNumber: 'M-1325', penaltiesApply: true, expectedDeliveryDate: '2026-02-01',
-      lineDeliveryDates: [{ lineId: 'l-1', deliveryDate: null }],
     });
+    expect(mockPatch.mock.calls[0]![1]).not.toHaveProperty('lineDeliveryDates');
   });
 });
 
-describe('line delivery dates follow the expected delivery', () => {
-  it('fills each line with the expected delivery until the line is given its own date', async () => {
+describe('an order has one delivery date (ADR-099)', () => {
+  /** The new order form with two lines. */
+  async function twoLines() {
     appAt('/purchase-orders/new');
     await waitFor(() => expect(screen.getByLabelText('Deliver to')).toHaveValue('Afrinov (PTY) Ltd'));
     fireEvent.change(screen.getByLabelText(/^Supplier(?! address)/), { target: { value: 's-1' } });
-    fireEvent.change(screen.getByLabelText('Expected delivery'), { target: { value: '2026-11-10' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
-    expect(screen.getByLabelText('Line 1 delivery date')).toHaveValue('2026-11-10');
-    expect(screen.getByLabelText('Line 2 delivery date')).toHaveValue('2026-11-10');
+  }
+  const FIELDS = ['Expected delivery', 'Line 1 delivery date', 'Line 2 delivery date'];
+  const allShow = (v: string) => { for (const f of FIELDS) expect(screen.getByLabelText(f)).toHaveValue(v); };
 
-    // An earlier line date is the line's own; the order's stays the latest.
-    fireEvent.change(screen.getByLabelText('Line 1 delivery date'), { target: { value: '2026-11-05' } });
-    expect(screen.getByLabelText('Expected delivery')).toHaveValue('2026-11-10');
-
-    for (const n of [1, 2]) {
-      fireEvent.change(screen.getByLabelText(`Line ${n} material`), { target: { value: 'm-1' } });
-      fireEvent.change(screen.getByLabelText(`Line ${n} quantity`), { target: { value: '1' } });
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    await waitFor(() => expect(mockPost).toHaveBeenCalled());
-    expect(mockPost.mock.calls[0]![1]).toMatchObject({
-      expectedDeliveryDate: '2026-11-10',
-      lines: [{ materialId: 'm-1', orderedQty: 1, deliveryDate: '2026-11-05' }, { materialId: 'm-1', orderedQty: 1 }],
-    });
+  it.each(FIELDS)('changing "%s" moves every date, later or earlier', async (field) => {
+    await twoLines();
+    fireEvent.change(screen.getByLabelText(field), { target: { value: '2026-11-10' } });
+    allShow('2026-11-10');
+    fireEvent.change(screen.getByLabelText(field), { target: { value: '2026-11-20' } });
+    allShow('2026-11-20');
+    fireEvent.change(screen.getByLabelText(field), { target: { value: '2026-11-05' } });
+    allShow('2026-11-05');
   });
 
-  // The order's expected delivery is always its latest line's date, and changing one line never moves another.
-  it('keeps the expected delivery on the latest line date, as lines are changed or removed', async () => {
-    appAt('/purchase-orders/new');
-    await waitFor(() => expect(screen.getByLabelText('Deliver to')).toHaveValue('Afrinov (PTY) Ltd'));
-    fireEvent.change(screen.getByLabelText('Expected delivery'), { target: { value: '2026-11-11' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
-    // A later date on line 2 moves the order's; line 1 keeps the date it showed.
+  it('gives a new line the order’s date, and keeps it when a line is removed', async () => {
+    await twoLines();
     fireEvent.change(screen.getByLabelText('Line 2 delivery date'), { target: { value: '2026-11-13' } });
-    expect(screen.getByLabelText('Expected delivery')).toHaveValue('2026-11-13');
-    expect(screen.getByLabelText('Line 1 delivery date')).toHaveValue('2026-11-11');
-    // Moved back, the latest is now 12 November.
-    fireEvent.change(screen.getByLabelText('Line 2 delivery date'), { target: { value: '2026-11-12' } });
-    expect(screen.getByLabelText('Expected delivery')).toHaveValue('2026-11-12');
-    expect(screen.getByLabelText('Line 1 delivery date')).toHaveValue('2026-11-11');
-    // The latest line removed, the order's is the next latest.
+    fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    expect(screen.getByLabelText('Line 3 delivery date')).toHaveValue('2026-11-13');
     fireEvent.click(screen.getByRole('button', { name: 'Remove line 2' }));
-    expect(screen.getByLabelText('Expected delivery')).toHaveValue('2026-11-11');
-    expect(screen.getByLabelText('Line 1 delivery date')).toHaveValue('2026-11-11');
+    expect(screen.getByLabelText('Expected delivery')).toHaveValue('2026-11-13');
+    expect(screen.getByLabelText('Line 1 delivery date')).toHaveValue('2026-11-13');
   });
 
-  // Qodo, PR #133: typing a date fires a change for each part-typed value (year 0002, 0020, …).
-  it('aligns a typed expected delivery only once it is committed, so part-typed dates never land on the lines', async () => {
-    appAt('/purchase-orders/new');
-    await waitFor(() => expect(screen.getByLabelText('Deliver to')).toHaveValue('Afrinov (PTY) Ltd'));
-    fireEvent.change(screen.getByLabelText(/^Supplier(?! address)/), { target: { value: 's-1' } });
-    fireEvent.change(screen.getByLabelText('Expected delivery'), { target: { value: '2026-11-10' } });
-    fireEvent.blur(screen.getByLabelText('Expected delivery'));
-    fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
-    fireEvent.change(screen.getByLabelText('Line 2 delivery date'), { target: { value: '2026-11-20' } });
-    expect(screen.getByLabelText('Expected delivery')).toHaveValue('2026-11-20');
-
-    // Line 1 keeps the 10th it showed; line 2, on the latest date, follows the order's.
-    expect(screen.getByLabelText('Line 1 delivery date')).toHaveValue('2026-11-10');
-
-    // Part-typed: the field shows what is typed, line 2 follows it, and line 1 keeps its own date.
-    const field = screen.getByLabelText('Expected delivery');
-    for (const v of ['0002-11-15', '0020-11-15', '0202-11-15', '2026-11-15']) {
-      fireEvent.change(field, { target: { value: v } });
-      expect(field).toHaveValue(v);
-      expect(screen.getByLabelText('Line 1 delivery date')).toHaveValue('2026-11-10');
-      expect(screen.getByLabelText('Line 2 delivery date')).toHaveValue(v);
-    }
-    // Committed: still the latest, so nothing moves.
-    fireEvent.blur(field);
-    expect(field).toHaveValue('2026-11-15');
-    expect(screen.getByLabelText('Line 1 delivery date')).toHaveValue('2026-11-10');
-    expect(screen.getByLabelText('Line 2 delivery date')).toHaveValue('2026-11-15');
-
-    // Saved straight from the field, without leaving it: aligned on saving.
-    fireEvent.change(field, { target: { value: '2026-11-05' } });
+  it('saves the one date with the order, and none on its lines', async () => {
+    await twoLines();
     for (const n of [1, 2]) {
       fireEvent.change(screen.getByLabelText(`Line ${n} material`), { target: { value: 'm-1' } });
       fireEvent.change(screen.getByLabelText(`Line ${n} quantity`), { target: { value: '1' } });
     }
+    fireEvent.change(screen.getByLabelText('Line 1 delivery date'), { target: { value: '2026-11-05' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalled());
-    // The 5th is earlier than line 1's 10th: line 2 keeps the 5th it showed, and the order's is the 10th.
-    expect(mockPost.mock.calls[0]![1]).toMatchObject({
-      expectedDeliveryDate: '2026-11-10',
-      lines: [{ materialId: 'm-1', orderedQty: 1 }, { materialId: 'm-1', orderedQty: 1, deliveryDate: '2026-11-05' }],
-    });
-    expect(mockPost.mock.calls[0]![1].lines[0]).not.toHaveProperty('deliveryDate');
+    const sent = mockPost.mock.calls[0]![1];
+    expect(sent.expectedDeliveryDate).toBe('2026-11-05');
+    expect(sent.lines).toHaveLength(2);
+    for (const l of sent.lines) expect(l).not.toHaveProperty('deliveryDate');
   });
 
-  it('on Edit, a line set back to the expected delivery follows it again', async () => {
+  it('on Edit, an order whose dates differ shows the latest and says so', async () => {
     appAt('/purchase-orders/po-1/edit');
-    const date = await screen.findByLabelText('DISC-115 delivery date');
-    expect(date).toHaveValue('2026-01-05');
-    fireEvent.change(date, { target: { value: '2026-01-10' } }); // the order's expected delivery
+    // The line was due on 5 January, the order on the 10th.
+    expect(await screen.findByLabelText('DISC-115 delivery date')).toHaveValue('2026-01-10');
+    expect(screen.getByLabelText('Expected delivery')).toHaveValue('2026-01-10');
+    expect(screen.getByText(/The lines had different delivery dates/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(mockPatch).toHaveBeenCalled());
-    expect(mockPatch.mock.calls[0]![1]).toMatchObject({ lineDeliveryDates: [{ lineId: 'l-1', deliveryDate: null }] });
+    expect(mockPatch.mock.calls[0]![1]).toMatchObject({ expectedDeliveryDate: '2026-01-10' });
+  });
+
+  it('on Edit, a line can bring the whole order forward', async () => {
+    appAt('/purchase-orders/po-1/edit');
+    fireEvent.change(await screen.findByLabelText('DISC-115 delivery date'), { target: { value: '2026-01-03' } });
+    expect(screen.getByLabelText('Expected delivery')).toHaveValue('2026-01-03');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(mockPatch).toHaveBeenCalled());
+    expect(mockPatch.mock.calls[0]![1]).toMatchObject({ expectedDeliveryDate: '2026-01-03' });
+  });
+});
+
+describe('orderDateOf', () => {
+  it('is the latest date, and says whether the lines differed', () => {
+    expect(orderDateOf({ expectedDeliveryDate: '2027-01-29T00:00:00.000Z', lines: [{ deliveryDate: '2027-01-22' }, { deliveryDate: null }] })).toEqual({ date: '2027-01-29', differed: true });
+    expect(orderDateOf({ expectedDeliveryDate: '2027-01-10', lines: [{ deliveryDate: '2027-01-29' }, {}] })).toEqual({ date: '2027-01-29', differed: true });
+    expect(orderDateOf({ expectedDeliveryDate: '2027-01-29', lines: [{ deliveryDate: null }, { deliveryDate: '2027-01-29' }] })).toEqual({ date: '2027-01-29', differed: false });
+    expect(orderDateOf({ expectedDeliveryDate: null, lines: [{}] })).toEqual({ date: '', differed: false });
   });
 });
 

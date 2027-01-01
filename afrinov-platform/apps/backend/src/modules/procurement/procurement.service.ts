@@ -24,6 +24,7 @@ import { checkWholeUnits } from '../../shared/units.js';
 import { cleanLines, cleanPaymentTerms, cleanText, cleanVendorCode, cleanWebsite } from './supplier-fields.js';
 import { defaultVatRate, orderTotals, withTotals } from './po-pricing.js';
 import { CHANGED_ORDER, OWN_ORDER, STEP_LABEL, approvalState, exchangeRateOf, isStandIn, listSigners, loadApprovalSettings, noRateMessage, rateAge, sendBackRefusal, signRefusal, signsOrdersOfKind, whoToAsk } from './po-approval.js';
+import { orderDateAfter } from './order-date.js';
 import { currentPrintedTerms } from './po-terms.js';
 import { refuseProjectMaterialOnStoresOrder, refuseStoresOnProjectOrder } from '../inventory/material-section.js';
 import { inactiveMessage } from '../inventory/material-status.js';
@@ -248,8 +249,8 @@ export interface CreatePOInput extends OrderDetailsInput {
   supplierId: string;
   /**
    * unitPrice excludes VAT, in the supplier's currency: the list price, which
-   * discountPercent (0 when left out) comes off. deliveryDate defaults to the
-   * order's expected date.
+   * discountPercent (0 when left out) comes off. An order has one
+   * delivery date: the latest of these and the expected delivery (ADR-099).
    */
   lines: Array<{ materialId: string; orderedQty: number; unitPrice?: number; discountPercent?: number; deliveryDate?: string }>;
   notes?: string;
@@ -267,7 +268,7 @@ export interface UpdatePOInput extends OrderDetailsInput {
   linePrices?: Array<{ lineId: string; unitPrice: number | null }>;
   /** New discounts by line id, in percent. */
   lineDiscounts?: Array<{ lineId: string; discountPercent: number }>;
-  /** New delivery dates by line id; null falls back to the order's expected date. */
+  /** Delivery dates by line id. An order has one date: the latest sent, here or as the expected delivery, is every line's. */
   lineDeliveryDates?: Array<{ lineId: string; deliveryDate: string | null }>;
 }
 
@@ -636,7 +637,11 @@ export const PurchaseOrderService = {
           number,
           supplierId: input.supplierId,
           notes: input.notes ?? null,
-          expectedDeliveryDate: input.expectedDeliveryDate ? toDateOnly(input.expectedDeliveryDate) : null,
+          // One date for the order, which its lines follow (ADR-099).
+          expectedDeliveryDate: orderDateAfter({
+            expected: input.expectedDeliveryDate ? toDateOnly(input.expectedDeliveryDate) : null,
+            lines: input.lines.map((l) => (l.deliveryDate ? toDateOnly(l.deliveryDate) : null)),
+          }),
           createdById: actorId,
           status: 'DRAFT',
           currency,
@@ -651,7 +656,6 @@ export const PurchaseOrderService = {
               receivedQty: 0,
               unitPrice: l.unitPrice ?? null,
               discountPercent: l.discountPercent ?? 0,
-              deliveryDate: l.deliveryDate ? toDateOnly(l.deliveryDate) : null,
             })),
           },
         },
@@ -689,11 +693,18 @@ export const PurchaseOrderService = {
       }
       const data: Prisma.PurchaseOrderUpdateInput = {};
       if (input.notes !== undefined) data.notes = input.notes;
-      if (input.expectedDeliveryDate !== undefined) {
-        data.expectedDeliveryDate = input.expectedDeliveryDate === null
-          ? null
-          : toDateOnly(input.expectedDeliveryDate);
+      // One date for the order, which its lines follow (ADR-099): any date sent moves them all.
+      for (const d of input.lineDeliveryDates ?? []) {
+        if (!po.lines.some((l) => l.id === d.lineId)) throw Errors.validation(`Line ${d.lineId} is not on purchase order ${po.number}`);
       }
+      const orderDate = orderDateAfter(
+        {
+          ...(input.expectedDeliveryDate === undefined ? {} : { expected: input.expectedDeliveryDate === null ? null : toDateOnly(input.expectedDeliveryDate) }),
+          lines: (input.lineDeliveryDates ?? []).map((d) => (d.deliveryDate === null ? null : toDateOnly(d.deliveryDate))),
+        },
+        { expected: po.expectedDeliveryDate, lines: po.lines.map((l) => l.deliveryDate ?? null) },
+      );
+      data.expectedDeliveryDate = orderDate;
       if (input.vatRate !== undefined) data.vatRate = input.vatRate;
       // A new project is checked: open, and the one its project material is for.
       // An order left on its project can still be edited after the project closes.
@@ -725,12 +736,10 @@ export const PurchaseOrderService = {
         discountChanges.push({ lineId: line.id, before: new Prisma.Decimal(line.discountPercent ?? 0).toString(), after: String(d.discountPercent) });
       }
       const dateChanges: Array<{ lineId: string; before: string | null; after: string | null }> = [];
-      for (const d of input.lineDeliveryDates ?? []) {
-        const line = po.lines.find((l) => l.id === d.lineId);
-        if (!line) throw Errors.validation(`Line ${d.lineId} is not on purchase order ${po.number}`);
-        const next = d.deliveryDate === null ? null : toDateOnly(d.deliveryDate);
-        await tx.purchaseOrderLine.update({ where: { id: line.id }, data: { deliveryDate: next } });
-        dateChanges.push({ lineId: line.id, before: dayOf(line.deliveryDate), after: dayOf(next) });
+      // A line that still holds a date of its own, from before the rule, now follows the order's.
+      for (const line of po.lines.filter((l) => l.deliveryDate)) {
+        await tx.purchaseOrderLine.update({ where: { id: line.id }, data: { deliveryDate: null } });
+        dateChanges.push({ lineId: line.id, before: dayOf(line.deliveryDate), after: dayOf(orderDate) });
       }
       // The form sends every field; keep only what actually changes, so the
       // log reads as the change made and an unchanged save raises no revision.

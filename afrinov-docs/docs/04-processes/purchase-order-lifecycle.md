@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=084dcf2377ef -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=8c945f2522f8 -->
 
 # Process: Purchase Order Lifecycle
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; the over-delivery rule against PR #261, 2026-12-23; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; the new purchase order form (PO-02, PO-13) against PR #284, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; the over-delivery rule against PR #261, 2026-12-23; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; the new purchase order form (PO-02, PO-13) against PR #284, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31; one delivery date per order (ADR-099) against `039171d6` (PR #290), 2027-01-01
 
 On unless switched off: `PROCUREMENT_ENABLED=false` (backend) and
 `VITE_PROCUREMENT_ENABLED=false` (frontend) hide it (ADR-019, which
@@ -55,9 +55,9 @@ with `CANCELLED` before anything is received (ADR-007; full rules in
 1. **Raise** (`POST /purchase-orders`) on the New purchase order page
    (a project order, PROCUREMENT or ADMIN) or Order stock's New order (a
    Stores order, STORE_CONTROLLER or ADMIN): supplier, lines (material,
-   quantity, unit price excluding VAT, optional delivery date), VAT rate,
-   expected delivery and the template's order details (below). **Save draft** keeps it as a
-   `DRAFT` to finish later, for example once the quote arrives;
+   quantity, unit price excluding VAT), VAT rate, an optional delivery date
+   that every line shares, and the template's order details (below).
+   **Save draft** keeps it as a `DRAFT` to finish later, for example once the quote arrives;
    **Create & submit** raises and submits it in one go. Only those two buttons
    save it: Enter in a field does neither. A line that was started but has no
    material or no quantity is named and nothing is saved until it is completed
@@ -197,14 +197,14 @@ the one place to receive, and only against an approved Stores order
 - `POST /:id/receive` books everything still outstanding to one location.
 
 ## Business rules
-- Materials and quantities are fixed once the order is raised. Prices, line
-  delivery dates, VAT, order details, remarks and expected delivery can be
+- Materials and quantities are fixed once the order is raised. Prices, the
+  delivery date, VAT, order details and remarks can be
   edited in `DRAFT` and `PENDING_APPROVAL`, and in `APPROVED` when
   `purchaseOrders.allowEditAfterApproval` is on.
-- A line without its own delivery date is due on the order's expected
-  delivery. On the order's form (new or edit) the expected delivery stays on the
-  latest line date: a line given a later date moves it, and the other lines
-  keep the dates they showed.
+- An order has one delivery date (ADR-099). It shows in Expected delivery and on
+  every line, and changing it in any of them changes them all, to a later or an
+  earlier date. An order from before the rule whose lines had different dates
+  keeps them until it is next edited, then takes the latest.
 - An order cannot be cancelled once anything has been received.
 - Received quantity per line is at most the ordered quantity plus the
   over-delivery allowance (`purchaseOrders.overDeliveryPercent`, 0% by

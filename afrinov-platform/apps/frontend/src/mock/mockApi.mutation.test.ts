@@ -237,7 +237,17 @@ describe('mock API mutation flows', () => {
       await api.patch(`/purchase-orders/${po.id}`, { shippingTerms: null, penaltiesApply: true, lineDeliveryDates: [{ lineId, deliveryDate: '2026-12-01' }] });
       const read = await api.get<Detailed>(`/purchase-orders/${po.id}`);
       expect(read).toMatchObject({ shippingTerms: null, penaltiesApply: true });
-      expect(read.lines[0]!.deliveryDate).toBe('2026-12-01');
+      // An order has one date (ADR-099): a line's is the order's.
+      expect(read.expectedDeliveryDate).toBe('2026-12-01');
+      expect(read.lines.every((l) => !l.deliveryDate)).toBe(true);
+      // A time counts as its UTC day, as on the server: 00:30 in South Africa is still the day before in UTC.
+      await api.patch(`/purchase-orders/${po.id}`, { expectedDeliveryDate: '2026-12-10T00:30:00+02:00' });
+      expect((await api.get<Detailed>(`/purchase-orders/${po.id}`)).expectedDeliveryDate).toBe('2026-12-09');
+      // A date that isn't one is refused, changing nothing.
+      const { expectedDeliveryDate, notes } = await api.get<Detailed>(`/purchase-orders/${po.id}`);
+      await expect(api.patch(`/purchase-orders/${po.id}`, { notes: 'Not saved', expectedDeliveryDate: 'soon' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      expect(await api.get<Detailed>(`/purchase-orders/${po.id}`)).toMatchObject({ expectedDeliveryDate, notes });
+      expect(expectedDeliveryDate).toBe('2026-12-09');
     });
   });
 

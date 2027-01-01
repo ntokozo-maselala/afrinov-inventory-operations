@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=8f041c407415 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=df32ec342df6 -->
 
 # Requirements catalogue
 
@@ -1304,15 +1304,16 @@ Supplier, currency, VAT rate, supplier contact and address, payment terms and mi
 
 - Lines keep the order they were entered in, whatever is changed on them later; an order from an award keeps the RFQ's.
 - An order raised before lines were numbered (migration 130) with no RFQ keeps the order its lines were stored in then, as the order they were entered in was never kept.
+- An order has one delivery date, in Expected delivery and on every line: changing it in any of them changes them all, later or earlier. Where dates differ, as on an order from before this rule, the latest is taken when the order is next edited.
 - VAT defaults to 15% for rand suppliers and 0% for others; either can be changed.
 - Delivery details default from settings.
 - On the new-order form a line that was started but has no material or no quantity is named, and nothing is saved until it is completed or removed; an empty line is left out.
 - A price starts at the item's unit cost on a rand order only: unit costs are in rand, so on an order in another currency it starts blank.
 - On the new-order form only Save draft and Create & submit save the order; Enter in a field does neither.
 
-**Where:** `prisma/schema.prisma: PurchaseOrder, PurchaseOrderLine`, `frontend pages/PurchaseOrderForm.tsx (unfinishedLine, startingPrice)`
+**Where:** `prisma/schema.prisma: PurchaseOrder, PurchaseOrderLine`, `frontend pages/PurchaseOrderForm.tsx (unfinishedLine, startingPrice, orderDateOf)`, `modules/procurement/order-date.ts`, `ADR-099`
 
-**Tested by** (traced by hand): `procurement.real-http.test.ts`, `purchase-order-line-order.real-http.test.ts`, `frontend src/pages/PoFormSafety.test.tsx`
+**Tested by** (traced by hand): `procurement.real-http.test.ts`, `purchase-order-line-order.real-http.test.ts`, `purchase-order-delivery-date.real-http.test.ts`, `frontend src/pages/PoFormSafety.test.tsx`
 
 ### PO-03: Order numbers
 

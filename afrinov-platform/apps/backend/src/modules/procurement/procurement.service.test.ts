@@ -717,7 +717,9 @@ describe('PurchaseOrderService order details (procurement roadmap Phase 3)', () 
       projectNumber: 'M-1325', paymentTerms: 'C.O.D', settlementDiscount: 2.5, shippingTerms: 'DAP Centurion',
       penaltiesApply: true, deliveryAddress: 'Plant 3\nRustenburg', afrinovContact: 'Procurement desk',
     });
-    expect([...db.lines.values()][0]!.deliveryDate).toEqual(new Date('2026-11-02T00:00:00Z'));
+    // The line's date is the order's (ADR-099).
+    expect(po.expectedDeliveryDate).toEqual(new Date('2026-11-02T00:00:00Z'));
+    expect([...db.lines.values()][0]!.deliveryDate ?? null).toBeNull();
   });
 
   it('leaves the delivery block empty when the goods are collected', async () => {
@@ -737,7 +739,7 @@ describe('PurchaseOrderService order details (procurement roadmap Phase 3)', () 
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: 'Project M-OLD is inactive' });
   });
 
-  it('edits details and line delivery dates, logging only what changed', async () => {
+  it('edits details and the delivery date, logging only what changed', async () => {
     const { PurchaseOrderService } = await import('./procurement.service.js');
     await seededSettings();
     // penaltiesApply given: the mock does not fill column defaults the way Postgres does.
@@ -746,8 +748,34 @@ describe('PurchaseOrderService order details (procurement roadmap Phase 3)', () 
     await PurchaseOrderService.update({ id: po.id, shippingTerms: 'Ex works', penaltiesApply: true, lineDeliveryDates: [{ lineId, deliveryDate: '2026-12-01' }] }, 'user-2');
     expect(db.pos.get(po.id)).toMatchObject({ shippingTerms: 'Ex works', penaltiesApply: true });
     const entry = db.audit.filter((a) => a.action === 'UPDATE' && a.entityId === po.id).pop()!;
-    expect(entry.before).toEqual({ shippingTerms: null, penaltiesApply: false, deliveryDates: [{ lineId, deliveryDate: null }] });
-    expect(entry.after).toEqual({ shippingTerms: 'Ex works', penaltiesApply: true, deliveryDates: [{ lineId, deliveryDate: '2026-12-01' }] });
+    expect(entry.before).toEqual({ shippingTerms: null, penaltiesApply: false, expectedDeliveryDate: null });
+    expect(entry.after).toEqual({ shippingTerms: 'Ex works', penaltiesApply: true, expectedDeliveryDate: expect.stringContaining('2026-12-01') });
+  });
+
+  // An order has one delivery date (ADR-099).
+  it('moves an order from before the rule onto its latest date when it is next edited, and logs the line that moved', async () => {
+    const { PurchaseOrderService } = await import('./procurement.service.js');
+    await seededSettings();
+    const po = await PurchaseOrderService.create({ supplierId: 'sup-1', expectedDeliveryDate: '2027-01-29', lines: [{ materialId: 'mat-1', orderedQty: 1 }] }, 'user-1');
+    const line = [...db.lines.values()].find((l) => l.purchaseOrderId === po.id)!;
+    line.deliveryDate = new Date('2027-01-22T00:00:00Z');
+    await PurchaseOrderService.update({ id: po.id, notes: 'Call first' }, 'user-2');
+    expect(db.pos.get(po.id)!.expectedDeliveryDate).toEqual(new Date('2027-01-29T00:00:00Z'));
+    expect(db.lines.get(line.id)!.deliveryDate).toBeNull();
+    const entry = db.audit.filter((a) => a.action === 'UPDATE' && a.entityId === po.id).pop()!;
+    expect(entry.before).toMatchObject({ deliveryDates: [{ lineId: line.id, deliveryDate: '2027-01-22' }] });
+    expect(entry.after).toMatchObject({ deliveryDates: [{ lineId: line.id, deliveryDate: '2027-01-29' }] });
+  });
+
+  it('raises no revision when an approved order is saved with the date it had', async () => {
+    const { PurchaseOrderService } = await import('./procurement.service.js');
+    await seededSettings();
+    const po = await PurchaseOrderService.create({ supplierId: 'sup-1', expectedDeliveryDate: '2027-01-29', lines: [{ materialId: 'mat-1', orderedQty: 1 }] }, 'user-1');
+    const stored = db.pos.get(po.id)!;
+    stored.status = 'APPROVED';
+    const before = (stored as { revision?: number }).revision;
+    await PurchaseOrderService.update({ id: po.id, expectedDeliveryDate: '2027-01-29' }, 'user-2');
+    expect((db.pos.get(po.id) as { revision?: number }).revision).toBe(before);
   });
 
   it('copies the contact and address of the supplier onto a new order, as the template looks them up', async () => {
