@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=3fbe005cf1c8 -->
+<!-- /afrinov:document-control id=AFRI-OMS-07-002 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=171ecd4b19e0 -->
 
 # Database Schema
 
@@ -55,7 +55,7 @@ TD-024 resolved; checked against the code at `f659e5d`, 2026-11-26).
 |---|---|---|
 | `purchase_orders` (PurchaseOrder) | id, number, supplier_id, status, notes, created_by_id, expected_delivery_date, approved_*, delivered_*, cancelled_*, closed_*, returned_at, returned_by_id and return_reason (sent back, ADR-095), changed_by_ids (who changed its money or signed terms since it was last approved, ADR-096), shipped_*/tracking_number/carrier/shipment_notes (kept, no longer written) | number unique; indexes on status, supplier_id |
 | `purchase_order_signatures` (PurchaseOrderSignature) | id, purchase_order_id, step (MANAGER, DIRECTOR), signed_by_id, signed_at, stand_in | unique on purchase_order_id and step; cascade on PO delete; `purchase_orders.exchange_rate` holds the rate locked at submission (ADR-030) |
-| `purchase_order_lines` | id, purchase_order_id, material_id, ordered_qty, received_qty (default 0), unit_price (the supplier's list price excl. VAT, nullable), discount_percent (default 0, 4 decimals), delivery_date | cascade on PO delete; index on purchase_order_id |
+| `purchase_order_lines` | id, purchase_order_id, material_id, ordered_qty, received_qty (default 0), unit_price (the supplier's list price excl. VAT, nullable), discount_percent (default 0, 4 decimals), delivery_date (nullable) | cascade on PO delete; index on purchase_order_id |
 | `rfq_quote_prices` (RfqQuotePrice) | rfq_supplier_id, rfq_line_id, unit_price (the supplier's list price excl. VAT), discount_percent (default 0, 4 decimals; ADR-098, migration 129) | composite PK (rfq_supplier_id, rfq_line_id); index on rfq_line_id; CHECK discount_percent from 0 to 100; cascade on delete of the supplier asked or the RFQ line |
 | `goods_receipts` (GoodsReceipt) | id, number, purchase_order_id (nullable), supplier_id, delivery_ref, status, received_by_id, received_at | number unique; indexes on status, purchase_order_id |
 | `goods_receipt_lines` | id, goods_receipt_id, material_id, location_id, quantity, purchase_order_line_id (no FK), over_delivery_reason, transaction_id (the RECEIPT it posted) | cascade on receipt delete |

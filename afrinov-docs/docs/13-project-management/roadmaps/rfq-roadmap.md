@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-015 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=4cf084359a4e -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-015 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=d97b2e296bdd -->
 
 # Afrinov Inventory Platform: Request for Quotation (RFQ) Roadmap
 
@@ -34,7 +34,7 @@ Sizes used below: **S** is about a day, **M** is 2 to 4 days, **L** is a week or
 
 ### Before release, on every database
 
-1. Apply the migrations in order. The RFQ ones are `20260101000025` (RFQ tables), `20260101000026` (RFQ settings), `20260101000028` (quotation files) and `20260101000029` (quote currency). Between them runs `20260101000027_inventory_balance_foreign_keys` from the dependency upgrades: it refuses to run while any stock balance points at an item or location that no longer exists, and the deploy then stops until those rows are fixed. Run its orphan check first, as `docs/engineering/DATABASE_ASSURANCE.md` (DATA-03) describes, and follow the recovery there if it refuses.
+1. Apply the migrations in order. The RFQ ones are `20260101000025` (RFQ tables), `20260101000026` (RFQ settings), `20260101000028` (quotation files), `20260101000029` (quote currency) and `20260101000129` (a discount on each quoted price, ADR-098). Between them runs `20260101000027_inventory_balance_foreign_keys` from the dependency upgrades: it refuses to run while any stock balance points at an item or location that no longer exists, and the deploy then stops until those rows are fixed. Run its orphan check first, as `docs/engineering/DATABASE_ASSURANCE.md` (DATA-03) describes, and follow the recovery there if it refuses.
 2. Under **Settings → Purchase orders → Printed on the request for quotation**, set **Quotes returned to**, so each RFQ tells suppliers where to send their quotation. It is left off the PDF until set. Check the **RFQ instructions** wording too.
 3. Tell buyers the date from which RFQs are raised in the app, and stop saving new RFQ sheets from the workbook.
 

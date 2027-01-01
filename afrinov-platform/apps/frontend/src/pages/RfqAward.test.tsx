@@ -106,6 +106,14 @@ describe('Comparing quotes', () => {
     expect(row).toHaveTextContent(/None.*320/);
   });
 
+  it('tells apart prices that differ only past the eighth decimal place once discounted', async () => {
+    const at = (q: typeof EMV, discountPercent: string) => ({ ...q, prices: [{ rfqLineId: 'l-1', unitPrice: '0.0001', discountPercent }] });
+    current = rfq('SENT', { suppliers: [at(EMV, '0'), at(MAC, '0.0001')] });
+    appAt('/rfqs/r-1');
+    const line1 = within(await comparison()).getByRole('rowheader', { name: /WHEEL-SS/ }).closest('tr')!;
+    expect(within(line1).getByText(/lowest/).closest('td')).toHaveTextContent(/less 0\.0001%/);
+  });
+
   it('shows prices to the 4 decimal places they are kept, and the server’s rounded subtotals', async () => {
     current = rfq('SENT', {
       suppliers: [

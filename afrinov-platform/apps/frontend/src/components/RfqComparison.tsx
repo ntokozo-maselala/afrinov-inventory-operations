@@ -23,8 +23,12 @@ const priceOf = (s: RfqSupplier, lineId: string) => {
   const p = s.prices?.find((x) => x.rfqLineId === lineId);
   return p ? { unitPrice: p.unitPrice, discount: Number(p.discountPercent ?? 0) } : null;
 };
-/** What a unit comes to after its discount, to compare on: a list price says nothing when one quote has a discount. */
-const afterDiscount = (p: { unitPrice: string; discount: number }) => Number((Number(p.unitPrice) * (100 - p.discount) / 100).toFixed(8));
+/**
+ * What a unit comes to after its discount, to compare on: a list price says
+ * nothing when one quote has a discount. In ten-billionths, whole and exact:
+ * the price and the discount are each kept to 4 decimal places.
+ */
+const afterDiscount = (p: { unitPrice: string; discount: number }) => BigInt(Math.round(Number(p.unitPrice) * 1e4)) * BigInt(1e6 - Math.round(p.discount * 1e4));
 /** The line's subtotal as the server rounds it for the order (half up, in decimals). */
 const subtotalOf = (s: RfqSupplier, lineId: string) => s.lineSubtotals?.find((x) => x.rfqLineId === lineId)?.subtotal ?? null;
 
@@ -40,7 +44,7 @@ export function RfqComparison({ rfq, onAward }: {
   // The lowest price on a line among quotes in the same currency; other currencies aren't weighed against each other.
   const lowest = (lineId: string, currency: string) => {
     const prices = quotes.filter((s) => currencyOf(s) === currency).map((s) => priceOf(s, lineId)).filter((p) => p !== null).map(afterDiscount);
-    return prices.length > 1 ? Math.min(...prices) : null;
+    return prices.length > 1 ? prices.reduce((a, b) => (b < a ? b : a)) : null;
   };
   const lowestNet = (currency: string) => {
     const nets = quotes.filter((s) => currencyOf(s) === currency && s.totals!.unpricedLines === 0).map((s) => cents(s.totals!.net));
