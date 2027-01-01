@@ -1376,6 +1376,9 @@ model PurchaseOrderSignature {
 model PurchaseOrderLine {
   id              String    @id @default(uuid())
   purchaseOrderId String    @map("purchase_order_id")
+  // 1, 2, 3, … in the order the lines were entered: the No. printed on the order.
+  // Every read that shows an order's lines sorts by it.
+  lineNo          Int       @map("line_no")
   materialId      String    @map("material_id")
   orderedQty      Decimal   @map("ordered_qty") @db.Decimal(18, 4)
   receivedQty     Decimal   @default(0) @map("received_qty") @db.Decimal(18, 4)
@@ -1392,7 +1395,7 @@ model PurchaseOrderLine {
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   material      Material      @relation(fields: [materialId], references: [id])
 
-  @@index([purchaseOrderId])
+  @@unique([purchaseOrderId, lineNo])
   @@map("purchase_order_lines")
 }
 
