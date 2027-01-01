@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-015 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=d97b2e296bdd -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-015 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=71387b1c3ae5 -->
 
 # Afrinov Inventory Platform: Request for Quotation (RFQ) Roadmap
 
@@ -92,7 +92,7 @@ Copy what the RFQ sheet means, not how it works. Its formulas have faults (see [
 
 - [x] **2.1 The RFQ list.** Procurement → **RFQ** (the page is titled Requests for quotation): number, project, description, suppliers asked, quotes in, closing date and status. Buyers land on Draft and Sent. Shows **Closed** beside a Sent RFQ past its closing date. Only buyers (and Admin) see it in the menu.
   Files: `pages/Rfqs.tsx`, `hooks/useNavGroups.tsx`, `App.tsx`
-- [x] **2.2 The RFQ form.** Laid out like the RFQ sheet: project and description at the top, then the lines (item, description, units, quantity), then remarks. Lines are picked from the materials list, with **+ New item** as on the purchase order form; project material only for its own project. The suppliers to ask are picked from active suppliers.
+- [x] **2.2 The RFQ form.** Laid out like the RFQ sheet: project and description at the top, then the lines (item, description, units, quantity), then remarks. Lines are picked from the materials list, with **+ New item** as on the purchase order form; project material only for its own project. The suppliers to ask are picked from active suppliers. Only its button saves it, not Enter in a field, and a link or a closed tab asks before what was typed is lost (the browser's Back button doesn't).
   Files: `pages/RfqForm.tsx`
 - [x] **2.3 Send.** `POST /rfqs/:id/send`: needs at least one line and one supplier, and checks them again as it goes out; issued today in South African time, closing four days later unless the buyer picks another date. A sent RFQ's lines are fixed: from its page, only its closing date moves and suppliers who were missed are added. Nobody already asked is taken off.
   Files: `procurement/rfq.service.ts`, `pages/RfqDetail.tsx`
@@ -139,7 +139,7 @@ Copy what the RFQ sheet means, not how it works. Its formulas have faults (see [
 
 - [x] **5.1 Comparison.** On the RFQ, a table with a row per line and a column per quoting supplier: unit price and subtotal, the lowest per line marked (among quotes in the same currency), and each supplier's total, VAT and net value at the foot, the lowest complete quote marked (all after line discounts, each shown beside its price, ADR-098), with lines not offered, lead time and validity ("Ran out" once past). The lowest prices are marked within each currency; when the currencies differ, a row gives each quote in rand before VAT at today's exchange rates, as the award compares them (ADR-097).
   Files: `pages/RfqDetail.tsx`, `lib/rfqCompare.ts`
-- [x] **5.2 Award.** `POST /rfqs/:id/award` with the chosen supplier. In one transaction: the RFQ is locked, checked still Sent (or awarded with its order since cancelled, ADR-097), a draft purchase order is created (supplier, project, penalties, "As per your quotation … for <RFQ number>" and the RFQ's remarks, lines at the quoted prices and discounts; a line not offered goes on without a price) and the RFQ becomes Awarded with a link to the order. Two awards at once raise one order. The order's Activity starts "Purchase order raised from <RFQ number>". A reason is required, and kept in the Activity, when the supplier didn't price every line, their quote has run out, a complete quote is cheaper (by net value within a currency, in rand before VAT across currencies), a complete quote in another currency can't be compared for want of an exchange rate, or a supplier still has until the closing date to answer (`awardConcerns`, the same rule on the server, the screen and the mock).
+- [x] **5.2 Award.** `POST /rfqs/:id/award` with the chosen supplier. In one transaction: the RFQ is locked, checked still Sent (or awarded with its order since cancelled, ADR-097), a draft purchase order is created (supplier, project, penalties, "As per your quotation … for <RFQ number>", the lead time they quoted and the RFQ's remarks, lines at the quoted prices and discounts; a line not offered goes on without a price) and the RFQ becomes Awarded with a link to the order. Two awards at once raise one order. The order's Activity starts "Purchase order raised from <RFQ number>". A reason is required, and kept in the Activity, when the supplier didn't price every line, their quote has run out, a complete quote is cheaper (by net value within a currency, in rand before VAT across currencies), a complete quote in another currency can't be compared for want of an exchange rate, or a supplier still has until the closing date to answer (`awardConcerns`, the same rule on the server, the screen and the mock).
   Files: `procurement/rfq.service.ts`, `procurement.service.ts` (`create` takes an optional transaction, as `postGoodsReceipt` does)
 - [x] **5.3 Links both ways.** The order shows "From RFQ …" in its summary; the RFQ shows the order and its status.
   Files: `pages/PurchaseOrderDetail.tsx`, `pages/RfqDetail.tsx`

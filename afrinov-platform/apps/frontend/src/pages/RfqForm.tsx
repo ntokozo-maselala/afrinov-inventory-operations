@@ -12,6 +12,7 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
+import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/Button';
 import { Field, Input, Select, Textarea } from '../components/Field';
@@ -21,6 +22,7 @@ import { Skeleton } from '../components/Skeleton';
 import { ErrorState } from '../components/EmptyState';
 import { NoAccess } from '../components/NoAccess';
 import { useToast } from '../components/Toast';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Drawer } from '../components/Modal';
 import { MaterialForm } from '../components/MaterialForm';
 import { GROUPS, itemGroupLabels, itemsForProject } from '../lib/projectItems';
@@ -46,6 +48,9 @@ interface DraftLine { key: number; materialId: string; quantity: string }
 let nextLineKey = 1;
 const blankLine = (): DraftLine => ({ key: nextLineKey++, materialId: '', quantity: '' });
 
+/** A line with something in it: one added and left empty is not saved. */
+const started = (l: DraftLine) => l.materialId !== '' || l.quantity.trim() !== '';
+
 /** One opening of the new-item drawer: the line it is for, and which opening it is. */
 interface NewItemSession { key: number; session: number }
 let nextSession = 1;
@@ -60,7 +65,7 @@ const LINE_GRID = 'grid grid-cols-12 md:grid-cols-[3rem_minmax(0,1fr)_5rem_8rem_
 
 export function NewRfq() {
   if (!usePermissions().hasPermission('procurement:manage')) {
-    return <NoAccess title="New request for quotation" action="raise requests for quotation" section={RFQS} />;
+    return <NoAccess title="New request for quotation" action="raise requests for quotation" section={RFQS} ask="a buyer in Procurement" />;
   }
   return <RfqFormPage />;
 }
@@ -69,7 +74,7 @@ export function EditRfq() {
   const { id } = useParams<{ id: string }>();
   const allowed = usePermissions().hasPermission('procurement:manage');
   const rfq = useApi<Rfq>(id && allowed ? `/rfqs/${id}` : null);
-  if (!allowed) return <NoAccess title="Edit request for quotation" action="edit requests for quotation" section={RFQS} />;
+  if (!allowed) return <NoAccess title="Edit request for quotation" action="edit requests for quotation" section={RFQS} ask="a buyer in Procurement" />;
   if (rfq.error) return <ErrorState error={rfq.error} onRetry={rfq.reload} />;
   if (!rfq.data) return <div className="surface-card p-6 h-72"><Skeleton h={240} /></div>;
   if (rfq.data.status !== 'DRAFT') {
@@ -123,6 +128,12 @@ function RfqFormPage({ rfq }: { rfq?: Rfq }) {
   const idem = useIdempotencyKey('create-rfq');
   const [validation, setValidation] = useState<string | null>(null);
 
+  // Asks before what was typed is lost to a link (Cancel, the menu) or a closed tab. A line added and left empty isn't a change.
+  const typed = JSON.stringify([projectChoice, description, penaltiesApply, notes, lines.filter(started).map((l) => [l.materialId, l.quantity]), supplierIds]);
+  const [opened] = useState(typed);
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  useLeaveGuard(typed !== opened, setLeavingTo);
+
   // The RFQ's project is the buyer's choice; no line fixes it.
   const project = projectChoice;
   // Each line's own list: another project's item is offered only on the line
@@ -173,16 +184,17 @@ function RfqFormPage({ rfq }: { rfq?: Rfq }) {
   async function save() {
     setValidation(null);
     if (!project) { setValidation('Choose the project this RFQ is for.'); return; }
-    const filled = lines.filter((l) => l.materialId || l.quantity.trim());
+    const filled = lines.filter(started);
     if (filled.length === 0) { setValidation('Add at least one line.'); return; }
-    const incomplete = filled.findIndex((l) => !l.materialId || badQuantity(l.quantity));
-    const unitProblem = incomplete >= 0 ? null : firstLineQuantityError(filled.map((l) => {
+    const incomplete = filled.find((l) => !l.materialId || badQuantity(l.quantity));
+    const unitProblem = incomplete ? null : firstLineQuantityError(filled.map((l) => {
       const unit = catalogue.find((m) => m.id === l.materialId)?.unitOfMeasure ?? '';
       return { text: l.quantity, kind: kindOf(unit), unit, line: lines.indexOf(l) + 1 };
     }));
     if (unitProblem) { setValidation(unitProblem); return; }
-    if (incomplete >= 0) {
-      setValidation(`Line ${incomplete + 1} needs an item and a quantity above 0, to at most 4 decimal places.`);
+    if (incomplete) {
+      // Its number on the screen, counting the empty lines left out above it.
+      setValidation(`Line ${lines.indexOf(incomplete) + 1} needs an item and a quantity above 0, to at most 4 decimal places.`);
       return;
     }
     const body = {
@@ -220,7 +232,8 @@ function RfqFormPage({ rfq }: { rfq?: Rfq }) {
         description="Laid out like the RFQ sheet. Save it as a draft, then send it to the suppliers from its page."
         breadcrumb={rfq ? [RFQS, { label: rfq.number, to: back }, { label: 'Edit' }] : [RFQS, { label: 'New' }]}
       />
-      <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="surface-card p-5 space-y-6 max-w-4xl" noValidate>
+      {/* No submit button: Enter in a field would press it, and save and leave a half-typed RFQ. */}
+      <form onSubmit={(e) => e.preventDefault()} className="surface-card p-5 space-y-6 max-w-4xl" noValidate>
         <fieldset className="space-y-3">
           <legend className="text-eyebrow mb-1">Request</legend>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -323,9 +336,14 @@ function RfqFormPage({ rfq }: { rfq?: Rfq }) {
 
         <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-surface-200">
           <Link to={back} className="btn-ghost">Cancel</Link>
-          <Button variant="primary" type="submit" loading={busy}>{rfq ? 'Save changes' : 'Save draft'}</Button>
+          <Button variant="primary" type="button" onClick={() => void save()} loading={busy}>{rfq ? 'Save changes' : 'Save draft'}</Button>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={leavingTo !== null} onClose={() => setLeavingTo(null)} onConfirm={() => navigate(leavingTo!)}
+        title="Leave without saving?" description="What you have entered on this request for quotation is not saved." confirmLabel="Leave" cancelLabel="Keep editing" destructive
+      />
 
       {newItemFor !== null && (() => {
         const from = newItemFor;

@@ -1184,7 +1184,7 @@ function routeRfq(method: string, p: string, qs: Record<string, string>, body: u
       supplierId: asked.supplierId,
       projectNumber: rfq.projectNumber,
       penaltiesApply: rfq.penaltiesApply,
-      notes: [`As per your quotation${asked.quoteReference ? ` ${asked.quoteReference}` : ''} for ${rfq.number}.`, rfq.notes].filter(Boolean).join('\n'),
+      notes: [`As per your quotation${asked.quoteReference ? ` ${asked.quoteReference}` : ''} for ${rfq.number}.`, asked.leadTime ? `Lead time quoted: ${asked.leadTime}` : null, rfq.notes].filter(Boolean).join('\n'),
       lines: rfq.lines.map((l) => {
         const price = asked.prices.find((pr) => pr.rfqLineId === l.id);
         return { materialId: l.materialId, orderedQty: Number(l.quantity), ...(price ? { unitPrice: Number(price.unitPrice), discountPercent: Number(price.discountPercent ?? 0) } : {}) };

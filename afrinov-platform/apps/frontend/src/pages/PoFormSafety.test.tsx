@@ -203,3 +203,14 @@ describe.each(FORMS)('Enter in a field ($kind order)', ({ url, role, first }) =>
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/purchase-orders/po-1/submit'));
   });
 });
+
+describe('who to ask, for someone who may not raise the order', () => {
+  it.each([
+    ['/purchase-orders/new', 'STORE_CONTROLLER', /Ask a buyer in Procurement or an administrator/],
+    ['/stock/orders/new', 'PROCUREMENT', /Ask a store controller or an administrator/],
+  ])('at %s, a %s is sent to someone who can', async (url, role, who) => {
+    auth.roles = [role];
+    render(<MemoryRouter initialEntries={[url]}><Routes><Route path="/purchase-orders/new" element={<NewPurchaseOrder />} /><Route path="/stock/orders/new" element={<NewStockOrder />} /></Routes></MemoryRouter>);
+    expect(await screen.findByText(who)).toBeInTheDocument();
+  });
+});

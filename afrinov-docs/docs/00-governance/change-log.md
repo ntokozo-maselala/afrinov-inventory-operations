@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=92f246d3f443 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-002 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=9e39759d4177 -->
 
 # Documentation Change Log
 
@@ -15,6 +15,7 @@
 
 | Date | Document(s) | Change | Author |
 |---|---|---|---|
+| 2027-01-01 | `13-project-management/roadmaps/rfq-roadmap.md`, `09-frontend/page-inventory.md`, `docs/quality-assurance/REQUIREMENTS_CATALOGUE.md`, `docs/quality-assurance/REQUIREMENTS_MATRIX.md` | An award puts the supplier's quoted lead time in the order's remarks. The RFQ form names the right line in an error, asks before a link or a closed tab loses what was typed, and isn't saved by Enter; someone who can't raise an RFQ or a purchase order is told to ask Procurement (RFQ-01, RFQ-04). No migration. | Engineering |
 | 2027-01-01 | `00-governance/decision-log.md` (ADR-098), `13-project-management/roadmaps/rfq-roadmap.md`, `07-data/database-schema.md`, `09-frontend/page-inventory.md`, `docs/quality-assurance/REQUIREMENTS_CATALOGUE.md`, `docs/quality-assurance/REQUIREMENTS_MATRIX.md`, `AGENTS.md` | A supplier's quote takes a discount on each line: quotes are compared after it, an award carries it to the order, and the Procurement savings report compares quotes and orders before it (RFQ-03, RFQ-04, RPT-04). Migration 129 (`rfq_quote_prices.discount_percent`, rollback in `prisma/rollbacks/`). The schema page also gains the order line's price, discount and delivery date. | Engineering |
 | 2026-12-31 | `00-governance/decision-log.md` (ADR-096), `04-processes/purchase-order-lifecycle.md`, `03-domain/state-machines.md`, `07-data/database-schema.md`, `docs/quality-assurance/REQUIREMENTS_CATALOGUE.md`, `docs/quality-assurance/REQUIREMENTS_MATRIX.md`, `AGENTS.md` | Whoever changed a purchase order's prices, discounts, VAT or signed terms since it was last approved can't sign it; migration 128 (`purchase_orders.changed_by_ids`, rollback in `prisma/rollbacks/`). The schema page also gains migration 127's columns. | Engineering |
 | 2026-12-31 | `00-governance/decision-log.md` (ADR-097), `13-project-management/roadmaps/rfq-roadmap.md`, `docs/quality-assurance/REQUIREMENTS_CATALOGUE.md`, `AGENTS.md` | Awarding an RFQ compares quotes in different currencies in rand before VAT, asks why while a supplier still has time to answer, and can be done again once its order is cancelled; declining a supplier warns that their quote is cleared (RFQ-03, RFQ-04). No migration. | Engineering |

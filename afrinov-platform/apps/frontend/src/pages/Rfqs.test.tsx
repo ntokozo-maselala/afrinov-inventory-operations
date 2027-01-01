@@ -4,6 +4,7 @@
 // once sent, Cancel, and its Activity in plain words.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const { mockGet, mockPost, mockPatch, mockPut, mockDownload, auth } = vi.hoisted(() => ({
@@ -121,6 +122,8 @@ describe('Requests for quotation list', () => {
     auth.roles = ['APPROVER'];
     appAt('/rfqs/new');
     expect(await screen.findByText(/raise requests for quotation/)).toBeInTheDocument();
+    // A store controller can't raise one either.
+    expect(screen.getByText(/Ask a buyer in Procurement or an administrator/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
   });
 });
@@ -206,6 +209,57 @@ describe('New request for quotation', () => {
     const select = await screen.findByLabelText('Line 1 item');
     await within(select).findByRole('option', { name: /WHEEL-SS/ });
     expect(within(select).queryByRole('option', { name: /OLD-PIN/ })).not.toBeInTheDocument();
+  });
+
+  it('names the line as it is numbered on screen when one above it was left empty', async () => {
+    appAt('/rfqs/new');
+    await chooseProject();
+    fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    fireEvent.change(screen.getByLabelText('Line 2 quantity'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText(/^Line 2 needs an item/)).toBeInTheDocument();
+  });
+
+  it('is not saved by Enter in a field', async () => {
+    appAt('/rfqs/new');
+    await chooseProject();
+    await within(screen.getByLabelText('Line 1 item')).findByRole('option', { name: /WHEEL-SS/ });
+    fireEvent.change(screen.getByLabelText('Line 1 item'), { target: { value: 'm-1' } });
+    fireEvent.change(screen.getByLabelText('Line 1 quantity'), { target: { value: '2' } });
+    const user = userEvent.setup();
+    for (const field of ['Description', 'Line 1 quantity']) await user.type(screen.getByLabelText(field), '{Enter}');
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  // The test setup's address has no origin, so a link would read as another site's: one that matches the links.
+  const at = (pathname: string) => Object.assign(window.location, { href: `${new URL(document.baseURI).origin}${pathname}`, origin: new URL(document.baseURI).origin, pathname, search: '' });
+
+  it('asks before leaving loses what was typed, and not when nothing was', async () => {
+    at('/rfqs/new');
+    appAt('/rfqs/new');
+    await screen.findByRole('heading', { name: 'New request for quotation' });
+    // An empty line added is nothing to lose.
+    fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'Cut to size' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
+    const ask = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByLabelText('Remarks')).toHaveValue('Cut to size');
+
+    fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
+    await screen.findByRole('table', { name: 'Requests for quotation' });
+  });
+
+  it('leaves an edited draft once told to, without saving it', async () => {
+    at('/rfqs/r-d/edit');
+    appAt('/rfqs/r-d/edit');
+    fireEvent.change(await screen.findByLabelText('Line 1 quantity'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Leave without saving?' })).getByRole('button', { name: 'Leave' }));
+    await screen.findByRole('button', { name: 'Send to suppliers' });
+    expect(mockPatch).not.toHaveBeenCalled();
   });
 
   it('refuses a quantity finer than the 4 decimal places kept, before saving', async () => {
