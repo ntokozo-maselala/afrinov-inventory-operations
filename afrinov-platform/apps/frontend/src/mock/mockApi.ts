@@ -2053,13 +2053,14 @@ function route(method: string, path: string, body?: unknown): unknown {
       }
       if (nextProject) assertProjectOpen(nextProject);
     }
-    if (b.notes !== undefined) po.notes = b.notes ?? undefined;
     // As the server: one date for the order (ADR-099). The latest sent is every line's; with none sent, the latest it has.
     for (const ld of b.lineDeliveryDates ?? []) {
       if (!po.lines.some((l) => l.id === ld.lineId)) throw err('VALIDATION_ERROR', `Line ${ld.lineId} is not on purchase order ${po.number}`);
     }
     const sentDate = latestDate([b.expectedDeliveryDate, ...(b.lineDeliveryDates ?? []).map((d) => d.deliveryDate)]);
     const orderDate = sentDate ?? (b.expectedDeliveryDate === null ? null : latestDate([po.expectedDeliveryDate, ...po.lines.map((l) => l.deliveryDate)]));
+    // Every check is above this line, so a refused edit changes nothing.
+    if (b.notes !== undefined) po.notes = b.notes ?? undefined;
     if (orderDate !== (po.expectedDeliveryDate ?? null)) po.expectedDeliveryDate = orderDate;
     for (const l of po.lines) if (l.deliveryDate) l.deliveryDate = null;
     if (b.vatRate !== undefined) po.vatRate = String(b.vatRate);

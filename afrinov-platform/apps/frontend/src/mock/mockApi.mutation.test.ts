@@ -244,8 +244,10 @@ describe('mock API mutation flows', () => {
       await api.patch(`/purchase-orders/${po.id}`, { expectedDeliveryDate: '2026-12-10T00:30:00+02:00' });
       expect((await api.get<Detailed>(`/purchase-orders/${po.id}`)).expectedDeliveryDate).toBe('2026-12-09');
       // A date that isn't one is refused, changing nothing.
-      await expect(api.patch(`/purchase-orders/${po.id}`, { expectedDeliveryDate: 'soon' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-      expect((await api.get<Detailed>(`/purchase-orders/${po.id}`)).expectedDeliveryDate).toBe('2026-12-09');
+      const { expectedDeliveryDate, notes } = await api.get<Detailed>(`/purchase-orders/${po.id}`);
+      await expect(api.patch(`/purchase-orders/${po.id}`, { notes: 'Not saved', expectedDeliveryDate: 'soon' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      expect(await api.get<Detailed>(`/purchase-orders/${po.id}`)).toMatchObject({ expectedDeliveryDate, notes });
+      expect(expectedDeliveryDate).toBe('2026-12-09');
     });
   });
 
