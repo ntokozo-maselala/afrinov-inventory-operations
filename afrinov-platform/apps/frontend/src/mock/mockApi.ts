@@ -381,7 +381,12 @@ function projectRef(projectNumber: string | null | undefined) {
 // purchaseOrders.firstNumber setting, as the server numbers them.
 /** The latest of some dates as a day (YYYY-MM-DD), or null. A time counts as its UTC day, as on the server. */
 function latestDate(dates: ReadonlyArray<string | null | undefined>): string | null {
-  return dates.filter((d): d is string => !!d).map((d) => new Date(d).toISOString().slice(0, 10)).sort().at(-1) ?? null;
+  const days = dates.filter((d): d is string => !!d).map((d) => {
+    const at = new Date(d);
+    if (Number.isNaN(at.getTime())) throw err('VALIDATION_ERROR', 'Invalid expectedDeliveryDate');
+    return at.toISOString().slice(0, 10);
+  });
+  return days.sort().at(-1) ?? null;
 }
 
 function nextPoNumber(): string {

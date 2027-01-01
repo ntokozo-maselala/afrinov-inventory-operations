@@ -243,6 +243,9 @@ describe('mock API mutation flows', () => {
       // A time counts as its UTC day, as on the server: 00:30 in South Africa is still the day before in UTC.
       await api.patch(`/purchase-orders/${po.id}`, { expectedDeliveryDate: '2026-12-10T00:30:00+02:00' });
       expect((await api.get<Detailed>(`/purchase-orders/${po.id}`)).expectedDeliveryDate).toBe('2026-12-09');
+      // A date that isn't one is refused, changing nothing.
+      await expect(api.patch(`/purchase-orders/${po.id}`, { expectedDeliveryDate: 'soon' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      expect((await api.get<Detailed>(`/purchase-orders/${po.id}`)).expectedDeliveryDate).toBe('2026-12-09');
     });
   });
 
