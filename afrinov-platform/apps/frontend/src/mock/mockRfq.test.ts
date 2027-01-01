@@ -221,6 +221,18 @@ describe('mock: award', () => {
     await expect(api.post(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-1' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
   });
 
+  it('weighs quotes after their discounts, and carries them to the order', async () => {
+    const rfq = await quoted();
+    const [l1, l2] = rfq.lines;
+    const put = (off: number) => api.put(`/rfqs/${rfq.id}/suppliers/sup-2/quote`, { prices: [{ rfqLineId: l1!.id, unitPrice: 200, discountPercent: off }, { rfqLineId: l2!.id, unitPrice: 20 }] });
+    await expect(put(101)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await put(40);
+    await expect(api.post(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-1' })).rejects.toMatchObject({ details: { concerns: [expect.stringContaining('quoted less')] } });
+    const awarded = await api.post<Awarded>(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-2' });
+    const order = await api.get<{ lines: Array<{ unitPrice: string; discountPercent: string }> }>(`/purchase-orders/${awarded.purchaseOrder!.id}`);
+    expect(order.lines.map((l) => [Number(l.unitPrice), Number(l.discountPercent)])).toEqual([[200, 40], [20, 0]]);
+  });
+
   it('asks why for a dearer quote, and refuses a supplier who has not quoted', async () => {
     const rfq = await quoted();
     await expect(api.post(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-2' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR', details: { concerns: [expect.stringContaining('quoted less')] } });

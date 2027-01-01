@@ -3,8 +3,9 @@
 // with the difference between the two.
 //
 // All excl. VAT, as line totals. Every quote is listed by supplier and compared
-// at its lowest. The order is at its price before line discounts, which are
-// asked for once a price is awarded and shown on their own. Only rand is
+// at its lowest. Quotes and the order are both at their prices before line
+// discounts (ADR-098); the order's discount is shown on its own, whether it was
+// on the quote or won after the award. Only rand is
 // compared, and a figure that can't be compared (a quantity that differs, an
 // order in another currency) is left blank and out of the totals, with a note
 // saying why, rather than being compared wrongly. An order not approved yet
@@ -118,8 +119,8 @@ function quotesFor(prices: QuotedPrice[], quantity: Prisma.Decimal): { prices: S
 /**
  * Pairs an RFQ's lines with its order's. An order has no line numbers and can
  * have the same item twice, so the closest match goes first: the same quantity
- * at the price the supplier awarded quoted for that line, then the same
- * quantity, then the item alone.
+ * at the price and discount the supplier awarded quoted for that line, then at
+ * that price, then the same quantity, then the item alone.
  */
 function orderLinesFor(rfq: SavingsRfq) {
   const po = rfq.purchaseOrder;
@@ -127,11 +128,13 @@ function orderLinesFor(rfq: SavingsRfq) {
   type OrderLine = (typeof left)[number];
   const pairs = new Map<string, OrderLine>();
   const sameQty = (l: SavingsLine, o: OrderLine) => o.orderedQty.equals(l.quantity);
+  const quotedFor = (l: SavingsLine) => l.prices.find((p) => p.rfqSupplier.supplierId === po?.supplierId);
   const asQuoted = (l: SavingsLine, o: OrderLine) => {
-    const quoted = l.prices.find((p) => p.rfqSupplier.supplierId === po?.supplierId)?.unitPrice;
+    const quoted = quotedFor(l)?.unitPrice;
     return sameQty(l, o) && !!quoted && !!o.unitPrice?.equals(quoted);
   };
-  for (const closeEnough of [asQuoted, sameQty, () => true]) {
+  const withDiscount = (l: SavingsLine, o: OrderLine) => asQuoted(l, o) && o.discountPercent.equals(quotedFor(l)!.discountPercent);
+  for (const closeEnough of [withDiscount, asQuoted, sameQty, () => true]) {
     for (const l of rfq.lines) {
       if (pairs.has(l.id)) continue;
       const i = left.findIndex((o) => o.materialId === l.materialId && closeEnough(l, o));

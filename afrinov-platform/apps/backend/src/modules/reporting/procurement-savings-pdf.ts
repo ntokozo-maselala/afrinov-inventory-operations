@@ -130,7 +130,7 @@ function drawHeader(doc: PDFKit.PDFDocument, r: SavingsReport, scope: string, ge
 
   // How to read it, above the table rather than under it, where it could be left on a page of its own.
   doc.fillColor(MUTED).font('Helvetica').fontSize(8).text(
-    `What suppliers quoted the buyers, and what the order was placed at. Line totals excl. VAT, ${r.currency}; quotes at their lowest, the order before line discounts. `
+    `What suppliers quoted the buyers, and what the order was placed at. Line totals excl. VAT, ${r.currency}; quotes at their lowest, quotes and orders before line discounts. `
     + 'RFQs count by the day they were sent. The lowest rand price is in bold. A difference is positive where the order is lower; '
     + 'one that can\'t be compared is blank and out of the totals, with the reason under the material; each total adds up the compared lines only.',
     MARGIN, 66, { width: CONTENT_WIDTH },

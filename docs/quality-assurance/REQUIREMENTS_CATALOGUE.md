@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=37082e5728eb -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=b4ab25ca0c7b -->
 
 # Requirements catalogue
 
@@ -1206,27 +1206,29 @@ An RFQ is Draft, Sent, Awarded or Cancelled. Once sent, only its closing date mo
 
 ### RFQ-03: Record each supplier's quote
 
-For each supplier the buyer records the quote date, reference, valid-until date, lead time, currency, notes and line prices, with the supplier's PDF, or that they declined.
+For each supplier the buyer records the quote date, reference, valid-until date, lead time, currency, notes, line prices and any discount on a line, with the supplier's PDF, or that they declined.
 
 - Quote date not in the future; valid-until not before it.
 - At least one line priced, or marked declined.
+- A line's discount is 0 to 100%, up to 4 decimal places, off the price quoted; a discount on a line with no price is refused on the form.
 - The file must start as a PDF and be at most 10 MB.
 - Marking a supplier as declined clears a quote recorded before; the screen says so before it is saved.
 
-**Where:** `modules/procurement/rfq.service.ts`
+**Where:** `modules/procurement/rfq.service.ts`, `ADR-098`
 
 ### RFQ-04: Compare and award
 
 The buyer compares quotes and awards the RFQ to one supplier, which creates a draft purchase order at their prices in the same transaction.
 
 - The supplier must have quoted, in the currency they trade in now.
+- Quotes are compared after their line discounts, and the order gets each price and its discount as quoted.
 - A reason is required when the chosen quote has unpriced lines, has expired, or costs more than another complete quote: by net value within a currency, in rand before VAT across currencies.
 - Rand values use today's exchange rates; a reason is also required when a missing rate means quotes can't be compared.
 - A reason is required while another supplier asked has until the closing date to answer.
 - Once its order is cancelled, an RFQ's quotes can be corrected and it can be awarded again, raising a new order.
 - An RFQ with no project can't be awarded.
 
-**Where:** `modules/procurement/rfq.service.ts (awardConcerns, award)`, `ADR-097`
+**Where:** `modules/procurement/rfq.service.ts (awardConcerns, award)`, `modules/procurement/po-pricing.ts (quotedLines)`, `ADR-097`, `ADR-098`
 
 ### RFQ-05: Recommend a quote for Sales
 
@@ -1491,7 +1493,7 @@ For a month, week or any range of days: per category, stock on hand, value, shar
 
 ### RPT-04: Procurement savings
 
-For each Procurement RFQ line sent in a period: every supplier's price, the order price before line discounts, the discount, and the difference from the lowest quote. Downloads as Excel and PDF.
+For each Procurement RFQ line sent in a period: every supplier's price and the order's, both before line discounts, the order's discount, and the difference from the lowest quote. Downloads as Excel and PDF.
 
 - Excluding VAT. Only rand is compared and totalled: a quote or order in another currency is still shown, with its code, but left out of the comparison and the totals. A line whose quotes are all in another currency, or whose order is, says so in a note; one with rand quotes too is compared at its lowest rand quote.
 - An order not approved yet (a draft, or waiting for approval) is shown and marked, but not compared.

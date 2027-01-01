@@ -106,13 +106,17 @@ describe('Sales RFQ costing', () => {
 
 describe("a Procurement quote's value for costing", () => {
   const rfq = { lines: [{ id: 'l-1', quantity: 10 }, { id: 'l-2', quantity: 2 }] };
-  const quote = (prices: Array<[string, number]>, over: Record<string, unknown> = {}) => ({
+  const quote = (prices: Array<[string, number, number?]>, over: Record<string, unknown> = {}) => ({
     quotedAt: new Date('2026-11-01'), declined: false, currency: 'ZAR', supplier: { currency: 'ZAR' },
-    prices: prices.map(([rfqLineId, unitPrice]) => ({ rfqLineId, unitPrice })), ...over,
+    prices: prices.map(([rfqLineId, unitPrice, discountPercent = 0]) => ({ rfqLineId, unitPrice, discountPercent })), ...over,
   });
 
   it('is the lines it priced, excl. VAT, in rand', () => {
     expect(quoteValue(rfq, quote([['l-1', 900], ['l-2', 12.5]]), {})).toEqual({ total: '9025.00', currency: 'ZAR', amount: '9025.00', unpricedLines: 0 });
+  });
+
+  it('takes off the discount on each line (ADR-098)', () => {
+    expect(quoteValue(rfq, quote([['l-1', 900, 10], ['l-2', 12.5]]), {})).toMatchObject({ total: '8125.00', amount: '8125.00' });
   });
 
   it("counts the lines a supplier didn't price, and leaves them out", () => {

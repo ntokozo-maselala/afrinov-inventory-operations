@@ -4,6 +4,9 @@
 // their Activity.
 //
 // Run with: npm run test:integration
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { Prisma } from '@prisma/client';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import {
   ADMIN_EMAIL,
@@ -315,8 +318,8 @@ describe('requests for quotation over real HTTP', () => {
       lines: Array<{ id: string; lineNo: number }>;
       suppliers: Array<{
         supplierId: string; quotedAt: string | null; declined: boolean; quoteReference: string | null; validUntil: string | null;
-        leadTime: string | null; prices: Array<{ rfqLineId: string; unitPrice: string }>;
-        totals: { subtotal: string; vat: string; net: string; unpricedLines: number } | null;
+        leadTime: string | null; prices: Array<{ rfqLineId: string; unitPrice: string; discountPercent: string }>;
+        totals: { subtotal: string; vat: string; net: string; unpricedLines: number; discount: string } | null;
         quoteFile: { fileName: string; size: number } | null;
       }>;
     };
@@ -353,6 +356,47 @@ describe('requests for quotation over real HTTP', () => {
       expect(history.body.slice(0, 2).map((e) => e.action)).toEqual(['RFQ_QUOTE_CORRECTED', 'RFQ_QUOTE']);
       // The correction keeps the whole quote it replaced.
       expect(history.body[0]!.before).toMatchObject({ quoteReference: 'Q-2291', leadTime: '2 weeks', validUntil: '2099-12-31', prices: [{ rfqLineId: first!.id, unitPrice: '160' }] });
+    });
+
+    it('keeps a discount on a line, prices the quote after it, and drops it when corrected without one (ADR-098)', async () => {
+      const rfq = await sentRfq();
+      const [first, second] = rfq.lines;
+      // 4 x 160 less 27.7778% = 462.22; 2.5 x 10 = 25.
+      const res = await quote(rfq.id, supplierA, { prices: [{ rfqLineId: first!.id, unitPrice: 160, discountPercent: 27.7778 }, { rfqLineId: second!.id, unitPrice: 10 }] });
+      expect(res.status).toBe(200);
+      const a = res.body.suppliers.find((s) => s.supplierId === supplierA)!;
+      expect(a.prices).toEqual(expect.arrayContaining([expect.objectContaining({ unitPrice: '160', discountPercent: '27.7778' }), expect.objectContaining({ unitPrice: '10', discountPercent: '0' })]));
+      expect(a.totals).toEqual({ subtotal: '487.22', vat: '73.08', net: '560.30', unpricedLines: 0, discount: '177.78' });
+
+      const corrected = await quote(rfq.id, supplierA, { prices: [{ rfqLineId: first!.id, unitPrice: 160 }] });
+      expect(corrected.body.suppliers.find((s) => s.supplierId === supplierA)!.totals).toMatchObject({ subtotal: '640.00', discount: '0.00' });
+      // The Activity keeps the discount that was taken away.
+      const history = await api<HistoryEntry[]>('GET', `/rfqs/${rfq.id}/history`);
+      expect(history.body[0]!.before).toMatchObject({ prices: expect.arrayContaining([{ rfqLineId: first!.id, unitPrice: '160', discountPercent: '27.7778' }]) });
+
+      for (const discountPercent of [-1, 100.0001, 1.23456]) {
+        expect((await quote(rfq.id, supplierA, { prices: [{ rfqLineId: first!.id, unitPrice: 160, discountPercent }] })).status).toBe(400);
+      }
+    });
+
+    it('rolls migration 129 back only when no quote has a discount', async () => {
+      const sql = readFileSync(resolve(process.cwd(), 'prisma/rollbacks/20260101000129_rfq_quote_discount.sql'), 'utf8');
+      const [guard, drop] = sql.split(/\n(?=ALTER TABLE)/);
+      const undo = new Error('undo');
+      const attempt = (prepare: (tx: Prisma.TransactionClient) => Promise<unknown>) => prisma.$transaction(async (tx) => {
+        await prepare(tx);
+        await tx.$executeRawUnsafe(guard!);
+        await tx.$executeRawUnsafe(drop!);
+        // Twice is safe.
+        await tx.$executeRawUnsafe(guard!);
+        await tx.$executeRawUnsafe(drop!);
+        throw undo;
+      });
+      const rfq = await sentRfq();
+      await quote(rfq.id, supplierA, { prices: [{ rfqLineId: rfq.lines[0]!.id, unitPrice: 160, discountPercent: 5 }] });
+      await expect(attempt(async () => undefined)).rejects.toThrow(/Some quotes have a discount/);
+      await expect(attempt((tx) => tx.$executeRaw`UPDATE rfq_quote_prices SET discount_percent = 0`)).rejects.toBe(undo);
+      expect((await api<Quoted>('GET', `/rfqs/${rfq.id}`)).body.suppliers.find((s) => s.supplierId === supplierA)!.totals).toMatchObject({ discount: '32.00' });
     });
 
     it('refuses a quote with no price, a line from elsewhere, a day to come, or a price finer than 4 decimals', async () => {
@@ -498,6 +542,24 @@ describe('requests for quotation over real HTTP', () => {
       // Awarded once only, and its quotes no longer change.
       expect((await award(rfq.id, { supplierId: supplierB })).status).toBe(409);
       expect((await api('POST', `/rfqs/${rfq.id}/suppliers/${supplierA}/decline`, {})).status).toBe(409);
+    });
+
+    it('weighs quotes after their discounts, and carries each discount to the order (ADR-098)', async () => {
+      const created = await raise({ projectNumber, lines: [{ materialId: projectItem2, quantity: 4 }, { materialId: projectItem, quantity: 1 }], supplierIds: [supplierA, supplierB] });
+      const rfq = (await api<Awarded>('POST', `/rfqs/${created.body.id}/send`, {})).body;
+      const [l1, l2] = rfq.lines;
+      // A lists 200 less 25%, so 150 a unit; B asks 160. A is the clear choice, though its list price is the higher.
+      await api('PUT', `/rfqs/${rfq.id}/suppliers/${supplierA}/quote`, { prices: [{ rfqLineId: l1!.id, unitPrice: 200, discountPercent: 25 }, { rfqLineId: l2!.id, unitPrice: 10 }] });
+      await api('PUT', `/rfqs/${rfq.id}/suppliers/${supplierB}/quote`, { prices: [{ rfqLineId: l1!.id, unitPrice: 160 }, { rfqLineId: l2!.id, unitPrice: 10 }] });
+      const dearer = await award(rfq.id, { supplierId: supplierB });
+      expect(dearer.status).toBe(400);
+      expect((dearer.body as unknown as ApiErrorBody).error.message).toContain('quoted less for every line: ZAR 701.50 against 747.50');
+
+      const res = await award(rfq.id, { supplierId: supplierA });
+      expect(res.status).toBe(200);
+      const order = (await api<{ totals: Record<string, unknown>; lines: Array<{ unitPrice: string; discountPercent: string }> }>('GET', `/purchase-orders/${res.body.purchaseOrder!.id}`)).body;
+      expect(order.lines.map((l) => [Number(l.unitPrice), Number(l.discountPercent)])).toEqual([[200, 25], [10, 0]]);
+      expect(order.totals).toMatchObject({ subtotal: '610.00', discount: '200.00', net: '701.50' });
     });
 
     it('asks why before awarding to a quote that left a line unpriced, and keeps the reason', async () => {

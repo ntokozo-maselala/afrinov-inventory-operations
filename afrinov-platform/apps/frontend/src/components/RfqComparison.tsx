@@ -1,7 +1,7 @@
 // Comparing the quotes on a request for quotation, and awarding it (RFQ
 // roadmap, Phase 5). A row per line and a column per supplier who quoted:
-// their unit price and subtotal, the lowest price on each line marked among
-// quotes in the same currency, and under the lines each quote's total, VAT,
+// their unit price, any discount on it, and subtotal, the lowest price after
+// discount on each line marked among quotes in the same currency, and under the lines each quote's total, VAT,
 // net value, lead time and how long it holds.
 //
 // Award raises a draft purchase order for that supplier at their prices. A
@@ -13,7 +13,7 @@ import { Field, Textarea } from './Field';
 import { Alert } from './Alert';
 import { Badge } from './Badge';
 import { api, type ApiError } from '../api/client';
-import { formatMoney, formatUnitPrice } from '../lib/poMoney';
+import { formatMoney, formatRate, formatUnitPrice } from '../lib/poMoney';
 import { formatNumber } from '../lib/format';
 import { awardConcerns, cents, formatDay, lineDescription, lineUnits, quoteCurrency, randOf, todayInSouthAfrica, type Rfq, type RfqSupplier } from '../lib/rfq';
 
@@ -21,8 +21,10 @@ const nameOf = (s: RfqSupplier) => s.supplier?.name ?? s.supplierId;
 const currencyOf = quoteCurrency;
 const priceOf = (s: RfqSupplier, lineId: string) => {
   const p = s.prices?.find((x) => x.rfqLineId === lineId);
-  return p ? Number(p.unitPrice) : null;
+  return p ? { unitPrice: p.unitPrice, discount: Number(p.discountPercent ?? 0) } : null;
 };
+/** What a unit comes to after its discount, to compare on: a list price says nothing when one quote has a discount. */
+const afterDiscount = (p: { unitPrice: string; discount: number }) => Number((Number(p.unitPrice) * (100 - p.discount)).toFixed(6));
 /** The line's subtotal as the server rounds it for the order (half up, in decimals). */
 const subtotalOf = (s: RfqSupplier, lineId: string) => s.lineSubtotals?.find((x) => x.rfqLineId === lineId)?.subtotal ?? null;
 
@@ -37,7 +39,7 @@ export function RfqComparison({ rfq, onAward }: {
   const lines = [...rfq.lines].sort((a, b) => a.lineNo - b.lineNo);
   // The lowest price on a line among quotes in the same currency; other currencies aren't weighed against each other.
   const lowest = (lineId: string, currency: string) => {
-    const prices = quotes.filter((s) => currencyOf(s) === currency).map((s) => priceOf(s, lineId)).filter((p): p is number => p !== null);
+    const prices = quotes.filter((s) => currencyOf(s) === currency).map((s) => priceOf(s, lineId)).filter((p) => p !== null).map(afterDiscount);
     return prices.length > 1 ? Math.min(...prices) : null;
   };
   const lowestNet = (currency: string) => {
@@ -71,12 +73,13 @@ export function RfqComparison({ rfq, onAward }: {
               <td className="px-3 py-2 text-right font-mono whitespace-nowrap">{formatNumber(Number(l.quantity))} <span className="text-meta">{lineUnits(l)}</span></td>
               {quotes.map((s) => {
                 const price = priceOf(s, l.id);
-                const best = price !== null && price === lowest(l.id, currencyOf(s));
+                const best = price !== null && afterDiscount(price) === lowest(l.id, currencyOf(s));
                 return (
                   <td key={s.supplierId} className={`px-3 py-2 text-right whitespace-nowrap ${best ? 'bg-success-50 dark:bg-success-900/30' : ''}`}>
                     {price === null ? <span className="text-meta">Not offered</span> : (
                       <>
-                        <span className="font-mono">{formatUnitPrice(String(price), currencyOf(s))}</span>
+                        <span className="font-mono">{formatUnitPrice(price.unitPrice, currencyOf(s))}</span>
+                        {price.discount > 0 && <span className="text-meta"> less {formatRate(price.discount)}</span>}
                         {best && <span className="sr-only"> (lowest)</span>}
                         <div className="text-meta font-mono">{formatMoney(subtotalOf(s, l.id), currencyOf(s))}</div>
                       </>
@@ -88,6 +91,11 @@ export function RfqComparison({ rfq, onAward }: {
           ))}
         </tbody>
         <tfoot>
+          {quotes.some((s) => Number(s.totals!.discount ?? 0) > 0) && (
+            <Row label="Line discounts" quotes={quotes} cell={(s) => (Number(s.totals!.discount ?? 0) > 0
+              ? <span className="font-mono text-success-700">−{formatMoney(s.totals!.discount, currencyOf(s))}</span>
+              : <span className="text-meta">None</span>)} />
+          )}
           <Row label="Total (excl. VAT)" quotes={quotes} cell={(s) => <span className="font-mono">{formatMoney(s.totals!.subtotal, currencyOf(s))}</span>} />
           {currencies.size > 1 && (
             <Row label="In rand today (excl. VAT)" quotes={quotes} cell={(s) => {

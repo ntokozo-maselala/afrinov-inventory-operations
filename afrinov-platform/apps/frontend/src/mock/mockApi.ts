@@ -666,7 +666,7 @@ function mockQuoteValue(rfq: MockRfq, supplierId: string): { total: string; curr
   let unpricedLines = 0;
   for (const l of rfq.lines) {
     const price = q.prices.find((p) => p.rfqLineId === l.id);
-    if (price) total += cents(Number(l.quantity) * Number(price.unitPrice));
+    if (price) total += cents((Number(l.quantity) * Number(price.unitPrice) * (100 - Number(price.discountPercent ?? 0))) / 100);
     else unpricedLines += 1;
   }
   const currency = q.currency ?? findSupplier(supplierId)?.currency ?? 'ZAR';
@@ -997,7 +997,10 @@ function rfqView(r: MockRfq) {
       const supplier = findSupplier(s.supplierId);
       // As the server: VAT at the currency the quote was given in, not the supplier's now.
       const vatRate = (s.currency ?? supplier?.currency ?? 'ZAR') === 'ZAR' ? vatSetting : 0;
-      const priced = r.lines.map((l) => ({ orderedQty: l.quantity, unitPrice: s.prices.find((p) => p.rfqLineId === l.id)?.unitPrice ?? null }));
+      const priced = r.lines.map((l) => {
+        const price = s.prices.find((p) => p.rfqLineId === l.id);
+        return { orderedQty: l.quantity, unitPrice: price?.unitPrice ?? null, discountPercent: price?.discountPercent ?? '0' };
+      });
       // As the server: the file's name and size, never its contents.
       const quoteFile = s.quoteFile ? { fileName: s.quoteFile.fileName, size: s.quoteFile.size, uploadedAt: s.quoteFile.uploadedAt } : null;
       const money = priceLines(priced.map((pr, i) => ({ ...pr, rfqLineId: r.lines[i]!.id })), vatRate);
@@ -1094,7 +1097,7 @@ function routeRfq(method: string, p: string, qs: Record<string, string>, body: u
       return rfqView(updated);
     };
     if (method === 'PUT' && what === 'quote') {
-      const b = (body ?? {}) as { quotedAt?: string; quoteReference?: string | null; validUntil?: string | null; leadTime?: string | null; notes?: string | null; prices?: Array<{ rfqLineId: string; unitPrice: number }> };
+      const b = (body ?? {}) as { quotedAt?: string; quoteReference?: string | null; validUntil?: string | null; leadTime?: string | null; notes?: string | null; prices?: Array<{ rfqLineId: string; unitPrice: number; discountPercent?: number }> };
       // As the server's recordQuoteSchema: field types and lengths, and at most 200 prices.
       const text = (v: unknown, max: number) => v === undefined || v === null || (typeof v === 'string' && v.length <= max);
       if (!text(b.quoteReference, 100) || !text(b.leadTime, 100) || !text(b.notes, 2000)) throw err('VALIDATION_ERROR', 'Invalid quote');
@@ -1109,8 +1112,11 @@ function routeRfq(method: string, p: string, qs: Record<string, string>, body: u
         if (!rfq.lines.some((l) => l.id === pr.rfqLineId)) throw err('VALIDATION_ERROR', `Line ${pr.rfqLineId} is not on ${rfq.number}`);
         const n = pr.unitPrice;
         if (typeof n !== 'number' || !(n >= 0 && n <= 1e12) || !fourDecimals(n)) throw err('VALIDATION_ERROR', 'Invalid quote');
+        const off = pr.discountPercent ?? 0;
+        if (typeof off !== 'number' || !(off >= 0 && off <= 100) || !fourDecimals(off)) throw err('VALIDATION_ERROR', 'Invalid quote');
       }
-      const prices = [...new Map(b.prices.map((pr) => [pr.rfqLineId, String(pr.unitPrice)])).entries()].map(([rfqLineId, unitPrice]) => ({ rfqLineId, unitPrice }));
+      const prices = [...new Map(b.prices.map((pr) => [pr.rfqLineId, pr])).values()]
+        .map((pr) => ({ rfqLineId: pr.rfqLineId, unitPrice: String(pr.unitPrice), discountPercent: String(pr.discountPercent ?? 0) }));
       return save({
         ...asked, declined: false, currency: findSupplier(asked.supplierId)?.currency ?? 'ZAR', quotedAt: `${quotedAt}T00:00:00.000Z`, quoteReference: rfqText(b.quoteReference),
         validUntil: b.validUntil ? `${b.validUntil}T00:00:00.000Z` : null, leadTime: rfqText(b.leadTime), notes: rfqText(b.notes), prices,
@@ -1176,8 +1182,8 @@ function routeRfq(method: string, p: string, qs: Record<string, string>, body: u
       penaltiesApply: rfq.penaltiesApply,
       notes: [`As per your quotation${asked.quoteReference ? ` ${asked.quoteReference}` : ''} for ${rfq.number}.`, rfq.notes].filter(Boolean).join('\n'),
       lines: rfq.lines.map((l) => {
-        const price = asked.prices.find((pr) => pr.rfqLineId === l.id)?.unitPrice;
-        return { materialId: l.materialId, orderedQty: Number(l.quantity), ...(price !== undefined ? { unitPrice: Number(price) } : {}) };
+        const price = asked.prices.find((pr) => pr.rfqLineId === l.id);
+        return { materialId: l.materialId, orderedQty: Number(l.quantity), ...(price ? { unitPrice: Number(price.unitPrice), discountPercent: Number(price.discountPercent ?? 0) } : {}) };
       }),
     }) as { id: string; number: string };
     // As the server: the order's first Activity entry names the RFQ.

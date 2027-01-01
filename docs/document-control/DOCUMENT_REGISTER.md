@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=ebc022fe616d -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=60ea9111baed -->
 
 # Document Register
 
@@ -102,7 +102,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-09-004 | [Information Architecture](../../afrinov-docs/docs/09-frontend/information-architecture.md) | Frontend Reference | 28/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-005 | [Interaction Model](../../afrinov-docs/docs/09-frontend/interaction-model.md) | Frontend Reference | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-09-006 | [Navigation Model](../../afrinov-docs/docs/09-frontend/navigation-model.md) | Frontend Reference | 08/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-09-007 | [Page Inventory](../../afrinov-docs/docs/09-frontend/page-inventory.md) | Frontend Reference | 28/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-09-007 | [Page Inventory](../../afrinov-docs/docs/09-frontend/page-inventory.md) | Frontend Reference | 01/01/2027 | Sbonakaliso Ngcobo |
 | AFRI-OMS-10-001 | [Access Control](../../afrinov-docs/docs/10-security/access-control.md) | Security | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-002 | [Audit & Accountability](../../afrinov-docs/docs/10-security/audit-and-accountability.md) | Security | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-10-003 | [Authentication Model](../../afrinov-docs/docs/10-security/authentication-model.md) | Security | 26/11/2026 | Ntokozo Maselala |
@@ -146,7 +146,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-13-012 | [Afrinov Inventory Platform: Project Material Through the Store Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-material-through-the-store-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-013 | [Afrinov Inventory Platform: Project on the Order Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-on-the-order-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-014 | [Afrinov Inventory Platform: Project Tracking Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-tracking-roadmap.md) | Roadmap | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-13-015 | [Afrinov Inventory Platform: Request for Quotation (RFQ) Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/rfq-roadmap.md) | Roadmap | 31/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-13-015 | [Afrinov Inventory Platform: Request for Quotation (RFQ) Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/rfq-roadmap.md) | Roadmap | 01/01/2027 | Sbonakaliso Ngcobo |
 | AFRI-OMS-13-016 | [Afrinov Inventory Platform: Stores Ordering Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/stores-ordering-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-017 | [Afrinov Inventory Platform: Stores and Procurement Separation Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/stores-procurement-separation-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-018 | [Technical Debt Register](../../afrinov-docs/docs/13-project-management/technical-debt.md) | Project Management | 27/11/2026 | Ntokozo Maselala |

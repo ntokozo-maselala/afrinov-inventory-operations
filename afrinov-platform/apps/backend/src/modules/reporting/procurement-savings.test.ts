@@ -12,8 +12,8 @@ const { count, findMany, findProject } = vi.hoisted(() => ({ count: vi.fn(), fin
 vi.mock('../../shared/db.js', () => ({ prisma: { rfqLine: { count }, rfq: { findMany }, project: { findUnique: findProject } } }));
 
 const D = (v: number) => new Prisma.Decimal(v);
-const quote = (supplier: string, unitPrice: number, over: Record<string, unknown> = {}) => ({
-  unitPrice: D(unitPrice),
+const quote = (supplier: string, unitPrice: number, over: Record<string, unknown> = {}, discountPercent = 0) => ({
+  unitPrice: D(unitPrice), discountPercent: D(discountPercent),
   rfqSupplier: { supplierId: supplier, currency: 'ZAR', declined: false, quotedAt: new Date('2026-11-01'), supplier: { name: supplier, currency: 'ZAR' }, ...over },
 });
 const line = (over: Record<string, unknown> = {}) => ({
@@ -54,6 +54,19 @@ describe('Procurement savings report', () => {
     expect(r.rows[0]!.order).toMatchObject({ lineTotal: '2112.00', discountPercent: '10', discount: '211.20' });
     expect(r.rows[0]!.procurementVsOrder).toBe('0.00');
     expect(r.total.discount).toBe('211.20');
+  });
+
+  it('takes quotes before their discounts too, so a discount quoted and ordered is no difference (ADR-098)', () => {
+    const r = build([rfq([line({ prices: [quote('EMV', 95), quote('Macsteel', 88, {}, 10)] })], { purchaseOrder: order([orderLine({ discountPercent: D(10) })]) })]);
+    expect(r.rows[0]!.procurement.lowest).toBe('2112.00');
+    expect(r.rows[0]).toMatchObject({ procurementVsOrder: '0.00', order: { lineTotal: '2112.00', discount: '211.20' } });
+  });
+
+  it('pairs the same item at the same quantity and price by its discount (ADR-098)', () => {
+    const a = line({ prices: [quote('Macsteel', 10, {}, 5)] });
+    const b = line({ id: 'l-2', lineNo: 2, prices: [quote('Macsteel', 10)] });
+    const r = build([rfq([a, b], { purchaseOrder: order([orderLine({ id: 'o-1', unitPrice: D(10) }), orderLine({ id: 'o-2', unitPrice: D(10), discountPercent: D(5) })]) })]);
+    expect(r.rows.map((x) => x.order?.discountPercent)).toEqual(['5', '0']);
   });
 
   it('leaves out declined quotes and those not yet recorded', () => {

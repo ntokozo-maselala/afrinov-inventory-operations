@@ -46,7 +46,7 @@ export async function buildSavingsXlsx(r: SavingsReport, meta: { scope: string }
   ];
   ws.getCell('A1').value = `Procurement savings, ${dayText(r.from)} to ${dayText(r.to)}`;
   ws.getCell('A1').font = { bold: true, size: 16, color: { argb: 'FFE3001B' } };
-  ws.getCell('A2').value = `${meta.scope}. Line totals excl. VAT, ${r.currency}. Quotes are compared at their lowest; the order is before line discounts.`;
+  ws.getCell('A2').value = `${meta.scope}. Line totals excl. VAT, ${r.currency}. Quotes are compared at their lowest; quotes and orders are before line discounts.`;
   ws.getCell('A2').font = { italic: true, color: { argb: 'FF555555' } };
   ws.getCell('A3').value = 'A difference is positive where the order is lower. One that can\'t be compared is blank and out of the totals, with the reason under Notes; each total adds up the compared lines only.';
   ws.getCell('A3').font = { italic: true, color: { argb: 'FF555555' } };
