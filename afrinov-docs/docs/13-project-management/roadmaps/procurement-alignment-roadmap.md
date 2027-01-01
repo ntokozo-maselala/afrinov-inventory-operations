@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-13-010</b></td>
 <td align="center"><b><i>Afrinov Inventory Platform: Procurement Alignment Roadmap</i></b><br><i>Roadmap</i></td>
-<td align="center"><sub>Last updated</sub><br><b>26/11/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-010 updated=2026-11-26 by="Ntokozo Maselala" body=21613007537c -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-010 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=4e21892426c9 -->
 
 # Afrinov Inventory Platform: Procurement Alignment Roadmap
 
@@ -118,7 +118,7 @@ The template's Inputs sheet collects the project, terms, discount, penalties and
   Files: `schema.prisma`, `procurement.service.ts`
 - [x] **3.3 Delivery block.** "Delivery to address" or "Collection by Afrinov". Delivery to, address, country and the site contact come from five new settings; the address starts as 10 Lime Street, Icon Industrial Park. Contacts are typed, with defaults, not picked from users. The site contact starts blank, because staff names and numbers stay out of the repository. The Afrinov contact defaults to whoever raises the order.
   Files: `schema.prisma`, `settings.service.ts`, `migrations/20260101000015_po_order_details`
-- [x] **3.4 Delivery date per line.** An optional `deliveryDate` per line, set on the new order or in Edit. Lines without one are due on the order's expected date. Detail has a Due column, and a line still owed after its date on an order that can be received shows **Late**.
+- [x] **3.4 Delivery date per line.** An optional `deliveryDate` per line, set on the new order or in Edit. Lines without one are due on the order's expected date. Detail has a Due column, and a line still owed after its date on an order that can be received shows **Late**. Since ADR-099 an order has one delivery date, which every line shows.
   Files: `schema.prisma`, `pages/PurchaseOrderDetail.tsx`
 - [x] **3.5 Lay out the order form in the template's order.** The new-order form and the Edit drawer follow the template (supplier information, order information, delivery information, lines, remarks) through one shared `PurchaseOrderDetailsFields`. Detail shows an "Order details" panel. Edits log only the fields that changed.
   Files: `components/PurchaseOrderDetailsFields.tsx`, `pages/PurchaseOrders.tsx`, `pages/PurchaseOrderDetail.tsx`, `mock/mockApi.ts`

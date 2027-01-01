@@ -237,7 +237,9 @@ describe('mock API mutation flows', () => {
       await api.patch(`/purchase-orders/${po.id}`, { shippingTerms: null, penaltiesApply: true, lineDeliveryDates: [{ lineId, deliveryDate: '2026-12-01' }] });
       const read = await api.get<Detailed>(`/purchase-orders/${po.id}`);
       expect(read).toMatchObject({ shippingTerms: null, penaltiesApply: true });
-      expect(read.lines[0]!.deliveryDate).toBe('2026-12-01');
+      // An order has one date (ADR-099): a line's is the order's.
+      expect(read.expectedDeliveryDate).toBe('2026-12-01');
+      expect(read.lines.every((l) => !l.deliveryDate)).toBe(true);
     });
   });
 

@@ -67,10 +67,10 @@ interface Supplier {
  * A line being typed. `key` stays with the line as others are added or removed;
  * `priceFilled` says its price came from unit cost, not from the buyer.
  */
-interface DraftLine { key: number; materialId: string; orderedQty: string; unitPrice: string; priceFilled: boolean; discountPercent: string; deliveryDate: string }
+interface DraftLine { key: number; materialId: string; orderedQty: string; unitPrice: string; priceFilled: boolean; discountPercent: string }
 
 let nextLineKey = 1;
-const blankLine = (): DraftLine => ({ key: nextLineKey++, materialId: '', orderedQty: '', unitPrice: '', priceFilled: false, discountPercent: '', deliveryDate: '' });
+const blankLine = (): DraftLine => ({ key: nextLineKey++, materialId: '', orderedQty: '', unitPrice: '', priceFilled: false, discountPercent: '' });
 
 /**
  * A discount is blank (none) or 0–100%, to 2 places, by the server's rule
@@ -87,9 +87,9 @@ const badDiscount = (v: string) => {
 /**
  * What a line that was started still lacks, or null. An empty line is only left
  * out of the order; one with something on it is never dropped without a word,
- * as lines can't be added once the order is raised. Its date isn't counted: a
- * line can take one from the others (alignToLatest). A quantity that isn't a
- * usable number is refused by its own check.
+ * as lines can't be added once the order is raised. Its date isn't counted: every
+ * line shows the order's. A quantity that isn't a usable number is refused by
+ * its own check.
  */
 export function unfinishedLine(l: { materialId: string; orderedQty: string; unitPrice: string; discountPercent: string }, line: number): string | null {
   const typed = [l.orderedQty, l.unitPrice, l.discountPercent].some((v) => v.trim() !== '');
@@ -131,27 +131,17 @@ const SETTING_KEYS = [
 ];
 
 /**
- * A line's delivery date as the form shows it: its own date, or the order's
- * expected delivery when it has none, so the lines follow the order's date
- * until one is changed. Only a date of its own is saved with the line; the
- * rest stay "due on the expected delivery" on the server.
+ * An order has one delivery date (ADR-099): the expected delivery, shown on
+ * every line, and changing it in any of those fields changes them all. An order
+ * from before the rule may hold lines with other dates; the latest is its date.
  */
-function shownLineDate(own: string, expected: string): string { return own || expected; }
-/** What to keep for a line when its date is changed: nothing if it matches the order's. */
-function ownLineDate(picked: string, expected: string): string { return picked === expected ? '' : picked; }
-
-/**
- * Keeps the order's expected delivery on its latest line's date. Lines without
- * a date of their own show the expected delivery, so when the latest date
- * changes each keeps the date it showed (it becomes its own), and a line on the
- * latest date follows the order's date again. Changing one line never moves another.
- */
-export function alignToLatest(dates: string[], expected: string): { dates: string[]; expected: string } {
-  const shown = dates.map((d) => shownLineDate(d, expected));
-  const latest = shown.filter(Boolean).sort().at(-1) ?? '';
-  if (!latest || latest === expected) return { dates, expected };
-  return { dates: shown.map((d) => (d === latest ? '' : d)), expected: latest };
+export function orderDateOf(po: { expectedDeliveryDate?: string | null; lines: ReadonlyArray<{ deliveryDate?: string | null }> }): { date: string; differed: boolean } {
+  const expected = po.expectedDeliveryDate?.slice(0, 10) ?? '';
+  const shown = po.lines.map((l) => l.deliveryDate?.slice(0, 10) || expected);
+  const date = [expected, ...shown].sort().at(-1) ?? '';
+  return { date, differed: shown.some((d) => d !== date) };
 }
+const DATE_HELP = 'One date for the whole order: changing it here or on any line changes them all.';
 
 // The line columns, in the order of the purchase order template and the
 // Manhours and Material workbook: item, units, quantity, unit price, subtotal,
@@ -378,31 +368,17 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
       return { ...row, materialId, ...(filled ? startingPrice(cost, currency) : {}) };
     }));
   }
-  function removeLine(i: number) { applyDates(lines.filter((_, idx) => idx !== i), expected); }
-  /**
-   * Sets the lines and the expected delivery together, the expected delivery on
-   * the latest line's date, and returns what it set. The Expected delivery field
-   * calls it once its date is committed (on leaving it, and on saving), not on
-   * each keystroke, so a part-typed date never lands on the lines (Qodo, PR #133).
-   */
-  function applyDates(nextLines: DraftLine[], nextExpected: string) {
-    const aligned = alignToLatest(nextLines.map((l) => l.deliveryDate), nextExpected);
-    const alignedLines = nextLines.map((l, idx) => ({ ...l, deliveryDate: aligned.dates[idx]! }));
-    setLines(alignedLines);
-    setExpected(aligned.expected);
-    return { lines: alignedLines, expected: aligned.expected };
-  }
+  function removeLine(i: number) { setLines((l) => l.filter((_, idx) => idx !== i)); }
 
   async function save(submit: boolean) {
     setValidation(null);
     if (!supplierId) { setValidation('Select a supplier.'); return; }
     if (!stores && !orderProject) { setValidation('Choose the project this order is for.'); return; }
-    const dated = applyDates(lines, expected);
-    const unfinished = dated.lines.map((l, i) => unfinishedLine(l, i + 1)).find(Boolean);
+    const unfinished = lines.map((l, i) => unfinishedLine(l, i + 1)).find(Boolean);
     if (unfinished) { setValidation(unfinished); return; }
-    const validLines = dated.lines.filter((l) => l.materialId && readQuantity(l.orderedQty) > 0);
+    const validLines = lines.filter((l) => l.materialId && readQuantity(l.orderedQty) > 0);
     if (validLines.length === 0) { setValidation('Add at least one line with a positive quantity.'); return; }
-    const badQuantity = firstLineQuantityError(dated.lines.flatMap((l, i) => {
+    const badQuantity = firstLineQuantityError(lines.flatMap((l, i) => {
       if (!l.materialId || l.orderedQty.trim() === '') return [];
       const unit = catalogue.find((m) => m.id === l.materialId)?.unitOfMeasure ?? '';
       return [{ text: l.orderedQty, kind: kindOf(unit), unit, line: i + 1 }];
@@ -418,7 +394,7 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
       const orderBody = {
         supplierId,
         notes: notes.trim() || undefined,
-        expectedDeliveryDate: dated.expected || undefined,
+        expectedDeliveryDate: expected || undefined,
         vatRate: Number(vatRate),
         ...detailsBody({ ...details, projectNumber: orderProject }, 'create'),
         lines: validLines.map((l) => ({
@@ -426,7 +402,6 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
           orderedQty: readQuantity(l.orderedQty),
           ...(l.unitPrice.trim() !== '' ? { unitPrice: Number(l.unitPrice) } : {}),
           ...(Number(l.discountPercent) > 0 ? { discountPercent: Number(l.discountPercent) } : {}),
-          ...(l.deliveryDate ? { deliveryDate: l.deliveryDate } : {}),
         })),
       };
       const created = await api.post<{ id: string; number: string }>('/purchase-orders', orderBody, { idempotencyKey: idem.keyFor(orderBody) });
@@ -480,8 +455,8 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
             <Field label="VAT rate (%)" htmlFor="po-vat" help={currency === 'ZAR' ? `Rand orders start at ${formatRate(settingRate)}.` : `${currency} orders start at 0%.`}>
               <Input id="po-vat" type="number" min="0" max="100" step="0.01" value={vatRate} onChange={(e) => setVatOverride(e.target.value)} />
             </Field>
-            <Field label="Expected delivery" htmlFor="po-expected" help="The latest delivery date of the lines. A line without a date of its own is due then.">
-              <Input id="po-expected" type="date" value={expected} onChange={(e) => setExpected(e.target.value)} onBlur={() => applyDates(lines, expected)} />
+            <Field label="Expected delivery" htmlFor="po-expected" help={DATE_HELP}>
+              <Input id="po-expected" type="date" value={expected} onChange={(e) => setExpected(e.target.value)} />
             </Field>
           </div>
           {supplier && <SupplierDetailsFields value={details} onChange={setDetails} idPrefix="po-new-supplier" supplier={supplier} />}
@@ -555,11 +530,10 @@ function NewPurchaseOrderForm({ stores }: { stores: boolean }) {
                 </div>
                 <div className="col-span-10 md:col-span-1">
                   <Input
-                    type="date" value={shownLineDate(l.deliveryDate, expected)}
-                    onChange={(e) => applyDates(lines.map((row, idx) => (idx === i ? { ...row, deliveryDate: ownLineDate(e.target.value, expected) } : row)), expected)}
+                    type="date" value={expected}
+                    onChange={(e) => setExpected(e.target.value)}
                     aria-label={`Line ${i + 1} delivery date`}
-                    title={l.deliveryDate ? 'This line’s own delivery date' : 'The expected delivery, until changed for this line'}
-                    className={l.deliveryDate ? undefined : 'text-surface-500'}
+                    title={DATE_HELP}
                   />
                 </div>
                 <div className="col-span-2 md:col-span-1 flex md:justify-center">
@@ -700,7 +674,8 @@ function EditPurchaseOrderForm({ po }: { po: EditableOrder }) {
   const back = orderPath(po);
   const stores = orderKindOf(po) === 'stores';
   const [notes, setNotes] = useState(po.notes ?? '');
-  const [expectedDeliveryDate, setExpected] = useState(po.expectedDeliveryDate?.slice(0, 10) ?? '');
+  const [saved] = useState(() => orderDateOf(po));
+  const [expectedDeliveryDate, setExpected] = useState(saved.date);
   const [vatRate, setVatRate] = useState(String(Number(po.vatRate ?? 15)));
   const [prices, setPrices] = useState<Record<string, string>>(
     () => Object.fromEntries(po.lines.map((l) => [l.id, l.unitPrice === null || l.unitPrice === undefined ? '' : String(Number(l.unitPrice))])),
@@ -708,18 +683,6 @@ function EditPurchaseOrderForm({ po }: { po: EditableOrder }) {
   const [discounts, setDiscounts] = useState<Record<string, string>>(
     () => Object.fromEntries(po.lines.map((l) => [l.id, Number(l.discountPercent ?? 0) > 0 ? String(Number(l.discountPercent)) : ''])),
   );
-  const [dates, setDates] = useState<Record<string, string>>(
-    () => Object.fromEntries(po.lines.map((l) => [l.id, l.deliveryDate?.slice(0, 10) ?? ''])),
-  );
-  /** Sets the lines' dates and the expected delivery together, the expected delivery on the latest line's date. */
-  function applyDates(nextDates: Record<string, string>, nextExpected: string) {
-    const ids = po.lines.map((l) => l.id);
-    const aligned = alignToLatest(ids.map((id) => nextDates[id] ?? ''), nextExpected);
-    const alignedDates: Record<string, string> = Object.fromEntries(ids.map((id, idx) => [id, aligned.dates[idx]!]));
-    setDates(alignedDates);
-    setExpected(aligned.expected);
-    return { dates: alignedDates, expected: aligned.expected };
-  }
   const [details, setDetails] = useState<OrderDetailsDraft>(() => draftFromOrder(po));
   const [busy, setBusy] = useState(false);
   // Each line's subtotal at the prices being typed, for its Subtotal column.
@@ -736,8 +699,7 @@ function EditPurchaseOrderForm({ po }: { po: EditableOrder }) {
     const problem = checkVat(vatRate) ?? checkDetails(details);
     if (problem) { setValidation(problem); return; }
     const rate = Number(vatRate);
-    const dated = applyDates(dates, expectedDeliveryDate);
-    // Only the lines whose price or date changed are sent.
+    // Only the lines whose price changed are sent.
     const linePrices = po.lines
       .map((l) => ({ lineId: l.id, before: l.unitPrice === null || l.unitPrice === undefined ? null : Number(l.unitPrice), after: prices[l.id]!.trim() === '' ? null : Number(prices[l.id]) }))
       .filter((p) => p.before !== p.after)
@@ -747,19 +709,15 @@ function EditPurchaseOrderForm({ po }: { po: EditableOrder }) {
       .map((l) => ({ lineId: l.id, before: Number(l.discountPercent ?? 0), after: Number(discounts[l.id] || 0) }))
       .filter((d) => d.before !== d.after)
       .map(({ lineId, after }) => ({ lineId, discountPercent: after }));
-    const lineDeliveryDates = po.lines
-      .filter((l) => (l.deliveryDate?.slice(0, 10) ?? '') !== dated.dates[l.id])
-      .map((l) => ({ lineId: l.id, deliveryDate: dated.dates[l.id] || null }));
     setBusy(true);
     try {
       await api.patch(`/purchase-orders/${po.id}`, {
         notes: notes.trim() || undefined,
-        expectedDeliveryDate: dated.expected || null,
+        expectedDeliveryDate: expectedDeliveryDate || null,
         ...detailsBody(details, 'edit'),
         ...(rate !== Number(po.vatRate ?? 15) ? { vatRate: rate } : {}),
         ...(linePrices.length > 0 ? { linePrices } : {}),
         ...(lineDiscounts.length > 0 ? { lineDiscounts } : {}),
-        ...(lineDeliveryDates.length > 0 ? { lineDeliveryDates } : {}),
       });
       toast.success(`${po.number} saved`);
       navigate(back);
@@ -797,19 +755,20 @@ function EditPurchaseOrderForm({ po }: { po: EditableOrder }) {
               <div className="col-span-3 md:col-span-1">
                 <LineValue label={`${l.material.sku} subtotal`} align="right">{editMoney[i]?.subtotal ? formatMoney(editMoney[i]!.subtotal, po.currency ?? 'ZAR') : '—'}</LineValue>
               </div>
-              <Input id={`po-edit-date-${l.id}`} aria-label={`${l.material.sku} delivery date`} type="date" value={shownLineDate(dates[l.id] ?? '', expectedDeliveryDate)}
-                onChange={(e) => applyDates({ ...dates, [l.id]: ownLineDate(e.target.value, expectedDeliveryDate) }, expectedDeliveryDate)}
-                title={dates[l.id] ? 'This line’s own delivery date' : 'The expected delivery, until changed for this line'}
-                className={`col-span-12 md:col-span-1 ${dates[l.id] ? '' : 'text-surface-500'}`} />
+              <Input id={`po-edit-date-${l.id}`} aria-label={`${l.material.sku} delivery date`} type="date" value={expectedDeliveryDate}
+                onChange={(e) => setExpected(e.target.value)} title={DATE_HELP} className="col-span-12 md:col-span-1" />
             </div>
           ))}
+          {saved.differed && (
+            <p className="text-meta text-warning-700">The lines had different delivery dates. An order has one, so all of them now show the latest; saving keeps it.</p>
+          )}
         </fieldset>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
           <Field label="VAT rate (%)" htmlFor="po-edit-vat" help={(po.currency ?? 'ZAR') === 'ZAR' ? 'Rand orders start at the VAT setting.' : 'Orders in other currencies start at 0%.'}>
             <Input id="po-edit-vat" type="number" min="0" max="100" step="0.01" value={vatRate} onChange={(e) => setVatRate(e.target.value)} />
           </Field>
-          <Field label="Expected delivery" htmlFor="po-edit-expected" help="The latest delivery date of the lines. A line without a date of its own is due then.">
-            <Input id="po-edit-expected" type="date" value={expectedDeliveryDate} onChange={(e) => setExpected(e.target.value)} onBlur={() => applyDates(dates, expectedDeliveryDate)} />
+          <Field label="Expected delivery" htmlFor="po-edit-expected" help={DATE_HELP}>
+            <Input id="po-edit-expected" type="date" value={expectedDeliveryDate} onChange={(e) => setExpected(e.target.value)} />
           </Field>
         </div>
         {po.supplier && (

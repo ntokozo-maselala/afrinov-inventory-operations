@@ -633,6 +633,12 @@ Use these forms; the older spellings still work but are deprecated or removed.
   A read that returns an order's lines takes `LINES_IN_ORDER`
   (`procurement.service.ts`) or the same `orderBy`: with none, PostgreSQL moves a
   line once it is changed. A new path that writes lines numbers them from 1.
+- **An order has one delivery date (ADR-099).** It is the order's
+  `expectedDeliveryDate`, which every line shows; a new path that raises or
+  edits an order takes it from `orderDateAfter`
+  (`modules/procurement/order-date.ts`) and writes no date on a line. Reading a
+  line's date stays `line.deliveryDate ?? order.expectedDeliveryDate`: orders
+  from before the rule keep theirs until next edited.
 - **An RFQ's award asks why unless it is the clear choice (ADR-097).**
   `awardConcerns` is written twice, in `rfq.service.ts` and the frontend's
   `lib/rfq.ts`, with the same words: change both. Quotes in different currencies

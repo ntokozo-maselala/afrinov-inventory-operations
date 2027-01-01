@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=4eabbcf8f0aa -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=4450ad457266 -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; comparing and awarding quotes (ADR-097) against PR #285, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31; a discount on a quote (ADR-098, migration 129) against PR #287, 2027-01-01
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; comparing and awarding quotes (ADR-097) against PR #285, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31; a discount on a quote (ADR-098, migration 129) against PR #287, 2027-01-01; one delivery date per order (ADR-099) against branch `feature/po-one-delivery-date`, 2027-01-01
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -4024,3 +4024,27 @@ supplier from the lowest on the comparison, which is after discount; the report
 says which it uses. A discount on the whole quote rather than a line is typed on
 each line. The rollback refuses while any quote has a discount, as dropping the
 column would raise what those suppliers asked.
+
+### ADR-099 — A purchase order has one delivery date
+**Date:** 2027-01-01 · **Status:** Accepted · Amends the Procurement alignment roadmap's 3.4
+
+**Context:** A line could have a delivery date of its own. The expected delivery
+followed the latest line, but changing one line never moved another, so an
+order's items could be due on different days.
+
+**Decision (owner, 1 Jan 2027):** an order has one delivery date, shown in
+Expected delivery and on every line. How:
+- Changing it in any of those fields changes them all, to a later or an earlier
+  date.
+- Where the dates differ, the latest is the order's.
+- The server holds the rule, not only the forms. Raising or editing an order
+  takes the latest date sent; with none sent, an edit keeps the latest the order
+  has (`orderDateAfter`). The date is kept as the expected delivery, and the
+  lines keep none of their own.
+
+**Consequences:** A supplier who delivers in parts on different days can't have
+both days on the order: it is received in parts as before, and **Late** goes by
+the one date. An order raised before this with different dates keeps them until
+it is next edited, when its lines move to the latest and its Activity records
+it; on an approved order that is a new revision. No migration:
+`purchase_order_lines.delivery_date` stays for those orders.

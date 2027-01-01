@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-03-008</b></td>
 <td align="center"><b><i>State Machines</i></b><br><i>Domain Model</i></td>
-<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=421c09b44451 -->
+<!-- /afrinov:document-control id=AFRI-OMS-03-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=48df87fe133d -->
 
 # State Machines
 
@@ -52,8 +52,8 @@ Rules, as enforced:
   a reason. While `purchaseOrders.allowCancellation` is off, only a `DRAFT`
   never approved before (revision 0) can be; one sent back after an approval
   can't (ADR-095).
-- **Edit**: prices, line delivery dates, VAT, order details, notes and
-  expected delivery date, in `DRAFT` or `PENDING_APPROVAL`, and also
+- **Edit**: prices, VAT, order details, notes and the order's one
+  delivery date (ADR-099), in `DRAFT` or `PENDING_APPROVAL`, and also
   `APPROVED` when `purchaseOrders.allowEditAfterApproval` is on. Materials
   and quantities are never editable. Changing an `APPROVED` order raises its
   revision; it goes back to `PENDING_APPROVAL` if its value rises, its VAT rate or

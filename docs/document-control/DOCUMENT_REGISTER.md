@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=1941d0c7f2cd -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=09c52752b8db -->
 
 # Document Register
 
@@ -54,7 +54,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-03-005 | [Domain Model](../../afrinov-docs/docs/03-domain/domain-model.md) | Domain Model | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-03-006 | [Domain Overview](../../afrinov-docs/docs/03-domain/domain-overview.md) | Domain Model | 11/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-03-007 | [Entity Catalog](../../afrinov-docs/docs/03-domain/entity-catalog.md) | Domain Model | 14/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-03-008 | [State Machines](../../afrinov-docs/docs/03-domain/state-machines.md) | Domain Model | 31/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-03-008 | [State Machines](../../afrinov-docs/docs/03-domain/state-machines.md) | Domain Model | 01/01/2027 | Sbonakaliso Ngcobo |
 | AFRI-OMS-04-001 | [Process: Goods Receiving](../../afrinov-docs/docs/04-processes/goods-receiving.md) | Business Process | 23/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-002 | [Process: Procure-to-Stock](../../afrinov-docs/docs/04-processes/procure-to-stock.md) | Business Process | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-04-003 | [Process: Purchase Order Lifecycle](../../afrinov-docs/docs/04-processes/purchase-order-lifecycle.md) | Business Process | 01/01/2027 | Sbonakaliso Ngcobo |
@@ -141,7 +141,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-13-007 | [Pull Request Guidelines](../../afrinov-docs/docs/13-project-management/pull-request-guidelines.md) | Project Management | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-008 | [Release Process](../../afrinov-docs/docs/13-project-management/release-process.md) | Project Management | 22/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-009 | [Afrinov Inventory Platform: Stores and Projects Materials Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/materials-sections-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
-| AFRI-OMS-13-010 | [Afrinov Inventory Platform: Procurement Alignment Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/procurement-alignment-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-13-010 | [Afrinov Inventory Platform: Procurement Alignment Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/procurement-alignment-roadmap.md) | Roadmap | 01/01/2027 | Sbonakaliso Ngcobo |
 | AFRI-OMS-13-011 | [Afrinov Inventory Platform: Procurement Workflow Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/procurement-workflow-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-012 | [Afrinov Inventory Platform: Project Material Through the Store Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-material-through-the-store-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-013 | [Afrinov Inventory Platform: Project on the Order Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-on-the-order-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
