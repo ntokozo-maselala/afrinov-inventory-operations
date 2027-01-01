@@ -148,6 +148,52 @@ describe('Comparing quotes', () => {
     expect(within(await comparison()).queryByRole('button', { name: /Award to/ })).not.toBeInTheDocument();
   });
 
+  it('shows quotes in different currencies in rand, and asks why for the dearer one', async () => {
+    current = rfq('SENT', { suppliers: [
+      quote('s-1', 'EMV Africa', { 'l-1': '140', 'l-2': '20' }, { subtotal: '600.00', vat: '90.00', net: '690.00', unpricedLines: 0 }, { randSubtotal: '600.00' }),
+      quote('s-5', 'Seals Inc.', { 'l-1': '100', 'l-2': '10' }, { subtotal: '420.00', vat: '0.00', net: '420.00', unpricedLines: 0 }, { currency: 'USD', randSubtotal: '7644.00' }),
+    ] });
+    appAt('/rfqs/r-1');
+    const row = within(await comparison()).getByRole('rowheader', { name: 'In rand today (excl. VAT)' }).closest('tr')!;
+    expect(row).toHaveTextContent(/600,00.*7.644,00/);
+    fireEvent.click(screen.getByRole('button', { name: 'Award to Seals Inc.' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent("EMV Africa quoted less before VAT at today's exchange rate: ZAR 600.00 against 7644.00");
+    expect(within(dialog).getByRole('button', { name: 'Award and raise order' })).toBeDisabled();
+  });
+
+  it('asks why while a supplier still has time to answer', async () => {
+    current = rfq('SENT', { closingDate: '2099-01-04T00:00:00.000Z' });
+    appAt('/rfqs/r-1');
+    fireEvent.click(within(await comparison()).getByRole('button', { name: 'Award to EMV Africa' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Afrox has until 2099-01-04 to answer');
+  });
+
+  it('opens the quotes again once the order is cancelled, and awards another', async () => {
+    current = { ...AWARDED, purchaseOrder: { id: 'po-9', number: 'AFRI-0042', supplierId: 's-1', status: 'CANCELLED', cancellationReason: 'No stock' } } as unknown as typeof current;
+    appAt('/rfqs/r-1');
+    expect(await screen.findByText('Order AFRI-0042 was cancelled')).toBeInTheDocument();
+    expect(screen.getByText('Order cancelled')).toBeInTheDocument();
+    expect(screen.queryByText('Awarded to EMV Africa')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit quote for Macsteel' })).toBeInTheDocument();
+    // Sent RFQs only: it isn't out with suppliers any more.
+    expect(screen.queryByRole('button', { name: /Closing date/ })).not.toBeInTheDocument();
+    fireEvent.click(within(await comparison()).getByRole('button', { name: 'Award to Macsteel' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'EMV has no stock' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Award and raise order' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/rfqs/r-1/award', { supplierId: 's-2', reason: 'EMV has no stock' }));
+  });
+
+  it('tells someone who can only look that the order was cancelled, with nothing to press', async () => {
+    auth.roles = ['PROCUREMENT_MANAGER'];
+    current = { ...AWARDED, purchaseOrder: { id: 'po-9', number: 'AFRI-0042', supplierId: 's-1', status: 'CANCELLED' } } as unknown as typeof current;
+    appAt('/rfqs/r-1');
+    expect(await screen.findByText('Order AFRI-0042 was cancelled')).toBeInTheDocument();
+    expect(screen.queryByText(/award a quote again/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Award to|quote for/ })).not.toBeInTheDocument();
+  });
+
   it('offers no award to someone who may not raise orders', async () => {
     auth.roles = ['STORE_CONTROLLER'];
     appAt('/rfqs/r-1');

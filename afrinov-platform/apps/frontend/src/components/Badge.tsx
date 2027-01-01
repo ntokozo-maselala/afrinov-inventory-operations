@@ -118,8 +118,9 @@ const rfqTone: Record<string, Tone> = {
   CANCELLED: 'danger',
 };
 
-/** A request for quotation's status; a sent one past its closing date shows Closed. */
-export function RfqStatusBadge({ status, closed }: { status: string; closed?: boolean }) {
+/** A request for quotation's status; a sent one past its closing date shows Closed, an awarded one whose order was cancelled says so. */
+export function RfqStatusBadge({ status, closed, orderCancelled }: { status: string; closed?: boolean; orderCancelled?: boolean }) {
+  if (orderCancelled) return <Badge tone="warning" dot title="Awarded, but the order was cancelled">Order cancelled</Badge>;
   if (status === 'SENT' && closed) return <Badge tone="warning" dot title="Past its closing date">Closed</Badge>;
   return <Badge tone={rfqTone[status] ?? 'neutral'} dot>{rfqStatusLabel(status)}</Badge>;
 }

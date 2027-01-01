@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../../shared/db.js', () => ({ prisma: {} }));
 
-const { nextRfqNumber, rfqNumberPrefix, todayInSouthAfrica, addDays, awardConcerns } = await import('./rfq.service.js');
+const { nextRfqNumber, rfqNumberPrefix, todayInSouthAfrica, addDays, awardConcerns, quoteInRand, orderFellThrough } = await import('./rfq.service.js');
 
 describe('RFQ dates', () => {
   it("takes today in South Africa, two hours ahead of the server's UTC clock", () => {
@@ -58,18 +58,19 @@ describe('RFQ numbers', () => {
 
 describe('awardConcerns', () => {
   const quote = (supplierId: string, net: string | null, extra: Record<string, unknown> = {}) => ({
-    supplierId, name: supplierId.toUpperCase(), currency: 'ZAR', quoted: net !== null, net, unpricedLines: 0, validUntil: null, ...extra,
+    supplierId, name: supplierId.toUpperCase(), currency: 'ZAR', quoted: net !== null, answered: net !== null, net, rand: net, unpricedLines: 0, validUntil: null, ...extra,
   });
-  const quotes = [quote('a', '736.00'), quote('b', '690.00'), quote('c', '600.00', { unpricedLines: 1 }), quote('d', '500.00', { currency: 'EUR' }), quote('e', null)];
+  const quotes = [quote('a', '736.00'), quote('b', '690.00'), quote('c', '600.00', { unpricedLines: 1 }), quote('d', '500.00', { currency: 'EUR', rand: '600.00' }), quote('e', null)];
 
-  it('needs no reason for the lowest complete quote in its currency', () => {
-    expect(awardConcerns(quotes, 'b', '2026-10-29')).toEqual([]);
-    // A cheaper quote in another currency, or an incomplete one, isn't weighed against it.
+  it('needs no reason for the lowest complete quote', () => {
+    expect(awardConcerns(quotes.filter((q) => q.supplierId !== 'd'), 'b', '2026-10-29')).toEqual([]);
+    // Nor for the lowest in rand, though its own currency's figure can't be compared as it stands.
     expect(awardConcerns(quotes, 'd', '2026-10-29')).toEqual([]);
   });
 
   it('asks why for a dearer quote, one with lines not priced, or one that has run out', () => {
-    expect(awardConcerns(quotes, 'a', '2026-10-29')).toEqual(['B quoted less for every line: ZAR 690.00 against 736.00']);
+    const rand = quotes.filter((q) => q.currency === 'ZAR');
+    expect(awardConcerns(rand, 'a', '2026-10-29')).toEqual(['B quoted less for every line: ZAR 690.00 against 736.00']);
     expect(awardConcerns(quotes, 'c', '2026-10-29')).toEqual(["C didn't price 1 line: the order has it without a price"]);
     expect(awardConcerns([quote('b', '690.00', { validUntil: '2026-10-01' })], 'b', '2026-10-29')).toEqual(["B's quote ran out on 2026-10-01"]);
   });
@@ -78,5 +79,56 @@ describe('awardConcerns', () => {
     const big = [quote('a', '9999999999999999.99'), quote('b', '9999999999999999.98')];
     expect(Number('9999999999999999.99')).toBe(Number('9999999999999999.98'));
     expect(awardConcerns(big, 'a', '2026-10-29')).toEqual(['B quoted less for every line: ZAR 9999999999999999.98 against 9999999999999999.99']);
+  });
+});
+
+// Reasons the walkthrough of 31 December 2026 found missing (ADR-097).
+describe('awardConcerns across currencies and before everyone answered', () => {
+  const quote = (supplierId: string, net: string | null, extra: Record<string, unknown> = {}) => ({
+    supplierId, name: supplierId.toUpperCase(), currency: 'ZAR', quoted: net !== null, answered: net !== null, net, rand: net, unpricedLines: 0, validUntil: null, ...extra,
+  });
+  const steel = quote('steel', '2875.00', { rand: '2500.00' });
+  const dollars = quote('dollars', '2200.00', { currency: 'USD', rand: '40040.00' });
+
+  it('asks why for a quote dearer in rand before VAT, whichever currency it is in', () => {
+    expect(awardConcerns([steel, dollars], 'dollars', '2026-12-31')).toEqual(["STEEL quoted less before VAT at today's exchange rate: ZAR 2500.00 against 40040.00"]);
+    expect(awardConcerns([steel, dollars], 'steel', '2026-12-31')).toEqual([]);
+    // Before VAT: this dollar quote is above the rand one's net, but below what it charges before VAT.
+    expect(awardConcerns([steel, quote('d', '130.00', { currency: 'USD', rand: '2400.00' })], 'steel', '2026-12-31'))
+      .toEqual(["D quoted less before VAT at today's exchange rate: ZAR 2400.00 against 2500.00"]);
+  });
+
+  it('leaves out an incomplete quote in another currency, and names only the cheapest', () => {
+    const others = [quote('p', '1.00', { currency: 'USD', rand: '18.00', unpricedLines: 1 }), quote('q', '20.00', { currency: 'USD', rand: '364.00' }), quote('r', '10.00', { currency: 'EUR', rand: '200.00' })];
+    expect(awardConcerns([steel, ...others], 'steel', '2026-12-31')).toEqual(["R quoted less before VAT at today's exchange rate: ZAR 200.00 against 2500.00"]);
+  });
+
+  it('says so when a currency has no exchange rate, rather than passing it over', () => {
+    const noRate = quote('d', '10.00', { currency: 'USD', rand: null });
+    const says = ['There is no exchange rate for USD, so not every quote can be compared'];
+    expect(awardConcerns([steel, noRate], 'steel', '2026-12-31')).toEqual(says);
+    expect(awardConcerns([steel, noRate], 'd', '2026-12-31')).toEqual(says);
+    // On its own there is nothing to compare it with.
+    expect(awardConcerns([noRate], 'd', '2026-12-31')).toEqual([]);
+  });
+
+  it('names who still has until the closing date, that day included, and nobody after it', () => {
+    const quotes = [steel, quote('late', null), quote('no', null, { answered: true })];
+    expect(awardConcerns(quotes, 'steel', '2026-12-31', '2027-01-04')).toEqual(['LATE has until 2027-01-04 to answer']);
+    expect(awardConcerns([...quotes, quote('later', null)], 'steel', '2027-01-04', '2027-01-04')).toEqual(['LATE, LATER have until 2027-01-04 to answer']);
+    expect(awardConcerns(quotes, 'steel', '2027-01-05', '2027-01-04')).toEqual([]);
+  });
+
+  it('works a quote out in rand to the cent, and leaves it blank without a rate', () => {
+    expect(quoteInRand('10.05', 'USD', { USD: 18.25 })).toBe('183.41');
+    expect(quoteInRand('10.05', 'ZAR', {})).toBe('10.05');
+    expect(quoteInRand('10.05', 'EUR', { EUR: 0 })).toBeNull();
+    expect(quoteInRand('10.05', 'GBP', { GBP: NaN })).toBeNull();
+  });
+
+  it('takes only an awarded RFQ whose order was cancelled as open again', () => {
+    expect(orderFellThrough({ status: 'AWARDED', purchaseOrder: { status: 'CANCELLED' } })).toBe(true);
+    expect(orderFellThrough({ status: 'AWARDED', purchaseOrder: { status: 'DRAFT' } })).toBe(false);
+    expect(orderFellThrough({ status: 'CANCELLED', purchaseOrder: null })).toBe(false);
   });
 });

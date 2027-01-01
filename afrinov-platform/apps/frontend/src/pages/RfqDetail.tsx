@@ -23,7 +23,7 @@ import { api, type ApiError } from '../api/client';
 import { usePermissions } from '../hooks/usePermissions';
 import { formatDateTime, formatNumber } from '../lib/format';
 import type { Supplier } from '../api/types';
-import { DEFAULT_CLOSING_DAYS, addDays, formatDay, lineDescription, lineUnits, quoteCurrency, todayInSouthAfrica, type Rfq, type RfqLine, type RfqSupplier } from '../lib/rfq';
+import { DEFAULT_CLOSING_DAYS, addDays, formatDay, lineDescription, lineUnits, orderFellThrough, quoteCurrency, todayInSouthAfrica, type Rfq, type RfqLine, type RfqSupplier } from '../lib/rfq';
 import { PROCUREMENT_RFQS, type RfqArea } from '../lib/rfqArea';
 import { RFQ_DOCUMENT_SETTINGS, downloadRfqDocument, rfqCompanyFromSettings } from '../lib/rfqDocument';
 import { StaleDataNotice } from '../components/StaleDataNotice';
@@ -59,6 +59,9 @@ export function RfqPage({ area }: { area: RfqArea }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const reload = () => { rfq.reload(); history.reload(); };
   const r = rfq.data;
+  // Its order was cancelled, so its quotes can be corrected and one awarded again (ADR-097).
+  const fellThrough = !!r && orderFellThrough(r);
+  const quotesOpen = !!r && (r.status === 'SENT' || fellThrough);
 
   // Recording a supplier's answer, and opening their own quotation.
   const [recording, setRecording] = useState<string | null>(null);
@@ -124,7 +127,7 @@ export function RfqPage({ area }: { area: RfqArea }) {
         breadcrumb={[{ label: area.listTitle, to: area.path }, { label: r?.number ?? 'RFQ' }]}
         actions={r && (
           <div className="flex flex-wrap items-center gap-2">
-            <RfqStatusBadge status={r.status} closed={r.closed} />
+            <RfqStatusBadge status={r.status} closed={r.closed} orderCancelled={fellThrough} />
             {canManage && r.status === 'DRAFT' && (
               <>
                 <Button variant="primary" leadingIcon={<Icon.ArrowRight size={14} />} onClick={() => setDialog('send')}>Send to suppliers</Button>
@@ -155,7 +158,15 @@ export function RfqPage({ area }: { area: RfqArea }) {
           {r.status === 'CANCELLED' && (
             <Alert tone="danger" title="Cancelled">{r.cancellationReason ?? 'No reason given.'}</Alert>
           )}
-          {r.status === 'AWARDED' && r.purchaseOrder && (
+          {fellThrough && r.purchaseOrder && (
+            <Alert tone="warning" title={`Order ${r.purchaseOrder.number} was cancelled`}>
+              It was raised for {awardedTo(r) ?? 'a supplier'}
+              {r.purchaseOrder.cancellationReason ? <> and cancelled: “{r.purchaseOrder.cancellationReason}”</> : ''}.{' '}
+              {area.canAward && canManage && 'If the material is still needed, award a quote again below. Quotes can be corrected first, as when one has run out. '}
+              <Link to={`/purchase-orders/${r.purchaseOrder.id}`} className="btn-link">Open the cancelled order</Link>
+            </Alert>
+          )}
+          {r.status === 'AWARDED' && !fellThrough && r.purchaseOrder && (
             <Alert tone="success" title={`Awarded to ${awardedTo(r) ?? 'a supplier'}`}>
               Raised as order <Link to={`/purchase-orders/${r.purchaseOrder.id}`} className="btn-link text-mono">{r.purchaseOrder.number}</Link>
               {r.awardedAt ? ` on ${formatDateTime(r.awardedAt)}` : ''}{r.awardedBy ? ` by ${r.awardedBy.name}` : ''}. It goes for approval as any order does.
@@ -168,11 +179,11 @@ export function RfqPage({ area }: { area: RfqArea }) {
                 title="Compare quotes"
                 description={!area.canAward
                   ? 'Each supplier’s prices side by side, the lowest on each line marked.'
-                  : r.status === 'SENT'
+                  : quotesOpen
                     ? 'Each supplier’s prices side by side, the lowest on each line marked. Award one to raise its purchase order.'
                     : 'Each supplier’s prices side by side, as they stood when it was awarded.'}
               />
-              <RfqComparison rfq={r} onAward={area.canAward && canManage && r.status === 'SENT' ? (s) => setAwarding(s.supplierId) : undefined} />
+              <RfqComparison rfq={r} onAward={area.canAward && canManage && quotesOpen ? (s) => setAwarding(s.supplierId) : undefined} />
             </section>
           )}
 
@@ -210,7 +221,7 @@ export function RfqPage({ area }: { area: RfqArea }) {
                   : <DataTable ariaLabel="Suppliers asked" rows={r.suppliers} rowKey={(s) => s.supplierId} columns={supplierColumns(r, {
                       onDownload: downloadFor,
                       printing,
-                      onRecord: canManage && r.status === 'SENT' ? (s) => setRecording(s.supplierId) : undefined,
+                      onRecord: canManage && quotesOpen ? (s) => setRecording(s.supplierId) : undefined,
                       onQuoteFile: (s) => void quoteFileFor(s),
                       onRecommend: canManage && r.status === 'SENT' ? (s, on) => void recommend(s, on) : undefined,
                       recommending,
@@ -269,7 +280,7 @@ interface SupplierActions {
   /** Their copy of the RFQ, to email to them. */
   onDownload: (s: RfqSupplier) => void;
   printing: string | null;
-  /** Record or edit their answer; only while the RFQ is sent, for those who may. */
+  /** Record or edit their answer; while the RFQ is sent, or once its order was cancelled, for those who may. */
   onRecord?: (s: RfqSupplier) => void;
   /** Their own quotation PDF, as attached. */
   onQuoteFile: (s: RfqSupplier) => void;

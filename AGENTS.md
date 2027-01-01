@@ -629,6 +629,12 @@ Use these forms; the older spellings still work but are deprecated or removed.
   editor to `changedByIds` when it changes the money or `SIGNED_TERMS`, and the
   last signature empties it. A new path that changes either adds them too, and a
   new signed term goes in `SIGNED_TERMS`.
+- **An RFQ's award asks why unless it is the clear choice (ADR-097).**
+  `awardConcerns` is written twice, in `rfq.service.ts` and the frontend's
+  `lib/rfq.ts`, with the same words: change both. Quotes in different currencies
+  are compared in rand before VAT, never by net value. An RFQ whose order was
+  cancelled stays AWARDED but takes quotes and an award again: ask
+  `orderFellThrough`, not the status alone.
 - **Putting stock right (ADR-040).** Goods going back to a supplier are a
   `RETURN_TO_SUPPLIER` against a receipt line, never a loss; a receipt line
   against an order is reversed with its order. Both lower the order line's

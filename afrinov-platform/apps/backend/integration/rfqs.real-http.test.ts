@@ -584,6 +584,108 @@ describe('requests for quotation over real HTTP', () => {
     });
   });
 
+  // Found making the RFQ walkthrough (ADR-097).
+  describe('award safety', () => {
+    type Full = Omit<Rfq, 'lines' | 'suppliers'> & {
+      lines: Array<{ id: string }>;
+      suppliers: Array<{ supplierId: string; randSubtotal: string | null }>;
+      purchaseOrder: { id: string; number: string; status: string; supplierId: string; cancellationReason: string | null } | null;
+      error: { code: string; message: string; details?: { concerns?: string[] } };
+    };
+    const rateKey = '/settings/purchaseOrders.exchangeRateUSD';
+    let supplierUsd: string;
+    beforeAll(async () => {
+      supplierUsd = (await api<{ id: string }>('POST', '/suppliers', { name: `IT RFQ Dollars ${run}`, currency: 'USD' })).body.id;
+    });
+
+    async function sent(supplierIds: string[]): Promise<Full> {
+      const created = await raise({ projectNumber, lines: [{ materialId: projectItem, quantity: 2 }], supplierIds });
+      return (await api<Full>('POST', `/rfqs/${created.body.id}/send`, {})).body;
+    }
+    const quote = async (rfq: Full, supplierId: string, unitPrice: number) =>
+      (await api<Full>('PUT', `/rfqs/${rfq.id}/suppliers/${supplierId}/quote`, { prices: [{ rfqLineId: rfq.lines[0]!.id, unitPrice }] }));
+    const award = (id: string, body: Record<string, unknown>) => api<Full>('POST', `/rfqs/${id}/award`, body);
+    /** Runs with the dollar at this rate, and puts back the one it found. */
+    async function atRate(rate: number, run: () => Promise<void>) {
+      const was = (await api<{ value: number }>('GET', rateKey)).body.value;
+      expect((await api('PUT', rateKey, { value: rate })).status).toBe(200);
+      try { await run(); } finally { await api('PUT', rateKey, { value: was }); }
+    }
+
+    it('asks why before awarding a dollar quote that costs more in rand, and shows what it costs', async () => {
+      await atRate(18.2, async () => {
+        const rfq = await sent([supplierA, supplierUsd]);
+        await quote(rfq, supplierA, 1250);
+        const both = await quote(rfq, supplierUsd, 1100);
+        expect(both.body.suppliers.map((s) => s.randSubtotal)).toEqual(['2500.00', '40040.00']);
+        const refused = await award(rfq.id, { supplierId: supplierUsd });
+        expect(refused.status).toBe(400);
+        expect(refused.body.error.details?.concerns).toEqual([`IT RFQ Steel ${run} quoted less before VAT at today's exchange rate: ZAR 2500.00 against 40040.00`]);
+        expect((await award(rfq.id, { supplierId: supplierUsd, reason: 'Only maker of the seal' })).status).toBe(200);
+      });
+    });
+
+    it('says when there is no exchange rate to compare with', async () => {
+      await atRate(0, async () => {
+        const rfq = await sent([supplierA, supplierUsd]);
+        await quote(rfq, supplierA, 1250);
+        const both = await quote(rfq, supplierUsd, 1);
+        expect(both.body.suppliers.map((s) => s.randSubtotal)).toEqual(['2500.00', null]);
+        expect((await award(rfq.id, { supplierId: supplierA })).body.error.details?.concerns).toEqual(['There is no exchange rate for USD, so not every quote can be compared']);
+      });
+    });
+
+    it('asks why while another supplier still has time to answer, and not once they have', async () => {
+      const rfq = await sent([supplierA, supplierB]);
+      await quote(rfq, supplierA, 100);
+      const refused = await award(rfq.id, { supplierId: supplierA });
+      expect(refused.status).toBe(400);
+      expect(refused.body.error.details?.concerns).toEqual([expect.stringMatching(/^IT RFQ Fabrication .* has until \d{4}-\d\d-\d\d to answer$/)]);
+      await api('POST', `/rfqs/${rfq.id}/suppliers/${supplierB}/decline`, {});
+      expect((await award(rfq.id, { supplierId: supplierA })).status).toBe(200);
+    });
+
+    it('awards again once the order is cancelled, with a corrected quote, keeping both orders’ story', async () => {
+      const rfq = await sent([supplierA, supplierB]);
+      await quote(rfq, supplierA, 100);
+      await quote(rfq, supplierB, 120);
+      const first = (await award(rfq.id, { supplierId: supplierA })).body.purchaseOrder!;
+      // While the order stands, nothing about the RFQ moves.
+      expect((await award(rfq.id, { supplierId: supplierB, reason: 'Changed our mind' })).status).toBe(409);
+      expect((await quote(rfq, supplierB, 90)).status).toBe(409);
+
+      expect((await api('POST', `/purchase-orders/${first.id}/cancel`, { reason: 'Supplier has no stock' })).status).toBe(200);
+      const open = (await api<Full>('GET', `/rfqs/${rfq.id}`)).body;
+      expect(open).toMatchObject({ status: 'AWARDED', purchaseOrder: { status: 'CANCELLED', cancellationReason: 'Supplier has no stock' } });
+      const listed = (await api<Array<{ id: string; purchaseOrder: { status: string } | null }>>('GET', '/rfqs?status=AWARDED')).body.find((r) => r.id === rfq.id);
+      expect(listed?.purchaseOrder?.status).toBe('CANCELLED');
+
+      expect((await quote(rfq, supplierB, 115)).status).toBe(200);
+      const again = await award(rfq.id, { supplierId: supplierB, reason: 'The cheaper one has no stock' });
+      expect(again.status).toBe(200);
+      const second = again.body.purchaseOrder!;
+      expect(second).toMatchObject({ status: 'DRAFT', supplierId: supplierB });
+      expect(second.id).not.toBe(first.id);
+      expect((await api<{ lines: Array<{ unitPrice: string }> }>('GET', `/purchase-orders/${second.id}`)).body.lines.map((l) => Number(l.unitPrice))).toEqual([115]);
+      // The cancelled order keeps its own prices, and both awards stay on the Activity.
+      expect((await api<{ status: string; lines: Array<{ unitPrice: string }> }>('GET', `/purchase-orders/${first.id}`)).body).toMatchObject({ status: 'CANCELLED', lines: [{ unitPrice: '100' }] });
+      const awards = (await api<HistoryEntry[]>('GET', `/rfqs/${rfq.id}/history`)).body.filter((e) => e.action === 'RFQ_AWARD');
+      expect(awards.map((e) => e.after?.purchaseOrderNumber)).toEqual([second.number, first.number]);
+      expect(awards[0]!.before).toMatchObject({ status: 'AWARDED', purchaseOrderNumber: first.number });
+      expect((await award(rfq.id, { supplierId: supplierA })).status).toBe(409);
+    });
+
+    it('raises one new order when two buyers award it again at once', async () => {
+      const rfq = await sent([supplierA]);
+      await quote(rfq, supplierA, 100);
+      const first = (await award(rfq.id, { supplierId: supplierA })).body.purchaseOrder!;
+      await api('POST', `/purchase-orders/${first.id}/cancel`, { reason: 'Wrong address' });
+      const both = await Promise.all([award(rfq.id, { supplierId: supplierA }), award(rfq.id, { supplierId: supplierA })]);
+      expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(await prisma.purchaseOrder.count({ where: { notes: { contains: rfq.number } } })).toBe(2);
+    });
+  });
+
   describe('roll out (Phase 6)', () => {
     /** Signs in as a new user holding just this role. */
     async function as(role: string) {

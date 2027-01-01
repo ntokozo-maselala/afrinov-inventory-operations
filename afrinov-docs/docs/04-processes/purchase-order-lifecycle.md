@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-003</b></td>
 <td align="center"><b><i>Process: Purchase Order Lifecycle</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=d9f816844dac -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=084dcf2377ef -->
 
 # Process: Purchase Order Lifecycle
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; the over-delivery rule against PR #261, 2026-12-23; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; the over-delivery rule against PR #261, 2026-12-23; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; the new purchase order form (PO-02, PO-13) against PR #284, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31
 
 On unless switched off: `PROCUREMENT_ENABLED=false` (backend) and
 `VITE_PROCUREMENT_ENABLED=false` (frontend) hide it (ADR-019, which
@@ -58,13 +58,18 @@ with `CANCELLED` before anything is received (ADR-007; full rules in
    quantity, unit price excluding VAT, optional delivery date), VAT rate,
    expected delivery and the template's order details (below). **Save draft** keeps it as a
    `DRAFT` to finish later, for example once the quote arrives;
-   **Create & submit** raises and submits it in one go.
+   **Create & submit** raises and submits it in one go. Only those two buttons
+   save it: Enter in a field does neither. A line that was started but has no
+   material or no quantity is named and nothing is saved until it is completed
+   or removed; an empty line is left out. A line's price starts at the item's
+   unit cost when the supplier is paid in rand, and blank in any other currency,
+   as unit costs are in rand.
    The order can also be started from where the need shows: the re-order
    list on Stock status and a Stores item's page link to
    `/stock/orders/new?supplierId=…&materialIds=…`, a Projects item's page to
    `/purchase-orders/new?materialIds=…` (an item tagged with an open project
    suggests it as the order's project; the buyer can change it), and a supplier's page to the form
-   the viewer orders from; each fills in the supplier and lines, prices from each item's unit cost and quantities up to
+   the viewer orders from; each fills in the supplier and lines, prices from each item's unit cost (rand suppliers only) and quantities up to
    Required Stock where it is set. Without a supplier, the items' last
    supplier is suggested when they share one.
 2. **Submit** (`POST /:id/submit`): from `DRAFT` to `PENDING_APPROVAL`, or
