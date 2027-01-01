@@ -100,6 +100,50 @@ describe('Quotes on an RFQ’s page', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('takes a discount off a line, counts it in the totals, and saves it with the price', async () => {
+    page();
+    fireEvent.click(within(await suppliersTable()).getByRole('button', { name: 'Record quote for Macsteel' }));
+    const dialog = await screen.findByRole('dialog');
+    const type = (label: string, value: string) => fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+    const save = () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    type('Line 1 unit price', '150');
+    expect(within(dialog).getByLabelText('Quote total')).not.toHaveTextContent('Line discounts');
+    type('Line 1 discount percent', '10');
+    // 4 x 150 less 10% = 540, VAT 81, 621 in all.
+    expect(within(dialog).getByLabelText('Line 1 subtotal')).toHaveTextContent('540');
+    expect(within(dialog).getByLabelText('Quote total')).toHaveTextContent(/Line discounts.*60.*621/);
+    // Out of range, and on a line with no price: said, not dropped.
+    type('Line 1 discount percent', '101');
+    save();
+    expect(within(dialog).getByText(/Line 1 needs a discount between 0% and 100%/)).toBeInTheDocument();
+    type('Line 1 discount percent', '10');
+    type('Line 2 discount percent', '5');
+    save();
+    expect(within(dialog).getByText(/Line 2 has a discount but no price/)).toBeInTheDocument();
+    expect(mockPut).not.toHaveBeenCalled();
+    type('Line 2 discount percent', '');
+    save();
+    await waitFor(() => expect(mockPut).toHaveBeenCalledWith('/rfqs/r-1/suppliers/s-2/quote', expect.objectContaining({ prices: [{ rfqLineId: 'l-1', unitPrice: 150, discountPercent: 10 }] })));
+  });
+
+  it('opens a recorded quote with its discount', async () => {
+    current = { ...rfq('SENT'), suppliers: [{ ...QUOTED, prices: [{ rfqLineId: 'l-1', unitPrice: '160', discountPercent: '27.7778' }] }] };
+    page();
+    fireEvent.click(within(await suppliersTable()).getByRole('button', { name: 'Edit quote for EMV Africa' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Line 1 discount percent')).toHaveValue(27.7778);
+    expect(within(dialog).getByLabelText('Line 2 discount percent')).toHaveValue(null);
+    // A fifth decimal place is refused; four are saved as typed.
+    const save = () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    fireEvent.change(within(dialog).getByLabelText('Line 1 discount percent'), { target: { value: '27.77778' } });
+    save();
+    expect(within(dialog).getByText(/to at most 4 decimal places/)).toBeInTheDocument();
+    expect(mockPut).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText('Line 1 discount percent'), { target: { value: '27.7778' } });
+    save();
+    await waitFor(() => expect(mockPut).toHaveBeenCalledWith('/rfqs/r-1/suppliers/s-1/quote', expect.objectContaining({ prices: [{ rfqLineId: 'l-1', unitPrice: 160, discountPercent: 27.7778 }] })));
+  });
+
   it('works out a foreign supplier’s quote without VAT, in their currency', async () => {
     page();
     fireEvent.click(within(await suppliersTable()).getByRole('button', { name: 'Record quote for Hydac GmbH' }));

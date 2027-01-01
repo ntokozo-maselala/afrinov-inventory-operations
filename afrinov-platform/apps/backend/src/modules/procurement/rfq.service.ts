@@ -24,7 +24,7 @@ import { SettingsService } from '../settings/settings.service.js';
 import { refuseStoresOnProjectOrder } from '../inventory/material-section.js';
 import { cleanText } from './supplier-fields.js';
 import { checkWholeUnits } from '../../shared/units.js';
-import { defaultVatRate, lineMoney, orderTotals } from './po-pricing.js';
+import { defaultVatRate, lineMoney, orderTotals, quotedLines } from './po-pricing.js';
 import { loadApprovalSettings } from './po-approval.js';
 import { PurchaseOrderService, assertProjectOpen } from './procurement.service.js';
 
@@ -167,8 +167,11 @@ export interface RecordQuoteInput {
   validUntil?: string | null;
   leadTime?: string | null;
   notes?: string | null;
-  /** Excluding VAT, in the supplier's currency; lines the supplier doesn't offer are left out. */
-  prices: Array<{ rfqLineId: string; unitPrice: number }>;
+  /**
+   * Excluding VAT, in the supplier's currency; lines the supplier doesn't offer
+   * are left out. discountPercent (0 when left out) comes off the unit price.
+   */
+  prices: Array<{ rfqLineId: string; unitPrice: number; discountPercent?: number }>;
 }
 
 /**
@@ -200,15 +203,20 @@ export function cleanFileName(name: string): string {
   return /\.pdf$/i.test(clean) ? clean : `${clean.replace(/\.[^.]*$/, '')}.pdf`;
 }
 
+/** A quoted price as the audit log keeps it; its discount only when there is one. */
+const priceForLog = (p: { rfqLineId: string; unitPrice: Prisma.Decimal | number; discountPercent: Prisma.Decimal | number }) => ({
+  rfqLineId: p.rfqLineId, unitPrice: String(p.unitPrice), ...(Number(p.discountPercent) ? { discountPercent: String(p.discountPercent) } : {}),
+});
+
 /** A recorded quote, or decline, as the audit log keeps it before it changes. */
 export function quoteForLog(asked: {
   supplierId: string; declined: boolean; quotedAt: Date | null; quoteReference: string | null; validUntil: Date | null;
-  leadTime: string | null; notes: string | null; prices: Array<{ rfqLineId: string; unitPrice: Prisma.Decimal }>;
+  leadTime: string | null; notes: string | null; prices: Array<{ rfqLineId: string; unitPrice: Prisma.Decimal; discountPercent: Prisma.Decimal }>;
 }) {
   return {
     supplierId: asked.supplierId, declined: asked.declined, quotedAt: dayOf(asked.quotedAt), quoteReference: asked.quoteReference,
     validUntil: dayOf(asked.validUntil), leadTime: asked.leadTime, notes: asked.notes,
-    prices: asked.prices.map((p) => ({ rfqLineId: p.rfqLineId, unitPrice: p.unitPrice.toString() })),
+    prices: asked.prices.map(priceForLog),
   };
 }
 
@@ -397,10 +405,10 @@ export function isClosed(rfq: { status: string; closingDate: Date | null }, toda
  */
 export function withQuoteTotals<S extends {
   currency: string | null; quotedAt: Date | null; supplier: { currency: string | null };
-  prices: Array<{ rfqLineId: string; unitPrice: Prisma.Decimal }>;
+  prices: Array<{ rfqLineId: string; unitPrice: Prisma.Decimal; discountPercent: Prisma.Decimal }>;
 }>(s: S, lines: Array<{ id: string; quantity: Prisma.Decimal }>, vatSetting: number) {
   const vatRate = defaultVatRate(s.currency ?? s.supplier.currency ?? 'ZAR', vatSetting);
-  const priced = lines.map((l) => ({ rfqLineId: l.id, orderedQty: l.quantity, unitPrice: s.prices.find((p) => p.rfqLineId === l.id)?.unitPrice ?? null }));
+  const priced = quotedLines(lines, s.prices);
   return {
     ...s,
     vatRate,
@@ -679,7 +687,8 @@ export const RfqService = {
 
   /**
    * Records a supplier's quote, or corrects one already recorded: a unit
-   * price per line they priced (a line they don't offer is left out), their
+   * price per line they priced, less any discount they gave on it (ADR-098; a
+   * line they don't offer is left out), their
    * reference, when it came in (today unless given), how long it holds and
    * their lead time. A supplier who had declined has now quoted.
    *
@@ -703,9 +712,9 @@ export const RfqService = {
       const strange = input.prices.find((p) => !lineIds.has(p.rfqLineId));
       if (strange) throw Errors.validation(`Line ${strange.rfqLineId} is not on ${rfq.number}`);
       // One price per line: a line sent twice keeps the last.
-      const prices = [...new Map(input.prices.map((p) => [p.rfqLineId, p.unitPrice])).entries()];
+      const prices = [...new Map(input.prices.map((p) => [p.rfqLineId, { ...p, discountPercent: p.discountPercent ?? 0 }])).values()];
       await tx.rfqQuotePrice.deleteMany({ where: { rfqSupplierId: asked.id } });
-      await tx.rfqQuotePrice.createMany({ data: prices.map(([rfqLineId, unitPrice]) => ({ rfqSupplierId: asked.id, rfqLineId, unitPrice })) });
+      await tx.rfqQuotePrice.createMany({ data: prices.map(({ rfqLineId, unitPrice, discountPercent }) => ({ rfqSupplierId: asked.id, rfqLineId, unitPrice, discountPercent })) });
       const quotedIn = (await tx.supplier.findUnique({ where: { id: supplierId }, select: { currency: true } }))?.currency ?? 'ZAR';
       await tx.rfqSupplier.update({
         where: { id: asked.id },
@@ -730,7 +739,7 @@ export const RfqService = {
           after: {
             supplierId, declined: false, quoteReference: cleanText(input.quoteReference), quotedAt, validUntil: input.validUntil ?? null,
             leadTime: cleanText(input.leadTime), notes: cleanText(input.notes),
-            prices: prices.map(([rfqLineId, unitPrice]) => ({ rfqLineId, unitPrice: String(unitPrice) })),
+            prices: prices.map(priceForLog),
           } as Prisma.InputJsonValue,
         },
       });
@@ -859,7 +868,7 @@ export const RfqService = {
 
   /**
    * Awards the RFQ to one supplier who quoted: a draft purchase order for
-   * them, with the RFQ's project, penalties and lines at their quoted prices,
+   * them, with the RFQ's project, penalties and lines at their quoted prices and discounts,
    * saved together with the award or not at all. It then goes through
    * approval as any order does. A reason is needed when the award isn't the
    * clear choice (see awardConcerns), and is kept on the Activity.
@@ -903,8 +912,7 @@ export const RfqService = {
 
       const quotes: QuoteForAward[] = rfq.suppliers.map((s) => {
         const currency = s.currency ?? s.supplier.currency ?? 'ZAR';
-        const priced = rfq.lines.map((l) => ({ orderedQty: l.quantity, unitPrice: s.prices.find((p) => p.rfqLineId === l.id)?.unitPrice ?? null }));
-        const totals = orderTotals(priced, defaultVatRate(currency, vatSetting));
+        const totals = orderTotals(quotedLines(rfq.lines, s.prices), defaultVatRate(currency, vatSetting));
         const quoted = !!s.quotedAt && !s.declined;
         return {
           supplierId: s.supplierId, name: s.supplier.name, currency, quoted, answered: quoted || s.declined,
@@ -929,8 +937,9 @@ export const RfqService = {
         penaltiesApply: rfq.penaltiesApply,
         notes,
         lines: rfq.lines.map((l) => {
-          const price = asked.prices.find((p) => p.rfqLineId === l.id)?.unitPrice;
-          return { materialId: l.materialId, orderedQty: l.quantity.toNumber(), ...(price ? { unitPrice: price.toNumber() } : {}) };
+          const price = asked.prices.find((p) => p.rfqLineId === l.id);
+          // The discount stays its own figure on the order: Procurement's savings count it (ADR-098).
+          return { materialId: l.materialId, orderedQty: l.quantity.toNumber(), ...(price ? { unitPrice: price.unitPrice.toNumber(), discountPercent: price.discountPercent.toNumber() } : {}) };
         }),
       }, actorId, { within: tx, fromRfq: { id: rfq.id, number: rfq.number } });
 

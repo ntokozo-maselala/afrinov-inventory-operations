@@ -1,6 +1,7 @@
 // Frontend-only mode's Procurement savings report, as procurement-savings.service.ts:
 // the same rows, comparisons, notes and totals from the mock's RFQs and orders.
 import type { SavingsPrice, SavingsReport, SavingsRow } from '../api/reportTypes';
+import { priceLines } from '../lib/poMoney';
 import type { MockPurchaseOrder, MockRfq } from './types';
 
 const CURRENCY = 'ZAR';
@@ -33,18 +34,20 @@ function quotesFor(rfq: MockRfq, line: Line, data: SavingsData): { prices: Savin
   return { prices, lowest, foreignOnly: prices.length > 0 && rand.length === 0 };
 }
 
-/** One line's own figures; as the server, the same item twice on an order is paired by quantity and the price quoted first. */
+/** One line's own figures; as the server, the same item twice on an order is paired by quantity and the price and discount quoted first. */
 function figuresOf(rfq: MockRfq, data: SavingsData) {
   const po = rfq.purchaseOrderId ? data.purchaseOrders.find((o) => o.id === rfq.purchaseOrderId) : undefined;
   const left = [...(po?.lines ?? [])];
   const pairs = new Map<string, (typeof left)[number]>();
   type OrderLine = (typeof left)[number];
   const sameQty = (l: Line, o: OrderLine) => Number(o.orderedQty) === Number(l.quantity);
+  const quotedFor = (l: Line) => rfq.suppliers.find((s) => s.supplierId === po?.supplierId)?.prices.find((p) => p.rfqLineId === l.id);
   const asQuoted = (l: Line, o: OrderLine) => {
-    const quoted = rfq.suppliers.find((s) => s.supplierId === po?.supplierId)?.prices.find((p) => p.rfqLineId === l.id)?.unitPrice;
+    const quoted = quotedFor(l)?.unitPrice;
     return sameQty(l, o) && quoted !== undefined && o.unitPrice !== null && o.unitPrice !== undefined && Number(o.unitPrice) === Number(quoted);
   };
-  for (const closeEnough of [asQuoted, sameQty, () => true]) {
+  const withDiscount = (l: Line, o: OrderLine) => asQuoted(l, o) && Number(o.discountPercent ?? 0) === Number(quotedFor(l)?.discountPercent ?? 0);
+  for (const closeEnough of [withDiscount, asQuoted, sameQty, () => true]) {
     for (const l of rfq.lines) {
       if (pairs.has(l.id)) continue;
       const i = left.findIndex((o) => o.materialId === l.materialId && closeEnough(l, o));
@@ -66,7 +69,8 @@ function figuresOf(rfq: MockRfq, data: SavingsData) {
       const hasPrice = paired.unitPrice !== null && paired.unitPrice !== undefined;
       const list = hasPrice ? lineTotal(paired.orderedQty, paired.unitPrice!) : null;
       const percent = Number(paired.discountPercent ?? 0);
-      const discount = list === null ? null : money(Math.round(Number(list) * percent) / 100);
+      // The list total less the discounted one, each rounded, as the order shows it.
+      const discount = list === null ? null : priceLines([{ orderedQty: paired.orderedQty, unitPrice: paired.unitPrice ?? null, discountPercent: percent }], 0).totals.discount ?? null;
       order = {
         number: po.number, status: po.status, supplier: data.supplier(po.supplierId)?.name ?? po.supplierId, currency, quantity: qty(paired.orderedQty),
         unitPrice: hasPrice ? String(Number(paired.unitPrice)) : null, lineTotal: list, discountPercent: String(percent), discount,

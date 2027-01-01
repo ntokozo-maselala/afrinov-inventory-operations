@@ -1654,7 +1654,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'put', path: '/rfqs/:id/suppliers/:supplierId/quote', tag: 'Requests for quotation', summary: "Record or correct a supplier's quote",
-    description: 'A unit price per line the supplier priced (excluding VAT, in their currency); lines they don\'t offer are left out. Only while the RFQ is sent (409 otherwise). A supplier who had declined has now quoted.',
+    description: 'A unit price per line the supplier priced (excluding VAT, in their currency), with any discount in percent off it (`discountPercent`, 0 when left out); lines they don\'t offer are left out. The whole quote is replaced. An award carries each discount to the order. Only while the RFQ is sent, or once its order was cancelled (409 otherwise). A supplier who had declined has now quoted.',
     procurement: true, permissions: [P.CreatePurchaseOrder], body: recordQuoteSchema, errors: [404, 409],
   },
   {
@@ -1757,7 +1757,7 @@ export const OPERATIONS: Operation[] = [
   {
     method: 'get', path: '/reports/procurement-savings', tag: 'Reports', summary: 'Procurement quotes and order prices compared',
     description: 'Each line of a Procurement RFQ sent between ?from and ?to (YYYY-MM-DD, both included; default this month), optionally for one ?projectNumber=. '
-      + 'Line totals excl. VAT: every quote by supplier, compared at its lowest, the order before line discounts. Only rand is compared, and an order not approved yet (draft or waiting for approval) is not; a figure that cannot be compared is null, with a note. '
+      + 'Line totals excl. VAT: every quote by supplier, compared at its lowest, quotes and orders before line discounts. Only rand is compared, and an order not approved yet (draft or waiting for approval) is not; a figure that cannot be compared is null, with a note. '
       + 'Every total is over the compared lines only (total.compared of total.lines), so procurement less order is procurementVsOrder. '
       + 'A selection of more than 2000 lines, or a period starting after today, is refused (400); an unknown ?projectNumber is 404.',
     procurement: true, permissions: [P.ViewPurchaseOrder], errors: [400, 404],

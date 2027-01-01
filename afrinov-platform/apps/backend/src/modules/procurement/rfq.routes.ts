@@ -64,6 +64,9 @@ export function fourDecimals(n: number): boolean {
 /** Prices are kept to 4 decimal places, excluding VAT, in the supplier's currency. */
 const unitPrice = z.number().min(0).max(1e12).refine(fourDecimals, 'At most 4 decimal places');
 
+/** Percent off a quoted unit price, to 4 places, as on an order line (ADR-098). */
+const discountPercent = z.number().min(0).max(100).refine(fourDecimals, 'At most 4 decimal places');
+
 export const recordQuoteSchema = z.object({
   /** When the quote came in; today unless given. */
   quotedAt: rfqDay.optional(),
@@ -72,7 +75,7 @@ export const recordQuoteSchema = z.object({
   leadTime: rfqText(100),
   notes: rfqText(2000),
   /** A price per line the supplier priced; lines they don't offer are left out. */
-  prices: z.array(z.object({ rfqLineId: z.uuid(), unitPrice })).min(1).max(200),
+  prices: z.array(z.object({ rfqLineId: z.uuid(), unitPrice, discountPercent: discountPercent.optional() })).min(1).max(200),
 });
 
 export const declineQuoteSchema = z.object({ notes: rfqText(2000) });

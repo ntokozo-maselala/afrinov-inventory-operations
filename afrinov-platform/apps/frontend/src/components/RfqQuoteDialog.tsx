@@ -1,6 +1,6 @@
 // Recording one supplier's answer to a request for quotation (RFQ roadmap,
 // Phase 4): either their quote, typed in from the quotation they sent back
-// (a unit price per line, their reference, when it came in, how long it holds,
+// (a unit price per line with any discount on it, their reference, when it came in, how long it holds,
 // their lead time) with their own PDF attached, or that they declined.
 //
 // Prices exclude VAT and are in the supplier's currency; the totals under the
@@ -18,12 +18,19 @@ import { formatMoney, formatRate, priceLines } from '../lib/poMoney';
 import { formatNumber } from '../lib/format';
 import { fourDecimals, quoteCurrency, todayInSouthAfrica, type Rfq, type RfqSupplier, lineDescription, lineUnits } from '../lib/rfq';
 
-const LINE_GRID = 'grid grid-cols-12 sm:grid-cols-[2.5rem_minmax(0,1fr)_4.5rem_5.5rem_8rem_8.5rem] gap-2 items-center';
+const LINE_GRID = 'grid grid-cols-12 sm:grid-cols-[2rem_minmax(0,1fr)_3.5rem_4.5rem_7.5rem_6rem_8rem] gap-2 items-center';
 
 /** As the server takes it: 0 or more, to at most 4 decimal places. */
 function badPrice(v: string): boolean {
   const n = Number(v);
   return !(n >= 0 && n <= 1e12) || !fourDecimals(n);
+}
+
+/** As the server takes it: blank for none, or 0 to 100%, to at most 4 decimal places. */
+function badDiscount(v: string | undefined): boolean {
+  if (!v?.trim()) return false;
+  const n = Number(v);
+  return !(n >= 0 && n <= 100) || !fourDecimals(n);
 }
 
 const sizeLabel = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
@@ -57,6 +64,9 @@ export function RfqQuoteDialog({ rfq, asked, api: rfqApi = '/rfqs', onClose, onS
   const [prices, setPrices] = useState<Record<string, string>>(
     () => Object.fromEntries((asked.prices ?? []).map((p) => [p.rfqLineId, String(Number(p.unitPrice))])),
   );
+  const [discounts, setDiscounts] = useState<Record<string, string>>(
+    () => Object.fromEntries((asked.prices ?? []).filter((p) => Number(p.discountPercent ?? 0) > 0).map((p) => [p.rfqLineId, String(Number(p.discountPercent))])),
+  );
   const [quotedAt, setQuotedAt] = useState(asked.quotedAt?.slice(0, 10) ?? today);
   const [reference, setReference] = useState(asked.quoteReference ?? '');
   const [validUntil, setValidUntil] = useState(asked.validUntil?.slice(0, 10) ?? '');
@@ -67,7 +77,7 @@ export function RfqQuoteDialog({ rfq, asked, api: rfqApi = '/rfqs', onClose, onS
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const preview = priceLines(lines.map((l) => ({ id: l.id, orderedQty: l.quantity, unitPrice: prices[l.id]?.trim() ? prices[l.id] : null })), vatRate);
+  const preview = priceLines(lines.map((l) => ({ id: l.id, orderedQty: l.quantity, unitPrice: prices[l.id]?.trim() ? prices[l.id] : null, discountPercent: badDiscount(discounts[l.id]) ? 0 : discounts[l.id] })), vatRate);
 
   function check(): string | null {
     if (file && file.size > QUOTE_FILE_LIMIT) return `${file.name} is larger than 10 MB. Attach a smaller copy of the quotation.`;
@@ -76,6 +86,11 @@ export function RfqQuoteDialog({ rfq, asked, api: rfqApi = '/rfqs', onClose, onS
     if (priced.length === 0) return 'Enter a price for at least one line, or record that the supplier declined.';
     const bad = priced.find((l) => badPrice(prices[l.id]!));
     if (bad) return `Line ${bad.lineNo} needs a price of 0 or more, to at most 4 decimal places.`;
+    const badOff = lines.find((l) => badDiscount(discounts[l.id]));
+    if (badOff) return `Line ${badOff.lineNo} needs a discount between 0% and 100%, to at most 4 decimal places, or left blank for none.`;
+    // Never dropped without a word: it would be on no line they priced.
+    const unpriced = lines.find((l) => Number(discounts[l.id] || 0) > 0 && !prices[l.id]?.trim());
+    if (unpriced) return `Line ${unpriced.lineNo} has a discount but no price. Enter their price, or clear the discount if they don’t offer it.`;
     if (!quotedAt || quotedAt > today) return 'Enter the day the quote came in; it can’t be later than today.';
     if (validUntil && validUntil < quotedAt) return 'The quote can’t be valid only until a day before it came in. Check the valid-until date.';
     return null;
@@ -97,7 +112,7 @@ export function RfqQuoteDialog({ rfq, asked, api: rfqApi = '/rfqs', onClose, onS
           validUntil: validUntil || null,
           leadTime: leadTime.trim() || null,
           notes: notes.trim() || null,
-          prices: lines.filter((l) => prices[l.id]?.trim()).map((l) => ({ rfqLineId: l.id, unitPrice: Number(prices[l.id]) })),
+          prices: lines.filter((l) => prices[l.id]?.trim()).map((l) => ({ rfqLineId: l.id, unitPrice: Number(prices[l.id]), ...(Number(discounts[l.id] || 0) > 0 ? { discountPercent: Number(discounts[l.id]) } : {}) })),
         });
       if (removeFile && asked.quoteFile && !file) saved = await api.del<Rfq>(`${base}/quote-file`);
       if (file) saved = await uploadQuoteFile<Rfq>(rfq.id, asked.supplierId, file, rfqApi);
@@ -148,7 +163,7 @@ export function RfqQuoteDialog({ rfq, asked, api: rfqApi = '/rfqs', onClose, onS
             <div>
               <div className={`hidden sm:grid ${LINE_GRID} text-meta mb-1`}>
                 <span className="text-right">Item</span><span>Description</span><span>Units</span><span className="text-right">Qty</span>
-                <span className="text-right">Unit price</span><span className="text-right">Subtotal</span>
+                <span className="text-right">Unit price</span><span className="text-right">Discount %</span><span className="text-right">Subtotal</span>
               </div>
               <div className="space-y-1">
                 {lines.map((l, i) => (
@@ -162,13 +177,22 @@ export function RfqQuoteDialog({ rfq, asked, api: rfqApi = '/rfqs', onClose, onS
                       value={prices[l.id] ?? ''} onChange={(e) => setPrices((p) => ({ ...p, [l.id]: e.target.value }))}
                       aria-label={`Line ${l.lineNo} unit price`}
                     />
-                    <output aria-label={`Line ${l.lineNo} subtotal`} className="col-span-3 sm:col-span-1 text-sm text-right font-mono">
+                    <Input
+                      className="col-span-3 sm:col-span-1 text-right" type="number" min="0" max="100" step="0.0001" inputMode="decimal" placeholder="Disc. %"
+                      value={discounts[l.id] ?? ''} onChange={(e) => setDiscounts((d) => ({ ...d, [l.id]: e.target.value }))}
+                      aria-label={`Line ${l.lineNo} discount percent`}
+                    />
+                    <output aria-label={`Line ${l.lineNo} subtotal`} className="col-span-12 sm:col-span-1 text-sm text-right font-mono">
                       {preview.lines[i]?.subtotal ? formatMoney(preview.lines[i]!.subtotal, currency) : '—'}
                     </output>
                   </div>
                 ))}
               </div>
+              <p className="text-meta mt-2">Type their list price and any discount as their quotation gives them; the discount goes on the order and counts as a saving. If they gave only a net price, type that and leave the discount blank.</p>
               <dl className="mt-3 ml-auto text-sm grid grid-cols-2 gap-x-6 gap-y-1 w-full sm:w-72" aria-label="Quote total">
+                {Number(preview.totals.discount ?? 0) > 0 && (
+                  <><dt className="text-surface-500">Line discounts</dt><dd className="text-right font-mono text-success-700">−{formatMoney(preview.totals.discount, currency)}</dd></>
+                )}
                 <dt className="text-surface-500">Total (excl. VAT)</dt><dd className="text-right font-mono">{formatMoney(preview.totals.subtotal, currency)}</dd>
                 <dt className="text-surface-500">VAT {formatRate(vatRate)}</dt><dd className="text-right font-mono">{formatMoney(preview.totals.vat, currency)}</dd>
                 <dt className="font-semibold">Net value</dt><dd className="text-right font-mono font-semibold">{formatMoney(preview.totals.net, currency)}</dd>

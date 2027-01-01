@@ -635,6 +635,10 @@ Use these forms; the older spellings still work but are deprecated or removed.
   are compared in rand before VAT, never by net value. An RFQ whose order was
   cancelled stays AWARDED but takes quotes and an award again: ask
   `orderFellThrough`, not the status alone.
+- **A quote is worth its price after discount (ADR-098).** Value a quote's lines
+  through `quotedLines` (`po-pricing.ts`), never `unitPrice` alone; an award
+  keeps the list price and discount apart. Only the savings report
+  compares before discount, quotes and orders alike.
 - **Putting stock right (ADR-040).** Goods going back to a supplier are a
   `RETURN_TO_SUPPLIER` against a receipt line, never a loss; a receipt line
   against an order is reversed with its order. Both lower the order line's

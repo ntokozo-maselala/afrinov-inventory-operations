@@ -50,7 +50,7 @@ async function buildInBrowser(query: string): Promise<ArrayBuffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Procurement savings');
   ws.getCell('A1').value = `Procurement savings, ${dayText(r.from)} to ${dayText(r.to)}`;
-  ws.getCell('A2').value = `Line totals excl. VAT, ${r.currency}. Quotes are compared at their lowest; the order is before line discounts.`;
+  ws.getCell('A2').value = `Line totals excl. VAT, ${r.currency}. Quotes are compared at their lowest; quotes and orders are before line discounts.`;
   ws.getRow(5).values = [
     'Project', 'Procurement RFQ', 'Material', 'Unit', 'Qty', 'Procurement prices', 'Procurement lowest',
     'Order', 'Order price', 'Line discount', 'Procurement vs order', 'Notes',

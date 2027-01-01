@@ -53,6 +53,21 @@ export function lineMoney(line: Priceable, vatRate: Num): LineMoney | null {
   return { subtotal: money(subtotal), vat: money(vat), net: money(subtotal.plus(vat)), discount: money(list.minus(subtotal)) };
 }
 
+/**
+ * A supplier's quote as the lines an order would have: each RFQ line with the
+ * price and discount they gave, or no price where they gave none. Everything
+ * that values a quote goes through here, so none forgets the discount.
+ */
+export function quotedLines(
+  lines: Array<{ id: string; quantity: Num }>,
+  prices: Array<{ rfqLineId: string; unitPrice: Num; discountPercent: Num }>,
+) {
+  return lines.map((l) => {
+    const p = prices.find((x) => x.rfqLineId === l.id);
+    return { rfqLineId: l.id, orderedQty: l.quantity, unitPrice: p?.unitPrice ?? null, discountPercent: p?.discountPercent ?? 0 };
+  });
+}
+
 export function orderTotals(lines: Priceable[], vatRate: Num): OrderTotals {
   let subtotal = new Prisma.Decimal(0);
   let vat = new Prisma.Decimal(0);

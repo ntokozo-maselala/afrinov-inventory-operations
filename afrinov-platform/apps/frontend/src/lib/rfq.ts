@@ -25,12 +25,12 @@ export interface RfqSupplier {
   validUntil?: string | null;
   leadTime?: string | null;
   notes?: string | null;
-  /** A unit price per line the supplier priced, excluding VAT, in their currency. */
-  prices?: Array<{ rfqLineId: string; unitPrice: string }>;
+  /** A unit price per line the supplier priced, excluding VAT, in their currency; its discount (percent) comes off it. */
+  prices?: Array<{ rfqLineId: string; unitPrice: string; discountPercent?: string }>;
   /** VAT at the supplier's currency: the setting for rand, 0% otherwise. */
   vatRate?: number;
   /** The quote priced as an order would be; null until it is recorded. */
-  totals?: { subtotal: string; vat: string; net: string; unpricedLines: number } | null;
+  totals?: { subtotal: string; vat: string; net: string; unpricedLines: number; discount?: string } | null;
   /** The currency the quote was given in; the supplier's when it was recorded. */
   currency?: string | null;
   /** Each priced line's subtotal, rounded as the order will round it. */

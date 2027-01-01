@@ -151,7 +151,7 @@ function ProcurementSavingsPage() {
     <div>
       <PageHeader
         title="Procurement savings"
-        description="What suppliers quoted the buyers, and what the order was placed at. Line totals excl. VAT, quotes at their lowest, the order before line discounts."
+        description="What suppliers quoted the buyers, and what the order was placed at. Line totals excl. VAT, quotes at their lowest, quotes and orders before line discounts."
         actions={(
           <DownloadMenu
             label="Download savings report"

@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=fa2b5416802a -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=4eabbcf8f0aa -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; comparing and awarding quotes (ADR-097) against PR #285, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; comparing and awarding quotes (ADR-097) against PR #285, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31; a discount on a quote (ADR-098, migration 129) against PR #287, 2027-01-01
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3996,3 +3996,31 @@ No migration. The rate used isn't kept with the award, but the reason's figures
 are, on the Activity. A cancelled order that was replaced no longer links to
 the RFQ from its details; its own Activity still names it. If the material is
 no longer needed, the RFQ is left as it is.
+
+### ADR-098 — A supplier's discount is kept with their quote
+**Date:** 2027-01-01 · **Status:** Accepted · Amends the RFQ roadmap's Phases 4 and 5
+
+**Context:** An order's line has a discount; a quote's line had none. A buyer
+given "R200 less 25%" typed R150, so the list price and the discount were lost
+before the order was raised, and a discount won while quoting never showed on
+the savings report.
+
+**Decision (owner, 1 Jan 2027):** a quote's line takes a discount, and the
+savings report compares quotes and orders both **before** discount, with the
+order's discount in its own column. How:
+- `rfq_quote_prices.discount_percent`: 0 to 100, up to 4 decimal places, 0
+  unless given, held by a CHECK too (migration 129). The unit price stays the supplier's list price.
+- Whatever weighs a quote uses the price **after** discount: its totals, the
+  lowest on a line, the lowest complete quote, the award's reasons, the rand
+  comparison, and what Sales costs a job from.
+- An award carries the list price and the discount to the order as the two
+  figures they are.
+- The savings report's lowest quote is the lowest list price, as the order
+  beside it is before its discount.
+
+**Consequences:** Quotes recorded before read as no discount, so no figure on
+them changes. The lowest quote on the savings report can be a different
+supplier from the lowest on the comparison, which is after discount; the report
+says which it uses. A discount on the whole quote rather than a line is typed on
+each line. The rollback refuses while any quote has a discount, as dropping the
+column would raise what those suppliers asked.

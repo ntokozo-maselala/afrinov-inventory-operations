@@ -32,7 +32,7 @@
 // is always its Total Price. One line of quantity 1 with no other costs adds up
 // exactly as the single equipment line did before lines (migration 58).
 import { Prisma } from '@prisma/client';
-import { orderTotals } from '../procurement/po-pricing.js';
+import { orderTotals, quotedLines } from '../procurement/po-pricing.js';
 
 type Num = Prisma.Decimal | number | string;
 const D = (v: Num) => new Prisma.Decimal(v);
@@ -150,17 +150,17 @@ export interface QuoteValue {
 
 /**
  * One supplier's recorded quote on a Procurement RFQ, valued for costing: each
- * line priced at quantity × unit price, rounded to cents, as an order would be.
+ * line priced at quantity × unit price less its discount, rounded to cents, as
+ * an order would be.
  * Null when they haven't quoted or declined.
  */
 export function quoteValue(
   rfq: { lines: Array<{ id: string; quantity: Num }> },
-  quote: { quotedAt: Date | null; declined: boolean; currency: string | null; supplier: { currency: string | null }; prices: Array<{ rfqLineId: string; unitPrice: Num }> } | undefined,
+  quote: { quotedAt: Date | null; declined: boolean; currency: string | null; supplier: { currency: string | null }; prices: Array<{ rfqLineId: string; unitPrice: Num; discountPercent: Num }> } | undefined,
   rates: Record<string, number>,
 ): QuoteValue | null {
   if (!quote || !quote.quotedAt || quote.declined) return null;
-  const priced = rfq.lines.map((l) => ({ orderedQty: l.quantity, unitPrice: quote.prices.find((p) => p.rfqLineId === l.id)?.unitPrice ?? null }));
-  const totals = orderTotals(priced, 0);
+  const totals = orderTotals(quotedLines(rfq.lines, quote.prices), 0);
   const currency = quote.currency ?? quote.supplier.currency ?? 'ZAR';
   const rate = currency === 'ZAR' ? 1 : rates[currency];
   return {

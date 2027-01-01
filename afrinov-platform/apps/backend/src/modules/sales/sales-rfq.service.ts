@@ -111,7 +111,7 @@ const QUOTE_RFQ = {
     select: {
       supplierId: true, quotedAt: true, declined: true, currency: true,
       supplier: { select: { name: true, currency: true } },
-      prices: { select: { rfqLineId: true, unitPrice: true } },
+      prices: { select: { rfqLineId: true, unitPrice: true, discountPercent: true } },
     },
     orderBy: { createdAt: 'asc' },
   },
