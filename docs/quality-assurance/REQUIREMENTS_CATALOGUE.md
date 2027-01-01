@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=346488575cd1 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=f3bff9f4348e -->
 
 # Requirements catalogue
 
@@ -1299,10 +1299,13 @@ Supplier, currency, VAT rate, supplier contact and address, payment terms and mi
 
 - VAT defaults to 15% for rand suppliers and 0% for others; either can be changed.
 - Delivery details default from settings.
+- On the new-order form a line that was started but has no material or no quantity is named, and nothing is saved until it is completed or removed; an empty line is left out.
+- A price starts at the item's unit cost on a rand order only: unit costs are in rand, so on an order in another currency it starts blank.
+- On the new-order form only Save draft and Create & submit save the order; Enter in a field does neither.
 
-**Where:** `prisma/schema.prisma: PurchaseOrder, PurchaseOrderLine`
+**Where:** `prisma/schema.prisma: PurchaseOrder, PurchaseOrderLine`, `frontend pages/PurchaseOrderForm.tsx (unfinishedLine, startingPrice)`
 
-**Tested by** (traced by hand): `procurement.real-http.test.ts`
+**Tested by** (traced by hand): `procurement.real-http.test.ts`, `frontend src/pages/PoFormSafety.test.tsx`
 
 ### PO-03: Order numbers
 
@@ -1386,7 +1389,7 @@ Each order's changes, signatures, receipts and status changes are kept in its hi
 
 ### PO-13: An order filled in from what needs ordering
 
-Order these on Stock status, or Order on an item, opens a new order with a line per item: what is short of Required Stock, less what signed orders still owe and what drafts and orders waiting to be signed already hold, at the item's unit cost.
+Order these on Stock status, or Order on an item, opens a new order with a line per item: what is short of Required Stock, less what signed orders still owe and what drafts and orders waiting to be signed already hold, at the item's unit cost (blank when the supplier is not paid in rand).
 
 - A line already on a draft or an order waiting to be signed says which, and how much, so the same stock isn't ordered twice (F11-6).
 - A line with nothing left to order is left blank.
@@ -1394,7 +1397,7 @@ Order these on Stock status, or Order on an item, opens a new order with a line 
 
 **Where:** `frontend pages/PurchaseOrderForm.tsx (openOrdersOf)`, `modules/reporting/reporting.service.ts (reorderQuantity)`
 
-**Tested by** (traced by hand): `frontend src/pages/PoFromNeed.test.tsx`, `frontend src/pages/OrderStockFindings.test.tsx`
+**Tested by** (traced by hand): `frontend src/pages/PoFromNeed.test.tsx`, `frontend src/pages/OrderStockFindings.test.tsx`, `frontend src/pages/PoFormSafety.test.tsx`
 
 ### PO-14: An order's page
 

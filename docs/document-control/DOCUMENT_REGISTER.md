@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=0e90b5ad055a -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=8a47620ce409 -->
 
 # Document Register
 
@@ -24,7 +24,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | ID | Title | Type | Last updated | By |
 |---|---|---|---|---|
 | AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 22/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 31/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 01/01/2027 | Sbonakaliso Ngcobo |
 | AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 31/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 15/12/2026 | Sbonakaliso Ngcobo |
@@ -261,7 +261,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-QA-005 | [System inventory](../quality-assurance/SYSTEM_INVENTORY.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-006 | [Test execution report](../quality-assurance/TEST_EXECUTION_REPORT.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-007 | [Master test plan](../quality-assurance/TEST_PLAN.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-008 | [Requirements catalogue](../quality-assurance/REQUIREMENTS_CATALOGUE.md) | Quality Assurance | 31/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-QA-008 | [Requirements catalogue](../quality-assurance/REQUIREMENTS_CATALOGUE.md) | Quality Assurance | 01/01/2027 | Sbonakaliso Ngcobo |
 | AFRI-OMS-QA-009 | [Requirements traceability matrix](../quality-assurance/REQUIREMENTS_MATRIX.md) | Quality Assurance | 31/12/2026 | Sbonakaliso Ngcobo |
 
 ## Retired IDs
