@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-13-015 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=5ce5035b0442 -->
+<!-- /afrinov:document-control id=AFRI-OMS-13-015 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=4cf084359a4e -->
 
 # Afrinov Inventory Platform: Request for Quotation (RFQ) Roadmap
 
@@ -122,7 +122,7 @@ Copy what the RFQ sheet means, not how it works. Its formulas have faults (see [
 
 **Where it shows:** a sent RFQ → each supplier → **Record quote** (or **Edit quote**).
 
-- [x] **4.1 Record a quote.** `PUT /rfqs/:id/suppliers/:supplierId/quote`: a unit price per line (a line can be left unpriced when the supplier doesn't offer it), quote reference, date received (today unless given, never later), valid until, lead time and notes. Prices are kept to 4 decimal places, excluding VAT, in the supplier's currency. A line can have a discount, 0 to 100%, taken off its price (ADR-098). Can be corrected while the RFQ is sent, and again once its order is cancelled (ADR-097); each change goes in the Activity (recorded, corrected). **Declined** (`POST …/decline`) records a supplier who won't quote, with their reason, and sets aside a quote recorded before; a later quote replaces the decline. The dialog shows each line's subtotal and the total, VAT and net value as they are typed, and what the discounts take off.
+- [x] **4.1 Record a quote.** `PUT /rfqs/:id/suppliers/:supplierId/quote`: a unit price per line (a line can be left unpriced when the supplier doesn't offer it), quote reference, date received (today unless given, never later), valid until, lead time and notes. Prices are kept to 4 decimal places, excluding VAT, in the supplier's currency. A line can have a discount, 0 to 100% and up to 4 decimal places (27.7778%), taken off its price (ADR-098). Can be corrected while the RFQ is sent, and again once its order is cancelled (ADR-097); each change goes in the Activity (recorded, corrected). **Declined** (`POST …/decline`) records a supplier who won't quote, with their reason, and sets aside a quote recorded before; a later quote replaces the decline. The dialog shows each line's subtotal and the total, VAT and net value as they are typed, and what the discounts take off.
   Files: `procurement/rfq.service.ts`, `pages/RfqDetail.tsx` (a Record quote dialog with the lines, as the RFQ sheet)
 - [x] **4.2 Attach the supplier's PDF.** `RfqQuoteFile` (file name, size, uploaded by and when, and the file itself, in the database), one per supplier asked, a new one replacing it. `PUT …/quote-file` takes the PDF itself as the body (`application/pdf`, its name in `X-File-Name`), up to 10 MB against the API's 1 MB, and refuses anything that doesn't start like a PDF; the screen checks size and type before sending. `GET` downloads it as attached, for anyone who can open the RFQ; `DELETE` takes it off. The RFQ's detail carries each file's name and size, never its contents.
   Files: `schema.prisma`, `migrations/20260101000028_rfq_quote_files` (000027 was taken by the dependency upgrades), `procurement/rfq.routes.ts`, `api/rfqQuoteFile.ts`, `components/RfqQuoteDialog.tsx`

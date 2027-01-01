@@ -377,6 +377,10 @@ describe('requests for quotation over real HTTP', () => {
       for (const discountPercent of [-1, 100.0001, 1.23456]) {
         expect((await quote(rfq.id, supplierA, { prices: [{ rfqLineId: first!.id, unitPrice: 160, discountPercent }] })).status).toBe(400);
       }
+      // The database holds the range too, for a write that isn't through the API.
+      for (const off of [-1, 101]) {
+        await expect(prisma.$executeRaw`UPDATE rfq_quote_prices SET discount_percent = ${off}::numeric WHERE rfq_line_id = ${first!.id}`).rejects.toThrow(/discount_percent_range/);
+      }
     });
 
     it('rolls migration 129 back only when no quote has a discount', async () => {

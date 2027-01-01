@@ -1766,7 +1766,8 @@ model LabourRate {
 model RfqQuotePrice {
   rfqSupplierId   String  @map("rfq_supplier_id")
   rfqLineId       String  @map("rfq_line_id")
-  // The supplier's list price: the line's discount comes off it, as on an order line.
+  // The supplier's list price: the line's discount comes off it, as on an order
+  // line. A CHECK holds the discount to 0–100 (migration 129).
   unitPrice       Decimal @map("unit_price") @db.Decimal(18, 4)
   discountPercent Decimal @default(0) @map("discount_percent") @db.Decimal(7, 4)
 

@@ -227,6 +227,9 @@ describe('mock: award', () => {
     const put = (off: number) => api.put(`/rfqs/${rfq.id}/suppliers/sup-2/quote`, { prices: [{ rfqLineId: l1!.id, unitPrice: 200, discountPercent: off }, { rfqLineId: l2!.id, unitPrice: 20 }] });
     await expect(put(101)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await put(40);
+    // The Activity names a discount only where there is one, as the server's.
+    const logged = await api.get<Array<{ after: { prices?: unknown } }>>(`/rfqs/${rfq.id}/history`);
+    expect(logged[0]!.after.prices).toEqual([{ rfqLineId: l1!.id, unitPrice: '200', discountPercent: '40' }, { rfqLineId: l2!.id, unitPrice: '20' }]);
     await expect(api.post(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-1' })).rejects.toMatchObject({ details: { concerns: [expect.stringContaining('quoted less')] } });
     const awarded = await api.post<Awarded>(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-2' });
     const order = await api.get<{ lines: Array<{ unitPrice: string; discountPercent: string }> }>(`/purchase-orders/${awarded.purchaseOrder!.id}`);
@@ -335,6 +338,14 @@ describe('mock: Procurement savings report', () => {
     expect(rows[0]).toMatchObject({ procurement: { lowest: '2112.00' }, order: { lineTotal: '2112.00' }, procurementVsOrder: '0.00', notes: [] });
     expect(rows[0]).not.toHaveProperty('sales');
     expect(total).toEqual({ procurement: '2112.00', order: '2112.00', discount: '0.00', procurementVsOrder: '0.00', lines: 1, compared: 1 });
+  });
+
+  it('works the discount out from the rounded line totals, as the order does', async () => {
+    const r = await quotedRfq(1);
+    // 0.05 less 10% is 0.045, which rounds back to 0.05: nothing is saved.
+    await api.put(`/rfqs/${r.id}/suppliers/sup-2/quote`, { prices: [{ rfqLineId: r.line, unitPrice: 0.05, discountPercent: 10 }] });
+    await api.post(`/rfqs/${r.id}/award`, { supplierId: 'sup-2' });
+    expect((await report()).rows[0]!.order).toMatchObject({ lineTotal: '0.05', discount: '0.00' });
   });
 
   it('filters by project and period, leaves out drafts, and refuses a backward period', async () => {

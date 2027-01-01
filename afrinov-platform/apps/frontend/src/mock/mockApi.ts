@@ -1120,7 +1120,11 @@ function routeRfq(method: string, p: string, qs: Record<string, string>, body: u
       return save({
         ...asked, declined: false, currency: findSupplier(asked.supplierId)?.currency ?? 'ZAR', quotedAt: `${quotedAt}T00:00:00.000Z`, quoteReference: rfqText(b.quoteReference),
         validUntil: b.validUntil ? `${b.validUntil}T00:00:00.000Z` : null, leadTime: rfqText(b.leadTime), notes: rfqText(b.notes), prices,
-      }, asked.quotedAt ? 'RFQ_QUOTE_CORRECTED' : 'RFQ_QUOTE', { quoteReference: rfqText(b.quoteReference), quotedAt, prices });
+      }, asked.quotedAt ? 'RFQ_QUOTE_CORRECTED' : 'RFQ_QUOTE', {
+        quoteReference: rfqText(b.quoteReference), quotedAt,
+        // As the server's log: a discount only where there is one.
+        prices: prices.map(({ discountPercent, ...pr }) => (Number(discountPercent) ? { ...pr, discountPercent } : pr)),
+      });
     }
     if (method === 'POST' && what === 'decline') {
       const raw = (body as { notes?: unknown } | undefined)?.notes;

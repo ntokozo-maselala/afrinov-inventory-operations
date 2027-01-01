@@ -93,13 +93,15 @@ describe('Comparing quotes', () => {
   });
 
   it('marks the lowest after discounts, and shows the discount and what it saves', async () => {
-    const listed = { ...MAC, prices: [{ rfqLineId: 'l-1', unitPrice: '200', discountPercent: '40' }, { rfqLineId: 'l-2', unitPrice: '20', discountPercent: '0' }], totals: { ...MAC.totals, discount: '320.00' } };
+    const listed = { ...MAC, prices: [{ rfqLineId: 'l-1', unitPrice: '200', discountPercent: '40' }, { rfqLineId: 'l-2', unitPrice: '20', discountPercent: '0' }], lineSubtotals: [{ rfqLineId: 'l-1', subtotal: '480.00' }, { rfqLineId: 'l-2', subtotal: '40.00' }], totals: { ...MAC.totals, subtotal: '520.00', vat: '78.00', net: '598.00', discount: '320.00' } };
     current = rfq('SENT', { suppliers: [EMV, listed] });
     appAt('/rfqs/r-1');
     const table = await comparison();
     // 200 less 40% is 120, under EMV's 140.
     const line1 = within(table).getByRole('rowheader', { name: /WHEEL-SS/ }).closest('tr')!;
-    expect(within(line1).getByText(/lowest/).closest('td')).toHaveTextContent(/200.*less 40%/);
+    expect(within(line1).getByText(/lowest/).closest('td')).toHaveTextContent(/200.*less 40%.*480/);
+    const net = within(table).getByRole('rowheader', { name: 'Net value' }).closest('tr')!;
+    expect(within(net).getByText(/lowest complete quote/).closest('td')).toHaveTextContent('598');
     const row = within(table).getByRole('rowheader', { name: 'Line discounts' }).closest('tr')!;
     expect(row).toHaveTextContent(/None.*320/);
   });

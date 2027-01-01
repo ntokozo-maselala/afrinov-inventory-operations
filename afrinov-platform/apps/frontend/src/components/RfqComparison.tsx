@@ -24,7 +24,7 @@ const priceOf = (s: RfqSupplier, lineId: string) => {
   return p ? { unitPrice: p.unitPrice, discount: Number(p.discountPercent ?? 0) } : null;
 };
 /** What a unit comes to after its discount, to compare on: a list price says nothing when one quote has a discount. */
-const afterDiscount = (p: { unitPrice: string; discount: number }) => Number((Number(p.unitPrice) * (100 - p.discount)).toFixed(6));
+const afterDiscount = (p: { unitPrice: string; discount: number }) => Number((Number(p.unitPrice) * (100 - p.discount) / 100).toFixed(8));
 /** The line's subtotal as the server rounds it for the order (half up, in decimals). */
 const subtotalOf = (s: RfqSupplier, lineId: string) => s.lineSubtotals?.find((x) => x.rfqLineId === lineId)?.subtotal ?? null;
 

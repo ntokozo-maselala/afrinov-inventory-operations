@@ -1,6 +1,7 @@
 // Frontend-only mode's Procurement savings report, as procurement-savings.service.ts:
 // the same rows, comparisons, notes and totals from the mock's RFQs and orders.
 import type { SavingsPrice, SavingsReport, SavingsRow } from '../api/reportTypes';
+import { priceLines } from '../lib/poMoney';
 import type { MockPurchaseOrder, MockRfq } from './types';
 
 const CURRENCY = 'ZAR';
@@ -68,7 +69,8 @@ function figuresOf(rfq: MockRfq, data: SavingsData) {
       const hasPrice = paired.unitPrice !== null && paired.unitPrice !== undefined;
       const list = hasPrice ? lineTotal(paired.orderedQty, paired.unitPrice!) : null;
       const percent = Number(paired.discountPercent ?? 0);
-      const discount = list === null ? null : money(Math.round(Number(list) * percent) / 100);
+      // The list total less the discounted one, each rounded, as the order shows it.
+      const discount = list === null ? null : priceLines([{ orderedQty: paired.orderedQty, unitPrice: paired.unitPrice ?? null, discountPercent: percent }], 0).totals.discount ?? null;
       order = {
         number: po.number, status: po.status, supplier: data.supplier(po.supplierId)?.name ?? po.supplierId, currency, quantity: qty(paired.orderedQty),
         unitPrice: hasPrice ? String(Number(paired.unitPrice)) : null, lineTotal: list, discountPercent: String(percent), discount,

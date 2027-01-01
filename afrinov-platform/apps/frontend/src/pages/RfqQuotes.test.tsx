@@ -133,6 +133,15 @@ describe('Quotes on an RFQ’s page', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByLabelText('Line 1 discount percent')).toHaveValue(27.7778);
     expect(within(dialog).getByLabelText('Line 2 discount percent')).toHaveValue(null);
+    // A fifth decimal place is refused; four are saved as typed.
+    const save = () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    fireEvent.change(within(dialog).getByLabelText('Line 1 discount percent'), { target: { value: '27.77778' } });
+    save();
+    expect(within(dialog).getByText(/to at most 4 decimal places/)).toBeInTheDocument();
+    expect(mockPut).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText('Line 1 discount percent'), { target: { value: '27.7778' } });
+    save();
+    await waitFor(() => expect(mockPut).toHaveBeenCalledWith('/rfqs/r-1/suppliers/s-1/quote', expect.objectContaining({ prices: [{ rfqLineId: 'l-1', unitPrice: 160, discountPercent: 27.7778 }] })));
   });
 
   it('works out a foreign supplier’s quote without VAT, in their currency', async () => {

@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=b4ab25ca0c7b -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=6346e1eee2bc -->
 
 # Requirements catalogue
 
@@ -1214,7 +1214,7 @@ For each supplier the buyer records the quote date, reference, valid-until date,
 - The file must start as a PDF and be at most 10 MB.
 - Marking a supplier as declined clears a quote recorded before; the screen says so before it is saved.
 
-**Where:** `modules/procurement/rfq.service.ts`, `ADR-098`
+**Where:** `modules/procurement/rfq.service.ts`, `frontend components/RfqQuoteDialog.tsx`, `ADR-098`
 
 ### RFQ-04: Compare and award
 
