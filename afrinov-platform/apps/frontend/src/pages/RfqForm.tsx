@@ -132,7 +132,16 @@ function RfqFormPage({ rfq }: { rfq?: Rfq }) {
   const typed = JSON.stringify([projectChoice, description, penaltiesApply, notes, lines.filter(started).map((l) => [l.materialId, l.quantity]), supplierIds]);
   const [opened] = useState(typed);
   const [leavingTo, setLeavingTo] = useState<string | null>(null);
-  useLeaveGuard(typed !== opened, setLeavingTo);
+  // The new item being typed in its drawer is lost the same way.
+  const [itemTyped, setItemTyped] = useState(false);
+  useLeaveGuard(typed !== opened || itemTyped, setLeavingTo);
+  // Shown by every screen below, the failed load's too: the guard holds links back until it is answered.
+  const leaveDialog = (
+    <ConfirmDialog
+      open={leavingTo !== null} onClose={() => setLeavingTo(null)} onConfirm={() => navigate(leavingTo!)}
+      title="Leave without saving?" description="What you have entered on this request for quotation is not saved." confirmLabel="Leave" cancelLabel="Keep editing" destructive
+    />
+  );
 
   // The RFQ's project is the buyer's choice; no line fixes it.
   const project = projectChoice;
@@ -151,7 +160,7 @@ function RfqFormPage({ rfq }: { rfq?: Rfq }) {
   const [newItemFor, setNewItemFor] = useState<NewItemSession | null>(null);
   const openFor = useRef<NewItemSession | null>(null);
   function openNewItem(key: number) { const s = { key, session: nextSession++ }; openFor.current = s; setNewItemFor(s); }
-  function closeNewItem() { openFor.current = null; setNewItemFor(null); }
+  function closeNewItem() { openFor.current = null; setNewItemFor(null); setItemTyped(false); }
   function itemAdded(saved: Material, from: NewItemSession) {
     setAdded((a) => [...a, saved]);
     materialsReq.reload();
@@ -221,7 +230,7 @@ function RfqFormPage({ rfq }: { rfq?: Rfq }) {
   }
 
   if ((suppliersReq.error && !suppliersReq.data) || (materialsReq.error && !materialsReq.data)) {
-    return <ErrorState error={suppliersReq.error ?? materialsReq.error} onRetry={() => { suppliersReq.reload(); materialsReq.reload(); }} />;
+    return <>{leaveDialog}<ErrorState error={suppliersReq.error ?? materialsReq.error} onRetry={() => { suppliersReq.reload(); materialsReq.reload(); }} /></>;
   }
 
   const back = rfq ? `/rfqs/${rfq.id}` : '/rfqs';
@@ -340,10 +349,7 @@ function RfqFormPage({ rfq }: { rfq?: Rfq }) {
         </div>
       </form>
 
-      <ConfirmDialog
-        open={leavingTo !== null} onClose={() => setLeavingTo(null)} onConfirm={() => navigate(leavingTo!)}
-        title="Leave without saving?" description="What you have entered on this request for quotation is not saved." confirmLabel="Leave" cancelLabel="Keep editing" destructive
-      />
+      {leaveDialog}
 
       {newItemFor !== null && (() => {
         const from = newItemFor;
@@ -356,15 +362,17 @@ function RfqFormPage({ rfq }: { rfq?: Rfq }) {
             description={`Material the client needs that isn't in the catalogue yet. It is added as a Projects item for ${project}, and goes on line ${lineNo}.`}
             width="md"
           >
-            <MaterialForm
-              key={from.session}
-              section="PROJECTS"
-              fixedBy="the RFQ"
-              project={project}
-              onCancel={closeNewItem}
-              onSaved={(saved) => itemAdded(saved as unknown as Material, from)}
-              onError={(err) => toast.error('Could not add item', err.message)}
-            />
+            <div onChange={() => setItemTyped(true)}>
+              <MaterialForm
+                key={from.session}
+                section="PROJECTS"
+                fixedBy="the RFQ"
+                project={project}
+                onCancel={closeNewItem}
+                onSaved={(saved) => itemAdded(saved as unknown as Material, from)}
+                onError={(err) => toast.error('Could not add item', err.message)}
+              />
+            </div>
           </Drawer>
         );
       })()}

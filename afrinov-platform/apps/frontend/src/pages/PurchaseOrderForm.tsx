@@ -653,7 +653,11 @@ export function EditPurchaseOrder() {
   const mayEdit = hasPermission(ORDER_PERMISSION.projects) || hasPermission(ORDER_PERMISSION.stores);
   const po = useApi<EditableOrder>(id && mayEdit ? `/purchase-orders/${id}` : null);
   if (!mayEdit) {
-    return <NoAccess title="Edit purchase order" action="edit purchase orders" section={ORDERS} ask="a buyer in Procurement" />;
+    // Not read, so its kind is told by the address it was opened at.
+    const at = kindOfPath(location.pathname);
+    return at === 'stores'
+      ? <NoAccess title="Edit stock order" action="edit the store's stock orders" section={ORDER_SECTION.stores} />
+      : <NoAccess title="Edit purchase order" action="edit purchase orders" section={ORDERS} ask="a buyer in Procurement" />;
   }
   if (po.error) return <ErrorState error={po.error} onRetry={po.reload} />;
   if (!po.data) return <div className="surface-card p-6 h-72"><Skeleton h={240} /></div>;

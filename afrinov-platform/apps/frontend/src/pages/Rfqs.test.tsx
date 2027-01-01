@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const { mockGet, mockPost, mockPatch, mockPut, mockDownload, auth } = vi.hoisted(() => ({
   mockGet: vi.fn(), mockPost: vi.fn(), mockPatch: vi.fn(), mockPut: vi.fn(), mockDownload: vi.fn(), auth: { roles: ['PROCUREMENT'] as string[] },
@@ -234,13 +234,18 @@ describe('New request for quotation', () => {
   // The test setup's address has no origin, so a link would read as another site's: one that matches the links.
   const at = (pathname: string) => Object.assign(window.location, { href: `${new URL(document.baseURI).origin}${pathname}`, origin: new URL(document.baseURI).origin, pathname, search: '' });
 
+  /** Whether closing or reloading the tab would bring up the browser's own warning. */
+  const closingWarns = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+
   it('asks before leaving loses what was typed, and not when nothing was', async () => {
     at('/rfqs/new');
     appAt('/rfqs/new');
     await screen.findByRole('heading', { name: 'New request for quotation' });
     // An empty line added is nothing to lose.
     fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    expect(closingWarns()).toBe(false);
     fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'Cut to size' } });
+    expect(closingWarns()).toBe(true);
     fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
     const ask = await screen.findByRole('dialog', { name: 'Leave without saving?' });
     fireEvent.click(within(ask).getByRole('button', { name: 'Keep editing' }));
@@ -260,6 +265,41 @@ describe('New request for quotation', () => {
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Leave without saving?' })).getByRole('button', { name: 'Leave' }));
     await screen.findByRole('button', { name: 'Send to suppliers' });
     expect(mockPatch).not.toHaveBeenCalled();
+  });
+
+  it('can still be left when the suppliers fail to load after something was typed', async () => {
+    at('/rfqs/new');
+    const base = mockGet.getMockImplementation()!;
+    let fail!: (e: unknown) => void;
+    mockGet.mockImplementation((path: string) => (path === '/suppliers' ? new Promise((_, reject) => { fail = reject; }) : base(path)));
+    render(
+      <MemoryRouter initialEntries={['/rfqs/new']}>
+        <ToastProvider>
+          <Link to="/rfqs">The menu</Link>
+          <Routes><Route path="/rfqs" element={<Rfqs />} /><Route path="/rfqs/new" element={<NewRfq />} /></Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.change(await screen.findByLabelText('Remarks'), { target: { value: 'Cut to size' } });
+    fail({ code: 'FORBIDDEN', message: 'No', status: 403 });
+    await waitFor(() => expect(screen.queryByLabelText('Remarks')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('link', { name: 'The menu' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Leave without saving?' })).getByRole('button', { name: 'Leave' }));
+    await screen.findByRole('table', { name: 'Requests for quotation' });
+  });
+
+  it('warns while a new item is half typed on an unchanged draft, and not once its drawer is closed', async () => {
+    at('/rfqs/r-d/edit');
+    appAt('/rfqs/r-d/edit');
+    const item = await screen.findByLabelText('Line 1 item');
+    fireEvent.change(item, { target: { value: '__new_item__' } });
+    const drawer = await screen.findByRole('dialog', { name: 'New item' });
+    expect(closingWarns()).toBe(false);
+    fireEvent.change(within(drawer).getByPlaceholderText('e.g. PIPE-150NB'), { target: { value: 'PL-20' } });
+    expect(closingWarns()).toBe(true);
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New item' })).not.toBeInTheDocument());
+    expect(closingWarns()).toBe(false);
   });
 
   it('refuses a quantity finer than the 4 decimal places kept, before saving', async () => {

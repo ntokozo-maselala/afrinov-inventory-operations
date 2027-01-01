@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=531f6c2aa553 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=9ad7fd2660bb -->
 
 # Requirements catalogue
 
@@ -1194,7 +1194,7 @@ A buyer raises an RFQ for one project, with lines of catalogue items and quantit
 - The form is saved only by its button, and asks before a link or a closed tab loses what was typed; an error names the line by its number on screen.
 - Someone who can't raise one is told to ask a buyer in Procurement.
 
-**Where:** `modules/procurement/rfq.service.ts:228-320`, `frontend pages/RfqForm.tsx`
+**Where:** `modules/procurement/rfq.service.ts (generateRfqNumber, checkLines, checkSuppliers, create)`, `frontend pages/RfqForm.tsx`
 
 ### RFQ-02: Send, then only extend
 

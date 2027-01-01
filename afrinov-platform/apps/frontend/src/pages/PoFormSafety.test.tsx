@@ -13,7 +13,7 @@ vi.mock('../api/client', () => ({
 }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { name: 'Buyer', roles: auth.roles } }) }));
 
-const { NewPurchaseOrder, NewStockOrder, unfinishedLine } = await import('./PurchaseOrderForm');
+const { EditPurchaseOrder, NewPurchaseOrder, NewStockOrder, unfinishedLine } = await import('./PurchaseOrderForm');
 const { ToastProvider } = await import('../components/Toast');
 
 const project = { projectNumber: 'AFRI-1325', status: 'ACTIVE' };
@@ -208,9 +208,11 @@ describe('who to ask, for someone who may not raise the order', () => {
   it.each([
     ['/purchase-orders/new', 'STORE_CONTROLLER', /Ask a buyer in Procurement or an administrator/],
     ['/stock/orders/new', 'PROCUREMENT', /Ask a store controller or an administrator/],
+    ['/purchase-orders/po-1/edit', 'APPROVER', /Ask a buyer in Procurement or an administrator/],
+    ['/stock/orders/po-1/edit', 'APPROVER', /Ask a store controller or an administrator/],
   ])('at %s, a %s is sent to someone who can', async (url, role, who) => {
     auth.roles = [role];
-    render(<MemoryRouter initialEntries={[url]}><Routes><Route path="/purchase-orders/new" element={<NewPurchaseOrder />} /><Route path="/stock/orders/new" element={<NewStockOrder />} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={[url]}><Routes><Route path="/purchase-orders/new" element={<NewPurchaseOrder />} /><Route path="/stock/orders/new" element={<NewStockOrder />} /><Route path="/purchase-orders/:id/edit" element={<EditPurchaseOrder />} /><Route path="/stock/orders/:id/edit" element={<EditPurchaseOrder />} /></Routes></MemoryRouter>);
     expect(await screen.findByText(who)).toBeInTheDocument();
   });
 });
