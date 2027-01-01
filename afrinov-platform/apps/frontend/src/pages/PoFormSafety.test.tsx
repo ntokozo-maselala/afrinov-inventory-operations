@@ -13,7 +13,7 @@ vi.mock('../api/client', () => ({
 }));
 vi.mock('../auth', () => ({ useAuth: () => ({ user: { name: 'Buyer', roles: auth.roles } }) }));
 
-const { NewPurchaseOrder, NewStockOrder, unfinishedLine } = await import('./PurchaseOrderForm');
+const { EditPurchaseOrder, NewPurchaseOrder, NewStockOrder, unfinishedLine } = await import('./PurchaseOrderForm');
 const { ToastProvider } = await import('../components/Toast');
 
 const project = { projectNumber: 'AFRI-1325', status: 'ACTIVE' };
@@ -201,5 +201,60 @@ describe.each(FORMS)('Enter in a field ($kind order)', ({ url, role, first }) =>
     expect(mockPost).not.toHaveBeenCalled();
     save('Create & submit');
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/purchase-orders/po-1/submit'));
+  });
+});
+
+describe('who to ask, for someone who may not raise the order', () => {
+  it.each([
+    ['/purchase-orders/new', 'STORE_CONTROLLER', /Ask a buyer in Procurement or an administrator/],
+    ['/stock/orders/new', 'PROCUREMENT', /Ask a store controller or an administrator/],
+    ['/purchase-orders/po-1/edit', 'APPROVER', /Ask a buyer in Procurement or an administrator/],
+    ['/stock/orders/po-1/edit', 'APPROVER', /Ask a store controller or an administrator/],
+  ])('at %s, a %s is sent to someone who can', async (url, role, who) => {
+    auth.roles = [role];
+    render(<MemoryRouter initialEntries={[url]}><Routes><Route path="/purchase-orders/new" element={<NewPurchaseOrder />} /><Route path="/stock/orders/new" element={<NewStockOrder />} /><Route path="/purchase-orders/:id/edit" element={<EditPurchaseOrder />} /><Route path="/stock/orders/:id/edit" element={<EditPurchaseOrder />} /></Routes></MemoryRouter>);
+    expect(await screen.findByText(who)).toBeInTheDocument();
+  });
+});
+
+describe('the edit page of an order the server will not show this person', () => {
+  const edit = (url: string) => render(
+    <MemoryRouter initialEntries={[url]}>
+      <ToastProvider>
+        <Routes>
+          <Route path="/purchase-orders/:id/edit" element={<EditPurchaseOrder />} />
+          <Route path="/stock/orders/:id/edit" element={<EditPurchaseOrder />} />
+        </Routes>
+      </ToastProvider>
+    </MemoryRouter>,
+  );
+  const answer = (how: () => unknown) => {
+    const base = mockGet.getMockImplementation()!;
+    mockGet.mockImplementation(async (path: string) => (path === '/purchase-orders/po-1' ? how() : base(path)));
+  };
+  const notFound = () => { throw { code: 'NOT_FOUND', message: 'Purchase order not found', status: 404 }; };
+
+  it.each([
+    ['/purchase-orders/po-1/edit', 'STORE_CONTROLLER', /Ask a buyer in Procurement or an administrator/],
+    ['/stock/orders/po-1/edit', 'PROCUREMENT', /Ask a store controller or an administrator/],
+  ])('%s tells %s who to ask', async (url, role, who) => {
+    auth.roles = [role];
+    answer(notFound);
+    edit(url);
+    expect(await screen.findByText(who)).toBeInTheDocument();
+  });
+
+  it('still says not found to someone who edits that kind', async () => {
+    answer(notFound);
+    edit('/purchase-orders/po-1/edit');
+    expect(await screen.findByText("We couldn't find that record")).toBeInTheDocument();
+    expect(screen.queryByText(/or an administrator/)).not.toBeInTheDocument();
+  });
+
+  it("still opens a buyer's own order from a Stores address", async () => {
+    answer(() => ({ id: 'po-1', number: 'AFRI-0101', status: 'DRAFT', projectNumber: 'AFRI-1325', lines: [] }));
+    edit('/stock/orders/po-1/edit');
+    expect(await screen.findByRole('heading', { name: 'Edit AFRI-0101' })).toBeInTheDocument();
+    expect(screen.queryByText(/or an administrator/)).not.toBeInTheDocument();
   });
 });

@@ -521,7 +521,7 @@ describe('requests for quotation over real HTTP', () => {
       const sent = (await api<Awarded>('POST', `/rfqs/${created.body.id}/send`, {})).body;
       const [l1, l2] = sent.lines;
       await api('PUT', `/rfqs/${sent.id}/suppliers/${supplierA}/quote`, { quoteReference: 'A-1', prices: [{ rfqLineId: l1!.id, unitPrice: 160 }] });
-      await api('PUT', `/rfqs/${sent.id}/suppliers/${supplierB}/quote`, { quoteReference: 'B-7', prices: [{ rfqLineId: l1!.id, unitPrice: 150 }, { rfqLineId: l2!.id, unitPrice: 0.0001 }] });
+      await api('PUT', `/rfqs/${sent.id}/suppliers/${supplierB}/quote`, { quoteReference: 'B-7', leadTime: '2 to 3 weeks', prices: [{ rfqLineId: l1!.id, unitPrice: 150 }, { rfqLineId: l2!.id, unitPrice: 0.0001 }] });
       return sent;
     }
     const award = (id: string, body: Record<string, unknown>) => api<Awarded>('POST', `/rfqs/${id}/award`, body);
@@ -535,7 +535,7 @@ describe('requests for quotation over real HTTP', () => {
 
       const order = (await api<Order>('GET', `/purchase-orders/${res.body.purchaseOrder!.id}`)).body;
       expect(order).toMatchObject({ status: 'DRAFT', supplierId: supplierB, projectNumber, penaltiesApply: true, rfq: { id: rfq.id, number: rfq.number } });
-      expect(order.notes).toBe(`As per your quotation B-7 for ${rfq.number}.\nDeliver to site`);
+      expect(order.notes).toBe(`As per your quotation B-7 for ${rfq.number}.\nLead time quoted: 2 to 3 weeks\nDeliver to site`);
       expect(order.lines.map((l) => [l.materialId, Number(l.orderedQty), Number(l.unitPrice)])).toEqual([[projectItem2, 4, 150], [projectItem, 1, 0.0001]]);
 
       const poHistory = await api<HistoryEntry[]>('GET', `/purchase-orders/${order.id}/history`);

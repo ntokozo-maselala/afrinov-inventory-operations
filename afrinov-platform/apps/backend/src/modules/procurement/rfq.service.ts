@@ -926,9 +926,11 @@ export const RfqService = {
         throw Errors.validation(`Say why you are awarding to ${asked.supplier.name}: ${concerns.join('; ')}.`, { concerns });
       }
 
-      // The supplier's quotation is what the order is placed against.
+      // The supplier's quotation is what the order is placed against. Their lead
+      // time is free text, so it is a remark, not a delivery date.
       const notes = [
         `As per your quotation${asked.quoteReference ? ` ${asked.quoteReference}` : ''} for ${rfq.number}.`,
+        asked.leadTime ? `Lead time quoted: ${asked.leadTime}` : null,
         rfq.notes,
       ].filter(Boolean).join('\n');
       const po = await PurchaseOrderService.create({

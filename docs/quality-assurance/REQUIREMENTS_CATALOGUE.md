@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=6346e1eee2bc -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=9ad7fd2660bb -->
 
 # Requirements catalogue
 
@@ -1191,8 +1191,10 @@ A buyer raises an RFQ for one project, with lines of catalogue items and quantit
 - Stores stock isn't quoted here; the store orders it.
 - Items and suppliers must be active.
 - Numbered from the project: AFRI-02A-1325-02-01 for project AFRI-1325, RFQ-<project>- for others.
+- The form is saved only by its button, and asks before a link or a closed tab loses what was typed; an error names the line by its number on screen.
+- Someone who can't raise one is told to ask a buyer in Procurement.
 
-**Where:** `modules/procurement/rfq.service.ts:228-320`
+**Where:** `modules/procurement/rfq.service.ts (generateRfqNumber, checkLines, checkSuppliers, create)`, `frontend pages/RfqForm.tsx`
 
 ### RFQ-02: Send, then only extend
 
@@ -1222,6 +1224,7 @@ The buyer compares quotes and awards the RFQ to one supplier, which creates a dr
 
 - The supplier must have quoted, in the currency they trade in now.
 - Quotes are compared after their line discounts, and the order gets each price and its discount as quoted.
+- The order's remarks name the quotation and the lead time quoted.
 - A reason is required when the chosen quote has unpriced lines, has expired, or costs more than another complete quote: by net value within a currency, in rand before VAT across currencies.
 - Rand values use today's exchange rates; a reason is also required when a missing rate means quotes can't be compared.
 - A reason is required while another supplier asked has until the closing date to answer.

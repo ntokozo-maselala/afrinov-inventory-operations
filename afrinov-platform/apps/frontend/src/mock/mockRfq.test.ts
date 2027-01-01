@@ -204,7 +204,7 @@ describe('mock: award', () => {
     const draft = await raise({ projectNumber: 'AFRI-1325', lines: [{ materialId: 'mat-9', quantity: 4 }, { materialId: 'mat-10', quantity: 2 }], supplierIds: ['sup-1', 'sup-2'] });
     const rfq = await api.post<Awarded>(`/rfqs/${draft.id}/send`, {});
     const [l1, l2] = rfq.lines;
-    await api.put(`/rfqs/${rfq.id}/suppliers/sup-1/quote`, { quoteReference: 'H-1', prices: [{ rfqLineId: l1!.id, unitPrice: 150 }, { rfqLineId: l2!.id, unitPrice: 20 }] });
+    await api.put(`/rfqs/${rfq.id}/suppliers/sup-1/quote`, { quoteReference: 'H-1', leadTime: '2 weeks', prices: [{ rfqLineId: l1!.id, unitPrice: 150 }, { rfqLineId: l2!.id, unitPrice: 20 }] });
     await api.put(`/rfqs/${rfq.id}/suppliers/sup-2/quote`, { prices: [{ rfqLineId: l1!.id, unitPrice: 160 }, { rfqLineId: l2!.id, unitPrice: 20 }] });
     return rfq;
   }
@@ -214,7 +214,7 @@ describe('mock: award', () => {
     const awarded = await api.post<Awarded>(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-1' });
     expect(awarded).toMatchObject({ status: 'AWARDED', purchaseOrder: { supplierId: 'sup-1' } });
     const order = await api.get<{ status: string; notes: string; rfq: { number: string }; lines: Array<{ unitPrice: string }> }>(`/purchase-orders/${awarded.purchaseOrder!.id}`);
-    expect(order).toMatchObject({ status: 'DRAFT', rfq: { number: rfq.number }, notes: `As per your quotation H-1 for ${rfq.number}.` });
+    expect(order).toMatchObject({ status: 'DRAFT', rfq: { number: rfq.number }, notes: `As per your quotation H-1 for ${rfq.number}.\nLead time quoted: 2 weeks` });
     expect(order.lines.map((l) => Number(l.unitPrice))).toEqual([150, 20]);
     const orderHistory = await api.get<Array<{ after: Record<string, unknown> }>>(`/purchase-orders/${awarded.purchaseOrder!.id}/history`);
     expect(orderHistory.at(-1)!.after).toMatchObject({ rfqNumber: rfq.number });

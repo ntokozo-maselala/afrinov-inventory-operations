@@ -185,7 +185,7 @@ function NewOrder({ stores }: { stores: boolean }) {
   if (!hasPermission(stores ? 'stores:order' : 'procurement:manage')) {
     return stores
       ? <NoAccess title="New stock order" action="order stock for the store" section={ORDER_SECTION.stores} />
-      : <NoAccess title="New purchase order" action="raise purchase orders" section={ORDERS} />;
+      : <NoAccess title="New purchase order" action="raise purchase orders" section={ORDERS} ask="a buyer in Procurement" />;
   }
   return <NewPurchaseOrderForm stores={stores} />;
 }
@@ -652,8 +652,14 @@ export function EditPurchaseOrder() {
   // Each kind of order is edited by its own team: Stores orders by the store, project orders by Procurement.
   const mayEdit = hasPermission(ORDER_PERMISSION.projects) || hasPermission(ORDER_PERMISSION.stores);
   const po = useApi<EditableOrder>(id && mayEdit ? `/purchase-orders/${id}` : null);
-  if (!mayEdit) {
-    return <NoAccess title="Edit purchase order" action="edit purchase orders" section={ORDERS} />;
+  // Not read, so its kind is told by the address it was opened at. The server answers
+  // "not found" for an order of the kind this person doesn't see, so that is told here too;
+  // anyone who can read it is sent on to its own address below.
+  const at = kindOfPath(location.pathname);
+  if (!mayEdit || (po.error?.code === 'NOT_FOUND' && !hasPermission(ORDER_PERMISSION[at]))) {
+    return at === 'stores'
+      ? <NoAccess title="Edit stock order" action="edit the store's stock orders" section={ORDER_SECTION.stores} />
+      : <NoAccess title="Edit purchase order" action="edit purchase orders" section={ORDERS} ask="a buyer in Procurement" />;
   }
   if (po.error) return <ErrorState error={po.error} onRetry={po.reload} />;
   if (!po.data) return <div className="surface-card p-6 h-72"><Skeleton h={240} /></div>;
@@ -666,6 +672,7 @@ export function EditPurchaseOrder() {
         title={`Edit ${po.data.number}`}
         action={kind === 'stores' ? "edit the store's stock orders" : 'edit purchase orders for projects'}
         section={ORDER_SECTION[kind]}
+        ask={kind === 'stores' ? undefined : 'a buyer in Procurement'}
       />
     );
   }
