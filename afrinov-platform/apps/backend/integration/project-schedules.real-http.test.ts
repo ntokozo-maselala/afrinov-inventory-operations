@@ -256,7 +256,7 @@ describe('Project schedules over real HTTP', () => {
         data: {
           number: `IT-PT-${run}-${suffix}`, supplierId: supplier, createdById, projectNumber: project, status,
           expectedDeliveryDate: at(expected), deliveredAt,
-          lines: { create: lines.map((l) => ({ materialId: material, orderedQty: l.ordered, receivedQty: l.received, unitPrice: 4321.8765, deliveryDate: l.due ? at(l.due) : null })) },
+          lines: { create: lines.map((l, i) => ({ lineNo: i + 1, materialId: material, orderedQty: l.ordered, receivedQty: l.received, unitPrice: 4321.8765, deliveryDate: l.due ? at(l.due) : null })) },
         },
       });
     // A: delivered on the 7th, by its delivery note, though the receipt was booked on the 9th.

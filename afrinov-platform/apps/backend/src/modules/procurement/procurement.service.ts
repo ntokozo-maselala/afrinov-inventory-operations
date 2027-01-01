@@ -435,12 +435,15 @@ async function signerOf(actorId: string): Promise<{ id: string; roles: string[] 
   return { id: actorId, roles: (user?.roles ?? []).map((r) => r.role.name) };
 }
 
+/** An order's lines with their items, as they were entered: without a sort, an edited line moves. */
+const LINES_IN_ORDER = { include: { material: true }, orderBy: { lineNo: 'asc' } } satisfies Prisma.PurchaseOrder$linesArgs;
+
 export const PurchaseOrderService = {
   async list(filter: { status?: PurchaseOrderStatus; projectNumber?: string; kind?: OrderKind; supplierId?: string } = {}) {
     const { kind, ...where } = filter;
     const orders = await prisma.purchaseOrder.findMany({
       where: { ...where, ...(kind ? { AND: [{ projectNumber: kind === 'stores' ? null : { not: null } }] } : {}) },
-      include: { supplier: true, project: { select: { projectNumber: true, name: true } }, lines: { include: { material: true } } },
+      include: { supplier: true, project: { select: { projectNumber: true, name: true } }, lines: LINES_IN_ORDER },
       orderBy: { createdAt: 'desc' },
     });
     return orders.map(withTotals);
@@ -462,7 +465,10 @@ export const PurchaseOrderService = {
         id: true, number: true, status: true, supplierId: true, projectNumber: true, expectedDeliveryDate: true,
         supplier: { select: { name: true } },
         project: { select: { name: true } },
-        lines: { select: { id: true, materialId: true, orderedQty: true, receivedQty: true, material: { select: { sku: true, name: true, unitOfMeasure: true } } } },
+        lines: {
+          select: { id: true, materialId: true, orderedQty: true, receivedQty: true, material: { select: { sku: true, name: true, unitOfMeasure: true } } },
+          orderBy: { lineNo: 'asc' },
+        },
       },
       orderBy: { number: 'asc' },
     });
@@ -481,7 +487,7 @@ export const PurchaseOrderService = {
       if (!signsOrdersOfKind(k, me.roles)) continue;
       const orders = await prisma.purchaseOrder.findMany({
         where: { status: 'PENDING_APPROVAL', projectNumber: k === 'stores' ? null : { not: null }, ...(supplierId ? { supplierId } : {}) },
-        include: { supplier: true, project: { select: { projectNumber: true, name: true } }, lines: { include: { material: true } }, signatures: true },
+        include: { supplier: true, project: { select: { projectNumber: true, name: true } }, lines: LINES_IN_ORDER, signatures: true },
       });
       // Not their own: signRefusal refuses whoever raised or changed it.
       waiting.push(...orders.filter((po) => !signRefusal(k, approvalState(po, settings), po, me)));
@@ -502,7 +508,7 @@ export const PurchaseOrderService = {
         closedBy: { select: { id: true, name: true, email: true } },
         returnedBy: { select: { id: true, name: true, email: true } },
         signatures: { include: { signedBy: { select: { id: true, name: true, roles: WITH_ROLES } } }, orderBy: { signedAt: 'asc' } },
-        lines: { include: { material: true } },
+        lines: LINES_IN_ORDER,
         goodsReceipts: { include: { lines: true } },
         // The request for quotation it was awarded from, if any.
         rfq: { select: { id: true, number: true } },
@@ -638,7 +644,8 @@ export const PurchaseOrderService = {
           ...details,
           deliveryMethod: method,
           lines: {
-            create: input.lines.map((l) => ({
+            create: input.lines.map((l, i) => ({
+              lineNo: i + 1,
               materialId: l.materialId,
               orderedQty: l.orderedQty,
               receivedQty: 0,
@@ -648,7 +655,7 @@ export const PurchaseOrderService = {
             })),
           },
         },
-        include: { lines: true, supplier: true },
+        include: { lines: { orderBy: { lineNo: 'asc' } }, supplier: true },
       });
       // The first entry on the order's Activity.
       await tx.auditLogEntry.create({

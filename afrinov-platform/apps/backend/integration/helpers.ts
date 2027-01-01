@@ -190,7 +190,7 @@ export async function letAdminSign(api: ReturnType<typeof client>): Promise<void
 export async function receiveOutstanding(
   call: ReturnType<typeof client>, orderId: string, locationId: string,
 ): Promise<ApiResponse<{ id: string; status: string; error?: { code: string; message: string } }>> {
-  const order = await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: orderId }, include: { lines: true } });
+  const order = await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: orderId }, include: { lines: { orderBy: { lineNo: 'asc' } } } });
   const lines = order.lines
     .filter((l) => l.orderedQty.gt(l.receivedQty))
     .map((l) => ({ materialId: l.materialId, locationId, quantity: Number(l.orderedQty.minus(l.receivedQty)), purchaseOrderLineId: l.id }));

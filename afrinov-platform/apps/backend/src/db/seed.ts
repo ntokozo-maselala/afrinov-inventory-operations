@@ -392,7 +392,8 @@ async function ensurePurchaseOrders(
         createdById: adminId,
         createdAt,
         lines: {
-          create: po.lines.map((l) => ({
+          create: po.lines.map((l, i) => ({
+            lineNo: i + 1,
             materialId: materials.get(l.sku)!,
             orderedQty: l.orderedQty,
             receivedQty: l.receivedQty,
@@ -415,7 +416,7 @@ async function ensureGoodsReceipt(
   const supplierId = suppliers.get('Bearings International')!;
   const po = await prisma.purchaseOrder.findUnique({
     where: { number: 'PO-2026-0002' },
-    include: { lines: true },
+    include: { lines: { orderBy: { lineNo: 'asc' } } },
   });
   const mat = materials.get('WELD-ROD-3.2')!;
   const loc = locations.get('Boiler Shop')!;
