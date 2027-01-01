@@ -147,6 +147,32 @@ describe('Quotes on an RFQ’s page', () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/rfqs/r-1/suppliers/s-2/decline', { notes: 'No stock of 304' }));
   });
 
+  it('warns that declining clears a quote already recorded, before it is saved', async () => {
+    page();
+    fireEvent.click(within(await suppliersTable()).getByRole('button', { name: 'Edit quote for EMV Africa' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByText(/will be cleared/)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByLabelText('Declined to quote'));
+    expect(within(dialog).getByText("EMV Africa's quote will be cleared")).toBeInTheDocument();
+    expect(within(dialog).getByText(/prices, reference, dates and lead time are removed/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    // Going back to Quoted keeps every price.
+    fireEvent.click(within(dialog).getByLabelText('Quoted'));
+    expect(within(dialog).queryByText(/will be cleared/)).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Line 1 unit price')).not.toHaveValue(null);
+    fireEvent.click(within(dialog).getByLabelText('Declined to quote'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear quote and save' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/rfqs/r-1/suppliers/s-1/decline', { notes: null }));
+  });
+
+  it('says a recommendation goes with the quote', async () => {
+    current = { ...rfq('SENT'), recommendedSupplierId: 's-1' };
+    page();
+    fireEvent.click(within(await suppliersTable()).getByRole('button', { name: 'Edit quote for EMV Africa' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByLabelText('Declined to quote'));
+    expect(screen.getByText(/no longer recommended for costing/)).toBeInTheDocument();
+  });
+
   it('edits a recorded quote from its own prices, and can take its PDF off', async () => {
     page();
     fireEvent.click(within(await suppliersTable()).getByRole('button', { name: 'Edit quote for EMV Africa' }));

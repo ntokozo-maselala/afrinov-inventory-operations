@@ -15,7 +15,7 @@ import { Badge } from './Badge';
 import { api, type ApiError } from '../api/client';
 import { formatMoney, formatUnitPrice } from '../lib/poMoney';
 import { formatNumber } from '../lib/format';
-import { awardConcerns, cents, formatDay, lineDescription, lineUnits, quoteCurrency, todayInSouthAfrica, type Rfq, type RfqSupplier } from '../lib/rfq';
+import { awardConcerns, cents, formatDay, lineDescription, lineUnits, quoteCurrency, randOf, todayInSouthAfrica, type Rfq, type RfqSupplier } from '../lib/rfq';
 
 const nameOf = (s: RfqSupplier) => s.supplier?.name ?? s.supplierId;
 const currencyOf = quoteCurrency;
@@ -28,7 +28,7 @@ const subtotalOf = (s: RfqSupplier, lineId: string) => s.lineSubtotals?.find((x)
 
 export function RfqComparison({ rfq, onAward }: {
   rfq: Rfq;
-  /** Offered while the RFQ is sent, to those who may award. */
+  /** Offered while the RFQ is sent, or once its order was cancelled, to those who may award. */
   onAward?: (s: RfqSupplier) => void;
 }) {
   const today = todayInSouthAfrica();
@@ -89,6 +89,12 @@ export function RfqComparison({ rfq, onAward }: {
         </tbody>
         <tfoot>
           <Row label="Total (excl. VAT)" quotes={quotes} cell={(s) => <span className="font-mono">{formatMoney(s.totals!.subtotal, currencyOf(s))}</span>} />
+          {currencies.size > 1 && (
+            <Row label="In rand today (excl. VAT)" quotes={quotes} cell={(s) => {
+              const rand = randOf(s);
+              return rand === null ? <span className="text-meta">No exchange rate</span> : <span className="font-mono">{formatMoney(rand, 'ZAR')}</span>;
+            }} />
+          )}
           <Row label="VAT" quotes={quotes} cell={(s) => <span className="font-mono">{formatMoney(s.totals!.vat, currencyOf(s))}</span>} />
           <Row label="Net value" quotes={quotes} cell={(s) => {
             const best = s.totals!.unpricedLines === 0 && cents(s.totals!.net) === lowestNet(currencyOf(s));
@@ -112,7 +118,7 @@ export function RfqComparison({ rfq, onAward }: {
           )}
         </tfoot>
       </table>
-      {currencies.size > 1 && <p className="text-meta px-3 py-2">Quotes in different currencies are shown side by side, but only compared with quotes in the same currency.</p>}
+      {currencies.size > 1 && <p className="text-meta px-3 py-2">The lowest prices are marked within each currency. An award compares quotes in different currencies in rand before VAT, at today’s exchange rates.</p>}
     </div>
   );
 }

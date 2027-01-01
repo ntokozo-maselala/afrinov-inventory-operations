@@ -24,7 +24,7 @@ import { buildReport } from './mockReport';
 import type { ReportQuery as MockReportQuery } from '../api/reportTypes';
 import { classifyItem, needsAttention, type StatusBands, type StockStatus } from '../lib/stockStatus';
 import { priceLines } from '../lib/poMoney';
-import { awardConcerns, fourDecimals } from '../lib/rfq';
+import { awardConcerns, cents as wholeCents, fourDecimals, orderFellThrough } from '../lib/rfq';
 import { computeConsumption, closedOffOf } from './mockConsumption';
 import { computeMonthEnd } from './mockMonthEnd';
 import { computeProcurementSavings } from './mockProcurementSavings';
@@ -965,6 +965,19 @@ function rfqFields(r: MockRfq): Omit<MockRfq, 'history'> & { closed: boolean } {
   return { ...(copy as Omit<MockRfq, 'history'>), closed };
 }
 
+/** As the server's quoteInRand: excluding VAT at today's rate, half up to whole cents, null while the currency has none. */
+export function mockInRand(subtotal: string, currency: string): string | null {
+  const rate = currency === 'ZAR' ? 1 : Number(MOCK_SETTINGS[`purchaseOrders.exchangeRate${currency}`]?.value ?? 0);
+  if (!rate) return null;
+  // In whole numbers, so 1.00 at 1.005 is 1.01 as the server's decimals make it, not 1.00.
+  const scaled = wholeCents(subtotal) * BigInt(rate.toFixed(10).replace('.', ''));
+  const inCents = String((scaled + 5_000_000_000n) / 10_000_000_000n).padStart(3, '0');
+  return `${inCents.slice(0, -2)}.${inCents.slice(-2)}`;
+}
+
+/** As the server: an awarded RFQ whose order was cancelled takes quotes and an award again. */
+const mockFellThrough = (r: MockRfq) => orderFellThrough({ status: r.status, purchaseOrder: state.purchaseOrders.find((po) => po.id === r.purchaseOrderId) ?? null });
+
 /** The RFQ as the server's detail returns it: names, items, and each supplier's VAT rate and quote totals. */
 function rfqView(r: MockRfq) {
   const vatSetting = Number(MOCK_SETTINGS['purchaseOrders.vatRate']?.value ?? 15);
@@ -975,7 +988,7 @@ function rfqView(r: MockRfq) {
     createdBy: { id: 'u-admin', name: MOCK_ACTOR_NAMES['u-admin'] },
     // As the server: who sent it, once sent (the mock's user does everything).
     sentBy: r.sentAt ? { id: 'u-admin', name: MOCK_ACTOR_NAMES['u-admin'] } : null,
-    purchaseOrder: order ? { id: order.id, number: order.number, status: order.status, supplierId: order.supplierId } : null,
+    purchaseOrder: order ? { id: order.id, number: order.number, status: order.status, supplierId: order.supplierId, cancellationReason: order.cancellationReason ?? null } : null,
     awardedBy: r.awardedAt ? { id: 'u-admin', name: MOCK_ACTOR_NAMES['u-admin'] } : null,
     lines: r.lines.map((l) => ({ ...l, material: findMaterial(l.materialId) })),
     suppliers: r.suppliers.map((s) => {
@@ -989,6 +1002,7 @@ function rfqView(r: MockRfq) {
       return {
         ...s, supplier, vatRate, quoteFile,
         totals: s.quotedAt ? money.totals : null,
+        randSubtotal: s.quotedAt ? mockInRand(money.totals.subtotal, s.currency ?? supplier?.currency ?? 'ZAR') : null,
         lineSubtotals: s.quotedAt ? money.lines.filter((l) => l.subtotal !== null).map((l) => ({ rfqLineId: l.rfqLineId, subtotal: l.subtotal! })) : [],
       };
     }),
@@ -1008,6 +1022,7 @@ function routeRfq(method: string, p: string, qs: Record<string, string>, body: u
         ...rfqFields(r),
         project: projectRef(r.projectNumber),
         lines: r.lines.map((l) => ({ id: l.id })),
+        purchaseOrder: state.purchaseOrders.filter((po) => po.id === r.purchaseOrderId).map((po) => ({ id: po.id, number: po.number, status: po.status }))[0] ?? null,
         suppliers: r.suppliers.map((s) => ({
           supplierId: s.supplierId, quotedAt: s.quotedAt, declined: s.declined,
           supplier: { id: s.supplierId, name: findSupplier(s.supplierId)?.name ?? s.supplierId },
@@ -1061,7 +1076,7 @@ function routeRfq(method: string, p: string, qs: Record<string, string>, body: u
     const what = quoteMatch[2]!;
     const asked = rfq.suppliers.find((s) => s.supplierId === supplierId);
     if (!asked) throw err('NOT_FOUND', 'Supplier on this request for quotation not found');
-    if (rfq.status !== 'SENT') {
+    if (rfq.status !== 'SENT' && !mockFellThrough(rfq)) {
       throw err('INVALID_STATE', rfq.status === 'DRAFT'
         ? `${rfq.number} hasn't been sent yet, so there are no quotes to record`
         : `Request for quotation ${rfq.number} is ${rfq.status.toLowerCase()}, so its quotes can no longer change`);
@@ -1136,7 +1151,7 @@ function routeRfq(method: string, p: string, qs: Record<string, string>, body: u
     const b = (body ?? {}) as { supplierId?: string; reason?: string | null };
     if (typeof b.supplierId !== 'string' || !b.supplierId.trim()) throw err('VALIDATION_ERROR', 'Invalid award');
     if (b.reason !== undefined && b.reason !== null && (typeof b.reason !== 'string' || b.reason.length > 500)) throw err('VALIDATION_ERROR', 'Invalid award');
-    if (rfq.status !== 'SENT') throw err('INVALID_STATE', `Request for quotation ${rfq.number} is ${rfq.status.toLowerCase()}, so it can't be awarded`);
+    if (rfq.status !== 'SENT' && !mockFellThrough(rfq)) throw err('INVALID_STATE', `Request for quotation ${rfq.number} is ${rfq.status.toLowerCase()}, so it can't be awarded`);
     if (!rfq.projectNumber) {
       throw err('VALIDATION_ERROR', `${rfq.number} has no project, so it can't be awarded: an order from it would be a Stores order. Cancel it, and the store orders that stock from Store → Order stock.`);
     }
@@ -1167,11 +1182,13 @@ function routeRfq(method: string, p: string, qs: Record<string, string>, body: u
     const created = state.purchaseOrders.find((x) => x.id === po.id);
     const first = created?.history?.[0];
     if (first) first.after = { ...(first.after ?? {}), rfqId: rfq.id, rfqNumber: rfq.number };
+    // As the server: an award made again keeps the order it replaces.
+    const replaced = mockFellThrough(rfq) ? state.purchaseOrders.find((x) => x.id === rfq.purchaseOrderId) : undefined;
     const now = new Date().toISOString();
     const awarded: MockRfq = {
       ...rfq, status: 'AWARDED', purchaseOrderId: po.id, awardedAt: now, updatedAt: now,
       history: [...rfq.history, {
-        id: nextId('audit'), action: 'RFQ_AWARD', actorId: 'u-admin', before: { status: 'SENT' },
+        id: nextId('audit'), action: 'RFQ_AWARD', actorId: 'u-admin', before: { status: rfq.status, ...(replaced ? { purchaseOrderId: replaced.id, purchaseOrderNumber: replaced.number } : {}) },
         after: { status: 'AWARDED', supplierId: asked.supplierId, purchaseOrderId: po.id, purchaseOrderNumber: po.number, reason, concerns }, createdAt: now,
       }],
     };

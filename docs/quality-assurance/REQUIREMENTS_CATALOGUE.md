@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=4d4db1ae0093 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=346488575cd1 -->
 
 # Requirements catalogue
 
@@ -1211,6 +1211,7 @@ For each supplier the buyer records the quote date, reference, valid-until date,
 - Quote date not in the future; valid-until not before it.
 - At least one line priced, or marked declined.
 - The file must start as a PDF and be at most 10 MB.
+- Marking a supplier as declined clears a quote recorded before; the screen says so before it is saved.
 
 **Where:** `modules/procurement/rfq.service.ts`
 
@@ -1219,10 +1220,13 @@ For each supplier the buyer records the quote date, reference, valid-until date,
 The buyer compares quotes and awards the RFQ to one supplier, which creates a draft purchase order at their prices in the same transaction.
 
 - The supplier must have quoted, in the currency they trade in now.
-- A reason is required when the chosen quote has unpriced lines, has expired, or another supplier quoted less for every line.
+- A reason is required when the chosen quote has unpriced lines, has expired, or costs more than another complete quote: by net value within a currency, in rand before VAT across currencies.
+- Rand values use today's exchange rates; a reason is also required when a missing rate means quotes can't be compared.
+- A reason is required while another supplier asked has until the closing date to answer.
+- Once its order is cancelled, an RFQ's quotes can be corrected and it can be awarded again, raising a new order.
 - An RFQ with no project can't be awarded.
 
-**Where:** `modules/procurement/rfq.service.ts:875-950`
+**Where:** `modules/procurement/rfq.service.ts (awardConcerns, award)`, `ADR-097`
 
 ### RFQ-05: Recommend a quote for Sales
 
@@ -2055,7 +2059,7 @@ The store controller works through the defaults the import took on the Data to c
 | Record | States | Besides |
 |---|---|---|
 | Purchase order | Draft → Pending approval → Approved → Partly received → Received → Closed | Cancelled: a draft, Pending approval or Approved, before any receipt. With cancelling switched off, only a draft that was never approved. Pending approval is skipped when approval is off. An approved order whose value rises, or whose signed terms change, goes back to Pending approval. A signer may send one waiting back to Draft with a reason. |
-| Procurement RFQ | Draft → Sent → Awarded | Cancelled: from Draft or Sent, with a reason. Awarding creates a draft order. |
+| Procurement RFQ | Draft → Sent → Awarded | Cancelled: from Draft or Sent, with a reason. Awarding creates a draft order; if that order is cancelled, it can be awarded again. |
 | Sales RFQ | Draft → Pending approval → Approved | Sent back to Draft by the Director with a reason; Cancelled from any. |
 | Goods receipt | Draft → Submitted → Posted | A counter receipt is posted at once. A posted line is put right by a return to the supplier or a reversal with its order. |
 | Adjustment request | Pending → Approved → Completed | Changes requested (amended and resubmitted), Rejected by someone else with a reason, or Withdrawn by whoever asked. Nothing moves until approved. |

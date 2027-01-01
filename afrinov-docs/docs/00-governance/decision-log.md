@@ -7,11 +7,11 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=39276ac75240 -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=1f08a5cff72f -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; comparing and awarding quotes (ADR-097) against PR #285, 2026-12-31
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3933,3 +3933,38 @@ works follows from the signing rules:
 **Consequences:** Nobody is told: the buyer sees it among Draft & pending
 approval and on the order, as signers see theirs. There is no separate
 rejection: an order nobody wants is sent back and cancelled by its own side.
+
+### ADR-097 — An award looks across currencies, waits for answers, and can be made again
+**Date:** 2026-12-31 · **Status:** Accepted · Amends the RFQ roadmap's Phase 5
+
+**Context:** Making the RFQ walkthrough showed four gaps, each seen in the
+running system. A dollar quote worth R40 040 was awarded over a R2 500 one
+with no reason, as only quotes in the same currency were compared. A supplier
+with days left to answer wasn't mentioned. An RFQ whose order was cancelled
+stayed awarded for good, so every quote had to be typed again on a new one.
+Marking a supplier as declined cleared their quote without a word. ADR-096 and
+migration 128 are taken by an open branch.
+
+**Decision (owner, 31 Dec 2026):** close the four gaps. How:
+- **Across currencies**, complete quotes are compared in rand **before VAT** at
+  the exchange rates in Settings today: rand suppliers charge VAT and the
+  others don't, so net values would favour a foreign quote. Within a currency
+  they are still compared by net value. A dearer choice needs a reason. So does
+  a complete quote when another complete one is in a different currency and
+  either currency has no rate, as nobody can tell which is dearer. The
+  comparison shows the rand value whenever the currencies differ.
+- **Time to answer:** a reason is needed while a supplier who has neither
+  quoted nor declined has until the closing date, that day included. After it,
+  no reason: nothing more is expected.
+- **Awarding again:** once the order an RFQ was awarded as is cancelled, its
+  quotes can be corrected and it can be awarded again, to anyone who quoted.
+  The RFQ stays Awarded, shown as "Order cancelled", and points to the new
+  order once there is one. Both awards stay on its Activity.
+- **Declining** a supplier with a quote recorded says what will be cleared
+  before it is saved. The Activity keeps the quote, as before.
+
+**Consequences:** None of these stops an award: a buyer with a reason goes on.
+No migration. The rate used isn't kept with the award, but the reason's figures
+are, on the Activity. A cancelled order that was replaced no longer links to
+the RFQ from its details; its own Activity still names it. If the material is
+no longer needed, the RFQ is left as it is.

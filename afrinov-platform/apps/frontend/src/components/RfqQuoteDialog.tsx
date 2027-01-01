@@ -52,6 +52,8 @@ export function RfqQuoteDialog({ rfq, asked, api: rfqApi = '/rfqs', onClose, onS
   const today = todayInSouthAfrica();
   const lines = [...rfq.lines].sort((a, b) => a.lineNo - b.lineNo);
   const [answer, setAnswer] = useState<'quoted' | 'declined'>(asked.declined ? 'declined' : 'quoted');
+  // Declining removes a quote already recorded: said before it is saved, not found out after.
+  const clearing = answer === 'declined' && !!asked.quotedAt;
   const [prices, setPrices] = useState<Record<string, string>>(
     () => Object.fromEntries((asked.prices ?? []).map((p) => [p.rfqLineId, String(Number(p.unitPrice))])),
   );
@@ -117,7 +119,7 @@ export function RfqQuoteDialog({ rfq, asked, api: rfqApi = '/rfqs', onClose, onS
       footer={(
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant="primary" onClick={() => void save()} loading={busy}>Save</Button>
+          <Button variant="primary" onClick={() => void save()} loading={busy}>{clearing ? 'Clear quote and save' : 'Save'}</Button>
         </>
       )}
     >
@@ -136,6 +138,11 @@ export function RfqQuoteDialog({ rfq, asked, api: rfqApi = '/rfqs', onClose, onS
           </label>
         </fieldset>
 
+        {clearing && (
+          <Alert tone="warning" title={`${name}'s quote will be cleared`}>
+            Their prices, reference, dates and lead time are removed when you save{rfq.recommendedSupplierId === asked.supplierId ? ', and their quote is no longer recommended for costing' : ''}. Declining doesn’t take off an attached PDF.
+          </Alert>
+        )}
         {answer === 'quoted' && (
           <>
             <div>

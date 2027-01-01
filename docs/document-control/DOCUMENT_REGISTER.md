@@ -7,7 +7,7 @@
 <td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=3f9aa48a2d23 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=0e90b5ad055a -->
 
 # Document Register
 
@@ -146,7 +146,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-13-012 | [Afrinov Inventory Platform: Project Material Through the Store Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-material-through-the-store-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-013 | [Afrinov Inventory Platform: Project on the Order Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-on-the-order-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-014 | [Afrinov Inventory Platform: Project Tracking Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-tracking-roadmap.md) | Roadmap | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-13-015 | [Afrinov Inventory Platform: Request for Quotation (RFQ) Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/rfq-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-13-015 | [Afrinov Inventory Platform: Request for Quotation (RFQ) Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/rfq-roadmap.md) | Roadmap | 31/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-13-016 | [Afrinov Inventory Platform: Stores Ordering Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/stores-ordering-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-017 | [Afrinov Inventory Platform: Stores and Procurement Separation Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/stores-procurement-separation-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-018 | [Technical Debt Register](../../afrinov-docs/docs/13-project-management/technical-debt.md) | Project Management | 27/11/2026 | Ntokozo Maselala |
