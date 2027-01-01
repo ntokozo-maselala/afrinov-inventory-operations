@@ -10,7 +10,9 @@
 //
 // Nobody signs an order they raised (segregation of duties): raising,
 // approving and receiving the same order is one person spending the
-// company's money unchecked. Another holder of the role signs it.
+// company's money unchecked. Another holder of the role signs it. Nor does
+// anyone who changed its money or signed terms since it was last approved
+// (ADR-096): what they'd sign for is partly their own.
 //
 // An order in another currency is converted at its locked exchange rate. Every
 // line must have a price first, or its value is not known.
@@ -40,6 +42,8 @@ const SIGNERS: Record<OrderKind, Partial<Record<ApprovalStep, { usual: RoleName;
 export interface OrderForApproval {
   /** Who raised it: they never sign it. */
   createdById?: string | null;
+  /** Who changed its money or signed terms since it was last approved: nor do they. */
+  changedByIds?: string[];
   currency?: string | null;
   vatRate?: Num | null;
   exchangeRate?: Num | null;
@@ -151,12 +155,15 @@ export function isStandIn(kind: OrderKind, step: ApprovalStep, roles: string[]):
 }
 
 export const OWN_ORDER = 'You raised this order, so someone else must sign it.';
+export const CHANGED_ORDER = 'You changed what this order is signed for, so someone else must sign it.';
 
 /** Why this person can't sign the order now, or null when they can. */
 export function signRefusal(kind: OrderKind, state: ApprovalState, po: OrderForApproval, actor: { id: string; roles: string[] }): string | null {
   if (state.block) return state.block.message;
   // Whoever raised it never signs it, whatever their role.
   if (po.createdById && po.createdById === actor.id) return OWN_ORDER;
+  // Nor does whoever set part of what it now says (ADR-096).
+  if (po.changedByIds?.includes(actor.id)) return CHANGED_ORDER;
   // Signed in full but still pending, as when the threshold was raised part-way: any signer finishes it.
   if (!state.next) return signsOrdersOfKind(kind, actor.roles) ? null : 'This order has every signature it needs.';
   if ((po.signatures ?? []).some((s) => s.signedById === actor.id)) {
@@ -187,12 +194,12 @@ export function sendBackRefusal(kind: OrderKind, state: ApprovalState, po: Order
 
 /**
  * Active users who may sign this step of this order, its usual signers first:
- * not whoever raised it, nor anyone who has signed it already.
+ * not whoever raised or changed it, nor anyone who has signed it already.
  */
-export async function listSigners(kind: OrderKind, step: ApprovalStep, po?: Pick<OrderForApproval, 'createdById' | 'signatures'>): Promise<Approver[]> {
+export async function listSigners(kind: OrderKind, step: ApprovalStep, po?: Pick<OrderForApproval, 'createdById' | 'changedByIds' | 'signatures'>): Promise<Approver[]> {
   const signer = SIGNERS[kind][step];
   if (!signer) return [];
-  const excluded = [po?.createdById, ...(po?.signatures ?? []).map((s) => s.signedById)].filter((id): id is string => !!id);
+  const excluded = [po?.createdById, ...(po?.changedByIds ?? []), ...(po?.signatures ?? []).map((s) => s.signedById)].filter((id): id is string => !!id);
   const users = await prisma.user.findMany({
     where: { active: true, id: { notIn: excluded }, roles: { some: { role: { name: { in: [signer.usual, ...signer.standIns] } } } } },
     select: { id: true, name: true, roles: { select: { role: { select: { name: true } } } } },
@@ -204,7 +211,7 @@ export async function listSigners(kind: OrderKind, step: ApprovalStep, po?: Pick
 
 /**
  * "Ask Simbongile Bantubani to sign it." or a fallback when nobody can: when
- * the only holder of the role raised the order (own), nobody *else* holds it.
+ * the only holder of the role raised or changed the order (own), nobody *else* holds it.
  */
 export function whoToAsk(names: string[], own = false): string {
   if (names.length === 0 && own) return 'Nobody else holds that role yet: an admin can assign it to another user under Settings → Users.';

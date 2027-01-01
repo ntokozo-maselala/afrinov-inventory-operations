@@ -7,14 +7,14 @@
 <td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=f3bff9f4348e -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=37082e5728eb -->
 
 # Requirements catalogue
 
 **Status:** DRAFT · **Owner:** Product/Engineering · **Baseline:** `fce66061`, 20 December 2026 · **Edition:** 2
 
 Every requirement the system implements, read from the code: what it does, the
-rules it enforces and where it lives. 204 functional and 56 non-functional.
+rules it enforces and where it lives. 205 functional and 56 non-functional.
 The [traceability matrix](REQUIREMENTS_MATRIX.md) traces each one to its tests.
 
 **This page is generated.** Change [`requirements/catalogue.mjs`](requirements/catalogue.mjs),
@@ -1424,6 +1424,19 @@ Whoever an order is waiting on may send it back to a draft with what should chan
 **Where:** `modules/procurement/po-approval.ts (sendBackRefusal)`, `modules/procurement/procurement.service.ts (sendBack)`, `ADR-095`
 
 **Tested by** (traced by hand): `purchase-order-send-back.real-http.test.ts`, `frontend src/pages/PoApproval.test.tsx`
+
+### PO-16: Whoever changed an order does not sign it
+
+Someone who changed an order's prices, discounts, VAT rate or signed terms since it was last approved can't sign it, whatever roles they hold. Another signer or a stand-in does.
+
+- It counts in any status, a draft someone else submits too, and lasts through being sent back.
+- Changing only remarks, contacts or dates doesn't count.
+- Once others sign and approve the order it starts again. Submitting with approval switched off doesn't count: nobody signed.
+- It isn't in their "Waiting for my approval", and they aren't named among who can sign.
+
+**Where:** `modules/procurement/po-approval.ts (signRefusal)`, `modules/procurement/procurement.service.ts (update)`, `ADR-096`
+
+**Tested by** (traced by hand): `purchase-order-changed-signer.real-http.test.ts`
 
 ## RPT: Reports, Dashboard and exports
 

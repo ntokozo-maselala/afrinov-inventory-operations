@@ -15,7 +15,7 @@ type POStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'PARTIALLY_RECEIVED'
 type TxType = 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'ADJUSTMENT';
 
 interface PO {
-  id: string; number: string; revision?: number; supplierId: string; status: POStatus;
+  id: string; number: string; revision?: number; changedByIds?: string[]; supplierId: string; status: POStatus;
   notes: string | null; createdById: string; createdAt: Date; updatedAt: Date; projectNumber?: string | null;
   expectedDeliveryDate: Date | null;
   approvedAt: Date | null; approvedById: string | null;
@@ -1080,6 +1080,32 @@ describe('PurchaseOrderService signing an order', () => {
     expect(db.signatures).toEqual([]);
     expect(db.audit.at(-1)).toMatchObject({ action: 'UPDATE', after: { signaturesCleared: true } });
     expect(await PurchaseOrderService.approval(id, 'u-sb')).toMatchObject({ canApprove: false, next: { step: 'MANAGER' } });
+  });
+
+  it('keeps who changed the money or signed terms until it is approved, and names no one to ask when they alone hold the role (ADR-096)', async () => {
+    const { PurchaseOrderService } = await import('./procurement.service.js');
+    const id = await submitted(1000);
+    const lineId = [...db.lines.values()].find((l) => l.purchaseOrderId === id)!.id;
+    await PurchaseOrderService.update({ id, notes: 'Only a remark' }, 'u-ona');
+    expect(db.pos.get(id)!.changedByIds ?? []).toEqual([]);
+    await PurchaseOrderService.update({ id, linePrices: [{ lineId, unitPrice: 1100 }] }, 'u-ona');
+    await PurchaseOrderService.update({ id, linePrices: [{ lineId, unitPrice: 1100 }] }, 'user-2');
+    expect(db.pos.get(id)!.changedByIds).toEqual(['u-ona']);
+    expect(Object.keys(db.audit.at(-1)!.after as object)).not.toContain('changedByIds');
+    await expect(PurchaseOrderService.approve(id, 'u-ona')).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/^You changed what this order is signed for, so someone else must sign it\. Ask Second Manager/) });
+    for (const other of ['user-2', 'u-ceo', 'u-ws']) db.users.delete(other);
+    await expect(PurchaseOrderService.approve(id, 'u-ona')).rejects.toMatchObject({ message: expect.stringMatching(/Nobody else holds that role yet/) });
+    db.users.set('user-2', person('user-2', 'Second Manager', 'PROCUREMENT_MANAGER'));
+    await PurchaseOrderService.approve(id, 'user-2');
+    expect(db.pos.get(id)).toMatchObject({ status: 'APPROVED', changedByIds: [] });
+  });
+
+  it('keeps who changed the signed terms as it does the money (ADR-096)', async () => {
+    const { PurchaseOrderService } = await import('./procurement.service.js');
+    const id = await submitted(1000);
+    await PurchaseOrderService.update({ id, shippingTerms: 'Ex works' }, 'u-ona');
+    expect(db.pos.get(id)!.changedByIds).toEqual(['u-ona']);
+    await expect(PurchaseOrderService.approve(id, 'u-ona')).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/^You changed what this order is signed for/) });
   });
 
   describe('sent back to be changed (ADR-095)', () => {

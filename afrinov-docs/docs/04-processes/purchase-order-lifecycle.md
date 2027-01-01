@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-04-003</b></td>
 <td align="center"><b><i>Process: Purchase Order Lifecycle</i></b><br><i>Business Process</i></td>
-<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=e14e06af5f3e -->
+<!-- /afrinov:document-control id=AFRI-OMS-04-003 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=084dcf2377ef -->
 
 # Process: Purchase Order Lifecycle
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; the over-delivery rule against PR #261, 2026-12-23; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; the new purchase order form (PO-02, PO-13) against PR #284, 2026-12-31
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** a7a7360, 2026-10-20; the over-delivery rule against PR #261, 2026-12-23; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; the new purchase order form (PO-02, PO-13) against PR #284, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31
 
 On unless switched off: `PROCUREMENT_ENABLED=false` (backend) and
 `VITE_PROCUREMENT_ENABLED=false` (frontend) hide it (ADR-019, which
@@ -127,6 +127,10 @@ An order is signed by role, according to its value in rand excluding VAT
 - The CEO or Workshop Manager may sign either step of a project order in place
   of its usual signer, and the Workshop Manager a Stores order. Stand-ins may
   sign at any time; the signature and the Activity record that one did.
+- Nobody signs an order they raised, nor one whose prices, discounts, VAT or
+  signed terms they changed since it was last approved, in a draft too
+  (ADR-096). Changing only remarks, contacts or dates doesn't count, and
+  submitting with approval switched off isn't an approval here: nobody signed.
 - Nobody signs an order twice, and the Director's step waits for the Manager's.
   Admin signs only by holding one of these roles.
 - The order is `APPROVED` when its last signature is in, and takes its small

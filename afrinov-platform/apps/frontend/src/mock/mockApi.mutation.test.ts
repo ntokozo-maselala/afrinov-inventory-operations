@@ -117,8 +117,8 @@ describe('mock API mutation flows', () => {
     });
 
     it('raises the revision when an approved order changes, not for a draft or an unchanged save', async () => {
-      const po = await api.post<{ id: string }>('/purchase-orders', { supplierId: 'sup-1', lines: [{ materialId: 'mat-1', orderedQty: 1, unitPrice: 2 }] });
-      await api.patch(`/purchase-orders/${po.id}`, { shippingTerms: 'FOB' });
+      const po = await api.post<{ id: string }>('/purchase-orders', { supplierId: 'sup-1', shippingTerms: 'FOB', lines: [{ materialId: 'mat-1', orderedQty: 1, unitPrice: 2 }] });
+      await api.patch(`/purchase-orders/${po.id}`, { notes: 'Call first' });
       expect((await api.get<{ revision: number }>(`/purchase-orders/${po.id}`)).revision).toBe(0);
       await api.post(`/purchase-orders/${po.id}/submit`, {});
       mockOrderRaisedBy(po.id, 'user-2'); // raised by someone else: nobody approves their own
@@ -146,6 +146,26 @@ describe('mock API mutation flows', () => {
       const e = await api.post(`/purchase-orders/${po.id}/approve`, {}).catch((x: unknown) => x);
       expect(isApiError(e) && (e as ApiError)).toMatchObject({ code: 'FORBIDDEN', message: 'You raised this order, so someone else must sign it.' });
       expect((await api.get<Array<{ id: string }>>('/purchase-orders?awaitingMyApproval=true')).map((o) => o.id)).not.toContain(po.id);
+    });
+
+    // As the server (ADR-096): nor one whose money or signed terms they changed.
+    it('refuses to let the demo user approve or send back an order they changed', async () => {
+      const id = await submitted([{ materialId: 'mat-1', orderedQty: 1, unitPrice: 10 }]);
+      await api.patch(`/purchase-orders/${id}`, { notes: 'Only a remark' });
+      expect(await api.get(`/purchase-orders/${id}/approval`)).toMatchObject({ canApprove: true, canSendBack: true });
+      await api.patch(`/purchase-orders/${id}`, { shippingTerms: 'Ex works' });
+      const reason = 'You changed what this order is signed for, so someone else must sign it.';
+      expect(await api.get(`/purchase-orders/${id}/approval`)).toMatchObject({ canApprove: false, canSendBack: false, reason });
+      for (const [path, body] of [['approve', {}], ['send-back', { reason: 'x' }]] as const) {
+        expect(await api.post(`/purchase-orders/${id}/${path}`, body).catch((x: unknown) => x)).toMatchObject({ code: 'FORBIDDEN', message: reason });
+      }
+    });
+
+    it('sends an approved order back for signing when its signed terms change', async () => {
+      const id = await submitted([{ materialId: 'mat-1', orderedQty: 1, unitPrice: 10 }]);
+      await api.post(`/purchase-orders/${id}/approve`, {});
+      await api.patch(`/purchase-orders/${id}`, { shippingTerms: 'Ex works' });
+      expect(await api.get(`/purchase-orders/${id}`)).toMatchObject({ status: 'PENDING_APPROVAL', signatures: [], revision: 1 });
     });
 
     it('refuses to approve while a line has no price', async () => {

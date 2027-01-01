@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-00-003</b></td>
 <td align="center"><b><i>Architecture &amp; Product Decision Log</i></b><br><i>Decision Records</i></td>
-<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=1f08a5cff72f -->
+<!-- /afrinov:document-control id=AFRI-OMS-00-003 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=fa2b5416802a -->
 
 # Architecture & Product Decision Log
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; comparing and awarding quotes (ADR-097) against PR #285, 2026-12-31
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 4e6d76f, 2026-10-09; ADR-048 against migration 20260101000075, 2026-12-01; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09, and ADR-078 to ADR-083 (migration 115) against PR #237, 2026-12-10; ADR-060 against migration 20260101000090, 2026-12-03; job cards (ADR-073, migrations 100 to 104) against 03c6d0a, 2026-12-11; work joining today's job cards against PR #243, 2026-12-14; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; a reason only over plan (migration 106) against PR #246, 2026-12-14; typed clock times and night shifts against PR #247, 2026-12-14; recorded days waiting for HR against PR #248, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; alerts and the release scripts (ADR-088) against `74e1e685` (PR #256), rehearsed 2026-12-22; sending a purchase order back (ADR-095, migration 127) against PR #281, 2026-12-31; comparing and awarding quotes (ADR-097) against PR #285, 2026-12-31; signing an order someone changed (ADR-096, migration 128) against PR #282, 2026-12-31
 
 Each entry is an immutable record. Once accepted, don't edit — supersede with
 a new ADR and link back.
@@ -3933,6 +3933,34 @@ works follows from the signing rules:
 **Consequences:** Nobody is told: the buyer sees it among Draft & pending
 approval and on the order, as signers see theirs. There is no separate
 rejection: an order nobody wants is sent back and cancelled by its own side.
+
+### ADR-096 — Whoever changed an order doesn't sign it
+**Date:** 2026-12-31 · **Status:** Accepted · Extends ADR-028's segregation of duties to changes
+
+**Context:** Whoever raised a purchase order never signs it, but someone holding
+both a buyer's role and a signer's could change a colleague's order, prices and
+all, and then sign it: one person decided what was bought, at what price, and
+approved it. Reproduced on 31 December 2026 against a real database, on a waiting
+order and on a draft the colleague then submitted.
+
+**Decision (owner, 31 Dec 2026):** whoever changed what an order is signed for
+since it was last approved can't give any of its signatures.
+- **What counts:** what clears a signature: prices, discounts, the VAT rate and
+  the signed terms. Remarks, contacts and dates don't.
+- **When:** in any status, a draft too, whoever submits it. Being sent back or
+  having its signatures cleared doesn't reset it. Approval does: everything until
+  then was signed by others. Submitting with approval switched off doesn't: the
+  order is approved, but nobody signed for what it says.
+- **Where:** `signRefusal`, so Approve, Send back, "Waiting for my approval" and
+  the signers named all follow. While nobody can sign it (a missing price or
+  rate), they may still send it back.
+- **Kept** on the order (`purchase_orders.changed_by_ids`), not read from the
+  audit log at each signature. Migration 128 fills it for open orders from that log.
+
+**Consequences:** Someone who is both buyer and signer passes the orders they
+change to another signer or a stand-in. Where nobody else holds the role, the
+refusal says so. Submitting a colleague's order unchanged doesn't count. With
+approval switched off, submitting still approves (ADR-028).
 
 ### ADR-097 — An award looks across currencies, waits for answers, and can be made again
 **Date:** 2026-12-31 · **Status:** Accepted · Amends the RFQ roadmap's Phase 5

@@ -58,6 +58,15 @@ describe('exchangeRateOf', () => {
 
 describe('signRefusal', () => {
   const big = order('300000');
+
+  it('refuses whoever changed what is signed for, whatever they hold, and nobody else (ADR-096)', () => {
+    const changed = order('1000', { createdById: 'buyer', changedByIds: ['both'] });
+    const state = approvalState(changed, settings);
+    const roles = ['PROCUREMENT', 'PROCUREMENT_MANAGER', 'CEO'];
+    expect(signRefusal('projects', state, changed, { id: 'both', roles })).toBe('You changed what this order is signed for, so someone else must sign it.');
+    expect(signRefusal('projects', state, changed, { id: 'other', roles })).toBeNull();
+    expect(signRefusal('projects', state, order('1000', { changedByIds: [] }), { id: 'both', roles })).toBeNull();
+  });
   const refusal = (po: ReturnType<typeof order>, roles: string[], kind: 'projects' | 'stores' = 'projects', id = 'me') =>
     signRefusal(kind, approvalState(po, settings), po, { id, roles });
 

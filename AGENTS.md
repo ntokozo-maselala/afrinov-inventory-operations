@@ -625,6 +625,10 @@ Use these forms; the older spellings still work but are deprecated or removed.
   revision above 0 was approved before: don't treat it as gone to nobody.
   An order's `canCancel` is the whole answer: a status in
   `CANCELLABLE_STATUSES` and no `cancelRefusal`, which is only the setting's part.
+- **Whoever changed an order doesn't sign it (ADR-096).** `update` adds the
+  editor to `changedByIds` when it changes the money or `SIGNED_TERMS`, and the
+  last signature empties it. A new path that changes either adds them too, and a
+  new signed term goes in `SIGNED_TERMS`.
 - **An RFQ's award asks why unless it is the clear choice (ADR-097).**
   `awardConcerns` is written twice, in `rfq.service.ts` and the frontend's
   `lib/rfq.ts`, with the same words: change both. Quotes in different currencies

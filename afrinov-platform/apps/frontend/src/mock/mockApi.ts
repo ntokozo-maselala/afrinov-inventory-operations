@@ -399,6 +399,7 @@ function mockPrintedTerms(): NonNullable<MockPurchaseOrder['printedTerms']> {
 
 const MOCK_STEP_LABEL: Record<string, string> = { MANAGER: 'Procurement Manager', DIRECTOR: 'Director' };
 const MOCK_OWN_ORDER = 'You raised this order, so someone else must sign it.';
+const MOCK_CHANGED_ORDER = 'You changed what this order is signed for, so someone else must sign it.';
 
 // Who signs as the server works it out (po-approval.ts). The mock has one
 // signed-in user, so it signs every step of the demo, except of an order it
@@ -424,18 +425,19 @@ function mockApproval(po: MockPurchaseOrder) {
   const signatures = po.signatures ?? [];
   const nextStep = stepNames.find((s) => !signatures.some((x) => x.step === s)) ?? null;
   const own = po.createdById === 'user-1';
+  const changed = (po.changedByIds ?? []).includes('user-1');
   const reason = unpriced
     ? `${n} line${n === 1 ? ' has' : 's have'} no price. Add prices before approving, so the order total is known.`
     : noRate ? `This order is in ${currency}, and there is no exchange rate for ${currency} yet.`
-      : own ? MOCK_OWN_ORDER : null;
+      : own ? MOCK_OWN_ORDER : changed ? MOCK_CHANGED_ORDER : null;
   return {
     ...totals, currency, reason, noRate,
     exchangeRate: rate === null ? null : String(rate),
     // As the server (system audit D8): until a rate is locked, when today's was last changed.
     rate: mockRateAge(currency, po.exchangeRate),
     randValue: unpriced || noRate ? null : value.toFixed(2),
-    canApprove: po.status === 'PENDING_APPROVAL' && !unpriced && !noRate && !own,
-    canSendBack: po.status === 'PENDING_APPROVAL' && !own,
+    canApprove: po.status === 'PENDING_APPROVAL' && !unpriced && !noRate && !own && !changed,
+    canSendBack: po.status === 'PENDING_APPROVAL' && !own && (!changed || unpriced || noRate),
     steps: stepNames.map((step) => {
       const s = signatures.find((x) => x.step === step);
       return { step, label: MOCK_STEP_LABEL[step]!, signature: s ? { name: s.signedBy?.name ?? 'You (admin)', signedAt: s.signedAt, standIn: !!s.standIn } : null };
@@ -443,7 +445,7 @@ function mockApproval(po: MockPurchaseOrder) {
     next: nextStep ? { step: nextStep, label: MOCK_STEP_LABEL[nextStep]! } : null,
     nextStep,
     lastStep: stepNames[stepNames.length - 1] ?? null,
-    approvers: nextStep && !own ? [{ id: 'user-1', name: 'You (admin)', standIn: false }] : [],
+    approvers: nextStep && !own && !changed ? [{ id: 'user-1', name: 'You (admin)', standIn: false }] : [],
   };
 }
 
@@ -1917,6 +1919,7 @@ function route(method: string, path: string, body?: unknown): unknown {
     po.approvedBy = { id: 'u-admin', name: 'You (admin)', email: 'admin@afrinov.local', roles: ['ADMIN'] };
     // As the server: the order keeps the small print it was approved with.
     po.printedTerms = mockPrintedTerms();
+    po.changedByIds = [];
     po.history.push({ id: nextId('audit'), action: 'PO_APPROVE', actorId: 'u-admin', before, after: { status: po.status }, createdAt: new Date().toISOString() });
     return po;
   }
@@ -1927,6 +1930,7 @@ function route(method: string, path: string, body?: unknown): unknown {
     if (!po) throw err('NOT_FOUND', 'Purchase order not found');
     if (po.status !== 'PENDING_APPROVAL') throw err('INVALID_STATE', `Cannot send back a PO in status ${po.status}`);
     if (po.createdById === 'user-1') throw err('FORBIDDEN', 'You raised this order, so change or cancel it instead of sending it back.');
+    if (!mockApproval(po).canSendBack) throw err('FORBIDDEN', MOCK_CHANGED_ORDER);
     const typed = (body as { reason?: unknown } | null | undefined)?.reason;
     const reason = typeof typed === 'string' ? typed.trim() : '';
     if (!reason || reason.length > 1000) throw err('VALIDATION_ERROR', 'Say what should change');
@@ -2011,6 +2015,11 @@ function route(method: string, path: string, body?: unknown): unknown {
     // And whether its money did, by value: a price, discount or VAT rate sent unchanged is no change.
     const money = (x: MockPurchaseOrder) => JSON.stringify([Number(x.vatRate ?? 15), x.lines.map((l) => [l.unitPrice == null ? null : Number(l.unitPrice), Number(l.discountPercent ?? 0)])]);
     const moneyBefore = money(po);
+    const terms = (x: MockPurchaseOrder) => JSON.stringify([
+      x.paymentTerms, x.paymentMilestone, x.settlementDiscount, x.penaltiesApply, x.projectNumber,
+      x.deliveryMethod, x.deliveryTo, x.deliveryAddress, x.deliveryCountry, x.shippingTerms,
+    ].map((v) => v || null));
+    const termsBefore = terms(po);
     const signedFor = mockApproval(po).randValue;
     const vatBefore = Number(po.vatRate ?? 15);
     const nextProject = b.projectNumber === undefined ? undefined : (b.projectNumber?.trim() || null);
@@ -2038,17 +2047,20 @@ function route(method: string, path: string, body?: unknown): unknown {
     }
     Object.assign(po, poDetails(b));
     // As the server: a signature is for the money as it stood.
-    if (po.status === 'PENDING_APPROVAL' && money(po) !== moneyBefore) po.signatures = [];
+    const termsChanged = terms(po) !== termsBefore;
+    const resign = money(po) !== moneyBefore || termsChanged;
+    if (resign) po.changedByIds = ['user-1'];
+    if (po.status === 'PENDING_APPROVAL' && resign) po.signatures = [];
     if (po.status === 'APPROVED' && snapshot(po) !== before) {
       po.revision = (po.revision ?? 0) + 1;
-      // As the server: a new VAT rate, or a new price or discount that raises its
+      // As the server: changed signed terms, a new VAT rate, or a new price or discount that raises its
       // value or leaves it needing a signature it doesn't have (or a line unpriced),
       // sends it back for approval, without the approved small print. An order with
       // no approver on record (as seeded) is left as it is.
-      if (po.approvedBy && money(po) !== moneyBefore) {
+      if (po.approvedBy && resign) {
         const check = mockApproval(po);
         const raised = signedFor !== null && check.randValue !== null && Number(check.randValue) > Number(signedFor);
-        if (check.unpricedLines > 0 || check.noRate || check.nextStep || raised || Number(po.vatRate ?? 15) !== vatBefore) {
+        if (termsChanged || check.unpricedLines > 0 || check.noRate || check.nextStep || raised || Number(po.vatRate ?? 15) !== vatBefore) {
           Object.assign(po, { status: 'PENDING_APPROVAL', approvedAt: null, approvedBy: null, printedTerms: null, signatures: [] });
         }
       }
