@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-DOC-001</b></td>
 <td align="center"><b><i>Document Register</i></b><br><i>Document Register</i></td>
-<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>01/01/2027</b><br><sub>by Sbonakaliso Ngcobo</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2026-12-31 by="Sbonakaliso Ngcobo" body=3f9aa48a2d23 -->
+<!-- /afrinov:document-control id=AFRI-OMS-DOC-001 updated=2027-01-01 by="Sbonakaliso Ngcobo" body=8a47620ce409 -->
 
 # Document Register
 
@@ -24,7 +24,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | ID | Title | Type | Last updated | By |
 |---|---|---|---|---|
 | AFRI-OMS-00-001 | [Assumptions Register](../../afrinov-docs/docs/00-governance/assumptions-register.md) | Governance | 22/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 31/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-00-002 | [Documentation Change Log](../../afrinov-docs/docs/00-governance/change-log.md) | Change Log | 01/01/2027 | Sbonakaliso Ngcobo |
 | AFRI-OMS-00-003 | [Architecture & Product Decision Log](../../afrinov-docs/docs/00-governance/decision-log.md) | Decision Records | 31/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-00-004 | [Documentation Guide](../../afrinov-docs/docs/00-governance/documentation-guide.md) | Governance | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-00-005 | [Glossary](../../afrinov-docs/docs/00-governance/glossary.md) | Governance | 15/12/2026 | Sbonakaliso Ngcobo |
@@ -146,7 +146,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-13-012 | [Afrinov Inventory Platform: Project Material Through the Store Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-material-through-the-store-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-013 | [Afrinov Inventory Platform: Project on the Order Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-on-the-order-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-014 | [Afrinov Inventory Platform: Project Tracking Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/project-tracking-roadmap.md) | Roadmap | 11/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-13-015 | [Afrinov Inventory Platform: Request for Quotation (RFQ) Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/rfq-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
+| AFRI-OMS-13-015 | [Afrinov Inventory Platform: Request for Quotation (RFQ) Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/rfq-roadmap.md) | Roadmap | 31/12/2026 | Sbonakaliso Ngcobo |
 | AFRI-OMS-13-016 | [Afrinov Inventory Platform: Stores Ordering Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/stores-ordering-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-017 | [Afrinov Inventory Platform: Stores and Procurement Separation Roadmap](../../afrinov-docs/docs/13-project-management/roadmaps/stores-procurement-separation-roadmap.md) | Roadmap | 26/11/2026 | Ntokozo Maselala |
 | AFRI-OMS-13-018 | [Technical Debt Register](../../afrinov-docs/docs/13-project-management/technical-debt.md) | Project Management | 27/11/2026 | Ntokozo Maselala |
@@ -261,7 +261,7 @@ themselves; do not edit it by hand. How IDs are given out and kept: [README.md](
 | AFRI-OMS-QA-005 | [System inventory](../quality-assurance/SYSTEM_INVENTORY.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-006 | [Test execution report](../quality-assurance/TEST_EXECUTION_REPORT.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
 | AFRI-OMS-QA-007 | [Master test plan](../quality-assurance/TEST_PLAN.md) | Quality Assurance | 21/12/2026 | Ntokozo Maselala |
-| AFRI-OMS-QA-008 | [Requirements catalogue](../quality-assurance/REQUIREMENTS_CATALOGUE.md) | Quality Assurance | 31/12/2026 | Sbonakaliso Ngcobo |
+| AFRI-OMS-QA-008 | [Requirements catalogue](../quality-assurance/REQUIREMENTS_CATALOGUE.md) | Quality Assurance | 01/01/2027 | Sbonakaliso Ngcobo |
 | AFRI-OMS-QA-009 | [Requirements traceability matrix](../quality-assurance/REQUIREMENTS_MATRIX.md) | Quality Assurance | 31/12/2026 | Sbonakaliso Ngcobo |
 
 ## Retired IDs

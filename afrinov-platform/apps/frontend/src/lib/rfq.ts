@@ -35,6 +35,8 @@ export interface RfqSupplier {
   currency?: string | null;
   /** Each priced line's subtotal, rounded as the order will round it. */
   lineSubtotals?: Array<{ rfqLineId: string; subtotal: string }>;
+  /** Its rand value excluding VAT at today's exchange rate; null until quoted, or while its currency has no rate. */
+  randSubtotal?: string | null;
   /** The supplier's own quotation PDF, if attached. */
   quoteFile?: { fileName: string; size: number; uploadedAt: string } | null;
   supplier?: {
@@ -70,7 +72,7 @@ export interface Rfq {
   recommendedAt?: string | null;
   recommendedBy?: RfqPerson | null;
   /** The order it was awarded as, and the supplier it went to. */
-  purchaseOrder?: { id: string; number: string; status: string; supplierId?: string } | null;
+  purchaseOrder?: { id: string; number: string; status: string; supplierId?: string; cancellationReason?: string | null } | null;
   lines: RfqLine[];
   suppliers: RfqSupplier[];
 }
@@ -139,10 +141,11 @@ export function cents(value: string): bigint {
 /**
  * What a buyer should say why about before awarding to a supplier, as the
  * server works it out (awardConcerns in rfq.service.ts): lines they didn't
- * price, a quote that has run out, a cheaper complete quote in the same
- * currency. Empty: the clear choice.
+ * price, a quote that has run out, a cheaper complete quote (across currencies
+ * in rand before VAT, at today's exchange rates), and suppliers who still have
+ * until the closing date to answer. Empty: the clear choice.
  */
-export function awardConcerns(rfq: Pick<Rfq, 'suppliers'>, chosenId: string, today: string): string[] {
+export function awardConcerns(rfq: Pick<Rfq, 'suppliers'> & { closingDate?: string | null }, chosenId: string, today: string): string[] {
   const quoted = (s: RfqSupplier) => !!s.quotedAt && !s.declined && !!s.totals;
   const name = (s: RfqSupplier) => s.supplier?.name ?? s.supplierId;
   const currency = quoteCurrency;
@@ -160,8 +163,31 @@ export function awardConcerns(rfq: Pick<Rfq, 'suppliers'>, chosenId: string, tod
       .filter((s) => s.supplierId !== chosenId && quoted(s) && currency(s) === currency(chosen) && s.totals!.unpricedLines === 0 && cents(s.totals!.net) < net)
       .sort((a, b) => (cents(a.totals!.net) < cents(b.totals!.net) ? -1 : 1));
     if (cheaper[0]) concerns.push(`${name(cheaper[0])} quoted less for every line: ${currency(cheaper[0])} ${cheaper[0].totals!.net} against ${chosen.totals!.net}`);
+    const foreign = rfq.suppliers.filter((s) => s.supplierId !== chosenId && quoted(s) && currency(s) !== currency(chosen) && s.totals!.unpricedLines === 0);
+    const chosenRand = randOf(chosen);
+    if (chosenRand !== null) {
+      const less = foreign
+        .flatMap((s) => { const rand = randOf(s); return rand !== null && cents(rand) < cents(chosenRand) ? [{ s, rand }] : []; })
+        .sort((a, b) => (cents(a.rand) < cents(b.rand) ? -1 : 1));
+      if (less[0]) concerns.push(`${name(less[0].s)} quoted less before VAT at today's exchange rate: ZAR ${less[0].rand} against ${chosenRand}`);
+    }
+    const noRate = foreign.length === 0 ? [] : [...new Set([chosen, ...foreign].filter((s) => randOf(s) === null).map(currency))];
+    if (noRate.length > 0) concerns.push(`There is no exchange rate for ${noRate.join(' or ')}, so not every quote can be compared`);
   }
+  const closing = rfq.closingDate?.slice(0, 10);
+  const waiting = closing && closing >= today ? rfq.suppliers.filter((s) => !quoted(s) && !s.declined).map(name) : [];
+  if (waiting.length > 0) concerns.push(`${waiting.join(', ')} ${waiting.length === 1 ? 'has' : 'have'} until ${closing} to answer`);
   return concerns;
+}
+
+/** A quote's rand value excluding VAT; null when its currency has no exchange rate. */
+export function randOf(s: RfqSupplier): string | null {
+  return s.randSubtotal ?? (quoteCurrency(s) === 'ZAR' ? s.totals?.subtotal ?? null : null);
+}
+
+/** Awarded, but its order was cancelled: it can be awarded again, as the server allows (ADR-097). */
+export function orderFellThrough(rfq: { status: string; purchaseOrder?: { status: string } | null }): boolean {
+  return rfq.status === 'AWARDED' && rfq.purchaseOrder?.status === 'CANCELLED';
 }
 
 /** Quotes in so far, out of the suppliers asked; one who declined has answered too. */

@@ -1,7 +1,7 @@
 // The mock API raises and edits requests for quotation as the server does
 // (rfq.service.ts), so frontend-only mode shows the same numbers and Activity.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createMockApi, resetMockState, mockOrderRaisedBy } from './mockApi';
+import { createMockApi, resetMockState, mockInRand, mockOrderRaisedBy } from './mockApi';
 
 const api = createMockApi();
 
@@ -229,6 +229,42 @@ describe('mock: award', () => {
     const other = await raise({ projectNumber: 'AFRI-1325', lines: [{ materialId: 'mat-9', quantity: 1 }], supplierIds: ['sup-3'] });
     await api.post(`/rfqs/${other.id}/send`, {});
     await expect(api.post(`/rfqs/${other.id}/award`, { supplierId: 'sup-3' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+});
+
+describe('mock: award again', () => {
+  it('takes an award again once the order is cancelled, and waits for who has time left', async () => {
+    const draft = await raise({ projectNumber: 'AFRI-1325', lines: [{ materialId: 'mat-9', quantity: 1 }], supplierIds: ['sup-1', 'sup-2'] });
+    const rfq = await api.post<Rfq & { lines: Array<{ id: string }> }>(`/rfqs/${draft.id}/send`, {});
+    const quote = (s: string, unitPrice: number) => api.put(`/rfqs/${rfq.id}/suppliers/${s}/quote`, { prices: [{ rfqLineId: rfq.lines[0]!.id, unitPrice }] });
+    await quote('sup-1', 100);
+    await expect(api.post(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-1' })).rejects.toMatchObject({ details: { concerns: [expect.stringContaining('to answer')] } });
+    await quote('sup-2', 120);
+    const first = (await api.post<{ purchaseOrder: { id: string } }>(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-1' })).purchaseOrder;
+    await expect(quote('sup-2', 110)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await api.post(`/purchase-orders/${first.id}/cancel`, { reason: 'No stock' });
+    await quote('sup-2', 110);
+    const again = await api.post<{ purchaseOrder: { id: string; status: string; supplierId: string } }>(`/rfqs/${rfq.id}/award`, { supplierId: 'sup-2', reason: 'No stock at the first' });
+    expect(again.purchaseOrder).toMatchObject({ status: 'DRAFT', supplierId: 'sup-2' });
+    expect(again.purchaseOrder.id).not.toBe(first.id);
+    const order = await api.get<{ lines: Array<{ unitPrice: string }> }>(`/purchase-orders/${again.purchaseOrder.id}`);
+    expect(order.lines.map((l) => Number(l.unitPrice))).toEqual([110]);
+    // The Activity keeps the order it replaced, as on the server.
+    const history = await api.get<Array<{ action: string; before: unknown }>>(`/rfqs/${rfq.id}/history`);
+    expect(history.filter((h) => h.action === 'RFQ_AWARD').map((h) => h.before)).toContainEqual(expect.objectContaining({ status: 'AWARDED', purchaseOrderId: first.id }));
+  });
+
+  it('works out rand to the cent as the server does, half up', async () => {
+    expect(mockInRand('1.00', 'USD')).toBeNull();
+    try {
+      await api.patch('/settings', { updates: { 'purchaseOrders.exchangeRateUSD': 1.005 } });
+      expect(mockInRand('1.00', 'USD')).toBe('1.01');
+      expect(mockInRand('0.01', 'USD')).toBe('0.01');
+      expect(mockInRand('2200.00', 'ZAR')).toBe('2200.00');
+    } finally {
+      // Settings outlive a test here, so put back even when one of these fails.
+      await api.patch('/settings', { updates: { 'purchaseOrders.exchangeRateUSD': 0 } });
+    }
   });
 });
 
