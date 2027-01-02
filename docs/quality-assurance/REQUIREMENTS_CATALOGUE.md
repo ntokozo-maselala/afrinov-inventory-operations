@@ -4,10 +4,10 @@
 <td width="104" align="center"><img src="../document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-QA-008</b></td>
 <td align="center"><b><i>Requirements catalogue</i></b><br><i>Quality Assurance</i></td>
-<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/01/2027</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2026-12-31 by="Ntokozo Maselala" body=eaaf37a50a32 -->
+<!-- /afrinov:document-control id=AFRI-OMS-QA-008 updated=2027-01-02 by="Ntokozo Maselala" body=73ec7b00e4b3 -->
 
 # Requirements catalogue
 
@@ -1116,11 +1116,11 @@ A schedule that went ahead can be copied forward as next month's.
 
 The board shows every schedule being planned or under way on a project not completed or cancelled, most at risk first: past the client's due date first, then the most working days late, then the soonest expected finish. Everyone signed in sees every job; it filters by manager or by jobs with steps assigned to the reader. My steps lists the reader's own unfinished steps, soonest first.
 
-- A job under way is late by its forecast against its plan, or behind by the working days since an unfinished step should have ended, whichever is more; the count of late jobs and My steps' Late agree with it.
+- A job under way is late by its forecast against its plan, or behind by the working days since an unfinished step should have ended, whichever is more, and the count of late jobs counts it; My steps calls a step Late by the same rule, once a working day has gone by since its expected end.
 - A schedule still being planned whose planned start has passed reads Plan out of date; a project on hold says so on its row.
-- Hours and cost are the project's, from the Project control overview, shown once on the project's first row; without an allowance the planned hours show, and nothing planned says so.
+- Hours and cost are the project's, from the Project control overview, shown once on the project's first row; without an allowance the hours planned on the crews show (never the forecast, which holds booked and waiting time), and nothing planned says so.
 - Rand goes only to view:project_budget or the project's own manager, cut on the server; everyone else sees no cost column.
-- A manager in a link that is no one's id is ignored and said so, and moving between the tabs keeps the filters.
+- A manager in a link that is not shaped as a person's id is ignored and said so; one that is, with no open jobs, is shown as Someone with no open jobs; moving between the tabs keeps the filters.
 
 **Where:** `modules/operations/project-schedule.service.ts:1085-1151 (board, mySteps)`, `modules/operations/project-schedule.rules.ts (behindOf, boardOrder)`, `frontend pages/ProjectBoard.tsx`
 

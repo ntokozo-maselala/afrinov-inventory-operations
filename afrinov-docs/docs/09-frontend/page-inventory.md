@@ -4,14 +4,14 @@
 <td width="104" align="center"><img src="../../../docs/document-control/assets/afrinov-logo-header.png" alt="Afrinov" width="80"><br><sub>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</sub></td>
 <td align="center"><sub>Document ID</sub><br><b>AFRI-OMS-09-007</b></td>
 <td align="center"><b><i>Page Inventory</i></b><br><i>Frontend Reference</i></td>
-<td align="center"><sub>Last updated</sub><br><b>31/12/2026</b><br><sub>by Ntokozo Maselala</sub></td>
+<td align="center"><sub>Last updated</sub><br><b>02/01/2027</b><br><sub>by Ntokozo Maselala</sub></td>
 </tr>
 </table>
-<!-- /afrinov:document-control id=AFRI-OMS-09-007 updated=2026-12-31 by="Ntokozo Maselala" body=37d83bc7260c -->
+<!-- /afrinov:document-control id=AFRI-OMS-09-007 updated=2027-01-02 by="Ntokozo Maselala" body=50f207fa0620 -->
 
 # Page Inventory
 
-**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 2026-10-21; routes, menu and the rows added since against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09; the Project Control rows against 03de161, 2026-12-03; Job cards (ADR-073) against PR #239, 2026-12-08; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; typed clock times against PR #247, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; Receive stock and the Movements Reference column (Feature 06) against PR #261, 2026-12-23; Write-offs to approve (Feature 09) against PR #264, 2026-12-24; Issues to approve (Feature 10) against PR #265, 2026-12-25; Order stock and the order page (Feature 11) against PR fix/order-stock-findings, 2026-12-25; Procurement savings (Feature 16) against PR #271, 2026-12-28; client invites (ADR-086) against PR #237, 2026-12-13
+**Status:** IN REVIEW · **Owner:** Product/Engineering · **Last verified against code:** 2026-10-21; routes, menu and the rows added since against 6bcf296, 2026-12-02; quality control (ADR-061 to ADR-072, migrations to 99) against PR #233, 2026-12-06, and ADR-075 to ADR-077 (migrations 110 to 114) against PR #237, 2026-12-09; the Project Control rows against 03de161, 2026-12-03; Job cards (ADR-073) against PR #239, 2026-12-08; only a manager gives out work (ADR-074, migration 105) against PR #244, 2026-12-14; unallocated time against PR #245, 2026-12-14; typed clock times against PR #247, 2026-12-14; who sees whom (ADR-074, migrations 107 and 108) against PR #249, 2026-12-14; the week ahead (ADR-074) against PR #250, 2026-12-14; date ranges (ADR-074, migration 109) against PR #251, 2026-12-14; Receive stock and the Movements Reference column (Feature 06) against PR #261, 2026-12-23; Write-offs to approve (Feature 09) against PR #264, 2026-12-24; Issues to approve (Feature 10) against PR #265, 2026-12-25; Order stock and the order page (Feature 11) against PR fix/order-stock-findings, 2026-12-25; Procurement savings (Feature 16) against PR #271, 2026-12-28; the Project board row (Feature 24) against PR #283, 2027-01-02; client invites (ADR-086) against PR #237, 2026-12-13
 
 | Page (route) | Domain | Purpose | Main actions → API |
 |---|---|---|---|

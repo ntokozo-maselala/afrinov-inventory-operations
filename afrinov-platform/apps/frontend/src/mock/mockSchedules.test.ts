@@ -82,6 +82,8 @@ describe('mock project schedules', () => {
     await api.patch(`/project-steps/${s.steps[1]!.id}`, { assigneeId: 'user-1' });
     expect((await api.get<unknown[]>('/project-board')).length).toBe(1);
     await api.patch(`/projects/${PROJECT}`, { status: 'CANCELLED' });
+    // Cancelling the project leaves its schedule open (ADR-032): only the board lets it go.
+    expect((await api.get<ProjectSchedules>(`/projects/${PROJECT}/schedules`)).schedules).toMatchObject([{ id: s.id, status: 'ACTIVE' }]);
     expect(await api.get('/project-board')).toEqual([]);
     expect(await api.get('/my-project-steps')).toEqual([]);
   });

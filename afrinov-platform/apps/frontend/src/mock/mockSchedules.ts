@@ -215,7 +215,8 @@ export function routeSchedules(method: string, p: string, qs: Record<string, str
           stepId: st.id, name: st.name, scheduleId: s.id, scheduleName: s.name, scheduleStatus: s.status,
           projectNumber: s.projectNumber, projectName: ctx.project(s.projectNumber)?.name ?? null,
           expectedStart: st.forecastStart ?? st.baselineStart, expectedEnd: end, progress: st.progress,
-          late: s.status === 'ACTIVE' && !!end && end < today,
+          // As the server: late once a working day has gone by since its expected end.
+          late: s.status === 'ACTIVE' && !!end && end < today && (workingDaysBetween(end, today, closedOf(ctx)) ?? 0) > 0,
         };
       }));
     return mine.sort((a, b) => (a.expectedEnd ?? '9999').localeCompare(b.expectedEnd ?? '9999') || a.projectNumber.localeCompare(b.projectNumber));

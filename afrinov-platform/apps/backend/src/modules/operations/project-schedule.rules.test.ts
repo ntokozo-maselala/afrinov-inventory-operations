@@ -4,6 +4,7 @@ import {
   addOneMonth,
   behindOf,
   boardOrder,
+  daysBehind,
   latenessOf,
   monthName,
   parseStepTemplates,
@@ -184,6 +185,13 @@ describe('behind today (F24-1)', () => {
     const moved = steps.map((s) => (s.position === 2 ? { ...s, forecastEnd: d('2026-03-20') } : s));
     expect(behindOf(moved, { today: d('2026-03-19'), closed: none, started: true })).toBeNull();
     expect(behindOf(steps, { today: d('2026-03-17'), closed: new Set(['2026-03-16']), started: true })?.days).toBe(1);
+  });
+
+  it('counts one step as My steps does: from the working day after its expected end', () => {
+    expect(daysBehind(null, d('2026-03-19'), none)).toBe(0);
+    expect(daysBehind(d('2026-03-13'), d('2026-03-13'), none)).toBe(0);
+    expect(daysBehind(d('2026-03-13'), d('2026-03-15'), none)).toBe(0);
+    expect(daysBehind(d('2026-03-13'), d('2026-03-16'), none)).toBe(1);
   });
 
   it('is never behind while the schedule is being planned', () => {

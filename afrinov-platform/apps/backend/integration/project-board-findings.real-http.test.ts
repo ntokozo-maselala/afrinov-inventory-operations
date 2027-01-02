@@ -65,6 +65,14 @@ describe('Project board findings over real HTTP', () => {
     expect(row!.totals.daysLate).toBe(0);
     expect(row!.behind).toMatchObject({ step: { name: 'Fabricate' }, end: '2026-03-13' });
     expect(row!.behind!.days).toBeGreaterThan(100);
+    // My steps calls the same step late, by the same rule.
+    const mine = await worker<Array<{ name: string; projectNumber: string; late: boolean }>>('GET', '/my-project-steps');
+    expect(mine.body.find((s) => s.projectNumber === held && s.name === 'Fabricate')?.late).toBe(true);
+  });
+
+  it('gives the overview the hours planned on the crews, apart from the forecast (F24-6)', async () => {
+    const overview = await admin<Array<{ projectNumber: string; hours: Record<string, string> }>>('GET', '/project-control/overview');
+    expect(overview.body.find((o) => o.projectNumber === held)?.hours).toEqual({ allowed: '0.00', planned: '0.00', booked: '0.00', forecast: '0.00' });
   });
 
   it('says when the project is on hold (F24-3)', async () => {

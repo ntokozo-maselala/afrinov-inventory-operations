@@ -82,7 +82,7 @@ describe('Project board findings', () => {
       row({ scheduleId: 'g', name: 'Guards', projectNumber: 'SAMPLE-840' }),
       row({ scheduleId: 's', name: 'Spares', projectNumber: 'SAMPLE-840', status: 'PLANNING', totals: totals({ start: '2099-02-01', daysLate: null }) }),
     ];
-    overview = [{ projectNumber: 'SAMPLE-840', hours: { allowed: '0', booked: '0', forecast: '64.00' }, budgetCost: null, forecastCost: '51200.00', variance: null }];
+    overview = [{ projectNumber: 'SAMPLE-840', hours: { allowed: '0', planned: '64.00', booked: '0', forecast: '64.00' }, budgetCost: null, forecastCost: '51200.00', variance: null }];
     renderAt('/projects/board');
     const [guards, spares] = await rows();
     await within(guards!).findByText(/51/);
@@ -92,13 +92,15 @@ describe('Project board findings', () => {
 
   it('shows the hours planned where none are allowed, and says when nothing is planned (F24-6)', async () => {
     BOARD = [row({ scheduleId: 'a', projectNumber: 'SAMPLE-840' }), row({ scheduleId: 'b', projectNumber: 'SAMPLE-843' })];
+    // The forecast holds booked and waiting time too: the plan is what shows, never the forecast.
     overview = [
-      { projectNumber: 'SAMPLE-840', hours: { allowed: '0', booked: '0', forecast: '64.00' }, budgetCost: null, forecastCost: '51200.00', variance: null },
-      { projectNumber: 'SAMPLE-843', hours: { allowed: '0', booked: '0', forecast: '0' }, budgetCost: null, forecastCost: '0.00', variance: null },
+      { projectNumber: 'SAMPLE-840', hours: { allowed: '0', planned: '64.00', booked: '10.00', forecast: '80.00' }, budgetCost: null, forecastCost: '51200.00', variance: null },
+      { projectNumber: 'SAMPLE-843', hours: { allowed: '0', planned: '0', booked: '0', forecast: '0' }, budgetCost: null, forecastCost: '0.00', variance: null },
     ];
     renderAt('/projects/board');
     const [planned, empty] = await rows();
     expect(await within(planned!).findByText('64 h planned, none allowed')).toBeInTheDocument();
+    expect(within(planned!).queryByText(/80 h/)).not.toBeInTheDocument();
     expect(within(empty!).getAllByText('nothing planned')).toHaveLength(2);
     expect(within(empty!).queryByText(/R\s?0/)).not.toBeInTheDocument();
   });

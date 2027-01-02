@@ -28,8 +28,13 @@ import { SCHEDULE_STATUS_LABEL, SCHEDULE_STATUS_TONE, dueOf, formatDay, formatSp
 import type { BoardRow, MyStep } from '../api/types';
 
 const projectLink = (projectNumber: string) => `/projects/${encodeURIComponent(projectNumber)}`;
-/** A manager in a link is a person's id: anything else is ignored, not sent (F24-7). */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * A manager in a link is a person's id: anything else is ignored, not sent
+ * (F24-7). The same shapes the server's z.uuid() takes, so no link it would
+ * refuse gets through; the made-up data of frontend-only mode has ids of its own.
+ */
+const UUID = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/i;
+const isPersonId = (id: string) => (FRONTEND_ONLY ? id !== '' : UUID.test(id));
 
 function ProgressBar({ value, label }: { value: number; label: string }) {
   return (
@@ -46,7 +51,7 @@ export function ProjectBoard() {
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'mine' ? 'mine' : 'board';
   const rawManager = params.get('manager') ?? '';
-  const managerId = UUID.test(rawManager) ? rawManager : '';
+  const managerId = isPersonId(rawManager) ? rawManager : '';
   const badManager = rawManager !== '' && !managerId;
   const onlyMine = params.get('assigned') === 'me';
   const { user } = useAuth();
@@ -168,7 +173,7 @@ export function ProjectBoard() {
 /** A job's figures from GET /project-control/overview: hours, and money only for those who may see it. */
 interface OverviewRow {
   projectNumber: string;
-  hours: { allowed: string; booked: string; forecast: string };
+  hours: { allowed: string; planned?: string; booked: string; forecast: string };
   budgetCost: string | null;
   forecastCost: string | null;
   variance: string | null;
@@ -235,11 +240,11 @@ const boardColumns = (byProject: Map<string, OverviewRow>, money: boolean, first
         if (first) return <SameAs first={first} />;
         const o = byProject.get(r.projectNumber);
         if (!o) return <span className="text-surface-300">—</span>;
-        const allowed = Number(o.hours.allowed), forecast = Number(o.hours.forecast);
+        const allowed = Number(o.hours.allowed), forecast = Number(o.hours.forecast), planned = Number(o.hours.planned ?? 0);
         const over = allowed > 0 && forecast > allowed;
-        // With no allowance, the hours planned on the crews still show (F24-6).
+        // With no allowance, the hours planned on the crews show (F24-6): the plan, never booked or waiting time.
         const sub = allowed > 0 ? `of ${hoursText(o.hours.allowed)}${over ? `, forecast ${hoursText(o.hours.forecast)}` : ''}`
-          : forecast > 0 ? `${hoursText(o.hours.forecast)} planned, none allowed` : 'nothing planned';
+          : planned > 0 ? `${hoursText(o.hours.planned ?? '0')} planned, none allowed` : 'nothing planned';
         return (
           <div className="text-num" aria-label={allowed > 0 ? `${hoursText(o.hours.booked)} booked of ${hoursText(o.hours.allowed)} allowed` : `${hoursText(o.hours.booked)} booked, ${sub}`}>
             <span className="whitespace-nowrap">{hoursText(o.hours.booked)}</span>

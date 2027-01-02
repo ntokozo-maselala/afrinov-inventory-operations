@@ -189,11 +189,20 @@ export function behindOf(steps: readonly StepFacts[], opts: { today: Date; close
   for (const s of ordered) {
     if (isDone(s)) continue;
     const end = expectedEnd(s);
-    if (!end || end >= opts.today) continue;
-    const days = workingDaysBetween(end, opts.today, opts.closed);
-    if (days > 0) return { step: { id: s.id, name: s.name }, end: dayKey(end), days };
+    const days = daysBehind(end, opts.today, opts.closed);
+    if (end && days > 0) return { step: { id: s.id, name: s.name }, end: dayKey(end), days };
   }
   return null;
+}
+
+/**
+ * How many working days a step whose expected end has passed is behind: 0
+ * until a working day has gone by since it. The board's behind and My steps'
+ * Late both read it, so they agree.
+ */
+export function daysBehind(end: Date | null, today: Date, closed: ClosedDays): number {
+  if (!end || end >= today) return 0;
+  return workingDaysBetween(end, today, closed);
 }
 
 /** How late a job is: its forecast against its plan, or how long a step has been behind, whichever is more. */

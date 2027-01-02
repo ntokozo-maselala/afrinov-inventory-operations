@@ -859,7 +859,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     method: 'get', path: '/project-control/overview', tag: 'Project Control', summary: 'Get every open job at a glance',
-    description: 'Each project with an open schedule: progress, lateness, hours against allowance, at-risk, warnings, and for those who may see it, budget against forecast.',
+    description: 'Each project with an open schedule: progress, lateness, hours (allowed, planned on the crews, booked, forecast), at-risk, warnings, and for those who may see it, budget against forecast.',
   },
   {
     method: 'get', path: '/capacity', tag: 'Project Control', summary: "Get a month's capacity and load",

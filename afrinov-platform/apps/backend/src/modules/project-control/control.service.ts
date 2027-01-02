@@ -435,7 +435,7 @@ export const ControlService = {
       return {
         projectNumber, name: c.project.name, manager: c.project.manager, progress: c.schedule.progress, daysLate: c.schedule.daysLate,
         forecastEnd: c.schedule.forecastEnd, daysPastDue: c.schedule.daysPastDue,
-        atRisk: c.schedules.some((s) => s.atRisk), hours: { allowed: c.hours.allowed, booked: c.hours.booked, forecast: c.hours.forecast },
+        atRisk: c.schedules.some((s) => s.atRisk), hours: { allowed: c.hours.allowed, planned: c.hours.planned, booked: c.hours.booked, forecast: c.hours.forecast },
         budgetCost: c.spend?.budget?.cost ?? null, forecastCost: c.spend?.forecastCost ?? null, variance: c.spend?.variance ?? null,
         signals: c.signals.filter((s) => s.severity !== 'info'),
       };

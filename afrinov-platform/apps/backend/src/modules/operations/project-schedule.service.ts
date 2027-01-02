@@ -21,6 +21,7 @@ import {
   addOneMonth,
   behindOf,
   boardOrder,
+  daysBehind,
   monthName,
   parseStepTemplates,
   scheduleTotals,
@@ -1125,11 +1126,11 @@ export const ProjectScheduleService = {
    * planned or under way, the soonest expected end first (Phase 3.3).
    */
   async mySteps(userId: string): Promise<MyStep[]> {
-    const steps = await prisma.projectStep.findMany({
+    const [steps, closed] = await Promise.all([prisma.projectStep.findMany({
       where: { assigneeId: userId, progress: { lt: 100 }, schedule: { status: { in: OPEN }, project: { status: { notIn: CLOSED_PROJECT } } } },
       include: { schedule: { select: { id: true, name: true, status: true, projectNumber: true, project: { select: { name: true } } } } },
-    });
-    const today = dayKey(todayInSouthAfrica());
+    }), closedDays()]);
+    const today = todayInSouthAfrica();
     return steps
       .map((st) => {
         const end = iso(st.forecastEnd ?? st.baselineEnd);
@@ -1144,7 +1145,8 @@ export const ProjectScheduleService = {
           expectedStart: iso(st.forecastStart ?? st.baselineStart),
           expectedEnd: end,
           progress: st.progress,
-          late: st.schedule.status === 'ACTIVE' && end !== null && end < today,
+          // Late as the board's behind: a working day gone by since its expected end (daysBehind).
+          late: st.schedule.status === 'ACTIVE' && daysBehind(st.forecastEnd ?? st.baselineEnd, today, closed) > 0,
         };
       })
       .sort((a, b) => (a.expectedEnd ?? '9999').localeCompare(b.expectedEnd ?? '9999') || a.projectNumber.localeCompare(b.projectNumber));
